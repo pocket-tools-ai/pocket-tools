@@ -2,18 +2,18 @@ mod fixtures;
 
 use fixtures::word_list;
 use node::processors::schema::{Rejection, check};
-use schema::{CachedJsonSchema, SchemaError};
+use schema::{JsonSchemaValidator, SchemaError};
 use serde_json::json;
 use tool::UnknownOpType;
 
 #[test]
 fn the_payload_must_fit_the_schema() {
     let tool = word_list(false, &[]);
-    let engine = CachedJsonSchema::default();
+    let validator = JsonSchemaValidator::default();
     assert_eq!(
         check(
             &tool,
-            &engine,
+            &validator,
             "words",
             "add-word",
             &json!({ "word": "poma" })
@@ -21,13 +21,19 @@ fn the_payload_must_fit_the_schema() {
         Ok(())
     );
     assert!(matches!(
-        check(&tool, &engine, "words", "add-word", &json!({ "word": 3 })),
+        check(
+            &tool,
+            &validator,
+            "words",
+            "add-word",
+            &json!({ "word": 3 })
+        ),
         Err(Rejection::Schema(SchemaError::Mismatch(_)))
     ));
     assert!(matches!(
         check(
             &tool,
-            &engine,
+            &validator,
             "words",
             "add-word",
             &json!({ "word": "poma", "extra": true })
@@ -39,27 +45,27 @@ fn the_payload_must_fit_the_schema() {
 #[test]
 fn unknown_topic_and_op_types_are_rejected() {
     let tool = word_list(false, &[]);
-    let engine = CachedJsonSchema::default();
+    let validator = JsonSchemaValidator::default();
     assert_eq!(
-        check(&tool, &engine, "songs", "add-word", &json!({})),
+        check(&tool, &validator, "songs", "add-word", &json!({})),
         Err(Rejection::UnknownOpType(UnknownOpType::TopicType(
             "songs".to_string()
         )))
     );
     assert!(matches!(
-        check(&tool, &engine, "words", "delete-everything", &json!({})),
+        check(&tool, &validator, "words", "delete-everything", &json!({})),
         Err(Rejection::UnknownOpType(UnknownOpType::OpType { .. }))
     ));
 }
 
 #[test]
 fn group_ops_pass_in_private_topics_only() {
-    let engine = CachedJsonSchema::default();
+    let validator = JsonSchemaValidator::default();
     let private = word_list(true, &[]);
     assert_eq!(
         check(
             &private,
-            &engine,
+            &validator,
             "words",
             "add-member",
             &json!({ "anything": 1 })
@@ -69,7 +75,7 @@ fn group_ops_pass_in_private_topics_only() {
 
     let public = word_list(false, &[]);
     assert!(matches!(
-        check(&public, &engine, "words", "add-member", &json!({})),
+        check(&public, &validator, "words", "add-member", &json!({})),
         Err(Rejection::UnknownOpType(_))
     ));
 }
@@ -84,7 +90,7 @@ fn a_broken_schema_rejects_every_payload() {
     assert!(matches!(
         check(
             &tool,
-            &CachedJsonSchema::default(),
+            &JsonSchemaValidator::default(),
             "words",
             "add-word",
             &json!({ "word": "poma" })

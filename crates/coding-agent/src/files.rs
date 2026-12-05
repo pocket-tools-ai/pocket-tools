@@ -5,7 +5,7 @@ use std::{
 };
 
 use sandbox::{NoLookups, Sandbox, SandboxError};
-use schema::{JsonSchema, SchemaError};
+use schema::{SchemaError, SchemaValidator};
 use serde_json::{Map, json};
 use tool::{OpRules, Tool, is_plain_relative_path};
 
@@ -42,19 +42,19 @@ pub struct ListedFile {
 /// One tool's folder, as the coding agent is allowed to touch it.
 pub struct ToolFiles {
     dir: PathBuf,
-    schema: Arc<dyn JsonSchema + Send + Sync>,
+    schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
     sandbox: Arc<dyn Sandbox + Send + Sync>,
 }
 
 impl ToolFiles {
     pub fn new(
         dir: PathBuf,
-        schema: Arc<dyn JsonSchema + Send + Sync>,
+        schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
         sandbox: Arc<dyn Sandbox + Send + Sync>,
     ) -> Self {
         ToolFiles {
             dir,
-            schema,
+            schema_validator,
             sandbox,
         }
     }
@@ -123,7 +123,7 @@ impl ToolFiles {
                 } = &declared.rules
                 {
                     if let Err(SchemaError::InvalidSchema(reason)) =
-                        self.schema.check(schema, &json!({}))
+                        self.schema_validator.check(schema, &json!({}))
                     {
                         problems.push(format!("{folder}/schema.json: {reason}"));
                     }

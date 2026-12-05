@@ -6,7 +6,6 @@ use std::{
 };
 
 use include_dir::{Dir, include_dir};
-use node::{Node, NodeError};
 use serde::{Deserialize, Serialize};
 use tool::{Manifest, Tool, ToolError};
 
@@ -42,8 +41,6 @@ pub enum ToolsError {
     Io(#[from] io::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
-    #[error(transparent)]
-    Node(#[from] NodeError),
 }
 
 /// Installed tools as parsed from disk, so reading and writing their data
@@ -176,7 +173,6 @@ fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {
 /// their data, so the data goes with the last of them.
 pub fn uninstall(
     files: &FileSystem,
-    node: &Node,
     loaded: &LoadedTools,
     tool_id: &str,
 ) -> Result<(), ToolsError> {
@@ -188,9 +184,7 @@ pub fn uninstall(
             return Ok(());
         }
     }
-    let data = node.tool(removed);
-    data.delete()?;
-    fs::remove_dir_all(files.network_dir(data.network_id())?)?;
+    fs::remove_dir_all(files.network_dir(&removed.network_id().to_hex())?)?;
     Ok(())
 }
 

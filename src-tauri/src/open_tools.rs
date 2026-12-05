@@ -1,6 +1,8 @@
+use sandbox::QuickJsSandbox;
+use schema::JsonSchemaValidator;
 use std::{collections::HashMap, sync::Arc};
 
-use node::{Node, ToolNetwork};
+use node::ToolNode;
 use tokio::sync::Mutex;
 
 use crate::{filesystem::FileSystem, tools::LoadedTools};
@@ -12,34 +14,41 @@ fn mailbox_url() -> Option<String> {
         .or_else(|| option_env!("MAILBOX_URL").map(str::to_string))
 }
 
-/// The networks of the tools that are open right now. A tool's network runs
-/// only while it is open; closed tools catch up through mailboxes when opened.
+/// The nodes of the tools that are open right now. A tool's node runs only
+/// while it is open; closed tools catch up through mailboxes when opened.
 #[derive(Default)]
-pub struct OpenNetworks(Mutex<HashMap<String, Arc<ToolNetwork>>>);
+pub struct OpenTools(Mutex<HashMap<String, Arc<ToolNode>>>);
 
-impl OpenNetworks {
+impl OpenTools {
     pub async fn open(
         &self,
         files: &FileSystem,
-        node: &Node,
         loaded: &LoadedTools,
+        schema_validator: &Arc<JsonSchemaValidator>,
+        sandbox: &Arc<QuickJsSandbox>,
         tool_id: &str,
-    ) -> Result<Arc<ToolNetwork>, String> {
+    ) -> Result<Arc<ToolNode>, String> {
         let mut open = self.0.lock().await;
         if let Some(network) = open.get(tool_id) {
             return Ok(network.clone());
         }
         let tool = loaded.get(tool_id).map_err(|error| error.to_string())?;
-        let data = node.tool(tool);
         let dir = files
-            .network_dir(data.network_id())
+            .network_dir(&tool.network_id().to_hex())
             .map_err(|error| error.to_string())?;
         let credentials = files.credentials().map_err(|error| error.to_string())?;
-        let key = files.node_key().map_err(|error| error.to_string())?;
+        let key = files.database_key().map_err(|error| error.to_string())?;
         let network = Arc::new(
-            ToolNetwork::open(data, credentials, &dir, &key)
-                .await
-                .map_err(|error| error.to_string())?,
+            ToolNode::open(
+                tool,
+                schema_validator.clone(),
+                sandbox.clone(),
+                credentials,
+                &dir,
+                &key,
+            )
+            .await
+            .map_err(|error| error.to_string())?,
         );
         if let Some(url) = mailbox_url()
             && let Err(error) = network.connect_mailbox(&url).await
@@ -51,7 +60,7 @@ impl OpenNetworks {
         Ok(network)
     }
 
-    pub async fn get(&self, tool_id: &str) -> Result<Arc<ToolNetwork>, String> {
+    pub async fn get(&self, tool_id: &str) -> Result<Arc<ToolNode>, String> {
         self.0
             .lock()
             .await

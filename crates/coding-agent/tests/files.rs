@@ -2,7 +2,7 @@ use std::{fs, sync::Arc};
 
 use coding_agent::{FilesError, ToolFiles};
 use sandbox::QuickJsSandbox;
-use schema::CachedJsonSchema;
+use schema::JsonSchemaValidator;
 
 fn tool_files_with(files: &[(&str, &str)]) -> (tempfile::TempDir, ToolFiles) {
     let dir = tempfile::tempdir().unwrap();
@@ -33,7 +33,7 @@ fn tool_files_with(files: &[(&str, &str)]) -> (tempfile::TempDir, ToolFiles) {
     }
     let tool_files = ToolFiles::new(
         dir.path().to_path_buf(),
-        Arc::new(CachedJsonSchema::default()),
+        Arc::new(JsonSchemaValidator::default()),
         Arc::new(QuickJsSandbox::default()),
     );
     (dir, tool_files)

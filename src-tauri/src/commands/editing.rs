@@ -1,7 +1,10 @@
+use std::sync::Arc;
+
+use sandbox::QuickJsSandbox;
+use schema::JsonSchemaValidator;
 use tauri::State;
 
 use crate::{
-    Engines,
     editing::{self, EditingSessions},
     filesystem::FileSystem,
     tools::LoadedTools,
@@ -11,13 +14,23 @@ use crate::{
 #[tauri::command]
 pub async fn request_change(
     files: State<'_, FileSystem>,
-    engines: State<'_, Engines>,
+    schema_validator: State<'_, Arc<JsonSchemaValidator>>,
+    sandbox: State<'_, Arc<QuickJsSandbox>>,
     loaded: State<'_, LoadedTools>,
     sessions: State<'_, EditingSessions>,
     tool_id: String,
     request: String,
 ) -> Result<String, String> {
-    editing::change_tool(&files, &engines, &loaded, &sessions, &tool_id, &request).await
+    editing::change_tool(
+        &files,
+        &schema_validator,
+        &sandbox,
+        &loaded,
+        &sessions,
+        &tool_id,
+        &request,
+    )
+    .await
 }
 
 #[tauri::command]

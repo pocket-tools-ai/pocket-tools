@@ -1,4 +1,4 @@
-use schema::{JsonSchema, SchemaError};
+use schema::{SchemaError, SchemaValidator};
 use serde_json::Value;
 use tool::{OpRules, OpType, OpTypeLookup, Tool, UnknownOpType};
 
@@ -15,7 +15,7 @@ pub enum Rejection {
 /// Whether the payload has the shape its operation type declares.
 pub fn check(
     tool: &Tool,
-    engine: &dyn JsonSchema,
+    schema_validator: &dyn SchemaValidator,
     topic_type: &str,
     op_type: &str,
     payload: &Value,
@@ -27,20 +27,22 @@ pub fn check(
     else {
         return Ok(());
     };
-    engine.check(schema, payload).map_err(Rejection::Schema)
+    schema_validator
+        .check(schema, payload)
+        .map_err(Rejection::Schema)
 }
 
 /// Moves a received operation to schema-ok or rejected.
 pub fn process(
     store: &Store,
     tool: &Tool,
-    engine: &dyn JsonSchema,
+    schema_validator: &dyn SchemaValidator,
     topic_type: &str,
     received: &StoredOp,
 ) -> Result<Result<(), Rejection>, StoreError> {
     let outcome = check(
         tool,
-        engine,
+        schema_validator,
         topic_type,
         &received.op.op_type,
         &received.op.payload,

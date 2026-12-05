@@ -2,7 +2,7 @@ mod blobs;
 mod commands;
 mod editing;
 mod filesystem;
-mod networks;
+mod open_tools;
 mod profile;
 mod tool_protocol;
 mod tools;
@@ -10,26 +10,9 @@ mod tools;
 use std::sync::Arc;
 
 use filesystem::FileSystem;
-use node::Node;
-use sandbox::{QuickJsSandbox, Sandbox};
-use schema::{CachedJsonSchema, JsonSchema};
+use sandbox::QuickJsSandbox;
+use schema::JsonSchemaValidator;
 use tauri::Manager;
-
-/// One of each for the whole app, so their caches serve every tool.
-#[derive(Clone)]
-pub struct Engines {
-    pub schema: Arc<dyn JsonSchema + Send + Sync>,
-    pub sandbox: Arc<dyn Sandbox + Send + Sync>,
-}
-
-impl Default for Engines {
-    fn default() -> Self {
-        Engines {
-            schema: Arc::new(CachedJsonSchema::default()),
-            sandbox: Arc::new(QuickJsSandbox::default()),
-        }
-    }
-}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -38,19 +21,13 @@ pub fn run() {
         .plugin(tauri_plugin_subscriptions::init())
         .setup(|app| {
             let files = FileSystem::new(app.handle())?;
-            let engines = Engines::default();
-            let node = Node::open(
-                &files.node_db_path(),
-                &files.node_key()?,
-                engines.schema.clone(),
-                engines.sandbox.clone(),
-            )?;
-            app.manage(node);
-            app.manage(engines);
+            // One of each serves every tool, so their caches stay warm.
+            app.manage(Arc::new(JsonSchemaValidator::default()));
+            app.manage(Arc::new(QuickJsSandbox::default()));
             app.manage(tools::LoadedTools::new(files.clone()));
             app.manage(files);
             app.manage(editing::EditingSessions::default());
-            app.manage(networks::OpenNetworks::default());
+            app.manage(open_tools::OpenTools::default());
             Ok(())
         })
         .register_uri_scheme_protocol(tool_protocol::SCHEME, |context, request| {

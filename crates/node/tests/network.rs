@@ -5,28 +5,24 @@ use std::{path::Path, sync::Arc, time::Duration};
 use fixtures::list_tool;
 use futures::{Stream, StreamExt};
 use mailbox_client::backends::mem::MemMailbox;
-use node::{
-    Credentials, MailboxOperation, NetworkError, Node, NodeError, Rejection, Store, ToolNetwork,
-};
+use node::{Credentials, MailboxOperation, NodeError, Rejection, ToolNode, ToolNodeError};
 use sandbox::QuickJsSandbox;
-use schema::CachedJsonSchema;
+use schema::JsonSchemaValidator;
 use serde_json::json;
 
 const DATABASE_KEY: [u8; 32] = [3; 32];
 
-fn local_node(dir: &Path) -> Node {
-    Node::with_store(
-        Store::open(&dir.join("node.db"), &DATABASE_KEY).unwrap(),
-        Arc::new(CachedJsonSchema::default()),
+async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
+    ToolNode::open_offline(
+        list_tool(""),
+        Arc::new(JsonSchemaValidator::default()),
         Arc::new(QuickJsSandbox::default()),
+        credentials.clone(),
+        dir,
+        &DATABASE_KEY,
     )
-}
-
-async fn open(dir: &Path, credentials: &Credentials) -> ToolNetwork {
-    let data = local_node(dir).tool(list_tool(""));
-    ToolNetwork::open_offline(data, credentials.clone(), dir, &DATABASE_KEY)
-        .await
-        .unwrap()
+    .await
+    .unwrap()
 }
 
 async fn next<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> T {
@@ -107,7 +103,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         .await;
     assert!(matches!(
         blank,
-        Err(NetworkError::Node(NodeError::Rejected(
+        Err(ToolNodeError::Node(NodeError::Rejected(
             Rejection::Validation(_)
         )))
     ));
@@ -116,7 +112,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         .await;
     assert!(matches!(
         wrong_shape,
-        Err(NetworkError::Node(NodeError::Rejected(Rejection::Schema(
+        Err(ToolNodeError::Node(NodeError::Rejected(Rejection::Schema(
             _
         ))))
     ));

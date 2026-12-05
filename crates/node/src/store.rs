@@ -265,14 +265,6 @@ impl Store {
             .op(network, hash)?
             .filter(|stored| stored.status == Status::Valid))
     }
-
-    pub fn delete_network(&self, network: &str) -> Result<(), StoreError> {
-        self.connection
-            .execute("DELETE FROM operations WHERE network = ?1", [network])?;
-        self.connection
-            .execute("DELETE FROM topics WHERE network = ?1", [network])?;
-        Ok(())
-    }
 }
 
 pub struct StoredOp {

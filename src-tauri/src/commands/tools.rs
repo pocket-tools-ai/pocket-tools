@@ -1,11 +1,13 @@
-use node::Node;
+use std::sync::Arc;
+
+use sandbox::QuickJsSandbox;
+use schema::JsonSchemaValidator;
 use tauri::State;
 
 use crate::{
-    Engines,
     editing::{self, EditingSessions},
     filesystem::FileSystem,
-    networks::OpenNetworks,
+    open_tools::OpenTools,
     tools::{self, InstalledTool, LoadedTools, ToolDraft},
 };
 
@@ -17,7 +19,8 @@ pub fn list_tools(files: State<'_, FileSystem>) -> Result<Vec<InstalledTool>, St
 #[tauri::command]
 pub async fn create_tool(
     files: State<'_, FileSystem>,
-    engines: State<'_, Engines>,
+    schema_validator: State<'_, Arc<JsonSchemaValidator>>,
+    sandbox: State<'_, Arc<QuickJsSandbox>>,
     loaded: State<'_, LoadedTools>,
     sessions: State<'_, EditingSessions>,
     draft: ToolDraft,
@@ -28,7 +31,8 @@ pub async fn create_tool(
     // person lands in the obrador and can ask again.
     if let Err(error) = editing::change_tool(
         &files,
-        &engines,
+        &schema_validator,
+        &sandbox,
         &loaded,
         &sessions,
         &created.id,
@@ -44,13 +48,12 @@ pub async fn create_tool(
 #[tauri::command]
 pub async fn delete_tool(
     files: State<'_, FileSystem>,
-    node: State<'_, Node>,
     loaded: State<'_, LoadedTools>,
     sessions: State<'_, EditingSessions>,
-    networks: State<'_, OpenNetworks>,
+    open_tools: State<'_, OpenTools>,
     tool_id: String,
 ) -> Result<(), String> {
     sessions.end(&tool_id);
-    networks.close(&tool_id).await;
-    tools::uninstall(&files, &node, &loaded, &tool_id).map_err(|error| error.to_string())
+    open_tools.close(&tool_id).await;
+    tools::uninstall(&files, &loaded, &tool_id).map_err(|error| error.to_string())
 }

@@ -4,21 +4,22 @@ use std::{sync::Arc, time::Duration};
 
 use fixtures::{list_tool, published};
 use futures::{Stream, StreamExt};
-use node::{Node, NodeError, Op, Store, ToolData};
+use node::{NodeError, Op, Store, ToolData};
 use sandbox::QuickJsSandbox;
-use schema::CachedJsonSchema;
+use schema::JsonSchemaValidator;
 use serde_json::json;
 
-fn node() -> Node {
-    Node::with_store(
-        Store::open_in_memory().unwrap(),
-        Arc::new(CachedJsonSchema::default()),
+fn list_with(store: Store) -> ToolData {
+    ToolData::new(
+        list_tool(""),
+        store,
+        Arc::new(JsonSchemaValidator::default()),
         Arc::new(QuickJsSandbox::default()),
     )
 }
 
-fn list(node: &Node) -> ToolData {
-    node.tool(list_tool(""))
+fn list() -> ToolData {
+    list_with(Store::open_in_memory().unwrap())
 }
 
 async fn next<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> T {
@@ -36,8 +37,7 @@ async fn stays_quiet<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> bool {
 
 #[tokio::test]
 async fn topics_are_sent_whole_when_the_list_changes() {
-    let node = node();
-    let tool = list(&node);
+    let tool = list();
     let mut topics = Box::pin(tool.topics());
     assert_eq!(next(&mut topics).await, Vec::new());
 
@@ -53,15 +53,13 @@ async fn topics_are_sent_whole_when_the_list_changes() {
 
 #[tokio::test]
 async fn a_topic_must_be_of_one_of_the_tools_types() {
-    let node = node();
-    let refused = list(&node).topic("songs", "");
+    let refused = list().topic("songs", "");
     assert!(matches!(refused, Err(NodeError::UnknownTopicType(_))));
 }
 
 #[tokio::test]
 async fn a_log_sends_everything_first_and_then_only_what_is_new() {
-    let node = node();
-    let tool = list(&node);
+    let tool = list();
     let topic = tool.topic("items", "").unwrap().topic_ref;
     tool.receive(
         &topic,
@@ -109,8 +107,7 @@ async fn a_log_sends_everything_first_and_then_only_what_is_new() {
 
 #[tokio::test]
 async fn an_empty_log_still_sends_its_empty_snapshot() {
-    let node = node();
-    let tool = list(&node);
+    let tool = list();
     let topic = tool.topic("items", "").unwrap().topic_ref;
     let mut log = Box::pin(tool.log(&topic, "nobody"));
     assert_eq!(next(&mut log).await, Vec::new());
@@ -119,8 +116,7 @@ async fn an_empty_log_still_sends_its_empty_snapshot() {
 
 #[tokio::test]
 async fn a_write_elsewhere_sends_nothing() {
-    let node = node();
-    let tool = list(&node);
+    let tool = list();
     let topic = tool.topic("items", "").unwrap().topic_ref;
     let other_topic = tool.topic("items", "other").unwrap().topic_ref;
     tool.receive(
@@ -147,8 +143,7 @@ async fn a_write_elsewhere_sends_nothing() {
 
 #[tokio::test]
 async fn what_the_rules_refuse_never_shows() {
-    let node = node();
-    let tool = list(&node);
+    let tool = list();
     let topic = tool.topic("items", "").unwrap().topic_ref;
     tool.receive(
         &topic,
@@ -169,8 +164,7 @@ async fn what_the_rules_refuse_never_shows() {
 
 #[tokio::test]
 async fn validate_can_look_at_what_an_operation_refers_to() {
-    let node = node();
-    let tool = list(&node);
+    let tool = list();
     let topic = tool.topic("items", "").unwrap().topic_ref;
     tool.receive(
         &topic,
@@ -211,49 +205,16 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
 }
 
 #[tokio::test]
-async fn tools_that_only_look_different_share_their_data() {
-    let node = node();
-    let plain = node.tool(list_tool(""));
-    let restyled = node.tool(list_tool("h1 { color: red }"));
-    let topic = plain.topic("items", "").unwrap();
-
-    let mut seen_by_restyled = Box::pin(restyled.topics());
-    assert_eq!(next(&mut seen_by_restyled).await, vec![topic]);
-}
-
-#[tokio::test]
-async fn deleting_a_tools_data_empties_its_streams() {
-    let node = node();
-    let tool = list(&node);
-    tool.topic("items", "").unwrap();
-    let mut topics = Box::pin(tool.topics());
-    assert_eq!(next(&mut topics).await.len(), 1);
-
-    tool.delete().unwrap();
-    assert_eq!(next(&mut topics).await, Vec::new());
-}
-
-#[tokio::test]
 async fn data_survives_reopening_the_encrypted_file() {
     let dir = tempfile::tempdir().unwrap();
     let database = dir.path().join("node.db");
     let key = [7u8; 32];
-    let open = |key: &[u8; 32]| {
-        Node::open(
-            &database,
-            key,
-            Arc::new(CachedJsonSchema::default()),
-            Arc::new(QuickJsSandbox::default()),
-        )
-    };
+    let open = |key: &[u8; 32]| Store::open(&database, key).map(list_with);
 
-    let topic = {
-        let node = open(&key).unwrap();
-        list(&node).topic("items", "").unwrap()
-    };
+    let topic = open(&key).unwrap().topic("items", "").unwrap();
 
     let reopened = open(&key).unwrap();
-    let mut topics = Box::pin(list(&reopened).topics());
+    let mut topics = Box::pin(reopened.topics());
     assert_eq!(next(&mut topics).await, vec![topic]);
     drop(topics);
     drop(reopened);
@@ -276,8 +237,7 @@ fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {
 
 #[tokio::test]
 async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
-    let node = node();
-    let tool = list(&node);
+    let tool = list();
     let topic = tool.topic("items", "").unwrap().topic_ref;
     let mut log = Box::pin(tool.log(&topic, "joan"));
     assert_eq!(next(&mut log).await, Vec::new());
@@ -294,8 +254,7 @@ async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
 
 #[tokio::test]
 async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
-    let node = node();
-    let tool = list(&node);
+    let tool = list();
     let topic = tool.topic("items", "").unwrap().topic_ref;
 
     tool.receive(&topic, 0, &from_peer("j0", 0, "pomes", &[]))
@@ -312,13 +271,13 @@ async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
 
 #[tokio::test]
 async fn the_same_type_and_key_give_the_same_topic_on_every_device() {
-    let marta = node();
-    let joan = node();
-    let on_martas = list(&marta).topic("items", "").unwrap();
-    let on_joans = list(&joan).topic("items", "").unwrap();
+    let martas = list();
+    let joans = list();
+    let on_martas = martas.topic("items", "").unwrap();
+    let on_joans = joans.topic("items", "").unwrap();
     assert_eq!(on_martas, on_joans);
 
-    let keyed = list(&marta).topic("items", "weekend").unwrap();
+    let keyed = martas.topic("items", "weekend").unwrap();
     assert_ne!(keyed.topic_ref, on_martas.topic_ref);
 }
 
@@ -340,8 +299,7 @@ fn the_type_is_part_of_the_topic() {
 
 #[tokio::test]
 async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
-    let node = node();
-    let tool = list(&node);
+    let tool = list();
     let unfollowed = node::topic_ref("someone else's network", "items", "");
 
     let received = tool.receive(&unfollowed, 0, &from_peer("j0", 0, "pomes", &[]));

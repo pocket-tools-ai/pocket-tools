@@ -47,15 +47,11 @@ impl FileSystem {
         self.app_data_dir.join("profile.json")
     }
 
-    /// The encrypted database with every tool's topics and operations.
-    pub fn node_db_path(&self) -> PathBuf {
-        self.app_data_dir.join("node.db")
-    }
-
-    // TODO: keep this key in the device keystore. Stored beside the database,
-    // it only protects against someone who gets the database file alone.
-    pub fn node_key(&self) -> io::Result<[u8; 32]> {
-        let path = self.app_data_dir.join("node.key");
+    // TODO: keep this key in the device keystore. Stored beside the databases,
+    // it only protects against someone who gets a database file alone.
+    /// Encrypts every tool's databases.
+    pub fn database_key(&self) -> io::Result<[u8; 32]> {
+        let path = self.app_data_dir.join("database.key");
         if let Ok(stored) = fs::read(&path)
             && let Ok(key) = <[u8; 32]>::try_from(stored.as_slice())
         {
@@ -83,8 +79,8 @@ impl FileSystem {
         Ok(credentials)
     }
 
-    /// The p2panda and mailbox databases of one tool's network. Tools that
-    /// only look different share it.
+    /// Everything one tool's node stores. Tools that only look different
+    /// share it.
     pub fn network_dir(&self, network_id: &str) -> io::Result<PathBuf> {
         let dir = self.app_data_dir.join("networks").join(network_id);
         fs::create_dir_all(&dir)?;
@@ -124,9 +120,9 @@ mod tests {
     }
 
     #[test]
-    fn the_node_key_stays_the_same_between_launches() {
+    fn the_database_key_stays_the_same_between_launches() {
         let (_folder, files) = FileSystem::temporary();
-        let first = files.node_key().unwrap();
-        assert_eq!(files.node_key().unwrap(), first);
+        let first = files.database_key().unwrap();
+        assert_eq!(files.database_key().unwrap(), first);
     }
 }

@@ -49,13 +49,17 @@ impl ToolData {
         let Some(topic_type) = store.topic_type(&self.network, &received.topic)? else {
             return Ok(None);
         };
-        let schema = self.shared.schema.as_ref();
-        if let Err(rejection) =
-            processors::schema::process(store, &self.tool, schema, &topic_type, &received)?
-        {
+        let schema_validator = self.schema_validator.as_ref();
+        if let Err(rejection) = processors::schema::process(
+            store,
+            &self.tool,
+            schema_validator,
+            &topic_type,
+            &received,
+        )? {
             return Ok(Some(Err(rejection.into())));
         }
-        let sandbox = self.shared.sandbox.as_ref();
+        let sandbox = self.sandbox.as_ref();
         let validated = processors::validation::process(
             store,
             &self.tool,

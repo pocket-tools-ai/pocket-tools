@@ -13,18 +13,18 @@ pub enum SchemaError {
     Mismatch(String),
 }
 
-pub trait JsonSchema {
+pub trait SchemaValidator {
     fn check(&self, schema: &Value, instance: &Value) -> Result<(), SchemaError>;
 }
 
 /// Parses each schema once and reuses it, since the same few schemas check
 /// every operation of a tool.
 #[derive(Default)]
-pub struct CachedJsonSchema {
+pub struct JsonSchemaValidator {
     validators_by_schema: Mutex<HashMap<String, Arc<jsonschema::Validator>>>,
 }
 
-impl CachedJsonSchema {
+impl JsonSchemaValidator {
     fn validator(&self, schema: &Value) -> Result<Arc<jsonschema::Validator>, SchemaError> {
         let schema_text = schema.to_string();
         let mut validators = self
@@ -42,7 +42,7 @@ impl CachedJsonSchema {
     }
 }
 
-impl JsonSchema for CachedJsonSchema {
+impl SchemaValidator for JsonSchemaValidator {
     fn check(&self, schema: &Value, instance: &Value) -> Result<(), SchemaError> {
         self.validator(schema)?
             .validate(instance)

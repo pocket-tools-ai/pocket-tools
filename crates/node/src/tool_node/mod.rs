@@ -1,6 +1,6 @@
 mod mailbox;
 
-use std::{collections::HashMap, path::Path, str::FromStr, time::Duration};
+use std::{collections::HashMap, path::Path, str::FromStr, sync::Arc, time::Duration};
 
 use mailbox::ToolMailboxStore;
 pub use mailbox::{AuthorLog, MailboxOperation};
@@ -21,14 +21,20 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::{sync::Mutex, task::JoinHandle};
 use tokio_stream::{StreamExt, wrappers::ReceiverStream};
 
-use crate::{NodeError, Op, ToolData, processors::Envelope};
+use tool::Tool;
 
+use sandbox::Sandbox;
+use schema::SchemaValidator;
+
+use crate::{NodeError, Op, Store, ToolData, processors::Envelope};
+
+const DATA_DATABASE: &str = "data.db";
 const NETWORK_DATABASE: &str = "network.db";
 const MAILBOXES_DATABASE: &str = "mailboxes.db";
 
 #[derive(thiserror::Error, Debug)]
-pub enum NetworkError {
-    #[error("the tool's network could not start: {0}")]
+pub enum ToolNodeError {
+    #[error("the tool's node could not start: {0}")]
     Spawn(String),
     #[error("the tool's database could not be opened: {0}")]
     Database(String),
@@ -42,10 +48,11 @@ pub enum NetworkError {
 
 type ToolMailboxes = Mailboxes<MailboxOperation, ToolMailboxStore>;
 
-/// The p2panda node of one tool, running while the tool is open. Everything it
-/// receives, from peers or mailboxes, goes through the tool's rules before
-/// anyone sees it.
-pub struct ToolNetwork {
+/// Everything one tool has on this device, running while the tool is open:
+/// its data and rules, its p2panda node and its mailboxes, all in the tool's
+/// folder. Everything it receives, from peers or mailboxes, goes through the
+/// tool's rules before anyone sees it.
+pub struct ToolNode {
     p2panda: p2panda::Node,
     mailboxes: ToolMailboxes,
     data: ToolData,
@@ -54,9 +61,9 @@ pub struct ToolNetwork {
     tasks: Mutex<Vec<JoinHandle<()>>>,
 }
 
-fn network_id(data: &ToolData) -> Result<[u8; 32], NetworkError> {
+fn network_id(data: &ToolData) -> Result<[u8; 32], ToolNodeError> {
     let bytes = blake3::Hash::from_hex(data.network_id())
-        .map_err(|error| NetworkError::Spawn(error.to_string()))?;
+        .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
     Ok(*bytes.as_bytes())
 }
 
@@ -66,10 +73,22 @@ fn p2panda_topic(topic_ref: &str) -> Result<Topic, NodeError> {
     Ok(Topic::from(*bytes.as_bytes()))
 }
 
-async fn open_database(path: &Path, key: &[u8; 32]) -> Result<sqlx::SqlitePool, NetworkError> {
+fn open_data(
+    tool: Arc<Tool>,
+    schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
+    sandbox: Arc<dyn Sandbox + Send + Sync>,
+    dir: &Path,
+    database_key: &[u8; 32],
+) -> Result<ToolData, ToolNodeError> {
+    let store = Store::open(&dir.join(DATA_DATABASE), database_key)
+        .map_err(|error| ToolNodeError::Database(error.to_string()))?;
+    Ok(ToolData::new(tool, store, schema_validator, sandbox))
+}
+
+async fn open_database(path: &Path, key: &[u8; 32]) -> Result<sqlx::SqlitePool, ToolNodeError> {
     let key_hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
     let options = SqliteConnectOptions::from_str(&format!("sqlite://{}", path.display()))
-        .map_err(|error| NetworkError::Database(error.to_string()))?
+        .map_err(|error| ToolNodeError::Database(error.to_string()))?
         .create_if_missing(true)
         // Plain text sits in here too, so the file is encrypted like ours.
         .pragma("key", format!("\"x'{key_hex}'\""))
@@ -78,22 +97,25 @@ async fn open_database(path: &Path, key: &[u8; 32]) -> Result<sqlx::SqlitePool, 
         .max_connections(4)
         .connect_with(options)
         .await
-        .map_err(|error| NetworkError::Database(error.to_string()))?;
+        .map_err(|error| ToolNodeError::Database(error.to_string()))?;
     p2panda_store::sqlite::run_pending_migrations(&pool)
         .await
-        .map_err(|error| NetworkError::Database(error.to_string()))?;
+        .map_err(|error| ToolNodeError::Database(error.to_string()))?;
     Ok(pool)
 }
 
-impl ToolNetwork {
-    /// Opens the tool's network and looks for others in it. `dir` holds this
-    /// tool's network databases.
+impl ToolNode {
+    /// Opens the tool's node and looks for others in its network. `dir` holds
+    /// this tool's databases, all encrypted with `database_key`.
     pub async fn open(
-        data: ToolData,
+        tool: Arc<Tool>,
+        schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
+        sandbox: Arc<dyn Sandbox + Send + Sync>,
         credentials: Credentials,
         dir: &Path,
         database_key: &[u8; 32],
-    ) -> Result<Self, NetworkError> {
+    ) -> Result<Self, ToolNodeError> {
+        let data = open_data(tool, schema_validator, sandbox, dir, database_key)?;
         let pool = open_database(&dir.join(NETWORK_DATABASE), database_key).await?;
         let builder =
             Self::builder(&data, &credentials, pool.clone())?.mdns_mode(MdnsDiscoveryMode::Active);
@@ -103,11 +125,14 @@ impl ToolNetwork {
     /// Opens the tool's network without connecting to peers, though mailboxes
     /// still reach it: for tests, and for catching up in the background.
     pub async fn open_offline(
-        data: ToolData,
+        tool: Arc<Tool>,
+        schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
+        sandbox: Arc<dyn Sandbox + Send + Sync>,
         credentials: Credentials,
         dir: &Path,
         database_key: &[u8; 32],
-    ) -> Result<Self, NetworkError> {
+    ) -> Result<Self, ToolNodeError> {
+        let data = open_data(tool, schema_validator, sandbox, dir, database_key)?;
         let pool = open_database(&dir.join(NETWORK_DATABASE), database_key).await?;
         let builder = Self::builder(&data, &credentials, pool.clone())?.offline();
         Self::spawn(builder, pool, dir, data, credentials).await
@@ -117,7 +142,7 @@ impl ToolNetwork {
         data: &ToolData,
         credentials: &Credentials,
         pool: sqlx::SqlitePool,
-    ) -> Result<p2panda::NodeBuilder, NetworkError> {
+    ) -> Result<p2panda::NodeBuilder, ToolNodeError> {
         Ok(p2panda::Node::builder()
             .network_id(network_id(data)?)
             .credentials(credentials.clone())
@@ -133,11 +158,11 @@ impl ToolNetwork {
         dir: &Path,
         data: ToolData,
         credentials: Credentials,
-    ) -> Result<Self, NetworkError> {
+    ) -> Result<Self, ToolNodeError> {
         let p2panda = builder
             .spawn()
             .await
-            .map_err(|error| NetworkError::Spawn(error.to_string()))?;
+            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
         let mailboxes = Mailboxes::spawn_with_db(
             dir.join(MAILBOXES_DATABASE),
             &sqlite_gate::SqliteGate::new(),
@@ -147,9 +172,9 @@ impl ToolNetwork {
             MailboxesConfig::default(),
         )
         .await
-        .map_err(|error| NetworkError::Database(error.to_string()))?;
+        .map_err(|error| ToolNodeError::Database(error.to_string()))?;
 
-        let network = ToolNetwork {
+        let network = ToolNode {
             p2panda,
             mailboxes,
             data,
@@ -181,8 +206,8 @@ impl ToolNetwork {
 
     /// Catch up through the mailbox server at `url` (one of Dash Chat's), and
     /// leave what this device publishes there.
-    pub async fn connect_mailbox(&self, url: &str) -> Result<(), NetworkError> {
-        let unreachable = |reason: String| NetworkError::Mailbox {
+    pub async fn connect_mailbox(&self, url: &str) -> Result<(), ToolNodeError> {
+        let unreachable = |reason: String| ToolNodeError::Mailbox {
             url: url.to_string(),
             reason,
         };
@@ -214,13 +239,13 @@ impl ToolNetwork {
     }
 
     /// Follows the topic of this type and key, the same one on every device.
-    pub async fn topic(&self, topic_type: &str, key: &str) -> Result<crate::Topic, NetworkError> {
+    pub async fn topic(&self, topic_type: &str, key: &str) -> Result<crate::Topic, ToolNodeError> {
         let topic = self.data.topic(topic_type, key)?;
         self.follow(&topic.topic_ref).await?;
         Ok(topic)
     }
 
-    async fn follow(&self, topic_ref: &str) -> Result<(), NetworkError> {
+    async fn follow(&self, topic_ref: &str) -> Result<(), ToolNodeError> {
         let mut publishers = self.publishers.lock().await;
         if publishers.contains_key(topic_ref) {
             return Ok(());
@@ -230,7 +255,7 @@ impl ToolNetwork {
             .p2panda
             .stream_from::<Envelope>(topic, StreamFrom::Frontier, None)
             .await
-            .map_err(|error| NetworkError::Spawn(error.to_string()))?;
+            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
         publishers.insert(topic_ref.to_string(), publisher.clone());
         drop(publishers);
 
@@ -244,7 +269,7 @@ impl ToolNetwork {
             .mailboxes
             .subscribe(topic)
             .await
-            .map_err(|error| NetworkError::Spawn(error.to_string()))?;
+            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
         if let Some(from_mailboxes) = from_mailboxes {
             // p2panda checks what arrives and drops what it already has.
             let operations = ReceiverStream::new(from_mailboxes).map(Operation::from);
@@ -266,7 +291,7 @@ impl ToolNetwork {
         op_type: &str,
         payload: Value,
         refs: Vec<String>,
-    ) -> Result<String, NetworkError> {
+    ) -> Result<String, ToolNodeError> {
         let deps = self
             .data
             .prepare(topic_ref, &self.author(), op_type, &payload, refs)?;
@@ -282,7 +307,7 @@ impl ToolNetwork {
         let published = publisher
             .publish(envelope)
             .await
-            .map_err(|error| NetworkError::Publish(error.to_string()))?;
+            .map_err(|error| ToolNodeError::Publish(error.to_string()))?;
         let hash = published.hash().to_hex();
         drop(publishers);
         self.data.wait_until_final(&hash).await;

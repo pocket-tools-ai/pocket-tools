@@ -1,3 +1,5 @@
+use sandbox::QuickJsSandbox;
+use schema::JsonSchemaValidator;
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
@@ -7,7 +9,6 @@ use claude_agent::{ClaudeAgent, HttpMessagesApi};
 use coding_agent::{CodingAgent, ToolFiles};
 
 use crate::{
-    Engines,
     filesystem::FileSystem,
     tools::{self, LoadedTools, ToolDraft},
 };
@@ -54,7 +55,8 @@ impl EditingSessions {
 /// Resolves with what the agent says it changed.
 pub async fn change_tool(
     files: &FileSystem,
-    engines: &Engines,
+    schema_validator: &Arc<JsonSchemaValidator>,
+    sandbox: &Arc<QuickJsSandbox>,
     loaded: &LoadedTools,
     sessions: &EditingSessions,
     tool_id: &str,
@@ -63,8 +65,8 @@ pub async fn change_tool(
     let agent = sessions.agent(tool_id)?;
     let tool_files = ToolFiles::new(
         tools::tool_dir(files, tool_id).map_err(|error| error.to_string())?,
-        engines.schema.clone(),
-        engines.sandbox.clone(),
+        schema_validator.clone(),
+        sandbox.clone(),
     );
     let outcome = agent.edit(request, &tool_files).await;
     // Even a failed edit may have changed some files.

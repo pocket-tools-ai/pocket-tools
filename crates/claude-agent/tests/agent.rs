@@ -7,7 +7,7 @@ use std::{
 use claude_agent::{ClaudeAgent, ClientError, MessagesApi};
 use coding_agent::{AgentError, CodingAgent, ToolFiles};
 use sandbox::QuickJsSandbox;
-use schema::CachedJsonSchema;
+use schema::JsonSchemaValidator;
 use serde_json::{Value, json};
 
 /// Plays the model's side of a conversation from a script and keeps what it
@@ -85,7 +85,7 @@ fn tool_files() -> (tempfile::TempDir, ToolFiles) {
     }
     let tool_files = ToolFiles::new(
         dir.path().to_path_buf(),
-        Arc::new(CachedJsonSchema::default()),
+        Arc::new(JsonSchemaValidator::default()),
         Arc::new(QuickJsSandbox::default()),
     );
     (dir, tool_files)
