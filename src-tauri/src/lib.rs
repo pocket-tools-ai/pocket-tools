@@ -68,7 +68,7 @@ pub fn run() {
             commands::tools::delete_tool,
             commands::editing::request_change,
             commands::editing::end_editing_session,
-            commands::data::create_topic,
+            commands::data::open_topic,
             commands::data::create_operation,
             commands::data::subscribe_to_topics,
             commands::data::subscribe_to_authors,

@@ -26,6 +26,21 @@ pub struct Topic {
     #[serde(rename = "ref")]
     pub topic_ref: String,
     pub topic_type: String,
+    /// What the tool named this topic within its type; empty for the one
+    /// topic of that type the whole tool shares.
+    pub key: String,
+}
+
+/// The same tool, topic type and key give the same topic on every device, so
+/// people find each other's data without being told where it is.
+pub fn topic_ref(network: &str, topic_type: &str, key: &str) -> String {
+    let mut hasher = blake3::Hasher::new();
+    for part in [network, topic_type, key] {
+        // Length prefixes keep ("ab", "c") and ("a", "bc") apart.
+        hasher.update(&(part.len() as u64).to_le_bytes());
+        hasher.update(part.as_bytes());
+    }
+    hasher.finalize().to_hex().to_string()
 }
 
 /// How far an operation has come through the processors. `Valid` and

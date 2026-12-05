@@ -1,4 +1,4 @@
-import { createOperation, createTopic, listTopics } from './__eines/api.js';
+import { createOperation, topic } from './__eines/api.js';
 import { ops } from './lib/logs.js';
 import { reactive, watcher } from './lib/signalium.js';
 
@@ -8,17 +8,11 @@ const manifest = await (await fetch('manifest.json')).json();
 document.title = manifest.name;
 document.getElementById('title').textContent = manifest.name;
 
-async function itemsTopic() {
-	const topics = await listTopics();
-	const existing = topics.find(topic => topic.topicType === 'items');
-	return existing?.ref ?? createTopic('items');
-}
+const items = await topic('items');
+const itemOps = ops(items);
 
-const topic = await itemsTopic();
-const topicOps = ops(topic);
-
-const items = reactive(() =>
-	topicOps()
+const shownItems = reactive(() =>
+	itemOps()
 		.filter(op => op.type === 'add-item')
 		.map(op => ({ hash: op.hash, text: op.payload.text })),
 );
@@ -41,8 +35,8 @@ function showItems(shown) {
 	);
 }
 
-const shownItems = watcher(() => items());
-shownItems.addListener(() => showItems(shownItems.value));
+const itemsOnScreen = watcher(() => shownItems());
+itemsOnScreen.addListener(() => showItems(itemsOnScreen.value));
 
 document.getElementById('add-form').addEventListener('submit', async event => {
 	event.preventDefault();
@@ -50,5 +44,5 @@ document.getElementById('add-form').addEventListener('submit', async event => {
 	const text = input.value.trim();
 	if (text.length === 0) return;
 	input.value = '';
-	await createOperation(topic, 'add-item', { text });
+	await createOperation(items, 'add-item', { text });
 });

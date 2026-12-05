@@ -31,10 +31,15 @@ function call(method, ...args) {
 	});
 }
 
-/** Creates a public topic of one of the tool's topic types. Resolves with its ref. */
-export const createTopic = topicType => call('createTopic', topicType);
+/**
+ * Resolves with the ref of the topic of this type and key, the same on every
+ * device that has the tool, and follows it. The empty key is the one topic of
+ * that type the whole tool shares; other keys make more, for example one per
+ * game, or one per item (`topic('comments', itemHash)`).
+ */
+export const topic = (topicType, key = '') => call('topic', topicType, key);
 
-/** Resolves with `{ ref, topicType }` for every topic this tool has. */
+/** Resolves with `{ ref, topicType, key }` for every topic this device follows. */
 export const listTopics = () => call('listTopics');
 
 /**

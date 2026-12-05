@@ -73,17 +73,20 @@ async fn topics_are_sent_whole_when_the_list_changes() {
     let mut topics = Box::pin(tool.topics());
     assert_eq!(next(&mut topics).await, Vec::new());
 
-    let created = tool.create_topic("items").unwrap();
-    assert_eq!(next(&mut topics).await, vec![created.clone()]);
+    let shared = tool.topic("items", "").unwrap();
+    assert_eq!(next(&mut topics).await, vec![shared.clone()]);
 
-    let second = tool.create_topic("items").unwrap();
-    assert_eq!(next(&mut topics).await, vec![created, second]);
+    let second = tool.topic("items", "weekend").unwrap();
+    assert_eq!(next(&mut topics).await, vec![shared.clone(), second]);
+
+    tool.topic("items", "").unwrap();
+    assert!(stays_quiet(&mut topics).await);
 }
 
 #[tokio::test]
 async fn a_topic_must_be_of_one_of_the_tools_types() {
     let node = node();
-    let refused = list(&node).create_topic("songs");
+    let refused = list(&node).topic("songs", "");
     assert!(matches!(refused, Err(NodeError::UnknownTopicType(_))));
 }
 
@@ -91,7 +94,7 @@ async fn a_topic_must_be_of_one_of_the_tools_types() {
 async fn a_log_sends_everything_first_and_then_only_what_is_new() {
     let node = node();
     let tool = list(&node);
-    let topic = tool.create_topic("items").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().topic_ref;
     tool.create_operation(&topic, "add-item", json!({ "text": "pomes" }), vec![])
         .unwrap();
     tool.create_operation(&topic, "add-item", json!({ "text": "pa" }), vec![])
@@ -119,7 +122,7 @@ async fn a_log_sends_everything_first_and_then_only_what_is_new() {
 async fn an_empty_log_still_sends_its_empty_snapshot() {
     let node = node();
     let tool = list(&node);
-    let topic = tool.create_topic("items").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().topic_ref;
     let mut log = Box::pin(tool.log(&topic, "nobody"));
     assert_eq!(next(&mut log).await, Vec::new());
     assert!(stays_quiet(&mut log).await);
@@ -129,8 +132,8 @@ async fn an_empty_log_still_sends_its_empty_snapshot() {
 async fn a_write_elsewhere_sends_nothing() {
     let node = node();
     let tool = list(&node);
-    let topic = tool.create_topic("items").unwrap().topic_ref;
-    let other_topic = tool.create_topic("items").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().topic_ref;
+    let other_topic = tool.topic("items", "other").unwrap().topic_ref;
     tool.create_operation(&topic, "add-item", json!({ "text": "pomes" }), vec![])
         .unwrap();
 
@@ -149,7 +152,7 @@ async fn a_write_elsewhere_sends_nothing() {
 async fn the_rules_refuse_what_they_refuse() {
     let node = node();
     let tool = list(&node);
-    let topic = tool.create_topic("items").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().topic_ref;
 
     let wrong_shape = tool.create_operation(&topic, "add-item", json!({ "text": 3 }), vec![]);
     assert!(matches!(
@@ -175,7 +178,7 @@ async fn the_rules_refuse_what_they_refuse() {
 async fn validate_can_look_at_what_an_operation_refers_to() {
     let node = node();
     let tool = list(&node);
-    let topic = tool.create_topic("items").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().topic_ref;
     let item = tool
         .create_operation(&topic, "add-item", json!({ "text": "pomes" }), vec![])
         .unwrap();
@@ -204,7 +207,7 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
 async fn each_operation_depends_on_what_came_before_it() {
     let node = node();
     let tool = list(&node);
-    let topic = tool.create_topic("items").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().topic_ref;
     let first = tool
         .create_operation(&topic, "add-item", json!({ "text": "pomes" }), vec![])
         .unwrap();
@@ -224,7 +227,7 @@ async fn tools_that_only_look_different_share_their_data() {
     let node = node();
     let plain = node.tool(list_tool(""));
     let restyled = node.tool(list_tool("h1 { color: red }"));
-    let topic = plain.create_topic("items").unwrap();
+    let topic = plain.topic("items", "").unwrap();
 
     let mut seen_by_restyled = Box::pin(restyled.topics());
     assert_eq!(next(&mut seen_by_restyled).await, vec![topic]);
@@ -234,7 +237,7 @@ async fn tools_that_only_look_different_share_their_data() {
 async fn deleting_a_tools_data_empties_its_streams() {
     let node = node();
     let tool = list(&node);
-    tool.create_topic("items").unwrap();
+    tool.topic("items", "").unwrap();
     let mut topics = Box::pin(tool.topics());
     assert_eq!(next(&mut topics).await.len(), 1);
 
@@ -258,7 +261,7 @@ async fn data_survives_reopening_the_encrypted_file() {
 
     let topic = {
         let node = open(&key).unwrap();
-        list(&node).create_topic("items").unwrap()
+        list(&node).topic("items", "").unwrap()
     };
 
     let reopened = open(&key).unwrap();
@@ -287,7 +290,7 @@ fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {
 async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
     let node = node();
     let tool = list(&node);
-    let topic = tool.create_topic("items").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().topic_ref;
     let mut log = Box::pin(tool.log(&topic, "joan"));
     assert_eq!(next(&mut log).await, Vec::new());
 
@@ -305,7 +308,7 @@ async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
 async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
     let node = node();
     let tool = list(&node);
-    let topic = tool.create_topic("items").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().topic_ref;
 
     tool.receive(&topic, 0, &from_peer("j0", 0, "pomes", &[]))
         .unwrap();
@@ -317,4 +320,45 @@ async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
     let mut log = Box::pin(tool.log(&topic, "joan"));
     let hashes: Vec<_> = next(&mut log).await.into_iter().map(|op| op.hash).collect();
     assert_eq!(hashes, vec!["j0"]);
+}
+
+#[tokio::test]
+async fn the_same_type_and_key_give_the_same_topic_on_every_device() {
+    let marta = node();
+    let joan = node();
+    let on_martas = list(&marta).topic("items", "").unwrap();
+    let on_joans = list(&joan).topic("items", "").unwrap();
+    assert_eq!(on_martas, on_joans);
+
+    let keyed = list(&marta).topic("items", "weekend").unwrap();
+    assert_ne!(keyed.topic_ref, on_martas.topic_ref);
+}
+
+#[test]
+fn the_type_is_part_of_the_topic() {
+    assert_ne!(
+        node::topic_ref("network", "items", "a"),
+        node::topic_ref("network", "games", "a")
+    );
+    assert_ne!(
+        node::topic_ref("network", "item", "sa"),
+        node::topic_ref("network", "items", "a")
+    );
+    assert_ne!(
+        node::topic_ref("network", "items", ""),
+        node::topic_ref("other network", "items", "")
+    );
+}
+
+#[tokio::test]
+async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
+    let node = node();
+    let tool = list(&node);
+    let unfollowed = node::topic_ref("someone else's network", "items", "");
+
+    let received = tool.receive(&unfollowed, 0, &from_peer("j0", 0, "pomes", &[]));
+    assert!(matches!(received, Err(NodeError::UnknownTopic(_))));
+
+    let published = tool.create_operation(&unfollowed, "add-item", json!({ "text": "pa" }), vec![]);
+    assert!(matches!(published, Err(NodeError::UnknownTopic(_))));
 }

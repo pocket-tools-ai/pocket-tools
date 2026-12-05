@@ -22,7 +22,7 @@ screen first.
 ## Shape of `app.js`
 
 1. Start Framework7.
-2. Find the tool's topic with `listTopics()`, or create it the first time.
+2. Get the shared topic with `topic('items')`.
 3. `ops(topic)` → `reactive` state → a function that redraws the list.
 4. Event handlers call `createOperation` and nothing else: the screen changes
    when the new operation comes back through the log.

@@ -113,27 +113,24 @@ pub struct ToolData {
 }
 
 impl ToolData {
-    pub fn create_topic(&self, topic_type: &str) -> Result<Topic, NodeError> {
+    /// The topic of this type with this key, the same one on every device
+    /// that has the tool, which this device then follows.
+    pub fn topic(&self, topic_type: &str, key: &str) -> Result<Topic, NodeError> {
         if !self.tool.topic_types.contains_key(topic_type) {
             return Err(UnknownOpType::TopicType(topic_type.to_string()).into());
         }
-        let store = self.shared.store();
-        let position = store.topics(&self.network)?.len();
-        let author = store.author()?;
-        let topic_ref = blake3::hash(
-            json!([self.network, topic_type, author, position, now_micros()])
-                .to_string()
-                .as_bytes(),
-        )
-        .to_hex()
-        .to_string();
         let topic = Topic {
-            topic_ref,
+            topic_ref: crate::topic_ref(&self.network, topic_type, key),
             topic_type: topic_type.to_string(),
+            key: key.to_string(),
         };
+        let store = self.shared.store();
+        let already_followed = store.topic_type(&self.network, &topic.topic_ref)?.is_some();
         store.insert_topic(&self.network, &topic)?;
         drop(store);
-        self.shared.announce_write();
+        if !already_followed {
+            self.shared.announce_write();
+        }
         Ok(topic)
     }
 
@@ -194,6 +191,11 @@ impl ToolData {
     /// arrives. It shows up in the streams once the processors accept it.
     pub fn receive(&self, topic: &str, seq: u64, op: &Op) -> Result<(), NodeError> {
         let store = self.shared.store();
+        // A topic is only followed after working its id out from its type and
+        // key, so an operation can't make a topic count as another type.
+        if store.topic_type(&self.network, topic)?.is_none() {
+            return Err(NodeError::UnknownTopic(topic.to_string()));
+        }
         store.insert_received(&self.network, topic, seq, op)?;
         self.run_processors(&store)?;
         drop(store);

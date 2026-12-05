@@ -12,6 +12,7 @@ fn store() -> Store {
     let topic = Topic {
         topic_ref: TOPIC.to_string(),
         topic_type: "words".to_string(),
+        key: String::new(),
     };
     store.insert_topic(NETWORK, &topic).unwrap();
     store

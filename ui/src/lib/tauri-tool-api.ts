@@ -6,6 +6,7 @@ import { subscribeAppended, subscribeReplaced } from './subscriptions';
 interface Topic {
 	ref: string;
 	topicType: string;
+	key: string;
 }
 
 /** Answers a tool's calls from the node, where its data is stored. */
@@ -19,10 +20,12 @@ export class TauriToolApi implements ToolApi {
 		const toolId = this.toolId;
 		if (method === 'profile') return this.readProfile();
 		if (method === 'listTopics') return this.currentTopics();
-		if (method === 'createTopic') {
-			const topic = await invoke<Topic>('create_topic', {
+		if (method === 'topic') {
+			const [topicType, key] = args;
+			const topic = await invoke<Topic>('open_topic', {
 				toolId,
-				topicType: args[0],
+				topicType,
+				key,
 			});
 			return topic.ref;
 		}

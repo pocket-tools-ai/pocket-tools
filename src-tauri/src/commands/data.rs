@@ -12,14 +12,15 @@ fn tool_data(loaded: &LoadedTools, node: &Node, tool_id: &str) -> Result<ToolDat
 }
 
 #[tauri::command]
-pub fn create_topic(
+pub fn open_topic(
     loaded: State<'_, LoadedTools>,
     node: State<'_, Node>,
     tool_id: String,
     topic_type: String,
+    key: String,
 ) -> Result<Topic, String> {
     tool_data(&loaded, &node, &tool_id)?
-        .create_topic(&topic_type)
+        .topic(&topic_type, &key)
         .map_err(|error| error.to_string())
 }
 

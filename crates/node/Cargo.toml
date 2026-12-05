@@ -9,6 +9,10 @@ blake3 = "1"
 rusqlite = { version = "0.43.0", features = ["bundled-sqlcipher-vendored-openssl", "fallible_uint"] }
 serde = { workspace = true }
 futures-core = "0.3"
+mailbox-client = { workspace = true }
+mailboxes-manager = { workspace = true }
+p2panda = { workspace = true }
+p2panda-core = { workspace = true }
 sandbox = { workspace = true }
 schema = { workspace = true }
 serde_json = { workspace = true }

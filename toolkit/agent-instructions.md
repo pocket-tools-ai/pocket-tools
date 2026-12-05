@@ -42,15 +42,20 @@ the tool API, which every tool finds at `./__eines/api.js`:
 import {
 	blobUrl,
 	createOperation,
-	createTopic,
 	listTopics,
 	profile,
 	subscribeLogs,
+	topic,
 } from './__eines/api.js';
 ```
 
-- `createTopic(topicType)` resolves with the new topic's ref.
-- `listTopics()` resolves with `{ ref, topicType }[]`.
+- `topic(topicType, key = '')` resolves with a topic's ref. The same type and
+  key give the same topic on every device that has the tool, so everyone who
+  calls `topic('items')` shares one list. Use other keys for more topics of a
+  type: a fresh id for each new game (share that id in an operation), or
+  something everyone can work out, like `topic('comments', itemHash)`.
+- `listTopics()` resolves with `{ ref, topicType, key }[]`: the topics this
+  device follows.
 - `createOperation(ref, opType, payload, refs = [])` resolves with the new
   operation's hash, or rejects if the tool's rules refuse it. `refs` are the
   hashes of operations this one is about, such as the item an edit changes.

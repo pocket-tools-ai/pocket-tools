@@ -2,6 +2,7 @@ import type { Profile, ToolApi, ToolLog, ToolOp } from './backend';
 
 interface MockTopic {
 	topicType: string;
+	key: string;
 	ops: ToolOp[];
 	listeners: Set<(logs: ToolLog[]) => void>;
 }
@@ -24,7 +25,10 @@ export class MockToolApi implements ToolApi {
 	constructor(private readProfile: () => Profile | undefined) {}
 
 	async call(method: string, args: unknown[]): Promise<unknown> {
-		if (method === 'createTopic') return this.createTopic(args[0] as string);
+		if (method === 'topic') {
+			const [topicType, key] = args as [string, string];
+			return this.topic(topicType, key);
+		}
 		if (method === 'listTopics') return this.listTopics();
 		if (method === 'profile') return this.readProfile();
 		if (method === 'createOperation') {
@@ -40,15 +44,17 @@ export class MockToolApi implements ToolApi {
 	}
 
 	subscribeLogs(ref: string, onLogs: (logs: ToolLog[]) => void) {
-		const topic = this.topic(ref);
+		const topic = this.followed(ref);
 		topic.listeners.add(onLogs);
 		onLogs(logsOf(topic));
 		return () => topic.listeners.delete(onLogs);
 	}
 
-	private createTopic(topicType: string) {
-		const ref = crypto.randomUUID();
-		this.topics.set(ref, { topicType, ops: [], listeners: new Set() });
+	private topic(topicType: string, key: string) {
+		const ref = JSON.stringify([topicType, key]);
+		if (!this.topics.has(ref)) {
+			this.topics.set(ref, { topicType, key, ops: [], listeners: new Set() });
+		}
 		return ref;
 	}
 
@@ -56,6 +62,7 @@ export class MockToolApi implements ToolApi {
 		return [...this.topics].map(([ref, topic]) => ({
 			ref,
 			topicType: topic.topicType,
+			key: topic.key,
 		}));
 	}
 
@@ -65,7 +72,7 @@ export class MockToolApi implements ToolApi {
 		payload: unknown,
 		refs: string[],
 	) {
-		const topic = this.topic(ref);
+		const topic = this.followed(ref);
 		const heads = topic.ops.slice(-1).map(op => op.hash);
 		const op: ToolOp = {
 			hash: crypto.randomUUID(),
@@ -80,7 +87,7 @@ export class MockToolApi implements ToolApi {
 		return op.hash;
 	}
 
-	private topic(ref: string): MockTopic {
+	private followed(ref: string): MockTopic {
 		const topic = this.topics.get(ref);
 		if (topic === undefined) throw new Error(`There is no topic ${ref}`);
 		return topic;

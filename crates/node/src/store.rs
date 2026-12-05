@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS topics (
     position INTEGER PRIMARY KEY AUTOINCREMENT,
     network TEXT NOT NULL,
     topic TEXT NOT NULL UNIQUE,
-    topic_type TEXT NOT NULL
+    topic_type TEXT NOT NULL,
+    key TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS operations (
     position INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -79,21 +80,22 @@ impl Store {
 
     pub fn insert_topic(&self, network: &str, topic: &Topic) -> Result<(), StoreError> {
         self.connection.execute(
-            "INSERT INTO topics (network, topic, topic_type) VALUES (?1, ?2, ?3)",
-            params![network, topic.topic_ref, topic.topic_type],
+            "INSERT OR IGNORE INTO topics (network, topic, topic_type, key) VALUES (?1, ?2, ?3, ?4)",
+            params![network, topic.topic_ref, topic.topic_type, topic.key],
         )?;
         Ok(())
     }
 
     pub fn topics(&self, network: &str) -> Result<Vec<Topic>, StoreError> {
-        let mut query = self
-            .connection
-            .prepare("SELECT topic, topic_type FROM topics WHERE network = ?1 ORDER BY position")?;
+        let mut query = self.connection.prepare(
+            "SELECT topic, topic_type, key FROM topics WHERE network = ?1 ORDER BY position",
+        )?;
         let topics = query
             .query_map([network], |row| {
                 Ok(Topic {
                     topic_ref: row.get(0)?,
                     topic_type: row.get(1)?,
+                    key: row.get(2)?,
                 })
             })?
             .collect::<Result<_, _>>()?;

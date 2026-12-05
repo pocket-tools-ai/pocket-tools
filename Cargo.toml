@@ -15,6 +15,28 @@ claude-agent = { path = "crates/claude-agent" }
 tool = { path = "crates/tool" }
 schema = { path = "crates/schema" }
 
+# The Dash Chat fork of p2panda (upstream 0.8.1 plus Dash Chat's patches), at
+# the revision Dash Chat's p2panda-spaces-refactor branch pins, so that its
+# mailbox and push crates below build against the same p2panda and iroh.
+p2panda = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064" }
+p2panda-core = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064" }
+p2panda-net = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064" }
+p2panda-store = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064", features = ["sqlite"] }
+p2panda-spaces = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064" }
+p2panda-stream = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064" }
+iroh = { version = "1.5.0", default-features = false, features = ["tls-ring"] }
+iroh-blobs = "0.104.0"
+
+# Dash Chat's p2panda-spaces-refactor branch.
+mailbox-client = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
+mailboxes-manager = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
+push-notifications-client = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
+
+[patch.crates-io]
+# swarm-discovery 0.6.4 + rebinding a receiver's socket when it fails, which
+# iOS does to a suspended app; used by iroh's mDNS (as in Dash Chat).
+swarm-discovery = { git = "https://github.com/dash-chat/swarm-discovery", rev = "b6cbbc61445132fbc326ec4b9181576fdd884843" }
+
 [workspace.lints.rust]
 deprecated = "allow"
 deprecated_in_future = "allow"
