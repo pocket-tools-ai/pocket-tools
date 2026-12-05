@@ -4,6 +4,8 @@
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
+	import { invoke } from '@tauri-apps/api/core';
+
 	import { m } from '../lib/paraglide/messages.js';
 
 	let {
@@ -13,11 +15,28 @@
 		f7router: { back: () => void };
 		f7route: { params: { toolId: string } };
 	} = $props();
+
+	const toolId = $derived(f7route.params.toolId);
+
+	// The tool's network runs only while the tool is on screen.
+	let networkOpen = $state(false);
+	$effect(() => {
+		const opened = toolId;
+		invoke('open_tool', { toolId: opened })
+			.then(() => (networkOpen = true))
+			.catch(error => console.error(`Could not open ${opened}`, error));
+		return () => {
+			networkOpen = false;
+			invoke('close_tool', { toolId: opened });
+		};
+	});
 </script>
 
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>
 	<div class="full-screen">
-		<ToolFrame toolId={f7route.params.toolId} />
+		{#if networkOpen}
+			<ToolFrame {toolId} />
+		{/if}
 	</div>
 	<!-- The tool fills the screen and swallows every touch, so this is the
 	     one way back that works on every platform. -->

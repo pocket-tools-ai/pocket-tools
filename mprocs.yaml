@@ -4,3 +4,5 @@ procs:
   agent2:
     shell: DATA_DIR="$PWD/.dbs/dev/agent-2" just dev tauri
     autostart: false
+  mailbox:
+    shell: just dev mailbox

@@ -1879,6 +1879,7 @@ dependencies = [
  "tauri-plugin-subscriptions",
  "tempfile",
  "thiserror 2.0.21",
+ "tokio",
  "tool",
  "uuid",
 ]
@@ -4934,6 +4935,7 @@ dependencies = [
  "blake3",
  "futures",
  "futures-core",
+ "iroh",
  "mailbox-client",
  "mailboxes-manager",
  "p2panda",

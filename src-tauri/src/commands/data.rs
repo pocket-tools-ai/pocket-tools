@@ -4,38 +4,61 @@ use serde_json::Value;
 use tauri::State;
 use tauri_plugin_subscriptions::subscription;
 
-use crate::tools::LoadedTools;
+use crate::{filesystem::FileSystem, networks::OpenNetworks, tools::LoadedTools};
 
 fn tool_data(loaded: &LoadedTools, node: &Node, tool_id: &str) -> Result<ToolData, String> {
     let tool = loaded.get(tool_id).map_err(|error| error.to_string())?;
     Ok(node.tool(tool))
 }
 
+/// Starts the tool's network; it runs until the tool is closed.
 #[tauri::command]
-pub fn open_topic(
-    loaded: State<'_, LoadedTools>,
+pub async fn open_tool(
+    files: State<'_, FileSystem>,
     node: State<'_, Node>,
+    loaded: State<'_, LoadedTools>,
+    networks: State<'_, OpenNetworks>,
+    tool_id: String,
+) -> Result<(), String> {
+    networks.open(&files, &node, &loaded, &tool_id).await?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn close_tool(networks: State<'_, OpenNetworks>, tool_id: String) -> Result<(), String> {
+    networks.close(&tool_id).await;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn open_topic(
+    networks: State<'_, OpenNetworks>,
     tool_id: String,
     topic_type: String,
     key: String,
 ) -> Result<Topic, String> {
-    tool_data(&loaded, &node, &tool_id)?
+    networks
+        .get(&tool_id)
+        .await?
         .topic(&topic_type, &key)
+        .await
         .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub fn create_operation(
-    loaded: State<'_, LoadedTools>,
-    node: State<'_, Node>,
+pub async fn create_operation(
+    networks: State<'_, OpenNetworks>,
     tool_id: String,
     topic: String,
     op_type: String,
     payload: Value,
     refs: Vec<String>,
 ) -> Result<String, String> {
-    tool_data(&loaded, &node, &tool_id)?
-        .create_operation(&topic, &op_type, payload, refs)
+    networks
+        .get(&tool_id)
+        .await?
+        .publish(&topic, &op_type, payload, refs)
+        .await
         .map_err(|error| error.to_string())
 }
 

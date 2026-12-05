@@ -264,3 +264,38 @@ async fn two_devices_catch_up_through_a_mailbox() {
     marta.close().await;
     joan.close().await;
 }
+
+/// Needs a running Dash Chat mailbox server: `MAILBOX_URL=http://127.0.0.1:3000
+/// cargo test -p node --test network -- --ignored`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a mailbox server at MAILBOX_URL"]
+async fn two_devices_catch_up_through_a_mailbox_server() {
+    let url = std::env::var("MAILBOX_URL").expect("MAILBOX_URL is set");
+    let martas_dir = tempfile::tempdir().unwrap();
+    let joans_dir = tempfile::tempdir().unwrap();
+    let marta = open(martas_dir.path(), &Credentials::generate()).await;
+    let joan = open(joans_dir.path(), &Credentials::generate()).await;
+    marta.connect_mailbox(&url).await.unwrap();
+    joan.connect_mailbox(&url).await.unwrap();
+
+    let items = marta.topic("items", "").await.unwrap();
+    marta
+        .publish(
+            &items.topic_ref,
+            "add-item",
+            json!({ "text": "pomes" }),
+            vec![],
+        )
+        .await
+        .unwrap();
+
+    joan.topic("items", "").await.unwrap();
+    let mut martas_log_on_joans = Box::pin(joan.data().log(&items.topic_ref, &marta.author()));
+    let mut seen = next(&mut martas_log_on_joans).await;
+    while seen.is_empty() {
+        seen = next(&mut martas_log_on_joans).await;
+    }
+    assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
+    marta.close().await;
+    joan.close().await;
+}

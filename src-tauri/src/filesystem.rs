@@ -68,6 +68,29 @@ impl FileSystem {
         Ok(key)
     }
 
+    // TODO: keep these in the device keystore too.
+    /// The device's one key pair, which signs everything it publishes in every
+    /// tool.
+    pub fn credentials(&self) -> io::Result<node::Credentials> {
+        let path = self.app_data_dir.join("credentials.json");
+        if let Ok(stored) = fs::read(&path)
+            && let Ok(credentials) = serde_json::from_slice(&stored)
+        {
+            return Ok(credentials);
+        }
+        let credentials = node::Credentials::generate();
+        fs::write(&path, serde_json::to_vec(&credentials)?)?;
+        Ok(credentials)
+    }
+
+    /// The p2panda and mailbox databases of one tool's network. Tools that
+    /// only look different share it.
+    pub fn network_dir(&self, network_id: &str) -> io::Result<PathBuf> {
+        let dir = self.app_data_dir.join("networks").join(network_id);
+        fs::create_dir_all(&dir)?;
+        Ok(dir)
+    }
+
     /// One folder per installed tool, named after the tool's id.
     pub fn tools_dir(&self) -> PathBuf {
         self.app_data_dir.join("tools")
@@ -92,6 +115,13 @@ impl FileSystem {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_device_keeps_its_credentials_between_launches() {
+        let (_folder, files) = FileSystem::temporary();
+        let first = files.credentials().unwrap().verifying_key();
+        assert_eq!(files.credentials().unwrap().verifying_key(), first);
+    }
 
     #[test]
     fn the_node_key_stays_the_same_between_launches() {

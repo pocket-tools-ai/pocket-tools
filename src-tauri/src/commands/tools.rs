@@ -5,6 +5,7 @@ use crate::{
     Engines,
     editing::{self, EditingSessions},
     filesystem::FileSystem,
+    networks::OpenNetworks,
     tools::{self, InstalledTool, LoadedTools, ToolDraft},
 };
 
@@ -41,13 +42,15 @@ pub async fn create_tool(
 }
 
 #[tauri::command]
-pub fn delete_tool(
+pub async fn delete_tool(
     files: State<'_, FileSystem>,
     node: State<'_, Node>,
     loaded: State<'_, LoadedTools>,
     sessions: State<'_, EditingSessions>,
+    networks: State<'_, OpenNetworks>,
     tool_id: String,
 ) -> Result<(), String> {
     sessions.end(&tool_id);
+    networks.close(&tool_id).await;
     tools::uninstall(&files, &node, &loaded, &tool_id).map_err(|error| error.to_string())
 }

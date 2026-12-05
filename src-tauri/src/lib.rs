@@ -2,6 +2,7 @@ mod blobs;
 mod commands;
 mod editing;
 mod filesystem;
+mod networks;
 mod profile;
 mod tool_protocol;
 mod tools;
@@ -49,6 +50,7 @@ pub fn run() {
             app.manage(tools::LoadedTools::new(files.clone()));
             app.manage(files);
             app.manage(editing::EditingSessions::default());
+            app.manage(networks::OpenNetworks::default());
             Ok(())
         })
         .register_uri_scheme_protocol(tool_protocol::SCHEME, |context, request| {
@@ -68,6 +70,8 @@ pub fn run() {
             commands::tools::delete_tool,
             commands::editing::request_change,
             commands::editing::end_editing_session,
+            commands::data::open_tool,
+            commands::data::close_tool,
             commands::data::open_topic,
             commands::data::create_operation,
             commands::data::subscribe_to_topics,

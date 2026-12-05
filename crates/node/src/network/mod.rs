@@ -4,7 +4,9 @@ use std::{collections::HashMap, path::Path, str::FromStr, time::Duration};
 
 use mailbox::ToolMailboxStore;
 pub use mailbox::{AuthorLog, MailboxOperation};
-use mailbox_client::{MailboxClient, MailboxesConfig};
+use mailbox_client::{
+    MailboxClient, MailboxesConfig, NoopUnfetchedBlobTracker, backends::toy::ToyMailboxClient,
+};
 use mailboxes_manager::Mailboxes;
 use p2panda::{
     Credentials, Topic,
@@ -32,6 +34,8 @@ pub enum NetworkError {
     Database(String),
     #[error("the operation could not be published: {0}")]
     Publish(String),
+    #[error("the mailbox at {url} could not be reached: {reason}")]
+    Mailbox { url: String, reason: String },
     #[error(transparent)]
     Node(#[from] NodeError),
 }
@@ -173,6 +177,40 @@ impl ToolNetwork {
     pub async fn add_mailbox(&self, mailbox: impl MailboxClient<MailboxOperation>) {
         self.mailboxes.register(mailbox).await;
         self.mailboxes.request_sync(None).await;
+    }
+
+    /// Catch up through the mailbox server at `url` (one of Dash Chat's), and
+    /// leave what this device publishes there.
+    pub async fn connect_mailbox(&self, url: &str) -> Result<(), NetworkError> {
+        let unreachable = |reason: String| NetworkError::Mailbox {
+            url: url.to_string(),
+            reason,
+        };
+        let health: Value = mailbox_client::HTTP_CLIENT
+            .get(format!("{}/health", url.trim_end_matches('/')))
+            .send()
+            .await
+            .map_err(|error| unreachable(error.to_string()))?
+            .error_for_status()
+            .map_err(|error| unreachable(error.to_string()))?
+            .json()
+            .await
+            .map_err(|error| unreachable(error.to_string()))?;
+        let mailbox_id = health["endpoint_id"]
+            .as_str()
+            .ok_or_else(|| unreachable("its health answer has no endpoint_id".to_string()))?;
+        let our_endpoint =
+            iroh::EndpointId::from_bytes(self.credentials.verifying_key().as_bytes())
+                .map_err(|error| unreachable(error.to_string()))?;
+        let client = ToyMailboxClient::new(
+            mailbox_id.to_string(),
+            url,
+            our_endpoint,
+            std::sync::Arc::new(NoopUnfetchedBlobTracker),
+            self.mailboxes.upload_tracker(),
+        );
+        self.add_mailbox(client).await;
+        Ok(())
     }
 
     /// Follows the topic of this type and key, the same one on every device.

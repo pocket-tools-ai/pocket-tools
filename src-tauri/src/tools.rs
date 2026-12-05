@@ -188,7 +188,9 @@ pub fn uninstall(
             return Ok(());
         }
     }
-    node.tool(removed).delete()?;
+    let data = node.tool(removed);
+    data.delete()?;
+    fs::remove_dir_all(files.network_dir(data.network_id())?)?;
     Ok(())
 }
 
