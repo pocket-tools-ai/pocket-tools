@@ -1,45 +1,13 @@
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+mod fixtures;
 
+use std::{sync::Arc, time::Duration};
+
+use fixtures::{list_tool, published};
 use futures::{Stream, StreamExt};
-use node::{Node, NodeError, Op, Rejection, Store, ToolData};
+use node::{Node, NodeError, Op, Store, ToolData};
 use sandbox::QuickJsSandbox;
 use schema::CachedJsonSchema;
 use serde_json::json;
-use tool::Tool;
-
-const VALIDATE_REMOVE: &str = "export function validate(op, ctx) {
-    return ctx.get(op.payload.item).type === 'add-item';
-}";
-
-fn list_tool(style: &str) -> Arc<Tool> {
-    let files = [
-        (
-            "manifest.json",
-            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-        ),
-        ("icon.svg", "<svg/>"),
-        ("style.css", style),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "topics/items/ops/add-item/schema.json",
-            r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
-        ),
-        (
-            "topics/items/ops/add-item/validate.js",
-            "export function validate(op) { return op.payload.text.trim().length > 0; }",
-        ),
-        (
-            "topics/items/ops/remove-item/schema.json",
-            r#"{ "type": "object", "required": ["item"] }"#,
-        ),
-        ("topics/items/ops/remove-item/validate.js", VALIDATE_REMOVE),
-    ];
-    let files: BTreeMap<String, Vec<u8>> = files
-        .into_iter()
-        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-        .collect();
-    Arc::new(Tool::from_files(files).unwrap())
-}
 
 fn node() -> Node {
     Node::with_store(
@@ -95,24 +63,45 @@ async fn a_log_sends_everything_first_and_then_only_what_is_new() {
     let node = node();
     let tool = list(&node);
     let topic = tool.topic("items", "").unwrap().topic_ref;
-    tool.create_operation(&topic, "add-item", json!({ "text": "pomes" }), vec![])
-        .unwrap();
-    tool.create_operation(&topic, "add-item", json!({ "text": "pa" }), vec![])
-        .unwrap();
+    tool.receive(
+        &topic,
+        0,
+        &published("marta", 0, "add-item", json!({ "text": "pomes" }), &[]),
+    )
+    .unwrap();
+    tool.receive(
+        &topic,
+        1,
+        &published(
+            "marta",
+            1,
+            "add-item",
+            json!({ "text": "pa" }),
+            &["marta-0"],
+        ),
+    )
+    .unwrap();
 
-    let mut authors = Box::pin(tool.authors(&topic));
-    let me = next(&mut authors).await.remove(0);
-
-    let mut log = Box::pin(tool.log(&topic, &me));
-    let snapshot = next(&mut log).await;
-    let texts: Vec<_> = snapshot
+    let mut log = Box::pin(tool.log(&topic, "marta"));
+    let texts: Vec<_> = next(&mut log)
+        .await
         .iter()
         .map(|op| op.payload["text"].clone())
         .collect();
     assert_eq!(texts, vec![json!("pomes"), json!("pa")]);
 
-    tool.create_operation(&topic, "add-item", json!({ "text": "oli" }), vec![])
-        .unwrap();
+    tool.receive(
+        &topic,
+        2,
+        &published(
+            "marta",
+            2,
+            "add-item",
+            json!({ "text": "oli" }),
+            &["marta-1"],
+        ),
+    )
+    .unwrap();
     let added = next(&mut log).await;
     assert_eq!(added.len(), 1);
     assert_eq!(added[0].payload, json!({ "text": "oli" }));
@@ -134,41 +123,45 @@ async fn a_write_elsewhere_sends_nothing() {
     let tool = list(&node);
     let topic = tool.topic("items", "").unwrap().topic_ref;
     let other_topic = tool.topic("items", "other").unwrap().topic_ref;
-    tool.create_operation(&topic, "add-item", json!({ "text": "pomes" }), vec![])
-        .unwrap();
+    tool.receive(
+        &topic,
+        0,
+        &published("marta", 0, "add-item", json!({ "text": "pomes" }), &[]),
+    )
+    .unwrap();
 
     let mut authors = Box::pin(tool.authors(&topic));
-    let me = next(&mut authors).await.remove(0);
-    let mut log = Box::pin(tool.log(&topic, &me));
+    assert_eq!(next(&mut authors).await, vec!["marta".to_string()]);
+    let mut log = Box::pin(tool.log(&topic, "marta"));
     next(&mut log).await;
 
-    tool.create_operation(&other_topic, "add-item", json!({ "text": "pa" }), vec![])
-        .unwrap();
+    tool.receive(
+        &other_topic,
+        0,
+        &published("joan", 0, "add-item", json!({ "text": "pa" }), &[]),
+    )
+    .unwrap();
     assert!(stays_quiet(&mut log).await);
     assert!(stays_quiet(&mut authors).await);
 }
 
 #[tokio::test]
-async fn the_rules_refuse_what_they_refuse() {
+async fn what_the_rules_refuse_never_shows() {
     let node = node();
     let tool = list(&node);
     let topic = tool.topic("items", "").unwrap().topic_ref;
-
-    let wrong_shape = tool.create_operation(&topic, "add-item", json!({ "text": 3 }), vec![]);
-    assert!(matches!(
-        wrong_shape,
-        Err(NodeError::Rejected(Rejection::Schema(_)))
-    ));
-
-    let blank = tool.create_operation(&topic, "add-item", json!({ "text": "  " }), vec![]);
-    assert!(matches!(
-        blank,
-        Err(NodeError::Rejected(Rejection::Validation(_)))
-    ));
-
-    let nowhere =
-        tool.create_operation("no-such-topic", "add-item", json!({ "text": "x" }), vec![]);
-    assert!(matches!(nowhere, Err(NodeError::UnknownTopic(_))));
+    tool.receive(
+        &topic,
+        0,
+        &published("marta", 0, "add-item", json!({ "text": 3 }), &[]),
+    )
+    .unwrap();
+    tool.receive(
+        &topic,
+        0,
+        &published("joan", 0, "add-item", json!({ "text": "  " }), &[]),
+    )
+    .unwrap();
 
     let mut authors = Box::pin(tool.authors(&topic));
     assert_eq!(next(&mut authors).await, Vec::<String>::new());
@@ -179,47 +172,42 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
     let node = node();
     let tool = list(&node);
     let topic = tool.topic("items", "").unwrap().topic_ref;
-    let item = tool
-        .create_operation(&topic, "add-item", json!({ "text": "pomes" }), vec![])
-        .unwrap();
-
-    tool.create_operation(
+    tool.receive(
         &topic,
-        "remove-item",
-        json!({ "item": item }),
-        vec![item.clone()],
+        0,
+        &published("marta", 0, "add-item", json!({ "text": "pomes" }), &[]),
+    )
+    .unwrap();
+    tool.receive(
+        &topic,
+        0,
+        &published(
+            "joan",
+            0,
+            "remove-item",
+            json!({ "item": "marta-0" }),
+            &["marta-0"],
+        ),
+    )
+    .unwrap();
+    tool.receive(
+        &topic,
+        0,
+        &published(
+            "anna",
+            0,
+            "remove-item",
+            json!({ "item": "never-existed" }),
+            &[],
+        ),
     )
     .unwrap();
 
-    let unknown = tool.create_operation(
-        &topic,
-        "remove-item",
-        json!({ "item": "never-existed" }),
-        vec![],
-    );
-    assert!(matches!(
-        unknown,
-        Err(NodeError::Rejected(Rejection::Validation(_)))
-    ));
-}
-
-#[tokio::test]
-async fn each_operation_depends_on_what_came_before_it() {
-    let node = node();
-    let tool = list(&node);
-    let topic = tool.topic("items", "").unwrap().topic_ref;
-    let first = tool
-        .create_operation(&topic, "add-item", json!({ "text": "pomes" }), vec![])
-        .unwrap();
-    tool.create_operation(&topic, "add-item", json!({ "text": "pa" }), vec![])
-        .unwrap();
-
     let mut authors = Box::pin(tool.authors(&topic));
-    let me = next(&mut authors).await.remove(0);
-    let mut log = Box::pin(tool.log(&topic, &me));
-    let ops = next(&mut log).await;
-    assert_eq!(ops[0].deps, Vec::<String>::new());
-    assert_eq!(ops[1].deps, vec![first]);
+    assert_eq!(
+        next(&mut authors).await,
+        vec!["marta".to_string(), "joan".to_string()]
+    );
 }
 
 #[tokio::test]
@@ -359,6 +347,12 @@ async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
     let received = tool.receive(&unfollowed, 0, &from_peer("j0", 0, "pomes", &[]));
     assert!(matches!(received, Err(NodeError::UnknownTopic(_))));
 
-    let published = tool.create_operation(&unfollowed, "add-item", json!({ "text": "pa" }), vec![]);
-    assert!(matches!(published, Err(NodeError::UnknownTopic(_))));
+    let prepared = tool.prepare(
+        &unfollowed,
+        "me",
+        "add-item",
+        &json!({ "text": "pa" }),
+        vec![],
+    );
+    assert!(matches!(prepared, Err(NodeError::UnknownTopic(_))));
 }

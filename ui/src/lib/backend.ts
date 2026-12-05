@@ -51,6 +51,9 @@ export interface Backend {
 	putBlob(bytes: Uint8Array): Promise<string>;
 	blobUrl(blobHash: string): string;
 	toolUrl(toolId: string, path: string): string;
+	/** Starts the tool's network, which runs until `closeTool`. */
+	openTool(toolId: string): Promise<void>;
+	closeTool(toolId: string): Promise<void>;
 	/**
 	 * `preview` is the obrador: its data is made up, stays in memory and never
 	 * reaches the tool's real topics.

@@ -6,9 +6,8 @@ use tauri_plugin_subscriptions::subscription;
 
 use crate::{filesystem::FileSystem, networks::OpenNetworks, tools::LoadedTools};
 
-fn tool_data(loaded: &LoadedTools, node: &Node, tool_id: &str) -> Result<ToolData, String> {
-    let tool = loaded.get(tool_id).map_err(|error| error.to_string())?;
-    Ok(node.tool(tool))
+async fn tool_data(networks: &OpenNetworks, tool_id: &str) -> Result<ToolData, String> {
+    Ok(networks.get(tool_id).await?.data().clone())
 }
 
 /// Starts the tool's network; it runs until the tool is closed.
@@ -63,32 +62,29 @@ pub async fn create_operation(
 }
 
 #[subscription]
-pub fn subscribe_to_topics(
-    loaded: State<'_, LoadedTools>,
-    node: State<'_, Node>,
+pub async fn subscribe_to_topics(
+    networks: State<'_, OpenNetworks>,
     tool_id: String,
 ) -> Result<impl Stream<Item = Vec<Topic>> + use<>, String> {
-    Ok(tool_data(&loaded, &node, &tool_id)?.topics())
+    Ok(tool_data(&networks, &tool_id).await?.topics())
 }
 
 #[subscription]
-pub fn subscribe_to_authors(
-    loaded: State<'_, LoadedTools>,
-    node: State<'_, Node>,
+pub async fn subscribe_to_authors(
+    networks: State<'_, OpenNetworks>,
     tool_id: String,
     topic: String,
 ) -> Result<impl Stream<Item = Vec<String>> + use<>, String> {
-    Ok(tool_data(&loaded, &node, &tool_id)?.authors(&topic))
+    Ok(tool_data(&networks, &tool_id).await?.authors(&topic))
 }
 
 /// The first message is the whole log, each later one only what was added.
 #[subscription]
-pub fn subscribe_to_log(
-    loaded: State<'_, LoadedTools>,
-    node: State<'_, Node>,
+pub async fn subscribe_to_log(
+    networks: State<'_, OpenNetworks>,
     tool_id: String,
     topic: String,
     author: String,
 ) -> Result<impl Stream<Item = Vec<Op>> + use<>, String> {
-    Ok(tool_data(&loaded, &node, &tool_id)?.log(&topic, &author))
+    Ok(tool_data(&networks, &tool_id).await?.log(&topic, &author))
 }

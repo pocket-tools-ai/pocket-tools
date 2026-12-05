@@ -6,10 +6,10 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use serde_json::{Value, json};
+use serde_json::Value;
 use tool::{Tool, UnknownOpType};
 
-use crate::{NodeError, Op, Rejection, Status, Topic, node::Shared, processors};
+use crate::{NodeError, Op, Rejection, Topic, node::Shared, processors};
 
 /// One tool's data on this device: its topics and operations, judged by its
 /// rules.
@@ -48,59 +48,6 @@ impl ToolData {
             self.shared.announce_write();
         }
         Ok(topic)
-    }
-
-    /// Publishes an operation as this device's author. `refs` are operations
-    /// this one is about; the topic's current heads are added to them.
-    pub fn create_operation(
-        &self,
-        topic: &str,
-        op_type: &str,
-        payload: Value,
-        refs: Vec<String>,
-    ) -> Result<String, NodeError> {
-        let store = self.shared.store();
-        if store.topic_type(&self.network, topic)?.is_none() {
-            return Err(NodeError::UnknownTopic(topic.to_string()));
-        }
-        let author = store.author()?;
-        let seq = store.log_len(topic, &author)?;
-        let mut deps = refs;
-        for head in store.heads(&self.network, topic)? {
-            if !deps.contains(&head) {
-                deps.push(head);
-            }
-        }
-        let timestamp = now_micros();
-        let hash = blake3::hash(
-            json!([topic, author, seq, timestamp, op_type, payload, deps])
-                .to_string()
-                .as_bytes(),
-        )
-        .to_hex()
-        .to_string();
-        let op = Op {
-            hash: hash.clone(),
-            author,
-            timestamp,
-            op_type: op_type.to_string(),
-            payload,
-            deps,
-        };
-
-        // An operation made here takes the same path as one from a peer; a
-        // refused one never leaves this device, so it is not kept either.
-        store.insert_received(&self.network, topic, seq, &op)?;
-        let mut rejections = self.run_processors(&store)?;
-        if store.op(&self.network, &hash)?.map(|stored| stored.status) != Some(Status::Valid) {
-            store.delete_op(&hash)?;
-        }
-        drop(store);
-        self.shared.announce_write();
-        match rejections.remove(&hash) {
-            Some(rejection) => Err(rejection.into()),
-            None => Ok(hash),
-        }
     }
 
     /// Checks what `author` is about to publish against the tool's rules,

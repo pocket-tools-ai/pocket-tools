@@ -61,11 +61,8 @@ impl OpenNetworks {
     }
 
     pub async fn close(&self, tool_id: &str) {
-        let Some(network) = self.0.lock().await.remove(tool_id) else {
-            return;
-        };
-        // Someone may still be holding it; it closes once they let go.
-        if let Ok(network) = Arc::try_unwrap(network) {
+        let network = self.0.lock().await.remove(tool_id);
+        if let Some(network) = network {
             network.close().await;
         }
     }

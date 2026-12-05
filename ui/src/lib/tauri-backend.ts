@@ -53,6 +53,14 @@ export class TauriBackend implements Backend {
 		return convertFileSrc(blobHash, BLOBS_SCHEME);
 	}
 
+	openTool(toolId: string) {
+		return invoke<void>('open_tool', { toolId });
+	}
+
+	closeTool(toolId: string) {
+		return invoke<void>('close_tool', { toolId });
+	}
+
 	toolUrl(toolId: string, path: string) {
 		// convertFileSrc would encode the slashes of a path, so it only gives
 		// the platform's way of writing the scheme's root.

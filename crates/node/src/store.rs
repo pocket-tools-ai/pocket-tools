@@ -13,7 +13,6 @@ pub enum StoreError {
 }
 
 const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS identity (author TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS topics (
     position INTEGER PRIMARY KEY AUTOINCREMENT,
     network TEXT NOT NULL,
@@ -59,23 +58,6 @@ impl Store {
     fn prepared(connection: Connection) -> Result<Self, StoreError> {
         connection.execute_batch(SCHEMA)?;
         Ok(Store { connection })
-    }
-
-    /// Stands in for this device's signing key until p2panda provides one.
-    pub fn author(&self) -> Result<String, StoreError> {
-        let stored: Option<String> = self
-            .connection
-            .query_row("SELECT author FROM identity", [], |row| row.get(0))
-            .optional()?;
-        if let Some(author) = stored {
-            return Ok(author);
-        }
-        let author: String =
-            self.connection
-                .query_row("SELECT lower(hex(randomblob(32)))", [], |row| row.get(0))?;
-        self.connection
-            .execute("INSERT INTO identity (author) VALUES (?1)", [&author])?;
-        Ok(author)
     }
 
     pub fn insert_topic(&self, network: &str, topic: &Topic) -> Result<(), StoreError> {

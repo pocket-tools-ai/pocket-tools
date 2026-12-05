@@ -1,7 +1,7 @@
 // Each test file uses a different part of these.
 #![allow(dead_code)]
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 use tool::Tool;
 
@@ -53,5 +53,58 @@ pub fn op(op_type: &str, payload: serde_json::Value) -> node::Op {
         op_type: op_type.to_string(),
         payload,
         deps: Vec::new(),
+    }
+}
+
+const VALIDATE_REMOVE: &str = "export function validate(op, ctx) {
+    return ctx.get(op.payload.item).type === 'add-item';
+}";
+
+/// A shopping list; `style` only changes how it looks.
+pub fn list_tool(style: &str) -> Arc<Tool> {
+    let files = [
+        (
+            "manifest.json",
+            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
+        ),
+        ("icon.svg", "<svg/>"),
+        ("style.css", style),
+        ("topics/items/topic.json", r#"{ "private": false }"#),
+        (
+            "topics/items/ops/add-item/schema.json",
+            r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
+        ),
+        (
+            "topics/items/ops/add-item/validate.js",
+            "export function validate(op) { return op.payload.text.trim().length > 0; }",
+        ),
+        (
+            "topics/items/ops/remove-item/schema.json",
+            r#"{ "type": "object", "required": ["item"] }"#,
+        ),
+        ("topics/items/ops/remove-item/validate.js", VALIDATE_REMOVE),
+    ];
+    let files: BTreeMap<String, Vec<u8>> = files
+        .into_iter()
+        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+        .collect();
+    Arc::new(Tool::from_files(files).unwrap())
+}
+
+/// What `author` published at `seq` in their log, as it arrives from them.
+pub fn published(
+    author: &str,
+    seq: u64,
+    op_type: &str,
+    payload: serde_json::Value,
+    deps: &[&str],
+) -> node::Op {
+    node::Op {
+        hash: format!("{author}-{seq}"),
+        author: author.to_string(),
+        timestamp: seq,
+        op_type: op_type.to_string(),
+        payload,
+        deps: deps.iter().map(|dep| dep.to_string()).collect(),
     }
 }

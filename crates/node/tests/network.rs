@@ -1,5 +1,8 @@
-use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
+mod fixtures;
 
+use std::{path::Path, sync::Arc, time::Duration};
+
+use fixtures::list_tool;
 use futures::{Stream, StreamExt};
 use mailbox_client::backends::mem::MemMailbox;
 use node::{
@@ -8,33 +11,8 @@ use node::{
 use sandbox::QuickJsSandbox;
 use schema::CachedJsonSchema;
 use serde_json::json;
-use tool::Tool;
 
 const DATABASE_KEY: [u8; 32] = [3; 32];
-
-fn list_tool() -> Arc<Tool> {
-    let files = [
-        (
-            "manifest.json",
-            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-        ),
-        ("icon.svg", "<svg/>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "topics/items/ops/add-item/schema.json",
-            r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
-        ),
-        (
-            "topics/items/ops/add-item/validate.js",
-            "export function validate(op) { return op.payload.text.trim().length > 0; }",
-        ),
-    ];
-    let files: BTreeMap<String, Vec<u8>> = files
-        .into_iter()
-        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-        .collect();
-    Arc::new(Tool::from_files(files).unwrap())
-}
 
 fn local_node(dir: &Path) -> Node {
     Node::with_store(
@@ -45,7 +23,7 @@ fn local_node(dir: &Path) -> Node {
 }
 
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNetwork {
-    let data = local_node(dir).tool(list_tool());
+    let data = local_node(dir).tool(list_tool(""));
     ToolNetwork::open_offline(data, credentials.clone(), dir, &DATABASE_KEY)
         .await
         .unwrap()

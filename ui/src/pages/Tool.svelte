@@ -4,8 +4,7 @@
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
-	import { invoke } from '@tauri-apps/api/core';
-
+	import { backend } from '../lib/context';
 	import { m } from '../lib/paraglide/messages.js';
 
 	let {
@@ -22,12 +21,13 @@
 	let networkOpen = $state(false);
 	$effect(() => {
 		const opened = toolId;
-		invoke('open_tool', { toolId: opened })
+		backend
+			.openTool(opened)
 			.then(() => (networkOpen = true))
 			.catch(error => console.error(`Could not open ${opened}`, error));
 		return () => {
 			networkOpen = false;
-			invoke('close_tool', { toolId: opened });
+			backend.closeTool(opened);
 		};
 	});
 </script>

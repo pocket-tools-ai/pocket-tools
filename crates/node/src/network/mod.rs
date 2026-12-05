@@ -296,7 +296,9 @@ impl ToolNetwork {
         Ok(hash)
     }
 
-    pub async fn close(self) {
+    /// Stops following, leaves the mailboxes and closes the connection. The
+    /// node itself goes away with the last reference to it.
+    pub async fn close(&self) {
         for task in self.tasks.lock().await.drain(..) {
             task.abort();
         }
