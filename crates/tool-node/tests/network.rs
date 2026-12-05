@@ -5,10 +5,10 @@ use std::{path::Path, sync::Arc, time::Duration};
 use fixtures::list_tool;
 use futures::{Stream, StreamExt};
 use mailbox_client::backends::mem::MemMailbox;
-use node::{Credentials, MailboxOperation, NodeError, Rejection, ToolNode, ToolNodeError};
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::json;
+use tool_node::{Credentials, MailboxOperation, NodeError, Rejection, ToolNode, ToolNodeError};
 
 const DATABASE_KEY: [u8; 32] = [3; 32];
 

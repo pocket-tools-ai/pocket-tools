@@ -1,12 +1,12 @@
 mod fixtures;
 
 use fixtures::{op, word_list};
-use node::{
+use sandbox::{NoLookups, QuickJsSandbox};
+use serde_json::json;
+use tool_node::{
     LargeIcon,
     processors::notification::{NotifyError, notify},
 };
-use sandbox::{NoLookups, QuickJsSandbox};
-use serde_json::json;
 
 #[test]
 fn shows_what_the_tool_returns() {

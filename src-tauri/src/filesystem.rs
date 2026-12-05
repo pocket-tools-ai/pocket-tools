@@ -67,14 +67,14 @@ impl FileSystem {
     // TODO: keep these in the device keystore too.
     /// The device's one key pair, which signs everything it publishes in every
     /// tool.
-    pub fn credentials(&self) -> io::Result<node::Credentials> {
+    pub fn credentials(&self) -> io::Result<tool_node::Credentials> {
         let path = self.app_data_dir.join("credentials.json");
         if let Ok(stored) = fs::read(&path)
             && let Ok(credentials) = serde_json::from_slice(&stored)
         {
             return Ok(credentials);
         }
-        let credentials = node::Credentials::generate();
+        let credentials = tool_node::Credentials::generate();
         fs::write(&path, serde_json::to_vec(&credentials)?)?;
         Ok(credentials)
     }

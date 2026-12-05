@@ -1,9 +1,9 @@
 mod fixtures;
 
 use fixtures::{op, word_list};
-use node::processors::validation::{Rejection, check};
 use sandbox::{HostLookups, NoLookups, QuickJsSandbox, SandboxError};
 use serde_json::{Value, json};
+use tool_node::processors::validation::{Rejection, check};
 
 struct PastWithOneWord;
 

@@ -1,10 +1,10 @@
 mod fixtures;
 
 use fixtures::word_list;
-use node::processors::schema::{Rejection, check};
 use schema::{JsonSchemaValidator, SchemaError};
 use serde_json::json;
 use tool::UnknownOpType;
+use tool_node::processors::schema::{Rejection, check};
 
 #[test]
 fn the_payload_must_fit_the_schema() {

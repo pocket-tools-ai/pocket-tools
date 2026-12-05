@@ -2,8 +2,8 @@ use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use std::{collections::HashMap, sync::Arc};
 
-use node::ToolNode;
 use tokio::sync::Mutex;
+use tool_node::ToolNode;
 
 use crate::{filesystem::FileSystem, mailbox_url, tools::LoadedTools};
 

@@ -1,12 +1,12 @@
 use std::sync::Arc;
 
 use futures::Stream;
-use node::{Op, ToolData, Topic};
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::Value;
 use tauri::State;
 use tauri_plugin_subscriptions::subscription;
+use tool_node::{Op, ToolData, Topic};
 
 use crate::{filesystem::FileSystem, open_tools::OpenTools, tools::LoadedTools};
 

@@ -9,7 +9,7 @@ serde_json = "1"
 thiserror = "2.0"
 
 sandbox = { path = "crates/sandbox" }
-node = { path = "crates/node" }
+tool-node = { path = "crates/tool-node" }
 coding-agent = { path = "crates/coding-agent" }
 claude-agent = { path = "crates/claude-agent" }
 tool = { path = "crates/tool" }

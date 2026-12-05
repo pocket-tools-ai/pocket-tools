@@ -4,10 +4,10 @@ use std::{sync::Arc, time::Duration};
 
 use fixtures::{list_tool, published};
 use futures::{Stream, StreamExt};
-use node::{NodeError, Op, Store, ToolData};
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::json;
+use tool_node::{NodeError, Op, Store, ToolData};
 
 fn list_with(store: Store) -> ToolData {
     ToolData::new(
@@ -284,23 +284,23 @@ async fn the_same_type_and_key_give_the_same_topic_on_every_device() {
 #[test]
 fn the_type_is_part_of_the_topic() {
     assert_ne!(
-        node::topic_ref("network", "items", "a"),
-        node::topic_ref("network", "games", "a")
+        tool_node::topic_ref("network", "items", "a"),
+        tool_node::topic_ref("network", "games", "a")
     );
     assert_ne!(
-        node::topic_ref("network", "item", "sa"),
-        node::topic_ref("network", "items", "a")
+        tool_node::topic_ref("network", "item", "sa"),
+        tool_node::topic_ref("network", "items", "a")
     );
     assert_ne!(
-        node::topic_ref("network", "items", ""),
-        node::topic_ref("other network", "items", "")
+        tool_node::topic_ref("network", "items", ""),
+        tool_node::topic_ref("other network", "items", "")
     );
 }
 
 #[tokio::test]
 async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
     let tool = list();
-    let unfollowed = node::topic_ref("someone else's network", "items", "");
+    let unfollowed = tool_node::topic_ref("someone else's network", "items", "");
 
     let received = tool.receive(&unfollowed, 0, &from_peer("j0", 0, "pomes", &[]));
     assert!(matches!(received, Err(NodeError::UnknownTopic(_))));

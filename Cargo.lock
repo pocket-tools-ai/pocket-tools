@@ -1899,7 +1899,6 @@ dependencies = [
  "iroh",
  "iroh-blobs",
  "mime_guess",
- "node",
  "reqwest 0.12.28",
  "sandbox",
  "schema",
@@ -1913,6 +1912,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tool",
+ "tool-node",
  "uuid",
 ]
 
@@ -4955,37 +4955,6 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
-]
-
-[[package]]
-name = "node"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "async-stream",
- "async-trait",
- "blake3",
- "futures",
- "futures-core",
- "iroh",
- "mailbox-client",
- "mailboxes-manager",
- "p2panda",
- "p2panda-core",
- "p2panda-store",
- "rusqlite",
- "sandbox",
- "schema",
- "serde",
- "serde_bytes",
- "serde_json",
- "sqlite-gate",
- "sqlx",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-stream",
- "tool",
 ]
 
 [[package]]
@@ -8572,6 +8541,37 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "zip",
+]
+
+[[package]]
+name = "tool-node"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-stream",
+ "async-trait",
+ "blake3",
+ "futures",
+ "futures-core",
+ "iroh",
+ "mailbox-client",
+ "mailboxes-manager",
+ "p2panda",
+ "p2panda-core",
+ "p2panda-store",
+ "rusqlite",
+ "sandbox",
+ "schema",
+ "serde",
+ "serde_bytes",
+ "serde_json",
+ "sqlite-gate",
+ "sqlx",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "tool",
 ]
 
 [[package]]

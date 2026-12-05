@@ -1,8 +1,8 @@
-use node::{
+use serde_json::json;
+use tool_node::{
     Op, Status, Store, StoredOp, Topic,
     processors::dependencies::{Rejection, Verdict, process},
 };
-use serde_json::json;
 
 const NETWORK: &str = "network";
 const TOPIC: &str = "topic";

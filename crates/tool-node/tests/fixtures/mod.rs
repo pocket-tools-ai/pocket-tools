@@ -45,8 +45,8 @@ pub fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
     Tool::from_files(files).unwrap()
 }
 
-pub fn op(op_type: &str, payload: serde_json::Value) -> node::Op {
-    node::Op {
+pub fn op(op_type: &str, payload: serde_json::Value) -> tool_node::Op {
+    tool_node::Op {
         hash: "op-hash".to_string(),
         author: "marta".to_string(),
         timestamp: 1,
@@ -98,8 +98,8 @@ pub fn published(
     op_type: &str,
     payload: serde_json::Value,
     deps: &[&str],
-) -> node::Op {
-    node::Op {
+) -> tool_node::Op {
+    tool_node::Op {
         hash: format!("{author}-{seq}"),
         author: author.to_string(),
         timestamp: seq,
