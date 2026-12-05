@@ -271,6 +271,104 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
     joan.close().await;
 }
 
+async fn texts_by(node: &ToolNode, topic: &str, author: &str) -> Vec<String> {
+    let mut log = Box::pin(node.data().log(topic, author));
+    next(&mut log)
+        .await
+        .iter()
+        .map(|op| op.payload["text"].as_str().unwrap_or_default().to_string())
+        .collect()
+}
+
+async fn until_texts(node: &ToolNode, topic: &str, author: &str, expected: &[&str]) {
+    let mut log = Box::pin(node.data().log(topic, author));
+    loop {
+        let texts: Vec<String> = next(&mut log)
+            .await
+            .iter()
+            .map(|op| op.payload["text"].as_str().unwrap_or_default().to_string())
+            .collect();
+        if texts == expected {
+            return;
+        }
+    }
+}
+
+async fn until_members(node: &ToolNode, topic: &str, expected: usize) {
+    let mut members = node.members(topic).await.unwrap();
+    tokio::time::timeout(
+        Duration::from_secs(10),
+        members.wait_for(|members| members.len() == expected),
+    )
+    .await
+    .expect("the members changed in time")
+    .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_private_topic_reaches_only_its_members() {
+    let mailbox = MemMailbox::<MailboxOperation>::new();
+    let dirs = [(); 3].map(|_| tempfile::tempdir().unwrap());
+    let marta = open(dirs[0].path(), &Credentials::generate()).await;
+    let joan = open(dirs[1].path(), &Credentials::generate()).await;
+    let pere = open(dirs[2].path(), &Credentials::generate()).await;
+    for node in [&marta, &joan, &pere] {
+        node.add_mailbox(mailbox.client()).await;
+    }
+
+    let secrets = marta.create_space("secrets", "weekend").await.unwrap();
+    let topic = secrets.topic_ref.as_str();
+    joan.topic("secrets", "weekend").await.unwrap();
+    pere.topic("secrets", "weekend").await.unwrap();
+    let joans_bundle = joan.key_bundle().await.unwrap();
+    marta
+        .add_member(topic, &joans_bundle, "write")
+        .await
+        .unwrap();
+    marta
+        .publish(topic, "add-item", json!({ "text": "sorpresa" }), vec![])
+        .await
+        .unwrap();
+
+    until_texts(&joan, topic, &marta.author(), &["sorpresa"]).await;
+    until_members(&joan, topic, 2).await;
+    joan.publish(topic, "add-item", json!({ "text": "pastís" }), vec![])
+        .await
+        .unwrap();
+    until_texts(&marta, topic, &joan.author(), &["pastís"]).await;
+
+    marta.remove_member(topic, &joan.author()).await.unwrap();
+    until_members(&marta, topic, 1).await;
+    marta
+        .publish(topic, "add-item", json!({ "text": "només jo" }), vec![])
+        .await
+        .unwrap();
+
+    // Long enough for anything that could arrive to arrive.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert_eq!(texts_by(&joan, topic, &marta.author()).await, ["sorpresa"]);
+    assert!(texts_by(&pere, topic, &marta.author()).await.is_empty());
+    assert!(
+        pere.members(topic).await.unwrap().borrow().is_empty(),
+        "Pere was never let in"
+    );
+
+    for node in [&marta, &joan, &pere] {
+        node.close().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn only_private_topic_types_make_spaces() {
+    let dir = tempfile::tempdir().unwrap();
+    let node = open(dir.path(), &Credentials::generate()).await;
+    assert!(matches!(
+        node.create_space("items", "").await,
+        Err(ToolNodeError::Space(_))
+    ));
+    node.close().await;
+}
+
 /// Needs a running Dash Chat mailbox server: `MAILBOX_URL=http://127.0.0.1:3000
 /// cargo test -p node --test network -- --ignored`.
 #[tokio::test(flavor = "multi_thread")]

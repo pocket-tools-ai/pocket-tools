@@ -40,4 +40,4 @@ e2e *ARGS:
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
     export MAILBOX_SERVER="$(nix build --no-link --print-out-paths {{ mailbox-server }})/bin/mailbox-server"
     cd e2e
-    nix shell nixpkgs#xvfb-run -c xvfb-run -a -s "-screen 0 420x820x24" pnpm test {{ ARGS }}
+    nix shell nixpkgs#xvfb-run nixpkgs#zip -c xvfb-run -a -s "-screen 0 420x820x24" pnpm test {{ ARGS }}

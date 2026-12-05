@@ -1,4 +1,4 @@
-import type { ToolLog } from './backend';
+import type { ToolLog, ToolMember } from './backend';
 import { backend } from './context';
 
 declare global {
@@ -7,33 +7,45 @@ declare global {
 	}
 }
 
-interface WatchedLogs {
-	latest: ToolLog[];
+interface Watched {
+	latest: unknown;
 	stop: () => void;
 }
 
-// A tool's log subscriptions end with its node, so they are kept per opening.
-const watchedLogs = new Map<string, Map<string, WatchedLogs>>();
+// A tool's subscriptions end with its node, so they are kept per opening.
+const watchedByTool = new Map<string, Map<string, Watched>>();
+
+function watch<T>(
+	toolId: string,
+	what: string,
+	subscribe: (onValue: (value: T) => void) => () => void,
+): T {
+	const watched = watchedByTool.get(toolId) ?? new Map<string, Watched>();
+	watchedByTool.set(toolId, watched);
+	let current = watched.get(what);
+	if (current === undefined) {
+		const started: Watched = { latest: [], stop: () => {} };
+		started.stop = subscribe(value => (started.latest = value));
+		watched.set(what, started);
+		current = started;
+	}
+	return current.latest as T;
+}
 
 const toolApiForTests = {
 	toolIds: () => backend.tools.value.map(tool => tool.id),
 	call: (toolId: string, method: string, args: unknown[]) =>
 		backend.toolApi(toolId, false).call(method, args),
 	/** What the topic's logs hold now; the first call starts watching them. */
-	logs(toolId: string, ref: string): ToolLog[] {
-		const watched = watchedLogs.get(toolId) ?? new Map<string, WatchedLogs>();
-		watchedLogs.set(toolId, watched);
-		let logs = watched.get(ref);
-		if (logs === undefined) {
-			const started: WatchedLogs = { latest: [], stop: () => {} };
-			started.stop = backend
-				.toolApi(toolId, false)
-				.subscribeLogs(ref, latest => (started.latest = latest));
-			watched.set(ref, started);
-			logs = started;
-		}
-		return logs.latest;
-	},
+	logs: (toolId: string, ref: string) =>
+		watch<ToolLog[]>(toolId, `logs ${ref}`, onLogs =>
+			backend.toolApi(toolId, false).subscribeLogs(ref, onLogs),
+		),
+	/** Who is in the private topic now; the first call starts watching. */
+	members: (toolId: string, ref: string) =>
+		watch<ToolMember[]>(toolId, `members ${ref}`, onMembers =>
+			backend.toolApi(toolId, false).subscribeMembers(ref, onMembers),
+		),
 };
 
 /** Tools run in a cross-origin frame WebDriver can't enter, so the end-to-end
@@ -42,8 +54,10 @@ export function exposeToolApiToTests() {
 	window.toolApiForTests = toolApiForTests;
 	const closeTool = backend.closeTool.bind(backend);
 	backend.closeTool = async (toolId: string) => {
-		for (const logs of watchedLogs.get(toolId)?.values() ?? []) logs.stop();
-		watchedLogs.delete(toolId);
+		for (const watched of watchedByTool.get(toolId)?.values() ?? []) {
+			watched.stop();
+		}
+		watchedByTool.delete(toolId);
 		await closeTool(toolId);
 	};
 }

@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { mkdir, mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { after, before, describe, it } from 'node:test';
+
+import { App } from '../setup/app.ts';
+import {
+	addItem,
+	callTool,
+	setUpProfile,
+	shareFixture,
+	texts,
+	topicRef,
+	untilMembers,
+	untilTexts,
+} from '../setup/flows.ts';
+import { type Mailbox, startMailbox } from '../setup/mailbox.ts';
+
+describe('a private topic, between the people in it', () => {
+	let dir: string;
+	let mailbox: Mailbox;
+	let marta: App | undefined;
+	let joan: App | undefined;
+	let link: string;
+	let key: string;
+	let martasList: string;
+	let joansList: string;
+	let joansId: string;
+	let failed = false;
+
+	/** Each step builds on the last, so after one fails the rest are skipped,
+	 * and what each app showed is kept beside the logs. */
+	function step(name: string, run: () => Promise<void>) {
+		it(name, async t => {
+			if (failed) return t.skip('an earlier step failed');
+			try {
+				await run();
+			} catch (error) {
+				failed = true;
+				for (const [who, app] of [
+					['marta', marta],
+					['joan', joan],
+				] as const) {
+					await app?.browser
+						.saveScreenshot(path.join(dir, `${who}-at-failure.png`))
+						.catch(() => {});
+				}
+				throw error;
+			}
+		});
+	}
+
+	/** Someone new, who then opens the link to the tool. */
+	async function personWithTheTool(name: string): Promise<App> {
+		const device = path.join(dir, name.toLowerCase());
+		await mkdir(device);
+		const app = await App.launch(device, mailbox.url);
+		await setUpProfile(app, name);
+		await app.quit();
+		const withTool = await App.launch(device, mailbox.url, [link]);
+		await withTool.page('tool-page', 60_000);
+		return withTool;
+	}
+
+	before(async () => {
+		dir = await mkdtemp(path.join(tmpdir(), 'eines-e2e-'));
+		mailbox = await startMailbox(dir);
+		link = await shareFixture('secret-lists', mailbox.url);
+		console.log(`Logs and data are in ${dir}`);
+	});
+
+	after(async () => {
+		await marta?.quit();
+		await joan?.quit();
+		mailbox?.stop();
+	});
+
+	step('two people get a tool with private lists', async () => {
+		marta = await personWithTheTool('Marta');
+		joan = await personWithTheTool('Joan');
+	});
+
+	step('one starts a private list and adds the other', async () => {
+		key = 'weekend-surprise';
+		martasList = (await callTool(
+			marta!,
+			'createSpace',
+			'lists',
+			key,
+		)) as string;
+		joansList = await topicRef(joan!, 'lists', key);
+		assert.equal(joansList, martasList, 'the same list on both devices');
+		const joansBundle = (await callTool(joan!, 'myKeyBundle')) as string;
+		joansId = (await callTool(
+			marta!,
+			'addMember',
+			martasList,
+			joansBundle,
+			'write',
+		)) as string;
+		await untilMembers(marta!, martasList, 2);
+	});
+
+	step('both read and write in it', async () => {
+		await addItem(marta!, martasList, 'regal per la Laia');
+		await untilTexts(joan!, joansList, ['regal per la Laia']);
+		await untilMembers(joan!, joansList, 2);
+		await addItem(joan!, joansList, 'pastís');
+		await untilTexts(marta!, martasList, ['pastís', 'regal per la Laia']);
+	});
+
+	step('someone removed gets nothing written after', async () => {
+		await callTool(marta!, 'removeMember', martasList, joansId);
+		await untilMembers(marta!, martasList, 1);
+		await addItem(marta!, martasList, 'només per a mi');
+		await untilTexts(marta!, martasList, [
+			'només per a mi',
+			'pastís',
+			'regal per la Laia',
+		]);
+		// Long enough for anything that could still arrive to arrive.
+		await new Promise(resolve => setTimeout(resolve, 10_000));
+		assert.deepEqual(await texts(joan!, joansList), [
+			'pastís',
+			'regal per la Laia',
+		]);
+	});
+
+	step('the mailbox never holds what was written', async () => {
+		const stored = readFileSync(path.join(dir, 'mailbox.redb'));
+		for (const text of ['regal per la Laia', 'pastís', 'només per a mi']) {
+			assert.equal(
+				stored.includes(Buffer.from(text)),
+				false,
+				`the mailbox holds "${text}" in the clear`,
+			);
+		}
+	});
+});

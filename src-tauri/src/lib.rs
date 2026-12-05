@@ -83,6 +83,11 @@ pub fn run() {
             commands::data::subscribe_to_topics,
             commands::data::subscribe_to_authors,
             commands::data::subscribe_to_log,
+            commands::data::create_space,
+            commands::data::key_bundle,
+            commands::data::add_member,
+            commands::data::remove_member,
+            commands::data::subscribe_to_members,
         ])
         .build(tauri::generate_context!())
         .expect("the app could not start")

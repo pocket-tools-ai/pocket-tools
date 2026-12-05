@@ -35,10 +35,20 @@ export interface ToolLog {
 	ops: ToolOp[];
 }
 
+/** Someone in a private topic, and what they may do there. */
+export interface ToolMember {
+	member: string;
+	access: string;
+}
+
 /** What the app answers when a tool in its sandbox calls the tool API. */
 export interface ToolApi {
 	call(method: string, args: unknown[]): Promise<unknown>;
 	subscribeLogs(ref: string, onLogs: (logs: ToolLog[]) => void): () => void;
+	subscribeMembers(
+		ref: string,
+		onMembers: (members: ToolMember[]) => void,
+	): () => void;
 }
 
 export interface Backend {

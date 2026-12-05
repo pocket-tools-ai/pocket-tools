@@ -5,101 +5,16 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import { App } from '../setup/app.ts';
+import {
+	addItem,
+	dialog,
+	openTool,
+	setUpProfile,
+	toolAction,
+	topicRef,
+	untilTexts,
+} from '../setup/flows.ts';
 import { type Mailbox, startMailbox } from '../setup/mailbox.ts';
-
-/** Syncing goes through the mailbox, which is polled. */
-const SYNC_TIMEOUT = 60_000;
-
-interface ToolApiForTests {
-	toolIds(): string[];
-	call(toolId: string, method: string, args: unknown[]): Promise<unknown>;
-	logs(
-		toolId: string,
-		ref: string,
-	): { ops: { type: string; payload: { text: string } }[] }[];
-}
-
-declare global {
-	interface Window {
-		toolApiForTests: ToolApiForTests;
-	}
-}
-
-async function setUpProfile(app: App, name: string) {
-	await app.browser.$('#profile-name').setValue(name);
-	await app.$('profile-continue').click();
-	await app.page('launcher-page');
-}
-
-/** What the long press (a right click on desktop) offers for the tool. */
-async function toolAction(app: App, action: 'share' | 'edit' | 'delete') {
-	// The WebDriver server's right click sends no contextmenu event, which is
-	// what a right click opens the menu with.
-	const tile = await app.$('tool-tile');
-	await app.browser.execute(
-		tile =>
-			tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
-		tile,
-	);
-	await app.browser.$('.actions-modal.modal-in').waitForDisplayed();
-	const buttons = await app.browser.$$(
-		'.actions-modal.modal-in .actions-button',
-	);
-	const index = { share: 0, edit: 1, delete: 2 }[action];
-	await buttons[index].click();
-}
-
-function dialog(app: App) {
-	return app.browser.$('.dialog.modal-in');
-}
-
-async function items(app: App): Promise<string[]> {
-	return app.browser.execute(async () => {
-		const [toolId] = window.toolApiForTests.toolIds();
-		const ref = (await window.toolApiForTests.call(toolId, 'topic', [
-			'items',
-			'',
-		])) as string;
-		return window.toolApiForTests
-			.logs(toolId, ref)
-			.flatMap(log => log.ops)
-			.filter(op => op.type === 'add-item')
-			.map(op => op.payload.text)
-			.sort();
-	});
-}
-
-async function untilItems(
-	app: App,
-	expected: string[],
-	timeout = SYNC_TIMEOUT,
-) {
-	await app.browser.waitUntil(
-		async () => JSON.stringify(await items(app)) === JSON.stringify(expected),
-		{ timeout, timeoutMsg: `the tool never showed ${expected.join(', ')}` },
-	);
-}
-
-async function addItem(app: App, text: string) {
-	await app.browser.execute(async text => {
-		const [toolId] = window.toolApiForTests.toolIds();
-		const ref = await window.toolApiForTests.call(toolId, 'topic', [
-			'items',
-			'',
-		]);
-		await window.toolApiForTests.call(toolId, 'createOperation', [
-			ref,
-			'add-item',
-			{ text },
-			[],
-		]);
-	}, text);
-}
-
-async function openTool(app: App) {
-	await app.$('tool-tile').click();
-	await app.page('tool-page');
-}
 
 describe('a tool, from creating it to sharing it', () => {
 	let dir: string;
@@ -177,8 +92,8 @@ describe('a tool, from creating it to sharing it', () => {
 	step('keeps what is added in the tool', async () => {
 		const app = marta!;
 		await openTool(app);
-		await addItem(app, 'pomes');
-		await untilItems(app, ['pomes'], 10_000);
+		await addItem(app, await topicRef(app, 'items'), 'pomes');
+		await untilTexts(app, await topicRef(app, 'items'), ['pomes'], 10_000);
 		await app.$('tool-leave').click();
 		await app.page('launcher-page');
 	});
@@ -203,13 +118,13 @@ describe('a tool, from creating it to sharing it', () => {
 			`einesdebutxaca://tool/${hash}`,
 		]);
 		await joan.page('tool-page', 60_000);
-		await untilItems(joan, ['pomes']);
+		await untilTexts(joan, await topicRef(joan, 'items'), ['pomes']);
 	});
 
 	step('what one adds reaches the other', async () => {
 		await openTool(marta!);
-		await addItem(joan!, 'pa');
-		await untilItems(marta!, ['pa', 'pomes']);
+		await addItem(joan!, await topicRef(joan!, 'items'), 'pa');
+		await untilTexts(marta!, await topicRef(marta!, 'items'), ['pa', 'pomes']);
 	});
 
 	step('everything is still there after reopening the app', async () => {
@@ -218,7 +133,12 @@ describe('a tool, from creating it to sharing it', () => {
 		await marta.page('launcher-page');
 		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');
 		await openTool(marta);
-		await untilItems(marta, ['pa', 'pomes'], 10_000);
+		await untilTexts(
+			marta,
+			await topicRef(marta, 'items'),
+			['pa', 'pomes'],
+			10_000,
+		);
 		await marta.$('tool-leave').click();
 		await marta.page('launcher-page');
 	});

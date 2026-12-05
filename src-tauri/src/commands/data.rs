@@ -6,7 +6,8 @@ use schema::JsonSchemaValidator;
 use serde_json::Value;
 use tauri::State;
 use tauri_plugin_subscriptions::subscription;
-use tool_node::{Op, ToolStore, Topic};
+use tokio_stream::wrappers::WatchStream;
+use tool_node::{Op, SpaceMember, ToolStore, Topic};
 
 use crate::{filesystem::FileSystem, open_tools::OpenTools, tools::LoadedTools};
 
@@ -96,4 +97,80 @@ pub async fn subscribe_to_log(
     Ok(tool_store(&open_tools, &tool_id)
         .await?
         .log(&topic, &author))
+}
+
+/// Starts a private topic with this device as its first member.
+#[tauri::command]
+pub async fn create_space(
+    open_tools: State<'_, OpenTools>,
+    tool_id: String,
+    topic_type: String,
+    key: String,
+) -> Result<Topic, String> {
+    open_tools
+        .get(&tool_id)
+        .await?
+        .create_space(&topic_type, &key)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn key_bundle(
+    open_tools: State<'_, OpenTools>,
+    tool_id: String,
+) -> Result<String, String> {
+    open_tools
+        .get(&tool_id)
+        .await?
+        .key_bundle()
+        .await
+        .map_err(|error| error.to_string())
+}
+
+/// Resolves with the id the new member has in the topic.
+#[tauri::command]
+pub async fn add_member(
+    open_tools: State<'_, OpenTools>,
+    tool_id: String,
+    topic: String,
+    key_bundle: String,
+    access: String,
+) -> Result<String, String> {
+    open_tools
+        .get(&tool_id)
+        .await?
+        .add_member(&topic, &key_bundle, &access)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn remove_member(
+    open_tools: State<'_, OpenTools>,
+    tool_id: String,
+    topic: String,
+    member: String,
+) -> Result<(), String> {
+    open_tools
+        .get(&tool_id)
+        .await?
+        .remove_member(&topic, &member)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+#[subscription]
+pub async fn subscribe_to_members(
+    open_tools: State<'_, OpenTools>,
+    tool_id: String,
+    topic: String,
+) -> Result<impl Stream<Item = Vec<SpaceMember>> + use<>, String> {
+    let members = open_tools
+        .get(&tool_id)
+        .await?
+        .members(&topic)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(WatchStream::new(members))
 }

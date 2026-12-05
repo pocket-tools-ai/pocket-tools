@@ -4,6 +4,7 @@ mod mailbox;
 mod notification;
 mod op;
 pub mod processors;
+mod space;
 mod tool_store;
 mod topic;
 
@@ -12,6 +13,7 @@ pub use error::{NodeError, Rejection};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use op::{Op, Status};
 pub use p2panda::Credentials;
+pub use space::SpaceMember;
 pub use tool_store::ToolStore;
 pub use topic::Topic;
 
@@ -26,6 +28,7 @@ use std::{
     time::Duration,
 };
 
+use futures::Stream;
 use mailbox_client::{
     MailboxClient, MailboxesConfig, NoopUnfetchedBlobTracker, backends::toy::ToyMailboxClient,
     store::MailboxStore,
@@ -35,12 +38,17 @@ use p2panda::{
     network::MdnsDiscoveryMode,
     node::AckPolicy,
     operation::{LogId, Operation},
-    streams::{StreamEvent, StreamFrom, StreamPublisher, StreamSubscription},
+    spaces::{Member, application_log_id},
+    streams::{StreamEvent, StreamFrom, StreamPublisher},
 };
 use p2panda_store::SqliteStore;
 use serde_json::Value;
+use space::PrivateSpace;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use tokio::{sync::Mutex, task::JoinHandle};
+use tokio::{
+    sync::{Mutex, watch},
+    task::JoinHandle,
+};
 use tokio_stream::{StreamExt, wrappers::ReceiverStream};
 
 use processors::Envelope;
@@ -66,8 +74,21 @@ pub enum ToolNodeError {
     Publish(String),
     #[error("the mailbox at {url} could not be reached: {reason}")]
     Mailbox { url: String, reason: String },
+    #[error("{0}")]
+    Space(String),
     #[error(transparent)]
     Node(#[from] NodeError),
+}
+
+/// How this device follows a topic: in the open, or as one of the members of
+/// a private space.
+enum Following {
+    Topic(StreamPublisher<Envelope>),
+    Space(Arc<PrivateSpace>),
+}
+
+fn space_error(error: impl std::fmt::Display) -> ToolNodeError {
+    ToolNodeError::Space(error.to_string())
 }
 
 type ToolMailboxes = Mailboxes<MailboxOperation, ToolMailboxStore>;
@@ -81,10 +102,11 @@ pub struct ToolNode {
     mailboxes: ToolMailboxes,
     data: ToolStore,
     credentials: Credentials,
-    publishers: Mutex<HashMap<String, StreamPublisher<Envelope>>>,
+    following: Mutex<HashMap<String, Following>>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
     published: ToolMailboxStore,
     wants_mailbox: AtomicBool,
+    pool: sqlx::SqlitePool,
 }
 
 fn p2panda_topic(topic_ref: &str) -> Result<p2panda::Topic, NodeError> {
@@ -164,7 +186,7 @@ impl ToolNode {
             .await
             .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
         let published = ToolMailboxStore {
-            store: SqliteStore::from_pool(pool),
+            store: SqliteStore::from_pool(pool.clone()),
         };
         let mailboxes = Mailboxes::spawn_with_db(
             dir.join(MAILBOXES_DATABASE),
@@ -180,13 +202,14 @@ impl ToolNode {
             mailboxes,
             data,
             credentials,
-            publishers: Mutex::new(HashMap::new()),
+            following: Mutex::new(HashMap::new()),
             tasks: Mutex::new(Vec::new()),
             published,
             wants_mailbox: AtomicBool::new(false),
+            pool,
         };
         for topic in network.data.followed_topics()? {
-            network.follow(&topic.topic_ref).await?;
+            network.follow(&topic).await?;
         }
         Ok(network)
     }
@@ -231,30 +254,113 @@ impl ToolNode {
     /// Follows the topic of this type and key, the same one on every device.
     pub async fn topic(&self, topic_type: &str, key: &str) -> Result<Topic, ToolNodeError> {
         let topic = self.data.topic(topic_type, key)?;
-        self.follow(&topic.topic_ref).await?;
+        self.follow(&topic).await?;
         Ok(topic)
     }
 
-    async fn follow(&self, topic_ref: &str) -> Result<(), ToolNodeError> {
-        let mut publishers = self.publishers.lock().await;
-        if publishers.contains_key(topic_ref) {
+    fn is_private(&self, topic_type: &str) -> bool {
+        self.data
+            .tool()
+            .topic_types
+            .get(topic_type)
+            .is_some_and(|topic_type| topic_type.private)
+    }
+
+    /// Follows the topic. A private one stays pending until someone in it
+    /// adds this device.
+    async fn follow(&self, topic: &Topic) -> Result<(), ToolNodeError> {
+        let mut following = self.following.lock().await;
+        if following.contains_key(&topic.topic_ref) {
             return Ok(());
         }
-        let topic = p2panda_topic(topic_ref)?;
-        let (publisher, subscription) = self
+        let p2panda_topic = p2panda_topic(&topic.topic_ref)?;
+        if !self.is_private(&topic.topic_type) {
+            let (publisher, subscription) = self
+                .p2panda
+                .stream_from::<Envelope>(p2panda_topic, StreamFrom::Frontier, None)
+                .await
+                .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
+            following.insert(topic.topic_ref.clone(), Following::Topic(publisher.clone()));
+            drop(following);
+            self.take_in(&topic.topic_ref, subscription, None).await;
+            return self.take_in_from_mailboxes(p2panda_topic, publisher).await;
+        }
+        let (pending, subscription) = self
             .p2panda
-            .stream_from::<Envelope>(topic, StreamFrom::Frontier, None)
+            .space_from::<Envelope>(*p2panda_topic.as_bytes(), StreamFrom::Frontier, None)
             .await
-            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-        publishers.insert(topic_ref.to_string(), publisher.clone());
-        drop(publishers);
+            .map_err(space_error)?;
+        let importer = pending.publisher().clone();
+        let space = Arc::new(PrivateSpace::default());
+        following.insert(topic.topic_ref.clone(), Following::Space(space.clone()));
+        drop(following);
+        let joining = space.clone();
+        self.tasks.lock().await.push(tokio::spawn(async move {
+            match pending.joined().await {
+                Ok(joined) => {
+                    *joining.joined.lock().await = Some(joined);
+                    joining.refresh_members().await;
+                }
+                Err(error) => eprintln!("Could not join a private topic: {error}"),
+            }
+        }));
+        self.take_in(&topic.topic_ref, subscription, Some(space))
+            .await;
+        self.take_in_from_mailboxes(p2panda_topic, importer).await
+    }
 
-        let mut tasks = self.tasks.lock().await;
-        tasks.push(tokio::spawn(take_in(
+    /// Starts a private topic of this type, with this device as its first
+    /// member, able to add others. The key should be new: someone else may
+    /// have started a topic with the same type and key.
+    pub async fn create_space(&self, topic_type: &str, key: &str) -> Result<Topic, ToolNodeError> {
+        if !self.is_private(topic_type) {
+            return Err(space_error(format!(
+                "topic type {topic_type} is not private"
+            )));
+        }
+        let topic = self.data.topic(topic_type, key)?;
+        let mut following = self.following.lock().await;
+        if following.contains_key(&topic.topic_ref) {
+            return Err(space_error(format!(
+                "this device already follows the {topic_type} topic {key}"
+            )));
+        }
+        let p2panda_topic = p2panda_topic(&topic.topic_ref)?;
+        let (created, subscription) = self
+            .p2panda
+            .create_space_with_id::<Envelope>(*p2panda_topic.as_bytes())
+            .await
+            .map_err(space_error)?;
+        let importer = created.publisher().clone();
+        let space = Arc::new(PrivateSpace::joined(created));
+        space.refresh_members().await;
+        following.insert(topic.topic_ref.clone(), Following::Space(space.clone()));
+        drop(following);
+        self.take_in(&topic.topic_ref, subscription, Some(space))
+            .await;
+        self.take_in_from_mailboxes(p2panda_topic, importer).await?;
+        Ok(topic)
+    }
+
+    async fn take_in(
+        &self,
+        topic_ref: &str,
+        events: impl Stream<Item = StreamEvent<Envelope>> + Unpin + Send + 'static,
+        space: Option<Arc<PrivateSpace>>,
+    ) {
+        self.tasks.lock().await.push(tokio::spawn(take_in(
             self.data.clone(),
             topic_ref.to_string(),
-            subscription,
+            events,
+            space,
         )));
+    }
+
+    async fn take_in_from_mailboxes(
+        &self,
+        topic: p2panda::Topic,
+        importer: StreamPublisher<Envelope>,
+    ) -> Result<(), ToolNodeError> {
         let from_mailboxes = self
             .mailboxes
             .subscribe(topic)
@@ -263,14 +369,96 @@ impl ToolNode {
         if let Some(from_mailboxes) = from_mailboxes {
             // p2panda checks what arrives and drops what it already has.
             let operations = ReceiverStream::new(from_mailboxes).map(Operation::from);
-            tasks.push(tokio::spawn(async move {
-                if let Err(error) = publisher.import(operations).await {
+            self.tasks.lock().await.push(tokio::spawn(async move {
+                if let Err(error) = importer.import(operations).await {
                     eprintln!("Could not take in operations from mailboxes: {error}");
                 }
             }));
         }
         self.mailboxes.request_sync(Some(topic)).await;
         Ok(())
+    }
+
+    async fn private_space(&self, topic_ref: &str) -> Result<Arc<PrivateSpace>, ToolNodeError> {
+        match self.following.lock().await.get(topic_ref) {
+            Some(Following::Space(space)) => Ok(space.clone()),
+            Some(Following::Topic(_)) => Err(space_error(format!("{topic_ref} is not private"))),
+            None => Err(NodeError::UnknownTopic(topic_ref.to_string()).into()),
+        }
+    }
+
+    /// What someone else needs to add this device to a private topic.
+    pub async fn key_bundle(&self) -> Result<String, ToolNodeError> {
+        // The bundle is made when the node starts, and may not be ready yet.
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            match self.p2panda.me().await {
+                Ok(me) => return Ok(space::to_hex(&me.to_bytes())),
+                Err(error) if tokio::time::Instant::now() > deadline => {
+                    return Err(space_error(error));
+                }
+                Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
+            }
+        }
+    }
+
+    /// Adds whoever this key bundle belongs to; `access` is "read", "write"
+    /// or "manage".
+    pub async fn add_member(
+        &self,
+        topic_ref: &str,
+        key_bundle: &str,
+        access: &str,
+    ) -> Result<String, ToolNodeError> {
+        let access = space::access_level(access)
+            .ok_or_else(|| space_error(format!("{access} is not read, write or manage")))?;
+        let bytes =
+            space::from_hex(key_bundle).ok_or_else(|| space_error("that is not a key bundle"))?;
+        let member = Member::from_bytes(&bytes).map_err(space_error)?;
+        let member_id = member.id();
+        self.p2panda
+            .register_member(member)
+            .await
+            .map_err(space_error)?;
+        let space = self.private_space(topic_ref).await?;
+        {
+            let joined = space.joined.lock().await;
+            let joined = joined
+                .as_ref()
+                .ok_or_else(|| space_error("this device is not in that topic yet"))?;
+            joined.add(member_id, access).await.map_err(space_error)?;
+        }
+        space.refresh_members().await;
+        self.mailboxes
+            .request_sync(Some(p2panda_topic(topic_ref)?))
+            .await;
+        Ok(member_id.to_hex())
+    }
+
+    /// Removes the member: what is written from now on is out of their reach.
+    pub async fn remove_member(&self, topic_ref: &str, member: &str) -> Result<(), ToolNodeError> {
+        let member = p2panda_core::identity::VerifyingKey::from_str(member).map_err(space_error)?;
+        let space = self.private_space(topic_ref).await?;
+        {
+            let joined = space.joined.lock().await;
+            let joined = joined
+                .as_ref()
+                .ok_or_else(|| space_error("this device is not in that topic yet"))?;
+            joined.remove(member).await.map_err(space_error)?;
+        }
+        space.refresh_members().await;
+        self.mailboxes
+            .request_sync(Some(p2panda_topic(topic_ref)?))
+            .await;
+        Ok(())
+    }
+
+    /// Who is in the private topic, as it changes. Empty until this device is in it.
+    pub async fn members(
+        &self,
+        topic_ref: &str,
+    ) -> Result<watch::Receiver<Vec<SpaceMember>>, ToolNodeError> {
+        Ok(self.private_space(topic_ref).await?.members.subscribe())
     }
 
     /// Publishes an operation as this device's author, once the tool's rules
@@ -290,29 +478,44 @@ impl ToolNode {
             op_type: op_type.to_string(),
             payload,
         };
-        let publishers = self.publishers.lock().await;
-        let publisher = publishers
-            .get(topic_ref)
-            .ok_or_else(|| NodeError::UnknownTopic(topic_ref.to_string()))?;
-        let published = publisher
-            .publish(envelope)
-            .await
-            .map_err(|error| ToolNodeError::Publish(error.to_string()))?;
-        let hash = published.hash().to_hex();
-        drop(publishers);
+        let topic = p2panda_topic(topic_ref)?;
+        let publish_error = |error: String| ToolNodeError::Publish(error);
+        let following = self.following.lock().await;
+        let (hash, log_id) = match following.get(topic_ref) {
+            None => return Err(NodeError::UnknownTopic(topic_ref.to_string()).into()),
+            Some(Following::Topic(publisher)) => {
+                let published = publisher
+                    .publish(envelope)
+                    .await
+                    .map_err(|error| publish_error(error.to_string()))?;
+                (published.hash().to_hex(), LogId::from_topic(topic))
+            }
+            Some(Following::Space(space)) => {
+                let joined = space.joined.lock().await;
+                let joined = joined
+                    .as_ref()
+                    .ok_or_else(|| space_error("this device is not in that topic yet"))?;
+                let published = joined
+                    .publish(envelope)
+                    .await
+                    .map_err(|error| publish_error(error.to_string()))?;
+                (
+                    published.hash().to_hex(),
+                    application_log_id((*topic.as_bytes()).into()),
+                )
+            }
+        };
+        drop(following);
         self.data.wait_until_final(&hash).await;
 
-        let topic = p2panda_topic(topic_ref)?;
         let log = AuthorLog {
             author: self.credentials.verifying_key(),
-            log_id: LogId::from_topic(topic),
+            log_id,
         };
         self.mailboxes.publish_fast_push(topic, log).await;
         Ok(hash)
     }
 
-    /// Stops following, leaves the mailboxes and closes the connection. The
-    /// node itself goes away with the last reference to it.
     /// Whether every mailbox this node reaches holds all this device published
     /// in the tool. Without a mailbox to reach, there is nothing to wait for.
     pub async fn mailboxes_have_all_ours(&self) -> Result<bool, ToolNodeError> {
@@ -372,13 +575,30 @@ impl ToolNode {
         self.close().await;
     }
 
+    /// Stops following, leaves the mailboxes and closes the connection. The
+    /// node itself goes away with the last reference to it.
     pub async fn close(&self) {
         for task in self.tasks.lock().await.drain(..) {
             task.abort();
         }
         self.mailboxes.close().await;
-        for publisher in self.publishers.lock().await.values() {
-            let _ = publisher.close().await;
+        for following in self
+            .following
+            .lock()
+            .await
+            .drain()
+            .map(|(_, following)| following)
+        {
+            match following {
+                Following::Topic(publisher) => {
+                    let _ = publisher.close().await;
+                }
+                Following::Space(space) => {
+                    if let Some(joined) = space.joined.lock().await.take() {
+                        let _ = joined.close().await;
+                    }
+                }
+            }
         }
         // Dropping the node leaves its connection open, so close it here.
         if let Ok(endpoint) = self.p2panda.endpoint()
@@ -386,6 +606,9 @@ impl ToolNode {
         {
             let _ = tokio::time::timeout(Duration::from_secs(3), iroh_endpoint.close()).await;
         }
+        // Its worker threads would otherwise outlive the node, still holding
+        // the encrypted database when the process exits.
+        self.pool.close().await;
     }
 }
 
@@ -426,15 +649,28 @@ async fn reach_mailbox(
 }
 
 /// Hands every operation p2panda delivers for the topic to the tool's rules,
-/// then tells p2panda it has been dealt with.
+/// then tells p2panda it has been dealt with. For a private topic, also
+/// shows who is in it as that changes.
 async fn take_in(
     data: ToolStore,
     topic_ref: String,
-    mut subscription: StreamSubscription<Envelope>,
+    mut events: impl Stream<Item = StreamEvent<Envelope>> + Unpin,
+    space: Option<Arc<PrivateSpace>>,
 ) {
-    while let Some(event) = subscription.next().await {
-        let StreamEvent::Processed { operation, .. } = event else {
-            continue;
+    while let Some(event) = events.next().await {
+        let operation = match event {
+            StreamEvent::Processed { operation, .. } => operation,
+            StreamEvent::Space { members, .. } => {
+                // Who is in a space reaches whoever follows its topic; it is
+                // shown only to those in it.
+                if let Some(space) = &space
+                    && space.joined.lock().await.is_some()
+                {
+                    space.show_members(members);
+                }
+                continue;
+            }
+            _ => continue,
         };
         let envelope = operation.message().clone();
         let header = &operation.processed().operation.header;

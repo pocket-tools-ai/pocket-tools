@@ -40,11 +40,16 @@ the tool API, which every tool finds at `./__api.js`:
 
 ```js
 import {
+	addMember,
 	blobUrl,
 	createOperation,
+	createSpace,
 	listTopics,
+	myKeyBundle,
 	profile,
+	removeMember,
 	subscribeLogs,
+	subscribeMembers,
 	topic,
 } from './__api.js';
 ```
@@ -66,6 +71,29 @@ import {
 - `profile()` resolves with `{ name, avatarBlobHash }` of the person using the
   tool. `avatarBlobHash` is missing when they have no photo.
 - `blobUrl(blobHash)` gives a URL to show a blob with, such as an `<img>` source.
+
+### Private topics
+
+A topic type with `"private": true` holds topics only their members can read
+or write; everyone else sees nothing, not even on the mailbox.
+
+- `createSpace(topicType, key)` starts one and resolves with its ref. This
+  device is its first member and can add others. Use a fresh key such as
+  `crypto.randomUUID()`.
+- Others join with `topic(topicType, key)`, which follows the topic and stays
+  empty until someone in it adds them. Share the key so they can, for example
+  in an operation in a public topic.
+- `myKeyBundle()` resolves with what a member needs to add this device. The
+  tool decides how it travels, such as in a public operation (`request-join`)
+  that a member answers.
+- `addMember(ref, keyBundle, access = 'write')` resolves with the new
+  member's id. `access` is `'read'`, `'write'` or `'manage'` (may add and
+  remove others).
+- `removeMember(ref, member)`: what is written from then on is out of their
+  reach.
+- `subscribeMembers(ref, onMembers)` calls `onMembers` with
+  `{ member, access }[]` now and after each change. `member` is the same id as
+  an operation's `author`.
 
 Data only ever grows: there is no update or delete. To change or remove
 something, publish another operation that says so (for example `remove-item`

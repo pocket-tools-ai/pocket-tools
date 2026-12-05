@@ -66,6 +66,7 @@ pub struct Node {
     personal_space: Space<PersonalOp>,
     personal: watch::Receiver<Personal>,
     applying: JoinHandle<()>,
+    pool: sqlx::SqlitePool,
 }
 
 /// The network every device of the app is in.
@@ -95,7 +96,7 @@ impl Node {
         let builder = p2panda::Node::builder()
             .network_id(network_id())
             .credentials(credentials.clone())
-            .database_pool(pool);
+            .database_pool(pool.clone());
         let p2panda = builder
             .spawn()
             .await
@@ -155,6 +156,7 @@ impl Node {
             personal_space,
             personal,
             applying,
+            pool,
         })
     }
 
@@ -178,6 +180,9 @@ impl Node {
         {
             let _ = tokio::time::timeout(Duration::from_secs(3), iroh_endpoint.close()).await;
         }
+        // Its worker threads would otherwise outlive the node, still holding
+        // the encrypted database when the process exits.
+        self.pool.close().await;
     }
 }
 

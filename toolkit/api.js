@@ -2,14 +2,14 @@
 // The only way out of a tool's sandbox: every call is a message to the app
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
-const logListeners = new Map();
+const listeners = new Map();
 let lastId = 0;
 
 window.addEventListener('message', event => {
 	if (event.source !== window.parent) return;
 	const message = event.data;
 	if (message.kind === 'result') settleCall(message);
-	if (message.kind === 'logs') logListeners.get(message.subscription)?.(message.logs);
+	if (message.kind === 'update') listeners.get(message.subscription)?.(message.value);
 });
 
 function settleCall({ id, error, value }) {
@@ -61,12 +61,48 @@ export const blobUrl = blobHash => `./__blobs/${blobHash}`;
  * operations, oldest first: `{ hash, author, timestamp, type, payload, deps }`.
  * Returns a function that stops listening.
  */
-export function subscribeLogs(ref, onLogs) {
+export const subscribeLogs = (ref, onLogs) => listen('logs', ref, onLogs);
+
+function listen(what, ref, onValue) {
 	const subscription = ++lastId;
-	logListeners.set(subscription, onLogs);
-	send({ kind: 'subscribe', subscription, ref });
+	listeners.set(subscription, onValue);
+	send({ kind: 'subscribe', what, subscription, ref });
 	return () => {
-		logListeners.delete(subscription);
+		listeners.delete(subscription);
 		send({ kind: 'unsubscribe', subscription });
 	};
 }
+
+/**
+ * Starts a private topic of this type (one with `"private": true`) and
+ * resolves with its ref. Only its members can read or write it, and this
+ * device is its first, able to add others. Use a fresh key, such as
+ * `crypto.randomUUID()`, and share it so others can call `topic(topicType,
+ * key)` and wait to be added.
+ */
+export const createSpace = (topicType, key) => call('createSpace', topicType, key);
+
+/**
+ * Resolves with this device's key bundle: what a member of a private topic
+ * needs to add it. How it gets to them is up to the tool, for example in an
+ * operation in a public topic.
+ */
+export const myKeyBundle = () => call('myKeyBundle');
+
+/**
+ * Adds whoever the key bundle belongs to into the private topic, and resolves
+ * with their member id. `access` is 'read', 'write' or 'manage' (may add and
+ * remove others).
+ */
+export const addMember = (ref, keyBundle, access = 'write') =>
+	call('addMember', ref, keyBundle, access);
+
+/** Removes a member: what is written from then on is out of their reach. */
+export const removeMember = (ref, member) => call('removeMember', ref, member);
+
+/**
+ * Calls `onMembers` with `{ member, access }[]`, who is in the private topic,
+ * now and after each change. It is empty until this device is in it. Returns a
+ * function that stops listening.
+ */
+export const subscribeMembers = (ref, onMembers) => listen('members', ref, onMembers);

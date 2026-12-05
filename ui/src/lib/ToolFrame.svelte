@@ -8,11 +8,12 @@
 	}: { toolId: string; preview?: boolean; reloadCount?: number } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
-	const stopLogs = new Map<number, () => void>();
+	const stopUpdates = new Map<number, () => void>();
 
 	interface ToolMessage {
 		toolApi?: true;
 		kind: 'call' | 'subscribe' | 'unsubscribe';
+		what: 'logs' | 'members';
 		id: number;
 		subscription: number;
 		method: string;
@@ -41,27 +42,29 @@
 		const message = event.data;
 		if (message.kind === 'call') answerCall(message);
 		if (message.kind === 'subscribe') {
-			const { subscription, ref } = message;
-			const stop = backend
-				.toolApi(toolId, preview)
-				.subscribeLogs(ref, logs =>
-					answer({ kind: 'logs', subscription, logs }),
-				);
-			stopLogs.set(subscription, stop);
+			const { subscription, ref, what } = message;
+			const api = backend.toolApi(toolId, preview);
+			const update = (value: unknown) =>
+				answer({ kind: 'update', subscription, value });
+			const stop =
+				what === 'members'
+					? api.subscribeMembers(ref, update)
+					: api.subscribeLogs(ref, update);
+			stopUpdates.set(subscription, stop);
 		}
 		if (message.kind === 'unsubscribe') stopListening(message.subscription);
 	}
 
 	function stopListening(subscription: number) {
-		stopLogs.get(subscription)?.();
-		stopLogs.delete(subscription);
+		stopUpdates.get(subscription)?.();
+		stopUpdates.delete(subscription);
 	}
 
 	$effect(() => {
 		window.addEventListener('message', onMessage);
 		return () => {
 			window.removeEventListener('message', onMessage);
-			[...stopLogs.keys()].forEach(stopListening);
+			[...stopUpdates.keys()].forEach(stopListening);
 		};
 	});
 </script>

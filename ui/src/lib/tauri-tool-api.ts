@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 
-import type { Profile, ToolApi, ToolLog, ToolOp } from './backend';
+import type { Profile, ToolApi, ToolLog, ToolMember, ToolOp } from './backend';
 import { subscribeAppended, subscribeReplaced } from './subscriptions';
 
 interface Topic {
@@ -39,7 +39,34 @@ export class TauriToolApi implements ToolApi {
 				refs,
 			});
 		}
+		if (method === 'createSpace') {
+			const [topicType, key] = args;
+			const topic = await invoke<Topic>('create_space', {
+				toolId,
+				topicType,
+				key,
+			});
+			return topic.ref;
+		}
+		if (method === 'myKeyBundle')
+			return invoke<string>('key_bundle', { toolId });
+		if (method === 'addMember') {
+			const [topic, keyBundle, access] = args;
+			return invoke<string>('add_member', { toolId, topic, keyBundle, access });
+		}
+		if (method === 'removeMember') {
+			const [topic, member] = args;
+			return invoke('remove_member', { toolId, topic, member });
+		}
 		throw new Error(`The tool API has no method ${method}`);
+	}
+
+	subscribeMembers(ref: string, onMembers: (members: ToolMember[]) => void) {
+		return subscribeReplaced<ToolMember[]>(
+			'subscribe_to_members',
+			{ toolId: this.toolId, topic: ref },
+			onMembers,
+		);
 	}
 
 	subscribeLogs(ref: string, onLogs: (logs: ToolLog[]) => void) {

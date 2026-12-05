@@ -60,7 +60,7 @@ const VALIDATE_REMOVE: &str = "export function validate(op, ctx) {
     return ctx.get(op.payload.item).type === 'add-item';
 }";
 
-/// A shopping list; `style` only changes how it looks.
+/// A shopping list, with private lists too; `style` only changes how it looks.
 pub fn list_tool(style: &str) -> Arc<ToolFiles> {
     let files = [
         (
@@ -83,6 +83,15 @@ pub fn list_tool(style: &str) -> Arc<ToolFiles> {
             r#"{ "type": "object", "required": ["item"] }"#,
         ),
         ("topics/items/ops/remove-item/validate.js", VALIDATE_REMOVE),
+        ("topics/secrets/topic.json", r#"{ "private": true }"#),
+        (
+            "topics/secrets/ops/add-item/schema.json",
+            r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
+        ),
+        (
+            "topics/secrets/ops/add-item/validate.js",
+            "export function validate(op) { return op.payload.text.trim().length > 0; }",
+        ),
     ];
     let files: BTreeMap<String, Vec<u8>> = files
         .into_iter()
