@@ -1,16 +1,18 @@
 use tauri::State;
 
 use crate::{
-    filesystem::FileSystem,
-    profile::{self, Profile},
+    node::{Node, PersonalOp},
+    profile::Profile,
 };
 
 #[tauri::command]
-pub fn get_profile(files: State<'_, FileSystem>) -> Result<Option<Profile>, String> {
-    profile::read(&files).map_err(|error| error.to_string())
+pub fn get_profile(node: State<'_, Node>) -> Option<Profile> {
+    node.personal().borrow().profile.clone()
 }
 
 #[tauri::command]
-pub fn save_profile(files: State<'_, FileSystem>, profile: Profile) -> Result<(), String> {
-    profile::write(&files, &profile).map_err(|error| error.to_string())
+pub async fn save_profile(node: State<'_, Node>, profile: Profile) -> Result<(), String> {
+    node.publish(PersonalOp::ProfileSet { profile })
+        .await
+        .map_err(|error| error.to_string())
 }

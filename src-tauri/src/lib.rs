@@ -39,6 +39,12 @@ pub fn run() {
                 }
             }
             let files = FileSystem::new(app.handle())?;
+            let node = tauri::async_runtime::block_on(node::Node::open(
+                files.credentials()?,
+                &files.node_dir()?,
+                &files.database_key()?,
+            ))?;
+            app.manage(node);
             // One of each serves every tool, so their caches stay warm.
             app.manage(Arc::new(JsonSchemaValidator::default()));
             app.manage(Arc::new(QuickJsSandbox::default()));
@@ -75,6 +81,12 @@ pub fn run() {
             commands::data::subscribe_to_authors,
             commands::data::subscribe_to_log,
         ])
-        .run(tauri::generate_context!())
-        .expect("the app could not start");
+        .build(tauri::generate_context!())
+        .expect("the app could not start")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                let node = app.state::<node::Node>();
+                tauri::async_runtime::block_on(node.close());
+            }
+        });
 }

@@ -141,13 +141,14 @@ pub fn create_from_template(
 pub fn install_bundle(
     files: &FileSystem,
     loaded: &LoadedTools,
+    installed: &[InstalledTool],
     bundle: &[u8],
 ) -> Result<InstalledTool, ToolsError> {
     let shared = ToolFiles::from_bundle(bundle, MAX_UNPACKED_BYTES)?;
     let bundle_hash = tool::bundle_hash(bundle);
-    for installed in list(files)? {
-        if tool::bundle_hash(&loaded.get(&installed.id)?.to_bundle()?) == bundle_hash {
-            return Ok(installed);
+    for tool in installed {
+        if tool::bundle_hash(&loaded.get(&tool.id)?.to_bundle()?) == bundle_hash {
+            return Ok(tool.clone());
         }
     }
     let id = uuid::Uuid::new_v4().to_string();
@@ -156,29 +157,6 @@ pub fn install_bundle(
         id,
         name: shared.manifest.name,
     })
-}
-
-pub fn list(files: &FileSystem) -> Result<Vec<InstalledTool>, ToolsError> {
-    let entries = match fs::read_dir(files.tools_dir()) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error.into()),
-    };
-    let mut tools = Vec::new();
-    for entry in entries {
-        let entry = entry?;
-        let manifest: Manifest =
-            serde_json::from_slice(&fs::read(entry.path().join(MANIFEST_PATH))?)?;
-        tools.push((
-            entry.metadata()?.created()?,
-            InstalledTool {
-                id: entry.file_name().to_string_lossy().into_owned(),
-                name: manifest.name,
-            },
-        ));
-    }
-    tools.sort_by_key(|(created, _)| *created);
-    Ok(tools.into_iter().map(|(_, tool)| tool).collect())
 }
 
 pub fn load(files: &FileSystem, tool_id: &str) -> Result<ToolFiles, ToolsError> {
@@ -199,12 +177,13 @@ fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {
 pub fn uninstall(
     files: &FileSystem,
     loaded: &LoadedTools,
+    installed: &[InstalledTool],
     tool_id: &str,
 ) -> Result<(), ToolsError> {
     let removed = loaded.get(tool_id)?;
     delete(files, tool_id)?;
     loaded.forget(tool_id);
-    for other in list(files)? {
+    for other in installed.iter().filter(|other| other.id != tool_id) {
         if loaded.get(&other.id)?.network_id() == removed.network_id() {
             return Ok(());
         }
@@ -240,9 +219,9 @@ mod tests {
     fn every_template_can_be_created() {
         let (_folder, files) = FileSystem::temporary();
         for template in ["app", "game", "page"] {
-            create_from_template(&files, &draft(template, template)).unwrap();
+            let created = create_from_template(&files, &draft(template, template)).unwrap();
+            load(&files, &created.id).unwrap();
         }
-        assert_eq!(list(&files).unwrap().len(), 3);
     }
 
     #[test]
@@ -254,11 +233,16 @@ mod tests {
 
         let (_their_folder, their_files) = FileSystem::temporary();
         let their_loaded = LoadedTools::new(their_files.clone());
-        let installed = install_bundle(&their_files, &their_loaded, &bundle).unwrap();
+        let installed = install_bundle(&their_files, &their_loaded, &[], &bundle).unwrap();
         assert_eq!(installed.name, "Compra");
-        let again = install_bundle(&their_files, &their_loaded, &bundle).unwrap();
+        let again = install_bundle(
+            &their_files,
+            &their_loaded,
+            std::slice::from_ref(&installed),
+            &bundle,
+        )
+        .unwrap();
         assert_eq!(again, installed);
-        assert_eq!(list(&their_files).unwrap().len(), 1);
     }
 
     #[test]
@@ -271,25 +255,10 @@ mod tests {
     }
 
     #[test]
-    fn the_list_is_empty_before_any_tool_exists() {
-        let (_folder, files) = FileSystem::temporary();
-        assert_eq!(list(&files).unwrap(), Vec::new());
-    }
-
-    #[test]
-    fn a_deleted_tool_leaves_the_list() {
-        let (_folder, files) = FileSystem::temporary();
-        let kept = create_from_template(&files, &draft("page", "Web")).unwrap();
-        let deleted = create_from_template(&files, &draft("app", "Compra")).unwrap();
-        delete(&files, &deleted.id).unwrap();
-        assert_eq!(list(&files).unwrap(), vec![kept]);
-    }
-
-    #[test]
     fn a_tool_id_cannot_point_outside_the_tools_folder() {
         let (_folder, files) = FileSystem::temporary();
         assert!(matches!(
-            delete(&files, "../profile.json"),
+            delete(&files, "../credentials.json"),
             Err(ToolsError::UnknownTool(_))
         ));
     }

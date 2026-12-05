@@ -124,10 +124,10 @@ mod tests {
     #[test]
     fn refuses_paths_that_leave_the_tool() {
         let (_folder, files, tool_id) = files_with_tool();
-        std::fs::write(files.profile_path(), "{}").unwrap();
-        let escaped = respond(&files, &format!("/{tool_id}/../../profile.json"));
+        files.credentials().unwrap();
+        let escaped = respond(&files, &format!("/{tool_id}/../../credentials.json"));
         assert_eq!(escaped.status(), StatusCode::FORBIDDEN);
-        let no_tool = respond(&files, "/../profile.json");
+        let no_tool = respond(&files, "/../credentials.json");
         assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
     }
 

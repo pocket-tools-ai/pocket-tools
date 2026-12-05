@@ -14,6 +14,7 @@ use tokio_stream::StreamExt;
 
 use crate::{profile::Profile, tools::InstalledTool};
 
+const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
 /// Written once the personal space exists: p2panda can join a space it has,
 /// but can't say whether it has one.
@@ -102,7 +103,8 @@ impl Node {
 
         let space_id = personal_space_id(&credentials);
         let created_marker = dir.join(PERSONAL_SPACE_CREATED);
-        let (personal_space, mut ops) = if created_marker.exists() {
+        let newly_created = !created_marker.exists();
+        let (personal_space, mut ops) = if !newly_created {
             let (pending, ops) = p2panda
                 .space_from::<PersonalOp>(space_id, StreamFrom::Start, None)
                 .await
@@ -123,14 +125,31 @@ impl Node {
         };
 
         let (sender, personal) = watch::channel(Personal::default());
+        let (replayed, replay_ended) = tokio::sync::oneshot::channel();
         let applying = tokio::spawn(async move {
+            let mut replayed = Some(replayed);
             while let Some(event) = ops.next().await {
-                if let StreamEvent::Processed { operation, .. } = event {
-                    let op = operation.message().clone();
-                    sender.send_modify(|personal| personal.apply(op));
+                match event {
+                    StreamEvent::Processed { operation, .. } => {
+                        let op = operation.message().clone();
+                        sender.send_modify(|personal| personal.apply(op));
+                    }
+                    StreamEvent::ReplayEnded => {
+                        if let Some(replayed) = replayed.take() {
+                            let _ = replayed.send(());
+                        }
+                    }
+                    _ => {}
                 }
             }
         });
+        // A space just created has nothing to replay.
+        if !newly_created {
+            tokio::time::timeout(REPLAY_TIMEOUT, replay_ended)
+                .await
+                .map_err(|_| NodeError::PersonalSpace("reading it took too long".to_string()))?
+                .map_err(|_| NodeError::PersonalSpace("it stopped while being read".to_string()))?;
+        }
         Ok(Node {
             p2panda,
             personal_space,
@@ -151,9 +170,8 @@ impl Node {
         Ok(())
     }
 
-    pub async fn close(self) {
+    pub async fn close(&self) {
         self.applying.abort();
-        let _ = self.personal_space.close().await;
         // Dropping the node leaves its connection open, so close it here.
         if let Ok(endpoint) = self.p2panda.endpoint()
             && let Ok(iroh_endpoint) = endpoint.endpoint().await
@@ -203,9 +221,9 @@ mod tests {
         until(&mut personal, |personal| !personal.tools.is_empty()).await;
         node.close().await;
 
+        // Reopened, everything is there before anyone asks.
         let node = Node::open(credentials, dir.path(), &key).await.unwrap();
-        let mut personal = node.personal();
-        until(&mut personal, |personal| !personal.tools.is_empty()).await;
+        let personal = node.personal();
         assert_eq!(
             *personal.borrow(),
             Personal {

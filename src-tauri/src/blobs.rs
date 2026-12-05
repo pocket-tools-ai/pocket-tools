@@ -48,7 +48,7 @@ mod tests {
     #[test]
     fn something_that_is_not_a_hash_cannot_name_a_file() {
         let (_folder, files) = FileSystem::temporary();
-        std::fs::write(files.profile_path(), "{}").unwrap();
-        assert_eq!(read(&files, "../profile.json"), None);
+        files.credentials().unwrap();
+        assert_eq!(read(&files, "../credentials.json"), None);
     }
 }

@@ -42,9 +42,11 @@ impl FileSystem {
         Ok(FileSystem { app_data_dir })
     }
 
-    /// The person's name and avatar, until the personal space holds them.
-    pub fn profile_path(&self) -> PathBuf {
-        self.app_data_dir.join("profile.json")
+    /// The app's own node: the personal space.
+    pub fn node_dir(&self) -> io::Result<PathBuf> {
+        let dir = self.app_data_dir.join("node");
+        fs::create_dir_all(&dir)?;
+        Ok(dir)
     }
 
     // TODO: keep this key in the device keystore. Stored beside the databases,
