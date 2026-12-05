@@ -26,7 +26,10 @@ pub fn mailbox_url() -> Option<String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     filesystem::init_data_dir();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(all(not(mobile), feature = "e2e-tests"))]
+    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    builder
         .plugin(tauri_plugin_subscriptions::init())
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {

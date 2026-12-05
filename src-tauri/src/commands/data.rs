@@ -32,7 +32,7 @@ pub async fn open_tool(
 
 #[tauri::command]
 pub async fn close_tool(open_tools: State<'_, OpenTools>, tool_id: String) -> Result<(), String> {
-    open_tools.close(&tool_id).await;
+    open_tools.leave(&tool_id).await;
     Ok(())
 }
 

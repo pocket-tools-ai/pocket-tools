@@ -3,7 +3,7 @@ set working-directory := '..'
 # Dash Chat's mailbox server, at the revision our mailbox crates come from.
 mailbox-server := "github:dash-chat/dash-chat/55e68971a5df88a335a971408e82e39ec43f7f04#mailbox-server"
 # The network shared bundles travel on (src-tauri/src/sharing.rs).
-bundles-network-id := "dc4319c19987f3db278ee98e93875802eff7ba7fa74ff12b01424cb793bdfe82"
+bundles-network-id := "bb59802d31b3aaec13add17a681c165f6d9d28293a9f71a186010dc1acb07d4c"
 
 # start an app instance and a local mailbox server (a second instance from mprocs)
 [default]
@@ -32,3 +32,12 @@ mailbox:
 # remove every instance's data and the mailbox's
 clean:
     rm -rf .dbs/dev
+
+# run the end-to-end tests against an e2e build, under a virtual display
+e2e *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
+    export MAILBOX_SERVER="$(nix build --no-link --print-out-paths {{ mailbox-server }})/bin/mailbox-server"
+    cd e2e
+    nix shell nixpkgs#xvfb-run -c xvfb-run -a -s "-screen 0 420x820x24" pnpm test {{ ARGS }}

@@ -1,4 +1,4 @@
-import { createOperation, topic } from './__eines/api.js';
+import { createOperation, topic } from './__api.js';
 import { ops } from './lib/logs.js';
 import { reactive, watcher } from './lib/signalium.js';
 

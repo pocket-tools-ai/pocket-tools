@@ -1,0 +1,12 @@
+{
+	"name": "einesdebutxaca-e2e",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"test": "node --test --test-concurrency=1 'specs/**/*.test.ts'"
+	},
+	"devDependencies": {
+		"@types/node": "^24.10.0",
+		"webdriverio": "^9.29.1"
+	}
+}

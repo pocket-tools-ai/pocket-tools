@@ -20,7 +20,7 @@ function settleCall({ id, error, value }) {
 }
 
 function send(message) {
-	window.parent.postMessage({ eines: true, ...message }, '*');
+	window.parent.postMessage({ toolApi: true, ...message }, '*');
 }
 
 function call(method, ...args) {
@@ -53,7 +53,7 @@ export const createOperation = (ref, opType, payload, refs = []) =>
 export const profile = () => call('profile');
 
 /** A URL the tool can show a blob with, for example as an `<img>` source. */
-export const blobUrl = blobHash => `./__eines/blobs/${blobHash}`;
+export const blobUrl = blobHash => `./__blobs/${blobHash}`;
 
 /**
  * Calls `onLogs` with the topic's logs, now and after each change. There is

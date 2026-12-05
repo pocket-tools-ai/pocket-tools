@@ -1,0 +1,83 @@
+import { type ChildProcess, spawn } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import path from 'node:path';
+import { remote } from 'webdriverio';
+
+import { freePort, untilListening } from './ports.ts';
+
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const BINARY = path.join(ROOT, 'target', 'debug', 'einesdebutxaca');
+export const UI_TIMEOUT = 20_000;
+
+/** One person's app on their device, driven through the WebDriver server the
+ * e2e build embeds. */
+export class App {
+	private process: ChildProcess;
+	readonly browser: WebdriverIO.Browser;
+
+	private constructor(process: ChildProcess, browser: WebdriverIO.Browser) {
+		this.process = process;
+		this.browser = browser;
+	}
+
+	/** `dataDir` is the device: launching again on it is reopening the app.
+	 * `args` are what the system passes, such as a link the person opened. */
+	static async launch(
+		dataDir: string,
+		mailboxUrl: string,
+		args: string[] = [],
+	): Promise<App> {
+		const port = await freePort();
+		const app = spawn(BINARY, args, {
+			stdio: ['ignore', 'pipe', 'pipe'],
+			env: {
+				...process.env,
+				DATA_DIR: dataDir,
+				MAILBOX_URL: mailboxUrl,
+				TAURI_WEBDRIVER_PORT: String(port),
+				// Software rendering, as there is no GPU under xvfb.
+				WEBKIT_DISABLE_COMPOSITING_MODE: '1',
+				WEBKIT_DISABLE_DMABUF_RENDERER: '1',
+				LIBGL_ALWAYS_SOFTWARE: '1',
+			},
+		});
+		const log = createWriteStream(path.join(dataDir, 'app.log'), {
+			flags: 'a',
+		});
+		app.stdout?.pipe(log);
+		app.stderr?.pipe(log);
+		await untilListening(port);
+		const browser = await remote({
+			hostname: '127.0.0.1',
+			port,
+			capabilities: { platformName: 'linux' } as WebdriverIO.Capabilities,
+			logLevel: 'warn',
+			waitforTimeout: UI_TIMEOUT,
+		});
+		return new App(app, browser);
+	}
+
+	/** Waits for the page with this test id to be current, and for the
+	 * transition to it to end: the router ignores taps until then. */
+	async page(testId: string, timeout = UI_TIMEOUT) {
+		await this.$(testId).waitForDisplayed({ timeout });
+		await this.browser.waitUntil(
+			() =>
+				this.browser.execute(
+					() => !document.querySelector('[class*="router-transition"]'),
+				),
+			{ timeout, timeoutMsg: `the move to ${testId} never ended` },
+		);
+	}
+
+	$(testId: string) {
+		return this.browser.$(`[data-testid="${testId}"]`);
+	}
+
+	async quit() {
+		await this.browser.deleteSession().catch(() => {});
+		const exited = new Promise(resolve => this.process.once('exit', resolve));
+		this.process.kill();
+		await exited;
+	}
+}

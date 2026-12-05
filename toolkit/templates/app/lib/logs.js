@@ -1,4 +1,4 @@
-import { subscribeLogs } from '../__eines/api.js';
+import { subscribeLogs } from '../__api.js';
 import { reactive, signal } from './signalium.js';
 
 /** A signal holding the topic's logs, one per author, kept up to date. */

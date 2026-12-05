@@ -70,13 +70,13 @@ pub struct Node {
 
 /// The network every device of the app is in.
 fn network_id() -> [u8; 32] {
-    *blake3::hash(b"eines de butxaca").as_bytes()
+    *blake3::hash(b"app network").as_bytes()
 }
 
 /// Only this person's key leads to their personal space.
 fn personal_space_id(credentials: &Credentials) -> [u8; 32] {
     *blake3::keyed_hash(
-        blake3::hash(b"eines de butxaca: personal space").as_bytes(),
+        blake3::hash(b"personal space").as_bytes(),
         credentials.verifying_key().as_bytes(),
     )
     .as_bytes()

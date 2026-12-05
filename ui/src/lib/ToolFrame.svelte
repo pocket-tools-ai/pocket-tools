@@ -11,7 +11,7 @@
 	const stopLogs = new Map<number, () => void>();
 
 	interface ToolMessage {
-		eines?: true;
+		toolApi?: true;
 		kind: 'call' | 'subscribe' | 'unsubscribe';
 		id: number;
 		subscription: number;
@@ -35,7 +35,7 @@
 	}
 
 	function onMessage(event: MessageEvent<ToolMessage>) {
-		if (event.source !== frame?.contentWindow || event.data.eines !== true) {
+		if (event.source !== frame?.contentWindow || event.data.toolApi !== true) {
 			return;
 		}
 		const message = event.data;

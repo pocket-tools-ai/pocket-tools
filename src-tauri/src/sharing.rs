@@ -15,7 +15,7 @@ use serde::Deserialize;
 
 /// The network the mailbox serves blobs on; `just dev` starts it with this.
 pub fn bundles_network_id() -> [u8; 32] {
-    *blake3::hash(b"eines de butxaca: bundles").as_bytes()
+    *blake3::hash(b"shared bundles").as_bytes()
 }
 
 const LINK_DOMAIN: &str = "einesdebutxaca.cat";

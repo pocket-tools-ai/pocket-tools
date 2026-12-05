@@ -1,5 +1,6 @@
 packages:
   - ui
+  - e2e
 
 verifyDepsBeforeRun: install
 
@@ -7,3 +8,6 @@ allowBuilds:
   esbuild: true
   # Only checks its own version after install; nothing needs it.
   protobufjs: false
+  # webdriverio's browser drivers; the e2e tests drive the app's own server.
+  edgedriver: false
+  geckodriver: false

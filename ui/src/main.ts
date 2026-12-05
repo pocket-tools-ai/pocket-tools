@@ -13,5 +13,9 @@ useDeviceLocale();
 
 // The first screen depends on whether a profile exists yet.
 await startBackend();
+if (import.meta.env.E2E_BUILD) {
+	const { exposeToolApiToTests } = await import('./lib/e2e');
+	exposeToolApiToTests();
+}
 
 mount(App, { target: document.getElementById('app')! });

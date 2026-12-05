@@ -11,10 +11,10 @@ pub const SCHEME: &str = "tool";
 pub const BLOBS_SCHEME: &str = "blobs";
 
 /// Every tool finds the tool API at this path inside its own folder.
-const TOOL_API_PATH: &str = "__eines/api.js";
+const TOOL_API_PATH: &str = "__api.js";
 const TOOL_API: &str = include_str!("../../toolkit/api.js");
 /// A tool shows a blob through its own folder, since it can load nothing else.
-const TOOL_BLOBS_PREFIX: &str = "__eines/blobs/";
+const TOOL_BLOBS_PREFIX: &str = "__blobs/";
 
 // Android and Windows serve custom schemes as http://<scheme>.localhost.
 #[cfg(any(windows, target_os = "android"))]
@@ -116,7 +116,7 @@ mod tests {
     #[test]
     fn serves_the_tool_api_inside_every_tool() {
         let (_folder, files, tool_id) = files_with_tool();
-        let response = respond(&files, &format!("/{tool_id}/__eines/api.js"));
+        let response = respond(&files, &format!("/{tool_id}/__api.js"));
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.body().as_slice(), TOOL_API.as_bytes());
     }
@@ -146,10 +146,10 @@ mod tests {
         let to_shell = respond_with_blob(&files, &format!("/{hash}"));
         assert_eq!(to_shell.body().as_slice(), b"a picture");
 
-        let to_tool = respond(&files, &format!("/{tool_id}/__eines/blobs/{hash}"));
+        let to_tool = respond(&files, &format!("/{tool_id}/__blobs/{hash}"));
         assert_eq!(to_tool.body().as_slice(), b"a picture");
 
-        let unknown = respond(&files, &format!("/{tool_id}/__eines/blobs/nope"));
+        let unknown = respond(&files, &format!("/{tool_id}/__blobs/nope"));
         assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
     }
 }

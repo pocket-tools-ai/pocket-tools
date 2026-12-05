@@ -16,7 +16,11 @@ use crate::{
 /// What the app knows about how every tool is built, whatever its template.
 const AGENT_INSTRUCTIONS: &str = include_str!("../../toolkit/agent-instructions.md");
 
+#[cfg(not(feature = "e2e-tests"))]
 const ANTHROPIC_API_KEY: Option<&str> = option_env!("ANTHROPIC_API_KEY");
+// End-to-end runs must never spend money on the model.
+#[cfg(feature = "e2e-tests")]
+const ANTHROPIC_API_KEY: Option<&str> = None;
 
 type Agent = ClaudeAgent<HttpMessagesApi>;
 

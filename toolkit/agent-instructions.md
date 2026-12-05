@@ -36,7 +36,7 @@ Topic type and operation type names use lowercase letters, digits and dashes.
 ## Talking to the app
 
 A tool cannot reach anything outside its own folder. Its data goes through
-the tool API, which every tool finds at `./__eines/api.js`:
+the tool API, which every tool finds at `./__api.js`:
 
 ```js
 import {
@@ -46,7 +46,7 @@ import {
 	profile,
 	subscribeLogs,
 	topic,
-} from './__eines/api.js';
+} from './__api.js';
 ```
 
 - `topic(topicType, key = '')` resolves with a topic's ref. The same type and
