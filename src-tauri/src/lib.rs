@@ -29,6 +29,20 @@ pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(all(not(mobile), feature = "e2e-tests"))]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    // A link opened while the app runs reaches the running app instead of
+    // starting another. Development and the e2e tests run several side by
+    // side. It must come before deep-link to hand links over.
+    #[cfg(all(not(mobile), not(feature = "e2e-tests")))]
+    let builder = if tauri::is_dev() {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+    };
     builder
         .plugin(tauri_plugin_subscriptions::init())
         .plugin(tauri_plugin_deep_link::init())
