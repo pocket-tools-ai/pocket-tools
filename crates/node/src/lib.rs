@@ -1,13 +1,20 @@
+mod error;
+mod network;
 mod node;
 mod notification;
 pub mod processors;
 mod store;
+mod tool_data;
 
-pub use node::{Node, NodeError, Rejection, ToolData};
+pub use error::{NodeError, Rejection};
+pub use network::{NetworkError, ToolNetwork};
+pub use node::Node;
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
+pub use p2panda::Credentials;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 pub use store::{Store, StoreError, StoredOp};
+pub use tool_data::ToolData;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Op {

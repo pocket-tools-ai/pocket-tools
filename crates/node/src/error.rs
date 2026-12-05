@@ -1,0 +1,26 @@
+use tool::UnknownOpType;
+
+use crate::{StoreError, processors};
+
+/// Why a processor refused an operation.
+#[derive(thiserror::Error, Debug, PartialEq, Eq)]
+pub enum Rejection {
+    #[error(transparent)]
+    Dependencies(#[from] processors::dependencies::Rejection),
+    #[error(transparent)]
+    Schema(#[from] processors::schema::Rejection),
+    #[error(transparent)]
+    Validation(#[from] processors::validation::Rejection),
+}
+
+#[derive(thiserror::Error, Debug)]
+pub enum NodeError {
+    #[error("there is no topic {0} in this tool")]
+    UnknownTopic(String),
+    #[error(transparent)]
+    UnknownTopicType(#[from] UnknownOpType),
+    #[error("the tool's rules refuse it: {0}")]
+    Rejected(#[from] Rejection),
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
