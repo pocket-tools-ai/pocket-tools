@@ -1,17 +1,28 @@
+mod mailbox;
+
 use std::{collections::HashMap, path::Path, str::FromStr, time::Duration};
 
+use mailbox::ToolMailboxStore;
+pub use mailbox::{AuthorLog, MailboxOperation};
+use mailbox_client::{MailboxClient, MailboxesConfig};
+use mailboxes_manager::Mailboxes;
 use p2panda::{
     Credentials, Topic,
     network::MdnsDiscoveryMode,
     node::AckPolicy,
+    operation::{LogId, Operation},
     streams::{StreamEvent, StreamFrom, StreamPublisher, StreamSubscription},
 };
+use p2panda_store::SqliteStore;
 use serde_json::Value;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::{sync::Mutex, task::JoinHandle};
-use tokio_stream::StreamExt;
+use tokio_stream::{StreamExt, wrappers::ReceiverStream};
 
 use crate::{NodeError, Op, ToolData, processors::Envelope};
+
+const NETWORK_DATABASE: &str = "network.db";
+const MAILBOXES_DATABASE: &str = "mailboxes.db";
 
 #[derive(thiserror::Error, Debug)]
 pub enum NetworkError {
@@ -25,14 +36,18 @@ pub enum NetworkError {
     Node(#[from] NodeError),
 }
 
+type ToolMailboxes = Mailboxes<MailboxOperation, ToolMailboxStore>;
+
 /// The p2panda node of one tool, running while the tool is open. Everything it
-/// receives goes through the tool's rules before anyone sees it.
+/// receives, from peers or mailboxes, goes through the tool's rules before
+/// anyone sees it.
 pub struct ToolNetwork {
     p2panda: p2panda::Node,
+    mailboxes: ToolMailboxes,
     data: ToolData,
-    author: String,
+    credentials: Credentials,
     publishers: Mutex<HashMap<String, StreamPublisher<Envelope>>>,
-    followers: Mutex<Vec<JoinHandle<()>>>,
+    tasks: Mutex<Vec<JoinHandle<()>>>,
 }
 
 fn network_id(data: &ToolData) -> Result<[u8; 32], NetworkError> {
@@ -67,43 +82,42 @@ async fn open_database(path: &Path, key: &[u8; 32]) -> Result<sqlx::SqlitePool, 
 }
 
 impl ToolNetwork {
-    /// Opens the tool's network and looks for others in it.
+    /// Opens the tool's network and looks for others in it. `dir` holds this
+    /// tool's network databases.
     pub async fn open(
         data: ToolData,
         credentials: Credentials,
-        database: &Path,
+        dir: &Path,
         database_key: &[u8; 32],
     ) -> Result<Self, NetworkError> {
-        let builder = Self::builder(&data, &credentials, database, database_key)
-            .await?
-            .mdns_mode(MdnsDiscoveryMode::Active);
-        Self::spawn(builder, data, credentials).await
+        let pool = open_database(&dir.join(NETWORK_DATABASE), database_key).await?;
+        let builder =
+            Self::builder(&data, &credentials, pool.clone())?.mdns_mode(MdnsDiscoveryMode::Active);
+        Self::spawn(builder, pool, dir, data, credentials).await
     }
 
-    /// Opens the tool's network without connecting to anyone: for tests, and
-    /// for catching up from a mailbox in the background.
+    /// Opens the tool's network without connecting to peers, though mailboxes
+    /// still reach it: for tests, and for catching up in the background.
     pub async fn open_offline(
         data: ToolData,
         credentials: Credentials,
-        database: &Path,
+        dir: &Path,
         database_key: &[u8; 32],
     ) -> Result<Self, NetworkError> {
-        let builder = Self::builder(&data, &credentials, database, database_key)
-            .await?
-            .offline();
-        Self::spawn(builder, data, credentials).await
+        let pool = open_database(&dir.join(NETWORK_DATABASE), database_key).await?;
+        let builder = Self::builder(&data, &credentials, pool.clone())?.offline();
+        Self::spawn(builder, pool, dir, data, credentials).await
     }
 
-    async fn builder(
+    fn builder(
         data: &ToolData,
         credentials: &Credentials,
-        database: &Path,
-        database_key: &[u8; 32],
+        pool: sqlx::SqlitePool,
     ) -> Result<p2panda::NodeBuilder, NetworkError> {
         Ok(p2panda::Node::builder()
             .network_id(network_id(data)?)
             .credentials(credentials.clone())
-            .database_pool(open_database(database, database_key).await?)
+            .database_pool(pool)
             // An operation counts as handled once it went through the tool's
             // rules, not as soon as p2panda hands it over.
             .ack_policy(AckPolicy::Explicit))
@@ -111,21 +125,33 @@ impl ToolNetwork {
 
     async fn spawn(
         builder: p2panda::NodeBuilder,
+        pool: sqlx::SqlitePool,
+        dir: &Path,
         data: ToolData,
         credentials: Credentials,
     ) -> Result<Self, NetworkError> {
-        let author = credentials.verifying_key().to_hex();
         let p2panda = builder
             .spawn()
             .await
             .map_err(|error| NetworkError::Spawn(error.to_string()))?;
+        let mailboxes = Mailboxes::spawn_with_db(
+            dir.join(MAILBOXES_DATABASE),
+            &sqlite_gate::SqliteGate::new(),
+            ToolMailboxStore {
+                store: SqliteStore::from_pool(pool),
+            },
+            MailboxesConfig::default(),
+        )
+        .await
+        .map_err(|error| NetworkError::Database(error.to_string()))?;
 
         let network = ToolNetwork {
             p2panda,
+            mailboxes,
             data,
-            author,
+            credentials,
             publishers: Mutex::new(HashMap::new()),
-            followers: Mutex::new(Vec::new()),
+            tasks: Mutex::new(Vec::new()),
         };
         for topic in network.data.followed_topics()? {
             network.follow(&topic.topic_ref).await?;
@@ -134,12 +160,19 @@ impl ToolNetwork {
     }
 
     /// This device's author, as it appears on every operation it signs.
-    pub fn author(&self) -> &str {
-        &self.author
+    pub fn author(&self) -> String {
+        self.credentials.verifying_key().to_hex()
     }
 
     pub fn data(&self) -> &ToolData {
         &self.data
+    }
+
+    /// From now on, also catch up through this mailbox and leave what this
+    /// device publishes there.
+    pub async fn add_mailbox(&self, mailbox: impl MailboxClient<MailboxOperation>) {
+        self.mailboxes.register(mailbox).await;
+        self.mailboxes.request_sync(None).await;
     }
 
     /// Follows the topic of this type and key, the same one on every device.
@@ -154,18 +187,36 @@ impl ToolNetwork {
         if publishers.contains_key(topic_ref) {
             return Ok(());
         }
+        let topic = p2panda_topic(topic_ref)?;
         let (publisher, subscription) = self
             .p2panda
-            .stream_from::<Envelope>(p2panda_topic(topic_ref)?, StreamFrom::Frontier, None)
+            .stream_from::<Envelope>(topic, StreamFrom::Frontier, None)
             .await
             .map_err(|error| NetworkError::Spawn(error.to_string()))?;
-        publishers.insert(topic_ref.to_string(), publisher);
-        let follower = tokio::spawn(take_in(
+        publishers.insert(topic_ref.to_string(), publisher.clone());
+        drop(publishers);
+
+        let mut tasks = self.tasks.lock().await;
+        tasks.push(tokio::spawn(take_in(
             self.data.clone(),
             topic_ref.to_string(),
             subscription,
-        ));
-        self.followers.lock().await.push(follower);
+        )));
+        let from_mailboxes = self
+            .mailboxes
+            .subscribe(topic)
+            .await
+            .map_err(|error| NetworkError::Spawn(error.to_string()))?;
+        if let Some(from_mailboxes) = from_mailboxes {
+            // p2panda checks what arrives and drops what it already has.
+            let operations = ReceiverStream::new(from_mailboxes).map(Operation::from);
+            tasks.push(tokio::spawn(async move {
+                if let Err(error) = publisher.import(operations).await {
+                    eprintln!("Could not take in operations from mailboxes: {error}");
+                }
+            }));
+        }
+        self.mailboxes.request_sync(Some(topic)).await;
         Ok(())
     }
 
@@ -180,7 +231,7 @@ impl ToolNetwork {
     ) -> Result<String, NetworkError> {
         let deps = self
             .data
-            .prepare(topic_ref, &self.author, op_type, &payload, refs)?;
+            .prepare(topic_ref, &self.author(), op_type, &payload, refs)?;
         let envelope = Envelope {
             deps,
             op_type: op_type.to_string(),
@@ -197,13 +248,21 @@ impl ToolNetwork {
         let hash = published.hash().to_hex();
         drop(publishers);
         self.data.wait_until_final(&hash).await;
+
+        let topic = p2panda_topic(topic_ref)?;
+        let log = AuthorLog {
+            author: self.credentials.verifying_key(),
+            log_id: LogId::from_topic(topic),
+        };
+        self.mailboxes.publish_fast_push(topic, log).await;
         Ok(hash)
     }
 
     pub async fn close(self) {
-        for follower in self.followers.lock().await.drain(..) {
-            follower.abort();
+        for task in self.tasks.lock().await.drain(..) {
+            task.abort();
         }
+        self.mailboxes.close().await;
         for publisher in self.publishers.lock().await.values() {
             let _ = publisher.close().await;
         }

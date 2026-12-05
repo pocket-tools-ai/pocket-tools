@@ -30,6 +30,7 @@ iroh-blobs = "0.104.0"
 # Dash Chat's p2panda-spaces-refactor branch.
 mailbox-client = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
 mailboxes-manager = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
+sqlite-gate = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
 push-notifications-client = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
 
 [patch.crates-io]

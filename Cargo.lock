@@ -4928,7 +4928,9 @@ dependencies = [
 name = "node"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-stream",
+ "async-trait",
  "blake3",
  "futures",
  "futures-core",
@@ -4941,7 +4943,9 @@ dependencies = [
  "sandbox",
  "schema",
  "serde",
+ "serde_bytes",
  "serde_json",
+ "sqlite-gate",
  "sqlx",
  "tempfile",
  "thiserror 2.0.21",

@@ -7,7 +7,7 @@ mod store;
 mod tool_data;
 
 pub use error::{NodeError, Rejection};
-pub use network::{NetworkError, ToolNetwork};
+pub use network::{AuthorLog, MailboxOperation, NetworkError, ToolNetwork};
 pub use node::Node;
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use p2panda::Credentials;

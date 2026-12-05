@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+anyhow = "1"
+async-trait = "0.1"
+futures = "0.3"
+serde_bytes = "0.11"
 async-stream = "0.3.6"
 blake3 = "1"
 rusqlite = { version = "0.43.0", features = ["bundled-sqlcipher-vendored-openssl", "fallible_uint"] }
@@ -11,6 +15,7 @@ serde = { workspace = true }
 futures-core = "0.3"
 mailbox-client = { workspace = true }
 mailboxes-manager = { workspace = true }
+sqlite-gate = { workspace = true }
 p2panda = { workspace = true }
 p2panda-core = { workspace = true }
 p2panda-store = { workspace = true }
@@ -24,6 +29,7 @@ tokio-stream = "0.1"
 tool = { workspace = true }
 
 [dev-dependencies]
+mailbox-client = { workspace = true, features = ["testing"] }
 futures = "0.3"
 tempfile = "3.27.0"
 tokio = { version = "1", features = ["macros", "rt", "time"] }

@@ -1,7 +1,10 @@
 use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
 
 use futures::{Stream, StreamExt};
-use node::{Credentials, NetworkError, Node, NodeError, Rejection, Store, ToolNetwork};
+use mailbox_client::backends::mem::MemMailbox;
+use node::{
+    Credentials, MailboxOperation, NetworkError, Node, NodeError, Rejection, Store, ToolNetwork,
+};
 use sandbox::QuickJsSandbox;
 use schema::CachedJsonSchema;
 use serde_json::json;
@@ -43,14 +46,9 @@ fn local_node(dir: &Path) -> Node {
 
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNetwork {
     let data = local_node(dir).tool(list_tool());
-    ToolNetwork::open_offline(
-        data,
-        credentials.clone(),
-        &dir.join("network.db"),
-        &DATABASE_KEY,
-    )
-    .await
-    .unwrap()
+    ToolNetwork::open_offline(data, credentials.clone(), dir, &DATABASE_KEY)
+        .await
+        .unwrap()
 }
 
 async fn next<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> T {
@@ -76,7 +74,7 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
         .await
         .unwrap();
 
-    let mut log = Box::pin(network.data().log(&items.topic_ref, network.author()));
+    let mut log = Box::pin(network.data().log(&items.topic_ref, &network.author()));
     let ops = next(&mut log).await;
     assert_eq!(ops.len(), 1);
     assert_eq!(ops[0].hash, hash);
@@ -109,7 +107,7 @@ async fn each_operation_depends_on_the_previous_heads() {
         .await
         .unwrap();
 
-    let mut log = Box::pin(network.data().log(&items.topic_ref, network.author()));
+    let mut log = Box::pin(network.data().log(&items.topic_ref, &network.author()));
     let ops = next(&mut log).await;
     assert_eq!(ops[1].deps, vec![first]);
     network.close().await;
@@ -145,7 +143,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         ))))
     ));
 
-    let mut log = Box::pin(network.data().log(&items.topic_ref, network.author()));
+    let mut log = Box::pin(network.data().log(&items.topic_ref, &network.author()));
     assert_eq!(next(&mut log).await, Vec::new());
     network.close().await;
 }
@@ -180,7 +178,7 @@ async fn everything_is_still_there_after_reopening() {
         )
         .await
         .unwrap();
-    let mut log = Box::pin(reopened.data().log(&items.topic_ref, reopened.author()));
+    let mut log = Box::pin(reopened.data().log(&items.topic_ref, &reopened.author()));
     let texts: Vec<_> = next(&mut log)
         .await
         .into_iter()
@@ -215,4 +213,54 @@ async fn the_networks_database_is_encrypted() {
             path.display()
         );
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_devices_catch_up_through_a_mailbox() {
+    let mailbox = MemMailbox::<MailboxOperation>::new();
+    let martas_dir = tempfile::tempdir().unwrap();
+    let joans_dir = tempfile::tempdir().unwrap();
+    let marta = open(martas_dir.path(), &Credentials::generate()).await;
+    let joan = open(joans_dir.path(), &Credentials::generate()).await;
+    marta.add_mailbox(mailbox.client()).await;
+    joan.add_mailbox(mailbox.client()).await;
+
+    let items = marta.topic("items", "").await.unwrap();
+    marta
+        .publish(
+            &items.topic_ref,
+            "add-item",
+            json!({ "text": "pomes" }),
+            vec![],
+        )
+        .await
+        .unwrap();
+
+    joan.topic("items", "").await.unwrap();
+    let mut martas_log_on_joans = Box::pin(joan.data().log(&items.topic_ref, &marta.author()));
+    let mut seen = next(&mut martas_log_on_joans).await;
+    while seen.is_empty() {
+        seen = next(&mut martas_log_on_joans).await;
+    }
+    assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
+    assert_eq!(seen[0].author, marta.author());
+
+    joan.publish(
+        &items.topic_ref,
+        "add-item",
+        json!({ "text": "pa" }),
+        vec![],
+    )
+    .await
+    .unwrap();
+    let mut joans_log_on_martas = Box::pin(marta.data().log(&items.topic_ref, &joan.author()));
+    let mut seen = next(&mut joans_log_on_martas).await;
+    while seen.is_empty() {
+        seen = next(&mut joans_log_on_martas).await;
+    }
+    assert_eq!(seen[0].payload, json!({ "text": "pa" }));
+    assert_eq!(seen[0].deps.len(), 1, "Joan's item builds on Marta's");
+
+    marta.close().await;
+    joan.close().await;
 }
