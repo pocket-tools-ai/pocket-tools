@@ -6,7 +6,7 @@ use std::{
 };
 
 use claude_agent::{ClaudeAgent, HttpMessagesApi};
-use coding_agent::{CodingAgent, ToolFiles};
+use coding_agent::{CodingAgent, ToolFolder};
 
 use crate::{
     filesystem::FileSystem,
@@ -26,7 +26,12 @@ type Agent = ClaudeAgent<HttpMessagesApi>;
 pub struct EditingSessions(Mutex<HashMap<String, Arc<Agent>>>);
 
 impl EditingSessions {
-    fn agent(&self, tool_id: &str) -> Result<Arc<Agent>, String> {
+    fn agent(
+        &self,
+        tool_id: &str,
+        schema_validator: &Arc<JsonSchemaValidator>,
+        sandbox: &Arc<QuickJsSandbox>,
+    ) -> Result<Arc<Agent>, String> {
         let mut sessions = self
             .0
             .lock()
@@ -38,7 +43,12 @@ impl EditingSessions {
             "This build has no key for the coding model: add ANTHROPIC_API_KEY to .env.local and rebuild.",
         )?;
         let api = HttpMessagesApi::new(api_key).map_err(|error| error.to_string())?;
-        let agent = Arc::new(ClaudeAgent::new(api, AGENT_INSTRUCTIONS));
+        let agent = Arc::new(ClaudeAgent::new(
+            api,
+            AGENT_INSTRUCTIONS,
+            schema_validator.clone(),
+            sandbox.clone(),
+        ));
         sessions.insert(tool_id.to_string(), agent.clone());
         Ok(agent)
     }
@@ -62,13 +72,10 @@ pub async fn change_tool(
     tool_id: &str,
     request: &str,
 ) -> Result<String, String> {
-    let agent = sessions.agent(tool_id)?;
-    let tool_files = ToolFiles::new(
-        tools::tool_dir(files, tool_id).map_err(|error| error.to_string())?,
-        schema_validator.clone(),
-        sandbox.clone(),
-    );
-    let outcome = agent.edit(request, &tool_files).await;
+    let agent = sessions.agent(tool_id, schema_validator, sandbox)?;
+    let folder =
+        ToolFolder::new(tools::tool_dir(files, tool_id).map_err(|error| error.to_string())?);
+    let outcome = agent.edit(request, &folder).await;
     // Even a failed edit may have changed some files.
     loaded.forget(tool_id);
     outcome.map_err(|error| error.to_string())

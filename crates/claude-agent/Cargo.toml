@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+sandbox = { workspace = true }
+schema = { workspace = true }
 coding-agent = { workspace = true }
 reqwest = { version = "0.13.5", features = ["json"] }
 serde_json = { workspace = true }
@@ -11,8 +13,6 @@ thiserror = { workspace = true }
 tokio = { version = "1", features = ["sync", "time"] }
 
 [dev-dependencies]
-sandbox = { workspace = true }
-schema = { workspace = true }
 tempfile = "3.27.0"
 tokio = { version = "1", features = ["macros", "rt"] }
 

@@ -1,8 +1,8 @@
-mod files;
+mod folder;
 
 use std::future::Future;
 
-pub use files::{FilesError, ListedFile, ToolFiles};
+pub use folder::{FolderError, ListedFile, ToolFolder};
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum AgentError {
@@ -28,6 +28,6 @@ pub trait CodingAgent {
     fn edit(
         &self,
         request: &str,
-        tool_files: &ToolFiles,
+        folder: &ToolFolder,
     ) -> impl Future<Output = Result<String, AgentError>> + Send;
 }

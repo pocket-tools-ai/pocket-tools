@@ -1,7 +1,11 @@
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
-use coding_agent::{AgentError, CodingAgent, ToolFiles};
+use std::sync::Arc;
+
+use coding_agent::{AgentError, CodingAgent, ToolFolder};
+use sandbox::Sandbox;
+use schema::SchemaValidator;
 
 use crate::{MessagesApi, tools};
 
@@ -33,19 +37,33 @@ code, or the steps you took. If you could not do what was asked, say so plainly 
 pub struct ClaudeAgent<Api> {
     api: Api,
     system: String,
+    validator: Arc<dyn SchemaValidator + Send + Sync>,
+    sandbox: Arc<dyn Sandbox + Send + Sync>,
     /// Held for a whole edit: the next request has to wait for this one,
     /// whose turns it builds on.
     conversation: Mutex<Vec<Value>>,
 }
 
 impl<Api: MessagesApi> ClaudeAgent<Api> {
-    /// `instructions` is what the app knows about how every tool is built.
-    pub fn new(api: Api, instructions: &str) -> Self {
+    /// `instructions` is what the app knows about how every tool is built;
+    /// `validator` and `sandbox` check that a tool still works after a change.
+    pub fn new(
+        api: Api,
+        instructions: &str,
+        validator: Arc<dyn SchemaValidator + Send + Sync>,
+        sandbox: Arc<dyn Sandbox + Send + Sync>,
+    ) -> Self {
         ClaudeAgent {
             api,
             system: format!("{ROLE}\n\n{instructions}"),
+            validator,
+            sandbox,
             conversation: Mutex::new(Vec::new()),
         }
+    }
+
+    fn check(&self, folder: &ToolFolder) -> Vec<String> {
+        folder.check(self.validator.as_ref(), self.sandbox.as_ref())
     }
 
     fn request_body(&self, messages: &[Value]) -> Value {
@@ -82,14 +100,18 @@ impl<Api: MessagesApi> ClaudeAgent<Api> {
     }
 }
 
-fn tool_results(tool_files: &ToolFiles, content: &Value) -> Vec<Value> {
+fn tool_results(
+    folder: &ToolFolder,
+    check: &dyn Fn() -> Vec<String>,
+    content: &Value,
+) -> Vec<Value> {
     let blocks = content.as_array().map(Vec::as_slice).unwrap_or_default();
     blocks
         .iter()
         .filter(|block| block["type"] == "tool_use")
         .map(|call| {
             let name = call["name"].as_str().unwrap_or_default();
-            let outcome = tools::run(tool_files, name, &call["input"]);
+            let outcome = tools::run(folder, check, name, &call["input"]);
             let failed = outcome.is_err();
             json!({
                 "type": "tool_result",
@@ -115,7 +137,7 @@ impl<Api: MessagesApi + Sync> ClaudeAgent<Api> {
     async fn run_turn(
         &self,
         messages: &mut Vec<Value>,
-        tool_files: &ToolFiles,
+        folder: &ToolFolder,
     ) -> Result<String, AgentError> {
         let mut broken_handbacks = 0;
 
@@ -129,12 +151,12 @@ impl<Api: MessagesApi + Sync> ClaudeAgent<Api> {
             match response["stop_reason"].as_str() {
                 Some("tool_use") => {
                     // Every result of one answer goes back in a single message.
-                    let results = tool_results(tool_files, content);
+                    let results = tool_results(folder, &|| self.check(folder), content);
                     messages.push(json!({ "role": "user", "content": results }));
                 }
                 Some("pause_turn") => {}
                 Some("end_turn") => {
-                    let problems = tool_files.check();
+                    let problems = self.check(folder);
                     if problems.is_empty() {
                         return Ok(spoken_answer(content));
                     }
@@ -164,11 +186,11 @@ impl<Api: MessagesApi + Sync> ClaudeAgent<Api> {
 }
 
 impl<Api: MessagesApi + Sync> CodingAgent for ClaudeAgent<Api> {
-    async fn edit(&self, request: &str, tool_files: &ToolFiles) -> Result<String, AgentError> {
+    async fn edit(&self, request: &str, folder: &ToolFolder) -> Result<String, AgentError> {
         let mut conversation = self.conversation.lock().await;
         let before = conversation.len();
         conversation.push(json!({ "role": "user", "content": request }));
-        let outcome = self.run_turn(&mut conversation, tool_files).await;
+        let outcome = self.run_turn(&mut conversation, folder).await;
         if outcome.is_err() {
             // A failed turn can end on a tool call with no result, which the
             // API would refuse to continue from. Dropping the whole turn from

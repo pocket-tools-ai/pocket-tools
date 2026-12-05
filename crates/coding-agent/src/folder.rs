@@ -1,7 +1,6 @@
 use std::{
     fs, io,
     path::{Path, PathBuf},
-    sync::Arc,
 };
 
 use sandbox::{NoLookups, Sandbox, SandboxError};
@@ -13,7 +12,7 @@ use tool::{OpRules, Tool, is_plain_relative_path};
 const MAX_READABLE_BYTES: u64 = 100 * 1024;
 
 #[derive(thiserror::Error, Debug)]
-pub enum FilesError {
+pub enum FolderError {
     #[error("{0} is not a path inside the tool")]
     OutsideTheTool(String),
     #[error("{0} does not exist")]
@@ -39,45 +38,35 @@ pub struct ListedFile {
     pub bytes: u64,
 }
 
-/// One tool's folder, as the coding agent is allowed to touch it.
-pub struct ToolFiles {
+/// One tool's folder, as the coding agent may touch it.
+pub struct ToolFolder {
     dir: PathBuf,
-    schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
-    sandbox: Arc<dyn Sandbox + Send + Sync>,
 }
 
-impl ToolFiles {
-    pub fn new(
-        dir: PathBuf,
-        schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
-        sandbox: Arc<dyn Sandbox + Send + Sync>,
-    ) -> Self {
-        ToolFiles {
-            dir,
-            schema_validator,
-            sandbox,
-        }
+impl ToolFolder {
+    pub fn new(dir: PathBuf) -> Self {
+        ToolFolder { dir }
     }
 
-    pub fn list(&self) -> Result<Vec<ListedFile>, FilesError> {
+    pub fn list(&self) -> Result<Vec<ListedFile>, FolderError> {
         let mut files = Vec::new();
         collect_files(&self.dir, &self.dir, &mut files)?;
         files.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(files)
     }
 
-    pub fn read(&self, path: &str) -> Result<String, FilesError> {
+    pub fn read(&self, path: &str) -> Result<String, FolderError> {
         let file = self.existing(path)?;
         if fs::metadata(&file)?.len() > MAX_READABLE_BYTES {
-            return Err(FilesError::TooLarge(path.to_string()));
+            return Err(FolderError::TooLarge(path.to_string()));
         }
-        String::from_utf8(fs::read(file)?).map_err(|_| FilesError::NotText(path.to_string()))
+        String::from_utf8(fs::read(file)?).map_err(|_| FolderError::NotText(path.to_string()))
     }
 
-    pub fn create(&self, path: &str, contents: &str) -> Result<(), FilesError> {
+    pub fn create(&self, path: &str, contents: &str) -> Result<(), FolderError> {
         let file = self.inside(path)?;
         if file.exists() {
-            return Err(FilesError::AlreadyExists(path.to_string()));
+            return Err(FolderError::AlreadyExists(path.to_string()));
         }
         if let Some(parent) = file.parent() {
             fs::create_dir_all(parent)?;
@@ -87,28 +76,28 @@ impl ToolFiles {
 
     /// Replaces the one place where `old` appears, so an edit can never land
     /// somewhere its author did not look at.
-    pub fn edit(&self, path: &str, old: &str, new: &str) -> Result<(), FilesError> {
+    pub fn edit(&self, path: &str, old: &str, new: &str) -> Result<(), FolderError> {
         let contents = self.read(path)?;
         match contents.matches(old).count() {
-            0 => Err(FilesError::NothingToReplace(path.to_string())),
+            0 => Err(FolderError::NothingToReplace(path.to_string())),
             1 => Ok(fs::write(
                 self.inside(path)?,
                 contents.replacen(old, new, 1),
             )?),
-            count => Err(FilesError::AmbiguousReplace {
+            count => Err(FolderError::AmbiguousReplace {
                 path: path.to_string(),
                 count,
             }),
         }
     }
 
-    pub fn delete(&self, path: &str) -> Result<(), FilesError> {
+    pub fn delete(&self, path: &str) -> Result<(), FolderError> {
         Ok(fs::remove_file(self.existing(path)?)?)
     }
 
     /// Everything that would stop the tool from loading or from judging its
     /// operations. Empty when the tool is sound.
-    pub fn check(&self) -> Vec<String> {
+    pub fn check(&self, validator: &dyn SchemaValidator, sandbox: &dyn Sandbox) -> Vec<String> {
         let tool = match Tool::from_dir(&self.dir) {
             Ok(tool) => tool,
             Err(error) => return vec![error.to_string()],
@@ -123,60 +112,70 @@ impl ToolFiles {
                 } = &declared.rules
                 {
                     if let Err(SchemaError::InvalidSchema(reason)) =
-                        self.schema_validator.check(schema, &json!({}))
+                        validator.check(schema, &json!({}))
                     {
                         problems.push(format!("{folder}/schema.json: {reason}"));
                     }
-                    problems.extend(self.syntax_problem(&folder, "validate", validate_source));
+                    problems.extend(syntax_problem(
+                        sandbox,
+                        &folder,
+                        "validate",
+                        validate_source,
+                    ));
                 }
                 if let Some(notify_source) = &declared.notify_source {
-                    problems.extend(self.syntax_problem(&folder, "notify", notify_source));
+                    problems.extend(syntax_problem(sandbox, &folder, "notify", notify_source));
                 }
             }
         }
         problems
     }
 
-    /// Calls the function with an empty operation: what it returns or throws
-    /// does not matter here, only whether the file is JavaScript that exports it.
-    fn syntax_problem(&self, folder: &str, function: &str, source: &str) -> Option<String> {
-        let called = self.sandbox.call(
-            source,
-            function,
-            &json!({ "payload": {}, "deps": [] }),
-            &Map::new(),
-            &NoLookups,
-            sandbox::Limits {
-                steps: 100,
-                memory_bytes: 16 * 1024 * 1024,
-            },
-        );
-        match called {
-            Err(SandboxError::InvalidSource(reason)) => {
-                Some(format!("{folder}/{function}.js: {reason}"))
-            }
-            Err(SandboxError::Threw(reason)) if reason.contains("into") => Some(format!(
-                "{folder}/{function}.js does not export a function called {function}"
-            )),
-            _ => None,
-        }
-    }
-
-    fn inside(&self, path: &str) -> Result<PathBuf, FilesError> {
+    fn inside(&self, path: &str) -> Result<PathBuf, FolderError> {
         if is_plain_relative_path(path) {
             Ok(self.dir.join(path))
         } else {
-            Err(FilesError::OutsideTheTool(path.to_string()))
+            Err(FolderError::OutsideTheTool(path.to_string()))
         }
     }
 
-    fn existing(&self, path: &str) -> Result<PathBuf, FilesError> {
+    fn existing(&self, path: &str) -> Result<PathBuf, FolderError> {
         let file = self.inside(path)?;
         if file.is_file() {
             Ok(file)
         } else {
-            Err(FilesError::Missing(path.to_string()))
+            Err(FolderError::Missing(path.to_string()))
         }
+    }
+}
+
+/// Calls the function with an empty operation: what it returns or throws
+/// does not matter here, only whether the file is JavaScript that exports it.
+fn syntax_problem(
+    sandbox: &dyn Sandbox,
+    folder: &str,
+    function: &str,
+    source: &str,
+) -> Option<String> {
+    let called = sandbox.call(
+        source,
+        function,
+        &json!({ "payload": {}, "deps": [] }),
+        &Map::new(),
+        &NoLookups,
+        sandbox::Limits {
+            steps: 100,
+            memory_bytes: 16 * 1024 * 1024,
+        },
+    );
+    match called {
+        Err(SandboxError::InvalidSource(reason)) => {
+            Some(format!("{folder}/{function}.js: {reason}"))
+        }
+        Err(SandboxError::Threw(reason)) if reason.contains("into") => Some(format!(
+            "{folder}/{function}.js does not export a function called {function}"
+        )),
+        _ => None,
     }
 }
 
