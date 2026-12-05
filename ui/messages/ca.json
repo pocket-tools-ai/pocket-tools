@@ -44,5 +44,11 @@
 	"voice_listening": "T'escolto",
 	"voice_speaking": "",
 	"voice_muted": "Micròfon silenciat",
-	"voice_unavailable": "La veu no està disponible: {reason}"
+	"voice_unavailable": "La veu no està disponible: {reason}",
+	"tool_share": "Comparteix",
+	"share_preparing": "Preparant l'enllaç…",
+	"share_link_copied": "Enllaç copiat: envia'l a qui vulguis",
+	"share_failed": "No s'ha pogut compartir l'eina",
+	"link_opening": "Obtenint l'eina…",
+	"link_failed": "No s'ha pogut obrir l'eina"
 }

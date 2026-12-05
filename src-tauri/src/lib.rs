@@ -4,6 +4,7 @@ mod editing;
 mod filesystem;
 mod open_tools;
 mod profile;
+mod sharing;
 mod tool_protocol;
 mod tools;
 
@@ -14,12 +15,28 @@ use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use tauri::Manager;
 
+/// Set by `just dev` to the local mailbox server, until there is a deployed one.
+pub fn mailbox_url() -> Option<String> {
+    std::env::var("MAILBOX_URL")
+        .ok()
+        .or_else(|| option_env!("MAILBOX_URL").map(str::to_string))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     filesystem::init_data_dir();
     tauri::Builder::default()
         .plugin(tauri_plugin_subscriptions::init())
+        .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
+            // On Linux and Windows the link scheme is registered at run time.
+            #[cfg(any(target_os = "linux", windows))]
+            {
+                use tauri_plugin_deep_link::DeepLinkExt;
+                if let Err(error) = app.deep_link().register_all() {
+                    eprintln!("Could not register the link scheme: {error}");
+                }
+            }
             let files = FileSystem::new(app.handle())?;
             // One of each serves every tool, so their caches stay warm.
             app.manage(Arc::new(JsonSchemaValidator::default()));
@@ -45,6 +62,8 @@ pub fn run() {
             commands::tools::list_tools,
             commands::tools::create_tool,
             commands::tools::delete_tool,
+            commands::tools::share_tool,
+            commands::tools::open_link,
             commands::editing::request_change,
             commands::editing::end_editing_session,
             commands::data::open_tool,

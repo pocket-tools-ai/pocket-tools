@@ -3,3 +3,8 @@ body,
 #app {
 	height: 100%;
 }
+
+/* Shared links are one long word. */
+.dialog-text {
+	overflow-wrap: anywhere;
+}

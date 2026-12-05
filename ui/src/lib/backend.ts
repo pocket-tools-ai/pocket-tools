@@ -47,6 +47,10 @@ export interface Backend {
 	saveProfile(profile: Profile): Promise<void>;
 	createTool(draft: ToolDraft): Promise<InstalledTool>;
 	deleteTool(toolId: string): Promise<void>;
+	/** Resolves with a link anyone can open to get the tool. */
+	shareTool(toolId: string): Promise<string>;
+	/** Installs the tool a shared link points to. */
+	openLink(link: string): Promise<InstalledTool>;
 	/** Resolves with the hash the blob can be shown and shared by. */
 	putBlob(bytes: Uint8Array): Promise<string>;
 	blobUrl(blobHash: string): string;

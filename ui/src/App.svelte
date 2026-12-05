@@ -2,6 +2,7 @@
 	import { App, View } from 'framework7-svelte';
 
 	import { backend } from './lib/context';
+	import { followSharedLinks } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
 	import routes from './routes';
 
@@ -16,6 +17,13 @@
 		touch: { tapHold: true },
 	};
 	const firstUrl = backend.profile.value === undefined ? '/profile/' : '/';
+
+	// Framework7 must have set up its views before a link can navigate.
+	$effect(() => {
+		followSharedLinks().catch(error =>
+			console.error('Could not follow shared links', error),
+		);
+	});
 </script>
 
 <App {...params}>

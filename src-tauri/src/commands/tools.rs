@@ -7,7 +7,9 @@ use tauri::State;
 use crate::{
     editing::{self, EditingSessions},
     filesystem::FileSystem,
+    mailbox_url,
     open_tools::OpenTools,
+    sharing,
     tools::{self, InstalledTool, LoadedTools, ToolDraft},
 };
 
@@ -56,4 +58,33 @@ pub async fn delete_tool(
     sessions.end(&tool_id);
     open_tools.close(&tool_id).await;
     tools::uninstall(&files, &loaded, &tool_id).map_err(|error| error.to_string())
+}
+
+/// Leaves the tool's bundle on the mailbox and resolves with a link to it.
+#[tauri::command]
+pub async fn share_tool(loaded: State<'_, LoadedTools>, tool_id: String) -> Result<String, String> {
+    let url = mailbox_url().ok_or("there is no mailbox to share through")?;
+    let bundle = loaded
+        .get(&tool_id)
+        .and_then(|tool| Ok(tool.to_bundle()?))
+        .map_err(|error| error.to_string())?;
+    let bundle_hash = sharing::upload(&url, bundle)
+        .await
+        .map_err(|error| error.to_string())?;
+    Ok(sharing::link(&bundle_hash))
+}
+
+/// Fetches the tool a link points to and installs it.
+#[tauri::command]
+pub async fn open_link(
+    files: State<'_, FileSystem>,
+    loaded: State<'_, LoadedTools>,
+    link: String,
+) -> Result<InstalledTool, String> {
+    let url = mailbox_url().ok_or("there is no mailbox to fetch from")?;
+    let bundle_hash = sharing::bundle_hash_in(&link).map_err(|error| error.to_string())?;
+    let bundle = sharing::download(&url, &bundle_hash)
+        .await
+        .map_err(|error| error.to_string())?;
+    tools::install_bundle(&files, &loaded, &bundle).map_err(|error| error.to_string())
 }

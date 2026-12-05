@@ -17,7 +17,9 @@
 			}
 		],
 		"security": {
-			"capabilities": ["main-capability"]
+			"capabilities": [
+				"main-capability"
+			]
 		}
 	},
 	"bundle": {
@@ -30,5 +32,32 @@
 			"icons/icon.icns",
 			"icons/icon.ico"
 		]
+	},
+	"plugins": {
+		"deep-link": {
+			"mobile": [
+				{
+					"scheme": [
+						"https"
+					],
+					"host": "einesdebutxaca.cat",
+					"pathPrefix": [
+						"/t"
+					],
+					"appLink": true
+				},
+				{
+					"scheme": [
+						"einesdebutxaca"
+					],
+					"appLink": false
+				}
+			],
+			"desktop": {
+				"schemes": [
+					"einesdebutxaca"
+				]
+			}
+		}
 	}
 }

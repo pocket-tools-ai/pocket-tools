@@ -5,14 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 use node::ToolNode;
 use tokio::sync::Mutex;
 
-use crate::{filesystem::FileSystem, tools::LoadedTools};
-
-/// Set by `just dev` to the local mailbox server, until there is a deployed one.
-fn mailbox_url() -> Option<String> {
-    std::env::var("MAILBOX_URL")
-        .ok()
-        .or_else(|| option_env!("MAILBOX_URL").map(str::to_string))
-}
+use crate::{filesystem::FileSystem, mailbox_url, tools::LoadedTools};
 
 /// The nodes of the tools that are open right now. A tool's node runs only
 /// while it is open; closed tools catch up through mailboxes when opened.

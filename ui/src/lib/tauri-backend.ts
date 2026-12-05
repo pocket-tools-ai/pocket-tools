@@ -53,6 +53,18 @@ export class TauriBackend implements Backend {
 		return convertFileSrc(blobHash, BLOBS_SCHEME);
 	}
 
+	shareTool(toolId: string) {
+		return invoke<string>('share_tool', { toolId });
+	}
+
+	async openLink(link: string) {
+		const tool = await invoke<InstalledTool>('open_link', { link });
+		if (!this.tools.value.some(installed => installed.id === tool.id)) {
+			this.tools.value = [...this.tools.value, tool];
+		}
+		return tool;
+	}
+
 	openTool(toolId: string) {
 		return invoke<void>('open_tool', { toolId });
 	}

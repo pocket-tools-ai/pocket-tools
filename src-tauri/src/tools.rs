@@ -14,6 +14,9 @@ use crate::filesystem::FileSystem;
 static TEMPLATES: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../toolkit/templates");
 
 const MANIFEST_PATH: &str = "manifest.json";
+/// What a shared bundle may unpack to, so a stranger's link can't fill the
+/// device.
+const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct InstalledTool {
@@ -133,6 +136,28 @@ pub fn create_from_template(
     })
 }
 
+/// Installs a tool someone shared. A tool already installed from the same
+/// bundle is not installed twice.
+pub fn install_bundle(
+    files: &FileSystem,
+    loaded: &LoadedTools,
+    bundle: &[u8],
+) -> Result<InstalledTool, ToolsError> {
+    let shared = Tool::from_bundle(bundle, MAX_UNPACKED_BYTES)?;
+    let bundle_hash = tool::bundle_hash(bundle);
+    for installed in list(files)? {
+        if tool::bundle_hash(&loaded.get(&installed.id)?.to_bundle()?) == bundle_hash {
+            return Ok(installed);
+        }
+    }
+    let id = uuid::Uuid::new_v4().to_string();
+    shared.write_to_dir(&tool_dir(files, &id)?)?;
+    Ok(InstalledTool {
+        id,
+        name: shared.manifest.name,
+    })
+}
+
 pub fn list(files: &FileSystem) -> Result<Vec<InstalledTool>, ToolsError> {
     let entries = match fs::read_dir(files.tools_dir()) {
         Ok(entries) => entries,
@@ -218,6 +243,22 @@ mod tests {
             create_from_template(&files, &draft(template, template)).unwrap();
         }
         assert_eq!(list(&files).unwrap().len(), 3);
+    }
+
+    #[test]
+    fn a_shared_bundle_installs_once() {
+        let (_folder, files) = FileSystem::temporary();
+        let loaded = LoadedTools::new(files.clone());
+        let original = create_from_template(&files, &draft("app", "Compra")).unwrap();
+        let bundle = loaded.get(&original.id).unwrap().to_bundle().unwrap();
+
+        let (_their_folder, their_files) = FileSystem::temporary();
+        let their_loaded = LoadedTools::new(their_files.clone());
+        let installed = install_bundle(&their_files, &their_loaded, &bundle).unwrap();
+        assert_eq!(installed.name, "Compra");
+        let again = install_bundle(&their_files, &their_loaded, &bundle).unwrap();
+        assert_eq!(again, installed);
+        assert_eq!(list(&their_files).unwrap().len(), 1);
     }
 
     #[test]

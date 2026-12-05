@@ -44,5 +44,11 @@
 	"voice_listening": "I'm listening",
 	"voice_speaking": "",
 	"voice_muted": "Microphone muted",
-	"voice_unavailable": "Voice is not available: {reason}"
+	"voice_unavailable": "Voice is not available: {reason}",
+	"tool_share": "Share",
+	"share_preparing": "Preparing the link…",
+	"share_link_copied": "Link copied: send it to whoever you want to share it with",
+	"share_failed": "The tool could not be shared",
+	"link_opening": "Getting the tool…",
+	"link_failed": "The tool could not be opened"
 }

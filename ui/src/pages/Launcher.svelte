@@ -21,6 +21,10 @@
 					[
 						{ text: tool.name, label: true },
 						{
+							text: m.tool_share(),
+							onClick: () => share(tool),
+						},
+						{
 							text: m.tool_edit(),
 							onClick: () => f7router.navigate(`/obrador/${tool.id}/`),
 						},
@@ -34,6 +38,26 @@
 				],
 			})
 			.open();
+	}
+
+	async function share(tool: InstalledTool) {
+		const sharing = f7.dialog.preloader(m.share_preparing());
+		try {
+			const link = await backend.shareTool(tool.id);
+			sharing.close();
+			if (navigator.share) {
+				await navigator.share({ title: tool.name, url: link });
+				return;
+			}
+			await navigator.clipboard?.writeText(link).catch(() => {});
+			f7.dialog.alert(link, m.share_link_copied());
+		} catch (error) {
+			sharing.close();
+			f7.dialog.alert(
+				error instanceof Error ? error.message : String(error),
+				m.share_failed(),
+			);
+		}
 	}
 
 	function confirmDelete(tool: InstalledTool) {
