@@ -1,0 +1,6 @@
+procs:
+  agent1:
+    shell: DATA_DIR="$PWD/.dbs/dev/agent-1" just dev tauri
+  agent2:
+    shell: DATA_DIR="$PWD/.dbs/dev/agent-2" just dev tauri
+    autostart: false

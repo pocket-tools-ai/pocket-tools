@@ -1,0 +1,76 @@
+{
+  description = "Eines de Butxaca development flake";
+
+  inputs = {
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    rust-overlay.url = "github:oxalica/rust-overlay";
+    flake-parts.url = "github:hercules-ci/flake-parts";
+  };
+
+  outputs =
+    inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+        "aarch64-darwin"
+        "x86_64-darwin"
+      ];
+
+      perSystem =
+        { lib, system, ... }:
+        let
+          overlays = [ (import inputs.rust-overlay) ];
+          pkgs = import inputs.nixpkgs { inherit system overlays; };
+          nodeVersion = lib.versions.major (lib.strings.trim (builtins.readFile ./.node-version));
+          rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+          hostBuildEnvHook = lib.optionalString pkgs.stdenv.isLinux ''
+            # The Tauri CLI from npm is a prebuilt binary that dlopens liblzma.
+            export LD_LIBRARY_PATH="${pkgs.xz.out}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+            export GIO_EXTRA_MODULES="${pkgs.glib-networking}/lib/gio/modules"
+            # GLib finds compiled GSettings schemas only through XDG_DATA_DIRS; nix's
+            # GSETTINGS_SCHEMAS_PATH is folded into it by wrappers at install time,
+            # which a dev shell never runs.
+            export XDG_DATA_DIRS="$GSETTINGS_SCHEMAS_PATH''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
+          '';
+        in
+        {
+          devShells.default = pkgs.mkShell {
+            packages = [
+              rust
+              pkgs.mprocs
+              pkgs.just
+              pkgs."nodejs_${nodeVersion}"
+              pkgs.pnpm
+              pkgs.cargo-nextest
+              pkgs.jq
+              pkgs.pkg-config
+              # openssl-sys is built from source and its configure step is a perl script.
+              pkgs.perl
+            ]
+            ++ lib.optionals pkgs.stdenv.isLinux [
+              pkgs.cmake
+              pkgs.gsettings-desktop-schemas
+              pkgs.shared-mime-info
+            ]
+            ++ lib.optionals pkgs.stdenv.isDarwin [ pkgs.libiconv ];
+            buildInputs = [
+              pkgs.openssl
+            ]
+            ++ lib.optionals pkgs.stdenv.isLinux (
+              with pkgs;
+              [
+                webkitgtk_4_1
+                gtk3
+                libsoup_3
+                glib
+                gdk-pixbuf
+                librsvg
+                dbus
+              ]
+            );
+            shellHook = hostBuildEnvHook;
+          };
+        };
+    };
+}

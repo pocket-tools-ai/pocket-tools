@@ -1,0 +1,9 @@
+packages:
+  - ui
+
+verifyDepsBeforeRun: install
+
+allowBuilds:
+  esbuild: true
+  # Only checks its own version after install; nothing needs it.
+  protobufjs: false

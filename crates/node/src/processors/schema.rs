@@ -1,0 +1,54 @@
+use schema::{JsonSchema, SchemaError};
+use serde_json::Value;
+use tool::{OpRules, OpType, OpTypeLookup, Tool, UnknownOpType};
+
+use crate::{Status, Store, StoreError, StoredOp};
+
+#[derive(thiserror::Error, Debug, PartialEq, Eq)]
+pub enum Rejection {
+    #[error(transparent)]
+    UnknownOpType(#[from] UnknownOpType),
+    #[error("the payload does not fit the schema: {0}")]
+    Schema(SchemaError),
+}
+
+/// Whether the payload has the shape its operation type declares.
+pub fn check(
+    tool: &Tool,
+    engine: &dyn JsonSchema,
+    topic_type: &str,
+    op_type: &str,
+    payload: &Value,
+) -> Result<(), Rejection> {
+    let OpTypeLookup::DefinedByTool(OpType {
+        rules: OpRules::DefinedByTool { schema, .. },
+        ..
+    }) = tool.op_type(topic_type, op_type)?
+    else {
+        return Ok(());
+    };
+    engine.check(schema, payload).map_err(Rejection::Schema)
+}
+
+/// Moves a received operation to schema-ok or rejected.
+pub fn process(
+    store: &Store,
+    tool: &Tool,
+    engine: &dyn JsonSchema,
+    topic_type: &str,
+    received: &StoredOp,
+) -> Result<Result<(), Rejection>, StoreError> {
+    let outcome = check(
+        tool,
+        engine,
+        topic_type,
+        &received.op.op_type,
+        &received.op.payload,
+    );
+    let status = match outcome {
+        Ok(()) => Status::SchemaOk,
+        Err(_) => Status::Rejected,
+    };
+    store.set_status(&received.op.hash, status)?;
+    Ok(outcome)
+}

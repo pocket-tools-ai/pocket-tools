@@ -1,0 +1,28 @@
+{
+	"name": "einesdebutxaca-dev",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"start": "mprocs",
+		"dev": "pnpm -F ui dev",
+		"tauri": "tauri"
+	},
+	"devDependencies": {
+		"@eslint/js": "^9.36.0",
+		"@tauri-apps/cli": "^2.12.1",
+		"@trivago/prettier-plugin-sort-imports": "^4.3.0",
+		"eslint": "^9.36.0",
+		"eslint-config-prettier": "^9.1.2",
+		"get-port-cli": "^3.0.0",
+		"mprocs": "^0.8.3",
+		"prettier": "^3.6.2",
+		"prettier-plugin-svelte": "^3.5.1",
+		"typescript": "^5.9.3",
+		"typescript-eslint": "^8.45.0"
+	},
+	"packageManager": "pnpm@11.27.0",
+	"engines": {
+		"node": ">=24 <25",
+		"pnpm": ">=11.0.0"
+	}
+}

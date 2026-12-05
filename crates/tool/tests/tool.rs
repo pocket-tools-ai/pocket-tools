@@ -1,0 +1,232 @@
+use std::collections::BTreeMap;
+
+use tool::{OpRules, Tool, ToolError, bundle_hash};
+
+const MAX_UNPACKED_BYTES: u64 = 1024 * 1024;
+
+fn word_list_files() -> BTreeMap<String, Vec<u8>> {
+    let files = [
+        (
+            "manifest.json",
+            r#"{ "name": "Paraules", "icon": "icon.svg" }"#,
+        ),
+        ("icon.svg", "<svg xmlns='http://www.w3.org/2000/svg'/>"),
+        ("index.html", "<!doctype html><title>Paraules</title>"),
+        ("topics/words/topic.json", r#"{ "private": false }"#),
+        (
+            "topics/words/ops/add-word/schema.json",
+            r#"{ "type": "object", "required": ["word"] }"#,
+        ),
+        (
+            "topics/words/ops/add-word/validate.js",
+            "export function validate(op) { return op.payload.word.length > 0; }",
+        ),
+        (
+            "topics/words/ops/add-word/notify.js",
+            "export function notify(op) { return { title: 'Paraules', body: op.payload.word }; }",
+        ),
+    ];
+    files
+        .into_iter()
+        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+        .collect()
+}
+
+fn with_file(
+    mut files: BTreeMap<String, Vec<u8>>,
+    path: &str,
+    contents: &str,
+) -> BTreeMap<String, Vec<u8>> {
+    files.insert(path.to_string(), contents.as_bytes().to_vec());
+    files
+}
+
+fn without_file(mut files: BTreeMap<String, Vec<u8>>, path: &str) -> BTreeMap<String, Vec<u8>> {
+    files.remove(path);
+    files
+}
+
+#[test]
+fn reads_manifest_topic_types_and_op_types() {
+    let tool = Tool::from_files(word_list_files()).unwrap();
+    assert_eq!(tool.manifest.name, "Paraules");
+
+    let words = &tool.topic_types["words"];
+    assert!(!words.private);
+    let add_word = &words.op_types["add-word"];
+    assert!(matches!(add_word.rules, OpRules::DefinedByTool { .. }));
+    assert!(add_word.notify_source.is_some());
+}
+
+#[test]
+fn a_page_needs_no_topic_types() {
+    let files = [
+        ("manifest.json", r#"{ "name": "Web", "icon": "icon.svg" }"#),
+        ("icon.svg", "<svg/>"),
+        ("index.html", "<h1>Hola</h1>"),
+    ];
+    let files = files
+        .into_iter()
+        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+        .collect();
+    assert!(Tool::from_files(files).unwrap().topic_types.is_empty());
+}
+
+#[test]
+fn changing_the_look_keeps_the_network() {
+    let original = Tool::from_files(word_list_files()).unwrap();
+    let restyled = Tool::from_files(with_file(
+        word_list_files(),
+        "style.css",
+        "h1 { color: red }",
+    ))
+    .unwrap();
+    let renamed = Tool::from_files(with_file(
+        word_list_files(),
+        "manifest.json",
+        r#"{ "name": "Mots", "icon": "icon.svg" }"#,
+    ))
+    .unwrap();
+    assert_eq!(original.network_id(), restyled.network_id());
+    assert_eq!(original.network_id(), renamed.network_id());
+}
+
+#[test]
+fn changing_the_rules_changes_the_network() {
+    let original = Tool::from_files(word_list_files()).unwrap();
+    let stricter = Tool::from_files(with_file(
+        word_list_files(),
+        "topics/words/ops/add-word/validate.js",
+        "export function validate(op) { return op.payload.word.length > 2; }",
+    ))
+    .unwrap();
+    let made_private = Tool::from_files(with_file(
+        word_list_files(),
+        "topics/words/topic.json",
+        r#"{ "private": true }"#,
+    ))
+    .unwrap();
+    let with_notify_removed = Tool::from_files(without_file(
+        word_list_files(),
+        "topics/words/ops/add-word/notify.js",
+    ))
+    .unwrap();
+    assert_ne!(original.network_id(), stricter.network_id());
+    assert_ne!(original.network_id(), made_private.network_id());
+    assert_ne!(original.network_id(), with_notify_removed.network_id());
+}
+
+#[test]
+fn a_bundle_round_trips_and_is_reproducible() {
+    let tool = Tool::from_files(word_list_files()).unwrap();
+    let bundle = tool.to_bundle().unwrap();
+    assert_eq!(
+        bundle_hash(&bundle),
+        bundle_hash(&tool.to_bundle().unwrap())
+    );
+
+    let reopened = Tool::from_bundle(&bundle, MAX_UNPACKED_BYTES).unwrap();
+    assert_eq!(reopened, tool);
+    assert_eq!(reopened.network_id(), tool.network_id());
+}
+
+#[test]
+fn a_folder_round_trips() {
+    let tool = Tool::from_files(word_list_files()).unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    tool.write_to_dir(dir.path()).unwrap();
+    assert_eq!(Tool::from_dir(dir.path()).unwrap(), tool);
+}
+
+#[test]
+fn an_oversized_bundle_is_refused() {
+    let big = with_file(word_list_files(), "big.txt", &"a".repeat(4096));
+    let bundle = Tool::from_files(big).unwrap().to_bundle().unwrap();
+    assert!(matches!(
+        Tool::from_bundle(&bundle, 2048),
+        Err(ToolError::TooLarge(2048))
+    ));
+}
+
+#[test]
+fn an_op_type_needs_schema_and_validate() {
+    let files = without_file(word_list_files(), "topics/words/ops/add-word/validate.js");
+    assert!(matches!(
+        Tool::from_files(files),
+        Err(ToolError::IncompleteOpType { .. })
+    ));
+}
+
+#[test]
+fn a_topic_type_needs_its_config() {
+    let files = without_file(word_list_files(), "topics/words/topic.json");
+    assert!(matches!(
+        Tool::from_files(files),
+        Err(ToolError::MissingFile(path)) if path == "topics/words/topic.json"
+    ));
+}
+
+#[test]
+fn group_ops_can_be_notified_but_not_redefined() {
+    let private = with_file(
+        word_list_files(),
+        "topics/words/topic.json",
+        r#"{ "private": true }"#,
+    );
+    let notified = with_file(
+        private.clone(),
+        "topics/words/ops/add-member/notify.js",
+        "export function notify() { return { title: 'Paraules', body: 'Nova persona' }; }",
+    );
+    let tool = Tool::from_files(notified).unwrap();
+    assert_eq!(
+        tool.topic_types["words"].op_types["add-member"].rules,
+        OpRules::GroupManagement
+    );
+
+    let redefined = with_file(private, "topics/words/ops/add-member/schema.json", "{}");
+    assert!(matches!(
+        Tool::from_files(redefined),
+        Err(ToolError::GroupOpRedefined { .. })
+    ));
+}
+
+#[test]
+fn group_ops_do_not_belong_in_public_topics() {
+    let files = with_file(
+        word_list_files(),
+        "topics/words/ops/add-member/notify.js",
+        "export function notify() { return null; }",
+    );
+    assert!(matches!(
+        Tool::from_files(files),
+        Err(ToolError::GroupOpInPublicTopic { .. })
+    ));
+}
+
+#[test]
+fn stray_files_under_topics_are_refused() {
+    let files = with_file(word_list_files(), "topics/words/notes.txt", "hola");
+    assert!(matches!(
+        Tool::from_files(files),
+        Err(ToolError::UnexpectedTopicFile(_))
+    ));
+}
+
+#[test]
+fn paths_cannot_leave_the_tool() {
+    let files = with_file(word_list_files(), "../outside.txt", "hola");
+    assert!(matches!(
+        Tool::from_files(files),
+        Err(ToolError::InvalidPath(_))
+    ));
+}
+
+#[test]
+fn the_icon_must_be_among_the_files() {
+    let files = without_file(word_list_files(), "icon.svg");
+    assert!(matches!(
+        Tool::from_files(files),
+        Err(ToolError::MissingIcon(_))
+    ));
+}

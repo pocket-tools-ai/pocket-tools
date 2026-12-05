@@ -1,0 +1,155 @@
+use std::fs;
+
+use tauri::http::{Response, StatusCode, header};
+
+use tool::is_plain_relative_path;
+
+use crate::{blobs, filesystem::FileSystem, tools};
+
+pub const SCHEME: &str = "tool";
+/// The shell's own way to show a blob: `blobs://localhost/<hash>`.
+pub const BLOBS_SCHEME: &str = "blobs";
+
+/// Every tool finds the tool API at this path inside its own folder.
+const TOOL_API_PATH: &str = "__eines/api.js";
+const TOOL_API: &str = include_str!("../../toolkit/api.js");
+/// A tool shows a blob through its own folder, since it can load nothing else.
+const TOOL_BLOBS_PREFIX: &str = "__eines/blobs/";
+
+// Android and Windows serve custom schemes as http://<scheme>.localhost.
+#[cfg(any(windows, target_os = "android"))]
+const OWN_FILES: &str = "http://tool.localhost";
+#[cfg(not(any(windows, target_os = "android")))]
+const OWN_FILES: &str = "tool:";
+
+/// A tool may load its own files and nothing else: no network, no other tool.
+fn content_security_policy() -> String {
+    format!("default-src {OWN_FILES} data: blob: 'unsafe-inline'; form-action 'none'")
+}
+
+fn status(code: StatusCode) -> Response<Vec<u8>> {
+    Response::builder()
+        .status(code)
+        .body(Vec::new())
+        .expect("a status and an empty body make a response")
+}
+
+fn file_response(path: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
+    let content_type = mime_guess::from_path(path).first_or_octet_stream();
+    Response::builder()
+        .header(header::CONTENT_TYPE, content_type.as_ref())
+        // The sandboxed frame has no origin, so even its own files are
+        // cross-origin to it.
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(header::CONTENT_SECURITY_POLICY, content_security_policy())
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(contents)
+        .expect("static headers and a body make a response")
+}
+
+/// Answers `tool://localhost/<tool id>/<file path>`.
+pub fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
+    let Some((tool_id, file_path)) = uri_path.trim_start_matches('/').split_once('/') else {
+        return status(StatusCode::NOT_FOUND);
+    };
+    let Ok(tool_dir) = tools::tool_dir(files, tool_id) else {
+        return status(StatusCode::NOT_FOUND);
+    };
+    if file_path == TOOL_API_PATH {
+        return file_response(file_path, TOOL_API.as_bytes().to_vec());
+    }
+    if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
+        return blob_response(files, hash);
+    }
+    if !is_plain_relative_path(file_path) {
+        return status(StatusCode::FORBIDDEN);
+    }
+    match fs::read(tool_dir.join(file_path)) {
+        Ok(contents) => file_response(file_path, contents),
+        Err(_) => status(StatusCode::NOT_FOUND),
+    }
+}
+
+fn blob_response(files: &FileSystem, hash: &str) -> Response<Vec<u8>> {
+    match blobs::read(files, hash) {
+        Some(bytes) => file_response("blob", bytes),
+        None => status(StatusCode::NOT_FOUND),
+    }
+}
+
+pub fn respond_with_blob(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
+    blob_response(files, uri_path.trim_start_matches('/'))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tools::{ToolDraft, create_from_template};
+
+    fn files_with_tool() -> (tempfile::TempDir, FileSystem, String) {
+        let (folder, files) = FileSystem::temporary();
+        let draft = ToolDraft {
+            template: "app".to_string(),
+            name: "Compra".to_string(),
+            purpose: String::new(),
+        };
+        let created = create_from_template(&files, &draft).unwrap();
+        (folder, files, created.id)
+    }
+
+    #[test]
+    fn serves_a_tools_own_files_with_their_type() {
+        let (_folder, files, tool_id) = files_with_tool();
+        let response = respond(&files, &format!("/{tool_id}/index.html"));
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()[header::CONTENT_TYPE], "text/html");
+        assert!(
+            response
+                .headers()
+                .contains_key(header::CONTENT_SECURITY_POLICY)
+        );
+
+        let nested = respond(&files, &format!("/{tool_id}/lib/logs.js"));
+        assert_eq!(nested.status(), StatusCode::OK);
+    }
+
+    #[test]
+    fn serves_the_tool_api_inside_every_tool() {
+        let (_folder, files, tool_id) = files_with_tool();
+        let response = respond(&files, &format!("/{tool_id}/__eines/api.js"));
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.body().as_slice(), TOOL_API.as_bytes());
+    }
+
+    #[test]
+    fn refuses_paths_that_leave_the_tool() {
+        let (_folder, files, tool_id) = files_with_tool();
+        std::fs::write(files.profile_path(), "{}").unwrap();
+        let escaped = respond(&files, &format!("/{tool_id}/../../profile.json"));
+        assert_eq!(escaped.status(), StatusCode::FORBIDDEN);
+        let no_tool = respond(&files, "/../profile.json");
+        assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn a_missing_file_is_not_found() {
+        let (_folder, files, tool_id) = files_with_tool();
+        let response = respond(&files, &format!("/{tool_id}/nope.js"));
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn serves_blobs_to_the_shell_and_inside_every_tool() {
+        let (_folder, files, tool_id) = files_with_tool();
+        let hash = blobs::put(&files, b"a picture").unwrap();
+
+        let to_shell = respond_with_blob(&files, &format!("/{hash}"));
+        assert_eq!(to_shell.body().as_slice(), b"a picture");
+
+        let to_tool = respond(&files, &format!("/{tool_id}/__eines/blobs/{hash}"));
+        assert_eq!(to_tool.body().as_slice(), b"a picture");
+
+        let unknown = respond(&files, &format!("/{tool_id}/__eines/blobs/nope"));
+        assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+    }
+}

@@ -1,0 +1,47 @@
+[workspace]
+members = ["crates/*", "src-tauri"]
+resolver = "2"
+
+[workspace.dependencies]
+anyhow = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2.0"
+
+sandbox = { path = "crates/sandbox" }
+node = { path = "crates/node" }
+coding-agent = { path = "crates/coding-agent" }
+claude-agent = { path = "crates/claude-agent" }
+tool = { path = "crates/tool" }
+schema = { path = "crates/schema" }
+
+[workspace.lints.rust]
+deprecated = "allow"
+deprecated_in_future = "allow"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+clone_on_copy = "allow"
+collapsible_if = "allow"
+derivable_impls = "allow"
+doc_lazy_continuation = "allow"
+empty_line_after_doc_comments = "allow"
+field_reassign_with_default = "allow"
+for_kv_map = "allow"
+incompatible_msrv = "allow"
+large_enum_variant = "allow"
+let_and_return = "allow"
+let_underscore_future = "allow"
+needless_borrow = "allow"
+needless_borrows_for_generic_args = "allow"
+needless_question_mark = "allow"
+new_ret_no_self = "allow"
+new_without_default = "allow"
+ptr_arg = "allow"
+question_mark = "allow"
+redundant_closure = "allow"
+to_string_in_format_args = "allow"
+type_complexity = "allow"
+unnecessary_cast = "allow"
+unwrap_or_default = "allow"
+useless_conversion = "allow"

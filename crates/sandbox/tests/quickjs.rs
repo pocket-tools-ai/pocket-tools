@@ -1,0 +1,256 @@
+use sandbox::{HostLookups, Limits, NoLookups, QuickJsSandbox, Sandbox, SandboxError};
+use serde_json::{Map, Value, json};
+
+const LIMITS: Limits = Limits {
+    steps: 100,
+    memory_bytes: 16 * 1024 * 1024,
+};
+
+fn call(source: &str, function: &str, args: Value) -> Result<Value, SandboxError> {
+    call_with(source, function, args, &NoLookups, LIMITS)
+}
+
+fn call_with(
+    source: &str,
+    function: &str,
+    args: Value,
+    host: &dyn HostLookups,
+    limits: Limits,
+) -> Result<Value, SandboxError> {
+    QuickJsSandbox::default().call(source, function, &args, &Map::new(), host, limits)
+}
+
+struct OneOpPast;
+
+impl HostLookups for OneOpPast {
+    fn get(&self, hash: &str) -> Option<Value> {
+        (hash == "aa").then(|| json!({ "type": "add-word", "payload": { "word": "poma" } }))
+    }
+
+    fn get_log(&self, hash: &str, max_ops: usize) -> Vec<Value> {
+        if hash != "aa" {
+            return Vec::new();
+        }
+        (0..max_ops.min(3))
+            .map(|seq| json!({ "seq": seq }))
+            .collect()
+    }
+}
+
+#[test]
+fn returns_what_the_function_returns() {
+    let source = "export function validate(op) { return op.payload.word.length > 0; }";
+    assert_eq!(
+        call(source, "validate", json!({ "payload": { "word": "poma" } })),
+        Ok(json!(true))
+    );
+    assert_eq!(
+        call(source, "validate", json!({ "payload": { "word": "" } })),
+        Ok(json!(false))
+    );
+}
+
+#[test]
+fn returns_objects_and_null() {
+    let source = "export function notify(op) { return op.silent ? null : { title: op.who }; }";
+    assert_eq!(
+        call(source, "notify", json!({ "who": "Marta" })),
+        Ok(json!({ "title": "Marta" }))
+    );
+    assert_eq!(
+        call(source, "notify", json!({ "silent": true })),
+        Ok(Value::Null)
+    );
+}
+
+#[test]
+fn undefined_comes_back_as_null() {
+    assert_eq!(
+        call("export function notify() {}", "notify", json!({})),
+        Ok(Value::Null)
+    );
+}
+
+#[test]
+fn reports_what_was_thrown() {
+    let source = "export function validate() { throw new Error('no title'); }";
+    assert_eq!(
+        call(source, "validate", json!({})),
+        Err(SandboxError::Threw("no title".to_string()))
+    );
+}
+
+#[test]
+fn a_missing_function_is_an_error() {
+    let outcome = call("export const validate = 3;", "validate", json!({}));
+    assert!(
+        matches!(outcome, Err(SandboxError::Threw(_))),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn source_that_is_not_javascript_is_reported_as_such() {
+    let outcome = call("export function validate( {", "validate", json!({}));
+    assert!(
+        matches!(outcome, Err(SandboxError::InvalidSource(_))),
+        "{outcome:?}"
+    );
+}
+
+#[test]
+fn an_endless_loop_runs_out_of_steps() {
+    let source = "export function validate() { for (;;) {} }";
+    assert_eq!(
+        call(source, "validate", json!({})),
+        Err(SandboxError::OutOfSteps)
+    );
+}
+
+#[test]
+fn an_endless_loop_at_module_top_level_runs_out_of_steps() {
+    let source = "for (;;) {} export function validate() { return true; }";
+    assert_eq!(
+        call(source, "validate", json!({})),
+        Err(SandboxError::OutOfSteps)
+    );
+}
+
+#[test]
+fn running_out_of_steps_cannot_be_caught() {
+    let source = "export function validate() { try { for (;;) {} } catch (e) { return true; } }";
+    assert_eq!(
+        call(source, "validate", json!({})),
+        Err(SandboxError::OutOfSteps)
+    );
+}
+
+#[test]
+fn hoarding_memory_runs_out_of_memory() {
+    let source = "export function validate() {
+        const hoard = [];
+        for (;;) hoard.push(new Array(1024).fill(7));
+    }";
+    let limits = Limits {
+        steps: 1_000_000,
+        memory_bytes: 4 * 1024 * 1024,
+    };
+    assert_eq!(
+        call_with(source, "validate", json!({}), &NoLookups, limits),
+        Err(SandboxError::OutOfMemory)
+    );
+}
+
+#[test]
+fn the_step_budget_gives_the_same_verdict_every_run() {
+    let source = "export function validate() {
+        let sum = 0;
+        for (let i = 0; i < 250000; i++) sum += i;
+        return sum > 0;
+    }";
+    let verdicts = || -> Vec<bool> {
+        (0..80)
+            .map(|steps| {
+                let limits = Limits { steps, ..LIMITS };
+                call_with(source, "validate", json!({}), &NoLookups, limits).is_ok()
+            })
+            .collect()
+    };
+    let first_run = verdicts();
+    assert!(first_run.contains(&true) && first_run.contains(&false));
+    assert_eq!(first_run, verdicts());
+}
+
+#[test]
+fn nothing_survives_from_one_call_to_the_next() {
+    let source = "let calls = 0; export function validate() { calls += 1; return calls; }";
+    let sandbox = QuickJsSandbox::default();
+    for _ in 0..3 {
+        assert_eq!(
+            sandbox.call(
+                source,
+                "validate",
+                &json!({}),
+                &Map::new(),
+                &NoLookups,
+                LIMITS
+            ),
+            Ok(json!(1))
+        );
+    }
+}
+
+#[test]
+fn there_is_no_clock_randomness_or_way_out() {
+    let source = "export function ambient() {
+        return {
+            date: typeof Date,
+            random: typeof Math.random,
+            performance: typeof performance,
+            fetch: typeof fetch,
+            evaluate: (() => { try { return eval('1'); } catch (e) { return 'refused'; } })(),
+            weakRef: typeof WeakRef,
+        };
+    }";
+    assert_eq!(
+        call(source, "ambient", json!({})),
+        Ok(json!({
+            "date": "undefined",
+            "random": "undefined",
+            "performance": "undefined",
+            "fetch": "undefined",
+            "evaluate": "refused",
+            "weakRef": "undefined",
+        }))
+    );
+}
+
+#[test]
+fn a_module_cannot_import_another() {
+    let source = "import { x } from 'other'; export function validate() { return x; }";
+    assert!(call(source, "validate", json!({})).is_err());
+}
+
+#[test]
+fn lookups_reach_the_causal_past() {
+    let source = "export function validate(op, ctx) {
+        return ctx.get(op.deps[0]).payload.word + ':' + ctx.getLog(op.deps[0], 2).length;
+    }";
+    assert_eq!(
+        call_with(
+            source,
+            "validate",
+            json!({ "deps": ["aa"] }),
+            &OneOpPast,
+            LIMITS
+        ),
+        Ok(json!("poma:2"))
+    );
+}
+
+#[test]
+fn looking_up_outside_the_causal_past_throws() {
+    let source = "export function validate(op, ctx) { return ctx.get('bb') !== undefined; }";
+    assert_eq!(
+        call_with(source, "validate", json!({}), &OneOpPast, LIMITS),
+        Err(SandboxError::Threw(
+            "bb is not in this operation's causal past".to_string()
+        ))
+    );
+}
+
+#[test]
+fn ctx_carries_the_values_it_is_given() {
+    let source = "export function notify(op, ctx) { return ctx.me === op.author; }";
+    let mut ctx_values = Map::new();
+    ctx_values.insert("me".to_string(), json!("marta"));
+    let returned = QuickJsSandbox::default().call(
+        source,
+        "notify",
+        &json!({ "author": "marta" }),
+        &ctx_values,
+        &NoLookups,
+        LIMITS,
+    );
+    assert_eq!(returned, Ok(json!(true)));
+}

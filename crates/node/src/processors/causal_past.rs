@@ -1,0 +1,53 @@
+use std::collections::BTreeSet;
+
+use sandbox::HostLookups;
+use serde_json::{Value, json};
+
+use crate::{Store, StoredOp};
+
+/// What a validate or notify function may look at: only operations reachable
+/// from the dependencies of the operation being judged, so every peer that
+/// has the operation can answer the same.
+pub struct CausalPast<'a> {
+    pub store: &'a Store,
+    pub network: &'a str,
+    pub deps: &'a [String],
+}
+
+impl CausalPast<'_> {
+    fn reachable(&self, hash: &str) -> Option<StoredOp> {
+        let mut to_visit: Vec<String> = self.deps.to_vec();
+        let mut visited = BTreeSet::new();
+        while let Some(visiting) = to_visit.pop() {
+            if !visited.insert(visiting.clone()) {
+                continue;
+            }
+            let stored = self.store.valid_op(self.network, &visiting).ok()??;
+            if visiting == hash {
+                return Some(stored);
+            }
+            to_visit.extend(stored.op.deps);
+        }
+        None
+    }
+}
+
+impl HostLookups for CausalPast<'_> {
+    fn get(&self, hash: &str) -> Option<Value> {
+        self.reachable(hash).map(|stored| json!(stored.op))
+    }
+
+    fn get_log(&self, hash: &str, max_ops: usize) -> Vec<Value> {
+        let Some(newest) = self.reachable(hash) else {
+            return Vec::new();
+        };
+        let from_seq = (newest.seq + 1).saturating_sub(max_ops as u64);
+        self.store
+            .log_from(self.network, &newest.topic, &newest.op.author, from_seq)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(seq, _)| *seq <= newest.seq)
+            .map(|(_, op)| json!(op))
+            .collect()
+    }
+}

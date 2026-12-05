@@ -1,0 +1,88 @@
+import type { Profile, ToolApi, ToolLog, ToolOp } from './backend';
+
+interface MockTopic {
+	topicType: string;
+	ops: ToolOp[];
+	listeners: Set<(logs: ToolLog[]) => void>;
+}
+
+const MOCK_AUTHOR = 'me';
+
+function logsOf(topic: MockTopic): ToolLog[] {
+	return topic.ops.length === 0
+		? []
+		: [{ author: MOCK_AUTHOR, ops: topic.ops }];
+}
+
+/**
+ * Keeps a tool's topics in memory and accepts every operation: it checks
+ * neither schemas nor validate functions.
+ */
+export class MockToolApi implements ToolApi {
+	private topics = new Map<string, MockTopic>();
+
+	constructor(private readProfile: () => Profile | undefined) {}
+
+	async call(method: string, args: unknown[]): Promise<unknown> {
+		if (method === 'createTopic') return this.createTopic(args[0] as string);
+		if (method === 'listTopics') return this.listTopics();
+		if (method === 'profile') return this.readProfile();
+		if (method === 'createOperation') {
+			const [ref, opType, payload, refs] = args as [
+				string,
+				string,
+				unknown,
+				string[],
+			];
+			return this.createOperation(ref, opType, payload, refs);
+		}
+		throw new Error(`The tool API has no method ${method}`);
+	}
+
+	subscribeLogs(ref: string, onLogs: (logs: ToolLog[]) => void) {
+		const topic = this.topic(ref);
+		topic.listeners.add(onLogs);
+		onLogs(logsOf(topic));
+		return () => topic.listeners.delete(onLogs);
+	}
+
+	private createTopic(topicType: string) {
+		const ref = crypto.randomUUID();
+		this.topics.set(ref, { topicType, ops: [], listeners: new Set() });
+		return ref;
+	}
+
+	private listTopics() {
+		return [...this.topics].map(([ref, topic]) => ({
+			ref,
+			topicType: topic.topicType,
+		}));
+	}
+
+	private createOperation(
+		ref: string,
+		opType: string,
+		payload: unknown,
+		refs: string[],
+	) {
+		const topic = this.topic(ref);
+		const heads = topic.ops.slice(-1).map(op => op.hash);
+		const op: ToolOp = {
+			hash: crypto.randomUUID(),
+			author: MOCK_AUTHOR,
+			timestamp: Date.now(),
+			type: opType,
+			payload,
+			deps: [...new Set([...refs, ...heads])],
+		};
+		topic.ops = [...topic.ops, op];
+		topic.listeners.forEach(onLogs => onLogs(logsOf(topic)));
+		return op.hash;
+	}
+
+	private topic(ref: string): MockTopic {
+		const topic = this.topics.get(ref);
+		if (topic === undefined) throw new Error(`There is no topic ${ref}`);
+		return topic;
+	}
+}

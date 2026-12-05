@@ -1,0 +1,36 @@
+[package]
+name = "einesdebutxaca"
+version = "0.1.0"
+description = "Eines de Butxaca"
+edition = "2024"
+
+[lib]
+name = "tauri_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.7.3", default-features = false, features = [] }
+
+[dependencies]
+claude-agent = { workspace = true }
+blake3 = "1"
+coding-agent = { workspace = true }
+futures = "0.3"
+include_dir = "0.7"
+mime_guess = "2"
+node = { workspace = true }
+sandbox = { workspace = true }
+schema = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tauri = { version = "2.12.4", features = ["devtools"] }
+tauri-plugin-subscriptions = { git = "https://github.com/dash-chat/tauri-plugin-subscriptions", rev = "30d1a889a4d7fca0a28bc9d77a7662b6f95cec29" }
+thiserror = { workspace = true }
+tool = { workspace = true }
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[lints]
+workspace = true
