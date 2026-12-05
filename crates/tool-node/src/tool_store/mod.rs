@@ -8,48 +8,48 @@ use std::{
 
 use serde_json::Value;
 use tokio::sync::watch;
-use tool::{Tool, UnknownOpType};
+use tool::ToolFiles;
 
 use sandbox::Sandbox;
 use schema::SchemaValidator;
 
-use crate::{NodeError, Op, Rejection, Store, Topic, processors};
+use crate::{Database, NodeError, Op, Rejection, Topic, processors};
 
 /// One tool's data on this device: its topics and operations, judged by its
 /// rules.
 /// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
-pub struct ToolData {
+pub struct ToolStore {
     network: String,
-    tool: Arc<Tool>,
-    store: Arc<Mutex<Store>>,
+    tool: Arc<ToolFiles>,
+    database: Arc<Mutex<Database>>,
     schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
     sandbox: Arc<dyn Sandbox + Send + Sync>,
-    /// Counts writes, so readers know when to look at the store again.
+    /// Counts writes, so readers know when to look again.
     writes: Arc<watch::Sender<u64>>,
 }
 
-impl ToolData {
+impl ToolStore {
     /// `schema_validator` and `sandbox` run the tool's rules; one of each can serve
     /// every tool, which keeps their caches warm.
     pub fn new(
-        tool: Arc<Tool>,
-        store: Store,
+        tool: Arc<ToolFiles>,
+        database: Database,
         schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
         sandbox: Arc<dyn Sandbox + Send + Sync>,
     ) -> Self {
-        ToolData {
+        ToolStore {
             network: tool.network_id().to_hex().to_string(),
             tool,
-            store: Arc::new(Mutex::new(store)),
+            database: Arc::new(Mutex::new(database)),
             schema_validator,
             sandbox,
             writes: Arc::new(watch::channel(0).0),
         }
     }
 
-    fn store(&self) -> MutexGuard<'_, Store> {
-        self.store
+    fn database(&self) -> MutexGuard<'_, Database> {
+        self.database
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
@@ -61,18 +61,17 @@ impl ToolData {
     /// The topic of this type with this key, the same one on every device
     /// that has the tool, which this device then follows.
     pub fn topic(&self, topic_type: &str, key: &str) -> Result<Topic, NodeError> {
-        if !self.tool.topic_types.contains_key(topic_type) {
-            return Err(UnknownOpType::TopicType(topic_type.to_string()).into());
-        }
         let topic = Topic {
-            topic_ref: crate::topic_ref(&self.network, topic_type, key),
+            topic_ref: self.tool.topic_ref(topic_type, key)?,
             topic_type: topic_type.to_string(),
             key: key.to_string(),
         };
-        let store = self.store();
-        let already_followed = store.topic_type(&self.network, &topic.topic_ref)?.is_some();
-        store.insert_topic(&self.network, &topic)?;
-        drop(store);
+        let database = self.database();
+        let already_followed = database
+            .topic_type(&self.network, &topic.topic_ref)?
+            .is_some();
+        database.insert_topic(&self.network, &topic)?;
+        drop(database);
         if !already_followed {
             self.announce_write();
         }
@@ -90,12 +89,12 @@ impl ToolData {
         payload: &Value,
         refs: Vec<String>,
     ) -> Result<Vec<String>, NodeError> {
-        let store = self.store();
-        let topic_type = store
+        let database = self.database();
+        let topic_type = database
             .topic_type(&self.network, topic)?
             .ok_or_else(|| NodeError::UnknownTopic(topic.to_string()))?;
         let mut deps = refs;
-        for head in store.heads(&self.network, topic)? {
+        for head in database.heads(&self.network, topic)? {
             if !deps.contains(&head) {
                 deps.push(head);
             }
@@ -117,7 +116,7 @@ impl ToolData {
             deps: deps.clone(),
         };
         let causal_past = processors::CausalPast {
-            store: &store,
+            database: &database,
             network: &self.network,
             deps: &draft.deps,
         };
@@ -132,27 +131,31 @@ impl ToolData {
         Ok(deps)
     }
 
+    pub fn tool(&self) -> &ToolFiles {
+        &self.tool
+    }
+
     pub fn network_id(&self) -> &str {
         &self.network
     }
 
     /// The topics this device follows in this tool, as they are now.
     pub fn followed_topics(&self) -> Result<Vec<Topic>, NodeError> {
-        Ok(self.store().topics(&self.network)?)
+        Ok(self.database().topics(&self.network)?)
     }
 
     /// Takes in an operation another author published, in whatever order it
     /// arrives. It shows up in the streams once the processors accept it.
     pub fn receive(&self, topic: &str, seq: u64, op: &Op) -> Result<(), NodeError> {
-        let store = self.store();
+        let database = self.database();
         // A topic is only followed after working its id out from its type and
         // key, so an operation can't make a topic count as another type.
-        if store.topic_type(&self.network, topic)?.is_none() {
+        if database.topic_type(&self.network, topic)?.is_none() {
             return Err(NodeError::UnknownTopic(topic.to_string()));
         }
-        store.insert_received(&self.network, topic, seq, op)?;
-        self.run_processors(&store)?;
-        drop(store);
+        database.insert_received(&self.network, topic, seq, op)?;
+        self.run_processors(&database)?;
+        drop(database);
         self.announce_write();
         Ok(())
     }

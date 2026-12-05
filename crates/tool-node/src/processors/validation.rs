@@ -1,9 +1,9 @@
 use sandbox::{HostLookups, Limits, Sandbox, SandboxError};
 use serde_json::{Map, Value, json};
-use tool::{OpRules, OpType, OpTypeLookup, Tool, UnknownOpType};
+use tool::{OpRules, OpType, OpTypeLookup, ToolFiles, UnknownOpType};
 
 use super::CausalPast;
-use crate::{Op, Status, Store, StoreError, StoredOp};
+use crate::{Database, DatabaseError, Op, Status, StoredOp};
 
 /// Every peer must reach the same verdict on the same operation, so these are
 /// part of the protocol: changing them splits old and new app versions.
@@ -26,7 +26,7 @@ pub enum Rejection {
 /// `causal_past` must only answer for operations `op` depends on, directly or
 /// not: anything else would let two peers disagree.
 pub fn check(
-    tool: &Tool,
+    tool: &ToolFiles,
     sandbox: &dyn Sandbox,
     topic_type: &str,
     op: &Op,
@@ -60,15 +60,15 @@ pub fn check(
 
 /// Moves a schema-ok operation to valid or rejected.
 pub fn process(
-    store: &Store,
-    tool: &Tool,
+    database: &Database,
+    tool: &ToolFiles,
     sandbox: &dyn Sandbox,
     network: &str,
     topic_type: &str,
     schema_ok: &StoredOp,
-) -> Result<Result<(), Rejection>, StoreError> {
+) -> Result<Result<(), Rejection>, DatabaseError> {
     let causal_past = CausalPast {
-        store,
+        database,
         network,
         deps: &schema_ok.op.deps,
     };
@@ -77,6 +77,6 @@ pub fn process(
         Ok(()) => Status::Valid,
         Err(_) => Status::Rejected,
     };
-    store.set_status(&schema_ok.op.hash, status)?;
+    database.set_status(&schema_ok.op.hash, status)?;
     Ok(outcome)
 }

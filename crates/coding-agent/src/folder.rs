@@ -6,7 +6,7 @@ use std::{
 use sandbox::{NoLookups, Sandbox, SandboxError};
 use schema::{SchemaError, SchemaValidator};
 use serde_json::{Map, json};
-use tool::{OpRules, Tool, is_plain_relative_path};
+use tool::{OpRules, ToolFiles, is_plain_relative_path};
 
 /// Larger files are libraries nobody should read or rewrite line by line.
 const MAX_READABLE_BYTES: u64 = 100 * 1024;
@@ -98,7 +98,7 @@ impl ToolFolder {
     /// Everything that would stop the tool from loading or from judging its
     /// operations. Empty when the tool is sound.
     pub fn check(&self, validator: &dyn SchemaValidator, sandbox: &dyn Sandbox) -> Vec<String> {
-        let tool = match Tool::from_dir(&self.dir) {
+        let tool = match ToolFiles::from_dir(&self.dir) {
             Ok(tool) => tool,
             Err(error) => return vec![error.to_string()],
         };

@@ -1,24 +1,24 @@
 use serde_json::json;
 use tool_node::{
-    Op, Status, Store, StoredOp, Topic,
+    Database, Op, Status, StoredOp, Topic,
     processors::dependencies::{Rejection, Verdict, process},
 };
 
 const NETWORK: &str = "network";
 const TOPIC: &str = "topic";
 
-fn store() -> Store {
-    let store = Store::open_in_memory().unwrap();
+fn database() -> Database {
+    let database = Database::open_in_memory().unwrap();
     let topic = Topic {
         topic_ref: TOPIC.to_string(),
         topic_type: "words".to_string(),
         key: String::new(),
     };
-    store.insert_topic(NETWORK, &topic).unwrap();
-    store
+    database.insert_topic(NETWORK, &topic).unwrap();
+    database
 }
 
-fn receive(store: &Store, hash: &str, author: &str, seq: u64, deps: &[&str]) -> StoredOp {
+fn receive(database: &Database, hash: &str, author: &str, seq: u64, deps: &[&str]) -> StoredOp {
     let op = Op {
         hash: hash.to_string(),
         author: author.to_string(),
@@ -27,89 +27,104 @@ fn receive(store: &Store, hash: &str, author: &str, seq: u64, deps: &[&str]) -> 
         payload: json!({}),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
     };
-    store.insert_received(NETWORK, TOPIC, seq, &op).unwrap();
-    store.op(NETWORK, hash).unwrap().unwrap()
+    database.insert_received(NETWORK, TOPIC, seq, &op).unwrap();
+    database.op(NETWORK, hash).unwrap().unwrap()
 }
 
-fn status(store: &Store, hash: &str) -> Status {
-    store.op(NETWORK, hash).unwrap().unwrap().status
+fn status(database: &Database, hash: &str) -> Status {
+    database.op(NETWORK, hash).unwrap().unwrap().status
 }
 
 #[test]
 fn an_op_that_builds_on_nothing_is_ready() {
-    let store = store();
-    let first = receive(&store, "a0", "marta", 0, &[]);
-    assert_eq!(process(&store, NETWORK, &first).unwrap(), Verdict::Ready);
-    assert_eq!(status(&store, "a0"), Status::Received);
+    let database = database();
+    let first = receive(&database, "a0", "marta", 0, &[]);
+    assert_eq!(process(&database, NETWORK, &first).unwrap(), Verdict::Ready);
+    assert_eq!(status(&database, "a0"), Status::Received);
 }
 
 #[test]
 fn an_op_waits_for_its_authors_previous_op() {
-    let store = store();
-    let second = receive(&store, "a1", "marta", 1, &[]);
-    assert_eq!(process(&store, NETWORK, &second).unwrap(), Verdict::Waiting);
+    let database = database();
+    let second = receive(&database, "a1", "marta", 1, &[]);
+    assert_eq!(
+        process(&database, NETWORK, &second).unwrap(),
+        Verdict::Waiting
+    );
 
-    receive(&store, "a0", "marta", 0, &[]);
-    assert_eq!(process(&store, NETWORK, &second).unwrap(), Verdict::Waiting);
+    receive(&database, "a0", "marta", 0, &[]);
+    assert_eq!(
+        process(&database, NETWORK, &second).unwrap(),
+        Verdict::Waiting
+    );
 
-    store.set_status("a0", Status::Valid).unwrap();
-    assert_eq!(process(&store, NETWORK, &second).unwrap(), Verdict::Ready);
+    database.set_status("a0", Status::Valid).unwrap();
+    assert_eq!(
+        process(&database, NETWORK, &second).unwrap(),
+        Verdict::Ready
+    );
 }
 
 #[test]
 fn an_op_waits_for_a_dependency_that_has_not_arrived() {
-    let store = store();
-    let reply = receive(&store, "b0", "joan", 0, &["a0"]);
-    assert_eq!(process(&store, NETWORK, &reply).unwrap(), Verdict::Waiting);
+    let database = database();
+    let reply = receive(&database, "b0", "joan", 0, &["a0"]);
+    assert_eq!(
+        process(&database, NETWORK, &reply).unwrap(),
+        Verdict::Waiting
+    );
 
-    receive(&store, "a0", "marta", 0, &[]);
-    assert_eq!(process(&store, NETWORK, &reply).unwrap(), Verdict::Waiting);
+    receive(&database, "a0", "marta", 0, &[]);
+    assert_eq!(
+        process(&database, NETWORK, &reply).unwrap(),
+        Verdict::Waiting
+    );
 
-    store.set_status("a0", Status::Valid).unwrap();
-    assert_eq!(process(&store, NETWORK, &reply).unwrap(), Verdict::Ready);
+    database.set_status("a0", Status::Valid).unwrap();
+    assert_eq!(process(&database, NETWORK, &reply).unwrap(), Verdict::Ready);
 }
 
 #[test]
 fn an_op_built_on_a_rejected_dependency_is_rejected() {
-    let store = store();
-    receive(&store, "a0", "marta", 0, &[]);
-    store.set_status("a0", Status::Rejected).unwrap();
+    let database = database();
+    receive(&database, "a0", "marta", 0, &[]);
+    database.set_status("a0", Status::Rejected).unwrap();
 
-    let reply = receive(&store, "b0", "joan", 0, &["a0"]);
+    let reply = receive(&database, "b0", "joan", 0, &["a0"]);
     assert_eq!(
-        process(&store, NETWORK, &reply).unwrap(),
+        process(&database, NETWORK, &reply).unwrap(),
         Verdict::Rejected(Rejection::DependencyRejected("a0".to_string()))
     );
-    assert_eq!(status(&store, "b0"), Status::Rejected);
+    assert_eq!(status(&database, "b0"), Status::Rejected);
 }
 
 #[test]
 fn everything_after_a_rejected_op_in_its_authors_log_is_rejected() {
-    let store = store();
-    receive(&store, "a0", "marta", 0, &[]);
-    store.set_status("a0", Status::Rejected).unwrap();
+    let database = database();
+    receive(&database, "a0", "marta", 0, &[]);
+    database.set_status("a0", Status::Rejected).unwrap();
 
-    let second = receive(&store, "a1", "marta", 1, &[]);
+    let second = receive(&database, "a1", "marta", 1, &[]);
     assert_eq!(
-        process(&store, NETWORK, &second).unwrap(),
+        process(&database, NETWORK, &second).unwrap(),
         Verdict::Rejected(Rejection::PredecessorRejected)
     );
-    let third = receive(&store, "a2", "marta", 2, &[]);
+    let third = receive(&database, "a2", "marta", 2, &[]);
     assert_eq!(
-        process(&store, NETWORK, &third).unwrap(),
+        process(&database, NETWORK, &third).unwrap(),
         Verdict::Rejected(Rejection::PredecessorRejected)
     );
 }
 
 #[test]
 fn a_rejected_dependency_wins_over_one_still_missing() {
-    let store = store();
-    receive(&store, "a0", "marta", 0, &[]);
-    store.set_status("a0", Status::Rejected).unwrap();
+    let database = database();
+    receive(&database, "a0", "marta", 0, &[]);
+    database.set_status("a0", Status::Rejected).unwrap();
 
-    let reply = receive(&store, "b0", "joan", 0, &["not-arrived", "a0"]);
+    let reply = receive(&database, "b0", "joan", 0, &["not-arrived", "a0"]);
     assert!(matches!(
-        process(&store, NETWORK, &reply).unwrap(),
+        process(&database, NETWORK, &reply).unwrap(),
         Verdict::Rejected(Rejection::DependencyRejected(_))
     ));
 }

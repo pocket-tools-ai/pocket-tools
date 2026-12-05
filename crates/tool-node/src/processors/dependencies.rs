@@ -1,4 +1,4 @@
-use crate::{Status, Store, StoreError, StoredOp};
+use crate::{Database, DatabaseError, Status, StoredOp};
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum Rejection {
@@ -20,15 +20,19 @@ pub enum Verdict {
 /// Decides whether a received operation may go on. Nothing built on a
 /// rejected operation gets through, and nothing is judged before what it
 /// builds on has been.
-pub fn process(store: &Store, network: &str, received: &StoredOp) -> Result<Verdict, StoreError> {
+pub fn process(
+    database: &Database,
+    network: &str,
+    received: &StoredOp,
+) -> Result<Verdict, DatabaseError> {
     let mut waiting = false;
 
     if received.seq > 0 {
         let predecessor =
-            store.status_in_log(&received.topic, &received.op.author, received.seq - 1)?;
+            database.status_in_log(&received.topic, &received.op.author, received.seq - 1)?;
         match predecessor {
             Some(Status::Rejected) => {
-                return reject(store, received, Rejection::PredecessorRejected);
+                return reject(database, received, Rejection::PredecessorRejected);
             }
             Some(Status::Valid) => {}
             _ => waiting = true,
@@ -36,10 +40,13 @@ pub fn process(store: &Store, network: &str, received: &StoredOp) -> Result<Verd
     }
 
     for dependency in &received.op.deps {
-        match store.op(network, dependency)?.map(|stored| stored.status) {
+        match database
+            .op(network, dependency)?
+            .map(|stored| stored.status)
+        {
             Some(Status::Rejected) => {
                 let rejection = Rejection::DependencyRejected(dependency.clone());
-                return reject(store, received, rejection);
+                return reject(database, received, rejection);
             }
             Some(Status::Valid) => {}
             _ => waiting = true,
@@ -53,7 +60,11 @@ pub fn process(store: &Store, network: &str, received: &StoredOp) -> Result<Verd
     })
 }
 
-fn reject(store: &Store, received: &StoredOp, rejection: Rejection) -> Result<Verdict, StoreError> {
-    store.set_status(&received.op.hash, Status::Rejected)?;
+fn reject(
+    database: &Database,
+    received: &StoredOp,
+    rejection: Rejection,
+) -> Result<Verdict, DatabaseError> {
+    database.set_status(&received.op.hash, Status::Rejected)?;
     Ok(Verdict::Rejected(rejection))
 }

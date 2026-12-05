@@ -1,6 +1,6 @@
 use tool::UnknownOpType;
 
-use crate::{StoreError, processors};
+use crate::{DatabaseError, processors};
 
 /// Why a processor refused an operation.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
@@ -22,5 +22,5 @@ pub enum NodeError {
     #[error("the tool's rules refuse it: {0}")]
     Rejected(#[from] Rejection),
     #[error(transparent)]
-    Store(#[from] StoreError),
+    Database(#[from] DatabaseError),
 }

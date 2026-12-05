@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{GROUP_OP_TYPES, Manifest, OpRules, OpType, Tool, ToolError, TopicType};
+use crate::{GROUP_OP_TYPES, Manifest, OpRules, OpType, ToolError, ToolFiles, TopicType};
 
 pub const MANIFEST_PATH: &str = "manifest.json";
 pub const TOPICS_DIR: &str = "topics/";
@@ -31,7 +31,7 @@ struct TopicTypeFiles {
     op_types: BTreeMap<String, OpTypeFiles>,
 }
 
-impl Tool {
+impl ToolFiles {
     pub fn from_files(files: BTreeMap<String, Vec<u8>>) -> Result<Self, ToolError> {
         for path in files.keys() {
             require_plain_relative_path(path)?;
@@ -54,7 +54,7 @@ impl Tool {
             .map(|(name, topic_files)| Ok((name.clone(), topic_type(&name, topic_files)?)))
             .collect::<Result<_, ToolError>>()?;
 
-        Ok(Tool {
+        Ok(ToolFiles {
             manifest,
             topic_types,
             files,

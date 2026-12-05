@@ -5,13 +5,13 @@ use std::{
 
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::{Tool, ToolError};
+use crate::{ToolError, ToolFiles};
 
 pub fn bundle_hash(bundle: &[u8]) -> blake3::Hash {
     blake3::hash(bundle)
 }
 
-impl Tool {
+impl ToolFiles {
     /// `max_unpacked_bytes` bounds what a bundle from a stranger's link can
     /// make this device allocate.
     pub fn from_bundle(bundle: &[u8], max_unpacked_bytes: u64) -> Result<Self, ToolError> {

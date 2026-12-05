@@ -7,19 +7,19 @@ use futures::{Stream, StreamExt};
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::json;
-use tool_node::{NodeError, Op, Store, ToolData};
+use tool_node::{Database, NodeError, Op, ToolStore};
 
-fn list_with(store: Store) -> ToolData {
-    ToolData::new(
+fn list_with(database: Database) -> ToolStore {
+    ToolStore::new(
         list_tool(""),
-        store,
+        database,
         Arc::new(JsonSchemaValidator::default()),
         Arc::new(QuickJsSandbox::default()),
     )
 }
 
-fn list() -> ToolData {
-    list_with(Store::open_in_memory().unwrap())
+fn list() -> ToolStore {
+    list_with(Database::open_in_memory().unwrap())
 }
 
 async fn next<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> T {
@@ -209,7 +209,7 @@ async fn data_survives_reopening_the_encrypted_file() {
     let dir = tempfile::tempdir().unwrap();
     let database = dir.path().join("node.db");
     let key = [7u8; 32];
-    let open = |key: &[u8; 32]| Store::open(&database, key).map(list_with);
+    let open = |key: &[u8; 32]| Database::open(&database, key).map(list_with);
 
     let topic = open(&key).unwrap().topic("items", "").unwrap();
 
@@ -281,26 +281,10 @@ async fn the_same_type_and_key_give_the_same_topic_on_every_device() {
     assert_ne!(keyed.topic_ref, on_martas.topic_ref);
 }
 
-#[test]
-fn the_type_is_part_of_the_topic() {
-    assert_ne!(
-        tool_node::topic_ref("network", "items", "a"),
-        tool_node::topic_ref("network", "games", "a")
-    );
-    assert_ne!(
-        tool_node::topic_ref("network", "item", "sa"),
-        tool_node::topic_ref("network", "items", "a")
-    );
-    assert_ne!(
-        tool_node::topic_ref("network", "items", ""),
-        tool_node::topic_ref("other network", "items", "")
-    );
-}
-
 #[tokio::test]
 async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
     let tool = list();
-    let unfollowed = tool_node::topic_ref("someone else's network", "items", "");
+    let unfollowed = blake3::hash(b"someone else's topic").to_hex().to_string();
 
     let received = tool.receive(&unfollowed, 0, &from_peer("j0", 0, "pomes", &[]));
     assert!(matches!(received, Err(NodeError::UnknownTopic(_))));

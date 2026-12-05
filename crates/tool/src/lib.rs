@@ -50,7 +50,7 @@ pub enum OpRules {
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Tool {
+pub struct ToolFiles {
     pub manifest: Manifest,
     pub topic_types: BTreeMap<String, TopicType>,
     files: BTreeMap<String, Vec<u8>>,
@@ -71,7 +71,27 @@ pub enum UnknownOpType {
     OpType { topic_type: String, op_type: String },
 }
 
-impl Tool {
+/// Length prefixes keep ("ab", "c") and ("a", "bc") apart.
+fn topic_ref(network: &str, topic_type: &str, key: &str) -> String {
+    let mut hasher = blake3::Hasher::new();
+    for part in [network, topic_type, key] {
+        hasher.update(&(part.len() as u64).to_le_bytes());
+        hasher.update(part.as_bytes());
+    }
+    hasher.finalize().to_hex().to_string()
+}
+
+impl ToolFiles {
+    /// The same tool, topic type and key give the same topic on every device,
+    /// so people find each other's data without being told where it is. `key`
+    /// is empty for the one topic of that type the whole tool shares.
+    pub fn topic_ref(&self, topic_type: &str, key: &str) -> Result<String, UnknownOpType> {
+        if !self.topic_types.contains_key(topic_type) {
+            return Err(UnknownOpType::TopicType(topic_type.to_string()));
+        }
+        Ok(topic_ref(&self.network_id().to_hex(), topic_type, key))
+    }
+
     pub fn op_type(
         &self,
         topic_type: &str,
@@ -112,5 +132,26 @@ impl Tool {
             hasher.update(contents);
         }
         hasher.finalize()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_type_is_part_of_the_topic() {
+        assert_ne!(
+            topic_ref("network", "items", "a"),
+            topic_ref("network", "games", "a")
+        );
+        assert_ne!(
+            topic_ref("network", "item", "sa"),
+            topic_ref("network", "items", "a")
+        );
+        assert_ne!(
+            topic_ref("network", "items", ""),
+            topic_ref("other network", "items", "")
+        );
     }
 }

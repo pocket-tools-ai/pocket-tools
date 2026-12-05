@@ -5,7 +5,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::{Op, Status, Topic};
 
 #[derive(thiserror::Error, Debug)]
-pub enum StoreError {
+pub enum DatabaseError {
     #[error(transparent)]
     Sqlite(#[from] rusqlite::Error),
     #[error("a stored value is not valid JSON: {0}")]
@@ -39,28 +39,28 @@ CREATE TABLE IF NOT EXISTS operations (
 
 /// Decrypted operations sit here in plain text, so the file itself is
 /// encrypted with SQLCipher.
-pub struct Store {
+pub struct Database {
     connection: Connection,
 }
 
-impl Store {
-    pub fn open(path: &Path, key: &[u8; 32]) -> Result<Self, StoreError> {
+impl Database {
+    pub fn open(path: &Path, key: &[u8; 32]) -> Result<Self, DatabaseError> {
         let connection = Connection::open(path)?;
         let key_hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
         connection.pragma_update(None, "key", format!("x'{key_hex}'"))?;
         Self::prepared(connection)
     }
 
-    pub fn open_in_memory() -> Result<Self, StoreError> {
+    pub fn open_in_memory() -> Result<Self, DatabaseError> {
         Self::prepared(Connection::open_in_memory()?)
     }
 
-    fn prepared(connection: Connection) -> Result<Self, StoreError> {
+    fn prepared(connection: Connection) -> Result<Self, DatabaseError> {
         connection.execute_batch(SCHEMA)?;
-        Ok(Store { connection })
+        Ok(Database { connection })
     }
 
-    pub fn insert_topic(&self, network: &str, topic: &Topic) -> Result<(), StoreError> {
+    pub fn insert_topic(&self, network: &str, topic: &Topic) -> Result<(), DatabaseError> {
         self.connection.execute(
             "INSERT OR IGNORE INTO topics (network, topic, topic_type, key) VALUES (?1, ?2, ?3, ?4)",
             params![network, topic.topic_ref, topic.topic_type, topic.key],
@@ -68,7 +68,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn topics(&self, network: &str) -> Result<Vec<Topic>, StoreError> {
+    pub fn topics(&self, network: &str) -> Result<Vec<Topic>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT topic, topic_type, key FROM topics WHERE network = ?1 ORDER BY position",
         )?;
@@ -84,7 +84,7 @@ impl Store {
         Ok(topics)
     }
 
-    pub fn topic_type(&self, network: &str, topic: &str) -> Result<Option<String>, StoreError> {
+    pub fn topic_type(&self, network: &str, topic: &str) -> Result<Option<String>, DatabaseError> {
         Ok(self
             .connection
             .query_row(
@@ -95,7 +95,7 @@ impl Store {
             .optional()?)
     }
 
-    pub fn authors(&self, network: &str, topic: &str) -> Result<Vec<String>, StoreError> {
+    pub fn authors(&self, network: &str, topic: &str) -> Result<Vec<String>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT author FROM operations
              WHERE network = ?1 AND topic = ?2 AND status = ?3
@@ -115,7 +115,7 @@ impl Store {
         topic: &str,
         seq: u64,
         op: &Op,
-    ) -> Result<(), StoreError> {
+    ) -> Result<(), DatabaseError> {
         self.connection.execute(
             "INSERT OR IGNORE INTO operations
              (network, topic, author, seq, hash, deps, op_type, payload, timestamp, status)
@@ -136,7 +136,7 @@ impl Store {
         Ok(())
     }
 
-    pub fn set_status(&self, hash: &str, status: Status) -> Result<(), StoreError> {
+    pub fn set_status(&self, hash: &str, status: Status) -> Result<(), DatabaseError> {
         self.connection.execute(
             "UPDATE operations SET status = ?1 WHERE hash = ?2",
             [status.as_column(), hash],
@@ -145,7 +145,7 @@ impl Store {
     }
 
     /// Operations no processor has looked at yet, in the order they arrived.
-    pub fn received(&self, network: &str) -> Result<Vec<String>, StoreError> {
+    pub fn received(&self, network: &str) -> Result<Vec<String>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT hash FROM operations WHERE network = ?1 AND status = ?2 ORDER BY position",
         )?;
@@ -160,7 +160,7 @@ impl Store {
         topic: &str,
         author: &str,
         seq: u64,
-    ) -> Result<Option<Status>, StoreError> {
+    ) -> Result<Option<Status>, DatabaseError> {
         let column: Option<String> = self
             .connection
             .query_row(
@@ -172,14 +172,14 @@ impl Store {
         Ok(column.as_deref().map(Status::from_column))
     }
 
-    pub fn delete_op(&self, hash: &str) -> Result<(), StoreError> {
+    pub fn delete_op(&self, hash: &str) -> Result<(), DatabaseError> {
         self.connection
             .execute("DELETE FROM operations WHERE hash = ?1", [hash])?;
         Ok(())
     }
 
     /// One more than the highest sequence number the author has used.
-    pub fn log_len(&self, topic: &str, author: &str) -> Result<u64, StoreError> {
+    pub fn log_len(&self, topic: &str, author: &str) -> Result<u64, DatabaseError> {
         Ok(self.connection.query_row(
             "SELECT COALESCE(MAX(seq) + 1, 0) FROM operations WHERE topic = ?1 AND author = ?2",
             [topic, author],
@@ -194,7 +194,7 @@ impl Store {
         topic: &str,
         author: &str,
         from_seq: u64,
-    ) -> Result<Vec<(u64, Op)>, StoreError> {
+    ) -> Result<Vec<(u64, Op)>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT seq, hash, author, timestamp, op_type, payload, deps FROM operations
              WHERE network = ?1 AND topic = ?2 AND author = ?3 AND seq >= ?4 AND status = ?5
@@ -212,7 +212,7 @@ impl Store {
     }
 
     /// Valid operations of the topic that no other valid operation depends on.
-    pub fn heads(&self, network: &str, topic: &str) -> Result<Vec<String>, StoreError> {
+    pub fn heads(&self, network: &str, topic: &str) -> Result<Vec<String>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT hash FROM operations AS head
              WHERE network = ?1 AND topic = ?2 AND status = ?3
@@ -231,7 +231,7 @@ impl Store {
     }
 
     /// The operation with this hash, whatever its status.
-    pub fn op(&self, network: &str, hash: &str) -> Result<Option<StoredOp>, StoreError> {
+    pub fn op(&self, network: &str, hash: &str) -> Result<Option<StoredOp>, DatabaseError> {
         let found = self
             .connection
             .query_row(
@@ -260,7 +260,7 @@ impl Store {
             .transpose()
     }
 
-    pub fn valid_op(&self, network: &str, hash: &str) -> Result<Option<StoredOp>, StoreError> {
+    pub fn valid_op(&self, network: &str, hash: &str) -> Result<Option<StoredOp>, DatabaseError> {
         Ok(self
             .op(network, hash)?
             .filter(|stored| stored.status == Status::Valid))
@@ -295,7 +295,7 @@ fn op_columns(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<OpColum
 }
 
 impl OpColumns {
-    fn into_op(self) -> Result<Op, StoreError> {
+    fn into_op(self) -> Result<Op, DatabaseError> {
         Ok(Op {
             hash: self.hash,
             author: self.author,

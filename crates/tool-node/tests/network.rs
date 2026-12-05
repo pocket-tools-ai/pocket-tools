@@ -13,7 +13,7 @@ use tool_node::{Credentials, MailboxOperation, NodeError, Rejection, ToolNode, T
 const DATABASE_KEY: [u8; 32] = [3; 32];
 
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
-    ToolNode::open_offline(
+    ToolNode::open(
         list_tool(""),
         Arc::new(JsonSchemaValidator::default()),
         Arc::new(QuickJsSandbox::default()),

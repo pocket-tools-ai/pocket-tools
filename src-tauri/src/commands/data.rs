@@ -6,11 +6,11 @@ use schema::JsonSchemaValidator;
 use serde_json::Value;
 use tauri::State;
 use tauri_plugin_subscriptions::subscription;
-use tool_node::{Op, ToolData, Topic};
+use tool_node::{Op, ToolStore, Topic};
 
 use crate::{filesystem::FileSystem, open_tools::OpenTools, tools::LoadedTools};
 
-async fn tool_data(open_tools: &OpenTools, tool_id: &str) -> Result<ToolData, String> {
+async fn tool_store(open_tools: &OpenTools, tool_id: &str) -> Result<ToolStore, String> {
     Ok(open_tools.get(tool_id).await?.data().clone())
 }
 
@@ -73,7 +73,7 @@ pub async fn subscribe_to_topics(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
 ) -> Result<impl Stream<Item = Vec<Topic>> + use<>, String> {
-    Ok(tool_data(&open_tools, &tool_id).await?.topics())
+    Ok(tool_store(&open_tools, &tool_id).await?.topics())
 }
 
 #[subscription]
@@ -82,7 +82,7 @@ pub async fn subscribe_to_authors(
     tool_id: String,
     topic: String,
 ) -> Result<impl Stream<Item = Vec<String>> + use<>, String> {
-    Ok(tool_data(&open_tools, &tool_id).await?.authors(&topic))
+    Ok(tool_store(&open_tools, &tool_id).await?.authors(&topic))
 }
 
 /// The first message is the whole log, each later one only what was added.
@@ -93,5 +93,7 @@ pub async fn subscribe_to_log(
     topic: String,
     author: String,
 ) -> Result<impl Stream<Item = Vec<Op>> + use<>, String> {
-    Ok(tool_data(&open_tools, &tool_id).await?.log(&topic, &author))
+    Ok(tool_store(&open_tools, &tool_id)
+        .await?
+        .log(&topic, &author))
 }

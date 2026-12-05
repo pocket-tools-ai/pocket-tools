@@ -7,7 +7,7 @@ use std::{
 
 use include_dir::{Dir, include_dir};
 use serde::{Deserialize, Serialize};
-use tool::{Manifest, Tool, ToolError};
+use tool::{Manifest, ToolError, ToolFiles};
 
 use crate::filesystem::FileSystem;
 
@@ -18,7 +18,7 @@ const MANIFEST_PATH: &str = "manifest.json";
 /// device.
 const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstalledTool {
     pub id: String,
     pub name: String,
@@ -39,7 +39,7 @@ pub enum ToolsError {
     #[error("{0} is not a tool on this device")]
     UnknownTool(String),
     #[error(transparent)]
-    Tool(#[from] ToolError),
+    ToolFiles(#[from] ToolError),
     #[error(transparent)]
     Io(#[from] io::Error),
     #[error(transparent)]
@@ -50,7 +50,7 @@ pub enum ToolsError {
 /// doesn't reload every file each time.
 pub struct LoadedTools {
     files: FileSystem,
-    by_id: Mutex<HashMap<String, Arc<Tool>>>,
+    by_id: Mutex<HashMap<String, Arc<ToolFiles>>>,
 }
 
 impl LoadedTools {
@@ -61,7 +61,7 @@ impl LoadedTools {
         }
     }
 
-    pub fn get(&self, tool_id: &str) -> Result<Arc<Tool>, ToolsError> {
+    pub fn get(&self, tool_id: &str) -> Result<Arc<ToolFiles>, ToolsError> {
         let mut by_id = self
             .by_id
             .lock()
@@ -84,7 +84,7 @@ impl LoadedTools {
     }
 }
 
-/// Tool ids come from the frontend and from URLs, and become folder names.
+/// ToolFiles ids come from the frontend and from URLs, and become folder names.
 pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError> {
     if uuid::Uuid::parse_str(tool_id).is_err() {
         return Err(ToolsError::UnknownTool(tool_id.to_string()));
@@ -127,7 +127,7 @@ pub fn create_from_template(
         serde_json::to_vec_pretty(&manifest)?,
     );
 
-    let created = Tool::from_files(tool_files)?;
+    let created = ToolFiles::from_files(tool_files)?;
     let id = uuid::Uuid::new_v4().to_string();
     created.write_to_dir(&tool_dir(files, &id)?)?;
     Ok(InstalledTool {
@@ -143,7 +143,7 @@ pub fn install_bundle(
     loaded: &LoadedTools,
     bundle: &[u8],
 ) -> Result<InstalledTool, ToolsError> {
-    let shared = Tool::from_bundle(bundle, MAX_UNPACKED_BYTES)?;
+    let shared = ToolFiles::from_bundle(bundle, MAX_UNPACKED_BYTES)?;
     let bundle_hash = tool::bundle_hash(bundle);
     for installed in list(files)? {
         if tool::bundle_hash(&loaded.get(&installed.id)?.to_bundle()?) == bundle_hash {
@@ -181,12 +181,12 @@ pub fn list(files: &FileSystem) -> Result<Vec<InstalledTool>, ToolsError> {
     Ok(tools.into_iter().map(|(_, tool)| tool).collect())
 }
 
-pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
+pub fn load(files: &FileSystem, tool_id: &str) -> Result<ToolFiles, ToolsError> {
     let dir = tool_dir(files, tool_id)?;
     if !dir.is_dir() {
         return Err(ToolsError::UnknownTool(tool_id.to_string()));
     }
-    Ok(Tool::from_dir(&dir)?)
+    Ok(ToolFiles::from_dir(&dir)?)
 }
 
 fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {
@@ -230,7 +230,7 @@ mod tests {
         let (_folder, files) = FileSystem::temporary();
         let created = create_from_template(&files, &draft("app", "Compra")).unwrap();
 
-        let on_disk = Tool::from_dir(&tool_dir(&files, &created.id).unwrap()).unwrap();
+        let on_disk = ToolFiles::from_dir(&tool_dir(&files, &created.id).unwrap()).unwrap();
         assert_eq!(on_disk.manifest.name, "Compra");
         assert!(on_disk.topic_types.contains_key("items"));
         assert!(on_disk.files().contains_key("AGENTS.md"));

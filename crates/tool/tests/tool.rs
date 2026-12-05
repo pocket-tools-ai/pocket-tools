@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tool::{OpRules, Tool, ToolError, bundle_hash};
+use tool::{OpRules, ToolError, ToolFiles, bundle_hash};
 
 const MAX_UNPACKED_BYTES: u64 = 1024 * 1024;
 
@@ -48,7 +48,7 @@ fn without_file(mut files: BTreeMap<String, Vec<u8>>, path: &str) -> BTreeMap<St
 
 #[test]
 fn reads_manifest_topic_types_and_op_types() {
-    let tool = Tool::from_files(word_list_files()).unwrap();
+    let tool = ToolFiles::from_files(word_list_files()).unwrap();
     assert_eq!(tool.manifest.name, "Paraules");
 
     let words = &tool.topic_types["words"];
@@ -69,19 +69,19 @@ fn a_page_needs_no_topic_types() {
         .into_iter()
         .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
         .collect();
-    assert!(Tool::from_files(files).unwrap().topic_types.is_empty());
+    assert!(ToolFiles::from_files(files).unwrap().topic_types.is_empty());
 }
 
 #[test]
 fn changing_the_look_keeps_the_network() {
-    let original = Tool::from_files(word_list_files()).unwrap();
-    let restyled = Tool::from_files(with_file(
+    let original = ToolFiles::from_files(word_list_files()).unwrap();
+    let restyled = ToolFiles::from_files(with_file(
         word_list_files(),
         "style.css",
         "h1 { color: red }",
     ))
     .unwrap();
-    let renamed = Tool::from_files(with_file(
+    let renamed = ToolFiles::from_files(with_file(
         word_list_files(),
         "manifest.json",
         r#"{ "name": "Mots", "icon": "icon.svg" }"#,
@@ -93,20 +93,20 @@ fn changing_the_look_keeps_the_network() {
 
 #[test]
 fn changing_the_rules_changes_the_network() {
-    let original = Tool::from_files(word_list_files()).unwrap();
-    let stricter = Tool::from_files(with_file(
+    let original = ToolFiles::from_files(word_list_files()).unwrap();
+    let stricter = ToolFiles::from_files(with_file(
         word_list_files(),
         "topics/words/ops/add-word/validate.js",
         "export function validate(op) { return op.payload.word.length > 2; }",
     ))
     .unwrap();
-    let made_private = Tool::from_files(with_file(
+    let made_private = ToolFiles::from_files(with_file(
         word_list_files(),
         "topics/words/topic.json",
         r#"{ "private": true }"#,
     ))
     .unwrap();
-    let with_notify_removed = Tool::from_files(without_file(
+    let with_notify_removed = ToolFiles::from_files(without_file(
         word_list_files(),
         "topics/words/ops/add-word/notify.js",
     ))
@@ -118,32 +118,32 @@ fn changing_the_rules_changes_the_network() {
 
 #[test]
 fn a_bundle_round_trips_and_is_reproducible() {
-    let tool = Tool::from_files(word_list_files()).unwrap();
+    let tool = ToolFiles::from_files(word_list_files()).unwrap();
     let bundle = tool.to_bundle().unwrap();
     assert_eq!(
         bundle_hash(&bundle),
         bundle_hash(&tool.to_bundle().unwrap())
     );
 
-    let reopened = Tool::from_bundle(&bundle, MAX_UNPACKED_BYTES).unwrap();
+    let reopened = ToolFiles::from_bundle(&bundle, MAX_UNPACKED_BYTES).unwrap();
     assert_eq!(reopened, tool);
     assert_eq!(reopened.network_id(), tool.network_id());
 }
 
 #[test]
 fn a_folder_round_trips() {
-    let tool = Tool::from_files(word_list_files()).unwrap();
+    let tool = ToolFiles::from_files(word_list_files()).unwrap();
     let dir = tempfile::tempdir().unwrap();
     tool.write_to_dir(dir.path()).unwrap();
-    assert_eq!(Tool::from_dir(dir.path()).unwrap(), tool);
+    assert_eq!(ToolFiles::from_dir(dir.path()).unwrap(), tool);
 }
 
 #[test]
 fn an_oversized_bundle_is_refused() {
     let big = with_file(word_list_files(), "big.txt", &"a".repeat(4096));
-    let bundle = Tool::from_files(big).unwrap().to_bundle().unwrap();
+    let bundle = ToolFiles::from_files(big).unwrap().to_bundle().unwrap();
     assert!(matches!(
-        Tool::from_bundle(&bundle, 2048),
+        ToolFiles::from_bundle(&bundle, 2048),
         Err(ToolError::TooLarge(2048))
     ));
 }
@@ -152,7 +152,7 @@ fn an_oversized_bundle_is_refused() {
 fn an_op_type_needs_schema_and_validate() {
     let files = without_file(word_list_files(), "topics/words/ops/add-word/validate.js");
     assert!(matches!(
-        Tool::from_files(files),
+        ToolFiles::from_files(files),
         Err(ToolError::IncompleteOpType { .. })
     ));
 }
@@ -161,7 +161,7 @@ fn an_op_type_needs_schema_and_validate() {
 fn a_topic_type_needs_its_config() {
     let files = without_file(word_list_files(), "topics/words/topic.json");
     assert!(matches!(
-        Tool::from_files(files),
+        ToolFiles::from_files(files),
         Err(ToolError::MissingFile(path)) if path == "topics/words/topic.json"
     ));
 }
@@ -178,7 +178,7 @@ fn group_ops_can_be_notified_but_not_redefined() {
         "topics/words/ops/add-member/notify.js",
         "export function notify() { return { title: 'Paraules', body: 'Nova persona' }; }",
     );
-    let tool = Tool::from_files(notified).unwrap();
+    let tool = ToolFiles::from_files(notified).unwrap();
     assert_eq!(
         tool.topic_types["words"].op_types["add-member"].rules,
         OpRules::GroupManagement
@@ -186,7 +186,7 @@ fn group_ops_can_be_notified_but_not_redefined() {
 
     let redefined = with_file(private, "topics/words/ops/add-member/schema.json", "{}");
     assert!(matches!(
-        Tool::from_files(redefined),
+        ToolFiles::from_files(redefined),
         Err(ToolError::GroupOpRedefined { .. })
     ));
 }
@@ -199,7 +199,7 @@ fn group_ops_do_not_belong_in_public_topics() {
         "export function notify() { return null; }",
     );
     assert!(matches!(
-        Tool::from_files(files),
+        ToolFiles::from_files(files),
         Err(ToolError::GroupOpInPublicTopic { .. })
     ));
 }
@@ -208,7 +208,7 @@ fn group_ops_do_not_belong_in_public_topics() {
 fn stray_files_under_topics_are_refused() {
     let files = with_file(word_list_files(), "topics/words/notes.txt", "hola");
     assert!(matches!(
-        Tool::from_files(files),
+        ToolFiles::from_files(files),
         Err(ToolError::UnexpectedTopicFile(_))
     ));
 }
@@ -217,7 +217,7 @@ fn stray_files_under_topics_are_refused() {
 fn paths_cannot_leave_the_tool() {
     let files = with_file(word_list_files(), "../outside.txt", "hola");
     assert!(matches!(
-        Tool::from_files(files),
+        ToolFiles::from_files(files),
         Err(ToolError::InvalidPath(_))
     ));
 }
@@ -226,7 +226,7 @@ fn paths_cannot_leave_the_tool() {
 fn the_icon_must_be_among_the_files() {
     let files = without_file(word_list_files(), "icon.svg");
     assert!(matches!(
-        Tool::from_files(files),
+        ToolFiles::from_files(files),
         Err(ToolError::MissingIcon(_))
     ));
 }

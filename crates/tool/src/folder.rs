@@ -1,8 +1,8 @@
 use std::{collections::BTreeMap, fs, path::Path};
 
-use crate::{Tool, ToolError};
+use crate::{ToolError, ToolFiles};
 
-impl Tool {
+impl ToolFiles {
     pub fn from_dir(dir: &Path) -> Result<Self, ToolError> {
         let mut files = BTreeMap::new();
         collect_dir_files(dir, dir, &mut files)?;

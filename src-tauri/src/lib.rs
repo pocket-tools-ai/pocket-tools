@@ -2,6 +2,7 @@ mod blobs;
 mod commands;
 mod editing;
 mod filesystem;
+mod node;
 mod open_tools;
 mod profile;
 mod sharing;
