@@ -49,23 +49,6 @@ impl FileSystem {
         Ok(dir)
     }
 
-    // TODO: keep this key in the device keystore. Stored beside the databases,
-    // it only protects against someone who gets a database file alone.
-    /// Encrypts every tool's databases.
-    pub fn database_key(&self) -> io::Result<[u8; 32]> {
-        let path = self.app_data_dir.join("database.key");
-        if let Ok(stored) = fs::read(&path)
-            && let Ok(key) = <[u8; 32]>::try_from(stored.as_slice())
-        {
-            return Ok(key);
-        }
-        let mut key = [0u8; 32];
-        key[..16].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
-        key[16..].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
-        fs::write(&path, key)?;
-        Ok(key)
-    }
-
     // TODO: keep these in the device keystore too.
     /// The device's one key pair, which signs everything it publishes in every
     /// tool.
@@ -119,12 +102,5 @@ mod tests {
         let (_folder, files) = FileSystem::temporary();
         let first = files.credentials().unwrap().verifying_key();
         assert_eq!(files.credentials().unwrap().verifying_key(), first);
-    }
-
-    #[test]
-    fn the_database_key_stays_the_same_between_launches() {
-        let (_folder, files) = FileSystem::temporary();
-        let first = files.database_key().unwrap();
-        assert_eq!(files.database_key().unwrap(), first);
     }
 }

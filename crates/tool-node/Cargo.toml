@@ -10,7 +10,7 @@ futures = "0.3"
 serde_bytes = "0.11"
 async-stream = "0.3.6"
 blake3 = "1"
-rusqlite = { version = "0.43.0", features = ["bundled-sqlcipher-vendored-openssl", "fallible_uint"] }
+rusqlite = { version = "0.43.0", features = ["bundled", "fallible_uint"] }
 serde = { workspace = true }
 futures-core = "0.3"
 iroh = { workspace = true }

@@ -35,18 +35,13 @@ CREATE TABLE IF NOT EXISTS operations (
 );
 ";
 
-/// Decrypted operations sit here in plain text, so the file itself is
-/// encrypted with SQLCipher.
 pub struct Database {
     connection: Connection,
 }
 
 impl Database {
-    pub fn open(path: &Path, key: &[u8; 32]) -> Result<Self, DatabaseError> {
-        let connection = Connection::open(path)?;
-        let key_hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
-        connection.pragma_update(None, "key", format!("x'{key_hex}'"))?;
-        Self::prepared(connection)
+    pub fn open(path: &Path) -> Result<Self, DatabaseError> {
+        Self::prepared(Connection::open(path)?)
     }
 
     pub fn open_in_memory() -> Result<Self, DatabaseError> {

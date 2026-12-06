@@ -205,23 +205,16 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
 }
 
 #[tokio::test]
-async fn data_survives_reopening_the_encrypted_file() {
+async fn data_survives_reopening_the_file() {
     let dir = tempfile::tempdir().unwrap();
     let database = dir.path().join("node.db");
-    let key = [7u8; 32];
-    let open = |key: &[u8; 32]| Database::open(&database, key).map(list_with);
+    let open = || Database::open(&database).map(list_with);
 
-    let topic = open(&key).unwrap().topic("items", "").unwrap();
+    let topic = open().unwrap().topic("items", "").unwrap();
 
-    let reopened = open(&key).unwrap();
+    let reopened = open().unwrap();
     let mut topics = Box::pin(reopened.topics());
     assert_eq!(next(&mut topics).await, vec![topic]);
-    drop(topics);
-    drop(reopened);
-
-    assert!(open(&[8u8; 32]).is_err());
-    let on_disk = std::fs::read(&database).unwrap();
-    assert!(!on_disk.windows(5).any(|window| window == b"items"));
 }
 
 fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {

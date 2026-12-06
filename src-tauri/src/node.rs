@@ -12,8 +12,6 @@ use serde::{Deserialize, Serialize};
 use tokio::{sync::watch, task::JoinHandle};
 use tokio_stream::StreamExt;
 
-use tool_node::P2pandaNode;
-
 use crate::{profile::Profile, tools::InstalledTool};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
@@ -64,7 +62,7 @@ impl Personal {
 }
 
 pub struct Node {
-    p2panda: P2pandaNode,
+    p2panda: p2panda::Node,
     personal_space: Space<PersonalOp>,
     personal: watch::Receiver<Personal>,
     applying: JoinHandle<()>,
@@ -76,21 +74,16 @@ fn network_id() -> [u8; 32] {
 }
 
 impl Node {
-    /// `dir` holds the node's database, encrypted with `database_key`.
-    pub async fn open(
-        credentials: Credentials,
-        dir: &Path,
-        database_key: &[u8; 32],
-    ) -> Result<Self, NodeError> {
-        let p2panda = P2pandaNode::spawn(
-            network_id(),
-            &credentials,
-            &dir.join(NETWORK_DATABASE),
-            database_key,
-            |builder| builder,
-        )
-        .await
-        .map_err(|error| NodeError::Spawn(error.to_string()))?;
+    /// `dir` holds the node's database.
+    pub async fn open(credentials: Credentials, dir: &Path) -> Result<Self, NodeError> {
+        let database = dir.join(NETWORK_DATABASE);
+        let p2panda = p2panda::Node::builder()
+            .network_id(network_id())
+            .credentials(credentials.clone())
+            .database_url(&format!("sqlite://{}?mode=rwc", database.display()))
+            .spawn()
+            .await
+            .map_err(|error| NodeError::Spawn(error.to_string()))?;
 
         let space_id_path = dir.join(PERSONAL_SPACE_ID);
         let space_id = std::fs::read_to_string(&space_id_path)
@@ -165,7 +158,7 @@ impl Node {
 
     pub async fn close(&self) {
         self.applying.abort();
-        self.p2panda.close().await;
+        tool_node::close_connection(&self.p2panda).await;
     }
 }
 
@@ -184,7 +177,6 @@ mod tests {
     async fn the_personal_space_keeps_what_was_saved_in_it() {
         let dir = tempfile::tempdir().unwrap();
         let credentials = Credentials::generate();
-        let key = [7u8; 32];
         let profile = Profile {
             name: "Marta".to_string(),
             avatar_blob_hash: None,
@@ -194,9 +186,7 @@ mod tests {
             name: "Compra".to_string(),
         };
 
-        let node = Node::open(credentials.clone(), dir.path(), &key)
-            .await
-            .unwrap();
+        let node = Node::open(credentials.clone(), dir.path()).await.unwrap();
         node.publish(PersonalOp::ProfileSet {
             profile: profile.clone(),
         })
@@ -210,7 +200,7 @@ mod tests {
         node.close().await;
 
         // Reopened, everything is there before anyone asks.
-        let node = Node::open(credentials, dir.path(), &key).await.unwrap();
+        let node = Node::open(credentials, dir.path()).await.unwrap();
         let personal = node.personal();
         assert_eq!(
             *personal.borrow(),

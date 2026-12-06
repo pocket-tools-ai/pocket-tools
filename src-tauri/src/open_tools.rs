@@ -63,7 +63,6 @@ impl OpenTools {
             .network_dir(&network)
             .map_err(|error| error.to_string())?;
         let credentials = files.credentials().map_err(|error| error.to_string())?;
-        let key = files.database_key().map_err(|error| error.to_string())?;
         let node = Arc::new(
             ToolNode::open(
                 tool,
@@ -71,7 +70,6 @@ impl OpenTools {
                 sandbox.clone(),
                 credentials,
                 &dir,
-                &key,
             )
             .await
             .map_err(|error| error.to_string())?,

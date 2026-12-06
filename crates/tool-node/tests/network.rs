@@ -10,8 +10,6 @@ use schema::JsonSchemaValidator;
 use serde_json::json;
 use tool_node::{Credentials, MailboxOperation, NodeError, Rejection, ToolNode, ToolNodeError};
 
-const DATABASE_KEY: [u8; 32] = [3; 32];
-
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
     ToolNode::open(
         list_tool(""),
@@ -19,7 +17,6 @@ async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
         Arc::new(QuickJsSandbox::default()),
         credentials.clone(),
         dir,
-        &DATABASE_KEY,
     )
     .await
     .unwrap()
@@ -160,33 +157,6 @@ async fn everything_is_still_there_after_reopening() {
         .collect();
     assert_eq!(texts, vec![json!("pomes"), json!("pa")]);
     reopened.close().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn the_networks_database_is_encrypted() {
-    let dir = tempfile::tempdir().unwrap();
-    let network = open(dir.path(), &Credentials::generate()).await;
-    let items = network.topic("items", "").await.unwrap();
-    network
-        .publish(
-            &items.topic_ref,
-            "add-item",
-            json!({ "text": "secretword" }),
-            vec![],
-        )
-        .await
-        .unwrap();
-    network.close().await;
-
-    for file in std::fs::read_dir(dir.path()).unwrap() {
-        let path = file.unwrap().path();
-        let bytes = std::fs::read(&path).unwrap();
-        assert!(
-            !bytes.windows(10).any(|window| window == b"secretword"),
-            "{} holds the text in the clear",
-            path.display()
-        );
-    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

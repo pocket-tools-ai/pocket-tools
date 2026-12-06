@@ -59,7 +59,6 @@ pub fn run() {
             let node = tauri::async_runtime::block_on(node::Node::open(
                 files.credentials()?,
                 &files.node_dir()?,
-                &files.database_key()?,
             ))?;
             app.manage(node);
             // One of each serves every tool, so their caches stay warm.
