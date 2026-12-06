@@ -42,7 +42,7 @@
 					],
 					"host": "einesdebutxaca.cat",
 					"pathPrefix": [
-						"/t"
+						"/install"
 					],
 					"appLink": true
 				},

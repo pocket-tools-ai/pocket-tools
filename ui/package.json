@@ -7,8 +7,7 @@
 		"dev": "vite dev",
 		"build": "vite build",
 		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && prettier --check 'src/**/*.{ts,svelte}'",
-		"format": "prettier --write 'src/**/*.{ts,svelte}'",
-		"vendor-template-libs": "node scripts/vendor-template-libs.mjs"
+		"format": "prettier --write 'src/**/*.{ts,svelte}'"
 	},
 	"dependencies": {
 		"@mdi/js": "^7.4.47",
