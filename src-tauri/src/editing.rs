@@ -11,7 +11,8 @@ use coding_agent::CodingAgent;
 use crate::{
     commands::CommandError,
     filesystem::FileSystem,
-    tools::{self, LoadedTools, ToolDraft},
+    loaded_tools::LoadedTools,
+    tools::{self, ToolDraft},
 };
 
 /// What the app knows about how every tool is built, whatever its template.

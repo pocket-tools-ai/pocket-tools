@@ -9,7 +9,9 @@ use schema::JsonSchemaValidator;
 use tokio::{sync::Mutex, task::JoinHandle};
 use tool_node::ToolNode;
 
-use crate::{commands::CommandError, filesystem::FileSystem, mailbox_url, tools::LoadedTools};
+use crate::{
+    commands::CommandError, filesystem::FileSystem, loaded_tools::LoadedTools, mailbox_url,
+};
 
 /// How long a left tool's node may keep running to hand what this device
 /// published to its mailboxes.

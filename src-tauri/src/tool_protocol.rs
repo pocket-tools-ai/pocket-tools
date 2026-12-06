@@ -1,6 +1,6 @@
 use tauri::http::{Response, StatusCode, header};
 
-use crate::{blobs, filesystem::FileSystem, tools::LoadedTools};
+use crate::{blobs, filesystem::FileSystem, loaded_tools::LoadedTools};
 
 pub const SCHEME: &str = "tool";
 /// The shell's own way to show a blob: `blobs://localhost/<hash>`.

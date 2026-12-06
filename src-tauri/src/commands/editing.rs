@@ -6,7 +6,7 @@ use crate::{
     app_node::AppNode,
     editing::{self, EditingSessions},
     filesystem::FileSystem,
-    tools::LoadedTools,
+    loaded_tools::LoadedTools,
 };
 
 /// Resolves with what the agent says it changed.

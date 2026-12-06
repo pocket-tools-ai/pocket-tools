@@ -6,10 +6,11 @@ use crate::{
     app_node::{AppNode, PersonalOp},
     editing::{self, EditingSessions},
     filesystem::FileSystem,
+    loaded_tools::LoadedTools,
     mailbox_url,
     open_tools::OpenTools,
     sharing,
-    tools::{self, InstalledTool, LoadedTools, ToolDraft},
+    tools::{self, InstalledTool, ToolDraft},
 };
 
 #[tauri::command]

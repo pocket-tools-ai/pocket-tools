@@ -7,8 +7,9 @@ use super::CommandError;
 
 use crate::{
     app_node::{AppNode, Personal, PersonalOp},
+    loaded_tools::LoadedTools,
     profile::Profile,
-    tools::{InstalledTool, LoadedTools},
+    tools::InstalledTool,
 };
 
 /// What the personal space holds, with each tool's current name.

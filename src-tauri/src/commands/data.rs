@@ -7,7 +7,7 @@ use tauri_plugin_subscriptions::subscription;
 use tokio_stream::wrappers::WatchStream;
 use tool_node::{Log, SpaceMember, ToolStore, Topic, TopicId};
 
-use crate::{filesystem::FileSystem, open_tools::OpenTools, tools::LoadedTools};
+use crate::{filesystem::FileSystem, loaded_tools::LoadedTools, open_tools::OpenTools};
 
 async fn tool_store(open_tools: &OpenTools, tool_id: &str) -> Result<ToolStore, CommandError> {
     Ok(open_tools.get(tool_id).await?.store().clone())
@@ -64,13 +64,13 @@ pub async fn create_operation(
         .await?)
 }
 
-#[subscription]
-pub async fn subscribe_to_topics(
+/// The topics this device is subscribed to in the tool.
+#[tauri::command]
+pub async fn list_topics(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-) -> Result<impl Stream<Item = Result<Vec<Topic>, String>> + use<>, CommandError> {
-    let topics = tool_store(&open_tools, &tool_id).await?.watch_topics();
-    Ok(topics.map(|topics| topics.map_err(|error| error.to_string())))
+) -> Result<Vec<Topic>, CommandError> {
+    Ok(tool_store(&open_tools, &tool_id).await?.topics()?)
 }
 
 /// Every author's log in the topic: all first, then what each added.

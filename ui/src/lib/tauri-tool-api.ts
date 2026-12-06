@@ -19,7 +19,8 @@ export class TauriToolApi implements ToolApi {
 	async call(method: string, args: unknown[]): Promise<unknown> {
 		const toolId = this.toolId;
 		if (method === 'profile') return this.readProfile();
-		if (method === 'listTopics') return this.currentTopics();
+		if (method === 'listTopics')
+			return invoke<Topic[]>('list_topics', { toolId });
 		if (method === 'topic') {
 			const [topicType, key] = args;
 			const topic = await invoke<Topic>('open_topic', {
@@ -89,19 +90,5 @@ export class TauriToolApi implements ToolApi {
 				onLogs([...opsByAuthor].map(([author, ops]) => ({ author, ops })));
 			},
 		);
-	}
-
-	private currentTopics(): Promise<Topic[]> {
-		return new Promise(resolve => {
-			const close = subscribe<Topic[]>(
-				'subscribe_to_topics',
-				{ toolId: this.toolId },
-				topics => {
-					resolve(topics);
-					// The first message may arrive before `close` is assigned.
-					queueMicrotask(() => close());
-				},
-			);
-		});
 	}
 }

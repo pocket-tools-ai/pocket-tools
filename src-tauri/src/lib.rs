@@ -3,6 +3,7 @@ mod blobs;
 mod commands;
 mod editing;
 mod filesystem;
+mod loaded_tools;
 mod open_tools;
 mod profile;
 mod sharing;
@@ -69,7 +70,7 @@ pub fn run() {
                 sandbox.clone(),
             ));
             app.manage(open_tools::OpenTools::new(schema_validator, sandbox));
-            app.manage(tools::LoadedTools::new(files.clone()));
+            app.manage(loaded_tools::LoadedTools::new(files.clone()));
             app.manage(files);
             Ok(())
         })
@@ -77,7 +78,7 @@ pub fn run() {
             let app = context.app_handle();
             tool_protocol::respond(
                 &app.state::<FileSystem>(),
-                &app.state::<tools::LoadedTools>(),
+                &app.state::<loaded_tools::LoadedTools>(),
                 request.uri().path(),
             )
         })
@@ -99,7 +100,7 @@ pub fn run() {
             commands::data::close_tool,
             commands::data::open_topic,
             commands::data::create_operation,
-            commands::data::subscribe_to_topics,
+            commands::data::list_topics,
             commands::data::subscribe_to_logs,
             commands::data::create_space,
             commands::data::join_space,
