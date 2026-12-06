@@ -12,7 +12,6 @@ import {
 	dialog,
 	openTool,
 	serveFixtures,
-	setUpProfile,
 	toolAction,
 	toolFile,
 	topicRef,
@@ -83,10 +82,8 @@ describe('a tool, from its link to everyone using it', () => {
 		await app.browser.$$(`${open} .dialog-button`)[1].click();
 	}
 
-	step('a new person names themselves and gets an empty launcher', async () => {
+	step('a new person gets an empty launcher', async () => {
 		marta = await App.launch(martasDevice, mailbox.url);
-		await marta.page('profile-page');
-		await setUpProfile(marta, 'Marta');
 		await marta.page('launcher-empty');
 	});
 
@@ -113,9 +110,6 @@ describe('a tool, from its link to everyone using it', () => {
 	});
 
 	step('someone else opening the same link sees what is in it', async () => {
-		joan = await App.launch(joansDevice, mailbox.url);
-		await setUpProfile(joan, 'Joan');
-		await joan.quit();
 		// As the system passes a link it hands to the app.
 		joan = await App.launch(joansDevice, mailbox.url, [
 			fixtures.linkTo('shopping-list'),

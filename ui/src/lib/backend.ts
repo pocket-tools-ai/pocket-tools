@@ -4,18 +4,8 @@ import { signal } from 'signalium';
 import { subscribe } from './subscriptions';
 import { TauriToolApi } from './tauri-tool-api';
 
-interface Personal {
-	profile: Profile | null;
-	tools: InstalledTool[];
-}
-
 const TOOL_SCHEME = 'tool';
 const BLOBS_SCHEME = 'blobs';
-
-export interface Profile {
-	name: string;
-	avatarBlobHash?: string;
-}
 
 /** A shared tool, checked: waiting for the person to agree to install it,
  * or installed before. */
@@ -65,26 +55,20 @@ export interface ToolApi {
 }
 
 export class Backend {
-	profile = signal<Profile | undefined>(undefined);
 	tools = signal<InstalledTool[]>([]);
 	private toolApis = new Map<string, ToolApi>();
 
-	/** Resolves once the personal space has been read, which the first
-	 * screen depends on; it then stays in sync with it. */
+	/** Resolves once the installed tools are known, so the launcher never
+	 * shows as empty while they load; they then stay in sync. */
 	static async start(): Promise<Backend> {
 		const backend = new Backend();
 		await new Promise<void>(resolve => {
-			subscribe<Personal>('subscribe_to_personal', {}, personal => {
-				backend.profile.value = personal.profile ?? undefined;
-				backend.tools.value = personal.tools;
+			subscribe<InstalledTool[]>('subscribe_to_tools', {}, tools => {
+				backend.tools.value = tools;
 				resolve();
 			});
 		});
 		return backend;
-	}
-
-	async saveProfile(profile: Profile) {
-		await invoke('save_profile', { profile });
 	}
 
 	async deleteTool(toolId: string) {
@@ -137,7 +121,7 @@ export class Backend {
 	toolApi(toolId: string) {
 		const existing = this.toolApis.get(toolId);
 		if (existing !== undefined) return existing;
-		const created = new TauriToolApi(toolId, () => this.profile.value);
+		const created = new TauriToolApi(toolId);
 		this.toolApis.set(toolId, created);
 		return created;
 	}

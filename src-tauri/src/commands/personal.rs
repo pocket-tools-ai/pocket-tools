@@ -1,26 +1,18 @@
 use futures::Stream;
-use serde::Serialize;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_subscriptions::subscription;
 
 use super::CommandError;
 
 use crate::{
-    app_node::{AppNode, Personal, PersonalOp},
+    app_node::{AppNode, Personal},
     loaded_tools::LoadedTools,
-    profile::Profile,
     tools::InstalledTool,
 };
 
-/// What the personal space holds, with each tool's current name.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct PersonalView {
-    profile: Option<Profile>,
-    tools: Vec<InstalledTool>,
-}
-
-fn view_of(personal: &Personal, loaded: &LoadedTools) -> PersonalView {
-    let tools = personal
+/// The installed tools, with each one's current name.
+fn tools_in(personal: &Personal, loaded: &LoadedTools) -> Vec<InstalledTool> {
+    personal
         .tools
         .iter()
         .filter_map(|installed| {
@@ -30,38 +22,29 @@ fn view_of(personal: &Personal, loaded: &LoadedTools) -> PersonalView {
                 name: tool.manifest.name.clone(),
             })
         })
-        .collect();
-    PersonalView {
-        profile: personal.profile.clone(),
-        tools,
-    }
+        .collect()
 }
 
-/// The profile and installed tools, now and after each change, including a
-/// tool renamed by changing its files.
+/// The installed tools, now and after each change, including a tool renamed
+/// by changing its files.
 #[subscription]
-pub async fn subscribe_to_personal(
+pub async fn subscribe_to_tools(
     app: AppHandle,
     node: State<'_, AppNode>,
     loaded: State<'_, LoadedTools>,
-) -> Result<impl Stream<Item = Result<PersonalView, String>> + use<>, CommandError> {
+) -> Result<impl Stream<Item = Result<Vec<InstalledTool>, String>> + use<>, CommandError> {
     let mut personal = node.personal();
     let mut tools_changed = loaded.changes();
     Ok(async_stream::stream! {
         loop {
-            let view = view_of(&personal.borrow_and_update(), &app.state::<LoadedTools>());
-            yield Ok(view);
+            let tools = tools_in(&personal.borrow_and_update(), &app.state::<LoadedTools>());
+            yield Ok(tools);
             tokio::select! {
                 changed = personal.changed() => if changed.is_err() { break },
                 changed = tools_changed.changed() => if changed.is_err() { break },
             }
         }
     })
-}
-
-#[tauri::command]
-pub async fn save_profile(node: State<'_, AppNode>, profile: Profile) -> Result<(), CommandError> {
-    Ok(node.publish(PersonalOp::ProfileSet { profile }).await?)
 }
 
 #[cfg(test)]
@@ -79,16 +62,15 @@ mod tests {
         let loaded = LoadedTools::new(files.clone());
         let created = installed_for_tests(&files, "Compra");
         let personal = Personal {
-            profile: None,
             tools: vec![Installation::of(&created.id, &loaded.get(&created.id).unwrap()).unwrap()],
         };
-        assert_eq!(view_of(&personal, &loaded).tools[0].name, "Compra");
+        assert_eq!(tools_in(&personal, &loaded)[0].name, "Compra");
 
         let manifest = tools::tool_dir(&files, &created.id)
             .unwrap()
             .join("manifest.json");
         std::fs::write(&manifest, r#"{ "name": "Mercat", "icon": "icon.svg" }"#).unwrap();
         loaded.forget(&created.id);
-        assert_eq!(view_of(&personal, &loaded).tools[0].name, "Mercat");
+        assert_eq!(tools_in(&personal, &loaded)[0].name, "Mercat");
     }
 }

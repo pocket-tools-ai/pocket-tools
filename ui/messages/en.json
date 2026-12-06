@@ -1,13 +1,6 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"app_name": "Eines de Butxaca",
-	"profile_title": "Welcome",
-	"profile_intro": "Pick a name and, if you like, a photo. That's all the setup there is.",
-	"profile_name_label": "Your name",
-	"profile_name_placeholder": "Marta",
-	"profile_photo_add": "Add a photo",
-	"profile_photo_change": "Change photo",
-	"profile_continue": "Continue",
 	"launcher_title": "My tools",
 	"launcher_empty": "Tap + and scan a tool's code to add it",
 	"tool_leave": "Back to my tools",

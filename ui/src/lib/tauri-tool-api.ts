@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 
-import type { Profile, ToolApi, ToolLog, ToolMember, ToolOp } from './backend';
+import type { ToolApi, ToolLog, ToolMember, ToolOp } from './backend';
 import { subscribe } from './subscriptions';
 
 interface Topic {
@@ -11,17 +11,11 @@ interface Topic {
 
 /** Answers a tool's calls from the node, where its data is stored. */
 export class TauriToolApi implements ToolApi {
-	constructor(
-		private toolId: string,
-		private readProfile: () => Profile | undefined,
-	) {}
+	constructor(private toolId: string) {}
 
 	async call(method: string, args: unknown[]): Promise<unknown> {
 		const toolId = this.toolId;
-		if (method === 'profile') {
-			const author = await invoke<string>('author', { toolId });
-			return { ...this.readProfile(), author };
-		}
+		if (method === 'me') return invoke<string>('author', { toolId });
 		if (method === 'listTopics')
 			return invoke<Topic[]>('list_topics', { toolId });
 		if (method === 'topic') {

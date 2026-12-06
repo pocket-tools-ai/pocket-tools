@@ -1,13 +1,6 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
 	"app_name": "Eines de Butxaca",
-	"profile_title": "Et donem la benvinguda",
-	"profile_intro": "Tria un nom i, si vols, una foto. No cal res més.",
-	"profile_name_label": "El teu nom",
-	"profile_name_placeholder": "Marta",
-	"profile_photo_add": "Afegeix una foto",
-	"profile_photo_change": "Canvia la foto",
-	"profile_continue": "Continua",
 	"launcher_title": "Les meves eines",
 	"launcher_empty": "Toca + i escaneja el codi d'una eina per afegir-la",
 	"tool_leave": "Torna a les meves eines",

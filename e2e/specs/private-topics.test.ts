@@ -12,7 +12,6 @@ import {
 	agreeToInstall,
 	callTool,
 	serveFixtures,
-	setUpProfile,
 	texts,
 	untilMembers,
 	untilTexts,
@@ -56,9 +55,6 @@ describe('a private topic, between the people in it', () => {
 	async function personWithTheTool(name: string): Promise<App> {
 		const device = path.join(dir, name.toLowerCase());
 		await mkdir(device);
-		const app = await App.launch(device, mailbox.url);
-		await setUpProfile(app, name);
-		await app.quit();
 		const withTool = await App.launch(device, mailbox.url, [
 			fixtures.linkTo('secret-lists'),
 		]);
@@ -105,10 +101,8 @@ describe('a private topic, between the people in it', () => {
 			'write',
 		)) as string;
 		await untilMembers(marta!, martasList, 2);
-		const joansProfile = (await callTool(joan!, 'profile')) as {
-			author: string;
-		};
-		assert.equal(joansProfile.author, joansId, 'one id for the same person');
+		const joanIs = (await callTool(joan!, 'me')) as string;
+		assert.equal(joanIs, joansId, 'one id for the same person');
 	});
 
 	step('both read and write in it', async () => {

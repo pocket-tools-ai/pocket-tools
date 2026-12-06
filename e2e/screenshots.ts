@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { App } from './setup/app.ts';
-import { agreeToInstall, serveFixtures, setUpProfile } from './setup/flows.ts';
+import { agreeToInstall, serveFixtures } from './setup/flows.ts';
 import { startMailbox } from './setup/mailbox.ts';
 
 const out = path.resolve(process.argv[2] ?? 'screenshots');
@@ -23,11 +23,7 @@ const shot = async (name: string) => {
 	await app.browser.saveScreenshot(path.join(out, `${name}.png`));
 };
 try {
-	await app.page('profile-page');
-	await shot('1-profile');
-	await app.browser.$('#profile-name').setValue('Marta');
-	await shot('2-profile-filled');
-	await setUpProfile(app, 'Marta');
+	await app.page('launcher-empty');
 	await shot('3-launcher-empty');
 	await app.browser.$('[data-testid="launcher-add"] a').click();
 	await shot('4-add-dialog');

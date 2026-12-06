@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { App, View } from 'framework7-svelte';
 
-	import { backend } from './lib/backend';
 	import { installSharedTools } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
 	import routes from './routes';
@@ -16,7 +15,6 @@
 		routes,
 		touch: { tapHold: true },
 	};
-	const firstUrl = backend.profile.value === undefined ? '/profile/' : '/';
 
 	// Framework7 must have set up its views before a link can navigate.
 	$effect(() => {
@@ -27,5 +25,5 @@
 </script>
 
 <App {...params}>
-	<View main url={firstUrl} />
+	<View main url="/" />
 </App>

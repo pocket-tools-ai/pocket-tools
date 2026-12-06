@@ -6,7 +6,6 @@ mod links;
 mod loaded_tools;
 mod open_tools;
 mod opened_files;
-mod profile;
 mod tool_protocol;
 mod tools;
 
@@ -112,8 +111,7 @@ pub fn run() {
             tool_protocol::respond_with_blob(&files, request.uri().path())
         })
         .invoke_handler(tauri::generate_handler![
-            commands::personal::subscribe_to_personal,
-            commands::personal::save_profile,
+            commands::personal::subscribe_to_tools,
             commands::blobs::put_blob,
             commands::tools::delete_tool,
             commands::tools::prepare_install,

@@ -52,11 +52,11 @@ export const createOperation = (topicId, opType, payload) =>
 	call('createOperation', topicId, opType, payload);
 
 /**
- * Resolves with `{ name, avatarBlobHash, author }` of the person using the
- * tool. `author` is the id on the operations they write, and their `member`
- * id in private topics: how a tool tells which operations are theirs.
+ * Resolves with the id of the person using the tool: the `author` of the
+ * operations they write, and their `member` id in private topics. The app
+ * keeps no names or photos; a tool that shows them keeps its own.
  */
-export const profile = () => call('profile');
+export const me = () => call('me');
 
 /** A URL the tool can show a blob with, for example as an `<img>` source. */
 export const blobUrl = blobHash => `./__blobs/${blobHash}`;

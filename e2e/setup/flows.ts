@@ -29,12 +29,6 @@ declare global {
 	}
 }
 
-export async function setUpProfile(app: App, name: string) {
-	await app.browser.$('#profile-name').setValue(name);
-	await app.$('profile-continue').click();
-	await app.page('launcher-page');
-}
-
 /** What the long press (a right click on desktop) offers for the tool. */
 export async function toolAction(app: App, action: 'delete') {
 	// The WebDriver server's right click sends no contextmenu event, which is
