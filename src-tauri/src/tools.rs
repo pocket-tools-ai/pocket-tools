@@ -1,9 +1,9 @@
 use std::{collections::HashMap, fs, io, path::PathBuf, sync::Mutex};
 
-use sandbox::{NoLookups, Sandbox, SandboxError};
+use sandbox::Sandbox;
 use schema::{SchemaError, SchemaValidator};
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, json};
+use serde_json::json;
 use tool::{BundleError, OpRules, Tool, ToolBundle, ToolError};
 
 use crate::filesystem::FileSystem;
@@ -163,34 +163,20 @@ fn check(tool: &Tool, validator: &dyn SchemaValidator, sandbox: &dyn Sandbox) ->
     problems
 }
 
-/// Calls the function with an empty operation: what it returns or throws
-/// does not matter here, only whether the file is JavaScript that exports it.
+/// Whether the file is JavaScript that exports the function, which is all
+/// the app can know of a rule before it judges real operations.
 fn syntax_problem(
     sandbox: &dyn Sandbox,
     folder: &str,
     function: &str,
     source: &str,
 ) -> Option<String> {
-    let called = sandbox.call(
-        source,
-        function,
-        &json!({ "payload": {} }),
-        &Map::new(),
-        &NoLookups,
-        sandbox::Limits {
-            steps: 100,
-            memory_bytes: 16 * 1024 * 1024,
-        },
-    );
-    match called {
-        Err(SandboxError::InvalidSource(reason)) => {
-            Some(format!("{folder}/{function}.js: {reason}"))
-        }
-        Err(SandboxError::Threw(reason)) if reason.contains("into") => Some(format!(
-            "{folder}/{function}.js does not export a function called {function}"
-        )),
-        _ => None,
-    }
+    let limits = sandbox::Limits {
+        steps: 100,
+        memory_bytes: 16 * 1024 * 1024,
+    };
+    let problem = sandbox.exports(source, function, limits).err()?;
+    Some(format!("{folder}/{function}.js {problem}"))
 }
 
 pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
@@ -309,6 +295,26 @@ mod tests {
                 if problems[0].starts_with("topics/items/ops/add-item/validate.js")),
             "{refused:?}"
         );
+        let mut wrong_name = loaded.get(&sound.id).unwrap().bundle();
+        wrong_name
+            .edit(
+                "topics/items/ops/add-item/validate.js",
+                "export function validate(op)",
+                "export function check(op)",
+            )
+            .unwrap();
+        let refused = install_zip(
+            &files,
+            &[],
+            &wrong_name.to_zip().unwrap(),
+            &schema::JsonSchemaValidator::default(),
+            &sandbox::QuickJsSandbox::default(),
+        );
+        assert!(
+            matches!(&refused, Err(ToolsError::Broken(problems))
+                if problems[0].ends_with("does not export a function called validate")),
+            "{refused:?}"
+        );
         let not_a_tool = install_zip(
             &files,
             &[],
@@ -317,6 +323,34 @@ mod tests {
             &sandbox::QuickJsSandbox::default(),
         );
         assert!(not_a_tool.is_err());
+    }
+
+    #[test]
+    fn rules_that_look_up_other_operations_install() {
+        let (_folder, files) = FileSystem::temporary();
+        let loaded = LoadedTools::new(files.clone());
+        let sound = installed_for_tests(&files, "Compra");
+        let mut bundle = loaded.get(&sound.id).unwrap().bundle();
+        bundle
+            .create(
+                "topics/items/ops/favourite/schema.json",
+                r#"{ "type": "object", "required": ["recipe"] }"#,
+            )
+            .unwrap();
+        bundle
+            .create(
+                "topics/items/ops/favourite/validate.js",
+                "export function validate(op, ctx) { return ctx.get(op.payload.recipe) !== null; }",
+            )
+            .unwrap();
+        let installed = install_zip(
+            &files,
+            &[],
+            &bundle.to_zip().unwrap(),
+            &schema::JsonSchemaValidator::default(),
+            &sandbox::QuickJsSandbox::default(),
+        );
+        assert!(installed.is_ok(), "{installed:?}");
     }
 
     #[test]

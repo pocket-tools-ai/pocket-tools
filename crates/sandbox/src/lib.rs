@@ -21,6 +21,8 @@ pub enum SandboxError {
     OutOfMemory,
     #[error("threw: {0}")]
     Threw(String),
+    #[error("does not export a function called {0}")]
+    NotExported(String),
 }
 
 /// What a sandboxed function may look up besides its own arguments.
@@ -54,4 +56,8 @@ pub trait Sandbox {
         host: &dyn HostLookups,
         limits: Limits,
     ) -> Result<Value, SandboxError>;
+
+    /// Whether the module `source` loads and exports `function`, without
+    /// calling it: what a tool must offer before it can judge anything.
+    fn exports(&self, source: &str, function: &str, limits: Limits) -> Result<(), SandboxError>;
 }

@@ -229,14 +229,39 @@ fn lookups_reach_the_causal_past() {
 }
 
 #[test]
-fn looking_up_outside_the_causal_past_throws() {
-    let source = "export function validate(op, ctx) { return ctx.get('bb') !== undefined; }";
+fn looking_up_outside_the_causal_past_finds_nothing() {
+    let source = "export function validate(op, ctx) {
+        return [ctx.get('bb'), ctx.get(op.payload.missing), ctx.getLog(op.payload.missing, 3)];
+    }";
     assert_eq!(
-        call_with(source, "validate", json!({}), &OneOpPast, LIMITS),
-        Err(SandboxError::Threw(
-            "bb is not in this operation's causal past".to_string()
-        ))
+        call_with(
+            source,
+            "validate",
+            json!({ "payload": {} }),
+            &OneOpPast,
+            LIMITS
+        ),
+        Ok(json!([null, null, []]))
     );
+}
+
+#[test]
+fn tells_whether_a_module_exports_a_function_without_calling_it() {
+    let sandbox = QuickJsSandbox::default();
+    let rule = "export function validate(op, ctx) { return ctx.get(op.payload.recipe) !== null; }";
+    assert_eq!(sandbox.exports(rule, "validate", LIMITS), Ok(()));
+    assert_eq!(
+        sandbox.exports("export const validate = 3;", "validate", LIMITS),
+        Err(SandboxError::NotExported("validate".to_string()))
+    );
+    assert_eq!(
+        sandbox.exports("export function check() {}", "validate", LIMITS),
+        Err(SandboxError::NotExported("validate".to_string()))
+    );
+    assert!(matches!(
+        sandbox.exports("export function validate(", "validate", LIMITS),
+        Err(SandboxError::InvalidSource(_))
+    ));
 }
 
 #[test]

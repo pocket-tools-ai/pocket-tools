@@ -6,8 +6,8 @@ use std::{
 };
 
 use rquickjs::{
-    Context, Ctx, Error, Exception, Function, Module, Object, Runtime, WriteOptions,
-    context::intrinsic,
+    Coerced, Context, Ctx, Error, Exception, Function, Module, Object, Runtime, WriteOptions,
+    context::intrinsic, prelude::Opt,
 };
 use serde_json::{Map, Value};
 
@@ -65,18 +65,14 @@ fn parse(source: &str) -> Result<Vec<u8>, SandboxError> {
     })
 }
 
-impl Sandbox for QuickJsSandbox {
-    fn call(
+impl QuickJsSandbox {
+    /// Runs `body` in a fresh runtime held to `limits`, telling the limits
+    /// running out apart from what the module threw.
+    fn in_fresh_runtime<T>(
         &self,
-        source: &str,
-        function: &str,
-        args: &Value,
-        ctx_values: &Map<String, Value>,
-        host: &dyn HostLookups,
         limits: Limits,
-    ) -> Result<Value, SandboxError> {
-        let bytecode = self.bytecode(source)?;
-
+        body: impl for<'js> FnOnce(&Ctx<'js>) -> rquickjs::Result<T>,
+    ) -> Result<T, SandboxError> {
         // A fresh runtime per call: nothing a module keeps in memory survives
         // into the next call, and the step count always starts from zero.
         let runtime = Runtime::new().map_err(|error| SandboxError::Threw(error.to_string()))?;
@@ -98,12 +94,8 @@ impl Sandbox for QuickJsSandbox {
         })));
         runtime.set_memory_limit(limits.memory_bytes);
 
-        // SAFETY: rquickjs only accepts host functions that could outlive this
-        // call, but the runtime that owns them is dropped before it returns.
-        let host: &'static dyn HostLookups = unsafe { std::mem::transmute(host) };
-
         context.with(|ctx| {
-            run(&ctx, &bytecode, function, args, ctx_values, host).map_err(|error| {
+            body(&ctx).map_err(|error| {
                 if ran_out_of_steps.get() {
                     return SandboxError::OutOfSteps;
                 }
@@ -116,6 +108,47 @@ impl Sandbox for QuickJsSandbox {
     }
 }
 
+impl Sandbox for QuickJsSandbox {
+    fn call(
+        &self,
+        source: &str,
+        function: &str,
+        args: &Value,
+        ctx_values: &Map<String, Value>,
+        host: &dyn HostLookups,
+        limits: Limits,
+    ) -> Result<Value, SandboxError> {
+        let bytecode = self.bytecode(source)?;
+        // SAFETY: rquickjs only accepts host functions that could outlive this
+        // call, but the runtime that owns them is dropped before it returns.
+        let host: &'static dyn HostLookups = unsafe { std::mem::transmute(host) };
+        self.in_fresh_runtime(limits, |ctx| {
+            run(ctx, &bytecode, function, args, ctx_values, host)
+        })
+    }
+
+    fn exports(&self, source: &str, function: &str, limits: Limits) -> Result<(), SandboxError> {
+        let bytecode = self.bytecode(source)?;
+        let exported = self.in_fresh_runtime(limits, |ctx| {
+            let module = evaluate(ctx, &bytecode)?;
+            Ok(module.get::<_, rquickjs::Value>(function)?.is_function())
+        })?;
+        if !exported {
+            return Err(SandboxError::NotExported(function.to_string()));
+        }
+        Ok(())
+    }
+}
+
+fn evaluate<'js>(ctx: &Ctx<'js>, bytecode: &[u8]) -> rquickjs::Result<Object<'js>> {
+    ctx.globals().get::<_, Object>("Math")?.remove("random")?;
+    // SAFETY: the bytecode was written by this same engine in `parse`.
+    let module = unsafe { Module::load(ctx.clone(), bytecode)? };
+    let (module, evaluation) = module.eval()?;
+    evaluation.finish::<()>()?;
+    module.namespace()
+}
+
 fn run<'js>(
     ctx: &Ctx<'js>,
     bytecode: &[u8],
@@ -124,13 +157,7 @@ fn run<'js>(
     ctx_values: &Map<String, Value>,
     host: &'static dyn HostLookups,
 ) -> rquickjs::Result<Value> {
-    ctx.globals().get::<_, Object>("Math")?.remove("random")?;
-
-    // SAFETY: the bytecode was written by this same engine in `parse`.
-    let module = unsafe { Module::load(ctx.clone(), bytecode)? };
-    let (module, evaluation) = module.eval()?;
-    evaluation.finish::<()>()?;
-
+    let module = evaluate(ctx, bytecode)?;
     let function: Function = module.get(function)?;
     let args = ctx.json_parse(args.to_string())?;
     let returned: rquickjs::Value = function.call((args, ctx_object(ctx, ctx_values, host)?))?;
@@ -148,24 +175,32 @@ fn ctx_object<'js>(
 ) -> rquickjs::Result<Object<'js>> {
     let values_json = Value::Object(ctx_values.clone()).to_string();
     let lookups: Object = ctx.json_parse(values_json)?.get()?;
+    // Anything that is not an operation in the causal past, a missing payload
+    // field included, is null or an empty log: the rule decides what that
+    // means.
     lookups.set(
         "get",
-        Function::new(ctx.clone(), move |ctx: Ctx<'js>, hash: String| {
-            match host.get(&hash) {
+        Function::new(
+            ctx.clone(),
+            move |ctx: Ctx<'js>, hash: Opt<Coerced<String>>| match hash
+                .0
+                .and_then(|hash| host.get(&hash.0))
+            {
                 Some(op) => ctx.json_parse(op.to_string()),
-                None => Err(Exception::throw_message(
-                    &ctx,
-                    &format!("{hash} is not in this operation's causal past"),
-                )),
-            }
-        })?,
+                None => Ok(rquickjs::Value::new_null(ctx)),
+            },
+        )?,
     )?;
     lookups.set(
         "getLog",
         Function::new(
             ctx.clone(),
-            move |ctx: Ctx<'js>, hash: String, max_ops: u32| {
-                ctx.json_parse(Value::Array(host.get_log(&hash, max_ops as usize)).to_string())
+            move |ctx: Ctx<'js>, hash: Opt<Coerced<String>>, max_ops: Opt<u32>| {
+                let log = match hash.0 {
+                    Some(hash) => host.get_log(&hash.0, max_ops.0.unwrap_or(0) as usize),
+                    None => Vec::new(),
+                };
+                ctx.json_parse(Value::Array(log).to_string())
             },
         )?,
     )?;
