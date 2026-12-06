@@ -77,7 +77,7 @@ pub fn respond_with_blob(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::{ToolDraft, create_from_template};
+    use crate::tools::installed_for_tests;
 
     fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
         super::respond(files, &LoadedTools::new(files.clone()), uri_path)
@@ -85,12 +85,7 @@ mod tests {
 
     fn files_with_tool() -> (tempfile::TempDir, FileSystem, String) {
         let (folder, files) = FileSystem::temporary();
-        let draft = ToolDraft {
-            template: "app".to_string(),
-            name: "Compra".to_string(),
-            purpose: String::new(),
-        };
-        let created = create_from_template(&files, &draft).unwrap();
+        let created = installed_for_tests(&files, "Compra");
         (folder, files, created.id)
     }
 
@@ -106,7 +101,7 @@ mod tests {
                 .contains_key(header::CONTENT_SECURITY_POLICY)
         );
 
-        let nested = respond(&files, &format!("/{tool_id}/lib/logs.js"));
+        let nested = respond(&files, &format!("/{tool_id}/topics/items/topic.json"));
         assert_eq!(nested.status(), StatusCode::OK);
     }
 

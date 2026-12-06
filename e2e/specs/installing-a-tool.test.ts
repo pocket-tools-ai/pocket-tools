@@ -6,9 +6,11 @@ import { after, before, describe, it } from 'node:test';
 
 import { App } from '../setup/app.ts';
 import {
+	type FixtureServer,
 	addItem,
 	dialog,
 	openTool,
+	serveFixtures,
 	setUpProfile,
 	toolAction,
 	topicRef,
@@ -16,14 +18,14 @@ import {
 } from '../setup/flows.ts';
 import { type Mailbox, startMailbox } from '../setup/mailbox.ts';
 
-describe('a tool, from creating it to sharing it', () => {
+describe('a tool, from its link to everyone using it', () => {
 	let dir: string;
 	let martasDevice: string;
 	let joansDevice: string;
 	let mailbox: Mailbox;
+	let fixtures: FixtureServer;
 	let marta: App | undefined;
 	let joan: App | undefined;
-	let link: string;
 
 	before(async () => {
 		dir = await mkdtemp(path.join(tmpdir(), 'eines-e2e-'));
@@ -32,6 +34,7 @@ describe('a tool, from creating it to sharing it', () => {
 		await mkdir(martasDevice);
 		await mkdir(joansDevice);
 		mailbox = await startMailbox(dir);
+		fixtures = await serveFixtures();
 		console.log(`Logs and data are in ${dir}`);
 	});
 
@@ -63,59 +66,56 @@ describe('a tool, from creating it to sharing it', () => {
 		await marta?.quit();
 		await joan?.quit();
 		mailbox?.stop();
+		fixtures?.stop();
 	});
+
+	/** As a person adds a tool on a desktop: + and the link from its QR code. */
+	async function addByLink(app: App, link: string) {
+		// The test id sits on the Fab's wrapper; a tap lands on its link.
+		await app.browser.$('[data-testid="launcher-add"] a').click();
+		// Earlier dialogs may still be fading out.
+		const open = '.dialog.modal-in:not(.modal-out)';
+		const input = app.browser.$(`${open} input`);
+		await input.waitForDisplayed();
+		await input.setValue(link);
+		await app.browser.$$(`${open} .dialog-button`)[1].click();
+	}
 
 	step('a new person names themselves and gets an empty launcher', async () => {
 		marta = await App.launch(martasDevice, mailbox.url);
 		await marta.page('profile-page');
 		await setUpProfile(marta, 'Marta');
-		await marta.$('launcher-empty').waitForDisplayed();
+		await marta.page('launcher-empty');
 	});
 
-	step('creates a tool from a template', async () => {
-		const app = marta!;
-		// The test id sits on the Fab's wrapper; a tap lands on its link.
-		await app.browser.$('[data-testid="launcher-create"] a').click();
-		await app.page('create-page');
-		await app.$('create-template-app').click();
-		await app.browser.$('#create-name').setValue('Compra');
-		await app.$('create-next').click();
-		await app.browser.$('#create-purpose').setValue('La llista de la compra');
-		await app.$('create-submit').click();
-		// This build has no coding model, so the tool stays the template.
-		await app.page('obrador-page');
-		await app.$('obrador-leave').click();
-		await app.page('launcher-page');
-		assert.equal((await app.$('tool-tile').getText()).trim(), 'Compra');
+	step('adds a tool from its link', async () => {
+		await addByLink(marta!, fixtures.linkTo('shopping-list'));
+		await marta!.page('tool-page', 30_000);
+		await marta!.$('tool-leave').click();
+		await marta!.page('launcher-page');
+		assert.equal((await marta!.$('tool-tile').getText()).trim(), 'Compra');
 	});
 
 	step('keeps what is added in the tool', async () => {
-		const app = marta!;
-		await openTool(app);
-		await addItem(app, await topicRef(app, 'items'), 'pomes');
-		await untilTexts(app, await topicRef(app, 'items'), ['pomes'], 10_000);
-		await app.$('tool-leave').click();
-		await app.page('launcher-page');
+		await openTool(marta!);
+		await addItem(marta!, await topicRef(marta!, 'items'), 'pomes');
+		await untilTexts(
+			marta!,
+			await topicRef(marta!, 'items'),
+			['pomes'],
+			10_000,
+		);
+		await marta!.$('tool-leave').click();
+		await marta!.page('launcher-page');
 	});
 
-	step('shares the tool as a link', async () => {
-		const app = marta!;
-		await toolAction(app, 'share');
-		const text = dialog(app).$('.dialog-text');
-		await text.waitForDisplayed({ timeout: 30_000 });
-		link = await text.getText();
-		assert.match(link, /^https:\/\/einesdebutxaca\.cat\/t\/[0-9a-f]{64}$/);
-		await dialog(app).$('.dialog-button').click();
-	});
-
-	step('whoever opens the link gets the tool and what is in it', async () => {
+	step('someone else opening the same link sees what is in it', async () => {
 		joan = await App.launch(joansDevice, mailbox.url);
 		await setUpProfile(joan, 'Joan');
 		await joan.quit();
 		// As the system passes a link it hands to the app.
-		const hash = link.split('/').at(-1);
 		joan = await App.launch(joansDevice, mailbox.url, [
-			`einesdebutxaca://tool/${hash}`,
+			fixtures.linkTo('shopping-list'),
 		]);
 		await joan.page('tool-page', 60_000);
 		await untilTexts(joan, await topicRef(joan, 'items'), ['pomes']);
@@ -143,23 +143,36 @@ describe('a tool, from creating it to sharing it', () => {
 		await marta.page('launcher-page');
 	});
 
-	step('a link to a tool the mailbox no longer has says so', async () => {
-		await joan!.quit();
-		const gone = '0'.repeat(64);
-		joan = await App.launch(joansDevice, mailbox.url, [
-			`einesdebutxaca://tool/${gone}`,
-		]);
-		const text = dialog(joan).$('.dialog-text');
-		await text.waitForDisplayed({ timeout: 15_000 });
-		assert.match(await text.getText(), /expired/);
-	});
+	step(
+		'a link to something that is not a working tool is refused',
+		async () => {
+			await addByLink(marta!, fixtures.linkTo('broken-list'));
+			// The paste dialog is still fading out when the refusal opens.
+			await marta!.browser.waitUntil(
+				() =>
+					marta!.browser.execute(() =>
+						[
+							...document.querySelectorAll('.dialog.modal-in .dialog-text'),
+						].some(text => text.textContent?.includes('not a working tool')),
+					),
+				{ timeout: 15_000, timeoutMsg: 'the link was never refused' },
+			);
+			await marta!.browser
+				.$('.dialog.modal-in:not(.modal-out) .dialog-button')
+				.click();
+			assert.equal(
+				(await marta!.browser.$$('[data-testid="tool-tile"]')).length,
+				1,
+			);
+		},
+	);
 
 	step('a deleted tool stays deleted', async () => {
 		await toolAction(marta!, 'delete');
 		await dialog(marta!).$$('.dialog-button')[1].click();
-		await marta!.$('launcher-empty').waitForDisplayed();
+		await marta!.page('launcher-empty');
 		await marta!.quit();
 		marta = await App.launch(martasDevice, mailbox.url);
-		await marta.$('launcher-empty').waitForDisplayed();
+		await marta.page('launcher-empty');
 	});
 });

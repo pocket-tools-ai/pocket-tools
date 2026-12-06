@@ -4,11 +4,6 @@ import path from 'node:path';
 
 import { freePort, untilListening } from './ports.ts';
 
-// bundles_network_id() in src-tauri/src/sharing.rs, which the mailbox serves
-// shared bundles on.
-const BUNDLES_NETWORK_ID =
-	'bb59802d31b3aaec13add17a681c165f6d9d28293a9f71a186010dc1acb07d4c';
-
 export interface Mailbox {
 	url: string;
 	stop(): void;
@@ -26,8 +21,6 @@ export async function startMailbox(dir: string): Promise<Mailbox> {
 			path.join(dir, 'mailbox.redb'),
 			'--addr',
 			`127.0.0.1:${port}`,
-			'--network-id',
-			BUNDLES_NETWORK_ID,
 		],
 		{ stdio: ['ignore', 'pipe', 'pipe'] },
 	);

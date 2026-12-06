@@ -1,19 +1,14 @@
-use std::{
-    collections::BTreeMap,
-    fs, io,
-    path::{Path, PathBuf},
-};
+use std::{fs, io, path::PathBuf};
 
-use include_dir::{Dir, include_dir};
+use sandbox::{NoLookups, Sandbox, SandboxError};
+use schema::{SchemaError, SchemaValidator};
 use serde::{Deserialize, Serialize};
-use tool::{BundleError, Manifest, Tool, ToolBundle, ToolError};
+use serde_json::{Map, json};
+use tool::{BundleError, OpRules, Tool, ToolBundle, ToolError};
 
 use crate::filesystem::FileSystem;
 use crate::{app_node::Installation, loaded_tools::LoadedTools};
 
-static TEMPLATES: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../toolkit/templates");
-
-const MANIFEST_PATH: &str = "manifest.json";
 /// What a shared bundle may unpack to, so a stranger's link can't fill the
 /// device.
 const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
@@ -24,20 +19,12 @@ pub struct InstalledTool {
     pub name: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
-pub struct ToolDraft {
-    pub template: String,
-    pub name: String,
-    /// What the person said the tool is for, in a sentence or two.
-    pub purpose: String,
-}
-
 #[derive(thiserror::Error, Debug)]
 pub enum ToolsError {
-    #[error("there is no template called {0}")]
-    UnknownTemplate(String),
     #[error("{0} is not a tool on this device")]
     UnknownTool(String),
+    #[error("this is not a working tool: {}", .0.join("; "))]
+    Broken(Vec<String>),
     #[error(transparent)]
     Tool(#[from] ToolError),
     #[error(transparent)]
@@ -56,60 +43,21 @@ pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError
     Ok(files.tools_dir().join(tool_id))
 }
 
-fn template_files(template: &str) -> Result<BTreeMap<String, Vec<u8>>, ToolsError> {
-    let dir = TEMPLATES
-        .get_dir(template)
-        .ok_or_else(|| ToolsError::UnknownTemplate(template.to_string()))?;
-    let mut files = BTreeMap::new();
-    collect_embedded_files(dir, dir.path(), &mut files);
-    Ok(files)
-}
-
-fn collect_embedded_files(dir: &Dir<'_>, root: &Path, files: &mut BTreeMap<String, Vec<u8>>) {
-    for file in dir.files() {
-        let relative = file.path().strip_prefix(root).expect("walked from root");
-        let parts: Vec<_> = relative
-            .components()
-            .map(|part| part.as_os_str().to_string_lossy().into_owned())
-            .collect();
-        files.insert(parts.join("/"), file.contents().to_vec());
-    }
-    for child in dir.dirs() {
-        collect_embedded_files(child, root, files);
-    }
-}
-
-pub fn create_from_template(
-    files: &FileSystem,
-    draft: &ToolDraft,
-) -> Result<InstalledTool, ToolsError> {
-    let mut tool_files = template_files(&draft.template)?;
-    let mut manifest: Manifest = serde_json::from_slice(&tool_files[MANIFEST_PATH])?;
-    manifest.name = draft.name.clone();
-    tool_files.insert(
-        MANIFEST_PATH.to_string(),
-        serde_json::to_vec_pretty(&manifest)?,
-    );
-
-    let bundle = ToolBundle::new(tool_files)?;
-    let created = bundle.tool()?;
-    let id = uuid::Uuid::new_v4().to_string();
-    bundle.write_to_dir(&tool_dir(files, &id)?)?;
-    Ok(InstalledTool {
-        id,
-        name: created.manifest.name,
-    })
-}
-
-/// Installs a tool someone shared as a zip. A tool already installed from the
-/// same files is not installed twice.
+/// Installs a tool from its zip, once it is known to be a working tool. A
+/// tool already installed from the same zip is not installed twice.
 pub fn install_zip(
     files: &FileSystem,
     installed: &[Installation],
     zip: &[u8],
+    validator: &dyn SchemaValidator,
+    sandbox: &dyn Sandbox,
 ) -> Result<InstalledTool, ToolsError> {
     let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
     let shared = bundle.tool()?;
+    let problems = check(&shared, validator, sandbox);
+    if !problems.is_empty() {
+        return Err(ToolsError::Broken(problems));
+    }
     let zip_hash = blake3::hash(zip).to_hex().to_string();
     if let Some(same) = installed.iter().find(|tool| tool.bundle_hash == zip_hash) {
         return Ok(InstalledTool {
@@ -125,19 +73,66 @@ pub fn install_zip(
     })
 }
 
-/// Replaces the tool's files with `bundle`'s, files it no longer has
-/// included: the new folder is written beside the old one and swapped in.
-pub fn save(files: &FileSystem, tool_id: &str, bundle: &ToolBundle) -> Result<(), ToolsError> {
-    let dir = tool_dir(files, tool_id)?;
-    let new = dir.with_extension("new");
-    let old = dir.with_extension("old");
-    let _ = fs::remove_dir_all(&new);
-    let _ = fs::remove_dir_all(&old);
-    bundle.write_to_dir(&new)?;
-    fs::rename(&dir, &old)?;
-    fs::rename(&new, &dir)?;
-    fs::remove_dir_all(&old)?;
-    Ok(())
+/// Everything that would stop the tool from judging its operations: schemas
+/// that don't compile, scripts that don't load or don't export their
+/// function. Empty when the tool is sound.
+fn check(tool: &Tool, validator: &dyn SchemaValidator, sandbox: &dyn Sandbox) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (topic_type, topic) in &tool.topic_types {
+        for (op_type, declared) in &topic.op_types {
+            let folder = format!("topics/{topic_type}/ops/{op_type}");
+            if let OpRules::DefinedByTool {
+                schema,
+                validate_source,
+            } = &declared.rules
+            {
+                if let Err(SchemaError::InvalidSchema(reason)) = validator.check(schema, &json!({}))
+                {
+                    problems.push(format!("{folder}/schema.json: {reason}"));
+                }
+                problems.extend(syntax_problem(
+                    sandbox,
+                    &folder,
+                    "validate",
+                    validate_source,
+                ));
+            }
+            if let Some(notify_source) = &declared.notify_source {
+                problems.extend(syntax_problem(sandbox, &folder, "notify", notify_source));
+            }
+        }
+    }
+    problems
+}
+
+/// Calls the function with an empty operation: what it returns or throws
+/// does not matter here, only whether the file is JavaScript that exports it.
+fn syntax_problem(
+    sandbox: &dyn Sandbox,
+    folder: &str,
+    function: &str,
+    source: &str,
+) -> Option<String> {
+    let called = sandbox.call(
+        source,
+        function,
+        &json!({ "payload": {}, "deps": [] }),
+        &Map::new(),
+        &NoLookups,
+        sandbox::Limits {
+            steps: 100,
+            memory_bytes: 16 * 1024 * 1024,
+        },
+    );
+    match called {
+        Err(SandboxError::InvalidSource(reason)) => {
+            Some(format!("{folder}/{function}.js: {reason}"))
+        }
+        Err(SandboxError::Threw(reason)) if reason.contains("into") => Some(format!(
+            "{folder}/{function}.js does not export a function called {function}"
+        )),
+        _ => None,
+    }
 }
 
 pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
@@ -173,73 +168,97 @@ pub fn uninstall(
     Ok(())
 }
 
+/// A small tool, installed as if from a shared zip.
+#[cfg(test)]
+pub(crate) fn installed_for_tests(files: &FileSystem, name: &str) -> InstalledTool {
+    let manifest = format!(r#"{{ "name": "{name}", "icon": "icon.svg" }}"#);
+    let tool_files = [
+        ("manifest.json", manifest.as_str()),
+        ("icon.svg", "<svg/>"),
+        ("index.html", "<h1>Hola</h1>"),
+        ("topics/items/topic.json", r#"{ "private": false }"#),
+        (
+            "topics/items/ops/add-item/schema.json",
+            r#"{ "type": "object", "required": ["text"] }"#,
+        ),
+        (
+            "topics/items/ops/add-item/validate.js",
+            "export function validate(op) { return op.payload.text.length > 0; }",
+        ),
+    ];
+    let bundle = ToolBundle::new(
+        tool_files
+            .into_iter()
+            .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+            .collect(),
+    )
+    .unwrap();
+    install_zip(
+        files,
+        &[],
+        &bundle.to_zip().unwrap(),
+        &schema::JsonSchemaValidator::default(),
+        &sandbox::QuickJsSandbox::default(),
+    )
+    .unwrap()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn draft(template: &str, name: &str) -> ToolDraft {
-        ToolDraft {
-            template: template.to_string(),
-            name: name.to_string(),
-            purpose: String::new(),
-        }
-    }
-
-    #[test]
-    fn a_created_tool_is_a_named_copy_of_its_template() {
-        let (_folder, files) = FileSystem::temporary();
-        let created = create_from_template(&files, &draft("app", "Compra")).unwrap();
-
-        let on_disk = load(&files, &created.id).unwrap();
-        assert_eq!(on_disk.manifest.name, "Compra");
-        assert!(on_disk.topic_types.contains_key("items"));
-        assert!(on_disk.files().contains_key("AGENTS.md"));
-    }
-
-    #[test]
-    fn every_template_can_be_created() {
-        let (_folder, files) = FileSystem::temporary();
-        for template in ["app", "game", "page"] {
-            let created = create_from_template(&files, &draft(template, template)).unwrap();
-            load(&files, &created.id).unwrap();
-        }
-    }
 
     #[test]
     fn a_shared_bundle_installs_once() {
         let (_folder, files) = FileSystem::temporary();
         let loaded = LoadedTools::new(files.clone());
-        let original = create_from_template(&files, &draft("app", "Compra")).unwrap();
+        let original = installed_for_tests(&files, "Compra");
         let zip = loaded.get(&original.id).unwrap().bundle().to_zip().unwrap();
 
         let (_their_folder, their_files) = FileSystem::temporary();
         let their_loaded = LoadedTools::new(their_files.clone());
-        let installed = install_zip(&their_files, &[], &zip).unwrap();
+        let validator = schema::JsonSchemaValidator::default();
+        let sandbox = sandbox::QuickJsSandbox::default();
+        let installed = install_zip(&their_files, &[], &zip, &validator, &sandbox).unwrap();
         assert_eq!(installed.name, "Compra");
         let recorded =
             Installation::of(&installed.id, &their_loaded.get(&installed.id).unwrap()).unwrap();
-        let again = install_zip(&their_files, &[recorded], &zip).unwrap();
+        let again = install_zip(&their_files, &[recorded], &zip, &validator, &sandbox).unwrap();
         assert_eq!(again, installed);
     }
 
     #[test]
-    fn saving_replaces_the_files_including_removed_ones() {
+    fn a_broken_tool_is_refused_with_what_is_wrong() {
         let (_folder, files) = FileSystem::temporary();
-        let created = create_from_template(&files, &draft("app", "Compra")).unwrap();
-        let mut bundle = load(&files, &created.id).unwrap().bundle();
-        bundle.delete("AGENTS.md").unwrap();
-        bundle.create("notes.txt", "hola").unwrap();
-        save(&files, &created.id, &bundle).unwrap();
-        assert_eq!(load(&files, &created.id).unwrap().bundle(), bundle);
-    }
-
-    #[test]
-    fn an_unknown_template_is_refused() {
-        let (_folder, files) = FileSystem::temporary();
-        assert!(matches!(
-            create_from_template(&files, &draft("spreadsheet", "x")),
-            Err(ToolsError::UnknownTemplate(_))
-        ));
+        let loaded = LoadedTools::new(files.clone());
+        let sound = installed_for_tests(&files, "Compra");
+        let mut bundle = loaded.get(&sound.id).unwrap().bundle();
+        bundle
+            .edit(
+                "topics/items/ops/add-item/validate.js",
+                "export function validate(op)",
+                "export function validate(op",
+            )
+            .unwrap();
+        let refused = install_zip(
+            &files,
+            &[],
+            &bundle.to_zip().unwrap(),
+            &schema::JsonSchemaValidator::default(),
+            &sandbox::QuickJsSandbox::default(),
+        );
+        assert!(
+            matches!(&refused, Err(ToolsError::Broken(problems))
+                if problems[0].starts_with("topics/items/ops/add-item/validate.js")),
+            "{refused:?}"
+        );
+        let not_a_tool = install_zip(
+            &files,
+            &[],
+            b"not a zip",
+            &schema::JsonSchemaValidator::default(),
+            &sandbox::QuickJsSandbox::default(),
+        );
+        assert!(not_a_tool.is_err());
     }
 
     #[test]

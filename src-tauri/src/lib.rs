@@ -1,12 +1,11 @@
 mod app_node;
 mod blobs;
 mod commands;
-mod editing;
 mod filesystem;
+mod links;
 mod loaded_tools;
 mod open_tools;
 mod profile;
-mod sharing;
 mod tool_protocol;
 mod tools;
 
@@ -30,6 +29,9 @@ pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(all(not(mobile), feature = "e2e-tests"))]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    // Adding a tool scans its QR code; desktops paste the link instead.
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     // A link opened while the app runs reaches the running app instead of
     // starting another. Development and the e2e tests run several side by
     // side. It must come before deep-link to hand links over.
@@ -65,11 +67,13 @@ pub fn run() {
             // One of each serves every tool, so their caches stay warm.
             let schema_validator = Arc::new(JsonSchemaValidator::default());
             let sandbox = Arc::new(QuickJsSandbox::default());
-            app.manage(editing::EditingSessions::new(
+            app.manage(open_tools::OpenTools::new(
                 schema_validator.clone(),
                 sandbox.clone(),
             ));
-            app.manage(open_tools::OpenTools::new(schema_validator, sandbox));
+            // Installing checks a tool with them before taking it.
+            app.manage(schema_validator);
+            app.manage(sandbox);
             app.manage(loaded_tools::LoadedTools::new(files.clone()));
             app.manage(files);
             Ok(())
@@ -90,12 +94,8 @@ pub fn run() {
             commands::personal::subscribe_to_personal,
             commands::personal::save_profile,
             commands::blobs::put_blob,
-            commands::tools::create_tool,
             commands::tools::delete_tool,
-            commands::tools::share_tool,
             commands::tools::open_link,
-            commands::editing::request_change,
-            commands::editing::end_editing_session,
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::open_topic,

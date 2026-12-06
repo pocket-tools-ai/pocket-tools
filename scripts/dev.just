@@ -24,7 +24,7 @@ tauri:
 # the mailbox server alone, on MAILBOX_PORT (3000 if unset)
 mailbox:
     mkdir -p .dbs/dev
-    nix run {{ mailbox-server }} -- --db-path .dbs/dev/mailbox.redb --addr 127.0.0.1:${MAILBOX_PORT:-3000} --network-id {{ bundles-network-id }}
+    nix run {{ mailbox-server }} -- --db-path .dbs/dev/mailbox.redb --addr 127.0.0.1:${MAILBOX_PORT:-3000}
 
 # remove every instance's data and the mailbox's
 clean:

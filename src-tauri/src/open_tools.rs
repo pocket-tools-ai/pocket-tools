@@ -153,23 +153,15 @@ impl OpenTools {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::{ToolDraft, create_from_template};
-
-    fn draft(name: &str) -> ToolDraft {
-        ToolDraft {
-            template: "app".to_string(),
-            name: name.to_string(),
-            purpose: String::new(),
-        }
-    }
+    use crate::tools::installed_for_tests;
 
     #[tokio::test(flavor = "multi_thread")]
     async fn tools_with_the_same_rules_share_one_node() {
         let (_folder, files) = FileSystem::temporary();
         let loaded = LoadedTools::new(files.clone());
         // Same template, different names: only the look differs.
-        let compra = create_from_template(&files, &draft("Compra")).unwrap();
-        let mercat = create_from_template(&files, &draft("Mercat")).unwrap();
+        let compra = installed_for_tests(&files, "Compra");
+        let mercat = installed_for_tests(&files, "Mercat");
         let open_tools = OpenTools::new(
             Arc::new(JsonSchemaValidator::default()),
             Arc::new(QuickJsSandbox::default()),

@@ -4,6 +4,7 @@
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import type { InstalledTool } from '../lib/backend';
+	import { installFromLink } from '../lib/links';
 	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
 	import { tapHold } from '../lib/tap-hold';
@@ -21,14 +22,6 @@
 					[
 						{ text: tool.name, label: true },
 						{
-							text: m.tool_share(),
-							onClick: () => share(tool),
-						},
-						{
-							text: m.tool_edit(),
-							onClick: () => f7router.navigate(`/obrador/${tool.id}/`),
-						},
-						{
 							text: m.tool_delete(),
 							color: 'red',
 							onClick: () => confirmDelete(tool),
@@ -40,23 +33,37 @@
 			.open();
 	}
 
-	async function share(tool: InstalledTool) {
-		const sharing = f7.dialog.preloader(m.share_preparing());
+	/** The link in the tool's QR code: scanned on a phone, pasted elsewhere. */
+	async function readLink(): Promise<string | undefined> {
+		if (/Android|iPhone|iPad/.test(navigator.userAgent)) {
+			const { Format, scan } =
+				await import('@tauri-apps/plugin-barcode-scanner');
+			const scanned = await scan({ formats: [Format.QRCode] });
+			return scanned.content;
+		}
+		// Handed over once the dialog has closed: Framework7 queues dialogs, so
+		// one the install opens would otherwise wait behind this one for good.
+		return new Promise(resolve => {
+			let link: string | undefined;
+			f7.dialog
+				.prompt(m.add_tool_paste(), m.launcher_add(), pasted => {
+					link = pasted;
+				})
+				.once('closed', () => resolve(link));
+		});
+	}
+
+	// framework7-svelte's Fab calls its onclick twice per tap.
+	let adding = false;
+
+	async function addTool() {
+		if (adding) return;
+		adding = true;
 		try {
-			const link = await backend.shareTool(tool.id);
-			sharing.close();
-			if (navigator.share) {
-				await navigator.share({ title: tool.name, url: link });
-				return;
-			}
-			await navigator.clipboard?.writeText(link).catch(() => {});
-			f7.dialog.alert(link, m.share_link_copied());
-		} catch (error) {
-			sharing.close();
-			f7.dialog.alert(
-				error instanceof Error ? error.message : String(error),
-				m.share_failed(),
-			);
+			const link = await readLink();
+			if (link?.trim()) await installFromLink(link);
+		} finally {
+			adding = false;
 		}
 	}
 
@@ -97,9 +104,9 @@
 
 	<Fab
 		position="center-bottom"
-		onclick={() => f7router.navigate('/create/')}
-		data-testid="launcher-create"
-		aria-label={m.launcher_create()}
+		onclick={addTool}
+		data-testid="launcher-add"
+		aria-label={m.launcher_add()}
 	>
 		<MdiIcon path={mdiPlus} size={32} />
 	</Fab>

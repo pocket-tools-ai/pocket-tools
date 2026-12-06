@@ -70,31 +70,24 @@ mod tests {
     use crate::{
         app_node::Installation,
         filesystem::FileSystem,
-        tools::{self, ToolDraft, create_from_template},
+        tools::{self, installed_for_tests},
     };
 
     #[test]
     fn a_renamed_tool_shows_its_new_name() {
         let (_folder, files) = FileSystem::temporary();
         let loaded = LoadedTools::new(files.clone());
-        let draft = ToolDraft {
-            template: "app".to_string(),
-            name: "Compra".to_string(),
-            purpose: String::new(),
-        };
-        let created = create_from_template(&files, &draft).unwrap();
+        let created = installed_for_tests(&files, "Compra");
         let personal = Personal {
             profile: None,
             tools: vec![Installation::of(&created.id, &loaded.get(&created.id).unwrap()).unwrap()],
         };
         assert_eq!(view_of(&personal, &loaded).tools[0].name, "Compra");
 
-        // As an edit by the coding agent would.
-        let mut bundle = loaded.get(&created.id).unwrap().bundle();
-        bundle
-            .edit("manifest.json", "\"Compra\"", "\"Mercat\"")
-            .unwrap();
-        tools::save(&files, &created.id, &bundle).unwrap();
+        let manifest = tools::tool_dir(&files, &created.id)
+            .unwrap()
+            .join("manifest.json");
+        std::fs::write(&manifest, r#"{ "name": "Mercat", "icon": "icon.svg" }"#).unwrap();
         loaded.forget(&created.id);
         assert_eq!(view_of(&personal, &loaded).tools[0].name, "Mercat");
     }

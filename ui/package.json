@@ -6,15 +6,14 @@
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
-		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && prettier --check 'src/**/*.{ts,svelte}' && vitest run",
+		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && prettier --check 'src/**/*.{ts,svelte}'",
 		"format": "prettier --write 'src/**/*.{ts,svelte}'",
-		"vendor-template-libs": "node scripts/vendor-template-libs.mjs",
-		"test": "vitest run"
+		"vendor-template-libs": "node scripts/vendor-template-libs.mjs"
 	},
 	"dependencies": {
-		"@google/genai": "3.7.0",
 		"@mdi/js": "^7.4.47",
 		"@tauri-apps/api": "^2.12.4",
+		"@tauri-apps/plugin-barcode-scanner": "^2.5.3",
 		"@tauri-apps/plugin-deep-link": "^2.6.3",
 		"framework7": "^9.4.0",
 		"framework7-svelte": "^9.4.0",
@@ -27,7 +26,6 @@
 		"svelte": "^5.57.2",
 		"svelte-check": "^4.3.6",
 		"typescript": "^5.9.3",
-		"vite": "^8.3.4",
-		"vitest": "^5.0.5"
+		"vite": "^8.3.4"
 	}
 }

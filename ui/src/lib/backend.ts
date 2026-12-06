@@ -1,7 +1,6 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { signal } from 'signalium';
 
-import { MockToolApi } from './mock-tool-api';
 import { subscribe } from './subscriptions';
 import { TauriToolApi } from './tauri-tool-api';
 
@@ -13,10 +12,6 @@ interface Personal {
 const TOOL_SCHEME = 'tool';
 const BLOBS_SCHEME = 'blobs';
 
-export type Template = 'app' | 'game' | 'page';
-
-export const TEMPLATES: Template[] = ['app', 'game', 'page'];
-
 export interface Profile {
 	name: string;
 	avatarBlobHash?: string;
@@ -25,12 +20,6 @@ export interface Profile {
 export interface InstalledTool {
 	id: string;
 	name: string;
-}
-
-export interface ToolDraft {
-	template: Template;
-	name: string;
-	purpose: string;
 }
 
 export interface ToolOp {
@@ -87,14 +76,9 @@ export class Backend {
 		await invoke('save_profile', { profile });
 	}
 
-	createTool(draft: ToolDraft) {
-		return invoke<InstalledTool>('create_tool', { draft });
-	}
-
 	async deleteTool(toolId: string) {
 		await invoke('delete_tool', { toolId });
-		this.toolApis.delete(`${toolId}:true`);
-		this.toolApis.delete(`${toolId}:false`);
+		this.toolApis.delete(toolId);
 	}
 
 	/** Resolves with the hash the blob can be shown and shared by. */
@@ -106,12 +90,7 @@ export class Backend {
 		return convertFileSrc(blobHash, BLOBS_SCHEME);
 	}
 
-	/** Resolves with a link anyone can open to get the tool. */
-	shareTool(toolId: string) {
-		return invoke<string>('share_tool', { toolId });
-	}
-
-	/** Installs the tool a shared link points to. */
+	/** Installs the tool a link points to, once it is known to work. */
 	openLink(link: string) {
 		return invoke<InstalledTool>('open_link', { link });
 	}
@@ -131,30 +110,12 @@ export class Backend {
 		return `${convertFileSrc('', TOOL_SCHEME)}${toolId}/${path}`;
 	}
 
-	/**
-	 * `preview` is the obrador: its data is made up, stays in memory and never
-	 * reaches the tool's real topics.
-	 */
-	toolApi(toolId: string, preview: boolean) {
-		const key = `${toolId}:${preview}`;
-		const existing = this.toolApis.get(key);
+	toolApi(toolId: string) {
+		const existing = this.toolApis.get(toolId);
 		if (existing !== undefined) return existing;
-		const readProfile = () => this.profile.value;
-		const created = preview
-			? new MockToolApi(readProfile)
-			: new TauriToolApi(toolId, readProfile);
-		this.toolApis.set(key, created);
+		const created = new TauriToolApi(toolId, () => this.profile.value);
+		this.toolApis.set(toolId, created);
 		return created;
-	}
-
-	/** Resolves with what the coding agent says it changed. */
-	requestChange(toolId: string, request: string) {
-		return invoke<string>('request_change', { toolId, request });
-	}
-
-	/** Later change requests start without memory of the earlier ones. */
-	endEditingSession(toolId: string) {
-		return invoke<void>('end_editing_session', { toolId });
 	}
 }
 

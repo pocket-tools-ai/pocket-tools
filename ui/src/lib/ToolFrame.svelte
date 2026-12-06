@@ -1,11 +1,8 @@
 <script lang="ts">
 	import { backend } from './backend';
 
-	let {
-		toolId,
-		preview = false,
-		reloadCount = 0,
-	}: { toolId: string; preview?: boolean; reloadCount?: number } = $props();
+	let { toolId, reloadCount = 0 }: { toolId: string; reloadCount?: number } =
+		$props();
 
 	let frame = $state<HTMLIFrameElement>();
 	const stopUpdates = new Map<number, () => void>();
@@ -28,7 +25,7 @@
 
 	async function answerCall({ id, method, args }: ToolMessage) {
 		try {
-			const value = await backend.toolApi(toolId, preview).call(method, args);
+			const value = await backend.toolApi(toolId).call(method, args);
 			answer({ kind: 'result', id, value });
 		} catch (error) {
 			answer({ kind: 'result', id, error: String(error) });
@@ -43,7 +40,7 @@
 		if (message.kind === 'call') answerCall(message);
 		if (message.kind === 'subscribe') {
 			const { subscription, topicId, what } = message;
-			const api = backend.toolApi(toolId, preview);
+			const api = backend.toolApi(toolId);
 			const update = (value: unknown) =>
 				answer({ kind: 'update', subscription, value });
 			const stop =

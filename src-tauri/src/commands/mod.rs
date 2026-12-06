@@ -3,7 +3,6 @@
 
 pub mod blobs;
 pub mod data;
-pub mod editing;
 mod error;
 pub mod personal;
 pub mod tools;

@@ -7,10 +7,11 @@ import { after, before, describe, it } from 'node:test';
 
 import { App } from '../setup/app.ts';
 import {
+	type FixtureServer,
 	addItem,
 	callTool,
+	serveFixtures,
 	setUpProfile,
-	shareFixture,
 	texts,
 	untilMembers,
 	untilTexts,
@@ -22,7 +23,7 @@ describe('a private topic, between the people in it', () => {
 	let mailbox: Mailbox;
 	let marta: App | undefined;
 	let joan: App | undefined;
-	let link: string;
+	let fixtures: FixtureServer;
 	let martasList: string;
 	let joansList: string;
 	let joansId: string;
@@ -57,7 +58,9 @@ describe('a private topic, between the people in it', () => {
 		const app = await App.launch(device, mailbox.url);
 		await setUpProfile(app, name);
 		await app.quit();
-		const withTool = await App.launch(device, mailbox.url, [link]);
+		const withTool = await App.launch(device, mailbox.url, [
+			fixtures.linkTo('secret-lists'),
+		]);
 		await withTool.page('tool-page', 60_000);
 		return withTool;
 	}
@@ -65,7 +68,7 @@ describe('a private topic, between the people in it', () => {
 	before(async () => {
 		dir = await mkdtemp(path.join(tmpdir(), 'eines-e2e-'));
 		mailbox = await startMailbox(dir);
-		link = await shareFixture('secret-lists', mailbox.url);
+		fixtures = await serveFixtures();
 		console.log(`Logs and data are in ${dir}`);
 	});
 
@@ -73,6 +76,7 @@ describe('a private topic, between the people in it', () => {
 		await marta?.quit();
 		await joan?.quit();
 		mailbox?.stop();
+		fixtures?.stop();
 	});
 
 	step('two people get a tool with private lists', async () => {

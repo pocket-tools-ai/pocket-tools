@@ -10,8 +10,6 @@ thiserror = "2.0"
 
 sandbox = { path = "crates/sandbox" }
 tool-node = { path = "crates/tool-node" }
-coding-agent = { path = "crates/coding-agent" }
-claude-agent = { path = "crates/claude-agent" }
 tool = { path = "crates/tool" }
 schema = { path = "crates/schema" }
 

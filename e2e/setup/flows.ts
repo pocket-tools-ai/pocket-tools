@@ -1,5 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -34,10 +36,7 @@ export async function setUpProfile(app: App, name: string) {
 }
 
 /** What the long press (a right click on desktop) offers for the tool. */
-export async function toolAction(
-	app: App,
-	action: 'share' | 'edit' | 'delete',
-) {
+export async function toolAction(app: App, action: 'delete') {
 	// The WebDriver server's right click sends no contextmenu event, which is
 	// what a right click opens the menu with.
 	const tile = await app.$('tool-tile');
@@ -50,7 +49,7 @@ export async function toolAction(
 	const buttons = await app.browser.$$(
 		'.actions-modal.modal-in .actions-button',
 	);
-	const index = { share: 0, edit: 1, delete: 2 }[action];
+	const index = { delete: 0 }[action];
 	await buttons[index].click();
 }
 
@@ -132,23 +131,35 @@ export async function untilMembers(
 	);
 }
 
-/** Leaves the tool in `fixtures/<name>` on the mailbox, as sharing it would,
- * and returns the link the system would hand the app. */
-export async function shareFixture(
-	name: string,
-	mailboxUrl: string,
-): Promise<string> {
-	const dir = path.join(import.meta.dirname, '..', 'fixtures', name);
-	const bundle = path.join(
-		mkdtempSync(path.join(tmpdir(), 'bundle-')),
-		'tool.zip',
-	);
-	execFileSync('zip', ['-q', '-X', '-r', bundle, '.'], { cwd: dir });
-	const response = await fetch(`${mailboxUrl}/blobs/upload`, {
-		method: 'POST',
-		body: readFileSync(bundle),
+export interface FixtureServer {
+	/** The link a published tool's QR code would hold. */
+	linkTo(name: string): string;
+	stop(): void;
+}
+
+/** Serves the tools in `fixtures/` as zips, the way a coding agent publishes
+ * one. */
+export async function serveFixtures(): Promise<FixtureServer> {
+	const zips = mkdtempSync(path.join(tmpdir(), 'zips-'));
+	const fixtures = path.join(import.meta.dirname, '..', 'fixtures');
+	const server = createServer((request, response) => {
+		const name = path.basename(request.url ?? '', '.zip');
+		const zip = path.join(zips, `${name}.zip`);
+		try {
+			execFileSync('zip', ['-q', '-X', '-r', zip, '.'], {
+				cwd: path.join(fixtures, name),
+			});
+			response.writeHead(200, { 'content-type': 'application/zip' });
+			response.end(readFileSync(zip));
+		} catch {
+			response.writeHead(404).end();
+		}
 	});
-	if (!response.ok) throw new Error(`the mailbox refused the bundle`);
-	const { hash } = (await response.json()) as { hash: string };
-	return `einesdebutxaca://tool/${hash}`;
+	await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+	const { port } = server.address() as AddressInfo;
+	return {
+		linkTo: name =>
+			`einesdebutxaca://install?url=${encodeURIComponent(`http://127.0.0.1:${port}/${name}.zip`)}`,
+		stop: () => server.close(),
+	};
 }

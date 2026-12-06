@@ -35,16 +35,16 @@ function watch<T>(
 const toolApiForTests = {
 	toolIds: () => backend.tools.value.map(tool => tool.id),
 	call: (toolId: string, method: string, args: unknown[]) =>
-		backend.toolApi(toolId, false).call(method, args),
+		backend.toolApi(toolId).call(method, args),
 	/** What the topic's logs hold now; the first call starts watching them. */
 	logs: (toolId: string, topicId: string) =>
 		watch<ToolLog[]>(toolId, `logs ${topicId}`, onLogs =>
-			backend.toolApi(toolId, false).subscribeLogs(topicId, onLogs),
+			backend.toolApi(toolId).subscribeLogs(topicId, onLogs),
 		),
 	/** Who is in the private topic now; the first call starts watching. */
 	members: (toolId: string, topicId: string) =>
 		watch<ToolMember[]>(toolId, `members ${topicId}`, onMembers =>
-			backend.toolApi(toolId, false).subscribeMembers(topicId, onMembers),
+			backend.toolApi(toolId).subscribeMembers(topicId, onMembers),
 		),
 };
 
