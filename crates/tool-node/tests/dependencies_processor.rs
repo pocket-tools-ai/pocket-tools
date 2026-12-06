@@ -1,15 +1,15 @@
 use serde_json::json;
 use tool_node::{
-    Database, Op, Status, StoredOp, Topic,
+    Database, Op, Status, StoredOp, Topic, TopicId,
     processors::dependencies::{Rejection, Verdict, process},
 };
 
-const TOPIC: &str = "topic";
+const TOPIC: [u8; 32] = [1; 32];
 
 fn database() -> Database {
     let database = Database::open_in_memory().unwrap();
     let topic = Topic {
-        topic_ref: TOPIC.to_string(),
+        id: TopicId::from(TOPIC),
         topic_type: "words".to_string(),
         key: String::new(),
     };
@@ -26,7 +26,9 @@ fn receive(database: &Database, hash: &str, author: &str, seq: u64, deps: &[&str
         payload: json!({}),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
     };
-    database.insert_received(TOPIC, seq, &op).unwrap();
+    database
+        .insert_received(&TopicId::from(TOPIC), seq, &op)
+        .unwrap();
     database.op(hash).unwrap().unwrap()
 }
 

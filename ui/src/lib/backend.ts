@@ -44,9 +44,9 @@ export interface ToolMember {
 /** What the app answers when a tool in its sandbox calls the tool API. */
 export interface ToolApi {
 	call(method: string, args: unknown[]): Promise<unknown>;
-	subscribeLogs(ref: string, onLogs: (logs: ToolLog[]) => void): () => void;
+	subscribeLogs(topicId: string, onLogs: (logs: ToolLog[]) => void): () => void;
 	subscribeMembers(
-		ref: string,
+		topicId: string,
 		onMembers: (members: ToolMember[]) => void,
 	): () => void;
 }

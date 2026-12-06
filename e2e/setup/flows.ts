@@ -13,9 +13,12 @@ interface ToolApiForTests {
 	call(toolId: string, method: string, args: unknown[]): Promise<unknown>;
 	logs(
 		toolId: string,
-		ref: string,
+		topicId: string,
 	): { author: string; ops: { type: string; payload: { text: string } }[] }[];
-	members(toolId: string, ref: string): { member: string; access: string }[];
+	members(
+		toolId: string,
+		topicId: string,
+	): { member: string; access: string }[];
 }
 
 declare global {
@@ -80,51 +83,51 @@ export async function topicRef(app: App, topicType: string, key = '') {
 	return (await callTool(app, 'topic', topicType, key)) as string;
 }
 
-export async function addItem(app: App, ref: string, text: string) {
-	await callTool(app, 'createOperation', ref, 'add-item', { text }, []);
+export async function addItem(app: App, topicId: string, text: string) {
+	await callTool(app, 'createOperation', topicId, 'add-item', { text }, []);
 }
 
 /** Every item's text in the topic, by anyone, sorted. */
-export async function texts(app: App, ref: string): Promise<string[]> {
-	return app.browser.execute(ref => {
+export async function texts(app: App, topicId: string): Promise<string[]> {
+	return app.browser.execute(topicId => {
 		const [toolId] = window.toolApiForTests.toolIds();
 		return window.toolApiForTests
-			.logs(toolId, ref)
+			.logs(toolId, topicId)
 			.flatMap(log => log.ops)
 			.filter(op => op.type === 'add-item')
 			.map(op => op.payload.text)
 			.sort();
-	}, ref);
+	}, topicId);
 }
 
 export async function untilTexts(
 	app: App,
-	ref: string,
+	topicId: string,
 	expected: string[],
 	timeout = SYNC_TIMEOUT,
 ) {
 	await app.browser.waitUntil(
 		async () =>
-			JSON.stringify(await texts(app, ref)) === JSON.stringify(expected),
+			JSON.stringify(await texts(app, topicId)) === JSON.stringify(expected),
 		{ timeout, timeoutMsg: `the tool never showed ${expected.join(', ')}` },
 	);
 }
 
-export async function members(app: App, ref: string) {
-	return app.browser.execute(ref => {
+export async function members(app: App, topicId: string) {
+	return app.browser.execute(topicId => {
 		const [toolId] = window.toolApiForTests.toolIds();
-		return window.toolApiForTests.members(toolId, ref);
-	}, ref);
+		return window.toolApiForTests.members(toolId, topicId);
+	}, topicId);
 }
 
 export async function untilMembers(
 	app: App,
-	ref: string,
+	topicId: string,
 	count: number,
 	timeout = SYNC_TIMEOUT,
 ) {
 	await app.browser.waitUntil(
-		async () => (await members(app, ref)).length === count,
+		async () => (await members(app, topicId)).length === count,
 		{ timeout, timeoutMsg: `the topic never had ${count} members` },
 	);
 }

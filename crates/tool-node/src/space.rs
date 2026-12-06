@@ -7,8 +7,8 @@ use std::{str::FromStr, sync::Arc, time::Duration};
 use p2panda::spaces::Member;
 
 use crate::{
-    Following, NodeError, ToolNode, ToolNodeError, Topic, p2panda_topic, processors::Envelope,
-    space_error,
+    Following, NodeError, ToolNode, ToolNodeError, Topic, TopicId, p2panda_topic,
+    processors::Envelope, space_error,
 };
 
 /// Someone in a private topic, and what they may do there.
@@ -104,17 +104,18 @@ impl ToolNode {
             .create_space::<Envelope>()
             .await
             .map_err(space_error)?;
-        let topic = self.store.space(topic_type, &created.id().to_hex())?;
-        let p2panda_topic = p2panda_topic(&topic.topic_ref)?;
+        let topic = self
+            .store
+            .space(topic_type, TopicId::from(*created.id().as_bytes()))?;
+        let p2panda_topic = p2panda_topic(&topic.id);
         let importer = created.publisher().clone();
         let space = Arc::new(PrivateSpace::joined(created));
         space.refresh_members().await;
         self.following
             .lock()
             .await
-            .insert(topic.topic_ref.clone(), Following::Space(space.clone()));
-        self.take_in(&topic.topic_ref, subscription, Some(space))
-            .await;
+            .insert(topic.id, Following::Space(space.clone()));
+        self.take_in(&topic.id, subscription, Some(space)).await;
         self.take_in_from_mailboxes(p2panda_topic, importer).await?;
         Ok(topic)
     }
@@ -124,18 +125,18 @@ impl ToolNode {
     pub async fn join_space(
         &self,
         topic_type: &str,
-        space_ref: &str,
+        topic_id: TopicId,
     ) -> Result<Topic, ToolNodeError> {
-        let topic = self.store.space(topic_type, space_ref)?;
+        let topic = self.store.space(topic_type, topic_id)?;
         self.follow(&topic).await?;
         Ok(topic)
     }
 
-    async fn private_space(&self, topic_ref: &str) -> Result<Arc<PrivateSpace>, ToolNodeError> {
-        match self.following.lock().await.get(topic_ref) {
+    async fn private_space(&self, topic_id: &TopicId) -> Result<Arc<PrivateSpace>, ToolNodeError> {
+        match self.following.lock().await.get(topic_id) {
             Some(Following::Space(space)) => Ok(space.clone()),
-            Some(Following::Topic(_)) => Err(space_error(format!("{topic_ref} is not private"))),
-            None => Err(NodeError::UnknownTopic(topic_ref.to_string()).into()),
+            Some(Following::Topic(_)) => Err(space_error(format!("{topic_id} is not private"))),
+            None => Err(NodeError::UnknownTopic(topic_id.to_string()).into()),
         }
     }
 
@@ -158,7 +159,7 @@ impl ToolNode {
     /// or "manage".
     pub async fn add_member(
         &self,
-        topic_ref: &str,
+        topic_id: &TopicId,
         key_bundle: &str,
         access: &str,
     ) -> Result<String, ToolNodeError> {
@@ -171,7 +172,7 @@ impl ToolNode {
             .register_member(member)
             .await
             .map_err(space_error)?;
-        let space = self.private_space(topic_ref).await?;
+        let space = self.private_space(topic_id).await?;
         {
             let joined = space.joined.lock().await;
             let joined = joined
@@ -181,15 +182,19 @@ impl ToolNode {
         }
         space.refresh_members().await;
         self.mailboxes
-            .request_sync(Some(p2panda_topic(topic_ref)?))
+            .request_sync(Some(p2panda_topic(topic_id)))
             .await;
         Ok(member_id.to_hex())
     }
 
     /// Removes the member: what is written from now on is out of their reach.
-    pub async fn remove_member(&self, topic_ref: &str, member: &str) -> Result<(), ToolNodeError> {
+    pub async fn remove_member(
+        &self,
+        topic_id: &TopicId,
+        member: &str,
+    ) -> Result<(), ToolNodeError> {
         let member = p2panda_core::identity::VerifyingKey::from_str(member).map_err(space_error)?;
-        let space = self.private_space(topic_ref).await?;
+        let space = self.private_space(topic_id).await?;
         {
             let joined = space.joined.lock().await;
             let joined = joined
@@ -199,7 +204,7 @@ impl ToolNode {
         }
         space.refresh_members().await;
         self.mailboxes
-            .request_sync(Some(p2panda_topic(topic_ref)?))
+            .request_sync(Some(p2panda_topic(topic_id)))
             .await;
         Ok(())
     }
@@ -207,8 +212,8 @@ impl ToolNode {
     /// Who is in the private topic, as it changes. Empty until this device is in it.
     pub async fn members(
         &self,
-        topic_ref: &str,
+        topic_id: &TopicId,
     ) -> Result<watch::Receiver<Vec<SpaceMember>>, ToolNodeError> {
-        Ok(self.private_space(topic_ref).await?.members.subscribe())
+        Ok(self.private_space(topic_id).await?.members.subscribe())
     }
 }

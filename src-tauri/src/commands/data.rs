@@ -7,7 +7,7 @@ use serde_json::Value;
 use tauri::State;
 use tauri_plugin_subscriptions::subscription;
 use tokio_stream::wrappers::WatchStream;
-use tool_node::{Op, SpaceMember, ToolStore, Topic};
+use tool_node::{Op, SpaceMember, ToolStore, Topic, TopicId};
 
 use crate::{filesystem::FileSystem, open_tools::OpenTools, tools::LoadedTools};
 
@@ -56,7 +56,7 @@ pub async fn open_topic(
 pub async fn create_operation(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-    topic: String,
+    topic: TopicId,
     op_type: String,
     payload: Value,
     refs: Vec<String>,
@@ -81,7 +81,7 @@ pub async fn subscribe_to_topics(
 pub async fn subscribe_to_authors(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-    topic: String,
+    topic: TopicId,
 ) -> Result<impl Stream<Item = Vec<String>> + use<>, String> {
     Ok(tool_store(&open_tools, &tool_id).await?.authors(&topic))
 }
@@ -91,7 +91,7 @@ pub async fn subscribe_to_authors(
 pub async fn subscribe_to_log(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-    topic: String,
+    topic: TopicId,
     author: String,
 ) -> Result<impl Stream<Item = Vec<Op>> + use<>, String> {
     Ok(tool_store(&open_tools, &tool_id)
@@ -120,12 +120,12 @@ pub async fn join_space(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
     topic_type: String,
-    topic: String,
+    topic: TopicId,
 ) -> Result<Topic, String> {
     open_tools
         .get(&tool_id)
         .await?
-        .join_space(&topic_type, &topic)
+        .join_space(&topic_type, topic)
         .await
         .map_err(|error| error.to_string())
 }
@@ -148,7 +148,7 @@ pub async fn key_bundle(
 pub async fn add_member(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-    topic: String,
+    topic: TopicId,
     key_bundle: String,
     access: String,
 ) -> Result<String, String> {
@@ -164,7 +164,7 @@ pub async fn add_member(
 pub async fn remove_member(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-    topic: String,
+    topic: TopicId,
     member: String,
 ) -> Result<(), String> {
     open_tools
@@ -179,7 +179,7 @@ pub async fn remove_member(
 pub async fn subscribe_to_members(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-    topic: String,
+    topic: TopicId,
 ) -> Result<impl Stream<Item = Vec<SpaceMember>> + use<>, String> {
     let members = open_tools
         .get(&tool_id)

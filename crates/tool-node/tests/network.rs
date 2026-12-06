@@ -8,7 +8,9 @@ use mailbox_client::backends::mem::MemMailbox;
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::json;
-use tool_node::{Credentials, MailboxOperation, NodeError, Rejection, ToolNode, ToolNodeError};
+use tool_node::{
+    Credentials, MailboxOperation, NodeError, Rejection, ToolNode, ToolNodeError, TopicId,
+};
 
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
     ToolNode::open(
@@ -36,16 +38,11 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
     let items = network.topic("items", "").await.unwrap();
 
     let hash = network
-        .publish(
-            &items.topic_ref,
-            "add-item",
-            json!({ "text": "pomes" }),
-            vec![],
-        )
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
         .await
         .unwrap();
 
-    let mut log = Box::pin(network.store().log(&items.topic_ref, &network.author()));
+    let mut log = Box::pin(network.store().log(&items.id, &network.author()));
     let ops = next(&mut log).await;
     assert_eq!(ops.len(), 1);
     assert_eq!(ops[0].hash, hash);
@@ -60,25 +57,15 @@ async fn each_operation_depends_on_the_previous_heads() {
     let network = open(dir.path(), &Credentials::generate()).await;
     let items = network.topic("items", "").await.unwrap();
     let first = network
-        .publish(
-            &items.topic_ref,
-            "add-item",
-            json!({ "text": "pomes" }),
-            vec![],
-        )
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
         .await
         .unwrap();
     network
-        .publish(
-            &items.topic_ref,
-            "add-item",
-            json!({ "text": "pa" }),
-            vec![],
-        )
+        .publish(&items.id, "add-item", json!({ "text": "pa" }), vec![])
         .await
         .unwrap();
 
-    let mut log = Box::pin(network.store().log(&items.topic_ref, &network.author()));
+    let mut log = Box::pin(network.store().log(&items.id, &network.author()));
     let ops = next(&mut log).await;
     assert_eq!(ops[1].deps, vec![first]);
     network.close().await;
@@ -91,12 +78,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
     let items = network.topic("items", "").await.unwrap();
 
     let blank = network
-        .publish(
-            &items.topic_ref,
-            "add-item",
-            json!({ "text": "  " }),
-            vec![],
-        )
+        .publish(&items.id, "add-item", json!({ "text": "  " }), vec![])
         .await;
     assert!(matches!(
         blank,
@@ -105,7 +87,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         )))
     ));
     let wrong_shape = network
-        .publish(&items.topic_ref, "add-item", json!({ "text": 3 }), vec![])
+        .publish(&items.id, "add-item", json!({ "text": 3 }), vec![])
         .await;
     assert!(matches!(
         wrong_shape,
@@ -114,7 +96,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         ))))
     ));
 
-    let mut log = Box::pin(network.store().log(&items.topic_ref, &network.author()));
+    let mut log = Box::pin(network.store().log(&items.id, &network.author()));
     assert_eq!(next(&mut log).await, Vec::new());
     network.close().await;
 }
@@ -127,12 +109,7 @@ async fn everything_is_still_there_after_reopening() {
         let network = open(dir.path(), &credentials).await;
         let items = network.topic("items", "").await.unwrap();
         network
-            .publish(
-                &items.topic_ref,
-                "add-item",
-                json!({ "text": "pomes" }),
-                vec![],
-            )
+            .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
             .await
             .unwrap();
         network.close().await;
@@ -141,15 +118,10 @@ async fn everything_is_still_there_after_reopening() {
 
     let reopened = open(dir.path(), &credentials).await;
     reopened
-        .publish(
-            &items.topic_ref,
-            "add-item",
-            json!({ "text": "pa" }),
-            vec![],
-        )
+        .publish(&items.id, "add-item", json!({ "text": "pa" }), vec![])
         .await
         .unwrap();
-    let mut log = Box::pin(reopened.store().log(&items.topic_ref, &reopened.author()));
+    let mut log = Box::pin(reopened.store().log(&items.id, &reopened.author()));
     let texts: Vec<_> = next(&mut log)
         .await
         .into_iter()
@@ -171,17 +143,12 @@ async fn two_devices_catch_up_through_a_mailbox() {
 
     let items = marta.topic("items", "").await.unwrap();
     marta
-        .publish(
-            &items.topic_ref,
-            "add-item",
-            json!({ "text": "pomes" }),
-            vec![],
-        )
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
         .await
         .unwrap();
 
     joan.topic("items", "").await.unwrap();
-    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.topic_ref, &marta.author()));
+    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.id, &marta.author()));
     let mut seen = next(&mut martas_log_on_joans).await;
     while seen.is_empty() {
         seen = next(&mut martas_log_on_joans).await;
@@ -189,15 +156,10 @@ async fn two_devices_catch_up_through_a_mailbox() {
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
     assert_eq!(seen[0].author, marta.author());
 
-    joan.publish(
-        &items.topic_ref,
-        "add-item",
-        json!({ "text": "pa" }),
-        vec![],
-    )
-    .await
-    .unwrap();
-    let mut joans_log_on_martas = Box::pin(marta.store().log(&items.topic_ref, &joan.author()));
+    joan.publish(&items.id, "add-item", json!({ "text": "pa" }), vec![])
+        .await
+        .unwrap();
+    let mut joans_log_on_martas = Box::pin(marta.store().log(&items.id, &joan.author()));
     let mut seen = next(&mut joans_log_on_martas).await;
     while seen.is_empty() {
         seen = next(&mut joans_log_on_martas).await;
@@ -217,12 +179,7 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
     let marta = open(martas_dir.path(), &Credentials::generate()).await;
     let items = marta.topic("items", "").await.unwrap();
     marta
-        .publish(
-            &items.topic_ref,
-            "add-item",
-            json!({ "text": "pomes" }),
-            vec![],
-        )
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
         .await
         .unwrap();
     // Reached only after publishing, and left at once.
@@ -232,7 +189,7 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
     let joan = open(joans_dir.path(), &Credentials::generate()).await;
     joan.add_mailbox(mailbox.client()).await;
     joan.topic("items", "").await.unwrap();
-    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.topic_ref, &marta.author()));
+    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.id, &marta.author()));
     let mut seen = next(&mut martas_log_on_joans).await;
     while seen.is_empty() {
         seen = next(&mut martas_log_on_joans).await;
@@ -241,7 +198,7 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
     joan.close().await;
 }
 
-async fn texts_by(node: &ToolNode, topic: &str, author: &str) -> Vec<String> {
+async fn texts_by(node: &ToolNode, topic: &TopicId, author: &str) -> Vec<String> {
     let mut log = Box::pin(node.store().log(topic, author));
     next(&mut log)
         .await
@@ -250,7 +207,7 @@ async fn texts_by(node: &ToolNode, topic: &str, author: &str) -> Vec<String> {
         .collect()
 }
 
-async fn until_texts(node: &ToolNode, topic: &str, author: &str, expected: &[&str]) {
+async fn until_texts(node: &ToolNode, topic: &TopicId, author: &str, expected: &[&str]) {
     let mut log = Box::pin(node.store().log(topic, author));
     loop {
         let texts: Vec<String> = next(&mut log)
@@ -264,7 +221,7 @@ async fn until_texts(node: &ToolNode, topic: &str, author: &str, expected: &[&st
     }
 }
 
-async fn until_members(node: &ToolNode, topic: &str, expected: usize) {
+async fn until_members(node: &ToolNode, topic: &TopicId, expected: usize) {
     let mut members = node.members(topic).await.unwrap();
     tokio::time::timeout(
         Duration::from_secs(10),
@@ -287,10 +244,10 @@ async fn a_private_topic_reaches_only_its_members() {
     }
 
     let secrets = marta.create_space("secrets").await.unwrap();
-    let topic = secrets.topic_ref.as_str();
+    let topic = &secrets.id;
     // Marta shares the ref however the tool chooses to.
-    joan.join_space("secrets", topic).await.unwrap();
-    pere.join_space("secrets", topic).await.unwrap();
+    joan.join_space("secrets", *topic).await.unwrap();
+    pere.join_space("secrets", *topic).await.unwrap();
     let joans_bundle = joan.key_bundle().await.unwrap();
     marta
         .add_member(topic, &joans_bundle, "write")
@@ -359,17 +316,12 @@ async fn two_devices_catch_up_through_a_mailbox_server() {
 
     let items = marta.topic("items", "").await.unwrap();
     marta
-        .publish(
-            &items.topic_ref,
-            "add-item",
-            json!({ "text": "pomes" }),
-            vec![],
-        )
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
         .await
         .unwrap();
 
     joan.topic("items", "").await.unwrap();
-    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.topic_ref, &marta.author()));
+    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.id, &marta.author()));
     let mut seen = next(&mut martas_log_on_joans).await;
     while seen.is_empty() {
         seen = next(&mut martas_log_on_joans).await;

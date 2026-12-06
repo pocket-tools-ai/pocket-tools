@@ -2,6 +2,8 @@ use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension, params};
 
+use tool::{NotATopicId, TopicId};
+
 use crate::{Op, Status, Topic};
 
 #[derive(thiserror::Error, Debug)]
@@ -10,6 +12,8 @@ pub enum DatabaseError {
     Sqlite(#[from] rusqlite::Error),
     #[error("a stored value is not valid JSON: {0}")]
     Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    NotATopicId(#[from] NotATopicId),
 }
 
 const SCHEMA: &str = "
@@ -57,7 +61,7 @@ impl Database {
     pub fn insert_topic(&self, topic: &Topic) -> Result<(), DatabaseError> {
         self.connection.execute(
             "INSERT OR IGNORE INTO topics (topic, topic_type, key) VALUES (?1, ?2, ?3)",
-            params![topic.topic_ref, topic.topic_type, topic.key],
+            params![topic.id.to_string(), topic.topic_type, topic.key],
         )?;
         Ok(())
     }
@@ -66,48 +70,57 @@ impl Database {
         let mut query = self
             .connection
             .prepare("SELECT topic, topic_type, key FROM topics ORDER BY position")?;
-        let topics = query
-            .query_map([], |row| {
-                Ok(Topic {
-                    topic_ref: row.get(0)?,
-                    topic_type: row.get(1)?,
-                    key: row.get(2)?,
-                })
-            })?
-            .collect::<Result<_, _>>()?;
-        Ok(topics)
+        let rows = query.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+            ))
+        })?;
+        rows.map(|row| {
+            let (topic_id, topic_type, key) = row?;
+            Ok(Topic {
+                id: topic_id.parse()?,
+                topic_type,
+                key,
+            })
+        })
+        .collect()
     }
 
-    pub fn topic_type(&self, topic: &str) -> Result<Option<String>, DatabaseError> {
+    pub fn topic_type(&self, topic: &TopicId) -> Result<Option<String>, DatabaseError> {
         Ok(self
             .connection
             .query_row(
                 "SELECT topic_type FROM topics WHERE topic = ?1",
-                [topic],
+                [topic.to_string()],
                 |row| row.get(0),
             )
             .optional()?)
     }
 
-    pub fn authors(&self, topic: &str) -> Result<Vec<String>, DatabaseError> {
+    pub fn authors(&self, topic: &TopicId) -> Result<Vec<String>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT author FROM operations
              WHERE topic = ?1 AND status = ?2
              GROUP BY author ORDER BY MIN(position)",
         )?;
         let authors = query
-            .query_map([topic, Status::Valid.as_column()], |row| row.get(0))?
+            .query_map(
+                params![topic.to_string(), Status::Valid.as_column()],
+                |row| row.get(0),
+            )?
             .collect::<Result<_, _>>()?;
         Ok(authors)
     }
 
-    pub fn insert_received(&self, topic: &str, seq: u64, op: &Op) -> Result<(), DatabaseError> {
+    pub fn insert_received(&self, topic: &TopicId, seq: u64, op: &Op) -> Result<(), DatabaseError> {
         self.connection.execute(
             "INSERT OR IGNORE INTO operations
              (topic, author, seq, hash, deps, op_type, payload, timestamp, status)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
-                topic,
+                topic.to_string(),
                 op.author,
                 seq,
                 op.hash,
@@ -142,7 +155,7 @@ impl Database {
 
     pub fn status_in_log(
         &self,
-        topic: &str,
+        topic: &TopicId,
         author: &str,
         seq: u64,
     ) -> Result<Option<Status>, DatabaseError> {
@@ -150,7 +163,7 @@ impl Database {
             .connection
             .query_row(
                 "SELECT status FROM operations WHERE topic = ?1 AND author = ?2 AND seq = ?3",
-                params![topic, author, seq],
+                params![topic.to_string(), author, seq],
                 |row| row.get(0),
             )
             .optional()?;
@@ -164,10 +177,10 @@ impl Database {
     }
 
     /// One more than the highest sequence number the author has used.
-    pub fn log_len(&self, topic: &str, author: &str) -> Result<u64, DatabaseError> {
+    pub fn log_len(&self, topic: &TopicId, author: &str) -> Result<u64, DatabaseError> {
         Ok(self.connection.query_row(
             "SELECT COALESCE(MAX(seq) + 1, 0) FROM operations WHERE topic = ?1 AND author = ?2",
-            [topic, author],
+            params![topic.to_string(), author],
             |row| row.get(0),
         )?)
     }
@@ -175,7 +188,7 @@ impl Database {
     /// The author's valid operations from `from_seq` on, oldest first.
     pub fn log_from(
         &self,
-        topic: &str,
+        topic: &TopicId,
         author: &str,
         from_seq: u64,
     ) -> Result<Vec<(u64, Op)>, DatabaseError> {
@@ -185,7 +198,12 @@ impl Database {
              ORDER BY seq",
         )?;
         let rows = query.query_map(
-            params![topic, author, from_seq, Status::Valid.as_column()],
+            params![
+                topic.to_string(),
+                author,
+                from_seq,
+                Status::Valid.as_column()
+            ],
             |row| Ok((row.get::<_, u64>(0)?, op_columns(row, 1)?)),
         )?;
         rows.map(|row| {
@@ -196,7 +214,7 @@ impl Database {
     }
 
     /// Valid operations of the topic that no other valid operation depends on.
-    pub fn heads(&self, topic: &str) -> Result<Vec<String>, DatabaseError> {
+    pub fn heads(&self, topic: &TopicId) -> Result<Vec<String>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT hash FROM operations AS head
              WHERE topic = ?1 AND status = ?2
@@ -207,7 +225,10 @@ impl Database {
              ORDER BY position",
         )?;
         let heads = query
-            .query_map([topic, Status::Valid.as_column()], |row| row.get(0))?
+            .query_map(
+                params![topic.to_string(), Status::Valid.as_column()],
+                |row| row.get(0),
+            )?
             .collect::<Result<_, _>>()?;
         Ok(heads)
     }
@@ -233,7 +254,7 @@ impl Database {
         found
             .map(|(topic, seq, status, columns)| {
                 Ok(StoredOp {
-                    topic,
+                    topic: topic.parse()?,
                     seq,
                     status: Status::from_column(&status),
                     op: columns.into_op()?,
@@ -268,7 +289,7 @@ fn drop_network_columns(connection: &Connection) -> Result<(), DatabaseError> {
 }
 
 pub struct StoredOp {
-    pub topic: String,
+    pub topic: TopicId,
     pub seq: u64,
     pub status: Status,
     pub op: Op,

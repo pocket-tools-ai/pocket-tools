@@ -1,6 +1,7 @@
 mod bundle;
 mod error;
 mod layout;
+mod topic_id;
 
 use std::collections::BTreeMap;
 
@@ -8,6 +9,7 @@ pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+pub use topic_id::{NotATopicId, TopicId};
 
 /// Group changes come from p2panda's own group rules, so a tool can react to
 /// them (notify) but cannot define what they look like or when they are valid.
@@ -73,24 +75,24 @@ pub enum UnknownOpType {
 }
 
 /// Length prefixes keep ("ab", "c") and ("a", "bc") apart.
-fn topic_ref(network: &str, topic_type: &str, key: &str) -> String {
+fn topic_id(network: &str, topic_type: &str, key: &str) -> TopicId {
     let mut hasher = blake3::Hasher::new();
     for part in [network, topic_type, key] {
         hasher.update(&(part.len() as u64).to_le_bytes());
         hasher.update(part.as_bytes());
     }
-    hasher.finalize().to_hex().to_string()
+    hasher.finalize().into()
 }
 
 impl Tool {
     /// The same tool, topic type and key give the same topic on every device,
     /// so people find each other's data without being told where it is. `key`
     /// is empty for the one topic of that type the whole tool shares.
-    pub fn topic_ref(&self, topic_type: &str, key: &str) -> Result<String, UnknownOpType> {
+    pub fn topic_id(&self, topic_type: &str, key: &str) -> Result<TopicId, UnknownOpType> {
         if !self.topic_types.contains_key(topic_type) {
             return Err(UnknownOpType::TopicType(topic_type.to_string()));
         }
-        Ok(topic_ref(&self.network_id.to_hex(), topic_type, key))
+        Ok(topic_id(&self.network_id.to_hex(), topic_type, key))
     }
 
     pub fn op_type(
@@ -135,16 +137,16 @@ mod tests {
     #[test]
     fn the_type_is_part_of_the_topic() {
         assert_ne!(
-            topic_ref("network", "items", "a"),
-            topic_ref("network", "games", "a")
+            topic_id("network", "items", "a"),
+            topic_id("network", "games", "a")
         );
         assert_ne!(
-            topic_ref("network", "item", "sa"),
-            topic_ref("network", "items", "a")
+            topic_id("network", "item", "sa"),
+            topic_id("network", "items", "a")
         );
         assert_ne!(
-            topic_ref("network", "items", ""),
-            topic_ref("other network", "items", "")
+            topic_id("network", "items", ""),
+            topic_id("other network", "items", "")
         );
     }
 }

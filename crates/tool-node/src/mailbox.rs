@@ -271,7 +271,7 @@ impl ToolNode {
             reason: error.to_string(),
         };
         for topic in self.store.followed_topics()? {
-            let topic = p2panda_topic(&topic.topic_ref)?;
+            let topic = p2panda_topic(&topic.id);
             let heights = self
                 .published
                 .get_log_heights(&topic)

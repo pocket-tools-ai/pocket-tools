@@ -60,7 +60,7 @@ async fn a_topic_must_be_of_one_of_the_tools_types() {
 #[tokio::test]
 async fn a_log_sends_everything_first_and_then_only_what_is_new() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().id;
     tool.receive(
         &topic,
         0,
@@ -108,7 +108,7 @@ async fn a_log_sends_everything_first_and_then_only_what_is_new() {
 #[tokio::test]
 async fn an_empty_log_still_sends_its_empty_snapshot() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().id;
     let mut log = Box::pin(tool.log(&topic, "nobody"));
     assert_eq!(next(&mut log).await, Vec::new());
     assert!(stays_quiet(&mut log).await);
@@ -117,8 +117,8 @@ async fn an_empty_log_still_sends_its_empty_snapshot() {
 #[tokio::test]
 async fn a_write_elsewhere_sends_nothing() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().topic_ref;
-    let other_topic = tool.topic("items", "other").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().id;
+    let other_topic = tool.topic("items", "other").unwrap().id;
     tool.receive(
         &topic,
         0,
@@ -144,7 +144,7 @@ async fn a_write_elsewhere_sends_nothing() {
 #[tokio::test]
 async fn what_the_rules_refuse_never_shows() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().id;
     tool.receive(
         &topic,
         0,
@@ -165,7 +165,7 @@ async fn what_the_rules_refuse_never_shows() {
 #[tokio::test]
 async fn validate_can_look_at_what_an_operation_refers_to() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().id;
     tool.receive(
         &topic,
         0,
@@ -231,7 +231,7 @@ fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {
 #[tokio::test]
 async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().id;
     let mut log = Box::pin(tool.log(&topic, "joan"));
     assert_eq!(next(&mut log).await, Vec::new());
 
@@ -248,7 +248,7 @@ async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
 #[tokio::test]
 async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().topic_ref;
+    let topic = tool.topic("items", "").unwrap().id;
 
     tool.receive(&topic, 0, &from_peer("j0", 0, "pomes", &[]))
         .unwrap();
@@ -271,13 +271,13 @@ async fn the_same_type_and_key_give_the_same_topic_on_every_device() {
     assert_eq!(on_martas, on_joans);
 
     let keyed = martas.topic("items", "weekend").unwrap();
-    assert_ne!(keyed.topic_ref, on_martas.topic_ref);
+    assert_ne!(keyed.id, on_martas.id);
 }
 
 #[tokio::test]
 async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
     let tool = list();
-    let unfollowed = blake3::hash(b"someone else's topic").to_hex().to_string();
+    let unfollowed = tool_node::TopicId::from(blake3::hash(b"someone else's topic"));
 
     let received = tool.receive(&unfollowed, 0, &from_peer("j0", 0, "pomes", &[]));
     assert!(matches!(received, Err(NodeError::UnknownTopic(_))));

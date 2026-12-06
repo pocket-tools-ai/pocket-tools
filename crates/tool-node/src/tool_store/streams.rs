@@ -1,4 +1,5 @@
 use futures_core::Stream;
+use tool::TopicId;
 
 use super::ToolStore;
 use crate::{Database, DatabaseError, Op, Status, Topic};
@@ -26,16 +27,16 @@ impl ToolStore {
     }
 
     /// Who has published in the topic, sent whole each time the list changes.
-    pub fn authors(&self, topic: &str) -> impl Stream<Item = Vec<String>> + Send + use<> {
-        let topic = topic.to_string();
+    pub fn authors(&self, topic: &TopicId) -> impl Stream<Item = Vec<String>> + Send + use<> {
+        let topic = *topic;
         replaced_on_write(self.clone(), move |database| database.authors(&topic))
     }
 
     /// One author's valid operations in a topic: first everything there is,
     /// then only what was added since the previous item.
-    pub fn log(&self, topic: &str, author: &str) -> impl Stream<Item = Vec<Op>> + Send + use<> {
+    pub fn log(&self, topic: &TopicId, author: &str) -> impl Stream<Item = Vec<Op>> + Send + use<> {
         let data = self.clone();
-        let (topic, author) = (topic.to_string(), author.to_string());
+        let (topic, author) = (*topic, author.to_string());
         // Subscribed before the first read, so a write in between is not missed.
         let mut writes = data.writes.subscribe();
         async_stream::stream! {

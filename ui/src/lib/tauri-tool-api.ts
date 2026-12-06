@@ -4,7 +4,7 @@ import type { Profile, ToolApi, ToolLog, ToolMember, ToolOp } from './backend';
 import { subscribeAppended, subscribeReplaced } from './subscriptions';
 
 interface Topic {
-	ref: string;
+	id: string;
 	topicType: string;
 	key: string;
 }
@@ -27,7 +27,7 @@ export class TauriToolApi implements ToolApi {
 				topicType,
 				key,
 			});
-			return topic.ref;
+			return topic.id;
 		}
 		if (method === 'createOperation') {
 			const [topic, opType, payload, refs] = args;
@@ -42,7 +42,7 @@ export class TauriToolApi implements ToolApi {
 		if (method === 'createSpace') {
 			const [topicType] = args;
 			const topic = await invoke<Topic>('create_space', { toolId, topicType });
-			return topic.ref;
+			return topic.id;
 		}
 		if (method === 'joinSpace') {
 			const [topicType, topic] = args;
@@ -51,7 +51,7 @@ export class TauriToolApi implements ToolApi {
 				topicType,
 				topic,
 			});
-			return joined.ref;
+			return joined.id;
 		}
 		if (method === 'myKeyBundle')
 			return invoke<string>('key_bundle', { toolId });
@@ -66,15 +66,18 @@ export class TauriToolApi implements ToolApi {
 		throw new Error(`The tool API has no method ${method}`);
 	}
 
-	subscribeMembers(ref: string, onMembers: (members: ToolMember[]) => void) {
+	subscribeMembers(
+		topicId: string,
+		onMembers: (members: ToolMember[]) => void,
+	) {
 		return subscribeReplaced<ToolMember[]>(
 			'subscribe_to_members',
-			{ toolId: this.toolId, topic: ref },
+			{ toolId: this.toolId, topic: topicId },
 			onMembers,
 		);
 	}
 
-	subscribeLogs(ref: string, onLogs: (logs: ToolLog[]) => void) {
+	subscribeLogs(topicId: string, onLogs: (logs: ToolLog[]) => void) {
 		const toolId = this.toolId;
 		const opsByAuthor = new Map<string, ToolOp[]>();
 		const closeLogs: (() => void)[] = [];
@@ -86,7 +89,7 @@ export class TauriToolApi implements ToolApi {
 			closeLogs.push(
 				subscribeAppended<ToolOp>(
 					'subscribe_to_log',
-					{ toolId, topic: ref, author },
+					{ toolId, topic: topicId, author },
 					ops => {
 						opsByAuthor.set(author, ops);
 						sendLogs();
@@ -97,7 +100,7 @@ export class TauriToolApi implements ToolApi {
 
 		const closeAuthors = subscribeReplaced<string[]>(
 			'subscribe_to_authors',
-			{ toolId, topic: ref },
+			{ toolId, topic: topicId },
 			authors => {
 				authors
 					.filter(author => !opsByAuthor.has(author))

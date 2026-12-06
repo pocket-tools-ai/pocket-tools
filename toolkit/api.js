@@ -32,22 +32,22 @@ function call(method, ...args) {
 }
 
 /**
- * Resolves with the ref of the topic of this type and key, the same on every
+ * Resolves with the id of the topic of this type and key, the same on every
  * device that has the tool, and follows it. The empty key is the one topic of
  * that type the whole tool shares; other keys make more, for example one per
  * game, or one per item (`topic('comments', itemHash)`).
  */
 export const topic = (topicType, key = '') => call('topic', topicType, key);
 
-/** Resolves with `{ ref, topicType, key }` for every topic this device follows. */
+/** Resolves with `{ id, topicType, key }` for every topic this device follows. */
 export const listTopics = () => call('listTopics');
 
 /**
  * Publishes an operation. `refs` are hashes of the operations this one is
  * about (a reply, an edit). Rejects if the tool's rules refuse it.
  */
-export const createOperation = (ref, opType, payload, refs = []) =>
-	call('createOperation', ref, opType, payload, refs);
+export const createOperation = (topicId, opType, payload, refs = []) =>
+	call('createOperation', topicId, opType, payload, refs);
 
 /** Resolves with `{ name, avatarBlobHash }` of the person using the tool. */
 export const profile = () => call('profile');
@@ -61,12 +61,12 @@ export const blobUrl = blobHash => `./__blobs/${blobHash}`;
  * operations, oldest first: `{ hash, author, timestamp, type, payload, deps }`.
  * Returns a function that stops listening.
  */
-export const subscribeLogs = (ref, onLogs) => listen('logs', ref, onLogs);
+export const subscribeLogs = (topicId, onLogs) => listen('logs', topicId, onLogs);
 
-function listen(what, ref, onValue) {
+function listen(what, topicId, onValue) {
 	const subscription = ++lastId;
 	listeners.set(subscription, onValue);
-	send({ kind: 'subscribe', what, subscription, ref });
+	send({ kind: 'subscribe', what, subscription, topicId });
 	return () => {
 		listeners.delete(subscription);
 		send({ kind: 'unsubscribe', subscription });
@@ -75,17 +75,17 @@ function listen(what, ref, onValue) {
 
 /**
  * Starts a private topic of this type (one with `"private": true`) and
- * resolves with its ref. Only its members can read or write it, and this
- * device is its first, able to add others. Share the ref so others can call
- * `joinSpace(topicType, ref)` and wait to be added.
+ * resolves with its id. Only its members can read or write it, and this
+ * device is its first, able to add others. Share the id so others can call
+ * `joinSpace(topicType, topicId)` and wait to be added.
  */
 export const createSpace = topicType => call('createSpace', topicType);
 
 /**
- * Follows the private topic with this ref, someone else started, and resolves
- * with the ref. It stays empty until someone in it adds this device.
+ * Follows the private topic with this id, someone else started, and resolves
+ * with the id. It stays empty until someone in it adds this device.
  */
-export const joinSpace = (topicType, ref) => call('joinSpace', topicType, ref);
+export const joinSpace = (topicType, topicId) => call('joinSpace', topicType, topicId);
 
 /**
  * Resolves with this device's key bundle: what a member of a private topic
@@ -99,15 +99,15 @@ export const myKeyBundle = () => call('myKeyBundle');
  * with their member id. `access` is 'read', 'write' or 'manage' (may add and
  * remove others).
  */
-export const addMember = (ref, keyBundle, access = 'write') =>
-	call('addMember', ref, keyBundle, access);
+export const addMember = (topicId, keyBundle, access = 'write') =>
+	call('addMember', topicId, keyBundle, access);
 
 /** Removes a member: what is written from then on is out of their reach. */
-export const removeMember = (ref, member) => call('removeMember', ref, member);
+export const removeMember = (topicId, member) => call('removeMember', topicId, member);
 
 /**
  * Calls `onMembers` with `{ member, access }[]`, who is in the private topic,
  * now and after each change. It is empty until this device is in it. Returns a
  * function that stops listening.
  */
-export const subscribeMembers = (ref, onMembers) => listen('members', ref, onMembers);
+export const subscribeMembers = (topicId, onMembers) => listen('members', topicId, onMembers);

@@ -8,7 +8,7 @@ use std::{
 
 use serde_json::Value;
 use tokio::sync::watch;
-use tool::Tool;
+use tool::{Tool, TopicId};
 
 use sandbox::Sandbox;
 use schema::SchemaValidator;
@@ -63,23 +63,20 @@ impl ToolStore {
             return Err(NodeError::PrivateTopicType(topic_type.to_string()));
         }
         self.follow(Topic {
-            topic_ref: self.tool.topic_ref(topic_type, key)?,
+            id: self.tool.topic_id(topic_type, key)?,
             topic_type: topic_type.to_string(),
             key: key.to_string(),
         })
     }
 
-    /// The private topic of this type that p2panda knows as `space_ref`,
+    /// The private topic of this type that p2panda knows as `topic_id`,
     /// which this device then follows.
-    pub fn space(&self, topic_type: &str, space_ref: &str) -> Result<Topic, NodeError> {
+    pub fn space(&self, topic_type: &str, topic_id: TopicId) -> Result<Topic, NodeError> {
         if !self.is_private(topic_type) {
             return Err(NodeError::PublicTopicType(topic_type.to_string()));
         }
-        if blake3::Hash::from_hex(space_ref).is_err() {
-            return Err(NodeError::UnknownTopic(space_ref.to_string()));
-        }
         self.follow(Topic {
-            topic_ref: space_ref.to_string(),
+            id: topic_id,
             topic_type: topic_type.to_string(),
             key: String::new(),
         })
@@ -94,7 +91,7 @@ impl ToolStore {
 
     fn follow(&self, topic: Topic) -> Result<Topic, NodeError> {
         let database = self.database();
-        let already_followed = database.topic_type(&topic.topic_ref)?.is_some();
+        let already_followed = database.topic_type(&topic.id)?.is_some();
         database.insert_topic(&topic)?;
         drop(database);
         if !already_followed {
@@ -108,7 +105,7 @@ impl ToolStore {
     /// `refs` plus the topic's current heads.
     pub fn prepare(
         &self,
-        topic: &str,
+        topic: &TopicId,
         author: &str,
         op_type: &str,
         payload: &Value,
@@ -166,7 +163,7 @@ impl ToolStore {
 
     /// Takes in an operation another author published, in whatever order it
     /// arrives. It shows up in the streams once the processors accept it.
-    pub fn receive(&self, topic: &str, seq: u64, op: &Op) -> Result<(), NodeError> {
+    pub fn receive(&self, topic: &TopicId, seq: u64, op: &Op) -> Result<(), NodeError> {
         let database = self.database();
         // A topic is only followed after working its id out from its type and
         // key, so an operation can't make a topic count as another type.

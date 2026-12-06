@@ -55,17 +55,17 @@ import {
 } from './__api.js';
 ```
 
-- `topic(topicType, key = '')` resolves with a topic's ref. The same type and
+- `topic(topicType, key = '')` resolves with a topic's id. The same type and
   key give the same topic on every device that has the tool, so everyone who
   calls `topic('items')` shares one list. Use other keys for more topics of a
   type: a fresh id for each new game (share that id in an operation), or
   something everyone can work out, like `topic('comments', itemHash)`.
-- `listTopics()` resolves with `{ ref, topicType, key }[]`: the topics this
+- `listTopics()` resolves with `{ id, topicType, key }[]`: the topics this
   device follows.
-- `createOperation(ref, opType, payload, refs = [])` resolves with the new
+- `createOperation(topicId, opType, payload, refs = [])` resolves with the new
   operation's hash, or rejects if the tool's rules refuse it. `refs` are the
   hashes of operations this one is about, such as the item an edit changes.
-- `subscribeLogs(ref, onLogs)` calls `onLogs` with the topic's logs, now and
+- `subscribeLogs(topicId, onLogs)` calls `onLogs` with the topic's logs, now and
   after each change, and returns a function that stops it. There is one log
   per author, `{ author, ops }`, with that author's valid operations oldest
   first. An operation is `{ hash, author, timestamp, type, payload, deps }`.
@@ -78,21 +78,21 @@ import {
 A topic type with `"private": true` holds topics only their members can read
 or write; everyone else sees nothing, not even on the mailbox.
 
-- `createSpace(topicType)` starts one and resolves with its ref. This device
+- `createSpace(topicType)` starts one and resolves with its id. This device
   is its first member and can add others. `topic()` does not take private
   types.
-- Others join with `joinSpace(topicType, ref)`, which follows the topic and
-  stays empty until someone in it adds them. Share the ref so they can, for
+- Others join with `joinSpace(topicType, topicId)`, which follows the topic and
+  stays empty until someone in it adds them. Share the id so they can, for
   example in an operation in a public topic.
 - `myKeyBundle()` resolves with what a member needs to add this device. The
   tool decides how it travels, such as in a public operation (`request-join`)
   that a member answers.
-- `addMember(ref, keyBundle, access = 'write')` resolves with the new
+- `addMember(topicId, keyBundle, access = 'write')` resolves with the new
   member's id. `access` is `'read'`, `'write'` or `'manage'` (may add and
   remove others).
-- `removeMember(ref, member)`: what is written from then on is out of their
+- `removeMember(topicId, member)`: what is written from then on is out of their
   reach.
-- `subscribeMembers(ref, onMembers)` calls `onMembers` with
+- `subscribeMembers(topicId, onMembers)` calls `onMembers` with
   `{ member, access }[]` now and after each change. `member` is the same id as
   an operation's `author`.
 

@@ -14,6 +14,7 @@ pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notificati
 pub use op::{Op, Status};
 pub use p2panda::Credentials;
 pub use space::SpaceMember;
+pub use tool::TopicId;
 pub use tool_store::ToolStore;
 pub use topic::Topic;
 
@@ -92,17 +93,15 @@ pub struct ToolNode {
     mailboxes: ToolMailboxes,
     store: ToolStore,
     credentials: Credentials,
-    following: Mutex<HashMap<String, Following>>,
+    following: Mutex<HashMap<TopicId, Following>>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
     published: ToolMailboxStore,
     wants_mailbox: AtomicBool,
     pool: sqlx::SqlitePool,
 }
 
-fn p2panda_topic(topic_ref: &str) -> Result<p2panda::Topic, NodeError> {
-    let bytes = blake3::Hash::from_hex(topic_ref)
-        .map_err(|_| NodeError::UnknownTopic(topic_ref.to_string()))?;
-    Ok(p2panda::Topic::from(*bytes.as_bytes()))
+fn p2panda_topic(topic_id: &TopicId) -> p2panda::Topic {
+    p2panda::Topic::from(*topic_id.as_bytes())
 }
 
 fn open_store(
@@ -215,19 +214,19 @@ impl ToolNode {
     /// adds this device.
     pub(crate) async fn follow(&self, topic: &Topic) -> Result<(), ToolNodeError> {
         let mut following = self.following.lock().await;
-        if following.contains_key(&topic.topic_ref) {
+        if following.contains_key(&topic.id) {
             return Ok(());
         }
-        let p2panda_topic = p2panda_topic(&topic.topic_ref)?;
+        let p2panda_topic = p2panda_topic(&topic.id);
         if !self.store.is_private(&topic.topic_type) {
             let (publisher, subscription) = self
                 .p2panda
                 .stream_from::<Envelope>(p2panda_topic, StreamFrom::Frontier, None)
                 .await
                 .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-            following.insert(topic.topic_ref.clone(), Following::Topic(publisher.clone()));
+            following.insert(topic.id, Following::Topic(publisher.clone()));
             drop(following);
-            self.take_in(&topic.topic_ref, subscription, None).await;
+            self.take_in(&topic.id, subscription, None).await;
             return self.take_in_from_mailboxes(p2panda_topic, publisher).await;
         }
         let (pending, subscription) = self
@@ -237,7 +236,7 @@ impl ToolNode {
             .map_err(space_error)?;
         let importer = pending.publisher().clone();
         let space = Arc::new(PrivateSpace::default());
-        following.insert(topic.topic_ref.clone(), Following::Space(space.clone()));
+        following.insert(topic.id, Following::Space(space.clone()));
         drop(following);
         let joining = space.clone();
         self.tasks.lock().await.push(tokio::spawn(async move {
@@ -249,20 +248,19 @@ impl ToolNode {
                 Err(error) => eprintln!("Could not join a private topic: {error}"),
             }
         }));
-        self.take_in(&topic.topic_ref, subscription, Some(space))
-            .await;
+        self.take_in(&topic.id, subscription, Some(space)).await;
         self.take_in_from_mailboxes(p2panda_topic, importer).await
     }
 
     pub(crate) async fn take_in(
         &self,
-        topic_ref: &str,
+        topic_id: &TopicId,
         events: impl Stream<Item = StreamEvent<Envelope>> + Unpin + Send + 'static,
         space: Option<Arc<PrivateSpace>>,
     ) {
         self.tasks.lock().await.push(tokio::spawn(take_in(
             self.store.clone(),
-            topic_ref.to_string(),
+            *topic_id,
             events,
             space,
         )));
@@ -272,24 +270,24 @@ impl ToolNode {
     /// accept it. Resolves with its hash after it has been taken in here.
     pub async fn publish(
         &self,
-        topic_ref: &str,
+        topic_id: &TopicId,
         op_type: &str,
         payload: Value,
         refs: Vec<String>,
     ) -> Result<String, ToolNodeError> {
         let deps = self
             .store
-            .prepare(topic_ref, &self.author(), op_type, &payload, refs)?;
+            .prepare(topic_id, &self.author(), op_type, &payload, refs)?;
         let envelope = Envelope {
             deps,
             op_type: op_type.to_string(),
             payload,
         };
-        let topic = p2panda_topic(topic_ref)?;
+        let topic = p2panda_topic(topic_id);
         let publish_error = |error: String| ToolNodeError::Publish(error);
         let following = self.following.lock().await;
-        let (hash, log_id) = match following.get(topic_ref) {
-            None => return Err(NodeError::UnknownTopic(topic_ref.to_string()).into()),
+        let (hash, log_id) = match following.get(topic_id) {
+            None => return Err(NodeError::UnknownTopic(topic_id.to_string()).into()),
             Some(Following::Topic(publisher)) => {
                 let published = publisher
                     .publish(envelope)
@@ -358,7 +356,7 @@ impl ToolNode {
 /// shows who is in it as that changes.
 async fn take_in(
     store: ToolStore,
-    topic_ref: String,
+    topic_id: TopicId,
     mut events: impl Stream<Item = StreamEvent<Envelope>> + Unpin,
     space: Option<Arc<PrivateSpace>>,
 ) {
@@ -387,8 +385,8 @@ async fn take_in(
             payload: envelope.payload,
             deps: envelope.deps,
         };
-        if let Err(error) = store.receive(&topic_ref, u64::from(header.seq_num), &op) {
-            eprintln!("Could not take in {} of {topic_ref}: {error}", op.hash);
+        if let Err(error) = store.receive(&topic_id, u64::from(header.seq_num), &op) {
+            eprintln!("Could not take in {} of {topic_id}: {error}", op.hash);
             continue;
         }
         if let Err(error) = operation.ack().await {

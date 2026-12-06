@@ -18,7 +18,7 @@
 		subscription: number;
 		method: string;
 		args: unknown[];
-		ref: string;
+		topicId: string;
 	}
 
 	function answer(message: object) {
@@ -42,14 +42,14 @@
 		const message = event.data;
 		if (message.kind === 'call') answerCall(message);
 		if (message.kind === 'subscribe') {
-			const { subscription, ref, what } = message;
+			const { subscription, topicId, what } = message;
 			const api = backend.toolApi(toolId, preview);
 			const update = (value: unknown) =>
 				answer({ kind: 'update', subscription, value });
 			const stop =
 				what === 'members'
-					? api.subscribeMembers(ref, update)
-					: api.subscribeLogs(ref, update);
+					? api.subscribeMembers(topicId, update)
+					: api.subscribeLogs(topicId, update);
 			stopUpdates.set(subscription, stop);
 		}
 		if (message.kind === 'unsubscribe') stopListening(message.subscription);

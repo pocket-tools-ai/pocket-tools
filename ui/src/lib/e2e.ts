@@ -37,14 +37,14 @@ const toolApiForTests = {
 	call: (toolId: string, method: string, args: unknown[]) =>
 		backend.toolApi(toolId, false).call(method, args),
 	/** What the topic's logs hold now; the first call starts watching them. */
-	logs: (toolId: string, ref: string) =>
-		watch<ToolLog[]>(toolId, `logs ${ref}`, onLogs =>
-			backend.toolApi(toolId, false).subscribeLogs(ref, onLogs),
+	logs: (toolId: string, topicId: string) =>
+		watch<ToolLog[]>(toolId, `logs ${topicId}`, onLogs =>
+			backend.toolApi(toolId, false).subscribeLogs(topicId, onLogs),
 		),
 	/** Who is in the private topic now; the first call starts watching. */
-	members: (toolId: string, ref: string) =>
-		watch<ToolMember[]>(toolId, `members ${ref}`, onMembers =>
-			backend.toolApi(toolId, false).subscribeMembers(ref, onMembers),
+	members: (toolId: string, topicId: string) =>
+		watch<ToolMember[]>(toolId, `members ${topicId}`, onMembers =>
+			backend.toolApi(toolId, false).subscribeMembers(topicId, onMembers),
 		),
 };
 
