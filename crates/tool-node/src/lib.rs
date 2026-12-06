@@ -91,7 +91,7 @@ type ToolMailboxes = Mailboxes<MailboxOperation, ToolMailboxStore>;
 pub struct ToolNode {
     p2panda: p2panda::Node,
     mailboxes: ToolMailboxes,
-    data: ToolStore,
+    store: ToolStore,
     credentials: Credentials,
     following: Mutex<HashMap<String, Following>>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
@@ -152,24 +152,24 @@ impl ToolNode {
         dir: &Path,
         database_key: &[u8; 32],
     ) -> Result<Self, ToolNodeError> {
-        let data = open_store(tool, schema_validator, sandbox, dir, database_key)?;
+        let store = open_store(tool, schema_validator, sandbox, dir, database_key)?;
         let pool = open_p2panda_database(&dir.join(NETWORK_DATABASE), database_key).await?;
         let builder = p2panda::Node::builder()
-            .network_id(*data.tool().network_id().as_bytes())
+            .network_id(*store.tool().network_id().as_bytes())
             .credentials(credentials.clone())
             .database_pool(pool.clone())
             .mdns_mode(MdnsDiscoveryMode::Active)
             // An operation counts as handled once it went through the tool's
             // rules, not as soon as p2panda hands it over.
             .ack_policy(AckPolicy::Explicit);
-        Self::spawn(builder, pool, dir, data, credentials).await
+        Self::spawn(builder, pool, dir, store, credentials).await
     }
 
     async fn spawn(
         builder: p2panda::NodeBuilder,
         pool: sqlx::SqlitePool,
         dir: &Path,
-        data: ToolStore,
+        store: ToolStore,
         credentials: Credentials,
     ) -> Result<Self, ToolNodeError> {
         let p2panda = builder
@@ -191,7 +191,7 @@ impl ToolNode {
         let network = ToolNode {
             p2panda,
             mailboxes,
-            data,
+            store,
             credentials,
             following: Mutex::new(HashMap::new()),
             tasks: Mutex::new(Vec::new()),
@@ -199,7 +199,7 @@ impl ToolNode {
             wants_mailbox: AtomicBool::new(false),
             pool,
         };
-        for topic in network.data.followed_topics()? {
+        for topic in network.store.followed_topics()? {
             network.follow(&topic).await?;
         }
         Ok(network)
@@ -210,13 +210,13 @@ impl ToolNode {
         self.credentials.verifying_key().to_hex()
     }
 
-    pub fn data(&self) -> &ToolStore {
-        &self.data
+    pub fn store(&self) -> &ToolStore {
+        &self.store
     }
 
     /// Follows the topic of this type and key, the same one on every device.
     pub async fn topic(&self, topic_type: &str, key: &str) -> Result<Topic, ToolNodeError> {
-        let topic = self.data.topic(topic_type, key)?;
+        let topic = self.store.topic(topic_type, key)?;
         self.follow(&topic).await?;
         Ok(topic)
     }
@@ -229,7 +229,7 @@ impl ToolNode {
             return Ok(());
         }
         let p2panda_topic = p2panda_topic(&topic.topic_ref)?;
-        if !self.data.is_private(&topic.topic_type) {
+        if !self.store.is_private(&topic.topic_type) {
             let (publisher, subscription) = self
                 .p2panda
                 .stream_from::<Envelope>(p2panda_topic, StreamFrom::Frontier, None)
@@ -271,7 +271,7 @@ impl ToolNode {
         space: Option<Arc<PrivateSpace>>,
     ) {
         self.tasks.lock().await.push(tokio::spawn(take_in(
-            self.data.clone(),
+            self.store.clone(),
             topic_ref.to_string(),
             events,
             space,
@@ -288,7 +288,7 @@ impl ToolNode {
         refs: Vec<String>,
     ) -> Result<String, ToolNodeError> {
         let deps = self
-            .data
+            .store
             .prepare(topic_ref, &self.author(), op_type, &payload, refs)?;
         let envelope = Envelope {
             deps,
@@ -323,7 +323,7 @@ impl ToolNode {
             }
         };
         drop(following);
-        self.data.wait_until_final(&hash).await;
+        self.store.wait_until_final(&hash).await;
 
         let log = AuthorLog {
             author: self.credentials.verifying_key(),
@@ -374,7 +374,7 @@ impl ToolNode {
 /// then tells p2panda it has been dealt with. For a private topic, also
 /// shows who is in it as that changes.
 async fn take_in(
-    data: ToolStore,
+    store: ToolStore,
     topic_ref: String,
     mut events: impl Stream<Item = StreamEvent<Envelope>> + Unpin,
     space: Option<Arc<PrivateSpace>>,
@@ -404,7 +404,7 @@ async fn take_in(
             payload: envelope.payload,
             deps: envelope.deps,
         };
-        if let Err(error) = data.receive(&topic_ref, u64::from(header.seq_num), &op) {
+        if let Err(error) = store.receive(&topic_ref, u64::from(header.seq_num), &op) {
             eprintln!("Could not take in {} of {topic_ref}: {error}", op.hash);
             continue;
         }

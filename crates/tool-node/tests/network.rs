@@ -48,7 +48,7 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
         .await
         .unwrap();
 
-    let mut log = Box::pin(network.data().log(&items.topic_ref, &network.author()));
+    let mut log = Box::pin(network.store().log(&items.topic_ref, &network.author()));
     let ops = next(&mut log).await;
     assert_eq!(ops.len(), 1);
     assert_eq!(ops[0].hash, hash);
@@ -81,7 +81,7 @@ async fn each_operation_depends_on_the_previous_heads() {
         .await
         .unwrap();
 
-    let mut log = Box::pin(network.data().log(&items.topic_ref, &network.author()));
+    let mut log = Box::pin(network.store().log(&items.topic_ref, &network.author()));
     let ops = next(&mut log).await;
     assert_eq!(ops[1].deps, vec![first]);
     network.close().await;
@@ -117,7 +117,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         ))))
     ));
 
-    let mut log = Box::pin(network.data().log(&items.topic_ref, &network.author()));
+    let mut log = Box::pin(network.store().log(&items.topic_ref, &network.author()));
     assert_eq!(next(&mut log).await, Vec::new());
     network.close().await;
 }
@@ -152,7 +152,7 @@ async fn everything_is_still_there_after_reopening() {
         )
         .await
         .unwrap();
-    let mut log = Box::pin(reopened.data().log(&items.topic_ref, &reopened.author()));
+    let mut log = Box::pin(reopened.store().log(&items.topic_ref, &reopened.author()));
     let texts: Vec<_> = next(&mut log)
         .await
         .into_iter()
@@ -211,7 +211,7 @@ async fn two_devices_catch_up_through_a_mailbox() {
         .unwrap();
 
     joan.topic("items", "").await.unwrap();
-    let mut martas_log_on_joans = Box::pin(joan.data().log(&items.topic_ref, &marta.author()));
+    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.topic_ref, &marta.author()));
     let mut seen = next(&mut martas_log_on_joans).await;
     while seen.is_empty() {
         seen = next(&mut martas_log_on_joans).await;
@@ -227,7 +227,7 @@ async fn two_devices_catch_up_through_a_mailbox() {
     )
     .await
     .unwrap();
-    let mut joans_log_on_martas = Box::pin(marta.data().log(&items.topic_ref, &joan.author()));
+    let mut joans_log_on_martas = Box::pin(marta.store().log(&items.topic_ref, &joan.author()));
     let mut seen = next(&mut joans_log_on_martas).await;
     while seen.is_empty() {
         seen = next(&mut joans_log_on_martas).await;
@@ -262,7 +262,7 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
     let joan = open(joans_dir.path(), &Credentials::generate()).await;
     joan.add_mailbox(mailbox.client()).await;
     joan.topic("items", "").await.unwrap();
-    let mut martas_log_on_joans = Box::pin(joan.data().log(&items.topic_ref, &marta.author()));
+    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.topic_ref, &marta.author()));
     let mut seen = next(&mut martas_log_on_joans).await;
     while seen.is_empty() {
         seen = next(&mut martas_log_on_joans).await;
@@ -272,7 +272,7 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
 }
 
 async fn texts_by(node: &ToolNode, topic: &str, author: &str) -> Vec<String> {
-    let mut log = Box::pin(node.data().log(topic, author));
+    let mut log = Box::pin(node.store().log(topic, author));
     next(&mut log)
         .await
         .iter()
@@ -281,7 +281,7 @@ async fn texts_by(node: &ToolNode, topic: &str, author: &str) -> Vec<String> {
 }
 
 async fn until_texts(node: &ToolNode, topic: &str, author: &str, expected: &[&str]) {
-    let mut log = Box::pin(node.data().log(topic, author));
+    let mut log = Box::pin(node.store().log(topic, author));
     loop {
         let texts: Vec<String> = next(&mut log)
             .await
@@ -399,7 +399,7 @@ async fn two_devices_catch_up_through_a_mailbox_server() {
         .unwrap();
 
     joan.topic("items", "").await.unwrap();
-    let mut martas_log_on_joans = Box::pin(joan.data().log(&items.topic_ref, &marta.author()));
+    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.topic_ref, &marta.author()));
     let mut seen = next(&mut martas_log_on_joans).await;
     while seen.is_empty() {
         seen = next(&mut martas_log_on_joans).await;

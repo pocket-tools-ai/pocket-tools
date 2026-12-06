@@ -12,7 +12,7 @@ use tool_node::{Op, SpaceMember, ToolStore, Topic};
 use crate::{filesystem::FileSystem, open_tools::OpenTools, tools::LoadedTools};
 
 async fn tool_store(open_tools: &OpenTools, tool_id: &str) -> Result<ToolStore, String> {
-    Ok(open_tools.get(tool_id).await?.data().clone())
+    Ok(open_tools.get(tool_id).await?.store().clone())
 }
 
 /// Starts the tool's network; it runs until the tool is closed.

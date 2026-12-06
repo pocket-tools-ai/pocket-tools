@@ -96,7 +96,7 @@ impl ToolNode {
     /// Starts a private topic of this type, with this device as its first
     /// member, able to add others. p2panda gives it its ref.
     pub async fn create_space(&self, topic_type: &str) -> Result<Topic, ToolNodeError> {
-        if !self.data.is_private(topic_type) {
+        if !self.store.is_private(topic_type) {
             return Err(NodeError::PublicTopicType(topic_type.to_string()).into());
         }
         let (created, subscription) = self
@@ -104,7 +104,7 @@ impl ToolNode {
             .create_space::<Envelope>()
             .await
             .map_err(space_error)?;
-        let topic = self.data.space(topic_type, &created.id().to_hex())?;
+        let topic = self.store.space(topic_type, &created.id().to_hex())?;
         let p2panda_topic = p2panda_topic(&topic.topic_ref)?;
         let importer = created.publisher().clone();
         let space = Arc::new(PrivateSpace::joined(created));
@@ -126,7 +126,7 @@ impl ToolNode {
         topic_type: &str,
         space_ref: &str,
     ) -> Result<Topic, ToolNodeError> {
-        let topic = self.data.space(topic_type, space_ref)?;
+        let topic = self.store.space(topic_type, space_ref)?;
         self.follow(&topic).await?;
         Ok(topic)
     }
