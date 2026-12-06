@@ -1,14 +1,23 @@
-//! What a tool's node gives Dash Chat's mailboxes: the operations it carries,
-//! how logs are named on the mailbox, and where it reads them from.
+//! A tool's node and Dash Chat's mailboxes: the operations it leaves there,
+//! how logs are named on the mailbox, where it reads them from, and how it
+//! reaches mailboxes and hands them what it published.
 
-use std::{collections::BTreeMap, fmt, str::FromStr};
+use std::{collections::BTreeMap, fmt, str::FromStr, sync::atomic::Ordering, time::Duration};
 
 use futures::TryStreamExt;
-use mailbox_client::{MailboxItem, MailboxKey, SeqNum, store::MailboxStore};
-use p2panda::{
-    Hash, Topic, VerifyingKey,
-    operation::{Header, LogId, Operation},
+use mailbox_client::{
+    MailboxClient, MailboxItem, MailboxKey, NoopUnfetchedBlobTracker, SeqNum,
+    backends::toy::ToyMailboxClient, store::MailboxStore,
 };
+use p2panda::{
+    Credentials, Hash, Topic, VerifyingKey,
+    operation::{Header, LogId, Operation},
+    streams::StreamPublisher,
+};
+use serde_json::Value;
+use tokio_stream::{StreamExt, wrappers::ReceiverStream};
+
+use crate::{ToolMailboxes, ToolNode, ToolNodeError, p2panda_topic, processors::Envelope};
 use p2panda_core::Body;
 use p2panda_store::{SqliteStore, logs::LogStore, topics::TopicStore};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -192,4 +201,152 @@ mod header_bytes {
         let bytes = serde_bytes::ByteBuf::deserialize(deserializer)?;
         Header::decode(&bytes).map_err(serde::de::Error::custom)
     }
+}
+
+impl ToolNode {
+    /// From now on, also catch up through this mailbox and leave what this
+    /// device publishes there.
+    pub async fn add_mailbox(&self, mailbox: impl MailboxClient<MailboxOperation>) {
+        self.wants_mailbox.store(true, Ordering::Relaxed);
+        self.mailboxes.register(mailbox).await;
+        self.mailboxes.request_sync(None).await;
+    }
+
+    /// From now on, catch up through the mailbox server at `url` (one of Dash
+    /// Chat's) and leave what this device publishes there. A mailbox can fail
+    /// to answer right as the node starts, while its network settles, so this
+    /// keeps trying until the node closes.
+    pub async fn connect_mailbox(&self, url: &str) {
+        self.wants_mailbox.store(true, Ordering::Relaxed);
+        let mailboxes = self.mailboxes.clone();
+        let credentials = self.credentials.clone();
+        let url = url.to_string();
+        let connecting = tokio::spawn(async move {
+            let mut wait = Duration::from_millis(500);
+            while let Err(error) = reach_mailbox(&mailboxes, &credentials, &url).await {
+                eprintln!("{error}; trying again in {wait:?}");
+                tokio::time::sleep(wait).await;
+                wait = (wait * 2).min(Duration::from_secs(30));
+            }
+        });
+        self.tasks.lock().await.push(connecting);
+    }
+
+    pub(crate) async fn take_in_from_mailboxes(
+        &self,
+        topic: p2panda::Topic,
+        importer: StreamPublisher<Envelope>,
+    ) -> Result<(), ToolNodeError> {
+        let from_mailboxes = self
+            .mailboxes
+            .subscribe(topic)
+            .await
+            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
+        if let Some(from_mailboxes) = from_mailboxes {
+            // p2panda checks what arrives and drops what it already has.
+            let operations = ReceiverStream::new(from_mailboxes).map(Operation::from);
+            self.tasks.lock().await.push(tokio::spawn(async move {
+                if let Err(error) = importer.import(operations).await {
+                    eprintln!("Could not take in operations from mailboxes: {error}");
+                }
+            }));
+        }
+        self.mailboxes.request_sync(Some(topic)).await;
+        Ok(())
+    }
+
+    /// Whether every mailbox this node reaches holds all this device published
+    /// in the tool. Without a mailbox to reach, there is nothing to wait for.
+    pub async fn mailboxes_have_all_ours(&self) -> Result<bool, ToolNodeError> {
+        if !self.wants_mailbox.load(Ordering::Relaxed) {
+            return Ok(true);
+        }
+        let mailboxes = self.mailboxes.active_mailbox_ids().borrow().clone();
+        if mailboxes.is_empty() {
+            return Ok(false);
+        }
+        let ours = self.credentials.verifying_key();
+        let failed = |error: anyhow::Error| ToolNodeError::Mailbox {
+            url: String::new(),
+            reason: error.to_string(),
+        };
+        for topic in self.data.followed_topics()? {
+            let topic = p2panda_topic(&topic.topic_ref)?;
+            let heights = self
+                .published
+                .get_log_heights(&topic)
+                .await
+                .map_err(failed)?;
+            for (log, height) in heights.into_iter().filter(|(log, _)| log.author == ours) {
+                let held = self
+                    .mailboxes
+                    .operation_tracker()
+                    .get_synced_for_log(&topic, &log)
+                    .await
+                    .map_err(failed)?;
+                if mailboxes
+                    .iter()
+                    .any(|mailbox| held.get(mailbox).is_none_or(|seq| *seq < height))
+                {
+                    return Ok(false);
+                }
+            }
+        }
+        Ok(true)
+    }
+
+    /// Closes once the mailboxes hold all this device published, so whoever
+    /// the tool is shared with gets it even if the person left right away;
+    /// after `limit`, closes anyway and the rest goes next time.
+    pub async fn close_once_delivered(&self, limit: Duration) {
+        let deadline = tokio::time::Instant::now() + limit;
+        while tokio::time::Instant::now() < deadline {
+            match self.mailboxes_have_all_ours().await {
+                Ok(true) => break,
+                Ok(false) => {}
+                Err(error) => {
+                    eprintln!("{error}");
+                    break;
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+        self.close().await;
+    }
+}
+
+async fn reach_mailbox(
+    mailboxes: &ToolMailboxes,
+    credentials: &Credentials,
+    url: &str,
+) -> Result<(), ToolNodeError> {
+    let unreachable = |reason: String| ToolNodeError::Mailbox {
+        url: url.to_string(),
+        reason,
+    };
+    let health: Value = mailbox_client::HTTP_CLIENT
+        .get(format!("{}/health", url.trim_end_matches('/')))
+        .send()
+        .await
+        .map_err(|error| unreachable(error.to_string()))?
+        .error_for_status()
+        .map_err(|error| unreachable(error.to_string()))?
+        .json()
+        .await
+        .map_err(|error| unreachable(error.to_string()))?;
+    let mailbox_id = health["endpoint_id"]
+        .as_str()
+        .ok_or_else(|| unreachable("its health answer has no endpoint_id".to_string()))?;
+    let our_endpoint = iroh::EndpointId::from_bytes(credentials.verifying_key().as_bytes())
+        .map_err(|error| unreachable(error.to_string()))?;
+    let client = ToyMailboxClient::new(
+        mailbox_id.to_string(),
+        url,
+        our_endpoint,
+        std::sync::Arc::new(NoopUnfetchedBlobTracker),
+        mailboxes.upload_tracker(),
+    );
+    mailboxes.register(client).await;
+    mailboxes.request_sync(None).await;
+    Ok(())
 }

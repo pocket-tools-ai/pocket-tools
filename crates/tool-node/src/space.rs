@@ -2,7 +2,14 @@ use p2panda::spaces::{AccessLevel, ActorId, Space};
 use serde::Serialize;
 use tokio::sync::{Mutex, watch};
 
-use crate::processors::Envelope;
+use std::{str::FromStr, sync::Arc, time::Duration};
+
+use p2panda::spaces::Member;
+
+use crate::{
+    Following, NodeError, ToolNode, ToolNodeError, Topic, p2panda_topic, processors::Envelope,
+    space_error,
+};
 
 /// Someone in a private topic, and what they may do there.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -83,4 +90,120 @@ pub(crate) fn from_hex(hex: &str) -> Option<Vec<u8>> {
         .step_by(2)
         .map(|at| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok())
         .collect()
+}
+
+impl ToolNode {
+    /// Starts a private topic of this type, with this device as its first
+    /// member, able to add others. The key should be new: someone else may
+    /// have started a topic with the same type and key.
+    pub async fn create_space(&self, topic_type: &str, key: &str) -> Result<Topic, ToolNodeError> {
+        if !self.is_private(topic_type) {
+            return Err(space_error(format!(
+                "topic type {topic_type} is not private"
+            )));
+        }
+        let topic = self.data.topic(topic_type, key)?;
+        let mut following = self.following.lock().await;
+        if following.contains_key(&topic.topic_ref) {
+            return Err(space_error(format!(
+                "this device already follows the {topic_type} topic {key}"
+            )));
+        }
+        let p2panda_topic = p2panda_topic(&topic.topic_ref)?;
+        let (created, subscription) = self
+            .p2panda
+            .create_space_with_id::<Envelope>(*p2panda_topic.as_bytes())
+            .await
+            .map_err(space_error)?;
+        let importer = created.publisher().clone();
+        let space = Arc::new(PrivateSpace::joined(created));
+        space.refresh_members().await;
+        following.insert(topic.topic_ref.clone(), Following::Space(space.clone()));
+        drop(following);
+        self.take_in(&topic.topic_ref, subscription, Some(space))
+            .await;
+        self.take_in_from_mailboxes(p2panda_topic, importer).await?;
+        Ok(topic)
+    }
+
+    async fn private_space(&self, topic_ref: &str) -> Result<Arc<PrivateSpace>, ToolNodeError> {
+        match self.following.lock().await.get(topic_ref) {
+            Some(Following::Space(space)) => Ok(space.clone()),
+            Some(Following::Topic(_)) => Err(space_error(format!("{topic_ref} is not private"))),
+            None => Err(NodeError::UnknownTopic(topic_ref.to_string()).into()),
+        }
+    }
+
+    /// What someone else needs to add this device to a private topic.
+    pub async fn key_bundle(&self) -> Result<String, ToolNodeError> {
+        // The bundle is made when the node starts, and may not be ready yet.
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            match self.p2panda.me().await {
+                Ok(me) => return Ok(to_hex(&me.to_bytes())),
+                Err(error) if tokio::time::Instant::now() > deadline => {
+                    return Err(space_error(error));
+                }
+                Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
+            }
+        }
+    }
+
+    /// Adds whoever this key bundle belongs to; `access` is "read", "write"
+    /// or "manage".
+    pub async fn add_member(
+        &self,
+        topic_ref: &str,
+        key_bundle: &str,
+        access: &str,
+    ) -> Result<String, ToolNodeError> {
+        let access = access_level(access)
+            .ok_or_else(|| space_error(format!("{access} is not read, write or manage")))?;
+        let bytes = from_hex(key_bundle).ok_or_else(|| space_error("that is not a key bundle"))?;
+        let member = Member::from_bytes(&bytes).map_err(space_error)?;
+        let member_id = member.id();
+        self.p2panda
+            .register_member(member)
+            .await
+            .map_err(space_error)?;
+        let space = self.private_space(topic_ref).await?;
+        {
+            let joined = space.joined.lock().await;
+            let joined = joined
+                .as_ref()
+                .ok_or_else(|| space_error("this device is not in that topic yet"))?;
+            joined.add(member_id, access).await.map_err(space_error)?;
+        }
+        space.refresh_members().await;
+        self.mailboxes
+            .request_sync(Some(p2panda_topic(topic_ref)?))
+            .await;
+        Ok(member_id.to_hex())
+    }
+
+    /// Removes the member: what is written from now on is out of their reach.
+    pub async fn remove_member(&self, topic_ref: &str, member: &str) -> Result<(), ToolNodeError> {
+        let member = p2panda_core::identity::VerifyingKey::from_str(member).map_err(space_error)?;
+        let space = self.private_space(topic_ref).await?;
+        {
+            let joined = space.joined.lock().await;
+            let joined = joined
+                .as_ref()
+                .ok_or_else(|| space_error("this device is not in that topic yet"))?;
+            joined.remove(member).await.map_err(space_error)?;
+        }
+        space.refresh_members().await;
+        self.mailboxes
+            .request_sync(Some(p2panda_topic(topic_ref)?))
+            .await;
+        Ok(())
+    }
+
+    /// Who is in the private topic, as it changes. Empty until this device is in it.
+    pub async fn members(
+        &self,
+        topic_ref: &str,
+    ) -> Result<watch::Receiver<Vec<SpaceMember>>, ToolNodeError> {
+        Ok(self.private_space(topic_ref).await?.members.subscribe())
+    }
 }
