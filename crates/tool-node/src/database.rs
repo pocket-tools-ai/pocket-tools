@@ -142,13 +142,17 @@ impl Database {
         Ok(())
     }
 
-    /// Operations no processor has looked at yet, in the order they arrived.
-    pub fn received(&self) -> Result<Vec<String>, DatabaseError> {
+    /// Operations the processors have not finished with, in the order they
+    /// arrived.
+    pub fn unfinished(&self) -> Result<Vec<String>, DatabaseError> {
         let mut query = self
             .connection
-            .prepare("SELECT hash FROM operations WHERE status = ?1 ORDER BY position")?;
+            .prepare("SELECT hash FROM operations WHERE status IN (?1, ?2) ORDER BY position")?;
         let hashes = query
-            .query_map([Status::Received.as_column()], |row| row.get(0))?
+            .query_map(
+                [Status::Received.as_column(), Status::SchemaOk.as_column()],
+                |row| row.get(0),
+            )?
             .collect::<Result<_, _>>()?;
         Ok(hashes)
     }

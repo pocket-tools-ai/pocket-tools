@@ -106,7 +106,7 @@ fn open_store(
 ) -> Result<ToolStore, ToolNodeError> {
     let database = Database::open(&dir.join(DATA_DATABASE))
         .map_err(|error| ToolNodeError::Database(error.to_string()))?;
-    Ok(ToolStore::new(tool, database, schema_validator, sandbox))
+    Ok(ToolStore::new(tool, database, schema_validator, sandbox)?)
 }
 
 async fn open_pool(path: &Path) -> Result<sqlx::SqlitePool, ToolNodeError> {

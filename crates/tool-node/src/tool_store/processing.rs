@@ -2,12 +2,12 @@ use std::collections::HashMap;
 
 use super::ToolStore;
 use crate::{
-    Database, NodeError, Rejection,
+    Database, NodeError, Rejection, Status,
     processors::{self, dependencies::Verdict},
 };
 
 impl ToolStore {
-    /// Pushes every received operation as far as it can go, again and again
+    /// Pushes every unfinished operation as far as it can go, again and again
     /// while that lets others move: one becoming final can free those waiting
     /// on it.
     pub(super) fn run_processors(
@@ -17,7 +17,7 @@ impl ToolStore {
         let mut rejections = HashMap::new();
         loop {
             let mut any_became_final = false;
-            for hash in database.received()? {
+            for hash in database.unfinished()? {
                 let Some(rejection) = self.process(database, &hash)? else {
                     continue;
                 };
@@ -41,23 +41,26 @@ impl ToolStore {
         let Some(received) = database.op(hash)? else {
             return Ok(None);
         };
-        match processors::dependencies::process(database, &received)? {
-            Verdict::Waiting => return Ok(None),
-            Verdict::Rejected(rejection) => return Ok(Some(Err(rejection.into()))),
-            Verdict::Ready => {}
-        }
         let Some(topic_type) = database.topic_type(&received.topic)? else {
             return Ok(None);
         };
-        let schema_validator = self.schema_validator.as_ref();
-        if let Err(rejection) = processors::schema::process(
-            database,
-            &self.tool,
-            schema_validator,
-            &topic_type,
-            &received,
-        )? {
-            return Ok(Some(Err(rejection.into())));
+        // One that passed the schema step already passed the ones before it.
+        if received.status == Status::Received {
+            match processors::dependencies::process(database, &received)? {
+                Verdict::Waiting => return Ok(None),
+                Verdict::Rejected(rejection) => return Ok(Some(Err(rejection.into()))),
+                Verdict::Ready => {}
+            }
+            let schema_validator = self.schema_validator.as_ref();
+            if let Err(rejection) = processors::schema::process(
+                database,
+                &self.tool,
+                schema_validator,
+                &topic_type,
+                &received,
+            )? {
+                return Ok(Some(Err(rejection.into())));
+            }
         }
         let sandbox = self.sandbox.as_ref();
         let validated =

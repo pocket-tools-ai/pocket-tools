@@ -7,7 +7,7 @@ use futures::{Stream, StreamExt};
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::json;
-use tool_node::{Database, NodeError, Op, ToolStore};
+use tool_node::{Database, NodeError, Op, Status, ToolStore, Topic};
 
 fn list_with(database: Database) -> ToolStore {
     ToolStore::new(
@@ -16,6 +16,7 @@ fn list_with(database: Database) -> ToolStore {
         Arc::new(JsonSchemaValidator::default()),
         Arc::new(QuickJsSandbox::default()),
     )
+    .unwrap()
 }
 
 fn list() -> ToolStore {
@@ -290,4 +291,33 @@ async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
         vec![],
     );
     assert!(matches!(prepared, Err(NodeError::UnknownTopic(_))));
+}
+
+#[tokio::test]
+async fn work_left_unfinished_is_finished_on_opening() {
+    let database = Database::open_in_memory().unwrap();
+    let topic = Topic {
+        id: list_tool("").topic_id("items", "").unwrap(),
+        topic_type: "items".to_string(),
+        key: String::new(),
+    };
+    database.insert_topic(&topic).unwrap();
+    // The app stopped after the schema step of one, and before any step of
+    // the next.
+    database
+        .insert_received(&topic.id, 0, &from_peer("j0", 0, "pomes", &[]))
+        .unwrap();
+    database.set_status("j0", Status::SchemaOk).unwrap();
+    database
+        .insert_received(&topic.id, 1, &from_peer("j1", 1, "pa", &["j0"]))
+        .unwrap();
+
+    let reopened = list_with(database);
+    let mut log = Box::pin(reopened.log(&topic.id, "joan"));
+    let texts: Vec<_> = next(&mut log)
+        .await
+        .into_iter()
+        .map(|op| op.payload["text"].clone())
+        .collect();
+    assert_eq!(texts, vec![json!("pomes"), json!("pa")]);
 }

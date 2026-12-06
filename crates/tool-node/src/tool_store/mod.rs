@@ -36,14 +36,17 @@ impl ToolStore {
         database: Database,
         schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
         sandbox: Arc<dyn Sandbox + Send + Sync>,
-    ) -> Self {
-        ToolStore {
+    ) -> Result<Self, NodeError> {
+        let store = ToolStore {
             tool,
             database: Arc::new(Mutex::new(database)),
             schema_validator,
             sandbox,
             writes: Arc::new(watch::channel(0).0),
-        }
+        };
+        // The app may have stopped with operations half processed.
+        store.run_processors(&store.database())?;
+        Ok(store)
     }
 
     fn database(&self) -> MutexGuard<'_, Database> {
