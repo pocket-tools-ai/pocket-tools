@@ -68,11 +68,9 @@ pub fn run() {
                 schema_validator.clone(),
                 sandbox.clone(),
             ));
-            app.manage(schema_validator);
-            app.manage(sandbox);
+            app.manage(open_tools::OpenTools::new(schema_validator, sandbox));
             app.manage(tools::LoadedTools::new(files.clone()));
             app.manage(files);
-            app.manage(open_tools::OpenTools::default());
             Ok(())
         })
         .register_uri_scheme_protocol(tool_protocol::SCHEME, |context, request| {

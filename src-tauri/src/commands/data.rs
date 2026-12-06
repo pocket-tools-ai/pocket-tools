@@ -1,8 +1,4 @@
-use std::sync::Arc;
-
 use futures::{Stream, StreamExt};
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use serde_json::Value;
 use tauri::State;
 
@@ -22,14 +18,10 @@ async fn tool_store(open_tools: &OpenTools, tool_id: &str) -> Result<ToolStore, 
 pub async fn open_tool(
     files: State<'_, FileSystem>,
     loaded: State<'_, LoadedTools>,
-    schema_validator: State<'_, Arc<JsonSchemaValidator>>,
-    sandbox: State<'_, Arc<QuickJsSandbox>>,
     open_tools: State<'_, OpenTools>,
     tool_id: String,
 ) -> Result<(), CommandError> {
-    open_tools
-        .open(&files, &loaded, &schema_validator, &sandbox, &tool_id)
-        .await?;
+    open_tools.open(&files, &loaded, &tool_id).await?;
     Ok(())
 }
 

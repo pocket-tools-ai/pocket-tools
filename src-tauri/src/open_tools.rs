@@ -33,21 +33,31 @@ struct State {
 /// The nodes of the networks whose tools are open right now. A node runs
 /// while one of its tools is open (and briefly after, to deliver); closed
 /// tools catch up through mailboxes when opened.
-#[derive(Default)]
-pub struct OpenTools(Mutex<State>);
+pub struct OpenTools {
+    state: Mutex<State>,
+    /// What every node judges its tool's operations with.
+    schema_validator: Arc<JsonSchemaValidator>,
+    sandbox: Arc<QuickJsSandbox>,
+}
 
 impl OpenTools {
+    pub fn new(schema_validator: Arc<JsonSchemaValidator>, sandbox: Arc<QuickJsSandbox>) -> Self {
+        OpenTools {
+            state: Mutex::default(),
+            schema_validator,
+            sandbox,
+        }
+    }
+
     pub async fn open(
         &self,
         files: &FileSystem,
         loaded: &LoadedTools,
-        schema_validator: &Arc<JsonSchemaValidator>,
-        sandbox: &Arc<QuickJsSandbox>,
         tool_id: &str,
     ) -> Result<Arc<ToolNode>, CommandError> {
         let tool = loaded.get(tool_id)?;
         let network = tool.network_id().to_hex().to_string();
-        let mut state = self.0.lock().await;
+        let mut state = self.state.lock().await;
         state
             .network_of_tool
             .insert(tool_id.to_string(), network.clone());
@@ -64,8 +74,8 @@ impl OpenTools {
         let node = Arc::new(
             ToolNode::open(
                 tool,
-                schema_validator.clone(),
-                sandbox.clone(),
+                self.schema_validator.clone(),
+                self.sandbox.clone(),
                 credentials,
                 &dir,
             )
@@ -85,7 +95,7 @@ impl OpenTools {
     }
 
     pub async fn get(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
-        let state = self.0.lock().await;
+        let state = self.state.lock().await;
         state
             .network_of_tool
             .get(tool_id)
@@ -97,7 +107,7 @@ impl OpenTools {
     /// The person left the tool. If no other open tool uses its node, the
     /// node delivers what is left in the background, then closes.
     pub async fn leave(&self, tool_id: &str) {
-        let mut state = self.0.lock().await;
+        let mut state = self.state.lock().await;
         let Some(node) = Self::release(&mut state, tool_id) else {
             return;
         };
@@ -117,7 +127,7 @@ impl OpenTools {
     /// tool uses it.
     pub async fn close(&self, tool_id: &str) {
         let node = {
-            let mut state = self.0.lock().await;
+            let mut state = self.state.lock().await;
             Self::release(&mut state, tool_id)
         };
         if let Some(node) = node {
@@ -155,21 +165,16 @@ mod tests {
     async fn tools_with_the_same_rules_share_one_node() {
         let (_folder, files) = FileSystem::temporary();
         let loaded = LoadedTools::new(files.clone());
-        let validator = Arc::new(JsonSchemaValidator::default());
-        let sandbox = Arc::new(QuickJsSandbox::default());
         // Same template, different names: only the look differs.
         let compra = create_from_template(&files, &draft("Compra")).unwrap();
         let mercat = create_from_template(&files, &draft("Mercat")).unwrap();
-        let open_tools = OpenTools::default();
+        let open_tools = OpenTools::new(
+            Arc::new(JsonSchemaValidator::default()),
+            Arc::new(QuickJsSandbox::default()),
+        );
 
-        let first = open_tools
-            .open(&files, &loaded, &validator, &sandbox, &compra.id)
-            .await
-            .unwrap();
-        let second = open_tools
-            .open(&files, &loaded, &validator, &sandbox, &mercat.id)
-            .await
-            .unwrap();
+        let first = open_tools.open(&files, &loaded, &compra.id).await.unwrap();
+        let second = open_tools.open(&files, &loaded, &mercat.id).await.unwrap();
         assert!(Arc::ptr_eq(&first, &second));
 
         open_tools.close(&compra.id).await;
