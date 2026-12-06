@@ -3,10 +3,10 @@ use tauri::State;
 use super::CommandError;
 
 use crate::{
+    app_node::{AppNode, PersonalOp},
     editing::{self, EditingSessions},
     filesystem::FileSystem,
     mailbox_url,
-    node::{Node, PersonalOp},
     open_tools::OpenTools,
     sharing,
     tools::{self, InstalledTool, LoadedTools, ToolDraft},
@@ -17,7 +17,7 @@ pub async fn create_tool(
     files: State<'_, FileSystem>,
     loaded: State<'_, LoadedTools>,
     sessions: State<'_, EditingSessions>,
-    node: State<'_, Node>,
+    node: State<'_, AppNode>,
     draft: ToolDraft,
 ) -> Result<InstalledTool, CommandError> {
     let created = tools::create_from_template(&files, &draft)?;
@@ -47,7 +47,7 @@ pub async fn delete_tool(
     loaded: State<'_, LoadedTools>,
     sessions: State<'_, EditingSessions>,
     open_tools: State<'_, OpenTools>,
-    node: State<'_, Node>,
+    node: State<'_, AppNode>,
     tool_id: String,
 ) -> Result<(), CommandError> {
     sessions.end(&tool_id);
@@ -79,7 +79,7 @@ pub async fn share_tool(
 pub async fn open_link(
     files: State<'_, FileSystem>,
     loaded: State<'_, LoadedTools>,
-    node: State<'_, Node>,
+    node: State<'_, AppNode>,
     link: String,
 ) -> Result<InstalledTool, CommandError> {
     let url = mailbox_url().ok_or("there is no mailbox to fetch from")?;

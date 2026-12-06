@@ -15,7 +15,7 @@
 	import gameIcon from '../../../toolkit/templates/game/icon.svg';
 	import pageIcon from '../../../toolkit/templates/page/icon.svg';
 	import { TEMPLATES, type Template } from '../lib/backend';
-	import { backend } from '../lib/context';
+	import { backend } from '../lib/backend';
 	import { onInputValue } from '../lib/input';
 	import { m } from '../lib/paraglide/messages.js';
 

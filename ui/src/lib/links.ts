@@ -1,7 +1,7 @@
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { f7 } from 'framework7-svelte';
 
-import { backend } from './context';
+import { backend } from './backend';
 import { m } from './paraglide/messages.js';
 
 async function openTool(link: string) {

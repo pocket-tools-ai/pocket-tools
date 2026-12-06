@@ -4,7 +4,7 @@
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
-	import { backend } from '../lib/context';
+	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
 
 	let {

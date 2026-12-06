@@ -1,5 +1,5 @@
 import type { ToolLog, ToolMember } from './backend';
-import { backend } from './context';
+import { backend } from './backend';
 
 declare global {
 	interface Window {

@@ -3,9 +3,9 @@ use tauri::State;
 use super::CommandError;
 
 use crate::{
+    app_node::AppNode,
     editing::{self, EditingSessions},
     filesystem::FileSystem,
-    node::Node,
     tools::LoadedTools,
 };
 
@@ -15,7 +15,7 @@ pub async fn request_change(
     files: State<'_, FileSystem>,
     loaded: State<'_, LoadedTools>,
     sessions: State<'_, EditingSessions>,
-    node: State<'_, Node>,
+    node: State<'_, AppNode>,
     tool_id: String,
     request: String,
 ) -> Result<String, CommandError> {

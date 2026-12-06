@@ -4,7 +4,7 @@
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import type { InstalledTool } from '../lib/backend';
-	import { backend } from '../lib/context';
+	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
 	import { tapHold } from '../lib/tap-hold';
 	import { useSignal } from '../lib/use-signal';

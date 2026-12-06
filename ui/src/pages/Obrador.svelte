@@ -9,7 +9,7 @@
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
-	import { backend } from '../lib/context';
+	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
 	import { useSignal } from '../lib/use-signal';
 	import { Conversation } from '../lib/voice/conversation.svelte';

@@ -1,8 +1,8 @@
+mod app_node;
 mod blobs;
 mod commands;
 mod editing;
 mod filesystem;
-mod node;
 mod open_tools;
 mod profile;
 mod sharing;
@@ -56,7 +56,7 @@ pub fn run() {
                 }
             }
             let files = FileSystem::new(app.handle())?;
-            let node = tauri::async_runtime::block_on(node::Node::open(
+            let node = tauri::async_runtime::block_on(app_node::AppNode::open(
                 files.credentials()?,
                 &files.node_dir()?,
             ))?;
@@ -112,7 +112,7 @@ pub fn run() {
         .expect("the app could not start")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
-                let node = app.state::<node::Node>();
+                let node = app.state::<app_node::AppNode>();
                 tauri::async_runtime::block_on(node.close());
             }
         });

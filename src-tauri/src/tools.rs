@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use tool::{BundleError, Manifest, Tool, ToolBundle, ToolError};
 
+use crate::app_node::Installation;
 use crate::filesystem::FileSystem;
-use crate::node::Installation;
 
 static TEMPLATES: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../toolkit/templates");
 

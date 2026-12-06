@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { backend } from './context';
+	import { backend } from './backend';
 
 	let {
 		toolId,

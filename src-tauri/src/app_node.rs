@@ -23,7 +23,7 @@ const NETWORK_DATABASE: &str = "network.db";
 const PERSONAL_SPACE_ID: &str = "personal-space-id";
 
 #[derive(thiserror::Error, Debug)]
-pub enum NodeError {
+pub enum AppNodeError {
     #[error("the app's node could not start: {0}")]
     Spawn(String),
     #[error("the personal space could not be opened: {0}")]
@@ -95,7 +95,7 @@ impl Personal {
     }
 }
 
-pub struct Node {
+pub struct AppNode {
     p2panda: p2panda::Node,
     personal_space: Space<PersonalOp>,
     personal: watch::Receiver<Personal>,
@@ -107,9 +107,9 @@ fn network_id() -> [u8; 32] {
     *blake3::hash(b"app network").as_bytes()
 }
 
-impl Node {
+impl AppNode {
     /// `dir` holds the node's database.
-    pub async fn open(credentials: Credentials, dir: &Path) -> Result<Self, NodeError> {
+    pub async fn open(credentials: Credentials, dir: &Path) -> Result<Self, AppNodeError> {
         let database = dir.join(NETWORK_DATABASE);
         let p2panda = p2panda::Node::builder()
             .network_id(network_id())
@@ -117,7 +117,7 @@ impl Node {
             .database_url(&format!("sqlite://{}?mode=rwc", database.display()))
             .spawn()
             .await
-            .map_err(|error| NodeError::Spawn(error.to_string()))?;
+            .map_err(|error| AppNodeError::Spawn(error.to_string()))?;
 
         let space_id_path = dir.join(PERSONAL_SPACE_ID);
         let space_id = std::fs::read_to_string(&space_id_path)
@@ -128,19 +128,19 @@ impl Node {
             let (pending, ops) = p2panda
                 .space_from::<PersonalOp>(*space_id.as_bytes(), StreamFrom::Start, None)
                 .await
-                .map_err(|error| NodeError::PersonalSpace(error.to_string()))?;
+                .map_err(|error| AppNodeError::PersonalSpace(error.to_string()))?;
             let space = pending
                 .joined()
                 .await
-                .map_err(|error| NodeError::PersonalSpace(error.to_string()))?;
+                .map_err(|error| AppNodeError::PersonalSpace(error.to_string()))?;
             (space, ops)
         } else {
             let created = p2panda
                 .create_space::<PersonalOp>()
                 .await
-                .map_err(|error| NodeError::PersonalSpace(error.to_string()))?;
+                .map_err(|error| AppNodeError::PersonalSpace(error.to_string()))?;
             std::fs::write(&space_id_path, created.0.id().to_hex().as_str())
-                .map_err(|error| NodeError::PersonalSpace(error.to_string()))?;
+                .map_err(|error| AppNodeError::PersonalSpace(error.to_string()))?;
             created
         };
 
@@ -167,10 +167,12 @@ impl Node {
         if !newly_created {
             tokio::time::timeout(REPLAY_TIMEOUT, replay_ended)
                 .await
-                .map_err(|_| NodeError::PersonalSpace("reading it took too long".to_string()))?
-                .map_err(|_| NodeError::PersonalSpace("it stopped while being read".to_string()))?;
+                .map_err(|_| AppNodeError::PersonalSpace("reading it took too long".to_string()))?
+                .map_err(|_| {
+                    AppNodeError::PersonalSpace("it stopped while being read".to_string())
+                })?;
         }
-        Ok(Node {
+        Ok(AppNode {
             p2panda,
             personal_space,
             personal,
@@ -182,18 +184,18 @@ impl Node {
         self.personal.clone()
     }
 
-    pub async fn publish(&self, op: PersonalOp) -> Result<(), NodeError> {
+    pub async fn publish(&self, op: PersonalOp) -> Result<(), AppNodeError> {
         self.personal_space
             .publish(op)
             .await
-            .map_err(|error| NodeError::Publish(error.to_string()))?;
+            .map_err(|error| AppNodeError::Publish(error.to_string()))?;
         Ok(())
     }
 
     /// Records the tool as it now is on this device.
-    pub async fn record_installed(&self, tool_id: &str, tool: &Tool) -> Result<(), NodeError> {
+    pub async fn record_installed(&self, tool_id: &str, tool: &Tool) -> Result<(), AppNodeError> {
         let installation = Installation::of(tool_id, tool)
-            .map_err(|error| NodeError::Publish(error.to_string()))?;
+            .map_err(|error| AppNodeError::Publish(error.to_string()))?;
         self.publish(PersonalOp::ToolInstalled(installation)).await
     }
 
@@ -228,7 +230,9 @@ mod tests {
             network_id: "b".repeat(64),
         };
 
-        let node = Node::open(credentials.clone(), dir.path()).await.unwrap();
+        let node = AppNode::open(credentials.clone(), dir.path())
+            .await
+            .unwrap();
         node.publish(PersonalOp::ProfileSet {
             profile: profile.clone(),
         })
@@ -242,7 +246,7 @@ mod tests {
         node.close().await;
 
         // Reopened, everything is there before anyone asks.
-        let node = Node::open(credentials, dir.path()).await.unwrap();
+        let node = AppNode::open(credentials, dir.path()).await.unwrap();
         let personal = node.personal();
         assert_eq!(
             *personal.borrow(),

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { Block, Button, List, ListInput, Page } from 'framework7-svelte';
 
-	import { backend } from '../lib/context';
+	import { backend } from '../lib/backend';
 	import { onInputValue } from '../lib/input';
 	import { m } from '../lib/paraglide/messages.js';
 

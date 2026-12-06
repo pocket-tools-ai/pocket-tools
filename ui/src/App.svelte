@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { App, View } from 'framework7-svelte';
 
-	import { backend } from './lib/context';
+	import { backend } from './lib/backend';
 	import { followSharedLinks } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
 	import routes from './routes';

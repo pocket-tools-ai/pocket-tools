@@ -5,7 +5,7 @@ import { mount } from 'svelte';
 
 import App from './App.svelte';
 import './app.css';
-import { startBackend } from './lib/context';
+import { startBackend } from './lib/backend';
 import { useDeviceLocale } from './lib/locale';
 
 Framework7.use(Framework7Svelte);

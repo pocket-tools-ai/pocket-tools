@@ -6,7 +6,7 @@ use tauri_plugin_subscriptions::subscription;
 use super::CommandError;
 
 use crate::{
-    node::{Node, Personal, PersonalOp},
+    app_node::{AppNode, Personal, PersonalOp},
     profile::Profile,
     tools::{InstalledTool, LoadedTools},
 };
@@ -41,7 +41,7 @@ fn view_of(personal: &Personal, loaded: &LoadedTools) -> PersonalView {
 #[subscription]
 pub async fn subscribe_to_personal(
     app: AppHandle,
-    node: State<'_, Node>,
+    node: State<'_, AppNode>,
     loaded: State<'_, LoadedTools>,
 ) -> Result<impl Stream<Item = Result<PersonalView, String>> + use<>, CommandError> {
     let mut personal = node.personal();
@@ -59,7 +59,7 @@ pub async fn subscribe_to_personal(
 }
 
 #[tauri::command]
-pub async fn save_profile(node: State<'_, Node>, profile: Profile) -> Result<(), CommandError> {
+pub async fn save_profile(node: State<'_, AppNode>, profile: Profile) -> Result<(), CommandError> {
     Ok(node.publish(PersonalOp::ProfileSet { profile }).await?)
 }
 
@@ -67,8 +67,8 @@ pub async fn save_profile(node: State<'_, Node>, profile: Profile) -> Result<(),
 mod tests {
     use super::*;
     use crate::{
+        app_node::Installation,
         filesystem::FileSystem,
-        node::Installation,
         tools::{self, ToolDraft, create_from_template},
     };
 
