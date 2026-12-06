@@ -16,14 +16,11 @@ use crate::{
     tools::{self, InstalledTool, LoadedTools, ToolDraft},
 };
 
-#[tauri::command]
-pub fn list_tools(node: State<'_, Node>) -> Vec<InstalledTool> {
-    node.personal().borrow().tools.clone()
-}
-
 async fn record_installed(node: &Node, tool: &InstalledTool) -> Result<(), CommandError> {
     Ok(node
-        .publish(PersonalOp::ToolInstalled { tool: tool.clone() })
+        .publish(PersonalOp::ToolInstalled {
+            tool_id: tool.id.clone(),
+        })
         .await?)
 }
 
@@ -77,7 +74,7 @@ pub async fn delete_tool(
         tool_id: tool_id.clone(),
     })
     .await?;
-    let installed = node.personal().borrow().tools.clone();
+    let installed = node.personal().borrow().tool_ids.clone();
     Ok(tools::uninstall(&files, &loaded, &installed, &tool_id)?)
 }
 
@@ -106,7 +103,7 @@ pub async fn open_link(
     let url = mailbox_url().ok_or("there is no mailbox to fetch from")?;
     let bundle_hash = sharing::bundle_hash_in(&link)?;
     let bundle = sharing::download(&url, &bundle_hash).await?;
-    let installed = node.personal().borrow().tools.clone();
+    let installed = node.personal().borrow().tool_ids.clone();
     let tool = tools::install_zip(&files, &loaded, &installed, &bundle)?;
     record_installed(&node, &tool).await?;
     Ok(tool)

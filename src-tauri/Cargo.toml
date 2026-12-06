@@ -13,6 +13,7 @@ tauri-build = { version = "2.7.3", default-features = false, features = [] }
 
 [dependencies]
 claude-agent = { workspace = true }
+async-stream = "0.3.6"
 blake3 = "1"
 coding-agent = { workspace = true }
 futures = "0.3"

@@ -9,7 +9,13 @@ import type {
 	ToolDraft,
 } from './backend';
 import { MockToolApi } from './mock-tool-api';
+import { subscribe } from './subscriptions';
 import { TauriToolApi } from './tauri-tool-api';
+
+interface Personal {
+	profile: Profile | null;
+	tools: InstalledTool[];
+}
 
 const TOOL_SCHEME = 'tool';
 const BLOBS_SCHEME = 'blobs';
@@ -19,30 +25,32 @@ export class TauriBackend implements Backend {
 	tools = signal<InstalledTool[]>([]);
 	private toolApis = new Map<string, ToolApi>();
 
+	/** Resolves once the personal space has been read, which the first
+	 * screen depends on; it then stays in sync with it. */
 	static async start(): Promise<TauriBackend> {
 		const backend = new TauriBackend();
-		backend.profile.value =
-			(await invoke<Profile | null>('get_profile')) ?? undefined;
-		backend.tools.value = await invoke<InstalledTool[]>('list_tools');
+		await new Promise<void>(resolve => {
+			subscribe<Personal>('subscribe_to_personal', {}, personal => {
+				backend.profile.value = personal.profile ?? undefined;
+				backend.tools.value = personal.tools;
+				resolve();
+			});
+		});
 		return backend;
 	}
 
 	async saveProfile(profile: Profile) {
 		await invoke('save_profile', { profile });
-		this.profile.value = profile;
 	}
 
-	async createTool(draft: ToolDraft) {
-		const tool = await invoke<InstalledTool>('create_tool', { draft });
-		this.tools.value = [...this.tools.value, tool];
-		return tool;
+	createTool(draft: ToolDraft) {
+		return invoke<InstalledTool>('create_tool', { draft });
 	}
 
 	async deleteTool(toolId: string) {
 		await invoke('delete_tool', { toolId });
 		this.toolApis.delete(`${toolId}:true`);
 		this.toolApis.delete(`${toolId}:false`);
-		this.tools.value = this.tools.value.filter(tool => tool.id !== toolId);
 	}
 
 	putBlob(bytes: Uint8Array) {
@@ -57,12 +65,8 @@ export class TauriBackend implements Backend {
 		return invoke<string>('share_tool', { toolId });
 	}
 
-	async openLink(link: string) {
-		const tool = await invoke<InstalledTool>('open_link', { link });
-		if (!this.tools.value.some(installed => installed.id === tool.id)) {
-			this.tools.value = [...this.tools.value, tool];
-		}
-		return tool;
+	openLink(link: string) {
+		return invoke<InstalledTool>('open_link', { link });
 	}
 
 	openTool(toolId: string) {

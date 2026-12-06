@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use tokio::{sync::watch, task::JoinHandle};
 use tokio_stream::StreamExt;
 
-use crate::{profile::Profile, tools::InstalledTool};
+use crate::profile::Profile;
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -35,7 +35,7 @@ pub enum NodeError {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PersonalOp {
     ProfileSet { profile: Profile },
-    ToolInstalled { tool: InstalledTool },
+    ToolInstalled { tool_id: String },
     ToolRemoved { tool_id: String },
 }
 
@@ -43,19 +43,20 @@ pub enum PersonalOp {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Personal {
     pub profile: Option<Profile>,
-    pub tools: Vec<InstalledTool>,
+    /// What the tool is called lives in its files, which can change.
+    pub tool_ids: Vec<String>,
 }
 
 impl Personal {
     fn apply(&mut self, op: PersonalOp) {
         match op {
             PersonalOp::ProfileSet { profile } => self.profile = Some(profile),
-            PersonalOp::ToolInstalled { tool } => {
-                self.tools.retain(|installed| installed.id != tool.id);
-                self.tools.push(tool);
+            PersonalOp::ToolInstalled { tool_id } => {
+                self.tool_ids.retain(|installed| *installed != tool_id);
+                self.tool_ids.push(tool_id);
             }
             PersonalOp::ToolRemoved { tool_id } => {
-                self.tools.retain(|installed| installed.id != tool_id)
+                self.tool_ids.retain(|installed| *installed != tool_id)
             }
         }
     }
@@ -181,10 +182,7 @@ mod tests {
             name: "Marta".to_string(),
             avatar_blob_hash: None,
         };
-        let tool = InstalledTool {
-            id: "compra".to_string(),
-            name: "Compra".to_string(),
-        };
+        let tool_id = "compra".to_string();
 
         let node = Node::open(credentials.clone(), dir.path()).await.unwrap();
         node.publish(PersonalOp::ProfileSet {
@@ -192,11 +190,13 @@ mod tests {
         })
         .await
         .unwrap();
-        node.publish(PersonalOp::ToolInstalled { tool: tool.clone() })
-            .await
-            .unwrap();
+        node.publish(PersonalOp::ToolInstalled {
+            tool_id: tool_id.clone(),
+        })
+        .await
+        .unwrap();
         let mut personal = node.personal();
-        until(&mut personal, |personal| !personal.tools.is_empty()).await;
+        until(&mut personal, |personal| !personal.tool_ids.is_empty()).await;
         node.close().await;
 
         // Reopened, everything is there before anyone asks.
@@ -206,7 +206,7 @@ mod tests {
             *personal.borrow(),
             Personal {
                 profile: Some(profile),
-                tools: vec![tool],
+                tool_ids: vec![tool_id],
             }
         );
         node.close().await;

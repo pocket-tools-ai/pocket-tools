@@ -2038,6 +2038,7 @@ dependencies = [
 name = "einesdebutxaca"
 version = "0.1.0"
 dependencies = [
+ "async-stream",
  "blake3",
  "claude-agent",
  "coding-agent",

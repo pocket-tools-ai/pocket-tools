@@ -7,6 +7,7 @@ use std::{
 
 use include_dir::{Dir, include_dir};
 use serde::{Deserialize, Serialize};
+use tokio::sync::watch;
 use tool::{BundleError, Manifest, Tool, ToolBundle, ToolError};
 
 use crate::filesystem::FileSystem;
@@ -53,6 +54,8 @@ pub enum ToolsError {
 pub struct LoadedTools {
     files: FileSystem,
     by_id: Mutex<HashMap<String, Arc<Tool>>>,
+    /// Counts tools whose files changed, so what shows them can look again.
+    changes: watch::Sender<u64>,
 }
 
 impl LoadedTools {
@@ -60,6 +63,7 @@ impl LoadedTools {
         LoadedTools {
             files,
             by_id: Mutex::new(HashMap::new()),
+            changes: watch::Sender::default(),
         }
     }
 
@@ -83,6 +87,12 @@ impl LoadedTools {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         by_id.remove(tool_id);
+        drop(by_id);
+        self.changes.send_modify(|count| *count += 1);
+    }
+
+    pub fn changes(&self) -> watch::Receiver<u64> {
+        self.changes.subscribe()
     }
 }
 
@@ -144,14 +154,18 @@ pub fn create_from_template(
 pub fn install_zip(
     files: &FileSystem,
     loaded: &LoadedTools,
-    installed: &[InstalledTool],
+    installed: &[String],
     zip: &[u8],
 ) -> Result<InstalledTool, ToolsError> {
     let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
     let shared = bundle.tool()?;
-    for tool in installed {
-        if loaded.get(&tool.id)?.bundle() == bundle {
-            return Ok(tool.clone());
+    for tool_id in installed {
+        let tool = loaded.get(tool_id)?;
+        if tool.bundle() == bundle {
+            return Ok(InstalledTool {
+                id: tool_id.clone(),
+                name: tool.manifest.name.clone(),
+            });
         }
     }
     let id = uuid::Uuid::new_v4().to_string();
@@ -195,14 +209,14 @@ fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {
 pub fn uninstall(
     files: &FileSystem,
     loaded: &LoadedTools,
-    installed: &[InstalledTool],
+    installed: &[String],
     tool_id: &str,
 ) -> Result<(), ToolsError> {
     let removed = loaded.get(tool_id)?;
     delete(files, tool_id)?;
     loaded.forget(tool_id);
-    for other in installed.iter().filter(|other| other.id != tool_id) {
-        if loaded.get(&other.id)?.network_id() == removed.network_id() {
+    for other in installed.iter().filter(|other| *other != tool_id) {
+        if loaded.get(other)?.network_id() == removed.network_id() {
             return Ok(());
         }
     }
@@ -256,7 +270,7 @@ mod tests {
         let again = install_zip(
             &their_files,
             &their_loaded,
-            std::slice::from_ref(&installed),
+            std::slice::from_ref(&installed.id),
             &zip,
         )
         .unwrap();

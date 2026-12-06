@@ -83,10 +83,9 @@ pub fn run() {
             tool_protocol::respond_with_blob(&files, request.uri().path())
         })
         .invoke_handler(tauri::generate_handler![
-            commands::profile::get_profile,
-            commands::profile::save_profile,
+            commands::personal::subscribe_to_personal,
+            commands::personal::save_profile,
             commands::blobs::put_blob,
-            commands::tools::list_tools,
             commands::tools::create_tool,
             commands::tools::delete_tool,
             commands::tools::share_tool,
