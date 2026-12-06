@@ -62,11 +62,16 @@ pub fn run() {
             ))?;
             app.manage(node);
             // One of each serves every tool, so their caches stay warm.
-            app.manage(Arc::new(JsonSchemaValidator::default()));
-            app.manage(Arc::new(QuickJsSandbox::default()));
+            let schema_validator = Arc::new(JsonSchemaValidator::default());
+            let sandbox = Arc::new(QuickJsSandbox::default());
+            app.manage(editing::EditingSessions::new(
+                schema_validator.clone(),
+                sandbox.clone(),
+            ));
+            app.manage(schema_validator);
+            app.manage(sandbox);
             app.manage(tools::LoadedTools::new(files.clone()));
             app.manage(files);
-            app.manage(editing::EditingSessions::default());
             app.manage(open_tools::OpenTools::default());
             Ok(())
         })

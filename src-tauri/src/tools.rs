@@ -11,6 +11,7 @@ use tokio::sync::watch;
 use tool::{BundleError, Manifest, Tool, ToolBundle, ToolError};
 
 use crate::filesystem::FileSystem;
+use crate::node::Installation;
 
 static TEMPLATES: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/../toolkit/templates");
 
@@ -153,20 +154,17 @@ pub fn create_from_template(
 /// same files is not installed twice.
 pub fn install_zip(
     files: &FileSystem,
-    loaded: &LoadedTools,
-    installed: &[String],
+    installed: &[Installation],
     zip: &[u8],
 ) -> Result<InstalledTool, ToolsError> {
     let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
     let shared = bundle.tool()?;
-    for tool_id in installed {
-        let tool = loaded.get(tool_id)?;
-        if tool.bundle() == bundle {
-            return Ok(InstalledTool {
-                id: tool_id.clone(),
-                name: tool.manifest.name.clone(),
-            });
-        }
+    let zip_hash = blake3::hash(zip).to_hex().to_string();
+    if let Some(same) = installed.iter().find(|tool| tool.bundle_hash == zip_hash) {
+        return Ok(InstalledTool {
+            id: same.tool_id.clone(),
+            name: shared.manifest.name,
+        });
     }
     let id = uuid::Uuid::new_v4().to_string();
     bundle.write_to_dir(&tool_dir(files, &id)?)?;
@@ -209,18 +207,18 @@ fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {
 pub fn uninstall(
     files: &FileSystem,
     loaded: &LoadedTools,
-    installed: &[String],
+    installed: &[Installation],
     tool_id: &str,
 ) -> Result<(), ToolsError> {
-    let removed = loaded.get(tool_id)?;
+    let network = loaded.get(tool_id)?.network_id().to_hex().to_string();
     delete(files, tool_id)?;
     loaded.forget(tool_id);
-    for other in installed.iter().filter(|other| *other != tool_id) {
-        if loaded.get(other)?.network_id() == removed.network_id() {
-            return Ok(());
-        }
+    let shared = installed
+        .iter()
+        .any(|other| other.tool_id != tool_id && other.network_id == network);
+    if !shared {
+        fs::remove_dir_all(files.network_dir(&network)?)?;
     }
-    fs::remove_dir_all(files.network_dir(&removed.network_id().to_hex())?)?;
     Ok(())
 }
 
@@ -265,15 +263,11 @@ mod tests {
 
         let (_their_folder, their_files) = FileSystem::temporary();
         let their_loaded = LoadedTools::new(their_files.clone());
-        let installed = install_zip(&their_files, &their_loaded, &[], &zip).unwrap();
+        let installed = install_zip(&their_files, &[], &zip).unwrap();
         assert_eq!(installed.name, "Compra");
-        let again = install_zip(
-            &their_files,
-            &their_loaded,
-            std::slice::from_ref(&installed.id),
-            &zip,
-        )
-        .unwrap();
+        let recorded =
+            Installation::of(&installed.id, &their_loaded.get(&installed.id).unwrap()).unwrap();
+        let again = install_zip(&their_files, &[recorded], &zip).unwrap();
         assert_eq!(again, installed);
     }
 

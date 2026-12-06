@@ -20,12 +20,12 @@ pub struct PersonalView {
 
 fn view_of(personal: &Personal, loaded: &LoadedTools) -> PersonalView {
     let tools = personal
-        .tool_ids
+        .tools
         .iter()
-        .filter_map(|id| {
-            let tool = loaded.get(id).ok()?;
+        .filter_map(|installed| {
+            let tool = loaded.get(&installed.tool_id).ok()?;
             Some(InstalledTool {
-                id: id.clone(),
+                id: installed.tool_id.clone(),
                 name: tool.manifest.name.clone(),
             })
         })
@@ -68,6 +68,7 @@ mod tests {
     use super::*;
     use crate::{
         filesystem::FileSystem,
+        node::Installation,
         tools::{self, ToolDraft, create_from_template},
     };
 
@@ -83,7 +84,7 @@ mod tests {
         let created = create_from_template(&files, &draft).unwrap();
         let personal = Personal {
             profile: None,
-            tool_ids: vec![created.id.clone()],
+            tools: vec![Installation::of(&created.id, &loaded.get(&created.id).unwrap()).unwrap()],
         };
         assert_eq!(view_of(&personal, &loaded).tools[0].name, "Compra");
 

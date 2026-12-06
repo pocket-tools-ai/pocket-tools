@@ -1,7 +1,3 @@
-use std::sync::Arc;
-
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use tauri::State;
 
 use super::CommandError;
@@ -16,45 +12,31 @@ use crate::{
     tools::{self, InstalledTool, LoadedTools, ToolDraft},
 };
 
-async fn record_installed(node: &Node, tool: &InstalledTool) -> Result<(), CommandError> {
-    Ok(node
-        .publish(PersonalOp::ToolInstalled {
-            tool_id: tool.id.clone(),
-        })
-        .await?)
-}
-
 #[tauri::command]
 pub async fn create_tool(
     files: State<'_, FileSystem>,
-    schema_validator: State<'_, Arc<JsonSchemaValidator>>,
-    sandbox: State<'_, Arc<QuickJsSandbox>>,
     loaded: State<'_, LoadedTools>,
     sessions: State<'_, EditingSessions>,
     node: State<'_, Node>,
     draft: ToolDraft,
 ) -> Result<InstalledTool, CommandError> {
     let created = tools::create_from_template(&files, &draft)?;
-    record_installed(&node, &created).await?;
+    node.record_installed(&created.id, loaded.get(&created.id)?.as_ref())
+        .await?;
     let first_draft = editing::first_draft_request(&draft);
     // A tool whose first draft failed is still the working template, so the
     // person lands in the obrador and can ask again.
-    if let Err(error) = editing::change_tool(
-        &files,
-        &schema_validator,
-        &sandbox,
-        &loaded,
-        &sessions,
-        &created.id,
-        &first_draft,
-    )
-    .await
+    if let Err(error) =
+        editing::change_tool(&files, &loaded, &sessions, &created.id, &first_draft).await
     {
         eprintln!(
             "The first draft of {} failed: {}",
             created.name,
             error.message()
         );
+    } else {
+        node.record_installed(&created.id, loaded.get(&created.id)?.as_ref())
+            .await?;
     }
     Ok(created)
 }
@@ -70,11 +52,11 @@ pub async fn delete_tool(
 ) -> Result<(), CommandError> {
     sessions.end(&tool_id);
     open_tools.close(&tool_id).await;
+    let installed = node.personal().borrow().tools.clone();
     node.publish(PersonalOp::ToolRemoved {
         tool_id: tool_id.clone(),
     })
     .await?;
-    let installed = node.personal().borrow().tool_ids.clone();
     Ok(tools::uninstall(&files, &loaded, &installed, &tool_id)?)
 }
 
@@ -103,8 +85,9 @@ pub async fn open_link(
     let url = mailbox_url().ok_or("there is no mailbox to fetch from")?;
     let bundle_hash = sharing::bundle_hash_in(&link)?;
     let bundle = sharing::download(&url, &bundle_hash).await?;
-    let installed = node.personal().borrow().tool_ids.clone();
-    let tool = tools::install_zip(&files, &loaded, &installed, &bundle)?;
-    record_installed(&node, &tool).await?;
+    let installed = node.personal().borrow().tools.clone();
+    let tool = tools::install_zip(&files, &installed, &bundle)?;
+    node.record_installed(&tool.id, loaded.get(&tool.id)?.as_ref())
+        .await?;
     Ok(tool)
 }

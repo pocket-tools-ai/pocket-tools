@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use tokio::{sync::watch, task::JoinHandle};
 use tokio_stream::StreamExt;
 
+use tool::{BundleError, Tool};
+
 use crate::profile::Profile;
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
@@ -30,33 +32,64 @@ pub enum NodeError {
     Publish(String),
 }
 
+/// A tool on this device: exactly which files it has, by the hash of their
+/// zip, and the network its data lives in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Installation {
+    pub tool_id: String,
+    pub bundle_hash: String,
+    pub network_id: String,
+}
+
+impl Installation {
+    pub fn of(tool_id: &str, tool: &Tool) -> Result<Self, BundleError> {
+        Ok(Installation {
+            tool_id: tool_id.to_string(),
+            bundle_hash: blake3::hash(&tool.bundle().to_zip()?).to_hex().to_string(),
+            network_id: tool.network_id().to_hex().to_string(),
+        })
+    }
+}
+
 /// What can be published in the personal space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PersonalOp {
-    ProfileSet { profile: Profile },
-    ToolInstalled { tool_id: String },
-    ToolRemoved { tool_id: String },
+    ProfileSet {
+        profile: Profile,
+    },
+    /// Also published when a tool's files change, replacing what it held.
+    ToolInstalled(Installation),
+    ToolRemoved {
+        tool_id: String,
+    },
 }
 
 /// What the personal space holds, after every operation so far.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Personal {
     pub profile: Option<Profile>,
-    /// What the tool is called lives in its files, which can change.
-    pub tool_ids: Vec<String>,
+    /// What a tool is called lives in its files, which can change.
+    pub tools: Vec<Installation>,
 }
 
 impl Personal {
     fn apply(&mut self, op: PersonalOp) {
         match op {
             PersonalOp::ProfileSet { profile } => self.profile = Some(profile),
-            PersonalOp::ToolInstalled { tool_id } => {
-                self.tool_ids.retain(|installed| *installed != tool_id);
-                self.tool_ids.push(tool_id);
+            PersonalOp::ToolInstalled(installation) => {
+                match self
+                    .tools
+                    .iter_mut()
+                    .find(|installed| installed.tool_id == installation.tool_id)
+                {
+                    Some(installed) => *installed = installation,
+                    None => self.tools.push(installation),
+                }
             }
             PersonalOp::ToolRemoved { tool_id } => {
-                self.tool_ids.retain(|installed| *installed != tool_id)
+                self.tools.retain(|installed| installed.tool_id != tool_id)
             }
         }
     }
@@ -157,6 +190,13 @@ impl Node {
         Ok(())
     }
 
+    /// Records the tool as it now is on this device.
+    pub async fn record_installed(&self, tool_id: &str, tool: &Tool) -> Result<(), NodeError> {
+        let installation = Installation::of(tool_id, tool)
+            .map_err(|error| NodeError::Publish(error.to_string()))?;
+        self.publish(PersonalOp::ToolInstalled(installation)).await
+    }
+
     pub async fn close(&self) {
         self.applying.abort();
         tool_node::close_connection(&self.p2panda).await;
@@ -182,7 +222,11 @@ mod tests {
             name: "Marta".to_string(),
             avatar_blob_hash: None,
         };
-        let tool_id = "compra".to_string();
+        let installation = Installation {
+            tool_id: "compra".to_string(),
+            bundle_hash: "a".repeat(64),
+            network_id: "b".repeat(64),
+        };
 
         let node = Node::open(credentials.clone(), dir.path()).await.unwrap();
         node.publish(PersonalOp::ProfileSet {
@@ -190,13 +234,11 @@ mod tests {
         })
         .await
         .unwrap();
-        node.publish(PersonalOp::ToolInstalled {
-            tool_id: tool_id.clone(),
-        })
-        .await
-        .unwrap();
+        node.publish(PersonalOp::ToolInstalled(installation.clone()))
+            .await
+            .unwrap();
         let mut personal = node.personal();
-        until(&mut personal, |personal| !personal.tool_ids.is_empty()).await;
+        until(&mut personal, |personal| !personal.tools.is_empty()).await;
         node.close().await;
 
         // Reopened, everything is there before anyone asks.
@@ -206,7 +248,7 @@ mod tests {
             *personal.borrow(),
             Personal {
                 profile: Some(profile),
-                tool_ids: vec![tool_id],
+                tools: vec![installation],
             }
         );
         node.close().await;

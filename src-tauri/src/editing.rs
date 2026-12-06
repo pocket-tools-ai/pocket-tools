@@ -27,18 +27,25 @@ type Agent = ClaudeAgent<HttpMessagesApi>;
 
 /// One conversation with the coding model per tool being edited, from its
 /// first draft until the person leaves the obrador.
-#[derive(Default)]
-pub struct EditingSessions(Mutex<HashMap<String, Arc<Agent>>>);
+pub struct EditingSessions {
+    agents: Mutex<HashMap<String, Arc<Agent>>>,
+    /// What agents check a changed tool with.
+    schema_validator: Arc<JsonSchemaValidator>,
+    sandbox: Arc<QuickJsSandbox>,
+}
 
 impl EditingSessions {
-    fn agent(
-        &self,
-        tool_id: &str,
-        schema_validator: &Arc<JsonSchemaValidator>,
-        sandbox: &Arc<QuickJsSandbox>,
-    ) -> Result<Arc<Agent>, CommandError> {
+    pub fn new(schema_validator: Arc<JsonSchemaValidator>, sandbox: Arc<QuickJsSandbox>) -> Self {
+        EditingSessions {
+            agents: Mutex::new(HashMap::new()),
+            schema_validator,
+            sandbox,
+        }
+    }
+
+    fn agent(&self, tool_id: &str) -> Result<Arc<Agent>, CommandError> {
         let mut sessions = self
-            .0
+            .agents
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         if let Some(agent) = sessions.get(tool_id) {
@@ -51,8 +58,8 @@ impl EditingSessions {
         let agent = Arc::new(ClaudeAgent::new(
             api,
             AGENT_INSTRUCTIONS,
-            schema_validator.clone(),
-            sandbox.clone(),
+            self.schema_validator.clone(),
+            self.sandbox.clone(),
         ));
         sessions.insert(tool_id.to_string(), agent.clone());
         Ok(agent)
@@ -60,7 +67,7 @@ impl EditingSessions {
 
     pub fn end(&self, tool_id: &str) {
         let mut sessions = self
-            .0
+            .agents
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         sessions.remove(tool_id);
@@ -70,14 +77,12 @@ impl EditingSessions {
 /// Resolves with what the agent says it changed.
 pub async fn change_tool(
     files: &FileSystem,
-    schema_validator: &Arc<JsonSchemaValidator>,
-    sandbox: &Arc<QuickJsSandbox>,
     loaded: &LoadedTools,
     sessions: &EditingSessions,
     tool_id: &str,
     request: &str,
 ) -> Result<String, CommandError> {
-    let agent = sessions.agent(tool_id, schema_validator, sandbox)?;
+    let agent = sessions.agent(tool_id)?;
     let mut bundle = loaded.get(tool_id)?.bundle();
     // A failed edit leaves the tool as it was.
     let said = agent.edit(request, &mut bundle).await?;

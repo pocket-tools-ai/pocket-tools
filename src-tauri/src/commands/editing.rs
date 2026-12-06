@@ -1,7 +1,3 @@
-use std::sync::Arc;
-
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use tauri::State;
 
 use super::CommandError;
@@ -9,6 +5,7 @@ use super::CommandError;
 use crate::{
     editing::{self, EditingSessions},
     filesystem::FileSystem,
+    node::Node,
     tools::LoadedTools,
 };
 
@@ -16,23 +13,17 @@ use crate::{
 #[tauri::command]
 pub async fn request_change(
     files: State<'_, FileSystem>,
-    schema_validator: State<'_, Arc<JsonSchemaValidator>>,
-    sandbox: State<'_, Arc<QuickJsSandbox>>,
     loaded: State<'_, LoadedTools>,
     sessions: State<'_, EditingSessions>,
+    node: State<'_, Node>,
     tool_id: String,
     request: String,
 ) -> Result<String, CommandError> {
-    Ok(editing::change_tool(
-        &files,
-        &schema_validator,
-        &sandbox,
-        &loaded,
-        &sessions,
-        &tool_id,
-        &request,
-    )
-    .await?)
+    let said = editing::change_tool(&files, &loaded, &sessions, &tool_id, &request).await?;
+    // Its files changed, so it is no longer the same bundle.
+    node.record_installed(&tool_id, loaded.get(&tool_id)?.as_ref())
+        .await?;
+    Ok(said)
 }
 
 #[tauri::command]
