@@ -20,11 +20,7 @@ pub enum Verdict {
 /// Decides whether a received operation may go on. Nothing built on a
 /// rejected operation gets through, and nothing is judged before what it
 /// builds on has been.
-pub fn process(
-    database: &Database,
-    network: &str,
-    received: &StoredOp,
-) -> Result<Verdict, DatabaseError> {
+pub fn process(database: &Database, received: &StoredOp) -> Result<Verdict, DatabaseError> {
     let mut waiting = false;
 
     if received.seq > 0 {
@@ -40,10 +36,7 @@ pub fn process(
     }
 
     for dependency in &received.op.deps {
-        match database
-            .op(network, dependency)?
-            .map(|stored| stored.status)
-        {
+        match database.op(dependency)?.map(|stored| stored.status) {
             Some(Status::Rejected) => {
                 let rejection = Rejection::DependencyRejected(dependency.clone());
                 return reject(database, received, rejection);

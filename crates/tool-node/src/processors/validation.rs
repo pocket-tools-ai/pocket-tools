@@ -63,13 +63,11 @@ pub fn process(
     database: &Database,
     tool: &Tool,
     sandbox: &dyn Sandbox,
-    network: &str,
     topic_type: &str,
     schema_ok: &StoredOp,
 ) -> Result<Result<(), Rejection>, DatabaseError> {
     let causal_past = CausalPast {
         database,
-        network,
         deps: &schema_ok.op.deps,
     };
     let outcome = check(tool, sandbox, topic_type, &schema_ok.op, &causal_past);

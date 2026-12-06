@@ -10,7 +10,6 @@ use crate::{Database, StoredOp};
 /// has the operation can answer the same.
 pub struct CausalPast<'a> {
     pub database: &'a Database,
-    pub network: &'a str,
     pub deps: &'a [String],
 }
 
@@ -22,7 +21,7 @@ impl CausalPast<'_> {
             if !visited.insert(visiting.clone()) {
                 continue;
             }
-            let stored = self.database.valid_op(self.network, &visiting).ok()??;
+            let stored = self.database.valid_op(&visiting).ok()??;
             if visiting == hash {
                 return Some(stored);
             }
@@ -43,7 +42,7 @@ impl HostLookups for CausalPast<'_> {
         };
         let from_seq = (newest.seq + 1).saturating_sub(max_ops as u64);
         self.database
-            .log_from(self.network, &newest.topic, &newest.op.author, from_seq)
+            .log_from(&newest.topic, &newest.op.author, from_seq)
             .unwrap_or_default()
             .into_iter()
             .filter(|(seq, _)| *seq <= newest.seq)

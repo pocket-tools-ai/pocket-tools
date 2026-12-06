@@ -20,7 +20,6 @@ use crate::{Database, NodeError, Op, Rejection, Topic, processors};
 /// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
 pub struct ToolStore {
-    network: String,
     tool: Arc<Tool>,
     database: Arc<Mutex<Database>>,
     schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
@@ -39,7 +38,6 @@ impl ToolStore {
         sandbox: Arc<dyn Sandbox + Send + Sync>,
     ) -> Self {
         ToolStore {
-            network: tool.network_id().to_hex().to_string(),
             tool,
             database: Arc::new(Mutex::new(database)),
             schema_validator,
@@ -96,10 +94,8 @@ impl ToolStore {
 
     fn follow(&self, topic: Topic) -> Result<Topic, NodeError> {
         let database = self.database();
-        let already_followed = database
-            .topic_type(&self.network, &topic.topic_ref)?
-            .is_some();
-        database.insert_topic(&self.network, &topic)?;
+        let already_followed = database.topic_type(&topic.topic_ref)?.is_some();
+        database.insert_topic(&topic)?;
         drop(database);
         if !already_followed {
             self.announce_write();
@@ -120,10 +116,10 @@ impl ToolStore {
     ) -> Result<Vec<String>, NodeError> {
         let database = self.database();
         let topic_type = database
-            .topic_type(&self.network, topic)?
+            .topic_type(topic)?
             .ok_or_else(|| NodeError::UnknownTopic(topic.to_string()))?;
         let mut deps = refs;
-        for head in database.heads(&self.network, topic)? {
+        for head in database.heads(topic)? {
             if !deps.contains(&head) {
                 deps.push(head);
             }
@@ -146,7 +142,6 @@ impl ToolStore {
         };
         let causal_past = processors::CausalPast {
             database: &database,
-            network: &self.network,
             deps: &draft.deps,
         };
         processors::validation::check(
@@ -164,13 +159,9 @@ impl ToolStore {
         &self.tool
     }
 
-    pub fn network_id(&self) -> &str {
-        &self.network
-    }
-
     /// The topics this device follows in this tool, as they are now.
     pub fn followed_topics(&self) -> Result<Vec<Topic>, NodeError> {
-        Ok(self.database().topics(&self.network)?)
+        Ok(self.database().topics()?)
     }
 
     /// Takes in an operation another author published, in whatever order it
@@ -179,10 +170,10 @@ impl ToolStore {
         let database = self.database();
         // A topic is only followed after working its id out from its type and
         // key, so an operation can't make a topic count as another type.
-        if database.topic_type(&self.network, topic)?.is_none() {
+        if database.topic_type(topic)?.is_none() {
             return Err(NodeError::UnknownTopic(topic.to_string()));
         }
-        database.insert_received(&self.network, topic, seq, op)?;
+        database.insert_received(topic, seq, op)?;
         self.run_processors(&database)?;
         drop(database);
         self.announce_write();

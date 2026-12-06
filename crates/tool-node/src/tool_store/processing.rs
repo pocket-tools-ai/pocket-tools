@@ -17,7 +17,7 @@ impl ToolStore {
         let mut rejections = HashMap::new();
         loop {
             let mut any_became_final = false;
-            for hash in database.received(&self.network)? {
+            for hash in database.received()? {
                 let Some(rejection) = self.process(database, &hash)? else {
                     continue;
                 };
@@ -38,15 +38,15 @@ impl ToolStore {
         database: &Database,
         hash: &str,
     ) -> Result<Option<Result<(), Rejection>>, NodeError> {
-        let Some(received) = database.op(&self.network, hash)? else {
+        let Some(received) = database.op(hash)? else {
             return Ok(None);
         };
-        match processors::dependencies::process(database, &self.network, &received)? {
+        match processors::dependencies::process(database, &received)? {
             Verdict::Waiting => return Ok(None),
             Verdict::Rejected(rejection) => return Ok(Some(Err(rejection.into()))),
             Verdict::Ready => {}
         }
-        let Some(topic_type) = database.topic_type(&self.network, &received.topic)? else {
+        let Some(topic_type) = database.topic_type(&received.topic)? else {
             return Ok(None);
         };
         let schema_validator = self.schema_validator.as_ref();
@@ -60,14 +60,8 @@ impl ToolStore {
             return Ok(Some(Err(rejection.into())));
         }
         let sandbox = self.sandbox.as_ref();
-        let validated = processors::validation::process(
-            database,
-            &self.tool,
-            sandbox,
-            &self.network,
-            &topic_type,
-            &received,
-        )?;
+        let validated =
+            processors::validation::process(database, &self.tool, sandbox, &topic_type, &received)?;
         Ok(Some(validated.map_err(Rejection::from)))
     }
 }

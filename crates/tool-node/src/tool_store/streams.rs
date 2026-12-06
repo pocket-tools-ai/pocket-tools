@@ -10,7 +10,7 @@ impl ToolStore {
         loop {
             let status = self
                 .database()
-                .op(&self.network, hash)
+                .op(hash)
                 .ok()
                 .flatten()
                 .map(|stored| stored.status);
@@ -22,24 +22,20 @@ impl ToolStore {
 
     /// The tool's topics, sent whole each time the list changes.
     pub fn topics(&self) -> impl Stream<Item = Vec<Topic>> + Send + use<> {
-        let network = self.network.clone();
-        replaced_on_write(self.clone(), move |database| database.topics(&network))
+        replaced_on_write(self.clone(), move |database| database.topics())
     }
 
     /// Who has published in the topic, sent whole each time the list changes.
     pub fn authors(&self, topic: &str) -> impl Stream<Item = Vec<String>> + Send + use<> {
-        let (network, topic) = (self.network.clone(), topic.to_string());
-        replaced_on_write(self.clone(), move |database| {
-            database.authors(&network, &topic)
-        })
+        let topic = topic.to_string();
+        replaced_on_write(self.clone(), move |database| database.authors(&topic))
     }
 
     /// One author's valid operations in a topic: first everything there is,
     /// then only what was added since the previous item.
     pub fn log(&self, topic: &str, author: &str) -> impl Stream<Item = Vec<Op>> + Send + use<> {
         let data = self.clone();
-        let (network, topic, author) =
-            (self.network.clone(), topic.to_string(), author.to_string());
+        let (topic, author) = (topic.to_string(), author.to_string());
         // Subscribed before the first read, so a write in between is not missed.
         let mut writes = data.writes.subscribe();
         async_stream::stream! {
@@ -48,7 +44,7 @@ impl ToolStore {
             loop {
                 let added = data
                     .database()
-                    .log_from(&network, &topic, &author, next_seq)
+                    .log_from(&topic, &author, next_seq)
                     .unwrap_or_default();
                 if let Some((newest_seq, _)) = added.last() {
                     next_seq = newest_seq + 1;

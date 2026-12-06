@@ -15,14 +15,12 @@ pub enum DatabaseError {
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS topics (
     position INTEGER PRIMARY KEY AUTOINCREMENT,
-    network TEXT NOT NULL,
     topic TEXT NOT NULL UNIQUE,
     topic_type TEXT NOT NULL,
     key TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS operations (
     position INTEGER PRIMARY KEY AUTOINCREMENT,
-    network TEXT NOT NULL,
     topic TEXT NOT NULL,
     author TEXT NOT NULL,
     seq INTEGER NOT NULL,
@@ -57,23 +55,24 @@ impl Database {
 
     fn prepared(connection: Connection) -> Result<Self, DatabaseError> {
         connection.execute_batch(SCHEMA)?;
+        drop_network_columns(&connection)?;
         Ok(Database { connection })
     }
 
-    pub fn insert_topic(&self, network: &str, topic: &Topic) -> Result<(), DatabaseError> {
+    pub fn insert_topic(&self, topic: &Topic) -> Result<(), DatabaseError> {
         self.connection.execute(
-            "INSERT OR IGNORE INTO topics (network, topic, topic_type, key) VALUES (?1, ?2, ?3, ?4)",
-            params![network, topic.topic_ref, topic.topic_type, topic.key],
+            "INSERT OR IGNORE INTO topics (topic, topic_type, key) VALUES (?1, ?2, ?3)",
+            params![topic.topic_ref, topic.topic_type, topic.key],
         )?;
         Ok(())
     }
 
-    pub fn topics(&self, network: &str) -> Result<Vec<Topic>, DatabaseError> {
-        let mut query = self.connection.prepare(
-            "SELECT topic, topic_type, key FROM topics WHERE network = ?1 ORDER BY position",
-        )?;
+    pub fn topics(&self) -> Result<Vec<Topic>, DatabaseError> {
+        let mut query = self
+            .connection
+            .prepare("SELECT topic, topic_type, key FROM topics ORDER BY position")?;
         let topics = query
-            .query_map([network], |row| {
+            .query_map([], |row| {
                 Ok(Topic {
                     topic_ref: row.get(0)?,
                     topic_type: row.get(1)?,
@@ -84,44 +83,35 @@ impl Database {
         Ok(topics)
     }
 
-    pub fn topic_type(&self, network: &str, topic: &str) -> Result<Option<String>, DatabaseError> {
+    pub fn topic_type(&self, topic: &str) -> Result<Option<String>, DatabaseError> {
         Ok(self
             .connection
             .query_row(
-                "SELECT topic_type FROM topics WHERE network = ?1 AND topic = ?2",
-                [network, topic],
+                "SELECT topic_type FROM topics WHERE topic = ?1",
+                [topic],
                 |row| row.get(0),
             )
             .optional()?)
     }
 
-    pub fn authors(&self, network: &str, topic: &str) -> Result<Vec<String>, DatabaseError> {
+    pub fn authors(&self, topic: &str) -> Result<Vec<String>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT author FROM operations
-             WHERE network = ?1 AND topic = ?2 AND status = ?3
+             WHERE topic = ?1 AND status = ?2
              GROUP BY author ORDER BY MIN(position)",
         )?;
         let authors = query
-            .query_map([network, topic, Status::Valid.as_column()], |row| {
-                row.get(0)
-            })?
+            .query_map([topic, Status::Valid.as_column()], |row| row.get(0))?
             .collect::<Result<_, _>>()?;
         Ok(authors)
     }
 
-    pub fn insert_received(
-        &self,
-        network: &str,
-        topic: &str,
-        seq: u64,
-        op: &Op,
-    ) -> Result<(), DatabaseError> {
+    pub fn insert_received(&self, topic: &str, seq: u64, op: &Op) -> Result<(), DatabaseError> {
         self.connection.execute(
             "INSERT OR IGNORE INTO operations
-             (network, topic, author, seq, hash, deps, op_type, payload, timestamp, status)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+             (topic, author, seq, hash, deps, op_type, payload, timestamp, status)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
-                network,
                 topic,
                 op.author,
                 seq,
@@ -145,12 +135,12 @@ impl Database {
     }
 
     /// Operations no processor has looked at yet, in the order they arrived.
-    pub fn received(&self, network: &str) -> Result<Vec<String>, DatabaseError> {
-        let mut query = self.connection.prepare(
-            "SELECT hash FROM operations WHERE network = ?1 AND status = ?2 ORDER BY position",
-        )?;
+    pub fn received(&self) -> Result<Vec<String>, DatabaseError> {
+        let mut query = self
+            .connection
+            .prepare("SELECT hash FROM operations WHERE status = ?1 ORDER BY position")?;
         let hashes = query
-            .query_map([network, Status::Received.as_column()], |row| row.get(0))?
+            .query_map([Status::Received.as_column()], |row| row.get(0))?
             .collect::<Result<_, _>>()?;
         Ok(hashes)
     }
@@ -190,18 +180,17 @@ impl Database {
     /// The author's valid operations from `from_seq` on, oldest first.
     pub fn log_from(
         &self,
-        network: &str,
         topic: &str,
         author: &str,
         from_seq: u64,
     ) -> Result<Vec<(u64, Op)>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT seq, hash, author, timestamp, op_type, payload, deps FROM operations
-             WHERE network = ?1 AND topic = ?2 AND author = ?3 AND seq >= ?4 AND status = ?5
+             WHERE topic = ?1 AND author = ?2 AND seq >= ?3 AND status = ?4
              ORDER BY seq",
         )?;
         let rows = query.query_map(
-            params![network, topic, author, from_seq, Status::Valid.as_column()],
+            params![topic, author, from_seq, Status::Valid.as_column()],
             |row| Ok((row.get::<_, u64>(0)?, op_columns(row, 1)?)),
         )?;
         rows.map(|row| {
@@ -212,32 +201,30 @@ impl Database {
     }
 
     /// Valid operations of the topic that no other valid operation depends on.
-    pub fn heads(&self, network: &str, topic: &str) -> Result<Vec<String>, DatabaseError> {
+    pub fn heads(&self, topic: &str) -> Result<Vec<String>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT hash FROM operations AS head
-             WHERE network = ?1 AND topic = ?2 AND status = ?3
+             WHERE topic = ?1 AND status = ?2
                AND NOT EXISTS (
                  SELECT 1 FROM operations AS later, json_each(later.deps)
-                 WHERE later.topic = head.topic AND later.status = ?3
+                 WHERE later.topic = head.topic AND later.status = ?2
                    AND json_each.value = head.hash)
              ORDER BY position",
         )?;
         let heads = query
-            .query_map([network, topic, Status::Valid.as_column()], |row| {
-                row.get(0)
-            })?
+            .query_map([topic, Status::Valid.as_column()], |row| row.get(0))?
             .collect::<Result<_, _>>()?;
         Ok(heads)
     }
 
     /// The operation with this hash, whatever its status.
-    pub fn op(&self, network: &str, hash: &str) -> Result<Option<StoredOp>, DatabaseError> {
+    pub fn op(&self, hash: &str) -> Result<Option<StoredOp>, DatabaseError> {
         let found = self
             .connection
             .query_row(
                 "SELECT topic, seq, status, hash, author, timestamp, op_type, payload, deps
-                 FROM operations WHERE network = ?1 AND hash = ?2",
-                [network, hash],
+                 FROM operations WHERE hash = ?1",
+                [hash],
                 |row| {
                     Ok((
                         row.get::<_, String>(0)?,
@@ -260,11 +247,29 @@ impl Database {
             .transpose()
     }
 
-    pub fn valid_op(&self, network: &str, hash: &str) -> Result<Option<StoredOp>, DatabaseError> {
+    pub fn valid_op(&self, hash: &str) -> Result<Option<StoredOp>, DatabaseError> {
         Ok(self
-            .op(network, hash)?
+            .op(hash)?
             .filter(|stored| stored.status == Status::Valid))
     }
+}
+
+/// Databases made when they held several networks have a column saying
+/// which; each network now has its own database.
+fn drop_network_columns(connection: &Connection) -> Result<(), DatabaseError> {
+    for table in ["topics", "operations"] {
+        let has_network: bool = connection.query_row(
+            &format!(
+                "SELECT COUNT(*) > 0 FROM pragma_table_info('{table}') WHERE name = 'network'"
+            ),
+            [],
+            |row| row.get(0),
+        )?;
+        if has_network {
+            connection.execute_batch(&format!("ALTER TABLE {table} DROP COLUMN network"))?;
+        }
+    }
+    Ok(())
 }
 
 pub struct StoredOp {
