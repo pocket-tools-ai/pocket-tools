@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { mdiPlus } from '@mdi/js';
+	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import { Fab, Navbar, Page, f7 } from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import type { InstalledTool } from '../lib/backend';
-	import { installFromLink } from '../lib/links';
+	import { escapeHtml } from '../lib/html';
+	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
 	import { tapHold } from '../lib/tap-hold';
@@ -61,15 +63,36 @@
 		adding = true;
 		try {
 			const link = await readLink();
-			if (link?.trim()) await installFromLink(link);
+			if (link?.trim()) await installFrom(link);
 		} finally {
 			adding = false;
 		}
 	}
 
+	const isToolFile = (path: string) => path.endsWith('.tool');
+
+	// Tool files dragged onto the window, on desktops.
+	let dropping = $state(false);
+	$effect(() => {
+		const stopListening = getCurrentWebview().onDragDropEvent(({ payload }) => {
+			if (payload.type === 'enter') dropping = payload.paths.some(isToolFile);
+			if (payload.type === 'leave') dropping = false;
+			if (payload.type === 'drop') {
+				dropping = false;
+				const toolFiles = payload.paths.filter(isToolFile);
+				if (toolFiles.length === 0)
+					f7.dialog.alert(m.launcher_drop_not_a_tool());
+				toolFiles.forEach(installFrom);
+			}
+		});
+		return () => {
+			stopListening.then(stop => stop());
+		};
+	});
+
 	function confirmDelete(tool: InstalledTool) {
 		f7.dialog.confirm(
-			m.tool_delete_confirm({ name: tool.name }),
+			m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
 			m.tool_delete(),
 			() => backend.deleteTool(tool.id),
 		);
@@ -101,6 +124,10 @@
 			</button>
 		{/each}
 	</div>
+
+	{#if dropping}
+		<div class="drop" data-testid="launcher-drop">{m.launcher_drop()}</div>
+	{/if}
 
 	<Fab
 		position="center-bottom"
@@ -143,6 +170,20 @@
 		width: 64px;
 		height: 64px;
 		border-radius: 16px;
+	}
+
+	.drop {
+		position: absolute;
+		inset: 12px;
+		z-index: 20;
+		display: grid;
+		place-items: center;
+		border: 2px dashed var(--f7-theme-color);
+		border-radius: 24px;
+		background: rgb(from var(--f7-theme-color) r g b / 12%);
+		color: var(--f7-theme-color);
+		font-weight: 600;
+		pointer-events: none;
 	}
 
 	.tile span {

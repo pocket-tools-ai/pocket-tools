@@ -31,6 +31,23 @@
 			"icons/128x128@2x.png",
 			"icons/icon.icns",
 			"icons/icon.ico"
+		],
+		"fileAssociations": [
+			{
+				"ext": [
+					"tool"
+				],
+				"name": "Eina de Butxaca",
+				"description": "A tool for Eines de Butxaca",
+				"role": "Viewer",
+				"mimeType": "application/vnd.einesdebutxaca.tool",
+				"exportedType": {
+					"identifier": "cat.einesdebutxaca.tool",
+					"conformsTo": [
+						"public.zip-archive"
+					]
+				}
+			}
 		]
 	},
 	"plugins": {

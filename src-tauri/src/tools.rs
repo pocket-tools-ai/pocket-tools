@@ -1,4 +1,4 @@
-use std::{fs, io, path::PathBuf};
+use std::{collections::HashMap, fs, io, path::PathBuf, sync::Mutex};
 
 use sandbox::{NoLookups, Sandbox, SandboxError};
 use schema::{SchemaError, SchemaValidator};
@@ -23,6 +23,8 @@ pub struct InstalledTool {
 pub enum ToolsError {
     #[error("{0} is not a tool on this device")]
     UnknownTool(String),
+    #[error("that install is no longer pending")]
+    NoSuchPendingInstall,
     #[error("this is not a working tool: {}", .0.join("; "))]
     Broken(Vec<String>),
     #[error(transparent)]
@@ -43,34 +45,90 @@ pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError
     Ok(files.tools_dir().join(tool_id))
 }
 
-/// Installs a tool from its zip, once it is known to be a working tool. A
-/// tool already installed from the same zip is not installed twice.
-pub fn install_zip(
+/// A tool shared through a link or a file, known to work, and installed only
+/// once the person agrees.
+pub struct PendingInstall {
+    bundle: ToolBundle,
+    pub tool: Tool,
+    zip_hash: String,
+}
+
+impl PendingInstall {
+    pub fn check(
+        zip: &[u8],
+        validator: &dyn SchemaValidator,
+        sandbox: &dyn Sandbox,
+    ) -> Result<Self, ToolsError> {
+        let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
+        let tool = bundle.tool()?;
+        let problems = check(&tool, validator, sandbox);
+        if !problems.is_empty() {
+            return Err(ToolsError::Broken(problems));
+        }
+        Ok(Self {
+            bundle,
+            tool,
+            zip_hash: blake3::hash(zip).to_hex().to_string(),
+        })
+    }
+
+    /// The tool already installed from the same zip, which is not installed
+    /// twice.
+    pub fn installed_as(&self, installed: &[Installation]) -> Option<InstalledTool> {
+        let same = installed
+            .iter()
+            .find(|tool| tool.bundle_hash == self.zip_hash)?;
+        Some(InstalledTool {
+            id: same.tool_id.clone(),
+            name: self.tool.manifest.name.clone(),
+        })
+    }
+
+    pub fn install(
+        self,
+        files: &FileSystem,
+        installed: &[Installation],
+    ) -> Result<InstalledTool, ToolsError> {
+        if let Some(same) = self.installed_as(installed) {
+            return Ok(same);
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        self.bundle.write_to_dir(&tool_dir(files, &id)?)?;
+        Ok(InstalledTool {
+            id,
+            name: self.tool.manifest.name,
+        })
+    }
+}
+
+/// Tools waiting for the person to agree to install them, or not.
+#[derive(Default)]
+pub struct PendingInstalls(Mutex<HashMap<String, PendingInstall>>);
+
+impl PendingInstalls {
+    pub fn keep(&self, pending: PendingInstall) -> String {
+        let id = uuid::Uuid::new_v4().to_string();
+        self.0
+            .lock()
+            .expect("never poisoned")
+            .insert(id.clone(), pending);
+        id
+    }
+
+    pub fn take(&self, pending_id: &str) -> Option<PendingInstall> {
+        self.0.lock().expect("never poisoned").remove(pending_id)
+    }
+}
+
+#[cfg(test)]
+fn install_zip(
     files: &FileSystem,
     installed: &[Installation],
     zip: &[u8],
     validator: &dyn SchemaValidator,
     sandbox: &dyn Sandbox,
 ) -> Result<InstalledTool, ToolsError> {
-    let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
-    let shared = bundle.tool()?;
-    let problems = check(&shared, validator, sandbox);
-    if !problems.is_empty() {
-        return Err(ToolsError::Broken(problems));
-    }
-    let zip_hash = blake3::hash(zip).to_hex().to_string();
-    if let Some(same) = installed.iter().find(|tool| tool.bundle_hash == zip_hash) {
-        return Ok(InstalledTool {
-            id: same.tool_id.clone(),
-            name: shared.manifest.name,
-        });
-    }
-    let id = uuid::Uuid::new_v4().to_string();
-    bundle.write_to_dir(&tool_dir(files, &id)?)?;
-    Ok(InstalledTool {
-        id,
-        name: shared.manifest.name,
-    })
+    PendingInstall::check(zip, validator, sandbox)?.install(files, installed)
 }
 
 /// Everything that would stop the tool from judging its operations: schemas

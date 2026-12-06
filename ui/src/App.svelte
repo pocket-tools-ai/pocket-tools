@@ -2,7 +2,7 @@
 	import { App, View } from 'framework7-svelte';
 
 	import { backend } from './lib/backend';
-	import { followSharedLinks } from './lib/links';
+	import { installSharedTools } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
 	import routes from './routes';
 
@@ -20,7 +20,7 @@
 
 	// Framework7 must have set up its views before a link can navigate.
 	$effect(() => {
-		followSharedLinks().catch(error =>
+		installSharedTools().catch(error =>
 			console.error('Could not follow shared links', error),
 		);
 	});

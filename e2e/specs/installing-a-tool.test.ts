@@ -8,11 +8,13 @@ import { App } from '../setup/app.ts';
 import {
 	type FixtureServer,
 	addItem,
+	agreeToInstall,
 	dialog,
 	openTool,
 	serveFixtures,
 	setUpProfile,
 	toolAction,
+	toolFile,
 	topicRef,
 	untilTexts,
 } from '../setup/flows.ts';
@@ -90,6 +92,7 @@ describe('a tool, from its link to everyone using it', () => {
 
 	step('adds a tool from its link', async () => {
 		await addByLink(marta!, fixtures.linkTo('shopping-list'));
+		await agreeToInstall(marta!);
 		await marta!.page('tool-page', 30_000);
 		await marta!.$('tool-leave').click();
 		await marta!.page('launcher-page');
@@ -117,6 +120,7 @@ describe('a tool, from its link to everyone using it', () => {
 		joan = await App.launch(joansDevice, mailbox.url, [
 			fixtures.linkTo('shopping-list'),
 		]);
+		await agreeToInstall(joan);
 		await joan.page('tool-page', 60_000);
 		await untilTexts(joan, await topicRef(joan, 'items'), ['pomes']);
 	});
@@ -174,5 +178,18 @@ describe('a tool, from its link to everyone using it', () => {
 		await marta!.quit();
 		marta = await App.launch(martasDevice, mailbox.url);
 		await marta.page('launcher-empty');
+	});
+
+	step('a tool file opened with the app is installed', async () => {
+		await marta!.quit();
+		// As the system passes a file it opens with the app.
+		marta = await App.launch(martasDevice, mailbox.url, [
+			toolFile('shopping-list', dir),
+		]);
+		await agreeToInstall(marta);
+		await marta.page('tool-page', 30_000);
+		await marta.$('tool-leave').click();
+		await marta.page('launcher-page');
+		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');
 	});
 });

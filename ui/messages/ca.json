@@ -17,5 +17,9 @@
 	"link_opening": "Obtenint l'eina…",
 	"link_failed": "No s'ha pogut obrir l'eina",
 	"launcher_add": "Afegeix una eina",
-	"add_tool_paste": "Enganxa l'enllaç de l'eina"
+	"add_tool_paste": "Enganxa l'enllaç de l'eina",
+	"install_title": "Vols afegir aquesta eina?",
+	"install_accept": "Afegeix",
+	"launcher_drop": "Deixa-la anar per afegir l'eina",
+	"launcher_drop_not_a_tool": "Només es poden afegir fitxers .tool"
 }

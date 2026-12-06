@@ -9,6 +9,7 @@ import { App } from '../setup/app.ts';
 import {
 	type FixtureServer,
 	addItem,
+	agreeToInstall,
 	callTool,
 	serveFixtures,
 	setUpProfile,
@@ -61,6 +62,7 @@ describe('a private topic, between the people in it', () => {
 		const withTool = await App.launch(device, mailbox.url, [
 			fixtures.linkTo('secret-lists'),
 		]);
+		await agreeToInstall(withTool);
 		await withTool.page('tool-page', 60_000);
 		return withTool;
 	}

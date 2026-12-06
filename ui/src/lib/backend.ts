@@ -17,6 +17,18 @@ export interface Profile {
 	avatarBlobHash?: string;
 }
 
+/** A shared tool, checked: waiting for the person to agree to install it,
+ * or installed before. */
+export type Prepared =
+	| {
+			kind: 'pending';
+			pendingId: string;
+			name: string;
+			icon: number[];
+			iconType: string;
+	  }
+	| { kind: 'alreadyInstalled'; tool: InstalledTool };
+
 export interface InstalledTool {
 	id: string;
 	name: string;
@@ -90,9 +102,22 @@ export class Backend {
 		return convertFileSrc(blobHash, BLOBS_SCHEME);
 	}
 
-	/** Installs the tool a link points to, once it is known to work. */
-	openLink(link: string) {
-		return invoke<InstalledTool>('open_link', { link });
+	/** Gets the tool a link or a tool file points to and checks it works. */
+	prepareInstall(url: string) {
+		return invoke<Prepared>('prepare_install', { url });
+	}
+
+	install(pendingId: string) {
+		return invoke<InstalledTool>('install', { pendingId });
+	}
+
+	cancelInstall(pendingId: string) {
+		return invoke<void>('cancel_install', { pendingId });
+	}
+
+	/** The tool files the system opened with the app since the last call. */
+	takeOpenedFiles() {
+		return invoke<string[]>('take_opened_files');
 	}
 
 	/** Starts the tool's network, which runs until `closeTool`. */

@@ -17,5 +17,9 @@
 	"link_opening": "Getting the tool…",
 	"link_failed": "The tool could not be opened",
 	"launcher_add": "Add a tool",
-	"add_tool_paste": "Paste the tool's link"
+	"add_tool_paste": "Paste the tool's link",
+	"install_title": "Add this tool?",
+	"install_accept": "Add",
+	"launcher_drop": "Drop to add the tool",
+	"launcher_drop_not_a_tool": "Only .tool files can be added"
 }

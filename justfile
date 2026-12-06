@@ -26,3 +26,12 @@ e2e *ARGS:
     export MAILBOX_SERVER="$(nix build --no-link --print-out-paths {{ mailbox-server }})/bin/mailbox-server"
     cd e2e
     nix shell nixpkgs#xvfb-run nixpkgs#zip -c xvfb-run -a -s "-screen 0 420x820x24" pnpm test {{ ARGS }}
+
+# screenshot every screen of an e2e build, to work on how the app looks
+screenshots OUT="../target/screenshots":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
+    export MAILBOX_SERVER="$(nix build --no-link --print-out-paths {{ mailbox-server }})/bin/mailbox-server"
+    cd e2e
+    nix shell nixpkgs#xvfb-run nixpkgs#zip -c xvfb-run -a -s "-screen 0 420x820x24" node screenshots.ts {{ OUT }}

@@ -5,6 +5,7 @@ mod filesystem;
 mod links;
 mod loaded_tools;
 mod open_tools;
+mod opened_files;
 mod profile;
 mod tool_protocol;
 mod tools;
@@ -39,15 +40,25 @@ pub fn run() {
     let builder = if tauri::is_dev() {
         builder
     } else {
-        builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+        builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            let cwd = std::path::Path::new(&cwd);
+            opened_files::arrived(app, opened_files::in_args(argv.into_iter().skip(1), cwd));
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
             }
         }))
     };
+    // Linux and Windows open a file with the app by passing it as an argument.
+    let opened_files = opened_files::OpenedFiles::default();
+    if let Ok(cwd) = std::env::current_dir() {
+        opened_files.add(opened_files::in_args(std::env::args().skip(1), &cwd));
+    }
     builder
+        .manage(opened_files)
+        .manage(tools::PendingInstalls::default())
         .plugin(tauri_plugin_subscriptions::init())
+        .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
             // On Linux and Windows the link scheme is registered at run time.
@@ -95,7 +106,10 @@ pub fn run() {
             commands::personal::save_profile,
             commands::blobs::put_blob,
             commands::tools::delete_tool,
-            commands::tools::open_link,
+            commands::tools::prepare_install,
+            commands::tools::install,
+            commands::tools::cancel_install,
+            commands::tools::take_opened_files,
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::open_topic,
@@ -111,10 +125,16 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("the app could not start")
-        .run(|app, event| {
-            if let tauri::RunEvent::Exit = event {
+        .run(|app, event| match event {
+            tauri::RunEvent::Exit => {
                 let node = app.state::<app_node::AppNode>();
                 tauri::async_runtime::block_on(node.close());
             }
+            // How macOS, iOS and Android open a file with the app.
+            #[cfg(any(target_os = "macos", mobile))]
+            tauri::RunEvent::Opened { urls } => {
+                opened_files::arrived(app, urls);
+            }
+            _ => {}
         });
 }

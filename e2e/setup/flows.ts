@@ -137,20 +137,38 @@ export interface FixtureServer {
 	stop(): void;
 }
 
-/** Serves the tools in `fixtures/` as zips, the way a coding agent publishes
+/** Serves the tools in `fixtures/` as .tool files, the way a coding agent publishes
  * one. */
+/** Says yes when the app asks whether to install a shared tool. */
+export async function agreeToInstall(app: App) {
+	// The checking dialog may still be fading out.
+	const buttons = app.browser.$$(
+		'.install-dialog.modal-in:not(.modal-out) .dialog-button',
+	);
+	await app.browser.waitUntil(async () => (await buttons.length) === 2, {
+		timeoutMsg: 'the app never asked whether to install the tool',
+	});
+	await buttons[1].click();
+}
+
+/** Zips the fixture into `<dir>/<name>.tool`, as an agent publishes a tool,
+ * and returns the file's path. */
+export function toolFile(name: string, dir: string): string {
+	const file = path.join(dir, `${name}.tool`);
+	execFileSync('zip', ['-q', '-X', '-r', file, '.'], {
+		cwd: path.join(import.meta.dirname, '..', 'fixtures', name),
+	});
+	return file;
+}
+
 export async function serveFixtures(): Promise<FixtureServer> {
 	const zips = mkdtempSync(path.join(tmpdir(), 'zips-'));
-	const fixtures = path.join(import.meta.dirname, '..', 'fixtures');
 	const server = createServer((request, response) => {
-		const name = path.basename(request.url ?? '', '.zip');
-		const zip = path.join(zips, `${name}.zip`);
+		const name = path.basename(request.url ?? '', '.tool');
 		try {
-			execFileSync('zip', ['-q', '-X', '-r', zip, '.'], {
-				cwd: path.join(fixtures, name),
-			});
+			const file = toolFile(name, zips);
 			response.writeHead(200, { 'content-type': 'application/zip' });
-			response.end(readFileSync(zip));
+			response.end(readFileSync(file));
 		} catch {
 			response.writeHead(404).end();
 		}
@@ -159,7 +177,7 @@ export async function serveFixtures(): Promise<FixtureServer> {
 	const { port } = server.address() as AddressInfo;
 	return {
 		linkTo: name =>
-			`einesdebutxaca://install?url=${encodeURIComponent(`http://127.0.0.1:${port}/${name}.zip`)}`,
+			`einesdebutxaca://install?url=${encodeURIComponent(`http://127.0.0.1:${port}/${name}.tool`)}`,
 		stop: () => server.close(),
 	};
 }
