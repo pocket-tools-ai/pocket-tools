@@ -2,10 +2,12 @@ mod processing;
 mod streams;
 
 use std::{
+    collections::HashMap,
     sync::{Arc, Mutex, MutexGuard},
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::watch;
 use tool::{Tool, TopicId};
@@ -14,6 +16,14 @@ use sandbox::Sandbox;
 use schema::SchemaValidator;
 
 use crate::{Database, NodeError, Op, Rejection, Topic, processors};
+
+/// Everything one author published in a topic that the rules accepted,
+/// oldest first.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Log {
+    pub author: String,
+    pub ops: Vec<Op>,
+}
 
 /// One tool's data on this device: its topics and operations, judged by its
 /// rules.
@@ -157,6 +167,36 @@ impl ToolStore {
 
     pub fn tool(&self) -> &Tool {
         &self.tool
+    }
+
+    /// Every author's log in the topic, as they are now.
+    pub fn logs(&self, topic: &TopicId) -> Result<Vec<Log>, NodeError> {
+        self.logs_since(topic, &mut HashMap::new())
+    }
+
+    /// What each author added from the sequence number in `next_seqs` on,
+    /// moving each past what it returns. A valid log has no gaps: whatever
+    /// builds on a refused operation is refused too.
+    fn logs_since(
+        &self,
+        topic: &TopicId,
+        next_seqs: &mut HashMap<String, u64>,
+    ) -> Result<Vec<Log>, NodeError> {
+        let database = self.database();
+        let mut logs = Vec::new();
+        for author in database.authors(topic)? {
+            let from = next_seqs.get(&author).copied().unwrap_or(0);
+            let added = database.log_from(topic, &author, from)?;
+            let Some((newest_seq, _)) = added.last() else {
+                continue;
+            };
+            next_seqs.insert(author.clone(), newest_seq + 1);
+            logs.push(Log {
+                author,
+                ops: added.into_iter().map(|(_, op)| op).collect(),
+            });
+        }
+        Ok(logs)
     }
 
     /// The topics this device follows in this tool, as they are now.

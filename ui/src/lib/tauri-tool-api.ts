@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 
 import type { Profile, ToolApi, ToolLog, ToolMember, ToolOp } from './backend';
-import { subscribeAppended, subscribeReplaced } from './subscriptions';
+import { subscribe } from './subscriptions';
 
 interface Topic {
 	id: string;
@@ -70,7 +70,7 @@ export class TauriToolApi implements ToolApi {
 		topicId: string,
 		onMembers: (members: ToolMember[]) => void,
 	) {
-		return subscribeReplaced<ToolMember[]>(
+		return subscribe<ToolMember[]>(
 			'subscribe_to_members',
 			{ toolId: this.toolId, topic: topicId },
 			onMembers,
@@ -78,46 +78,22 @@ export class TauriToolApi implements ToolApi {
 	}
 
 	subscribeLogs(topicId: string, onLogs: (logs: ToolLog[]) => void) {
-		const toolId = this.toolId;
 		const opsByAuthor = new Map<string, ToolOp[]>();
-		const closeLogs: (() => void)[] = [];
-		const sendLogs = () =>
-			onLogs([...opsByAuthor].map(([author, ops]) => ({ author, ops })));
-
-		const followAuthor = (author: string) => {
-			opsByAuthor.set(author, []);
-			closeLogs.push(
-				subscribeAppended<ToolOp>(
-					'subscribe_to_log',
-					{ toolId, topic: topicId, author },
-					ops => {
-						opsByAuthor.set(author, ops);
-						sendLogs();
-					},
-				),
-			);
-		};
-
-		const closeAuthors = subscribeReplaced<string[]>(
-			'subscribe_to_authors',
-			{ toolId, topic: topicId },
-			authors => {
-				authors
-					.filter(author => !opsByAuthor.has(author))
-					.forEach(followAuthor);
-				sendLogs();
+		return subscribe<ToolLog[]>(
+			'subscribe_to_logs',
+			{ toolId: this.toolId, topic: topicId },
+			added => {
+				for (const { author, ops } of added) {
+					opsByAuthor.set(author, [...(opsByAuthor.get(author) ?? []), ...ops]);
+				}
+				onLogs([...opsByAuthor].map(([author, ops]) => ({ author, ops })));
 			},
 		);
-
-		return () => {
-			closeAuthors();
-			closeLogs.forEach(close => close());
-		};
 	}
 
 	private currentTopics(): Promise<Topic[]> {
 		return new Promise(resolve => {
-			const close = subscribeReplaced<Topic[]>(
+			const close = subscribe<Topic[]>(
 				'subscribe_to_topics',
 				{ toolId: this.toolId },
 				topics => {

@@ -3,13 +3,12 @@ mod fixtures;
 use std::{path::Path, sync::Arc, time::Duration};
 
 use fixtures::list_tool;
-use futures::{Stream, StreamExt};
 use mailbox_client::backends::mem::MemMailbox;
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::json;
 use tool_node::{
-    Credentials, MailboxOperation, NodeError, Rejection, ToolNode, ToolNodeError, TopicId,
+    Credentials, MailboxOperation, NodeError, Op, Rejection, ToolNode, ToolNodeError, TopicId,
 };
 
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
@@ -24,11 +23,30 @@ async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
     .unwrap()
 }
 
-async fn next<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> T {
-    tokio::time::timeout(Duration::from_secs(10), stream.next())
-        .await
-        .expect("the stream yields in time")
-        .expect("the stream is still open")
+/// What `author` published in the topic, as this node has it now.
+fn ops_by(node: &ToolNode, topic: &TopicId, author: &str) -> Vec<Op> {
+    node.store()
+        .logs(topic)
+        .unwrap()
+        .into_iter()
+        .find(|log| log.author == author)
+        .map(|log| log.ops)
+        .unwrap_or_default()
+}
+
+/// What `author` published in the topic, once this node has some of it.
+async fn until_ops_by(node: &ToolNode, topic: &TopicId, author: &str) -> Vec<Op> {
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            let ops = ops_by(node, topic, author);
+            if !ops.is_empty() {
+                return ops;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("the operations arrived in time")
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -42,8 +60,7 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
         .await
         .unwrap();
 
-    let mut log = Box::pin(network.store().log(&items.id, &network.author()));
-    let ops = next(&mut log).await;
+    let ops = ops_by(&network, &items.id, &network.author());
     assert_eq!(ops.len(), 1);
     assert_eq!(ops[0].hash, hash);
     assert_eq!(ops[0].author, network.author());
@@ -65,8 +82,7 @@ async fn each_operation_depends_on_the_previous_heads() {
         .await
         .unwrap();
 
-    let mut log = Box::pin(network.store().log(&items.id, &network.author()));
-    let ops = next(&mut log).await;
+    let ops = ops_by(&network, &items.id, &network.author());
     assert_eq!(ops[1].deps, vec![first]);
     network.close().await;
 }
@@ -96,8 +112,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         ))))
     ));
 
-    let mut log = Box::pin(network.store().log(&items.id, &network.author()));
-    assert_eq!(next(&mut log).await, Vec::new());
+    assert_eq!(ops_by(&network, &items.id, &network.author()), Vec::new());
     network.close().await;
 }
 
@@ -121,9 +136,7 @@ async fn everything_is_still_there_after_reopening() {
         .publish(&items.id, "add-item", json!({ "text": "pa" }), vec![])
         .await
         .unwrap();
-    let mut log = Box::pin(reopened.store().log(&items.id, &reopened.author()));
-    let texts: Vec<_> = next(&mut log)
-        .await
+    let texts: Vec<_> = ops_by(&reopened, &items.id, &reopened.author())
         .into_iter()
         .map(|op| op.payload["text"].clone())
         .collect();
@@ -148,22 +161,14 @@ async fn two_devices_catch_up_through_a_mailbox() {
         .unwrap();
 
     joan.topic("items", "").await.unwrap();
-    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.id, &marta.author()));
-    let mut seen = next(&mut martas_log_on_joans).await;
-    while seen.is_empty() {
-        seen = next(&mut martas_log_on_joans).await;
-    }
+    let seen = until_ops_by(&joan, &items.id, &marta.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
     assert_eq!(seen[0].author, marta.author());
 
     joan.publish(&items.id, "add-item", json!({ "text": "pa" }), vec![])
         .await
         .unwrap();
-    let mut joans_log_on_martas = Box::pin(marta.store().log(&items.id, &joan.author()));
-    let mut seen = next(&mut joans_log_on_martas).await;
-    while seen.is_empty() {
-        seen = next(&mut joans_log_on_martas).await;
-    }
+    let seen = until_ops_by(&marta, &items.id, &joan.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pa" }));
     assert_eq!(seen[0].deps.len(), 1, "Joan's item builds on Marta's");
 
@@ -189,36 +194,26 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
     let joan = open(joans_dir.path(), &Credentials::generate()).await;
     joan.add_mailbox(mailbox.client()).await;
     joan.topic("items", "").await.unwrap();
-    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.id, &marta.author()));
-    let mut seen = next(&mut martas_log_on_joans).await;
-    while seen.is_empty() {
-        seen = next(&mut martas_log_on_joans).await;
-    }
+    let seen = until_ops_by(&joan, &items.id, &marta.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
     joan.close().await;
 }
 
 async fn texts_by(node: &ToolNode, topic: &TopicId, author: &str) -> Vec<String> {
-    let mut log = Box::pin(node.store().log(topic, author));
-    next(&mut log)
-        .await
+    ops_by(node, topic, author)
         .iter()
         .map(|op| op.payload["text"].as_str().unwrap_or_default().to_string())
         .collect()
 }
 
 async fn until_texts(node: &ToolNode, topic: &TopicId, author: &str, expected: &[&str]) {
-    let mut log = Box::pin(node.store().log(topic, author));
-    loop {
-        let texts: Vec<String> = next(&mut log)
-            .await
-            .iter()
-            .map(|op| op.payload["text"].as_str().unwrap_or_default().to_string())
-            .collect();
-        if texts == expected {
-            return;
+    tokio::time::timeout(Duration::from_secs(10), async {
+        while texts_by(node, topic, author).await != expected {
+            tokio::time::sleep(Duration::from_millis(50)).await;
         }
-    }
+    })
+    .await
+    .expect("the texts arrived in time");
 }
 
 async fn until_members(node: &ToolNode, topic: &TopicId, expected: usize) {
@@ -321,11 +316,7 @@ async fn two_devices_catch_up_through_a_mailbox_server() {
         .unwrap();
 
     joan.topic("items", "").await.unwrap();
-    let mut martas_log_on_joans = Box::pin(joan.store().log(&items.id, &marta.author()));
-    let mut seen = next(&mut martas_log_on_joans).await;
-    while seen.is_empty() {
-        seen = next(&mut martas_log_on_joans).await;
-    }
+    let seen = until_ops_by(&joan, &items.id, &marta.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
     marta.close().await;
     joan.close().await;

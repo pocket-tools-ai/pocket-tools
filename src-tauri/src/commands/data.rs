@@ -1,13 +1,13 @@
 use std::sync::Arc;
 
-use futures::Stream;
+use futures::{Stream, StreamExt};
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::Value;
 use tauri::State;
 use tauri_plugin_subscriptions::subscription;
 use tokio_stream::wrappers::WatchStream;
-use tool_node::{Op, SpaceMember, ToolStore, Topic, TopicId};
+use tool_node::{Log, SpaceMember, ToolStore, Topic, TopicId};
 
 use crate::{filesystem::FileSystem, open_tools::OpenTools, tools::LoadedTools};
 
@@ -73,30 +73,20 @@ pub async fn create_operation(
 pub async fn subscribe_to_topics(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-) -> Result<impl Stream<Item = Vec<Topic>> + use<>, String> {
-    Ok(tool_store(&open_tools, &tool_id).await?.watch_topics())
+) -> Result<impl Stream<Item = Result<Vec<Topic>, String>> + use<>, String> {
+    let topics = tool_store(&open_tools, &tool_id).await?.watch_topics();
+    Ok(topics.map(|topics| topics.map_err(|error| error.to_string())))
 }
 
+/// Every author's log in the topic: all first, then what each added.
 #[subscription]
-pub async fn subscribe_to_authors(
+pub async fn subscribe_to_logs(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
     topic: TopicId,
-) -> Result<impl Stream<Item = Vec<String>> + use<>, String> {
-    Ok(tool_store(&open_tools, &tool_id).await?.authors(&topic))
-}
-
-/// The first message is the whole log, each later one only what was added.
-#[subscription]
-pub async fn subscribe_to_log(
-    open_tools: State<'_, OpenTools>,
-    tool_id: String,
-    topic: TopicId,
-    author: String,
-) -> Result<impl Stream<Item = Vec<Op>> + use<>, String> {
-    Ok(tool_store(&open_tools, &tool_id)
-        .await?
-        .log(&topic, &author))
+) -> Result<impl Stream<Item = Result<Vec<Log>, String>> + use<>, String> {
+    let logs = tool_store(&open_tools, &tool_id).await?.watch_logs(&topic);
+    Ok(logs.map(|logs| logs.map_err(|error| error.to_string())))
 }
 
 /// Starts a private topic with this device as its first member.
@@ -180,12 +170,12 @@ pub async fn subscribe_to_members(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
     topic: TopicId,
-) -> Result<impl Stream<Item = Vec<SpaceMember>> + use<>, String> {
+) -> Result<impl Stream<Item = Result<Vec<SpaceMember>, String>> + use<>, String> {
     let members = open_tools
         .get(&tool_id)
         .await?
         .members(&topic)
         .await
         .map_err(|error| error.to_string())?;
-    Ok(WatchStream::new(members))
+    Ok(WatchStream::new(members).map(Ok::<_, String>))
 }

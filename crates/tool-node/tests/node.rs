@@ -7,7 +7,7 @@ use futures::{Stream, StreamExt};
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::json;
-use tool_node::{Database, NodeError, Op, Status, ToolStore, Topic};
+use tool_node::{Database, Log, NodeError, Op, Status, ToolStore, Topic, TopicId};
 
 fn list_with(database: Database) -> ToolStore {
     ToolStore::new(
@@ -30,6 +30,18 @@ async fn next<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> T {
         .expect("the stream is still open")
 }
 
+/// Every author's log in the topic: all first, then what was added.
+fn watch_logs(tool: &ToolStore, topic: &TopicId) -> impl Stream<Item = Vec<Log>> + Unpin {
+    Box::pin(tool.watch_logs(topic).map(Result::unwrap))
+}
+
+fn hashes(logs: Vec<Log>) -> Vec<String> {
+    logs.into_iter()
+        .flat_map(|log| log.ops)
+        .map(|op| op.hash)
+        .collect()
+}
+
 async fn stays_quiet<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> bool {
     tokio::time::timeout(Duration::from_millis(100), stream.next())
         .await
@@ -39,7 +51,7 @@ async fn stays_quiet<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> bool {
 #[tokio::test]
 async fn topics_are_sent_whole_when_the_list_changes() {
     let tool = list();
-    let mut topics = Box::pin(tool.watch_topics());
+    let mut topics = Box::pin(tool.watch_topics().map(Result::unwrap));
     assert_eq!(next(&mut topics).await, Vec::new());
 
     let shared = tool.topic("items", "").unwrap();
@@ -81,9 +93,12 @@ async fn a_log_sends_everything_first_and_then_only_what_is_new() {
     )
     .unwrap();
 
-    let mut log = Box::pin(tool.log(&topic, "marta"));
-    let texts: Vec<_> = next(&mut log)
-        .await
+    let mut logs = watch_logs(&tool, &topic);
+    let first = next(&mut logs).await;
+    assert_eq!(first.len(), 1);
+    assert_eq!(first[0].author, "marta");
+    let texts: Vec<_> = first[0]
+        .ops
         .iter()
         .map(|op| op.payload["text"].clone())
         .collect();
@@ -101,18 +116,19 @@ async fn a_log_sends_everything_first_and_then_only_what_is_new() {
         ),
     )
     .unwrap();
-    let added = next(&mut log).await;
+    let added = next(&mut logs).await;
     assert_eq!(added.len(), 1);
-    assert_eq!(added[0].payload, json!({ "text": "oli" }));
+    assert_eq!(added[0].ops.len(), 1);
+    assert_eq!(added[0].ops[0].payload, json!({ "text": "oli" }));
 }
 
 #[tokio::test]
-async fn an_empty_log_still_sends_its_empty_snapshot() {
+async fn an_empty_topic_still_sends_its_empty_snapshot() {
     let tool = list();
     let topic = tool.topic("items", "").unwrap().id;
-    let mut log = Box::pin(tool.log(&topic, "nobody"));
-    assert_eq!(next(&mut log).await, Vec::new());
-    assert!(stays_quiet(&mut log).await);
+    let mut logs = watch_logs(&tool, &topic);
+    assert_eq!(next(&mut logs).await, Vec::new());
+    assert!(stays_quiet(&mut logs).await);
 }
 
 #[tokio::test]
@@ -127,10 +143,8 @@ async fn a_write_elsewhere_sends_nothing() {
     )
     .unwrap();
 
-    let mut authors = Box::pin(tool.authors(&topic));
-    assert_eq!(next(&mut authors).await, vec!["marta".to_string()]);
-    let mut log = Box::pin(tool.log(&topic, "marta"));
-    next(&mut log).await;
+    let mut logs = watch_logs(&tool, &topic);
+    next(&mut logs).await;
 
     tool.receive(
         &other_topic,
@@ -138,8 +152,7 @@ async fn a_write_elsewhere_sends_nothing() {
         &published("joan", 0, "add-item", json!({ "text": "pa" }), &[]),
     )
     .unwrap();
-    assert!(stays_quiet(&mut log).await);
-    assert!(stays_quiet(&mut authors).await);
+    assert!(stays_quiet(&mut logs).await);
 }
 
 #[tokio::test]
@@ -159,8 +172,7 @@ async fn what_the_rules_refuse_never_shows() {
     )
     .unwrap();
 
-    let mut authors = Box::pin(tool.authors(&topic));
-    assert_eq!(next(&mut authors).await, Vec::<String>::new());
+    assert_eq!(tool.logs(&topic).unwrap(), Vec::new());
 }
 
 #[tokio::test]
@@ -198,11 +210,13 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
     )
     .unwrap();
 
-    let mut authors = Box::pin(tool.authors(&topic));
-    assert_eq!(
-        next(&mut authors).await,
-        vec!["marta".to_string(), "joan".to_string()]
-    );
+    let authors: Vec<_> = tool
+        .logs(&topic)
+        .unwrap()
+        .into_iter()
+        .map(|log| log.author)
+        .collect();
+    assert_eq!(authors, ["marta", "joan"]);
 }
 
 #[tokio::test]
@@ -214,7 +228,7 @@ async fn data_survives_reopening_the_file() {
     let topic = open().unwrap().topic("items", "").unwrap();
 
     let reopened = open().unwrap();
-    let mut topics = Box::pin(reopened.watch_topics());
+    let mut topics = Box::pin(reopened.watch_topics().map(Result::unwrap));
     assert_eq!(next(&mut topics).await, vec![topic]);
 }
 
@@ -233,17 +247,16 @@ fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {
 async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
     let tool = list();
     let topic = tool.topic("items", "").unwrap().id;
-    let mut log = Box::pin(tool.log(&topic, "joan"));
-    assert_eq!(next(&mut log).await, Vec::new());
+    let mut logs = watch_logs(&tool, &topic);
+    assert_eq!(next(&mut logs).await, Vec::new());
 
     tool.receive(&topic, 1, &from_peer("j1", 1, "pa", &["j0"]))
         .unwrap();
-    assert!(stays_quiet(&mut log).await);
+    assert!(stays_quiet(&mut logs).await);
 
     tool.receive(&topic, 0, &from_peer("j0", 0, "pomes", &[]))
         .unwrap();
-    let hashes: Vec<_> = next(&mut log).await.into_iter().map(|op| op.hash).collect();
-    assert_eq!(hashes, vec!["j0", "j1"]);
+    assert_eq!(hashes(next(&mut logs).await), ["j0", "j1"]);
 }
 
 #[tokio::test]
@@ -258,9 +271,7 @@ async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
     tool.receive(&topic, 2, &from_peer("j2", 2, "oli", &["j1"]))
         .unwrap();
 
-    let mut log = Box::pin(tool.log(&topic, "joan"));
-    let hashes: Vec<_> = next(&mut log).await.into_iter().map(|op| op.hash).collect();
-    assert_eq!(hashes, vec!["j0"]);
+    assert_eq!(hashes(tool.logs(&topic).unwrap()), ["j0"]);
 }
 
 #[tokio::test]
@@ -313,10 +324,11 @@ async fn work_left_unfinished_is_finished_on_opening() {
         .unwrap();
 
     let reopened = list_with(database);
-    let mut log = Box::pin(reopened.log(&topic.id, "joan"));
-    let texts: Vec<_> = next(&mut log)
-        .await
+    let texts: Vec<_> = reopened
+        .logs(&topic.id)
+        .unwrap()
         .into_iter()
+        .flat_map(|log| log.ops)
         .map(|op| op.payload["text"].clone())
         .collect();
     assert_eq!(texts, vec![json!("pomes"), json!("pa")]);

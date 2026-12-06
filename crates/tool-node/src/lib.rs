@@ -15,7 +15,7 @@ pub use op::{Op, Status};
 pub use p2panda::Credentials;
 pub use space::SpaceMember;
 pub use tool::TopicId;
-pub use tool_store::ToolStore;
+pub use tool_store::{Log, ToolStore};
 pub use topic::Topic;
 
 use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
