@@ -7,6 +7,8 @@ pub struct CommandError(String);
 
 impl<E: std::fmt::Display> From<E> for CommandError {
     fn from(error: E) -> Self {
+        // Tools tend to show their own message instead of this one.
+        log::error!("{error}");
         CommandError(error.to_string())
     }
 }

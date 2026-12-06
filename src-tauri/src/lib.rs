@@ -27,7 +27,17 @@ pub fn mailbox_url() -> Option<String> {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     filesystem::init_data_dir();
-    let builder = tauri::Builder::default();
+    // To the terminal and to a file in the app's log folder, which `DATA_DIR`
+    // keeps apart per instance.
+    let builder = tauri::Builder::default().plugin(
+        tauri_plugin_log::Builder::new()
+            .level(log::LevelFilter::Info)
+            // iroh and its crates (iroh_gossip, iroh_relay…) log every packet at info.
+            .filter(|metadata| {
+                !metadata.target().starts_with("iroh") || metadata.level() <= log::Level::Warn
+            })
+            .build(),
+    );
     #[cfg(all(not(mobile), feature = "e2e-tests"))]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     // Adding a tool scans its QR code; desktops paste the link instead.
