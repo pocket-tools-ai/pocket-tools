@@ -143,6 +143,17 @@ describe('a tool, from creating it to sharing it', () => {
 		await marta.page('launcher-page');
 	});
 
+	step('a link to a tool the mailbox no longer has says so', async () => {
+		await joan!.quit();
+		const gone = '0'.repeat(64);
+		joan = await App.launch(joansDevice, mailbox.url, [
+			`einesdebutxaca://tool/${gone}`,
+		]);
+		const text = dialog(joan).$('.dialog-text');
+		await text.waitForDisplayed({ timeout: 15_000 });
+		assert.match(await text.getText(), /expired/);
+	});
+
 	step('a deleted tool stays deleted', async () => {
 		await toolAction(marta!, 'delete');
 		await dialog(marta!).$$('.dialog-button')[1].click();

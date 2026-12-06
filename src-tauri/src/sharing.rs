@@ -35,6 +35,8 @@ pub enum SharingError {
     WrongBundle,
     #[error("{0} is not a link to a tool")]
     NotALink(String),
+    #[error("this link has expired: ask whoever shared the tool to share it again")]
+    Expired,
 }
 
 pub fn link(bundle_hash: &str) -> String {
@@ -58,6 +60,11 @@ pub fn bundle_hash_in(link: &str) -> Result<String, SharingError> {
 #[derive(Deserialize)]
 struct UploadResponse {
     hash: Hash,
+}
+
+#[derive(Deserialize)]
+struct Stored {
+    stored: bool,
 }
 
 #[derive(Deserialize)]
@@ -101,6 +108,23 @@ pub async fn upload(mailbox_url: &str, bundle: Vec<u8>) -> Result<String, Sharin
 pub async fn download(mailbox_url: &str, bundle_hash: &str) -> Result<Vec<u8>, SharingError> {
     let hash =
         Hash::from_str(bundle_hash).map_err(|_| SharingError::NotALink(bundle_hash.to_string()))?;
+    // Mailboxes keep bundles for a week; sharing again keeps it a week more.
+    let stored: Stored = reqwest::Client::new()
+        .get(format!(
+            "{}/blobs/{bundle_hash}/stored",
+            mailbox_url.trim_end_matches('/')
+        ))
+        .send()
+        .await
+        .map_err(mailbox_error)?
+        .error_for_status()
+        .map_err(mailbox_error)?
+        .json()
+        .await
+        .map_err(mailbox_error)?;
+    if !stored.stored {
+        return Err(SharingError::Expired);
+    }
     let health: Health = reqwest::Client::new()
         .get(format!("{}/health", mailbox_url.trim_end_matches('/')))
         .send()
@@ -186,6 +210,11 @@ mod tests {
         let bundle = b"not really a zip, but bytes all the same".repeat(1000);
         let hash = upload(&url, bundle.clone()).await.unwrap();
         assert_eq!(download(&url, &hash).await.unwrap(), bundle);
+        let never_left = Hash::new(b"never left on the mailbox").to_hex().to_string();
+        assert!(matches!(
+            download(&url, &never_left).await,
+            Err(SharingError::Expired)
+        ));
     }
 
     #[test]
