@@ -72,8 +72,12 @@ pub fn run() {
             Ok(())
         })
         .register_uri_scheme_protocol(tool_protocol::SCHEME, |context, request| {
-            let files = context.app_handle().state::<FileSystem>();
-            tool_protocol::respond(&files, request.uri().path())
+            let app = context.app_handle();
+            tool_protocol::respond(
+                &app.state::<FileSystem>(),
+                &app.state::<tools::LoadedTools>(),
+                request.uri().path(),
+            )
         })
         .register_uri_scheme_protocol(tool_protocol::BLOBS_SCHEME, |context, request| {
             let files = context.app_handle().state::<FileSystem>();

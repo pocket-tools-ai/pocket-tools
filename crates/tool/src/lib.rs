@@ -6,7 +6,6 @@ use std::collections::BTreeMap;
 
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
-pub use layout::is_plain_relative_path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

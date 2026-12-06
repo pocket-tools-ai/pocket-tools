@@ -208,7 +208,7 @@ fn require_name(name: &str) -> Result<(), ToolError> {
 
 /// The same path must mean the same file on every phone, and must never point
 /// outside the folder a tool lives in.
-pub fn is_plain_relative_path(path: &str) -> bool {
+pub(crate) fn is_plain_relative_path(path: &str) -> bool {
     !path.is_empty()
         && !path.contains('\\')
         && path

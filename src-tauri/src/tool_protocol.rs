@@ -1,10 +1,6 @@
-use std::fs;
-
 use tauri::http::{Response, StatusCode, header};
 
-use tool::is_plain_relative_path;
-
-use crate::{blobs, filesystem::FileSystem, tools};
+use crate::{blobs, filesystem::FileSystem, tools::LoadedTools};
 
 pub const SCHEME: &str = "tool";
 /// The shell's own way to show a blob: `blobs://localhost/<hash>`.
@@ -47,12 +43,12 @@ fn file_response(path: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
         .expect("static headers and a body make a response")
 }
 
-/// Answers `tool://localhost/<tool id>/<file path>`.
-pub fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
+/// Answers `tool://localhost/<tool id>/<file path>` from the tool's files.
+pub fn respond(files: &FileSystem, loaded: &LoadedTools, uri_path: &str) -> Response<Vec<u8>> {
     let Some((tool_id, file_path)) = uri_path.trim_start_matches('/').split_once('/') else {
         return status(StatusCode::NOT_FOUND);
     };
-    let Ok(tool_dir) = tools::tool_dir(files, tool_id) else {
+    let Ok(tool) = loaded.get(tool_id) else {
         return status(StatusCode::NOT_FOUND);
     };
     if file_path == TOOL_API_PATH {
@@ -61,12 +57,9 @@ pub fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
     if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
         return blob_response(files, hash);
     }
-    if !is_plain_relative_path(file_path) {
-        return status(StatusCode::FORBIDDEN);
-    }
-    match fs::read(tool_dir.join(file_path)) {
-        Ok(contents) => file_response(file_path, contents),
-        Err(_) => status(StatusCode::NOT_FOUND),
+    match tool.files().get(file_path) {
+        Some(contents) => file_response(file_path, contents.clone()),
+        None => status(StatusCode::NOT_FOUND),
     }
 }
 
@@ -85,6 +78,10 @@ pub fn respond_with_blob(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>
 mod tests {
     use super::*;
     use crate::tools::{ToolDraft, create_from_template};
+
+    fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
+        super::respond(files, &LoadedTools::new(files.clone()), uri_path)
+    }
 
     fn files_with_tool() -> (tempfile::TempDir, FileSystem, String) {
         let (folder, files) = FileSystem::temporary();
@@ -122,11 +119,11 @@ mod tests {
     }
 
     #[test]
-    fn refuses_paths_that_leave_the_tool() {
+    fn nothing_outside_the_tool_is_served() {
         let (_folder, files, tool_id) = files_with_tool();
         files.credentials().unwrap();
         let escaped = respond(&files, &format!("/{tool_id}/../../credentials.json"));
-        assert_eq!(escaped.status(), StatusCode::FORBIDDEN);
+        assert_eq!(escaped.status(), StatusCode::NOT_FOUND);
         let no_tool = respond(&files, "/../credentials.json");
         assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
     }
