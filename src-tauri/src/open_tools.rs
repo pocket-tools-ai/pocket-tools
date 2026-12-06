@@ -9,7 +9,7 @@ use schema::JsonSchemaValidator;
 use tokio::{sync::Mutex, task::JoinHandle};
 use tool_node::ToolNode;
 
-use crate::{filesystem::FileSystem, mailbox_url, tools::LoadedTools};
+use crate::{commands::CommandError, filesystem::FileSystem, mailbox_url, tools::LoadedTools};
 
 /// How long a left tool's node may keep running to hand what this device
 /// published to its mailboxes.
@@ -44,8 +44,8 @@ impl OpenTools {
         schema_validator: &Arc<JsonSchemaValidator>,
         sandbox: &Arc<QuickJsSandbox>,
         tool_id: &str,
-    ) -> Result<Arc<ToolNode>, String> {
-        let tool = loaded.get(tool_id).map_err(|error| error.to_string())?;
+    ) -> Result<Arc<ToolNode>, CommandError> {
+        let tool = loaded.get(tool_id)?;
         let network = tool.network_id().to_hex().to_string();
         let mut state = self.0.lock().await;
         state
@@ -59,10 +59,8 @@ impl OpenTools {
         if let Some(leaving) = state.leaving.remove(&network) {
             let _ = leaving.await;
         }
-        let dir = files
-            .network_dir(&network)
-            .map_err(|error| error.to_string())?;
-        let credentials = files.credentials().map_err(|error| error.to_string())?;
+        let dir = files.network_dir(&network)?;
+        let credentials = files.credentials()?;
         let node = Arc::new(
             ToolNode::open(
                 tool,
@@ -71,8 +69,7 @@ impl OpenTools {
                 credentials,
                 &dir,
             )
-            .await
-            .map_err(|error| error.to_string())?,
+            .await?,
         );
         if let Some(url) = mailbox_url() {
             node.connect_mailbox(&url).await;
@@ -87,14 +84,14 @@ impl OpenTools {
         Ok(node)
     }
 
-    pub async fn get(&self, tool_id: &str) -> Result<Arc<ToolNode>, String> {
+    pub async fn get(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
         let state = self.0.lock().await;
         state
             .network_of_tool
             .get(tool_id)
             .and_then(|network| state.networks.get(network))
             .map(|open| open.node.clone())
-            .ok_or_else(|| format!("tool {tool_id} is not open"))
+            .ok_or_else(|| format!("tool {tool_id} is not open").into())
     }
 
     /// The person left the tool. If no other open tool uses its node, the

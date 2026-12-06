@@ -1,5 +1,7 @@
 use tauri::State;
 
+use super::CommandError;
+
 use crate::{
     node::{Node, PersonalOp},
     profile::Profile,
@@ -11,8 +13,6 @@ pub fn get_profile(node: State<'_, Node>) -> Option<Profile> {
 }
 
 #[tauri::command]
-pub async fn save_profile(node: State<'_, Node>, profile: Profile) -> Result<(), String> {
-    node.publish(PersonalOp::ProfileSet { profile })
-        .await
-        .map_err(|error| error.to_string())
+pub async fn save_profile(node: State<'_, Node>, profile: Profile) -> Result<(), CommandError> {
+    Ok(node.publish(PersonalOp::ProfileSet { profile }).await?)
 }

@@ -5,13 +5,15 @@ use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::Value;
 use tauri::State;
+
+use super::CommandError;
 use tauri_plugin_subscriptions::subscription;
 use tokio_stream::wrappers::WatchStream;
 use tool_node::{Log, SpaceMember, ToolStore, Topic, TopicId};
 
 use crate::{filesystem::FileSystem, open_tools::OpenTools, tools::LoadedTools};
 
-async fn tool_store(open_tools: &OpenTools, tool_id: &str) -> Result<ToolStore, String> {
+async fn tool_store(open_tools: &OpenTools, tool_id: &str) -> Result<ToolStore, CommandError> {
     Ok(open_tools.get(tool_id).await?.store().clone())
 }
 
@@ -24,7 +26,7 @@ pub async fn open_tool(
     sandbox: State<'_, Arc<QuickJsSandbox>>,
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
     open_tools
         .open(&files, &loaded, &schema_validator, &sandbox, &tool_id)
         .await?;
@@ -32,7 +34,10 @@ pub async fn open_tool(
 }
 
 #[tauri::command]
-pub async fn close_tool(open_tools: State<'_, OpenTools>, tool_id: String) -> Result<(), String> {
+pub async fn close_tool(
+    open_tools: State<'_, OpenTools>,
+    tool_id: String,
+) -> Result<(), CommandError> {
     open_tools.leave(&tool_id).await;
     Ok(())
 }
@@ -43,13 +48,12 @@ pub async fn open_topic(
     tool_id: String,
     topic_type: String,
     key: String,
-) -> Result<Topic, String> {
-    open_tools
+) -> Result<Topic, CommandError> {
+    Ok(open_tools
         .get(&tool_id)
         .await?
         .topic(&topic_type, &key)
-        .await
-        .map_err(|error| error.to_string())
+        .await?)
 }
 
 #[tauri::command]
@@ -60,20 +64,19 @@ pub async fn create_operation(
     op_type: String,
     payload: Value,
     refs: Vec<String>,
-) -> Result<String, String> {
-    open_tools
+) -> Result<String, CommandError> {
+    Ok(open_tools
         .get(&tool_id)
         .await?
         .publish(&topic, &op_type, payload, refs)
-        .await
-        .map_err(|error| error.to_string())
+        .await?)
 }
 
 #[subscription]
 pub async fn subscribe_to_topics(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-) -> Result<impl Stream<Item = Result<Vec<Topic>, String>> + use<>, String> {
+) -> Result<impl Stream<Item = Result<Vec<Topic>, String>> + use<>, CommandError> {
     let topics = tool_store(&open_tools, &tool_id).await?.watch_topics();
     Ok(topics.map(|topics| topics.map_err(|error| error.to_string())))
 }
@@ -84,7 +87,7 @@ pub async fn subscribe_to_logs(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
     topic: TopicId,
-) -> Result<impl Stream<Item = Result<Vec<Log>, String>> + use<>, String> {
+) -> Result<impl Stream<Item = Result<Vec<Log>, String>> + use<>, CommandError> {
     let logs = tool_store(&open_tools, &tool_id).await?.watch_logs(&topic);
     Ok(logs.map(|logs| logs.map_err(|error| error.to_string())))
 }
@@ -95,13 +98,12 @@ pub async fn create_space(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
     topic_type: String,
-) -> Result<Topic, String> {
-    open_tools
+) -> Result<Topic, CommandError> {
+    Ok(open_tools
         .get(&tool_id)
         .await?
         .create_space(&topic_type)
-        .await
-        .map_err(|error| error.to_string())
+        .await?)
 }
 
 /// Subscribes to a private topic someone shared, until they add this device.
@@ -111,26 +113,20 @@ pub async fn join_space(
     tool_id: String,
     topic_type: String,
     topic: TopicId,
-) -> Result<Topic, String> {
-    open_tools
+) -> Result<Topic, CommandError> {
+    Ok(open_tools
         .get(&tool_id)
         .await?
         .join_space(&topic_type, topic)
-        .await
-        .map_err(|error| error.to_string())
+        .await?)
 }
 
 #[tauri::command]
 pub async fn key_bundle(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
-) -> Result<String, String> {
-    open_tools
-        .get(&tool_id)
-        .await?
-        .key_bundle()
-        .await
-        .map_err(|error| error.to_string())
+) -> Result<String, CommandError> {
+    Ok(open_tools.get(&tool_id).await?.key_bundle().await?)
 }
 
 /// Resolves with the id the new member has in the topic.
@@ -141,13 +137,12 @@ pub async fn add_member(
     topic: TopicId,
     key_bundle: String,
     access: String,
-) -> Result<String, String> {
-    open_tools
+) -> Result<String, CommandError> {
+    Ok(open_tools
         .get(&tool_id)
         .await?
         .add_member(&topic, &key_bundle, &access)
-        .await
-        .map_err(|error| error.to_string())
+        .await?)
 }
 
 #[tauri::command]
@@ -156,13 +151,12 @@ pub async fn remove_member(
     tool_id: String,
     topic: TopicId,
     member: String,
-) -> Result<(), String> {
-    open_tools
+) -> Result<(), CommandError> {
+    Ok(open_tools
         .get(&tool_id)
         .await?
         .remove_member(&topic, &member)
-        .await
-        .map_err(|error| error.to_string())
+        .await?)
 }
 
 #[subscription]
@@ -170,12 +164,7 @@ pub async fn subscribe_to_members(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
     topic: TopicId,
-) -> Result<impl Stream<Item = Result<Vec<SpaceMember>, String>> + use<>, String> {
-    let members = open_tools
-        .get(&tool_id)
-        .await?
-        .members(&topic)
-        .await
-        .map_err(|error| error.to_string())?;
+) -> Result<impl Stream<Item = Result<Vec<SpaceMember>, String>> + use<>, CommandError> {
+    let members = open_tools.get(&tool_id).await?.members(&topic).await?;
     Ok(WatchStream::new(members).map(Ok::<_, String>))
 }

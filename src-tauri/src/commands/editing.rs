@@ -4,6 +4,8 @@ use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use tauri::State;
 
+use super::CommandError;
+
 use crate::{
     editing::{self, EditingSessions},
     filesystem::FileSystem,
@@ -20,8 +22,8 @@ pub async fn request_change(
     sessions: State<'_, EditingSessions>,
     tool_id: String,
     request: String,
-) -> Result<String, String> {
-    editing::change_tool(
+) -> Result<String, CommandError> {
+    Ok(editing::change_tool(
         &files,
         &schema_validator,
         &sandbox,
@@ -30,7 +32,7 @@ pub async fn request_change(
         &tool_id,
         &request,
     )
-    .await
+    .await?)
 }
 
 #[tauri::command]

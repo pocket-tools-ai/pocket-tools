@@ -4,5 +4,8 @@
 pub mod blobs;
 pub mod data;
 pub mod editing;
+mod error;
 pub mod profile;
 pub mod tools;
+
+pub use error::CommandError;

@@ -9,6 +9,7 @@ use claude_agent::{ClaudeAgent, HttpMessagesApi};
 use coding_agent::CodingAgent;
 
 use crate::{
+    commands::CommandError,
     filesystem::FileSystem,
     tools::{self, LoadedTools, ToolDraft},
 };
@@ -35,7 +36,7 @@ impl EditingSessions {
         tool_id: &str,
         schema_validator: &Arc<JsonSchemaValidator>,
         sandbox: &Arc<QuickJsSandbox>,
-    ) -> Result<Arc<Agent>, String> {
+    ) -> Result<Arc<Agent>, CommandError> {
         let mut sessions = self
             .0
             .lock()
@@ -46,7 +47,7 @@ impl EditingSessions {
         let api_key = ANTHROPIC_API_KEY.ok_or(
             "This build has no key for the coding model: add ANTHROPIC_API_KEY to .env.local and rebuild.",
         )?;
-        let api = HttpMessagesApi::new(api_key).map_err(|error| error.to_string())?;
+        let api = HttpMessagesApi::new(api_key)?;
         let agent = Arc::new(ClaudeAgent::new(
             api,
             AGENT_INSTRUCTIONS,
@@ -75,18 +76,12 @@ pub async fn change_tool(
     sessions: &EditingSessions,
     tool_id: &str,
     request: &str,
-) -> Result<String, String> {
+) -> Result<String, CommandError> {
     let agent = sessions.agent(tool_id, schema_validator, sandbox)?;
-    let mut bundle = loaded
-        .get(tool_id)
-        .map_err(|error| error.to_string())?
-        .bundle();
+    let mut bundle = loaded.get(tool_id)?.bundle();
     // A failed edit leaves the tool as it was.
-    let said = agent
-        .edit(request, &mut bundle)
-        .await
-        .map_err(|error| error.to_string())?;
-    tools::save(files, tool_id, &bundle).map_err(|error| error.to_string())?;
+    let said = agent.edit(request, &mut bundle).await?;
+    tools::save(files, tool_id, &bundle)?;
     loaded.forget(tool_id);
     Ok(said)
 }

@@ -4,6 +4,8 @@ use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use tauri::State;
 
+use super::CommandError;
+
 use crate::{
     editing::{self, EditingSessions},
     filesystem::FileSystem,
@@ -19,10 +21,10 @@ pub fn list_tools(node: State<'_, Node>) -> Vec<InstalledTool> {
     node.personal().borrow().tools.clone()
 }
 
-async fn record_installed(node: &Node, tool: &InstalledTool) -> Result<(), String> {
-    node.publish(PersonalOp::ToolInstalled { tool: tool.clone() })
-        .await
-        .map_err(|error| error.to_string())
+async fn record_installed(node: &Node, tool: &InstalledTool) -> Result<(), CommandError> {
+    Ok(node
+        .publish(PersonalOp::ToolInstalled { tool: tool.clone() })
+        .await?)
 }
 
 #[tauri::command]
@@ -34,8 +36,8 @@ pub async fn create_tool(
     sessions: State<'_, EditingSessions>,
     node: State<'_, Node>,
     draft: ToolDraft,
-) -> Result<InstalledTool, String> {
-    let created = tools::create_from_template(&files, &draft).map_err(|error| error.to_string())?;
+) -> Result<InstalledTool, CommandError> {
+    let created = tools::create_from_template(&files, &draft)?;
     record_installed(&node, &created).await?;
     let first_draft = editing::first_draft_request(&draft);
     // A tool whose first draft failed is still the working template, so the
@@ -51,7 +53,11 @@ pub async fn create_tool(
     )
     .await
     {
-        eprintln!("The first draft of {} failed: {error}", created.name);
+        eprintln!(
+            "The first draft of {} failed: {}",
+            created.name,
+            error.message()
+        );
     }
     Ok(created)
 }
@@ -64,29 +70,28 @@ pub async fn delete_tool(
     open_tools: State<'_, OpenTools>,
     node: State<'_, Node>,
     tool_id: String,
-) -> Result<(), String> {
+) -> Result<(), CommandError> {
     sessions.end(&tool_id);
     open_tools.close(&tool_id).await;
     node.publish(PersonalOp::ToolRemoved {
         tool_id: tool_id.clone(),
     })
-    .await
-    .map_err(|error| error.to_string())?;
+    .await?;
     let installed = node.personal().borrow().tools.clone();
-    tools::uninstall(&files, &loaded, &installed, &tool_id).map_err(|error| error.to_string())
+    Ok(tools::uninstall(&files, &loaded, &installed, &tool_id)?)
 }
 
 /// Leaves the tool's bundle on the mailbox and resolves with a link to it.
 #[tauri::command]
-pub async fn share_tool(loaded: State<'_, LoadedTools>, tool_id: String) -> Result<String, String> {
+pub async fn share_tool(
+    loaded: State<'_, LoadedTools>,
+    tool_id: String,
+) -> Result<String, CommandError> {
     let url = mailbox_url().ok_or("there is no mailbox to share through")?;
     let zip = loaded
         .get(&tool_id)
-        .and_then(|tool| Ok(tool.bundle().to_zip()?))
-        .map_err(|error| error.to_string())?;
-    let bundle_hash = sharing::upload(&url, zip)
-        .await
-        .map_err(|error| error.to_string())?;
+        .and_then(|tool| Ok(tool.bundle().to_zip()?))?;
+    let bundle_hash = sharing::upload(&url, zip).await?;
     Ok(sharing::link(&bundle_hash))
 }
 
@@ -97,15 +102,12 @@ pub async fn open_link(
     loaded: State<'_, LoadedTools>,
     node: State<'_, Node>,
     link: String,
-) -> Result<InstalledTool, String> {
+) -> Result<InstalledTool, CommandError> {
     let url = mailbox_url().ok_or("there is no mailbox to fetch from")?;
-    let bundle_hash = sharing::bundle_hash_in(&link).map_err(|error| error.to_string())?;
-    let bundle = sharing::download(&url, &bundle_hash)
-        .await
-        .map_err(|error| error.to_string())?;
+    let bundle_hash = sharing::bundle_hash_in(&link)?;
+    let bundle = sharing::download(&url, &bundle_hash).await?;
     let installed = node.personal().borrow().tools.clone();
-    let tool = tools::install_zip(&files, &loaded, &installed, &bundle)
-        .map_err(|error| error.to_string())?;
+    let tool = tools::install_zip(&files, &loaded, &installed, &bundle)?;
     record_installed(&node, &tool).await?;
     Ok(tool)
 }
