@@ -14,12 +14,13 @@ dev:
     pnpm exec mprocs
 
 # start a tauri instance with its own Vite dev server on a free port, so several
-# instances can run side by side without colliding.
+# instances can run side by side without colliding. Vite refuses a second dev
+# server for the same project even on another port, unless --bypass-lock.
 tauri:
     #!/usr/bin/env bash
     set -euo pipefail
     export UI_PORT=$(pnpm --silent exec get-port)
-    pnpm tauri dev --config "{\"build\":{\"devUrl\":\"http://localhost:$UI_PORT\"}}"
+    pnpm tauri dev --config "{\"build\":{\"devUrl\":\"http://localhost:$UI_PORT\",\"beforeDevCommand\":\"pnpm dev --bypass-lock\"}}"
 
 # the mailbox server alone, on MAILBOX_PORT (3000 if unset)
 mailbox:
