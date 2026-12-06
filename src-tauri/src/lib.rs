@@ -118,6 +118,7 @@ pub fn run() {
             commands::data::subscribe_to_logs,
             commands::data::create_space,
             commands::data::join_space,
+            commands::data::author,
             commands::data::key_bundle,
             commands::data::add_member,
             commands::data::remove_member,

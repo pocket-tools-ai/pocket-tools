@@ -18,7 +18,10 @@ export class TauriToolApi implements ToolApi {
 
 	async call(method: string, args: unknown[]): Promise<unknown> {
 		const toolId = this.toolId;
-		if (method === 'profile') return this.readProfile();
+		if (method === 'profile') {
+			const author = await invoke<string>('author', { toolId });
+			return { ...this.readProfile(), author };
+		}
 		if (method === 'listTopics')
 			return invoke<Topic[]>('list_topics', { toolId });
 		if (method === 'topic') {

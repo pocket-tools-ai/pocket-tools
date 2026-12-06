@@ -105,6 +105,10 @@ describe('a private topic, between the people in it', () => {
 			'write',
 		)) as string;
 		await untilMembers(marta!, martasList, 2);
+		const joansProfile = (await callTool(joan!, 'profile')) as {
+			author: string;
+		};
+		assert.equal(joansProfile.author, joansId, 'one id for the same person');
 	});
 
 	step('both read and write in it', async () => {

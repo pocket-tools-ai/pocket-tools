@@ -113,6 +113,16 @@ pub async fn join_space(
         .await?)
 }
 
+/// This device's author: the id on every operation it signs, and its id as a
+/// member of private topics.
+#[tauri::command]
+pub async fn author(
+    open_tools: State<'_, OpenTools>,
+    tool_id: String,
+) -> Result<String, CommandError> {
+    Ok(open_tools.get(&tool_id).await?.author())
+}
+
 #[tauri::command]
 pub async fn key_bundle(
     open_tools: State<'_, OpenTools>,

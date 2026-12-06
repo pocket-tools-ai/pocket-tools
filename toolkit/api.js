@@ -49,7 +49,11 @@ export const listTopics = () => call('listTopics');
 export const createOperation = (topicId, opType, payload, refs = []) =>
 	call('createOperation', topicId, opType, payload, refs);
 
-/** Resolves with `{ name, avatarBlobHash }` of the person using the tool. */
+/**
+ * Resolves with `{ name, avatarBlobHash, author }` of the person using the
+ * tool. `author` is the id on the operations they write, and their `member`
+ * id in private topics: how a tool tells which operations are theirs.
+ */
 export const profile = () => call('profile');
 
 /** A URL the tool can show a blob with, for example as an `<img>` source. */
