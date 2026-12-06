@@ -3,6 +3,7 @@ mod error;
 mod mailbox;
 mod notification;
 mod op;
+mod p2panda_node;
 pub mod processors;
 mod space;
 mod tool_store;
@@ -13,6 +14,7 @@ pub use error::{NodeError, Rejection};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use op::{Op, Status};
 pub use p2panda::Credentials;
+pub use p2panda_node::P2pandaNode;
 pub use space::SpaceMember;
 pub use tool_store::ToolStore;
 pub use topic::Topic;
@@ -20,9 +22,7 @@ pub use topic::Topic;
 use std::{
     collections::HashMap,
     path::Path,
-    str::FromStr,
     sync::{Arc, atomic::AtomicBool},
-    time::Duration,
 };
 
 use futures::Stream;
@@ -38,7 +38,6 @@ use p2panda::{
 use p2panda_store::SqliteStore;
 use serde_json::Value;
 use space::PrivateSpace;
-use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::{sync::Mutex, task::JoinHandle};
 use tokio_stream::StreamExt;
 
@@ -89,7 +88,7 @@ type ToolMailboxes = Mailboxes<MailboxOperation, ToolMailboxStore>;
 /// folder. Everything it receives, from peers or mailboxes, goes through the
 /// tool's rules before anyone sees it.
 pub struct ToolNode {
-    p2panda: p2panda::Node,
+    p2panda: P2pandaNode,
     mailboxes: ToolMailboxes,
     store: ToolStore,
     credentials: Credentials,
@@ -97,7 +96,6 @@ pub struct ToolNode {
     tasks: Mutex<Vec<JoinHandle<()>>>,
     published: ToolMailboxStore,
     wants_mailbox: AtomicBool,
-    pool: sqlx::SqlitePool,
 }
 
 fn p2panda_topic(topic_ref: &str) -> Result<p2panda::Topic, NodeError> {
@@ -118,29 +116,6 @@ fn open_store(
     Ok(ToolStore::new(tool, database, schema_validator, sandbox))
 }
 
-/// Opens a database p2panda keeps its operations in, encrypted with `key`.
-pub async fn open_p2panda_database(
-    path: &Path,
-    key: &[u8; 32],
-) -> Result<sqlx::SqlitePool, ToolNodeError> {
-    let key_hex: String = key.iter().map(|byte| format!("{byte:02x}")).collect();
-    let options = SqliteConnectOptions::from_str(&format!("sqlite://{}", path.display()))
-        .map_err(|error| ToolNodeError::Database(error.to_string()))?
-        .create_if_missing(true)
-        // Plain text sits in here too, so the file is encrypted like ours.
-        .pragma("key", format!("\"x'{key_hex}'\""))
-        .busy_timeout(Duration::from_secs(5));
-    let pool = SqlitePoolOptions::new()
-        .max_connections(4)
-        .connect_with(options)
-        .await
-        .map_err(|error| ToolNodeError::Database(error.to_string()))?;
-    p2panda_store::sqlite::run_pending_migrations(&pool)
-        .await
-        .map_err(|error| ToolNodeError::Database(error.to_string()))?;
-    Ok(pool)
-}
-
 impl ToolNode {
     /// Opens the tool's node and looks for others in its network. `dir` holds
     /// this tool's databases, all encrypted with `database_key`.
@@ -153,31 +128,22 @@ impl ToolNode {
         database_key: &[u8; 32],
     ) -> Result<Self, ToolNodeError> {
         let store = open_store(tool, schema_validator, sandbox, dir, database_key)?;
-        let pool = open_p2panda_database(&dir.join(NETWORK_DATABASE), database_key).await?;
-        let builder = p2panda::Node::builder()
-            .network_id(*store.tool().network_id().as_bytes())
-            .credentials(credentials.clone())
-            .database_pool(pool.clone())
-            .mdns_mode(MdnsDiscoveryMode::Active)
-            // An operation counts as handled once it went through the tool's
-            // rules, not as soon as p2panda hands it over.
-            .ack_policy(AckPolicy::Explicit);
-        Self::spawn(builder, pool, dir, store, credentials).await
-    }
-
-    async fn spawn(
-        builder: p2panda::NodeBuilder,
-        pool: sqlx::SqlitePool,
-        dir: &Path,
-        store: ToolStore,
-        credentials: Credentials,
-    ) -> Result<Self, ToolNodeError> {
-        let p2panda = builder
-            .spawn()
-            .await
-            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
+        let p2panda = P2pandaNode::spawn(
+            *store.tool().network_id().as_bytes(),
+            &credentials,
+            &dir.join(NETWORK_DATABASE),
+            database_key,
+            |builder| {
+                builder
+                    .mdns_mode(MdnsDiscoveryMode::Active)
+                    // An operation counts as handled once it went through the
+                    // tool's rules, not as soon as p2panda hands it over.
+                    .ack_policy(AckPolicy::Explicit)
+            },
+        )
+        .await?;
         let published = ToolMailboxStore {
-            store: SqliteStore::from_pool(pool.clone()),
+            store: SqliteStore::from_pool(p2panda.pool().clone()),
         };
         let mailboxes = Mailboxes::spawn_with_db(
             dir.join(MAILBOXES_DATABASE),
@@ -197,7 +163,6 @@ impl ToolNode {
             tasks: Mutex::new(Vec::new()),
             published,
             wants_mailbox: AtomicBool::new(false),
-            pool,
         };
         for topic in network.store.followed_topics()? {
             network.follow(&topic).await?;
@@ -358,15 +323,7 @@ impl ToolNode {
                 }
             }
         }
-        // Dropping the node leaves its connection open, so close it here.
-        if let Ok(endpoint) = self.p2panda.endpoint()
-            && let Ok(iroh_endpoint) = endpoint.endpoint().await
-        {
-            let _ = tokio::time::timeout(Duration::from_secs(3), iroh_endpoint.close()).await;
-        }
-        // Its worker threads would otherwise outlive the node, still holding
-        // the encrypted database when the process exits.
-        self.pool.close().await;
+        self.p2panda.close().await;
     }
 }
 

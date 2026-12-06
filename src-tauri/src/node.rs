@@ -12,6 +12,8 @@ use serde::{Deserialize, Serialize};
 use tokio::{sync::watch, task::JoinHandle};
 use tokio_stream::StreamExt;
 
+use tool_node::P2pandaNode;
+
 use crate::{profile::Profile, tools::InstalledTool};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
@@ -62,11 +64,10 @@ impl Personal {
 }
 
 pub struct Node {
-    p2panda: p2panda::Node,
+    p2panda: P2pandaNode,
     personal_space: Space<PersonalOp>,
     personal: watch::Receiver<Personal>,
     applying: JoinHandle<()>,
-    pool: sqlx::SqlitePool,
 }
 
 /// The network every device of the app is in.
@@ -81,17 +82,15 @@ impl Node {
         dir: &Path,
         database_key: &[u8; 32],
     ) -> Result<Self, NodeError> {
-        let pool = tool_node::open_p2panda_database(&dir.join(NETWORK_DATABASE), database_key)
-            .await
-            .map_err(|error| NodeError::Spawn(error.to_string()))?;
-        let builder = p2panda::Node::builder()
-            .network_id(network_id())
-            .credentials(credentials.clone())
-            .database_pool(pool.clone());
-        let p2panda = builder
-            .spawn()
-            .await
-            .map_err(|error| NodeError::Spawn(error.to_string()))?;
+        let p2panda = P2pandaNode::spawn(
+            network_id(),
+            &credentials,
+            &dir.join(NETWORK_DATABASE),
+            database_key,
+            |builder| builder,
+        )
+        .await
+        .map_err(|error| NodeError::Spawn(error.to_string()))?;
 
         let space_id_path = dir.join(PERSONAL_SPACE_ID);
         let space_id = std::fs::read_to_string(&space_id_path)
@@ -149,7 +148,6 @@ impl Node {
             personal_space,
             personal,
             applying,
-            pool,
         })
     }
 
@@ -167,15 +165,7 @@ impl Node {
 
     pub async fn close(&self) {
         self.applying.abort();
-        // Dropping the node leaves its connection open, so close it here.
-        if let Ok(endpoint) = self.p2panda.endpoint()
-            && let Ok(iroh_endpoint) = endpoint.endpoint().await
-        {
-            let _ = tokio::time::timeout(Duration::from_secs(3), iroh_endpoint.close()).await;
-        }
-        // Its worker threads would otherwise outlive the node, still holding
-        // the encrypted database when the process exits.
-        self.pool.close().await;
+        self.p2panda.close().await;
     }
 }
 

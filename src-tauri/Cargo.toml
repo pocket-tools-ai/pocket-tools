@@ -26,7 +26,6 @@ reqwest = { version = "0.12", features = ["json"] }
 sandbox = { workspace = true }
 schema = { workspace = true }
 serde = { workspace = true }
-sqlx = { version = "0.9.1", features = ["runtime-tokio", "sqlite"] }
 serde_json = { workspace = true }
 tauri = { version = "2.12.4", features = ["devtools"] }
 tauri-plugin-deep-link = "2"
