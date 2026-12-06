@@ -34,13 +34,12 @@ export class TauriToolApi implements ToolApi {
 			return topic.id;
 		}
 		if (method === 'createOperation') {
-			const [topic, opType, payload, refs] = args;
+			const [topic, opType, payload] = args;
 			return invoke<string>('create_operation', {
 				toolId,
 				topic,
 				opType,
 				payload,
-				refs,
 			});
 		}
 		if (method === 'createSpace') {

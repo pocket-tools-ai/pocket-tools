@@ -43,11 +43,13 @@ export const topic = (topicType, key = '') => call('topic', topicType, key);
 export const listTopics = () => call('listTopics');
 
 /**
- * Publishes an operation. `refs` are hashes of the operations this one is
- * about (a reply, an edit). Rejects if the tool's rules refuse it.
+ * Publishes an operation. To be about other operations (a reply, an edit, a
+ * vote), put their hashes in the payload: its rules can then look them up with
+ * `ctx.get`, since everything this device had seen is in its causal past.
+ * Rejects if the tool's rules refuse it.
  */
-export const createOperation = (topicId, opType, payload, refs = []) =>
-	call('createOperation', topicId, opType, payload, refs);
+export const createOperation = (topicId, opType, payload) =>
+	call('createOperation', topicId, opType, payload);
 
 /**
  * Resolves with `{ name, avatarBlobHash, author }` of the person using the
@@ -62,7 +64,7 @@ export const blobUrl = blobHash => `./__blobs/${blobHash}`;
 /**
  * Calls `onLogs` with the topic's logs, now and after each change. There is
  * one log per author: `{ author, ops }[]`, each with that author's valid
- * operations, oldest first: `{ hash, author, timestamp, type, payload, deps }`.
+ * operations, oldest first: `{ hash, author, timestamp, type, payload }`.
  * Returns a function that stops listening.
  */
 export const subscribeLogs = (topicId, onLogs) => listen('logs', topicId, onLogs);

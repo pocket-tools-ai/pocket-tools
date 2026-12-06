@@ -16,8 +16,7 @@ use serde_json::Value;
 /// number, timestamp and hash come from the signed header around it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Envelope {
-    /// The only way an operation may refer to others: replies, edits, and the
-    /// heads its author had seen.
+    /// The topic's heads its author had seen.
     pub deps: Vec<String>,
     #[serde(rename = "type")]
     pub op_type: String,

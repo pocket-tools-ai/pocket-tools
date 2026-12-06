@@ -56,7 +56,7 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
     let items = network.topic("items", "").await.unwrap();
 
     let hash = network
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
         .await
         .unwrap();
 
@@ -74,16 +74,43 @@ async fn each_operation_depends_on_the_previous_heads() {
     let network = open(dir.path(), &Credentials::generate()).await;
     let items = network.topic("items", "").await.unwrap();
     let first = network
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
         .await
         .unwrap();
     network
-        .publish(&items.id, "add-item", json!({ "text": "pa" }), vec![])
+        .publish(&items.id, "add-item", json!({ "text": "pa" }))
         .await
         .unwrap();
 
     let ops = ops_by(&network, &items.id, &network.author());
     assert_eq!(ops[1].deps, vec![first]);
+    network.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn rules_reach_what_the_payload_refers_to_through_the_heads() {
+    let dir = tempfile::tempdir().unwrap();
+    let network = open(dir.path(), &Credentials::generate()).await;
+    let items = network.topic("items", "").await.unwrap();
+    let pomes = network
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
+        .await
+        .unwrap();
+    network
+        .publish(&items.id, "add-item", json!({ "text": "pa" }))
+        .await
+        .unwrap();
+
+    // `pomes` is no longer a head: only `pa` is.
+    network
+        .publish(&items.id, "remove-item", json!({ "item": pomes }))
+        .await
+        .unwrap();
+
+    let ops = ops_by(&network, &items.id, &network.author());
+    assert_eq!(ops.len(), 3);
+    let seen_by_tools = serde_json::to_value(&ops[2]).unwrap();
+    assert!(seen_by_tools.get("deps").is_none());
     network.close().await;
 }
 
@@ -94,7 +121,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
     let items = network.topic("items", "").await.unwrap();
 
     let blank = network
-        .publish(&items.id, "add-item", json!({ "text": "  " }), vec![])
+        .publish(&items.id, "add-item", json!({ "text": "  " }))
         .await;
     assert!(matches!(
         blank,
@@ -103,7 +130,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         )))
     ));
     let wrong_shape = network
-        .publish(&items.id, "add-item", json!({ "text": 3 }), vec![])
+        .publish(&items.id, "add-item", json!({ "text": 3 }))
         .await;
     assert!(matches!(
         wrong_shape,
@@ -124,7 +151,7 @@ async fn everything_is_still_there_after_reopening() {
         let network = open(dir.path(), &credentials).await;
         let items = network.topic("items", "").await.unwrap();
         network
-            .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
+            .publish(&items.id, "add-item", json!({ "text": "pomes" }))
             .await
             .unwrap();
         network.close().await;
@@ -133,7 +160,7 @@ async fn everything_is_still_there_after_reopening() {
 
     let reopened = open(dir.path(), &credentials).await;
     reopened
-        .publish(&items.id, "add-item", json!({ "text": "pa" }), vec![])
+        .publish(&items.id, "add-item", json!({ "text": "pa" }))
         .await
         .unwrap();
     let texts: Vec<_> = ops_by(&reopened, &items.id, &reopened.author())
@@ -156,7 +183,7 @@ async fn two_devices_catch_up_through_a_mailbox() {
 
     let items = marta.topic("items", "").await.unwrap();
     marta
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
         .await
         .unwrap();
 
@@ -165,7 +192,7 @@ async fn two_devices_catch_up_through_a_mailbox() {
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
     assert_eq!(seen[0].author, marta.author());
 
-    joan.publish(&items.id, "add-item", json!({ "text": "pa" }), vec![])
+    joan.publish(&items.id, "add-item", json!({ "text": "pa" }))
         .await
         .unwrap();
     let seen = until_ops_by(&marta, &items.id, &joan.author()).await;
@@ -184,7 +211,7 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
     let marta = open(martas_dir.path(), &Credentials::generate()).await;
     let items = marta.topic("items", "").await.unwrap();
     marta
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
         .await
         .unwrap();
     // Reached only after publishing, and left at once.
@@ -249,13 +276,13 @@ async fn a_private_topic_reaches_only_its_members() {
         .await
         .unwrap();
     marta
-        .publish(topic, "add-item", json!({ "text": "sorpresa" }), vec![])
+        .publish(topic, "add-item", json!({ "text": "sorpresa" }))
         .await
         .unwrap();
 
     until_texts(&joan, topic, &marta.author(), &["sorpresa"]).await;
     until_members(&joan, topic, 2).await;
-    joan.publish(topic, "add-item", json!({ "text": "pastís" }), vec![])
+    joan.publish(topic, "add-item", json!({ "text": "pastís" }))
         .await
         .unwrap();
     until_texts(&marta, topic, &joan.author(), &["pastís"]).await;
@@ -263,7 +290,7 @@ async fn a_private_topic_reaches_only_its_members() {
     marta.remove_member(topic, &joan.author()).await.unwrap();
     until_members(&marta, topic, 1).await;
     marta
-        .publish(topic, "add-item", json!({ "text": "només jo" }), vec![])
+        .publish(topic, "add-item", json!({ "text": "només jo" }))
         .await
         .unwrap();
 
@@ -311,7 +338,7 @@ async fn two_devices_catch_up_through_a_mailbox_server() {
 
     let items = marta.topic("items", "").await.unwrap();
     marta
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }), vec![])
+        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
         .await
         .unwrap();
 

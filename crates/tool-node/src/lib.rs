@@ -266,11 +266,10 @@ impl ToolNode {
         topic_id: &TopicId,
         op_type: &str,
         payload: Value,
-        refs: Vec<String>,
     ) -> Result<String, ToolNodeError> {
         let deps = self
             .store
-            .prepare(topic_id, &self.author(), op_type, &payload, refs)?;
+            .prepare(topic_id, &self.author(), op_type, &payload)?;
         let envelope = Envelope {
             deps,
             op_type: op_type.to_string(),

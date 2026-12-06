@@ -83,7 +83,7 @@ export async function topicRef(app: App, topicType: string, key = '') {
 }
 
 export async function addItem(app: App, topicId: string, text: string) {
-	await callTool(app, 'createOperation', topicId, 'add-item', { text }, []);
+	await callTool(app, 'createOperation', topicId, 'add-item', { text });
 }
 
 /** Every item's text in the topic, by anyone, sorted. */

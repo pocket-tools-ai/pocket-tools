@@ -115,25 +115,20 @@ impl ToolStore {
 
     /// Checks what `author` is about to publish against the tool's rules,
     /// before it is signed, and returns the operations it should depend on:
-    /// `refs` plus the topic's current heads.
+    /// the topic's current heads. Whatever the payload refers to is valid on
+    /// this device, so it is reachable from them.
     pub fn prepare(
         &self,
         topic: &TopicId,
         author: &str,
         op_type: &str,
         payload: &Value,
-        refs: Vec<String>,
     ) -> Result<Vec<String>, NodeError> {
         let database = self.database();
         let topic_type = database
             .topic_type(topic)?
             .ok_or_else(|| NodeError::UnknownTopic(topic.to_string()))?;
-        let mut deps = refs;
-        for head in database.heads(topic)? {
-            if !deps.contains(&head) {
-                deps.push(head);
-            }
-        }
+        let deps = database.heads(topic)?;
         processors::schema::check(
             &self.tool,
             self.schema_validator.as_ref(),

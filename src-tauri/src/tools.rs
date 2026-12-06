@@ -174,7 +174,7 @@ fn syntax_problem(
     let called = sandbox.call(
         source,
         function,
-        &json!({ "payload": {}, "deps": [] }),
+        &json!({ "payload": {} }),
         &Map::new(),
         &NoLookups,
         sandbox::Limits {

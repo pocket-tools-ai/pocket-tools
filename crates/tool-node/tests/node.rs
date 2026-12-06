@@ -299,7 +299,6 @@ async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
         "me",
         "add-item",
         &json!({ "text": "pa" }),
-        vec![],
     );
     assert!(matches!(prepared, Err(NodeError::UnknownTopic(_))));
 }

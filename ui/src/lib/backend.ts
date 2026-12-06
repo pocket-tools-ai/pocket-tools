@@ -40,7 +40,6 @@ export interface ToolOp {
 	timestamp: number;
 	type: string;
 	payload: unknown;
-	deps: string[];
 }
 
 /** Everything one author published in a topic, oldest first. */

@@ -214,13 +214,13 @@ fn a_module_cannot_import_another() {
 #[test]
 fn lookups_reach_the_causal_past() {
     let source = "export function validate(op, ctx) {
-        return ctx.get(op.deps[0]).payload.word + ':' + ctx.getLog(op.deps[0], 2).length;
+        return ctx.get(op.payload.about).payload.word + ':' + ctx.getLog(op.payload.about, 2).length;
     }";
     assert_eq!(
         call_with(
             source,
             "validate",
-            json!({ "deps": ["aa"] }),
+            json!({ "payload": { "about": "aa" } }),
             &OneOpPast,
             LIMITS
         ),

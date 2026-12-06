@@ -9,6 +9,9 @@ pub struct Op {
     #[serde(rename = "type")]
     pub op_type: String,
     pub payload: Value,
+    // Kept from tools: they refer to other operations through the payload, so
+    // the heads stay free to be encoded differently or trimmed.
+    #[serde(skip)]
     pub deps: Vec<String>,
 }
 

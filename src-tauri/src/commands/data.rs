@@ -55,12 +55,11 @@ pub async fn create_operation(
     topic: TopicId,
     op_type: String,
     payload: Value,
-    refs: Vec<String>,
 ) -> Result<String, CommandError> {
     Ok(open_tools
         .get(&tool_id)
         .await?
-        .publish(&topic, &op_type, payload, refs)
+        .publish(&topic, &op_type, payload)
         .await?)
 }
 
