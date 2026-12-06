@@ -94,35 +94,40 @@ pub(crate) fn from_hex(hex: &str) -> Option<Vec<u8>> {
 
 impl ToolNode {
     /// Starts a private topic of this type, with this device as its first
-    /// member, able to add others. The key should be new: someone else may
-    /// have started a topic with the same type and key.
-    pub async fn create_space(&self, topic_type: &str, key: &str) -> Result<Topic, ToolNodeError> {
-        if !self.is_private(topic_type) {
-            return Err(space_error(format!(
-                "topic type {topic_type} is not private"
-            )));
+    /// member, able to add others. p2panda gives it its ref.
+    pub async fn create_space(&self, topic_type: &str) -> Result<Topic, ToolNodeError> {
+        if !self.data.is_private(topic_type) {
+            return Err(NodeError::PublicTopicType(topic_type.to_string()).into());
         }
-        let topic = self.data.topic(topic_type, key)?;
-        let mut following = self.following.lock().await;
-        if following.contains_key(&topic.topic_ref) {
-            return Err(space_error(format!(
-                "this device already follows the {topic_type} topic {key}"
-            )));
-        }
-        let p2panda_topic = p2panda_topic(&topic.topic_ref)?;
         let (created, subscription) = self
             .p2panda
-            .create_space_with_id::<Envelope>(*p2panda_topic.as_bytes())
+            .create_space::<Envelope>()
             .await
             .map_err(space_error)?;
+        let topic = self.data.space(topic_type, &created.id().to_hex())?;
+        let p2panda_topic = p2panda_topic(&topic.topic_ref)?;
         let importer = created.publisher().clone();
         let space = Arc::new(PrivateSpace::joined(created));
         space.refresh_members().await;
-        following.insert(topic.topic_ref.clone(), Following::Space(space.clone()));
-        drop(following);
+        self.following
+            .lock()
+            .await
+            .insert(topic.topic_ref.clone(), Following::Space(space.clone()));
         self.take_in(&topic.topic_ref, subscription, Some(space))
             .await;
         self.take_in_from_mailboxes(p2panda_topic, importer).await?;
+        Ok(topic)
+    }
+
+    /// Follows the private topic someone shared, pending until someone in it
+    /// adds this device.
+    pub async fn join_space(
+        &self,
+        topic_type: &str,
+        space_ref: &str,
+    ) -> Result<Topic, ToolNodeError> {
+        let topic = self.data.space(topic_type, space_ref)?;
+        self.follow(&topic).await?;
         Ok(topic)
     }
 

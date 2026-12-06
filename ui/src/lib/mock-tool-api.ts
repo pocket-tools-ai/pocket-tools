@@ -44,9 +44,14 @@ export class MockToolApi implements ToolApi {
 			return this.createOperation(ref, opType, payload, refs);
 		}
 		if (method === 'createSpace') {
-			const [topicType, key] = args as [string, string];
-			const ref = this.topic(topicType, key);
+			const [topicType] = args as [string];
+			const ref = this.topic(topicType, crypto.randomUUID());
 			this.setMembers(ref, [{ member: MOCK_AUTHOR, access: 'manage' }]);
+			return ref;
+		}
+		if (method === 'joinSpace') {
+			const [, ref] = args as [string, string];
+			this.followed(ref);
 			return ref;
 		}
 		if (method === 'myKeyBundle') return `${MOCK_AUTHOR}-key-bundle`;

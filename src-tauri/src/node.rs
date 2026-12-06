@@ -16,9 +16,9 @@ use crate::{profile::Profile, tools::InstalledTool};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
-/// Written once the personal space exists: p2panda can join a space it has,
-/// but can't say whether it has one.
-const PERSONAL_SPACE_CREATED: &str = "personal-space-created";
+/// Holds the id p2panda gave the personal space when it was created; p2panda
+/// can join a space it has, but can't say which ones it has.
+const PERSONAL_SPACE_ID: &str = "personal-space-id";
 
 #[derive(thiserror::Error, Debug)]
 pub enum NodeError {
@@ -74,15 +74,6 @@ fn network_id() -> [u8; 32] {
     *blake3::hash(b"app network").as_bytes()
 }
 
-/// Only this person's key leads to their personal space.
-fn personal_space_id(credentials: &Credentials) -> [u8; 32] {
-    *blake3::keyed_hash(
-        blake3::hash(b"personal space").as_bytes(),
-        credentials.verifying_key().as_bytes(),
-    )
-    .as_bytes()
-}
-
 impl Node {
     /// `dir` holds the node's database, encrypted with `database_key`.
     pub async fn open(
@@ -102,12 +93,14 @@ impl Node {
             .await
             .map_err(|error| NodeError::Spawn(error.to_string()))?;
 
-        let space_id = personal_space_id(&credentials);
-        let created_marker = dir.join(PERSONAL_SPACE_CREATED);
-        let newly_created = !created_marker.exists();
-        let (personal_space, mut ops) = if !newly_created {
+        let space_id_path = dir.join(PERSONAL_SPACE_ID);
+        let space_id = std::fs::read_to_string(&space_id_path)
+            .ok()
+            .and_then(|hex| blake3::Hash::from_hex(hex.trim()).ok());
+        let newly_created = space_id.is_none();
+        let (personal_space, mut ops) = if let Some(space_id) = space_id {
             let (pending, ops) = p2panda
-                .space_from::<PersonalOp>(space_id, StreamFrom::Start, None)
+                .space_from::<PersonalOp>(*space_id.as_bytes(), StreamFrom::Start, None)
                 .await
                 .map_err(|error| NodeError::PersonalSpace(error.to_string()))?;
             let space = pending
@@ -117,10 +110,10 @@ impl Node {
             (space, ops)
         } else {
             let created = p2panda
-                .create_space_with_id::<PersonalOp>(space_id)
+                .create_space::<PersonalOp>()
                 .await
                 .map_err(|error| NodeError::PersonalSpace(error.to_string()))?;
-            std::fs::write(&created_marker, b"")
+            std::fs::write(&space_id_path, created.0.id().to_hex().as_str())
                 .map_err(|error| NodeError::PersonalSpace(error.to_string()))?;
             created
         };

@@ -316,10 +316,11 @@ async fn a_private_topic_reaches_only_its_members() {
         node.add_mailbox(mailbox.client()).await;
     }
 
-    let secrets = marta.create_space("secrets", "weekend").await.unwrap();
+    let secrets = marta.create_space("secrets").await.unwrap();
     let topic = secrets.topic_ref.as_str();
-    joan.topic("secrets", "weekend").await.unwrap();
-    pere.topic("secrets", "weekend").await.unwrap();
+    // Marta shares the ref however the tool chooses to.
+    joan.join_space("secrets", topic).await.unwrap();
+    pere.join_space("secrets", topic).await.unwrap();
     let joans_bundle = joan.key_bundle().await.unwrap();
     marta
         .add_member(topic, &joans_bundle, "write")
@@ -359,12 +360,16 @@ async fn a_private_topic_reaches_only_its_members() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn only_private_topic_types_make_spaces() {
+async fn private_and_public_topics_are_reached_differently() {
     let dir = tempfile::tempdir().unwrap();
     let node = open(dir.path(), &Credentials::generate()).await;
     assert!(matches!(
-        node.create_space("items", "").await,
-        Err(ToolNodeError::Space(_))
+        node.create_space("items").await,
+        Err(ToolNodeError::Node(NodeError::PublicTopicType(_)))
+    ));
+    assert!(matches!(
+        node.topic("secrets", "").await,
+        Err(ToolNodeError::Node(NodeError::PrivateTopicType(_)))
     ));
     node.close().await;
 }

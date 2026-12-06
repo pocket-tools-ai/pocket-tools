@@ -17,6 +17,10 @@ pub enum Rejection {
 pub enum NodeError {
     #[error("there is no topic {0} in this tool")]
     UnknownTopic(String),
+    #[error("topic type {0} is private: start one with createSpace, or join one with joinSpace")]
+    PrivateTopicType(String),
+    #[error("topic type {0} is not private")]
+    PublicTopicType(String),
     #[error(transparent)]
     UnknownTopicType(#[from] UnknownOpType),
     #[error("the tool's rules refuse it: {0}")]

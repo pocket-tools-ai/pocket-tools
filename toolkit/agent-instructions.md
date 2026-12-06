@@ -44,6 +44,7 @@ import {
 	blobUrl,
 	createOperation,
 	createSpace,
+	joinSpace,
 	listTopics,
 	myKeyBundle,
 	profile,
@@ -77,12 +78,12 @@ import {
 A topic type with `"private": true` holds topics only their members can read
 or write; everyone else sees nothing, not even on the mailbox.
 
-- `createSpace(topicType, key)` starts one and resolves with its ref. This
-  device is its first member and can add others. Use a fresh key such as
-  `crypto.randomUUID()`.
-- Others join with `topic(topicType, key)`, which follows the topic and stays
-  empty until someone in it adds them. Share the key so they can, for example
-  in an operation in a public topic.
+- `createSpace(topicType)` starts one and resolves with its ref. This device
+  is its first member and can add others. `topic()` does not take private
+  types.
+- Others join with `joinSpace(topicType, ref)`, which follows the topic and
+  stays empty until someone in it adds them. Share the ref so they can, for
+  example in an operation in a public topic.
 - `myKeyBundle()` resolves with what a member needs to add this device. The
   tool decides how it travels, such as in a public operation (`request-join`)
   that a member answers.

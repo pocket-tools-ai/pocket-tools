@@ -105,12 +105,27 @@ pub async fn create_space(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
     topic_type: String,
-    key: String,
 ) -> Result<Topic, String> {
     open_tools
         .get(&tool_id)
         .await?
-        .create_space(&topic_type, &key)
+        .create_space(&topic_type)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+/// Follows a private topic someone shared, until they add this device.
+#[tauri::command]
+pub async fn join_space(
+    open_tools: State<'_, OpenTools>,
+    tool_id: String,
+    topic_type: String,
+    topic: String,
+) -> Result<Topic, String> {
+    open_tools
+        .get(&tool_id)
+        .await?
+        .join_space(&topic_type, &topic)
         .await
         .map_err(|error| error.to_string())
 }

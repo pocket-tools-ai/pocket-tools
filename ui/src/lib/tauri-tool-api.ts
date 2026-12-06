@@ -40,13 +40,18 @@ export class TauriToolApi implements ToolApi {
 			});
 		}
 		if (method === 'createSpace') {
-			const [topicType, key] = args;
-			const topic = await invoke<Topic>('create_space', {
+			const [topicType] = args;
+			const topic = await invoke<Topic>('create_space', { toolId, topicType });
+			return topic.ref;
+		}
+		if (method === 'joinSpace') {
+			const [topicType, topic] = args;
+			const joined = await invoke<Topic>('join_space', {
 				toolId,
 				topicType,
-				key,
+				topic,
 			});
-			return topic.ref;
+			return joined.ref;
 		}
 		if (method === 'myKeyBundle')
 			return invoke<string>('key_bundle', { toolId });

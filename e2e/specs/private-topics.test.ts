@@ -12,7 +12,6 @@ import {
 	setUpProfile,
 	shareFixture,
 	texts,
-	topicRef,
 	untilMembers,
 	untilTexts,
 } from '../setup/flows.ts';
@@ -24,7 +23,6 @@ describe('a private topic, between the people in it', () => {
 	let marta: App | undefined;
 	let joan: App | undefined;
 	let link: string;
-	let key: string;
 	let martasList: string;
 	let joansList: string;
 	let joansId: string;
@@ -83,14 +81,14 @@ describe('a private topic, between the people in it', () => {
 	});
 
 	step('one starts a private list and adds the other', async () => {
-		key = 'weekend-surprise';
-		martasList = (await callTool(
-			marta!,
-			'createSpace',
+		martasList = (await callTool(marta!, 'createSpace', 'lists')) as string;
+		// Shared however the tool chooses to, such as in a public operation.
+		joansList = (await callTool(
+			joan!,
+			'joinSpace',
 			'lists',
-			key,
+			martasList,
 		)) as string;
-		joansList = await topicRef(joan!, 'lists', key);
 		assert.equal(joansList, martasList, 'the same list on both devices');
 		const joansBundle = (await callTool(joan!, 'myKeyBundle')) as string;
 		joansId = (await callTool(

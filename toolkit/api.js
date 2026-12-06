@@ -76,11 +76,16 @@ function listen(what, ref, onValue) {
 /**
  * Starts a private topic of this type (one with `"private": true`) and
  * resolves with its ref. Only its members can read or write it, and this
- * device is its first, able to add others. Use a fresh key, such as
- * `crypto.randomUUID()`, and share it so others can call `topic(topicType,
- * key)` and wait to be added.
+ * device is its first, able to add others. Share the ref so others can call
+ * `joinSpace(topicType, ref)` and wait to be added.
  */
-export const createSpace = (topicType, key) => call('createSpace', topicType, key);
+export const createSpace = topicType => call('createSpace', topicType);
+
+/**
+ * Follows the private topic with this ref, someone else started, and resolves
+ * with the ref. It stays empty until someone in it adds this device.
+ */
+export const joinSpace = (topicType, ref) => call('joinSpace', topicType, ref);
 
 /**
  * Resolves with this device's key bundle: what a member of a private topic

@@ -221,23 +221,15 @@ impl ToolNode {
         Ok(topic)
     }
 
-    pub(crate) fn is_private(&self, topic_type: &str) -> bool {
-        self.data
-            .tool()
-            .topic_types
-            .get(topic_type)
-            .is_some_and(|topic_type| topic_type.private)
-    }
-
     /// Follows the topic. A private one stays pending until someone in it
     /// adds this device.
-    async fn follow(&self, topic: &Topic) -> Result<(), ToolNodeError> {
+    pub(crate) async fn follow(&self, topic: &Topic) -> Result<(), ToolNodeError> {
         let mut following = self.following.lock().await;
         if following.contains_key(&topic.topic_ref) {
             return Ok(());
         }
         let p2panda_topic = p2panda_topic(&topic.topic_ref)?;
-        if !self.is_private(&topic.topic_type) {
+        if !self.data.is_private(&topic.topic_type) {
             let (publisher, subscription) = self
                 .p2panda
                 .stream_from::<Envelope>(p2panda_topic, StreamFrom::Frontier, None)

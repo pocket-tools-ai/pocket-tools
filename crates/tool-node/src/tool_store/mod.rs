@@ -61,11 +61,40 @@ impl ToolStore {
     /// The topic of this type with this key, the same one on every device
     /// that has the tool, which this device then follows.
     pub fn topic(&self, topic_type: &str, key: &str) -> Result<Topic, NodeError> {
-        let topic = Topic {
+        if self.is_private(topic_type) {
+            return Err(NodeError::PrivateTopicType(topic_type.to_string()));
+        }
+        self.follow(Topic {
             topic_ref: self.tool.topic_ref(topic_type, key)?,
             topic_type: topic_type.to_string(),
             key: key.to_string(),
-        };
+        })
+    }
+
+    /// The private topic of this type that p2panda knows as `space_ref`,
+    /// which this device then follows.
+    pub fn space(&self, topic_type: &str, space_ref: &str) -> Result<Topic, NodeError> {
+        if !self.is_private(topic_type) {
+            return Err(NodeError::PublicTopicType(topic_type.to_string()));
+        }
+        if blake3::Hash::from_hex(space_ref).is_err() {
+            return Err(NodeError::UnknownTopic(space_ref.to_string()));
+        }
+        self.follow(Topic {
+            topic_ref: space_ref.to_string(),
+            topic_type: topic_type.to_string(),
+            key: String::new(),
+        })
+    }
+
+    pub fn is_private(&self, topic_type: &str) -> bool {
+        self.tool
+            .topic_types
+            .get(topic_type)
+            .is_some_and(|topic_type| topic_type.private)
+    }
+
+    fn follow(&self, topic: Topic) -> Result<Topic, NodeError> {
         let database = self.database();
         let already_followed = database
             .topic_type(&self.network, &topic.topic_ref)?
