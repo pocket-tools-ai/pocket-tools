@@ -7,7 +7,7 @@ use std::{
 
 use include_dir::{Dir, include_dir};
 use serde::{Deserialize, Serialize};
-use tool::{Manifest, ToolError, ToolFiles};
+use tool::{BundleError, Manifest, Tool, ToolBundle, ToolError};
 
 use crate::filesystem::FileSystem;
 
@@ -39,7 +39,9 @@ pub enum ToolsError {
     #[error("{0} is not a tool on this device")]
     UnknownTool(String),
     #[error(transparent)]
-    ToolFiles(#[from] ToolError),
+    Tool(#[from] ToolError),
+    #[error(transparent)]
+    Bundle(#[from] BundleError),
     #[error(transparent)]
     Io(#[from] io::Error),
     #[error(transparent)]
@@ -50,7 +52,7 @@ pub enum ToolsError {
 /// doesn't reload every file each time.
 pub struct LoadedTools {
     files: FileSystem,
-    by_id: Mutex<HashMap<String, Arc<ToolFiles>>>,
+    by_id: Mutex<HashMap<String, Arc<Tool>>>,
 }
 
 impl LoadedTools {
@@ -61,7 +63,7 @@ impl LoadedTools {
         }
     }
 
-    pub fn get(&self, tool_id: &str) -> Result<Arc<ToolFiles>, ToolsError> {
+    pub fn get(&self, tool_id: &str) -> Result<Arc<Tool>, ToolsError> {
         let mut by_id = self
             .by_id
             .lock()
@@ -84,7 +86,7 @@ impl LoadedTools {
     }
 }
 
-/// ToolFiles ids come from the frontend and from URLs, and become folder names.
+/// Tool ids come from the frontend and from URLs, and become folder names.
 pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError> {
     if uuid::Uuid::parse_str(tool_id).is_err() {
         return Err(ToolsError::UnknownTool(tool_id.to_string()));
@@ -127,44 +129,60 @@ pub fn create_from_template(
         serde_json::to_vec_pretty(&manifest)?,
     );
 
-    let created = ToolFiles::from_files(tool_files)?;
+    let bundle = ToolBundle::new(tool_files)?;
+    let created = bundle.tool()?;
     let id = uuid::Uuid::new_v4().to_string();
-    created.write_to_dir(&tool_dir(files, &id)?)?;
+    bundle.write_to_dir(&tool_dir(files, &id)?)?;
     Ok(InstalledTool {
         id,
         name: created.manifest.name,
     })
 }
 
-/// Installs a tool someone shared. A tool already installed from the same
-/// bundle is not installed twice.
-pub fn install_bundle(
+/// Installs a tool someone shared as a zip. A tool already installed from the
+/// same files is not installed twice.
+pub fn install_zip(
     files: &FileSystem,
     loaded: &LoadedTools,
     installed: &[InstalledTool],
-    bundle: &[u8],
+    zip: &[u8],
 ) -> Result<InstalledTool, ToolsError> {
-    let shared = ToolFiles::from_bundle(bundle, MAX_UNPACKED_BYTES)?;
-    let bundle_hash = tool::bundle_hash(bundle);
+    let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
+    let shared = bundle.tool()?;
     for tool in installed {
-        if tool::bundle_hash(&loaded.get(&tool.id)?.to_bundle()?) == bundle_hash {
+        if loaded.get(&tool.id)?.bundle() == bundle {
             return Ok(tool.clone());
         }
     }
     let id = uuid::Uuid::new_v4().to_string();
-    shared.write_to_dir(&tool_dir(files, &id)?)?;
+    bundle.write_to_dir(&tool_dir(files, &id)?)?;
     Ok(InstalledTool {
         id,
         name: shared.manifest.name,
     })
 }
 
-pub fn load(files: &FileSystem, tool_id: &str) -> Result<ToolFiles, ToolsError> {
+/// Replaces the tool's files with `bundle`'s, files it no longer has
+/// included: the new folder is written beside the old one and swapped in.
+pub fn save(files: &FileSystem, tool_id: &str, bundle: &ToolBundle) -> Result<(), ToolsError> {
+    let dir = tool_dir(files, tool_id)?;
+    let new = dir.with_extension("new");
+    let old = dir.with_extension("old");
+    let _ = fs::remove_dir_all(&new);
+    let _ = fs::remove_dir_all(&old);
+    bundle.write_to_dir(&new)?;
+    fs::rename(&dir, &old)?;
+    fs::rename(&new, &dir)?;
+    fs::remove_dir_all(&old)?;
+    Ok(())
+}
+
+pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
     let dir = tool_dir(files, tool_id)?;
     if !dir.is_dir() {
         return Err(ToolsError::UnknownTool(tool_id.to_string()));
     }
-    Ok(ToolFiles::from_dir(&dir)?)
+    Ok(ToolBundle::from_dir(&dir)?.tool()?)
 }
 
 fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {
@@ -209,7 +227,7 @@ mod tests {
         let (_folder, files) = FileSystem::temporary();
         let created = create_from_template(&files, &draft("app", "Compra")).unwrap();
 
-        let on_disk = ToolFiles::from_dir(&tool_dir(&files, &created.id).unwrap()).unwrap();
+        let on_disk = load(&files, &created.id).unwrap();
         assert_eq!(on_disk.manifest.name, "Compra");
         assert!(on_disk.topic_types.contains_key("items"));
         assert!(on_disk.files().contains_key("AGENTS.md"));
@@ -229,20 +247,31 @@ mod tests {
         let (_folder, files) = FileSystem::temporary();
         let loaded = LoadedTools::new(files.clone());
         let original = create_from_template(&files, &draft("app", "Compra")).unwrap();
-        let bundle = loaded.get(&original.id).unwrap().to_bundle().unwrap();
+        let zip = loaded.get(&original.id).unwrap().bundle().to_zip().unwrap();
 
         let (_their_folder, their_files) = FileSystem::temporary();
         let their_loaded = LoadedTools::new(their_files.clone());
-        let installed = install_bundle(&their_files, &their_loaded, &[], &bundle).unwrap();
+        let installed = install_zip(&their_files, &their_loaded, &[], &zip).unwrap();
         assert_eq!(installed.name, "Compra");
-        let again = install_bundle(
+        let again = install_zip(
             &their_files,
             &their_loaded,
             std::slice::from_ref(&installed),
-            &bundle,
+            &zip,
         )
         .unwrap();
         assert_eq!(again, installed);
+    }
+
+    #[test]
+    fn saving_replaces_the_files_including_removed_ones() {
+        let (_folder, files) = FileSystem::temporary();
+        let created = create_from_template(&files, &draft("app", "Compra")).unwrap();
+        let mut bundle = load(&files, &created.id).unwrap().bundle();
+        bundle.delete("AGENTS.md").unwrap();
+        bundle.create("notes.txt", "hola").unwrap();
+        save(&files, &created.id, &bundle).unwrap();
+        assert_eq!(load(&files, &created.id).unwrap().bundle(), bundle);
     }
 
     #[test]

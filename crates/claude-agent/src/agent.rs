@@ -3,9 +3,10 @@ use tokio::sync::Mutex;
 
 use std::sync::Arc;
 
-use coding_agent::{AgentError, CodingAgent, ToolFolder};
+use coding_agent::{AgentError, CodingAgent};
 use sandbox::Sandbox;
 use schema::SchemaValidator;
+use tool::ToolBundle;
 
 use crate::{MessagesApi, tools};
 
@@ -62,8 +63,8 @@ impl<Api: MessagesApi> ClaudeAgent<Api> {
         }
     }
 
-    fn check(&self, folder: &ToolFolder) -> Vec<String> {
-        folder.check(self.validator.as_ref(), self.sandbox.as_ref())
+    fn check(&self, bundle: &ToolBundle) -> Vec<String> {
+        coding_agent::check(bundle, self.validator.as_ref(), self.sandbox.as_ref())
     }
 
     fn request_body(&self, messages: &[Value]) -> Value {
@@ -101,8 +102,8 @@ impl<Api: MessagesApi> ClaudeAgent<Api> {
 }
 
 fn tool_results(
-    folder: &ToolFolder,
-    check: &dyn Fn() -> Vec<String>,
+    bundle: &mut ToolBundle,
+    check: &dyn Fn(&ToolBundle) -> Vec<String>,
     content: &Value,
 ) -> Vec<Value> {
     let blocks = content.as_array().map(Vec::as_slice).unwrap_or_default();
@@ -111,7 +112,7 @@ fn tool_results(
         .filter(|block| block["type"] == "tool_use")
         .map(|call| {
             let name = call["name"].as_str().unwrap_or_default();
-            let outcome = tools::run(folder, check, name, &call["input"]);
+            let outcome = tools::run(bundle, check, name, &call["input"]);
             let failed = outcome.is_err();
             json!({
                 "type": "tool_result",
@@ -137,7 +138,7 @@ impl<Api: MessagesApi + Sync> ClaudeAgent<Api> {
     async fn run_turn(
         &self,
         messages: &mut Vec<Value>,
-        folder: &ToolFolder,
+        bundle: &mut ToolBundle,
     ) -> Result<String, AgentError> {
         let mut broken_handbacks = 0;
 
@@ -151,12 +152,12 @@ impl<Api: MessagesApi + Sync> ClaudeAgent<Api> {
             match response["stop_reason"].as_str() {
                 Some("tool_use") => {
                     // Every result of one answer goes back in a single message.
-                    let results = tool_results(folder, &|| self.check(folder), content);
+                    let results = tool_results(bundle, &|bundle| self.check(bundle), content);
                     messages.push(json!({ "role": "user", "content": results }));
                 }
                 Some("pause_turn") => {}
                 Some("end_turn") => {
-                    let problems = self.check(folder);
+                    let problems = self.check(bundle);
                     if problems.is_empty() {
                         return Ok(spoken_answer(content));
                     }
@@ -186,16 +187,17 @@ impl<Api: MessagesApi + Sync> ClaudeAgent<Api> {
 }
 
 impl<Api: MessagesApi + Sync> CodingAgent for ClaudeAgent<Api> {
-    async fn edit(&self, request: &str, folder: &ToolFolder) -> Result<String, AgentError> {
+    async fn edit(&self, request: &str, bundle: &mut ToolBundle) -> Result<String, AgentError> {
         let mut conversation = self.conversation.lock().await;
         let before = conversation.len();
         conversation.push(json!({ "role": "user", "content": request }));
-        let outcome = self.run_turn(&mut conversation, folder).await;
+        let outcome = self.run_turn(&mut conversation, bundle).await;
         if outcome.is_err() {
             // A failed turn can end on a tool call with no result, which the
             // API would refuse to continue from. Dropping the whole turn from
-            // the end keeps everything before it valid; the files it changed
-            // stay changed, and the model reads them again when it needs to.
+            // the end keeps everything before it valid. Whoever asked decides
+            // whether to keep the half-changed bundle; the model reads the
+            // files again when it needs to.
             conversation.truncate(before);
         }
         outcome

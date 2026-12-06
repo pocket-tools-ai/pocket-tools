@@ -43,7 +43,7 @@ use tokio::{sync::Mutex, task::JoinHandle};
 use tokio_stream::StreamExt;
 
 use processors::Envelope;
-use tool::ToolFiles;
+use tool::Tool;
 
 use sandbox::Sandbox;
 use schema::SchemaValidator;
@@ -107,7 +107,7 @@ fn p2panda_topic(topic_ref: &str) -> Result<p2panda::Topic, NodeError> {
 }
 
 fn open_store(
-    tool: Arc<ToolFiles>,
+    tool: Arc<Tool>,
     schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
     sandbox: Arc<dyn Sandbox + Send + Sync>,
     dir: &Path,
@@ -145,7 +145,7 @@ impl ToolNode {
     /// Opens the tool's node and looks for others in its network. `dir` holds
     /// this tool's databases, all encrypted with `database_key`.
     pub async fn open(
-        tool: Arc<ToolFiles>,
+        tool: Arc<Tool>,
         schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
         sandbox: Arc<dyn Sandbox + Send + Sync>,
         credentials: Credentials,

@@ -80,11 +80,11 @@ pub async fn delete_tool(
 #[tauri::command]
 pub async fn share_tool(loaded: State<'_, LoadedTools>, tool_id: String) -> Result<String, String> {
     let url = mailbox_url().ok_or("there is no mailbox to share through")?;
-    let bundle = loaded
+    let zip = loaded
         .get(&tool_id)
-        .and_then(|tool| Ok(tool.to_bundle()?))
+        .and_then(|tool| Ok(tool.bundle().to_zip()?))
         .map_err(|error| error.to_string())?;
-    let bundle_hash = sharing::upload(&url, bundle)
+    let bundle_hash = sharing::upload(&url, zip)
         .await
         .map_err(|error| error.to_string())?;
     Ok(sharing::link(&bundle_hash))
@@ -104,7 +104,7 @@ pub async fn open_link(
         .await
         .map_err(|error| error.to_string())?;
     let installed = node.personal().borrow().tools.clone();
-    let tool = tools::install_bundle(&files, &loaded, &installed, &bundle)
+    let tool = tools::install_zip(&files, &loaded, &installed, &bundle)
         .map_err(|error| error.to_string())?;
     record_installed(&node, &tool).await?;
     Ok(tool)

@@ -1,14 +1,14 @@
 use std::{
     collections::VecDeque,
-    fs,
     sync::{Arc, Mutex},
 };
 
 use claude_agent::{ClaudeAgent, ClientError, MessagesApi};
-use coding_agent::{AgentError, CodingAgent, ToolFolder};
+use coding_agent::{AgentError, CodingAgent};
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use serde_json::{Value, json};
+use tool::ToolBundle;
 
 /// Plays the model's side of a conversation from a script and keeps what it
 /// was sent.
@@ -70,8 +70,7 @@ fn says(text: &str) -> Value {
     json!({ "stop_reason": "end_turn", "content": [{ "type": "text", "text": text }] })
 }
 
-fn folder() -> (tempfile::TempDir, ToolFolder) {
-    let dir = tempfile::tempdir().unwrap();
+fn bundle() -> ToolBundle {
     let files = [
         (
             "manifest.json",
@@ -80,11 +79,13 @@ fn folder() -> (tempfile::TempDir, ToolFolder) {
         ("icon.svg", "<svg/>"),
         ("style.css", "h1 { font-size: 20px; }\n"),
     ];
-    for (path, contents) in files {
-        fs::write(dir.path().join(path), contents).unwrap();
-    }
-    let folder = ToolFolder::new(dir.path().to_path_buf());
-    (dir, folder)
+    ToolBundle::new(
+        files
+            .into_iter()
+            .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+            .collect(),
+    )
+    .unwrap()
 }
 
 fn claude_agent(api: &ScriptedApi) -> ClaudeAgent<&ScriptedApi> {
@@ -96,15 +97,15 @@ fn claude_agent(api: &ScriptedApi) -> ClaudeAgent<&ScriptedApi> {
     )
 }
 
-async fn edit(api: &ScriptedApi, folder: &ToolFolder) -> Result<String, AgentError> {
+async fn edit(api: &ScriptedApi, bundle: &mut ToolBundle) -> Result<String, AgentError> {
     claude_agent(api)
-        .edit("Fes el títol més gran", folder)
+        .edit("Fes el títol més gran", bundle)
         .await
 }
 
 #[tokio::test]
 async fn runs_the_models_tool_calls_and_returns_what_it_says() {
-    let (_dir, folder) = folder();
+    let mut bundle = bundle();
     let api = ScriptedApi::new(vec![
         calls(&[("call-1", "read_file", json!({ "path": "style.css" }))]),
         calls(&[(
@@ -116,11 +117,11 @@ async fn runs_the_models_tool_calls_and_returns_what_it_says() {
     ]);
 
     assert_eq!(
-        edit(&api, &folder).await,
+        edit(&api, &mut bundle).await,
         Ok("Ara el títol és més gran.".to_string())
     );
     assert_eq!(
-        folder.read("style.css").unwrap(),
+        bundle.read("style.css").unwrap(),
         "h1 { font-size: 32px; }\n"
     );
 
@@ -140,7 +141,7 @@ async fn runs_the_models_tool_calls_and_returns_what_it_says() {
 
 #[tokio::test]
 async fn every_result_of_one_answer_goes_back_in_one_message() {
-    let (_dir, folder) = folder();
+    let mut bundle = bundle();
     let api = ScriptedApi::new(vec![
         calls(&[
             ("call-1", "read_file", json!({ "path": "style.css" })),
@@ -149,7 +150,7 @@ async fn every_result_of_one_answer_goes_back_in_one_message() {
         says("Fet."),
     ]);
 
-    edit(&api, &folder).await.unwrap();
+    edit(&api, &mut bundle).await.unwrap();
 
     let results = api.requests()[1]["messages"][2]["content"].clone();
     assert_eq!(results.as_array().unwrap().len(), 2);
@@ -160,7 +161,7 @@ async fn every_result_of_one_answer_goes_back_in_one_message() {
 
 #[tokio::test]
 async fn a_tool_that_no_longer_loads_is_sent_back_to_be_fixed() {
-    let (_dir, folder) = folder();
+    let mut bundle = bundle();
     let api = ScriptedApi::new(vec![
         calls(&[("call-1", "delete_file", json!({ "path": "icon.svg" }))]),
         says("Fet."),
@@ -172,7 +173,7 @@ async fn a_tool_that_no_longer_loads_is_sent_back_to_be_fixed() {
         says("Ara sí."),
     ]);
 
-    assert_eq!(edit(&api, &folder).await, Ok("Ara sí.".to_string()));
+    assert_eq!(edit(&api, &mut bundle).await, Ok("Ara sí.".to_string()));
 
     let sent_back = api.requests()[2]["messages"][4]["content"]
         .as_str()
@@ -183,7 +184,7 @@ async fn a_tool_that_no_longer_loads_is_sent_back_to_be_fixed() {
 
 #[tokio::test]
 async fn gives_up_on_a_tool_that_stays_broken() {
-    let (_dir, folder) = folder();
+    let mut bundle = bundle();
     let mut script = vec![calls(&[(
         "call-1",
         "delete_file",
@@ -193,26 +194,26 @@ async fn gives_up_on_a_tool_that_stays_broken() {
     let api = ScriptedApi::new(script);
 
     assert!(matches!(
-        edit(&api, &folder).await,
+        edit(&api, &mut bundle).await,
         Err(AgentError::StillBroken(_))
     ));
 }
 
 #[tokio::test]
 async fn a_declined_or_cut_off_answer_is_an_error() {
-    let (_dir, folder) = folder();
+    let mut bundle = bundle();
     let declined = ScriptedApi::new(vec![json!({ "stop_reason": "refusal", "content": [] })]);
-    assert_eq!(edit(&declined, &folder).await, Err(AgentError::Refused));
+    assert_eq!(edit(&declined, &mut bundle).await, Err(AgentError::Refused));
 
     let cut_off = ScriptedApi::new(vec![json!({ "stop_reason": "max_tokens", "content": [] })]);
-    assert_eq!(edit(&cut_off, &folder).await, Err(AgentError::CutOff));
+    assert_eq!(edit(&cut_off, &mut bundle).await, Err(AgentError::CutOff));
 }
 
 #[tokio::test]
 async fn the_request_asks_for_sonnet_with_the_file_tools_and_caching() {
-    let (_dir, folder) = folder();
+    let mut bundle = bundle();
     let api = ScriptedApi::new(vec![says("Fet.")]);
-    edit(&api, &folder).await.unwrap();
+    edit(&api, &mut bundle).await.unwrap();
 
     let request = &api.requests()[0];
     assert_eq!(request["model"], "claude-sonnet-5-5");
@@ -250,7 +251,7 @@ async fn the_request_asks_for_sonnet_with_the_file_tools_and_caching() {
 
 #[tokio::test]
 async fn a_later_request_builds_on_the_earlier_ones() {
-    let (_dir, folder) = folder();
+    let mut bundle = bundle();
     let api = ScriptedApi::new(vec![
         calls(&[(
             "call-1",
@@ -262,8 +263,11 @@ async fn a_later_request_builds_on_the_earlier_ones() {
     ]);
     let agent = claude_agent(&api);
 
-    agent.edit("Fes el títol més gran", &folder).await.unwrap();
-    agent.edit("Una mica més petit", &folder).await.unwrap();
+    agent
+        .edit("Fes el títol més gran", &mut bundle)
+        .await
+        .unwrap();
+    agent.edit("Una mica més petit", &mut bundle).await.unwrap();
 
     let messages = api.last_messages();
     assert_eq!(messages.len(), 5);
@@ -281,7 +285,7 @@ async fn a_later_request_builds_on_the_earlier_ones() {
 
 #[tokio::test]
 async fn a_failed_request_leaves_no_trace_in_the_conversation() {
-    let (_dir, folder) = folder();
+    let mut bundle = bundle();
     let api = ScriptedApi::new(vec![
         says("Fet."),
         calls(&[("call-1", "read_file", json!({ "path": "style.css" }))]),
@@ -290,12 +294,12 @@ async fn a_failed_request_leaves_no_trace_in_the_conversation() {
     ]);
     let agent = claude_agent(&api);
 
-    agent.edit("Primer", &folder).await.unwrap();
+    agent.edit("Primer", &mut bundle).await.unwrap();
     assert!(matches!(
-        agent.edit("Segon", &folder).await,
+        agent.edit("Segon", &mut bundle).await,
         Err(AgentError::Network(_))
     ));
-    agent.edit("Tercer", &folder).await.unwrap();
+    agent.edit("Tercer", &mut bundle).await.unwrap();
 
     let contents: Vec<_> = api
         .last_messages()
@@ -309,11 +313,14 @@ async fn a_failed_request_leaves_no_trace_in_the_conversation() {
 
 #[tokio::test]
 async fn a_new_agent_starts_a_new_conversation() {
-    let (_dir, folder) = folder();
+    let mut bundle = bundle();
     let api = ScriptedApi::new(vec![says("Fet."), says("Fet.")]);
 
-    claude_agent(&api).edit("Primer", &folder).await.unwrap();
-    claude_agent(&api).edit("Segon", &folder).await.unwrap();
+    claude_agent(&api)
+        .edit("Primer", &mut bundle)
+        .await
+        .unwrap();
+    claude_agent(&api).edit("Segon", &mut bundle).await.unwrap();
 
     assert_eq!(
         api.last_messages(),
@@ -323,9 +330,9 @@ async fn a_new_agent_starts_a_new_conversation() {
 
 #[tokio::test]
 async fn old_tool_results_are_cleared_by_the_api_not_by_us() {
-    let (_dir, folder) = folder();
+    let mut bundle = bundle();
     let api = ScriptedApi::new(vec![says("Fet.")]);
-    edit(&api, &folder).await.unwrap();
+    edit(&api, &mut bundle).await.unwrap();
 
     let edits = &api.requests()[0]["context_management"]["edits"];
     assert_eq!(edits[0]["type"], "clear_tool_uses_20250919");

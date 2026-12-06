@@ -1,8 +1,9 @@
-mod folder;
+mod check;
 
 use std::future::Future;
 
-pub use folder::{FolderError, ListedFile, ToolFolder};
+pub use check::check;
+use tool::ToolBundle;
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum AgentError {
@@ -25,9 +26,10 @@ pub enum AgentError {
 /// Changes a tool as someone asked in their own words, and says what changed.
 /// Later requests may build on earlier ones ("a bit smaller", "undo that").
 pub trait CodingAgent {
+    /// Changes `bundle` in memory; whoever asked decides whether to keep it.
     fn edit(
         &self,
         request: &str,
-        folder: &ToolFolder,
+        bundle: &mut ToolBundle,
     ) -> impl Future<Output = Result<String, AgentError>> + Send;
 }

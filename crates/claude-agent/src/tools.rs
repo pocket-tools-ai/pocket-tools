@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use coding_agent::{FolderError, ToolFolder};
+use tool::{BundleError, ToolBundle};
 
 fn tool(name: &str, description: &str, properties: Value) -> Value {
     let required: Vec<&String> = properties
@@ -63,29 +63,30 @@ fn text<'a>(input: &'a Value, field: &str) -> &'a str {
 /// What the model reads back for one tool call.
 /// `check` tells whether the tool still works, for the `check` tool.
 pub fn run(
-    folder: &ToolFolder,
-    check: &dyn Fn() -> Vec<String>,
+    bundle: &mut ToolBundle,
+    check: &dyn Fn(&ToolBundle) -> Vec<String>,
     name: &str,
     input: &Value,
 ) -> Result<String, String> {
-    let done = |result: Result<(), FolderError>| result.map(|()| "Done.".to_string());
+    let done = |result: Result<(), BundleError>| result.map(|()| "Done.".to_string());
     let outcome = match name {
-        "list_files" => folder.list().map(|files| {
-            let lines: Vec<_> = files
+        "list_files" => {
+            let lines: Vec<_> = bundle
+                .list()
                 .iter()
                 .map(|file| format!("{} ({} bytes)", file.path, file.bytes))
                 .collect();
-            lines.join("\n")
-        }),
-        "read_file" => folder.read(text(input, "path")),
-        "edit_file" => done(folder.edit(
+            Ok(lines.join("\n"))
+        }
+        "read_file" => bundle.read(text(input, "path")),
+        "edit_file" => done(bundle.edit(
             text(input, "path"),
             text(input, "old_text"),
             text(input, "new_text"),
         )),
-        "create_file" => done(folder.create(text(input, "path"), text(input, "contents"))),
-        "delete_file" => done(folder.delete(text(input, "path"))),
-        "check" => Ok(check_report(&check())),
+        "create_file" => done(bundle.create(text(input, "path"), text(input, "contents"))),
+        "delete_file" => done(bundle.delete(text(input, "path"))),
+        "check" => Ok(check_report(&check(bundle))),
         unknown => return Err(format!("There is no tool called {unknown}.")),
     };
     outcome.map_err(|error| error.to_string())

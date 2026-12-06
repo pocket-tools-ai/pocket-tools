@@ -1,6 +1,6 @@
 use sandbox::{HostLookups, Limits, Sandbox, SandboxError};
 use serde_json::{Map, Value, json};
-use tool::{OpRules, OpType, OpTypeLookup, ToolFiles, UnknownOpType};
+use tool::{OpRules, OpType, OpTypeLookup, Tool, UnknownOpType};
 
 use super::CausalPast;
 use crate::{Database, DatabaseError, Op, Status, StoredOp};
@@ -26,7 +26,7 @@ pub enum Rejection {
 /// `causal_past` must only answer for operations `op` depends on, directly or
 /// not: anything else would let two peers disagree.
 pub fn check(
-    tool: &ToolFiles,
+    tool: &Tool,
     sandbox: &dyn Sandbox,
     topic_type: &str,
     op: &Op,
@@ -61,7 +61,7 @@ pub fn check(
 /// Moves a schema-ok operation to valid or rejected.
 pub fn process(
     database: &Database,
-    tool: &ToolFiles,
+    tool: &Tool,
     sandbox: &dyn Sandbox,
     network: &str,
     topic_type: &str,

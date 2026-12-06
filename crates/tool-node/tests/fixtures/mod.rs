@@ -3,9 +3,9 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use tool::ToolFiles;
+use tool::{Tool, ToolBundle};
 
-pub fn word_list(private: bool, extra_files: &[(&str, &str)]) -> ToolFiles {
+pub fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
     let topic_config = format!(r#"{{ "private": {private} }}"#);
     let base = [
         ("manifest.json", r#"{ "name": "Paraules", "icon": "icon.svg" }"#),
@@ -42,7 +42,7 @@ pub fn word_list(private: bool, extra_files: &[(&str, &str)]) -> ToolFiles {
         .chain(extra_files)
         .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
         .collect();
-    ToolFiles::from_files(files).unwrap()
+    ToolBundle::new(files).unwrap().tool().unwrap()
 }
 
 pub fn op(op_type: &str, payload: serde_json::Value) -> tool_node::Op {
@@ -61,7 +61,7 @@ const VALIDATE_REMOVE: &str = "export function validate(op, ctx) {
 }";
 
 /// A shopping list, with private lists too; `style` only changes how it looks.
-pub fn list_tool(style: &str) -> Arc<ToolFiles> {
+pub fn list_tool(style: &str) -> Arc<Tool> {
     let files = [
         (
             "manifest.json",
@@ -97,7 +97,7 @@ pub fn list_tool(style: &str) -> Arc<ToolFiles> {
         .into_iter()
         .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
         .collect();
-    Arc::new(ToolFiles::from_files(files).unwrap())
+    Arc::new(ToolBundle::new(files).unwrap().tool().unwrap())
 }
 
 /// What `author` published at `seq` in their log, as it arrives from them.

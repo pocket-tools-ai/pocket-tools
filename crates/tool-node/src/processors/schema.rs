@@ -1,6 +1,6 @@
 use schema::{SchemaError, SchemaValidator};
 use serde_json::Value;
-use tool::{OpRules, OpType, OpTypeLookup, ToolFiles, UnknownOpType};
+use tool::{OpRules, OpType, OpTypeLookup, Tool, UnknownOpType};
 
 use crate::{Database, DatabaseError, Status, StoredOp};
 
@@ -14,7 +14,7 @@ pub enum Rejection {
 
 /// Whether the payload has the shape its operation type declares.
 pub fn check(
-    tool: &ToolFiles,
+    tool: &Tool,
     schema_validator: &dyn SchemaValidator,
     topic_type: &str,
     op_type: &str,
@@ -35,7 +35,7 @@ pub fn check(
 /// Moves a received operation to schema-ok or rejected.
 pub fn process(
     database: &Database,
-    tool: &ToolFiles,
+    tool: &Tool,
     schema_validator: &dyn SchemaValidator,
     topic_type: &str,
     received: &StoredOp,

@@ -1,21 +1,66 @@
 use std::{
     collections::BTreeMap,
+    fs,
     io::{Cursor, Read, Write},
+    path::Path,
 };
 
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::{ToolError, ToolFiles};
+use crate::{BundleError, Tool, ToolError, layout};
 
-pub fn bundle_hash(bundle: &[u8]) -> blake3::Hash {
-    blake3::hash(bundle)
+/// Larger files are libraries nobody should read or rewrite line by line.
+const MAX_READABLE_BYTES: usize = 100 * 1024;
+
+/// A tool's files as written: what is shared as a zip, kept in a folder, and
+/// changed by the coding agent. `tool()` reads what they mean.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ToolBundle {
+    files: BTreeMap<String, Vec<u8>>,
 }
 
-impl ToolFiles {
-    /// `max_unpacked_bytes` bounds what a bundle from a stranger's link can
-    /// make this device allocate.
-    pub fn from_bundle(bundle: &[u8], max_unpacked_bytes: u64) -> Result<Self, ToolError> {
-        let mut archive = ZipArchive::new(Cursor::new(bundle))?;
+pub struct ListedFile {
+    pub path: String,
+    pub bytes: u64,
+}
+
+impl ToolBundle {
+    pub fn new(files: BTreeMap<String, Vec<u8>>) -> Result<Self, BundleError> {
+        for path in files.keys() {
+            inside(path)?;
+        }
+        Ok(ToolBundle { files })
+    }
+
+    pub fn files(&self) -> &BTreeMap<String, Vec<u8>> {
+        &self.files
+    }
+
+    pub fn tool(&self) -> Result<Tool, ToolError> {
+        layout::read(self.files.clone())
+    }
+
+    pub fn from_dir(dir: &Path) -> Result<Self, BundleError> {
+        let mut files = BTreeMap::new();
+        collect_dir_files(dir, dir, &mut files)?;
+        Self::new(files)
+    }
+
+    pub fn write_to_dir(&self, dir: &Path) -> Result<(), BundleError> {
+        for (path, contents) in &self.files {
+            let target = dir.join(path);
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(target, contents)?;
+        }
+        Ok(())
+    }
+
+    /// Refuses zips that unpack to more than `max_unpacked_bytes`, so a
+    /// stranger's link can't fill the device.
+    pub fn from_zip(zip: &[u8], max_unpacked_bytes: u64) -> Result<Self, BundleError> {
+        let mut archive = ZipArchive::new(Cursor::new(zip))?;
         let mut files = BTreeMap::new();
         let mut bytes_left = max_unpacked_bytes;
         for index in 0..archive.len() {
@@ -28,24 +73,113 @@ impl ToolFiles {
             entry.take(bytes_left + 1).read_to_end(&mut contents)?;
             bytes_left = bytes_left
                 .checked_sub(contents.len() as u64)
-                .ok_or(ToolError::TooLarge(max_unpacked_bytes))?;
+                .ok_or(BundleError::TooLarge(max_unpacked_bytes))?;
             files.insert(path, contents);
         }
-        Self::from_files(files)
+        Self::new(files)
     }
 
-    /// The same files always give the same bytes, so two people who make the
-    /// same tool share one link.
-    pub fn to_bundle(&self) -> Result<Vec<u8>, ToolError> {
+    /// The same files always give the same zip, so its hash names the tool.
+    pub fn to_zip(&self) -> Result<Vec<u8>, BundleError> {
         let options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
             .last_modified_time(DateTime::DEFAULT)
             .unix_permissions(0o644);
         let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-        for (path, contents) in self.files() {
+        for (path, contents) in &self.files {
             writer.start_file(path, options)?;
             writer.write_all(contents)?;
         }
         Ok(writer.finish()?.into_inner())
     }
+
+    pub fn list(&self) -> Vec<ListedFile> {
+        self.files
+            .iter()
+            .map(|(path, contents)| ListedFile {
+                path: path.clone(),
+                bytes: contents.len() as u64,
+            })
+            .collect()
+    }
+
+    pub fn read(&self, path: &str) -> Result<String, BundleError> {
+        let contents = self.existing(path)?;
+        if contents.len() > MAX_READABLE_BYTES {
+            return Err(BundleError::TooLargeToRead(path.to_string()));
+        }
+        String::from_utf8(contents.clone()).map_err(|_| BundleError::NotText(path.to_string()))
+    }
+
+    pub fn create(&mut self, path: &str, contents: &str) -> Result<(), BundleError> {
+        inside(path)?;
+        if self.files.contains_key(path) {
+            return Err(BundleError::AlreadyExists(path.to_string()));
+        }
+        self.files
+            .insert(path.to_string(), contents.as_bytes().to_vec());
+        Ok(())
+    }
+
+    /// Replaces the one place where `old` appears, so an edit can never land
+    /// somewhere its author did not look at.
+    pub fn edit(&mut self, path: &str, old: &str, new: &str) -> Result<(), BundleError> {
+        let contents = self.read(path)?;
+        match contents.matches(old).count() {
+            0 => Err(BundleError::NothingToReplace(path.to_string())),
+            1 => {
+                self.files.insert(
+                    path.to_string(),
+                    contents.replacen(old, new, 1).into_bytes(),
+                );
+                Ok(())
+            }
+            count => Err(BundleError::AmbiguousReplace {
+                path: path.to_string(),
+                count,
+            }),
+        }
+    }
+
+    pub fn delete(&mut self, path: &str) -> Result<(), BundleError> {
+        self.existing(path)?;
+        self.files.remove(path);
+        Ok(())
+    }
+
+    fn existing(&self, path: &str) -> Result<&Vec<u8>, BundleError> {
+        inside(path)?;
+        self.files
+            .get(path)
+            .ok_or_else(|| BundleError::Missing(path.to_string()))
+    }
+}
+
+fn inside(path: &str) -> Result<(), BundleError> {
+    if layout::is_plain_relative_path(path) {
+        Ok(())
+    } else {
+        Err(BundleError::OutsideTheTool(path.to_string()))
+    }
+}
+
+fn collect_dir_files(
+    root: &Path,
+    dir: &Path,
+    files: &mut BTreeMap<String, Vec<u8>>,
+) -> Result<(), BundleError> {
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            collect_dir_files(root, &path, files)?;
+            continue;
+        }
+        let relative = path.strip_prefix(root).expect("walked from root");
+        let parts: Vec<String> = relative
+            .components()
+            .map(|part| part.as_os_str().to_string_lossy().into_owned())
+            .collect();
+        files.insert(parts.join("/"), fs::read(&path)?);
+    }
+    Ok(())
 }

@@ -8,7 +8,7 @@ use std::{
 
 use serde_json::Value;
 use tokio::sync::watch;
-use tool::ToolFiles;
+use tool::Tool;
 
 use sandbox::Sandbox;
 use schema::SchemaValidator;
@@ -21,7 +21,7 @@ use crate::{Database, NodeError, Op, Rejection, Topic, processors};
 #[derive(Clone)]
 pub struct ToolStore {
     network: String,
-    tool: Arc<ToolFiles>,
+    tool: Arc<Tool>,
     database: Arc<Mutex<Database>>,
     schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
     sandbox: Arc<dyn Sandbox + Send + Sync>,
@@ -33,7 +33,7 @@ impl ToolStore {
     /// `schema_validator` and `sandbox` run the tool's rules; one of each can serve
     /// every tool, which keeps their caches warm.
     pub fn new(
-        tool: Arc<ToolFiles>,
+        tool: Arc<Tool>,
         database: Database,
         schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
         sandbox: Arc<dyn Sandbox + Send + Sync>,
@@ -160,7 +160,7 @@ impl ToolStore {
         Ok(deps)
     }
 
-    pub fn tool(&self) -> &ToolFiles {
+    pub fn tool(&self) -> &Tool {
         &self.tool
     }
 

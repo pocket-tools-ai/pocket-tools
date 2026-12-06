@@ -1,6 +1,6 @@
 use sandbox::{HostLookups, Limits, Sandbox, SandboxError};
 use serde_json::{Map, json};
-use tool::{OpTypeLookup, ToolFiles};
+use tool::{OpTypeLookup, Tool};
 
 use crate::{Notification, Op};
 
@@ -20,7 +20,7 @@ pub enum NotifyError {
 /// What a valid operation should show as a notification, if anything. `me`
 /// lets the tool treat this device's own operations differently.
 pub fn notify(
-    tool: &ToolFiles,
+    tool: &Tool,
     sandbox: &dyn Sandbox,
     topic_type: &str,
     op: &Op,

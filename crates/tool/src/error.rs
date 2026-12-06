@@ -10,8 +10,6 @@ pub enum ToolError {
     UnexpectedTopicFile(String),
     #[error("{0} is not a usable name: use lowercase letters, digits and dashes")]
     InvalidName(String),
-    #[error("{0} is not a path a tool can contain")]
-    InvalidPath(String),
     #[error(
         "operation type {op_type} of topic type {topic_type} needs both a schema and a validate file"
     )]
@@ -24,9 +22,30 @@ pub enum ToolError {
     GroupOpInPublicTopic { topic_type: String, op_type: String },
     #[error("the manifest's icon, {0}, is not among the tool's files")]
     MissingIcon(String),
-    #[error("the bundle unpacks to more than {0} bytes")]
+}
+
+/// Why a tool's files could not be read, written or changed.
+#[derive(thiserror::Error, Debug)]
+pub enum BundleError {
+    #[error("{0} is not a path inside the tool")]
+    OutsideTheTool(String),
+    #[error("{0} does not exist")]
+    Missing(String),
+    #[error("{0} already exists")]
+    AlreadyExists(String),
+    #[error("{0} is too large to read: it is a library, leave it as it is")]
+    TooLargeToRead(String),
+    #[error("{0} is not text")]
+    NotText(String),
+    #[error("the text to replace does not appear in {0}")]
+    NothingToReplace(String),
+    #[error(
+        "the text to replace appears {count} times in {path}: include more of what surrounds it"
+    )]
+    AmbiguousReplace { path: String, count: usize },
+    #[error("the zip unpacks to more than {0} bytes")]
     TooLarge(u64),
-    #[error("the bundle is not a readable zip: {0}")]
+    #[error("the zip is not readable: {0}")]
     Zip(#[from] zip::result::ZipError),
     #[error(transparent)]
     Io(#[from] std::io::Error),

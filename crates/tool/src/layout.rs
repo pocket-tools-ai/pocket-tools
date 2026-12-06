@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{GROUP_OP_TYPES, Manifest, OpRules, OpType, ToolError, ToolFiles, TopicType};
+use crate::{GROUP_OP_TYPES, Manifest, OpRules, OpType, Tool, ToolError, TopicType};
 
 pub const MANIFEST_PATH: &str = "manifest.json";
 pub const TOPICS_DIR: &str = "topics/";
@@ -31,11 +31,9 @@ struct TopicTypeFiles {
     op_types: BTreeMap<String, OpTypeFiles>,
 }
 
-impl ToolFiles {
-    pub fn from_files(files: BTreeMap<String, Vec<u8>>) -> Result<Self, ToolError> {
-        for path in files.keys() {
-            require_plain_relative_path(path)?;
-        }
+/// What a tool's files mean. Their paths are already known to be plain.
+pub(crate) fn read(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolError> {
+    {
         let manifest: Manifest = parse_json(&files, MANIFEST_PATH)?;
         if !files.contains_key(&manifest.icon) {
             return Err(ToolError::MissingIcon(manifest.icon));
@@ -54,12 +52,30 @@ impl ToolFiles {
             .map(|(name, topic_files)| Ok((name.clone(), topic_type(&name, topic_files)?)))
             .collect::<Result<_, ToolError>>()?;
 
-        Ok(ToolFiles {
+        Ok(Tool {
             manifest,
             topic_types,
+            network_id: network_id(&files),
             files,
         })
     }
+}
+
+/// Only the files under `topics/` count: a tool whose look changes stays on
+/// the same network, one whose rules change becomes another tool.
+fn network_id(files: &BTreeMap<String, Vec<u8>>) -> blake3::Hash {
+    let mut hasher = blake3::Hasher::new();
+    for (path, contents) in files {
+        if !path.starts_with(TOPICS_DIR) {
+            continue;
+        }
+        // Length prefixes keep ("ab", "c") and ("a", "bc") apart.
+        hasher.update(&(path.len() as u64).to_le_bytes());
+        hasher.update(path.as_bytes());
+        hasher.update(&(contents.len() as u64).to_le_bytes());
+        hasher.update(contents);
+    }
+    hasher.finalize()
 }
 
 fn sort_topic_file(
@@ -198,12 +214,4 @@ pub fn is_plain_relative_path(path: &str) -> bool {
         && path
             .split('/')
             .all(|part| !part.is_empty() && part != "." && part != "..")
-}
-
-fn require_plain_relative_path(path: &str) -> Result<(), ToolError> {
-    if is_plain_relative_path(path) {
-        Ok(())
-    } else {
-        Err(ToolError::InvalidPath(path.to_string()))
-    }
 }

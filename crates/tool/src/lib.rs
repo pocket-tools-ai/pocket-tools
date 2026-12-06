@@ -1,12 +1,11 @@
 mod bundle;
 mod error;
-mod folder;
 mod layout;
 
 use std::collections::BTreeMap;
 
-pub use bundle::bundle_hash;
-pub use error::ToolError;
+pub use bundle::{ListedFile, ToolBundle};
+pub use error::{BundleError, ToolError};
 pub use layout::is_plain_relative_path;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -49,10 +48,13 @@ pub enum OpRules {
     GroupManagement,
 }
 
+/// What a tool's files mean, read once: its manifest, the rules of its topics
+/// and the files its interface is made of.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ToolFiles {
+pub struct Tool {
     pub manifest: Manifest,
     pub topic_types: BTreeMap<String, TopicType>,
+    network_id: blake3::Hash,
     files: BTreeMap<String, Vec<u8>>,
 }
 
@@ -81,7 +83,7 @@ fn topic_ref(network: &str, topic_type: &str, key: &str) -> String {
     hasher.finalize().to_hex().to_string()
 }
 
-impl ToolFiles {
+impl Tool {
     /// The same tool, topic type and key give the same topic on every device,
     /// so people find each other's data without being told where it is. `key`
     /// is empty for the one topic of that type the whole tool shares.
@@ -89,7 +91,7 @@ impl ToolFiles {
         if !self.topic_types.contains_key(topic_type) {
             return Err(UnknownOpType::TopicType(topic_type.to_string()));
         }
-        Ok(topic_ref(&self.network_id().to_hex(), topic_type, key))
+        Ok(topic_ref(&self.network_id.to_hex(), topic_type, key))
     }
 
     pub fn op_type(
@@ -117,21 +119,13 @@ impl ToolFiles {
         &self.files
     }
 
-    /// Only the files under `topics/` count: a tool whose look changes stays
-    /// on the same network, one whose rules change becomes another tool.
+    /// Tools with the same rules share a network, and with it their data.
     pub fn network_id(&self) -> blake3::Hash {
-        let mut hasher = blake3::Hasher::new();
-        for (path, contents) in &self.files {
-            if !path.starts_with(layout::TOPICS_DIR) {
-                continue;
-            }
-            // Length prefixes keep ("ab", "c") and ("a", "bc") apart.
-            hasher.update(&(path.len() as u64).to_le_bytes());
-            hasher.update(path.as_bytes());
-            hasher.update(&(contents.len() as u64).to_le_bytes());
-            hasher.update(contents);
-        }
-        hasher.finalize()
+        self.network_id
+    }
+
+    pub fn bundle(&self) -> ToolBundle {
+        ToolBundle::new(self.files.clone()).expect("its paths were checked as a bundle")
     }
 }
 

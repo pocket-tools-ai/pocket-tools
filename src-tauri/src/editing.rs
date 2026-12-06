@@ -6,7 +6,7 @@ use std::{
 };
 
 use claude_agent::{ClaudeAgent, HttpMessagesApi};
-use coding_agent::{CodingAgent, ToolFolder};
+use coding_agent::CodingAgent;
 
 use crate::{
     filesystem::FileSystem,
@@ -77,12 +77,18 @@ pub async fn change_tool(
     request: &str,
 ) -> Result<String, String> {
     let agent = sessions.agent(tool_id, schema_validator, sandbox)?;
-    let folder =
-        ToolFolder::new(tools::tool_dir(files, tool_id).map_err(|error| error.to_string())?);
-    let outcome = agent.edit(request, &folder).await;
-    // Even a failed edit may have changed some files.
+    let mut bundle = loaded
+        .get(tool_id)
+        .map_err(|error| error.to_string())?
+        .bundle();
+    // A failed edit leaves the tool as it was.
+    let said = agent
+        .edit(request, &mut bundle)
+        .await
+        .map_err(|error| error.to_string())?;
+    tools::save(files, tool_id, &bundle).map_err(|error| error.to_string())?;
     loaded.forget(tool_id);
-    outcome.map_err(|error| error.to_string())
+    Ok(said)
 }
 
 pub fn first_draft_request(draft: &ToolDraft) -> String {
