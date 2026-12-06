@@ -12,7 +12,9 @@ impl ToolStore {
         loop {
             let mut any_became_final = false;
             for hash in database.unfinished()? {
-                any_became_final |= self.process(database, &hash)?;
+                if self.process(database, &hash)? {
+                    any_became_final = true;
+                }
             }
             if !any_became_final {
                 return Ok(());
