@@ -106,7 +106,12 @@ impl OpenTools {
         };
         let network = node.store().tool().network_id().to_hex().to_string();
         let leaving = tokio::spawn(async move {
-            node.close_once_delivered(DELIVERY_LIMIT).await;
+            // Without a mailbox, there is nobody to deliver to.
+            if mailbox_url().is_some() {
+                node.close_once_delivered(DELIVERY_LIMIT).await;
+            } else {
+                node.close().await;
+            }
         });
         state.leaving.insert(network, leaving);
     }

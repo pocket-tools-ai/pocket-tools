@@ -2,7 +2,7 @@
 //! how logs are named on the mailbox, where it reads them from, and how it
 //! reaches mailboxes and hands them what it published.
 
-use std::{collections::BTreeMap, fmt, str::FromStr, sync::atomic::Ordering, time::Duration};
+use std::{collections::BTreeMap, fmt, str::FromStr, time::Duration};
 
 use futures::TryStreamExt;
 use mailbox_client::{
@@ -207,7 +207,6 @@ impl ToolNode {
     /// From now on, also catch up through this mailbox and leave what this
     /// device publishes there.
     pub async fn add_mailbox(&self, mailbox: impl MailboxClient<MailboxOperation>) {
-        self.wants_mailbox.store(true, Ordering::Relaxed);
         self.mailboxes.register(mailbox).await;
         self.mailboxes.request_sync(None).await;
     }
@@ -217,7 +216,6 @@ impl ToolNode {
     /// to answer right as the node starts, while its network settles, so this
     /// keeps trying until the node closes.
     pub async fn connect_mailbox(&self, url: &str) {
-        self.wants_mailbox.store(true, Ordering::Relaxed);
         let mailboxes = self.mailboxes.clone();
         let credentials = self.credentials.clone();
         let url = url.to_string();
@@ -256,11 +254,8 @@ impl ToolNode {
     }
 
     /// Whether every mailbox this node reaches holds all this device published
-    /// in the tool. Without a mailbox to reach, there is nothing to wait for.
+    /// in the tool. False while it reaches none.
     pub async fn mailboxes_have_all_ours(&self) -> Result<bool, ToolNodeError> {
-        if !self.wants_mailbox.load(Ordering::Relaxed) {
-            return Ok(true);
-        }
         let mailboxes = self.mailboxes.active_mailbox_ids().borrow().clone();
         if mailboxes.is_empty() {
             return Ok(false);

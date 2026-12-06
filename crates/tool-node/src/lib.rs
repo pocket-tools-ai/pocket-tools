@@ -18,12 +18,7 @@ pub use tool::TopicId;
 pub use tool_store::ToolStore;
 pub use topic::Topic;
 
-use std::{
-    collections::HashMap,
-    path::Path,
-    sync::{Arc, atomic::AtomicBool},
-    time::Duration,
-};
+use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
 
 use futures::Stream;
 use mailbox_client::MailboxesConfig;
@@ -96,7 +91,6 @@ pub struct ToolNode {
     following: Mutex<HashMap<TopicId, Following>>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
     published: ToolMailboxStore,
-    wants_mailbox: AtomicBool,
     pool: sqlx::SqlitePool,
 }
 
@@ -185,7 +179,6 @@ impl ToolNode {
             following: Mutex::new(HashMap::new()),
             tasks: Mutex::new(Vec::new()),
             published,
-            wants_mailbox: AtomicBool::new(false),
             pool,
         };
         for topic in network.store.followed_topics()? {
