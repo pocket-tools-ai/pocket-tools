@@ -52,7 +52,9 @@ impl ToolStore {
             }
         }
         let sandbox = self.sandbox.as_ref();
-        processors::validation::process(database, &self.tool, sandbox, &topic_type, &received)?;
+        // Accepted or refused, the verdict is in the database now.
+        let _verdict =
+            processors::validation::process(database, &self.tool, sandbox, &topic_type, &received)?;
         Ok(true)
     }
 }
