@@ -181,7 +181,7 @@ impl ToolNode {
             published,
             pool,
         };
-        for topic in network.store.followed_topics()? {
+        for topic in network.store.topics()? {
             network.follow(&topic).await?;
         }
         Ok(network)

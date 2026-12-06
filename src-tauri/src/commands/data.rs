@@ -74,7 +74,7 @@ pub async fn subscribe_to_topics(
     open_tools: State<'_, OpenTools>,
     tool_id: String,
 ) -> Result<impl Stream<Item = Vec<Topic>> + use<>, String> {
-    Ok(tool_store(&open_tools, &tool_id).await?.topics())
+    Ok(tool_store(&open_tools, &tool_id).await?.watch_topics())
 }
 
 #[subscription]

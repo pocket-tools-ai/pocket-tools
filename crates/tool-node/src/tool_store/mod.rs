@@ -157,7 +157,7 @@ impl ToolStore {
     }
 
     /// The topics this device follows in this tool, as they are now.
-    pub fn followed_topics(&self) -> Result<Vec<Topic>, NodeError> {
+    pub fn topics(&self) -> Result<Vec<Topic>, NodeError> {
         Ok(self.database().topics()?)
     }
 

@@ -22,7 +22,7 @@ impl ToolStore {
     }
 
     /// The tool's topics, sent whole each time the list changes.
-    pub fn topics(&self) -> impl Stream<Item = Vec<Topic>> + Send + use<> {
+    pub fn watch_topics(&self) -> impl Stream<Item = Vec<Topic>> + Send + use<> {
         replaced_on_write(self.clone(), move |database| database.topics())
     }
 

@@ -38,7 +38,7 @@ async fn stays_quiet<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> bool {
 #[tokio::test]
 async fn topics_are_sent_whole_when_the_list_changes() {
     let tool = list();
-    let mut topics = Box::pin(tool.topics());
+    let mut topics = Box::pin(tool.watch_topics());
     assert_eq!(next(&mut topics).await, Vec::new());
 
     let shared = tool.topic("items", "").unwrap();
@@ -213,7 +213,7 @@ async fn data_survives_reopening_the_file() {
     let topic = open().unwrap().topic("items", "").unwrap();
 
     let reopened = open().unwrap();
-    let mut topics = Box::pin(reopened.topics());
+    let mut topics = Box::pin(reopened.watch_topics());
     assert_eq!(next(&mut topics).await, vec![topic]);
 }
 

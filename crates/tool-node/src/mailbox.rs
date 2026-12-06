@@ -265,7 +265,7 @@ impl ToolNode {
             url: String::new(),
             reason: error.to_string(),
         };
-        for topic in self.store.followed_topics()? {
+        for topic in self.store.topics()? {
             let topic = p2panda_topic(&topic.id);
             let heights = self
                 .published
