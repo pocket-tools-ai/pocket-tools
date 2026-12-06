@@ -142,13 +142,12 @@ export interface FixtureServer {
 /** Says yes when the app asks whether to install a shared tool. */
 export async function agreeToInstall(app: App) {
 	// The checking dialog may still be fading out.
-	const buttons = app.browser.$$(
-		'.install-dialog.modal-in:not(.modal-out) .dialog-button',
-	);
-	await app.browser.waitUntil(async () => (await buttons.length) === 2, {
+	const buttons = () =>
+		app.browser.$$('.install-dialog.modal-in:not(.modal-out) .dialog-button');
+	await app.browser.waitUntil(async () => (await buttons().length) === 2, {
 		timeoutMsg: 'the app never asked whether to install the tool',
 	});
-	await buttons[1].click();
+	await buttons()[1].click();
 }
 
 /** Zips the fixture into `<dir>/<name>.tool`, as an agent publishes a tool,
