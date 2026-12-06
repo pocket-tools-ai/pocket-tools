@@ -66,9 +66,9 @@ pub enum ToolNodeError {
     Node(#[from] NodeError),
 }
 
-/// How this device follows a topic: in the open, or as one of the members of
+/// How this device is subscribed to a topic: in the open, or as one of the members of
 /// a private space.
-enum Following {
+enum Subscription {
     Topic(StreamPublisher<Envelope>),
     Space(Arc<PrivateSpace>),
 }
@@ -88,7 +88,7 @@ pub struct ToolNode {
     mailboxes: ToolMailboxes,
     store: ToolStore,
     credentials: Credentials,
-    following: Mutex<HashMap<TopicId, Following>>,
+    subscriptions: Mutex<HashMap<TopicId, Subscription>>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
     published: ToolMailboxStore,
     pool: sqlx::SqlitePool,
@@ -176,13 +176,13 @@ impl ToolNode {
             mailboxes,
             store,
             credentials,
-            following: Mutex::new(HashMap::new()),
+            subscriptions: Mutex::new(HashMap::new()),
             tasks: Mutex::new(Vec::new()),
             published,
             pool,
         };
         for topic in network.store.topics()? {
-            network.follow(&topic).await?;
+            network.subscribe(&topic).await?;
         }
         Ok(network)
     }
@@ -196,18 +196,18 @@ impl ToolNode {
         &self.store
     }
 
-    /// Follows the topic of this type and key, the same one on every device.
+    /// Subscribes to the topic of this type and key, the same one on every device.
     pub async fn topic(&self, topic_type: &str, key: &str) -> Result<Topic, ToolNodeError> {
         let topic = self.store.topic(topic_type, key)?;
-        self.follow(&topic).await?;
+        self.subscribe(&topic).await?;
         Ok(topic)
     }
 
-    /// Follows the topic. A private one stays pending until someone in it
+    /// Subscribes to the topic. A private one stays pending until someone in it
     /// adds this device.
-    pub(crate) async fn follow(&self, topic: &Topic) -> Result<(), ToolNodeError> {
-        let mut following = self.following.lock().await;
-        if following.contains_key(&topic.id) {
+    pub(crate) async fn subscribe(&self, topic: &Topic) -> Result<(), ToolNodeError> {
+        let mut subscriptions = self.subscriptions.lock().await;
+        if subscriptions.contains_key(&topic.id) {
             return Ok(());
         }
         let p2panda_topic = p2panda_topic(&topic.id);
@@ -217,8 +217,8 @@ impl ToolNode {
                 .stream_from::<Envelope>(p2panda_topic, StreamFrom::Frontier, None)
                 .await
                 .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-            following.insert(topic.id, Following::Topic(publisher.clone()));
-            drop(following);
+            subscriptions.insert(topic.id, Subscription::Topic(publisher.clone()));
+            drop(subscriptions);
             self.take_in(&topic.id, subscription, None).await;
             return self.take_in_from_mailboxes(p2panda_topic, publisher).await;
         }
@@ -229,8 +229,8 @@ impl ToolNode {
             .map_err(space_error)?;
         let importer = pending.publisher().clone();
         let space = Arc::new(PrivateSpace::default());
-        following.insert(topic.id, Following::Space(space.clone()));
-        drop(following);
+        subscriptions.insert(topic.id, Subscription::Space(space.clone()));
+        drop(subscriptions);
         let joining = space.clone();
         self.tasks.lock().await.push(tokio::spawn(async move {
             match pending.joined().await {
@@ -278,17 +278,17 @@ impl ToolNode {
         };
         let topic = p2panda_topic(topic_id);
         let publish_error = |error: String| ToolNodeError::Publish(error);
-        let following = self.following.lock().await;
-        let (hash, log_id) = match following.get(topic_id) {
+        let subscriptions = self.subscriptions.lock().await;
+        let (hash, log_id) = match subscriptions.get(topic_id) {
             None => return Err(NodeError::UnknownTopic(topic_id.to_string()).into()),
-            Some(Following::Topic(publisher)) => {
+            Some(Subscription::Topic(publisher)) => {
                 let published = publisher
                     .publish(envelope)
                     .await
                     .map_err(|error| publish_error(error.to_string()))?;
                 (published.hash().to_hex(), LogId::from_topic(topic))
             }
-            Some(Following::Space(space)) => {
+            Some(Subscription::Space(space)) => {
                 let joined = space.joined.lock().await;
                 let joined = joined
                     .as_ref()
@@ -303,7 +303,7 @@ impl ToolNode {
                 )
             }
         };
-        drop(following);
+        drop(subscriptions);
         self.store.wait_until_final(&hash).await;
 
         let log = AuthorLog {
@@ -314,25 +314,25 @@ impl ToolNode {
         Ok(hash)
     }
 
-    /// Stops following, leaves the mailboxes and closes the connection. The
+    /// Ends its subscriptions, leaves the mailboxes and closes the connection. The
     /// node itself goes away with the last reference to it.
     pub async fn close(&self) {
         for task in self.tasks.lock().await.drain(..) {
             task.abort();
         }
         self.mailboxes.close().await;
-        for following in self
-            .following
+        for subscription in self
+            .subscriptions
             .lock()
             .await
             .drain()
-            .map(|(_, following)| following)
+            .map(|(_, subscription)| subscription)
         {
-            match following {
-                Following::Topic(publisher) => {
+            match subscription {
+                Subscription::Topic(publisher) => {
                     let _ = publisher.close().await;
                 }
-                Following::Space(space) => {
+                Subscription::Space(space) => {
                     if let Some(joined) = space.joined.lock().await.take() {
                         let _ = joined.close().await;
                     }
@@ -357,7 +357,7 @@ async fn take_in(
         let operation = match event {
             StreamEvent::Processed { operation, .. } => operation,
             StreamEvent::Space { members, .. } => {
-                // Who is in a space reaches whoever follows its topic; it is
+                // Who is in a space reaches whoever is subscribed to its topic; it is
                 // shown only to those in it.
                 if let Some(space) = &space
                     && space.joined.lock().await.is_some()

@@ -289,13 +289,13 @@ async fn the_same_type_and_key_give_the_same_topic_on_every_device() {
 #[tokio::test]
 async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
     let tool = list();
-    let unfollowed = tool_node::TopicId::from(blake3::hash(b"someone else's topic"));
+    let unsubscribed = tool_node::TopicId::from(blake3::hash(b"someone else's topic"));
 
-    let received = tool.receive(&unfollowed, 0, &from_peer("j0", 0, "pomes", &[]));
+    let received = tool.receive(&unsubscribed, 0, &from_peer("j0", 0, "pomes", &[]));
     assert!(matches!(received, Err(NodeError::UnknownTopic(_))));
 
     let prepared = tool.prepare(
-        &unfollowed,
+        &unsubscribed,
         "me",
         "add-item",
         &json!({ "text": "pa" }),

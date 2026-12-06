@@ -104,7 +104,7 @@ pub async fn create_space(
         .map_err(|error| error.to_string())
 }
 
-/// Follows a private topic someone shared, until they add this device.
+/// Subscribes to a private topic someone shared, until they add this device.
 #[tauri::command]
 pub async fn join_space(
     open_tools: State<'_, OpenTools>,

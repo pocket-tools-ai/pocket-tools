@@ -7,7 +7,7 @@ use std::{str::FromStr, sync::Arc, time::Duration};
 use p2panda::spaces::Member;
 
 use crate::{
-    Following, NodeError, ToolNode, ToolNodeError, Topic, TopicId, p2panda_topic,
+    NodeError, Subscription, ToolNode, ToolNodeError, Topic, TopicId, p2panda_topic,
     processors::Envelope, space_error,
 };
 
@@ -18,7 +18,7 @@ pub struct SpaceMember {
     pub access: String,
 }
 
-/// A private topic as this device follows it: p2panda's space once this
+/// A private topic as this device is subscribed to it: p2panda's space once this
 /// device is in it, and who else is.
 #[derive(Default)]
 pub(crate) struct PrivateSpace {
@@ -111,16 +111,16 @@ impl ToolNode {
         let importer = created.publisher().clone();
         let space = Arc::new(PrivateSpace::joined(created));
         space.refresh_members().await;
-        self.following
+        self.subscriptions
             .lock()
             .await
-            .insert(topic.id, Following::Space(space.clone()));
+            .insert(topic.id, Subscription::Space(space.clone()));
         self.take_in(&topic.id, subscription, Some(space)).await;
         self.take_in_from_mailboxes(p2panda_topic, importer).await?;
         Ok(topic)
     }
 
-    /// Follows the private topic someone shared, pending until someone in it
+    /// Subscribes to the private topic someone shared, pending until someone in it
     /// adds this device.
     pub async fn join_space(
         &self,
@@ -128,14 +128,14 @@ impl ToolNode {
         topic_id: TopicId,
     ) -> Result<Topic, ToolNodeError> {
         let topic = self.store.space(topic_type, topic_id)?;
-        self.follow(&topic).await?;
+        self.subscribe(&topic).await?;
         Ok(topic)
     }
 
     async fn private_space(&self, topic_id: &TopicId) -> Result<Arc<PrivateSpace>, ToolNodeError> {
-        match self.following.lock().await.get(topic_id) {
-            Some(Following::Space(space)) => Ok(space.clone()),
-            Some(Following::Topic(_)) => Err(space_error(format!("{topic_id} is not private"))),
+        match self.subscriptions.lock().await.get(topic_id) {
+            Some(Subscription::Space(space)) => Ok(space.clone()),
+            Some(Subscription::Topic(_)) => Err(space_error(format!("{topic_id} is not private"))),
             None => Err(NodeError::UnknownTopic(topic_id.to_string()).into()),
         }
     }

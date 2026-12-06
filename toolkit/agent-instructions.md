@@ -61,7 +61,7 @@ import {
   type: a fresh id for each new game (share that id in an operation), or
   something everyone can work out, like `topic('comments', itemHash)`.
 - `listTopics()` resolves with `{ id, topicType, key }[]`: the topics this
-  device follows.
+  device is subscribed to.
 - `createOperation(topicId, opType, payload, refs = [])` resolves with the new
   operation's hash, or rejects if the tool's rules refuse it. `refs` are the
   hashes of operations this one is about, such as the item an edit changes.
@@ -81,7 +81,7 @@ or write; everyone else sees nothing, not even on the mailbox.
 - `createSpace(topicType)` starts one and resolves with its id. This device
   is its first member and can add others. `topic()` does not take private
   types.
-- Others join with `joinSpace(topicType, topicId)`, which follows the topic and
+- Others join with `joinSpace(topicType, topicId)`, which subscribes to the topic and
   stays empty until someone in it adds them. Share the id so they can, for
   example in an operation in a public topic.
 - `myKeyBundle()` resolves with what a member needs to add this device. The

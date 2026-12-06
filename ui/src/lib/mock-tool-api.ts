@@ -51,14 +51,14 @@ export class MockToolApi implements ToolApi {
 		}
 		if (method === 'joinSpace') {
 			const [, topicId] = args as [string, string];
-			this.followed(topicId);
+			this.subscribed(topicId);
 			return topicId;
 		}
 		if (method === 'myKeyBundle') return `${MOCK_AUTHOR}-key-bundle`;
 		if (method === 'addMember') {
 			const [topicId, keyBundle, access] = args as [string, string, string];
 			const member = keyBundle.replace(/-key-bundle$/, '');
-			const others = this.followed(topicId).members.filter(
+			const others = this.subscribed(topicId).members.filter(
 				known => known.member !== member,
 			);
 			this.setMembers(topicId, [...others, { member, access }]);
@@ -66,7 +66,7 @@ export class MockToolApi implements ToolApi {
 		}
 		if (method === 'removeMember') {
 			const [topicId, member] = args as [string, string];
-			const topic = this.followed(topicId);
+			const topic = this.subscribed(topicId);
 			this.setMembers(
 				topicId,
 				topic.members.filter(known => known.member !== member),
@@ -80,20 +80,20 @@ export class MockToolApi implements ToolApi {
 		topicId: string,
 		onMembers: (members: ToolMember[]) => void,
 	) {
-		const topic = this.followed(topicId);
+		const topic = this.subscribed(topicId);
 		topic.memberListeners.add(onMembers);
 		onMembers(topic.members);
 		return () => topic.memberListeners.delete(onMembers);
 	}
 
 	private setMembers(topicId: string, members: ToolMember[]) {
-		const topic = this.followed(topicId);
+		const topic = this.subscribed(topicId);
 		topic.members = members;
 		topic.memberListeners.forEach(listener => listener(members));
 	}
 
 	subscribeLogs(topicId: string, onLogs: (logs: ToolLog[]) => void) {
-		const topic = this.followed(topicId);
+		const topic = this.subscribed(topicId);
 		topic.listeners.add(onLogs);
 		onLogs(logsOf(topic));
 		return () => topic.listeners.delete(onLogs);
@@ -128,7 +128,7 @@ export class MockToolApi implements ToolApi {
 		payload: unknown,
 		refs: string[],
 	) {
-		const topic = this.followed(topicId);
+		const topic = this.subscribed(topicId);
 		const heads = topic.ops.slice(-1).map(op => op.hash);
 		const op: ToolOp = {
 			hash: crypto.randomUUID(),
@@ -143,7 +143,7 @@ export class MockToolApi implements ToolApi {
 		return op.hash;
 	}
 
-	private followed(topicId: string): MockTopic {
+	private subscribed(topicId: string): MockTopic {
 		const topic = this.topics.get(topicId);
 		if (topic === undefined) throw new Error(`There is no topic ${topicId}`);
 		return topic;

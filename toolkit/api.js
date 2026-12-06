@@ -33,13 +33,13 @@ function call(method, ...args) {
 
 /**
  * Resolves with the id of the topic of this type and key, the same on every
- * device that has the tool, and follows it. The empty key is the one topic of
+ * device that has the tool, and subscribes to it. The empty key is the one topic of
  * that type the whole tool shares; other keys make more, for example one per
  * game, or one per item (`topic('comments', itemHash)`).
  */
 export const topic = (topicType, key = '') => call('topic', topicType, key);
 
-/** Resolves with `{ id, topicType, key }` for every topic this device follows. */
+/** Resolves with `{ id, topicType, key }` for every topic this device is subscribed to. */
 export const listTopics = () => call('listTopics');
 
 /**
@@ -82,7 +82,7 @@ function listen(what, topicId, onValue) {
 export const createSpace = topicType => call('createSpace', topicType);
 
 /**
- * Follows the private topic with this id, someone else started, and resolves
+ * Subscribes to the private topic with this id, someone else started, and resolves
  * with the id. It stays empty until someone in it adds this device.
  */
 export const joinSpace = (topicType, topicId) => call('joinSpace', topicType, topicId);

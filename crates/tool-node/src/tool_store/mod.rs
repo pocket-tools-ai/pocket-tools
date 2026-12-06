@@ -70,12 +70,12 @@ impl ToolStore {
     }
 
     /// The topic of this type with this key, the same one on every device
-    /// that has the tool, which this device then follows.
+    /// that has the tool, which this device then subscribes to.
     pub fn topic(&self, topic_type: &str, key: &str) -> Result<Topic, NodeError> {
         if self.is_private(topic_type) {
             return Err(NodeError::PrivateTopicType(topic_type.to_string()));
         }
-        self.follow(Topic {
+        self.subscribe(Topic {
             id: self.tool.topic_id(topic_type, key)?,
             topic_type: topic_type.to_string(),
             key: key.to_string(),
@@ -83,12 +83,12 @@ impl ToolStore {
     }
 
     /// The private topic of this type that p2panda knows as `topic_id`,
-    /// which this device then follows.
+    /// which this device then subscribes to.
     pub fn space(&self, topic_type: &str, topic_id: TopicId) -> Result<Topic, NodeError> {
         if !self.is_private(topic_type) {
             return Err(NodeError::PublicTopicType(topic_type.to_string()));
         }
-        self.follow(Topic {
+        self.subscribe(Topic {
             id: topic_id,
             topic_type: topic_type.to_string(),
             key: String::new(),
@@ -102,12 +102,12 @@ impl ToolStore {
             .is_some_and(|topic_type| topic_type.private)
     }
 
-    fn follow(&self, topic: Topic) -> Result<Topic, NodeError> {
+    fn subscribe(&self, topic: Topic) -> Result<Topic, NodeError> {
         let database = self.database();
-        let already_followed = database.topic_type(&topic.id)?.is_some();
+        let already_subscribed = database.topic_type(&topic.id)?.is_some();
         database.insert_topic(&topic)?;
         drop(database);
-        if !already_followed {
+        if !already_subscribed {
             self.announce_write();
         }
         Ok(topic)
@@ -199,7 +199,7 @@ impl ToolStore {
         Ok(logs)
     }
 
-    /// The topics this device follows in this tool, as they are now.
+    /// The topics this device is subscribed to in this tool, as they are now.
     pub fn topics(&self) -> Result<Vec<Topic>, NodeError> {
         Ok(self.database().topics()?)
     }
@@ -208,7 +208,7 @@ impl ToolStore {
     /// arrives. It shows up in the streams once the processors accept it.
     pub fn receive(&self, topic: &TopicId, seq: u64, op: &Op) -> Result<(), NodeError> {
         let database = self.database();
-        // A topic is only followed after working its id out from its type and
+        // A topic is only subscribed to after working its id out from its type and
         // key, so an operation can't make a topic count as another type.
         if database.topic_type(topic)?.is_none() {
             return Err(NodeError::UnknownTopic(topic.to_string()));
