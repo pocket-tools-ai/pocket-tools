@@ -7,9 +7,7 @@ use std::{
 use tokio::{sync::Mutex, task::JoinHandle};
 use tool_node::{EphemeralMessage, ToolNode};
 
-use crate::{
-    commands::CommandError, filesystem::FileSystem, loaded_tools::LoadedTools, mailbox_url,
-};
+use crate::{commands::CommandError, filesystem::FileSystem, mailbox_url, tools::Tools};
 
 /// How long a left tool's node may keep running to hand what this device
 /// published to its mailboxes.
@@ -79,10 +77,10 @@ impl OpenTools {
     pub async fn open(
         &self,
         files: &FileSystem,
-        loaded: &LoadedTools,
+        tools: &Tools,
         tool_id: &str,
     ) -> Result<Arc<ToolNode>, CommandError> {
-        let tool = loaded.get(tool_id).await?;
+        let tool = tools.get(tool_id).await?;
         let network = tool.network_id().to_hex().to_string();
         let mut state = self.state.lock().await;
         state
@@ -175,14 +173,14 @@ mod tests {
     #[tokio::test(flavor = "multi_thread")]
     async fn tools_with_the_same_rules_share_one_node() {
         let (_folder, files) = FileSystem::temporary();
-        let loaded = LoadedTools::new(files.clone());
+        let (_blobs, tools) = crate::tools::tools_for_tests(&files).await;
         // Same template, different names: only the look differs.
         let compra = installed_for_tests(&files, "Compra");
         let mercat = installed_for_tests(&files, "Mercat");
         let open_tools = OpenTools::new(Arc::new(|_, _| {}));
 
-        let first = open_tools.open(&files, &loaded, &compra.id).await.unwrap();
-        let second = open_tools.open(&files, &loaded, &mercat.id).await.unwrap();
+        let first = open_tools.open(&files, &tools, &compra.id).await.unwrap();
+        let second = open_tools.open(&files, &tools, &mercat.id).await.unwrap();
         assert!(Arc::ptr_eq(&first, &second));
 
         open_tools.close(&compra.id).await;

@@ -8,7 +8,7 @@ use tauri_plugin_subscriptions::subscription;
 use tokio_stream::wrappers::WatchStream;
 use tool_node::{EphemeralMessage, Log, SpaceMember, ToolStore, Topic, TopicId};
 
-use crate::{filesystem::FileSystem, loaded_tools::LoadedTools, open_tools::OpenTools};
+use crate::{filesystem::FileSystem, open_tools::OpenTools, tools::Tools};
 
 async fn tool_store(open_tools: &OpenTools, tool_id: &str) -> Result<ToolStore, CommandError> {
     Ok(open_tools.get(tool_id).await?.store().clone())
@@ -18,11 +18,11 @@ async fn tool_store(open_tools: &OpenTools, tool_id: &str) -> Result<ToolStore, 
 #[tauri::command]
 pub async fn open_tool(
     files: State<'_, FileSystem>,
-    loaded: State<'_, LoadedTools>,
+    tools: State<'_, Tools>,
     open_tools: State<'_, OpenTools>,
     tool_id: String,
 ) -> Result<(), CommandError> {
-    open_tools.open(&files, &loaded, &tool_id).await?;
+    open_tools.open(&files, &tools, &tool_id).await?;
     Ok(())
 }
 

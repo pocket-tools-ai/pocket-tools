@@ -4,41 +4,22 @@ use tauri::{AppHandle, State};
 use super::CommandError;
 
 use crate::{
-    app_node::{AppNode, PersonalOp},
-    blobs::Blobs,
-    filesystem::FileSystem,
     links,
-    loaded_tools::LoadedTools,
     open_tools::OpenTools,
     opened_files::{self, OpenedFiles},
+    pending_installs::{self, PendingInstalls},
     sharing::Sharing,
-    tools::{self, InstalledTool, PendingInstall, PendingInstalls, ToolsError},
+    tools::{InstalledTool, Tools},
 };
 
 #[tauri::command]
 pub async fn delete_tool(
-    files: State<'_, FileSystem>,
-    loaded: State<'_, LoadedTools>,
+    tools: State<'_, Tools>,
     open_tools: State<'_, OpenTools>,
-    node: State<'_, AppNode>,
-    blobs: State<'_, Blobs>,
     tool_id: String,
 ) -> Result<(), CommandError> {
     open_tools.close(&tool_id).await;
-    let installed = node.personal().borrow().tools.clone();
-    node.publish(PersonalOp::ToolRemoved {
-        tool_id: tool_id.clone(),
-    })
-    .await?;
-    tools::uninstall(&files, &loaded, &installed, &tool_id)?;
-    // The zip goes with the last tool installed from it.
-    if let Some(removed) = installed.iter().find(|tool| tool.tool_id == tool_id)
-        && !installed
-            .iter()
-            .any(|other| other.tool_id != tool_id && other.bundle_hash == removed.bundle_hash)
-    {
-        blobs.forget(&removed.bundle_hash).await?;
-    }
+    tools.uninstall(&tool_id).await?;
     Ok(())
 }
 
@@ -68,9 +49,9 @@ pub enum Checked {
 #[tauri::command]
 pub async fn check_tool(
     app: AppHandle,
+    tools: State<'_, Tools>,
     pending: State<'_, PendingInstalls>,
     sharing: State<'_, Sharing>,
-    node: State<'_, AppNode>,
     url: String,
 ) -> Result<Checked, CommandError> {
     let zip = match opened_files::tool_file_at(&url) {
@@ -80,18 +61,15 @@ pub async fn check_tool(
             links::Link::ZipUrl(url) => links::download(url).await?,
         },
     };
-    let checked = tauri::async_runtime::spawn_blocking(move || PendingInstall::check(&zip))
-        .await
-        .map_err(|error| CommandError::from(format!("checking the tool failed: {error}")))??;
-    if let Some(tool) = checked.installed_as(&node.personal().borrow().tools) {
+    let tool = pending_installs::compile(zip).await?;
+    if let Some(tool) = tools.installed_as(&tool)? {
         return Ok(Checked::AlreadyInstalled { tool });
     }
-    let manifest = &checked.tool.manifest;
-    let name = manifest.name.clone();
-    let icon = checked.tool.files()[&manifest.icon].clone();
-    let icon_type = image_type(&manifest.icon);
+    let name = tool.manifest.name.clone();
+    let icon = tool.files()[&tool.manifest.icon].clone();
+    let icon_type = image_type(&tool.manifest.icon);
     Ok(Checked::Pending {
-        pending_id: pending.keep(checked),
+        pending_id: pending.keep(tool),
         name,
         icon,
         icon_type,
@@ -109,24 +87,14 @@ fn image_type(path: &str) -> &'static str {
 
 #[tauri::command]
 pub async fn install(
-    files: State<'_, FileSystem>,
-    loaded: State<'_, LoadedTools>,
+    tools: State<'_, Tools>,
     pending: State<'_, PendingInstalls>,
-    node: State<'_, AppNode>,
-    blobs: State<'_, Blobs>,
     pending_id: String,
 ) -> Result<InstalledTool, CommandError> {
-    let checked = pending
+    let tool = pending
         .take(&pending_id)
-        .ok_or(ToolsError::NoSuchPendingInstall)?;
-    let installed = node.personal().borrow().tools.clone();
-    let zip = checked.zip().to_vec();
-    let tool = checked.install(&files, &installed)?;
-    node.record_installed(&tool.id, loaded.get(&tool.id).await?.as_ref())
-        .await?;
-    // Kept once installed, so sharing it hands on the same zip by the same hash.
-    blobs.put(&zip).await?;
-    Ok(tool)
+        .ok_or("that install is no longer pending")?;
+    Ok(tools.install(tool).await?)
 }
 
 #[tauri::command]
@@ -138,23 +106,11 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
 /// it, for a week.
 #[tauri::command]
 pub async fn share_tool(
-    blobs: State<'_, Blobs>,
-    node: State<'_, AppNode>,
+    tools: State<'_, Tools>,
     sharing: State<'_, Sharing>,
     tool_id: String,
 ) -> Result<String, CommandError> {
-    let installation = node
-        .personal()
-        .borrow()
-        .tools
-        .iter()
-        .find(|tool| tool.tool_id == tool_id)
-        .cloned()
-        .ok_or(ToolsError::UnknownTool(tool_id))?;
-    let zip = blobs
-        .read(&installation.bundle_hash)
-        .await
-        .ok_or(ToolsError::NoZip)?;
+    let zip = tools.zip(&tool_id).await?;
     let hash = sharing.share(zip).await?;
     Ok(links::share_link(&hash))
 }

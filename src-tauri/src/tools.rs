@@ -1,14 +1,19 @@
-use std::{collections::HashMap, fs, io, path::PathBuf, sync::Mutex};
+use std::{
+    collections::HashMap,
+    fs, io,
+    path::PathBuf,
+    sync::{Arc, Mutex, MutexGuard},
+};
 
 use serde::{Deserialize, Serialize};
+use tokio::sync::watch;
 use tool::{BundleError, Tool, ToolBundle, ToolError};
 
-use crate::filesystem::FileSystem;
-use crate::{app_node::Installation, loaded_tools::LoadedTools};
-
-/// What a shared bundle may unpack to, so a stranger's link can't fill the
-/// device.
-const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
+use crate::{
+    app_node::{AppNode, AppNodeError, Installation, PersonalOp},
+    blobs::Blobs,
+    filesystem::FileSystem,
+};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstalledTool {
@@ -20,8 +25,6 @@ pub struct InstalledTool {
 pub enum ToolsError {
     #[error("{0} is not a tool on this device")]
     UnknownTool(String),
-    #[error("that install is no longer pending")]
-    NoSuchPendingInstall,
     #[error("the zip this tool was installed from is not on this device")]
     NoZip,
     #[error(transparent)]
@@ -32,6 +35,154 @@ pub enum ToolsError {
     Io(#[from] io::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Node(#[from] AppNodeError),
+}
+
+/// The tools on this device: their folders, each compiled once, the zips they
+/// were installed from, and the record of them in the personal space.
+pub struct Tools {
+    files: FileSystem,
+    blobs: Blobs,
+    node: Arc<AppNode>,
+    compiled: Mutex<HashMap<String, Arc<Tool>>>,
+    /// Counts tools whose files changed, so what shows them can look again.
+    changes: watch::Sender<u64>,
+}
+
+impl Tools {
+    pub fn new(files: FileSystem, blobs: Blobs, node: Arc<AppNode>) -> Self {
+        Tools {
+            files,
+            blobs,
+            node,
+            compiled: Mutex::default(),
+            changes: watch::Sender::default(),
+        }
+    }
+
+    pub async fn get(&self, tool_id: &str) -> Result<Arc<Tool>, ToolsError> {
+        if let Some(tool) = locked(&self.compiled).get(tool_id) {
+            return Ok(tool.clone());
+        }
+        // Compiling a tool plays its scenarios: off the async threads, and
+        // without holding up every other tool meanwhile.
+        let files = self.files.clone();
+        let id = tool_id.to_string();
+        let tool = Arc::new(off_the_runtime(move || load(&files, &id)).await?);
+        locked(&self.compiled).insert(tool_id.to_string(), tool.clone());
+        Ok(tool)
+    }
+
+    pub fn changes(&self) -> watch::Receiver<u64> {
+        self.changes.subscribe()
+    }
+
+    /// The installed tools, each with its current name; one whose files no
+    /// longer compile is left out.
+    pub async fn installed(&self) -> Vec<InstalledTool> {
+        let installations = self.recorded();
+        let mut tools = Vec::new();
+        for installation in &installations {
+            if let Ok(tool) = self.get(&installation.tool_id).await {
+                tools.push(InstalledTool {
+                    id: installation.tool_id.clone(),
+                    name: tool.manifest.name.clone(),
+                });
+            }
+        }
+        tools
+    }
+
+    /// A tool already installed from the same files is not installed twice.
+    pub async fn install(&self, tool: Tool) -> Result<InstalledTool, ToolsError> {
+        let (zip, written) = write(&self.files, &self.recorded(), &tool)?;
+        self.node.record_installed(&written.id, &tool).await?;
+        locked(&self.compiled).insert(written.id.clone(), Arc::new(tool));
+        // Kept once installed, so sharing it hands on the same zip by the same
+        // hash.
+        self.blobs.put(&zip).await?;
+        Ok(written)
+    }
+
+    /// Removes the tool from this device. Tools that only look different share
+    /// their data, so the data goes with the last of them, and so does the zip
+    /// with the last tool installed from it.
+    pub async fn uninstall(&self, tool_id: &str) -> Result<(), ToolsError> {
+        let installed = self.recorded();
+        // As recorded, so a tool whose files no longer compile can still go.
+        let removed = installed
+            .iter()
+            .find(|tool| tool.tool_id == tool_id)
+            .cloned()
+            .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
+        let others: Vec<&Installation> = installed
+            .iter()
+            .filter(|other| other.tool_id != tool_id)
+            .collect();
+        fs::remove_dir_all(tool_dir(&self.files, tool_id)?)?;
+        locked(&self.compiled).remove(tool_id);
+        self.changes.send_modify(|count| *count += 1);
+        if !others
+            .iter()
+            .any(|other| other.network_id == removed.network_id)
+        {
+            fs::remove_dir_all(self.files.network_dir(&removed.network_id)?)?;
+        }
+        self.node
+            .publish(PersonalOp::ToolRemoved {
+                tool_id: tool_id.to_string(),
+            })
+            .await?;
+        if !others
+            .iter()
+            .any(|other| other.bundle_hash == removed.bundle_hash)
+        {
+            self.blobs.forget(&removed.bundle_hash).await?;
+        }
+        Ok(())
+    }
+
+    /// The zip the tool was installed from, to share it as it came.
+    pub async fn zip(&self, tool_id: &str) -> Result<Vec<u8>, ToolsError> {
+        let installation = self
+            .recorded()
+            .into_iter()
+            .find(|tool| tool.tool_id == tool_id)
+            .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
+        self.blobs
+            .read(&installation.bundle_hash)
+            .await
+            .ok_or(ToolsError::NoZip)
+    }
+
+    /// The installed tool with the same files as `tool`, if any.
+    pub fn installed_as(&self, tool: &Tool) -> Result<Option<InstalledTool>, ToolsError> {
+        installed_as(&self.recorded(), tool)
+    }
+
+    fn recorded(&self) -> Vec<Installation> {
+        self.node.personal().borrow().tools.clone()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn forget(&self, tool_id: &str) {
+        locked(&self.compiled).remove(tool_id);
+    }
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+pub(crate) async fn off_the_runtime<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, ToolsError> + Send + 'static,
+) -> Result<T, ToolsError> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| ToolsError::Io(io::Error::other(error)))?
 }
 
 /// Tool ids come from the frontend and from URLs, and become folder names.
@@ -42,83 +193,45 @@ pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError
     Ok(files.tools_dir().join(tool_id))
 }
 
-/// A tool shared through a link or a file, known to work, and installed only
-/// once the person agrees.
-pub struct PendingInstall {
-    bundle: ToolBundle,
-    pub tool: Tool,
-    zip: Vec<u8>,
-    zip_hash: String,
-}
-
-impl PendingInstall {
-    /// Reading the tool refuses one whose rules don't compile or whose
-    /// scenarios don't hold. Plays those scenarios: call it off the async
-    /// runtime.
-    pub fn check(zip: &[u8]) -> Result<Self, ToolsError> {
-        let tool = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?.compile()?;
-        let bundle = tool.bundle();
-        // The same zip whatever made the one received, so the hash installs
-        // are recorded, kept and shared by is the same for the same tool.
-        let zip = bundle.to_zip()?;
-        Ok(Self {
-            bundle,
-            tool,
-            zip_hash: blake3::hash(&zip).to_hex().to_string(),
-            zip,
-        })
-    }
-
-    pub fn zip(&self) -> &[u8] {
-        &self.zip
-    }
-
-    /// The tool already installed from the same zip, which is not installed
-    /// twice.
-    pub fn installed_as(&self, installed: &[Installation]) -> Option<InstalledTool> {
-        let same = installed
-            .iter()
-            .find(|tool| tool.bundle_hash == self.zip_hash)?;
-        Some(InstalledTool {
+fn installed_as(
+    installed: &[Installation],
+    tool: &Tool,
+) -> Result<Option<InstalledTool>, ToolsError> {
+    let hash = blake3::hash(&tool.bundle().to_zip()?).to_hex().to_string();
+    Ok(installed
+        .iter()
+        .find(|installation| installation.bundle_hash == hash)
+        .map(|same| InstalledTool {
             id: same.tool_id.clone(),
-            name: self.tool.manifest.name.clone(),
-        })
-    }
-
-    pub fn install(
-        self,
-        files: &FileSystem,
-        installed: &[Installation],
-    ) -> Result<InstalledTool, ToolsError> {
-        if let Some(same) = self.installed_as(installed) {
-            return Ok(same);
-        }
-        let id = uuid::Uuid::new_v4().to_string();
-        self.bundle.write_to_dir(&tool_dir(files, &id)?)?;
-        Ok(InstalledTool {
-            id,
-            name: self.tool.manifest.name,
-        })
-    }
+            name: tool.manifest.name.clone(),
+        }))
 }
 
-/// Tools waiting for the person to agree to install them, or not.
-#[derive(Default)]
-pub struct PendingInstalls(Mutex<HashMap<String, PendingInstall>>);
-
-impl PendingInstalls {
-    pub fn keep(&self, pending: PendingInstall) -> String {
-        let id = uuid::Uuid::new_v4().to_string();
-        self.0
-            .lock()
-            .expect("never poisoned")
-            .insert(id.clone(), pending);
-        id
+/// Writes the tool's files into a folder of its own, unless the same files
+/// are installed already; gives the zip they make, the same whatever zip
+/// they came in.
+fn write(
+    files: &FileSystem,
+    installed: &[Installation],
+    tool: &Tool,
+) -> Result<(Vec<u8>, InstalledTool), ToolsError> {
+    let bundle = tool.bundle();
+    let zip = bundle.to_zip()?;
+    if let Some(same) = installed_as(installed, tool)? {
+        return Ok((zip, same));
     }
+    let id = uuid::Uuid::new_v4().to_string();
+    bundle.write_to_dir(&tool_dir(files, &id)?)?;
+    let name = tool.manifest.name.clone();
+    Ok((zip, InstalledTool { id, name }))
+}
 
-    pub fn take(&self, pending_id: &str) -> Option<PendingInstall> {
-        self.0.lock().expect("never poisoned").remove(pending_id)
+fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
+    let dir = tool_dir(files, tool_id)?;
+    if !dir.is_dir() {
+        return Err(ToolsError::UnknownTool(tool_id.to_string()));
     }
+    Ok(ToolBundle::from_dir(&dir)?.compile()?)
 }
 
 #[cfg(test)]
@@ -127,45 +240,18 @@ fn install_zip(
     installed: &[Installation],
     zip: &[u8],
 ) -> Result<InstalledTool, ToolsError> {
-    PendingInstall::check(zip)?.install(files, installed)
+    let tool = ToolBundle::from_zip(zip, 1 << 30)?.compile()?;
+    Ok(write(files, installed, &tool)?.1)
 }
 
-pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
-    let dir = tool_dir(files, tool_id)?;
-    if !dir.is_dir() {
-        return Err(ToolsError::UnknownTool(tool_id.to_string()));
-    }
-    Ok(ToolBundle::from_dir(&dir)?.compile()?)
-}
-
-fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {
-    fs::remove_dir_all(tool_dir(files, tool_id)?)?;
-    Ok(())
-}
-
-/// Removes the tool from this device. Tools that only look different share
-/// their data, so the data goes with the last of them.
-pub fn uninstall(
-    files: &FileSystem,
-    loaded: &LoadedTools,
-    installed: &[Installation],
-    tool_id: &str,
-) -> Result<(), ToolsError> {
-    // As recorded, so a tool whose files no longer compile can still go.
-    let network = installed
-        .iter()
-        .find(|tool| tool.tool_id == tool_id)
-        .map(|tool| tool.network_id.clone())
-        .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
-    delete(files, tool_id)?;
-    loaded.forget(tool_id);
-    let shared = installed
-        .iter()
-        .any(|other| other.tool_id != tool_id && other.network_id == network);
-    if !shared {
-        fs::remove_dir_all(files.network_dir(&network)?)?;
-    }
-    Ok(())
+#[cfg(test)]
+pub(crate) async fn tools_for_tests(files: &FileSystem) -> (tempfile::TempDir, Tools) {
+    let folder = tempfile::tempdir().unwrap();
+    let blobs = Blobs::open(&folder.path().join("blobs")).await.unwrap();
+    let node = AppNode::open(p2panda::Credentials::generate(), folder.path())
+        .await
+        .unwrap();
+    (folder, Tools::new(files.clone(), blobs, Arc::new(node)))
 }
 
 /// A small tool, installed as if from a shared zip.
@@ -203,9 +289,9 @@ mod tests {
     #[tokio::test]
     async fn a_shared_bundle_installs_once() {
         let (_folder, files) = FileSystem::temporary();
-        let loaded = LoadedTools::new(files.clone());
+        let (_blobs, tools) = tools_for_tests(&files).await;
         let original = installed_for_tests(&files, "Compra");
-        let zip = loaded
+        let zip = tools
             .get(&original.id)
             .await
             .unwrap()
@@ -214,12 +300,12 @@ mod tests {
             .unwrap();
 
         let (_their_folder, their_files) = FileSystem::temporary();
-        let their_loaded = LoadedTools::new(their_files.clone());
+        let (_their_blobs, their_tools) = tools_for_tests(&their_files).await;
         let installed = install_zip(&their_files, &[], &zip).unwrap();
         assert_eq!(installed.name, "Compra");
         let recorded = Installation::of(
             &installed.id,
-            &their_loaded.get(&installed.id).await.unwrap(),
+            &their_tools.get(&installed.id).await.unwrap(),
         )
         .unwrap();
         let again = install_zip(&their_files, &[recorded], &zip).unwrap();
@@ -229,9 +315,9 @@ mod tests {
     #[tokio::test]
     async fn a_broken_tool_is_refused_with_what_is_wrong() {
         let (_folder, files) = FileSystem::temporary();
-        let loaded = LoadedTools::new(files.clone());
+        let (_blobs, tools) = tools_for_tests(&files).await;
         let sound = installed_for_tests(&files, "Compra");
-        let mut bundle = loaded.get(&sound.id).await.unwrap().bundle();
+        let mut bundle = tools.get(&sound.id).await.unwrap().bundle();
         bundle
             .edit(
                 "topics/items/ops/add-item/validate.js",
@@ -245,7 +331,7 @@ mod tests {
                 if problems[0].file == "topics/items/ops/add-item/validate.js"),
             "{refused:?}"
         );
-        let mut wrong_name = loaded.get(&sound.id).await.unwrap().bundle();
+        let mut wrong_name = tools.get(&sound.id).await.unwrap().bundle();
         wrong_name
             .edit(
                 "topics/items/ops/add-item/validate.js",
@@ -266,9 +352,9 @@ mod tests {
     #[tokio::test]
     async fn rules_that_look_up_other_operations_install() {
         let (_folder, files) = FileSystem::temporary();
-        let loaded = LoadedTools::new(files.clone());
+        let (_blobs, tools) = tools_for_tests(&files).await;
         let sound = installed_for_tests(&files, "Compra");
-        let mut bundle = loaded.get(&sound.id).await.unwrap().bundle();
+        let mut bundle = tools.get(&sound.id).await.unwrap().bundle();
         bundle
             .create(
                 "topics/items/ops/favourite/schema.json",
@@ -285,11 +371,39 @@ mod tests {
         assert!(installed.is_ok(), "{installed:?}");
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_installed_tool_is_listed_with_its_current_name() {
+        let (_folder, files) = FileSystem::temporary();
+        let (_tools_folder, tools) = tools_for_tests(&files).await;
+        let compra = installed_for_tests(&files, "Compra");
+        let tool = tools.get(&compra.id).await.unwrap();
+        let (_their_folder, their_files) = FileSystem::temporary();
+        let (_their_tools_folder, their_tools) = tools_for_tests(&their_files).await;
+        let installed = their_tools.install((*tool).clone()).await.unwrap();
+        // The personal space takes the record in the background.
+        let mut names = Vec::new();
+        for _ in 0..50 {
+            names = their_tools.installed().await;
+            if !names.is_empty() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(names[0].name, "Compra");
+
+        let manifest = tool_dir(&their_files, &installed.id)
+            .unwrap()
+            .join("manifest.json");
+        std::fs::write(&manifest, r#"{ "name": "Mercat", "icon": "icon.svg" }"#).unwrap();
+        their_tools.forget(&installed.id);
+        assert_eq!(their_tools.installed().await[0].name, "Mercat");
+    }
+
     #[test]
     fn a_tool_id_cannot_point_outside_the_tools_folder() {
         let (_folder, files) = FileSystem::temporary();
         assert!(matches!(
-            delete(&files, "../credentials.json"),
+            tool_dir(&files, "../credentials.json"),
             Err(ToolsError::UnknownTool(_))
         ));
     }

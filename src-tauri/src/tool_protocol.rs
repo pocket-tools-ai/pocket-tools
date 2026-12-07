@@ -1,6 +1,6 @@
 use tauri::http::{Response, StatusCode, header};
 
-use crate::{blobs::Blobs, loaded_tools::LoadedTools};
+use crate::{blobs::Blobs, tools::Tools};
 
 pub const SCHEME: &str = "tool";
 /// The shell's own way to show a blob: `blobs://localhost/<hash>`.
@@ -44,11 +44,11 @@ fn file_response(path: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
 }
 
 /// Answers `tool://localhost/<tool id>/<file path>` from the tool's files.
-pub async fn respond(blobs: &Blobs, loaded: &LoadedTools, uri_path: &str) -> Response<Vec<u8>> {
+pub async fn respond(blobs: &Blobs, tools: &Tools, uri_path: &str) -> Response<Vec<u8>> {
     let Some((tool_id, file_path)) = uri_path.trim_start_matches('/').split_once('/') else {
         return status(StatusCode::NOT_FOUND);
     };
-    let Ok(tool) = loaded.get(tool_id).await else {
+    let Ok(tool) = tools.get(tool_id).await else {
         return status(StatusCode::NOT_FOUND);
     };
     if file_path == TOOL_API_PATH {
@@ -81,7 +81,8 @@ mod tests {
 
     async fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
         let (_folder, blobs) = blobs::temporary().await;
-        super::respond(&blobs, &LoadedTools::new(files.clone()), uri_path).await
+        let (_tools_blobs, tools) = crate::tools::tools_for_tests(files).await;
+        super::respond(&blobs, &tools, uri_path).await
     }
 
     fn files_with_tool() -> (tempfile::TempDir, FileSystem, String) {
@@ -136,15 +137,15 @@ mod tests {
         let (_folder, files, tool_id) = files_with_tool();
         let (_blobs_folder, blobs) = blobs::temporary().await;
         let hash = blobs.put(b"a picture").await.unwrap();
-        let loaded = LoadedTools::new(files.clone());
+        let (_tools_blobs, tools) = crate::tools::tools_for_tests(&files).await;
 
         let to_shell = respond_with_blob(&blobs, &format!("/{hash}")).await;
         assert_eq!(to_shell.body().as_slice(), b"a picture");
 
-        let to_tool = super::respond(&blobs, &loaded, &format!("/{tool_id}/__blobs/{hash}")).await;
+        let to_tool = super::respond(&blobs, &tools, &format!("/{tool_id}/__blobs/{hash}")).await;
         assert_eq!(to_tool.body().as_slice(), b"a picture");
 
-        let unknown = super::respond(&blobs, &loaded, &format!("/{tool_id}/__blobs/nope")).await;
+        let unknown = super::respond(&blobs, &tools, &format!("/{tool_id}/__blobs/nope")).await;
         assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
     }
 }

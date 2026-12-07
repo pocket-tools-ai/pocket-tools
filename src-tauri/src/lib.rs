@@ -3,9 +3,9 @@ mod blobs;
 mod commands;
 mod filesystem;
 mod links;
-mod loaded_tools;
 mod open_tools;
 mod opened_files;
+mod pending_installs;
 mod sharing;
 mod tool_protocol;
 mod tools;
@@ -64,7 +64,6 @@ pub fn run() {
     }
     builder
         .manage(opened_files)
-        .manage(tools::PendingInstalls::default())
         .plugin(tauri_plugin_subscriptions::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_deep_link::init())
@@ -86,6 +85,13 @@ pub fn run() {
                     sharing::Sharing::new(node.endpoint().await?, blobs.clone(), mailbox_url());
                 Ok::<_, Box<dyn std::error::Error>>((node, blobs, sharing))
             })?;
+            let node = Arc::new(node);
+            app.manage(pending_installs::PendingInstalls::default());
+            app.manage(tools::Tools::new(
+                files.clone(),
+                blobs.clone(),
+                node.clone(),
+            ));
             app.manage(node);
             app.manage(blobs);
             app.manage(sharing);
@@ -93,7 +99,6 @@ pub fn run() {
             app.manage(open_tools::OpenTools::new(Arc::new(
                 move |tool_id, message| commands::data::emit_ephemeral(&events, tool_id, message),
             )));
-            app.manage(loaded_tools::LoadedTools::new(files.clone()));
             app.manage(files);
             Ok(())
         })
@@ -104,7 +109,7 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move {
                     let response = tool_protocol::respond(
                         &app.state::<blobs::Blobs>(),
-                        &app.state::<loaded_tools::LoadedTools>(),
+                        &app.state::<tools::Tools>(),
                         request.uri().path(),
                     )
                     .await;
@@ -154,7 +159,7 @@ pub fn run() {
         .expect("the app could not start")
         .run(|app, event| match event {
             tauri::RunEvent::Exit => {
-                let node = app.state::<app_node::AppNode>();
+                let node = app.state::<Arc<app_node::AppNode>>();
                 tauri::async_runtime::block_on(node.close());
             }
             // How macOS, iOS and Android open a file with the app.
