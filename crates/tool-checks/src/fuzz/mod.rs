@@ -7,11 +7,17 @@ use tool::{Op, RulesRejection, Tool};
 
 mod generate;
 
-use generate::{PayloadGenerator, Random};
+use generate::PayloadGenerator;
+use rand::{RngExt, SeedableRng, seq::IndexedRandom};
+use rand_chacha::ChaCha8Rng;
+use referencing::{Draft, Registry};
 
 use crate::{accepted::Accepted, checks::defined_op_types, refs};
 
 const MAX_EXAMPLE_CHARS: usize = 200;
+const NOT_EMPTY: &str = "picks only from lists that have something";
+// Only names the schema while its $refs are looked up.
+const SCHEMA_URI: &str = "urn:einesdebutxaca:schema";
 
 #[derive(Default)]
 pub struct Findings {
@@ -37,6 +43,7 @@ impl Findings {
 struct Rules<'a> {
     op_type: &'a str,
     schema: &'a Value,
+    registry: Option<Registry<'a>>,
     has_refs: bool,
 }
 
@@ -75,12 +82,13 @@ pub fn run(
         by_topic.entry(topic_type).or_default().push(Rules {
             op_type,
             schema,
+            registry: registry(schema),
             has_refs: !refs::find(schema).is_empty(),
         });
     }
     let mut findings = Findings::default();
     for (topic_type, rules) in &by_topic {
-        let mut random = Random::new(seed);
+        let mut random = ChaCha8Rng::seed_from_u64(u64::from(seed));
         fuzz_topic(
             tool,
             topic_type,
@@ -100,15 +108,15 @@ fn fuzz_topic(
     rules: &[Rules],
     validator: &dyn SchemaValidator,
     sandbox: &dyn Sandbox,
-    random: &mut Random,
+    random: &mut ChaCha8Rng,
     findings: &mut Findings,
 ) {
-    let authors: Vec<String> = (0..3).map(|_| random.hex()).collect();
+    let authors: Vec<String> = (0..3).map(|_| hex(random)).collect();
     let mut accepted = Accepted::default();
     let mut tallies: BTreeMap<&str, Tally> = BTreeMap::new();
     let rounds = (100 * rules.len()).min(800);
     for round in 0..rounds {
-        let op_rules = random.pick(rules);
+        let op_rules = rules.choose(random).expect(NOT_EMPTY);
         let where_ = format!(
             "operation type {} of topic type {topic_type}",
             op_rules.op_type
@@ -118,9 +126,9 @@ fn fuzz_topic(
         };
         let tally = tallies.entry(op_rules.op_type).or_default();
         tally.tried += 1;
-        let author = random.pick(&authors).clone();
+        let author = authors.choose(random).expect(NOT_EMPTY).clone();
         let op = Op {
-            hash: random.hex(),
+            hash: hex(random),
             author,
             timestamp: (round as u64 + 1) * 1000,
             op_type: op_rules.op_type.to_string(),
@@ -181,17 +189,21 @@ fn fitting_payload(
     rules: &Rules,
     validator: &dyn SchemaValidator,
     accepted: &Accepted,
-    random: &mut Random,
+    random: &mut ChaCha8Rng,
 ) -> Option<(Value, Vec<Ref>)> {
+    let registry = rules.registry.as_ref()?;
+    let base = referencing::uri::from_str(SCHEMA_URI).expect("a valid URI");
     for _ in 0..8 {
         let mut refs = Vec::new();
-        let payload = PayloadGenerator::new(random, rules.schema, |random, targets, path| {
-            let made = pick_ref(random, accepted, targets, path);
-            let hash = made.1.clone();
-            refs.push(made.0);
-            hash
-        })
-        .payload();
+        let resolver = registry.resolver(base.clone());
+        let payload =
+            PayloadGenerator::new(random, rules.schema, resolver, |random, targets, path| {
+                let made = pick_ref(random, accepted, targets, path);
+                let hash = made.1.clone();
+                refs.push(made.0);
+                hash
+            })
+            .payload();
         if validator.check(rules.schema, &payload).is_ok() {
             return Some((payload, refs));
         }
@@ -202,7 +214,7 @@ fn fitting_payload(
 /// Mostly an earlier operation of a type the field refers to, sometimes one
 /// of another type, sometimes nothing at all.
 fn pick_ref(
-    random: &mut Random,
+    random: &mut ChaCha8Rng,
     accepted: &Accepted,
     targets: &[String],
     path: &str,
@@ -212,18 +224,24 @@ fn pick_ref(
         .all()
         .iter()
         .partition(|op| targets.contains(&type_of(op)));
-    let roll = random.next();
+    let roll = random.random::<f64>();
     // With nothing of the right type yet, half wrong type and half nothing.
     let wrong_type_below = if fitting.is_empty() { 0.5 } else { 0.875 };
     let (kind, chosen) = if !fitting.is_empty() && roll < 0.75 {
-        (RefKind::Fits, Some(*random.pick(&fitting)))
+        (
+            RefKind::Fits,
+            Some(*fitting.choose(random).expect(NOT_EMPTY)),
+        )
     } else if !other.is_empty() && roll < wrong_type_below {
-        (RefKind::WrongType, Some(*random.pick(&other)))
+        (
+            RefKind::WrongType,
+            Some(*other.choose(random).expect(NOT_EMPTY)),
+        )
     } else {
         (RefKind::Missing, None)
     };
     let hash = chosen.map_or_else(
-        || random.hex(),
+        || hex(random),
         |op| op["hash"].as_str().unwrap_or_default().to_string(),
     );
     let made = Ref {
@@ -355,4 +373,21 @@ fn with_short_hashes(value: &Value) -> Value {
         ),
         other => other.clone(),
     }
+}
+
+// ChaCha gives the same numbers for a seed in every version, so the app and
+// the server make up the same operations and agree on a tool.
+fn hex(rng: &mut ChaCha8Rng) -> String {
+    (0..32)
+        .map(|_| format!("{:02x}", rng.random::<u8>()))
+        .collect()
+}
+
+fn registry(schema: &Value) -> Option<Registry<'_>> {
+    Registry::new()
+        .draft(Draft::Draft202012)
+        .add(SCHEMA_URI, schema)
+        .ok()?
+        .prepare()
+        .ok()
 }

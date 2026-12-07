@@ -2033,7 +2033,6 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tool",
- "tool-checks",
  "tool-node",
  "uuid",
 ]
@@ -9180,6 +9179,10 @@ dependencies = [
 name = "tool-checks"
 version = "0.1.0"
 dependencies = [
+ "jsonschema",
+ "rand 0.10.4",
+ "rand_chacha 0.10.0",
+ "referencing",
  "sandbox",
  "schema",
  "serde",
