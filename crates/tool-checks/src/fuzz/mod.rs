@@ -5,12 +5,11 @@ use schema::SchemaValidator;
 use serde_json::Value;
 use tool::{OpForRules, RulesRejection, Tool};
 
-use crate::{
-    accepted::Accepted,
-    checks::defined_op_types,
-    generate::{PayloadGenerator, Random},
-    refs,
-};
+mod generate;
+
+use generate::{PayloadGenerator, Random};
+
+use crate::{accepted::Accepted, checks::defined_op_types, refs};
 
 const MAX_EXAMPLE_CHARS: usize = 200;
 
@@ -213,9 +212,11 @@ fn pick_ref(
         .iter()
         .partition(|op| targets.contains(&type_of(op)));
     let roll = random.next();
+    // With nothing of the right type yet, half wrong type and half nothing.
+    let wrong_type_below = if fitting.is_empty() { 0.5 } else { 0.875 };
     let (kind, chosen) = if !fitting.is_empty() && roll < 0.75 {
         (RefKind::Fits, Some(*random.pick(&fitting)))
-    } else if !other.is_empty() && (roll < 0.875 || (fitting.is_empty() && roll < 0.5)) {
+    } else if !other.is_empty() && roll < wrong_type_below {
         (RefKind::WrongType, Some(*random.pick(&other)))
     } else {
         (RefKind::Missing, None)
@@ -313,7 +314,7 @@ fn generic_path(path: &str) -> String {
 /// The payload in a line, with hashes cut short and what each reference
 /// points at.
 fn describe(payload: &Value, refs: &[Ref]) -> String {
-    let mut text = shorten_hashes(&payload.to_string());
+    let mut text = with_short_hashes(payload).to_string();
     if text.chars().count() > MAX_EXAMPLE_CHARS {
         text = format!(
             "{}…",
@@ -339,26 +340,18 @@ fn describe(payload: &Value, refs: &[Ref]) -> String {
     }
 }
 
-fn shorten_hashes(text: &str) -> String {
-    let mut out = String::new();
-    let mut rest = text;
-    while let Some(start) = rest.find('"') {
-        out.push_str(&rest[..=start]);
-        rest = &rest[start + 1..];
-        let end = rest.find('"').unwrap_or(rest.len());
-        let inside = &rest[..end];
-        if inside.len() == 64 && inside.chars().all(|c| c.is_ascii_hexdigit()) {
-            out.push_str(&inside[..8]);
-            out.push('…');
-        } else {
-            out.push_str(inside);
+// On the value, not its JSON text, so quotes inside strings cannot throw it off.
+fn with_short_hashes(value: &Value) -> Value {
+    match value {
+        Value::String(text) if text.len() == 64 && text.chars().all(|c| c.is_ascii_hexdigit()) => {
+            Value::String(format!("{}…", &text[..8]))
         }
-        rest = &rest[end..];
-        if let Some(stripped) = rest.strip_prefix('"') {
-            out.push('"');
-            rest = stripped;
-        }
+        Value::Array(items) => Value::Array(items.iter().map(with_short_hashes).collect()),
+        Value::Object(map) => Value::Object(
+            map.iter()
+                .map(|(key, child)| (key.clone(), with_short_hashes(child)))
+                .collect(),
+        ),
+        other => other.clone(),
     }
-    out.push_str(rest);
-    out
 }

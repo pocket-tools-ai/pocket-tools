@@ -1,7 +1,6 @@
 mod accepted;
 mod checks;
 mod fuzz;
-mod generate;
 mod play;
 mod refs;
 

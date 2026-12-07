@@ -82,7 +82,8 @@ fn play_topic(
         let hash = step
             .name
             .clone()
-            .unwrap_or_else(|| format!("step-{}", index + 1));
+            // Shaped like a real hash, so no step name can be the same.
+            .unwrap_or_else(|| format!("{:064x}", index + 1));
         let op = OpForRules {
             hash: &hash,
             author,

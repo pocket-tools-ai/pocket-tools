@@ -61,6 +61,14 @@ const NUMBERS: [f64; 12] = [
     0.0, 1.0, -1.0, 2.0, 3.0, 0.5, -0.5, 7.0, 10.0, 100.0, 1e9, -1e9,
 ];
 const MAX_DEPTH: usize = 8;
+// Past MAX_DEPTH only required properties and minItems are filled in, which a
+// schema that refers to itself can ask for forever: these stop it, and the
+// payload that comes out simply does not fit the schema.
+const MAX_REQUIRED_DEPTH: usize = 2 * MAX_DEPTH;
+const MAX_VALUES: usize = 2_000;
+// A schema can ask for a string or array of any length; past this the payload
+// does not fit, instead of filling memory.
+const MAX_LENGTH: usize = 1_000;
 
 /// Makes up payloads from an operation type's JSON Schema. Where the schema
 /// says `refersTo`, it asks `pick_ref(random, targets, pointer)` for the hash.
@@ -68,6 +76,7 @@ pub struct PayloadGenerator<'a, F: FnMut(&mut Random, &[String], &str) -> String
     random: &'a mut Random,
     root: &'a Value,
     pick_ref: F,
+    values_left: usize,
 }
 
 impl<'a, F: FnMut(&mut Random, &[String], &str) -> String> PayloadGenerator<'a, F> {
@@ -76,14 +85,20 @@ impl<'a, F: FnMut(&mut Random, &[String], &str) -> String> PayloadGenerator<'a, 
             random,
             root,
             pick_ref,
+            values_left: MAX_VALUES,
         }
     }
 
     pub fn payload(&mut self) -> Value {
+        self.values_left = MAX_VALUES;
         self.value(self.root, "", 0)
     }
 
     fn value(&mut self, raw: &Value, path: &str, depth: usize) -> Value {
+        if depth > MAX_REQUIRED_DEPTH || self.values_left == 0 {
+            return Value::Null;
+        }
+        self.values_left -= 1;
         let schema = self.resolve(raw, depth);
         let Value::Object(_) = schema else {
             return self.anything();
@@ -246,7 +261,11 @@ impl<'a, F: FnMut(&mut Random, &[String], &str) -> String> PayloadGenerator<'a, 
             .and_then(Value::as_array)
             .cloned()
             .unwrap_or_default();
-        let min = schema.get("minItems").and_then(Value::as_u64).unwrap_or(0) as i64;
+        let min = schema
+            .get("minItems")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+            .min(MAX_LENGTH as u64) as i64;
         let cap = schema
             .get("maxItems")
             .and_then(Value::as_u64)
@@ -256,7 +275,10 @@ impl<'a, F: FnMut(&mut Random, &[String], &str) -> String> PayloadGenerator<'a, 
         } else {
             min.max(prefix.len() as i64) + 4
         };
-        let max = cap.map_or(wanted, |cap| cap.min(wanted)).max(min);
+        let max = cap
+            .map_or(wanted, |cap| cap.min(wanted))
+            .min(MAX_LENGTH as i64)
+            .max(min);
         let length = self.random.between(min, max);
         let items = schema.get("items").cloned().unwrap_or(Value::Bool(true));
         let unique = schema.get("uniqueItems") == Some(&Value::Bool(true));
@@ -305,7 +327,11 @@ impl<'a, F: FnMut(&mut Random, &[String], &str) -> String> PayloadGenerator<'a, 
             _ => self.random.pick(&STRINGS).to_string(),
         };
         let mut characters: Vec<char> = text.chars().collect();
-        let min = schema.get("minLength").and_then(Value::as_u64).unwrap_or(0) as usize;
+        let min = schema
+            .get("minLength")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+            .min(MAX_LENGTH as u64) as usize;
         let max = schema
             .get("maxLength")
             .and_then(Value::as_u64)
@@ -329,6 +355,9 @@ impl<'a, F: FnMut(&mut Random, &[String], &str) -> String> PayloadGenerator<'a, 
         let high = bound(["maximum", "exclusiveMaximum"]);
         let min = low.into_iter().reduce(f64::max).unwrap_or(-1e9);
         let max = high.into_iter().reduce(f64::min).unwrap_or(1e9);
+        if min > max {
+            return json!(min);
+        }
         let mut value = if self.random.chance(0.6) {
             let candidates = [&NUMBERS[..], &[min, max, min + 1.0, max - 1.0]].concat();
             *self.random.pick(&candidates)
@@ -420,5 +449,37 @@ mod tests {
             asked[1],
             (vec!["create-poll".to_string()], "/polls/1".to_string())
         );
+    }
+
+    fn payloads(schema: &Value) -> Vec<Value> {
+        let mut random = Random::new(3);
+        let mut generator = PayloadGenerator::new(&mut random, schema, |_, _, _| String::new());
+        (0..20).map(|_| generator.payload()).collect()
+    }
+
+    #[test]
+    fn a_schema_that_requires_itself_ends() {
+        payloads(&json!({
+            "type": "object",
+            "required": ["left", "right"],
+            "properties": { "left": { "$ref": "#" }, "right": { "$ref": "#" } }
+        }));
+        payloads(&json!({ "type": "array", "minItems": 3, "items": { "$ref": "#" } }));
+    }
+
+    #[test]
+    fn huge_lengths_are_not_built() {
+        for payload in payloads(&json!({ "type": "string", "minLength": 4_000_000_000u64 })) {
+            assert!(payload.as_str().unwrap().chars().count() <= MAX_LENGTH);
+        }
+        for payload in payloads(&json!({ "type": "array", "minItems": 1_000_000_000u64 })) {
+            assert!(payload.as_array().unwrap().len() <= MAX_LENGTH);
+        }
+    }
+
+    #[test]
+    fn a_number_with_no_room_does_not_panic() {
+        payloads(&json!({ "type": "number", "minimum": 5, "maximum": 1 }));
+        payloads(&json!({ "type": "integer", "exclusiveMinimum": 3, "exclusiveMaximum": 2 }));
     }
 }

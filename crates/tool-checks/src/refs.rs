@@ -31,27 +31,47 @@ pub fn find(schema: &Value) -> Vec<(String, Option<Vec<String>>)> {
 }
 
 fn walk(node: &Value, at: &str, found: &mut Vec<(String, Option<Vec<String>>)>) {
-    match node {
-        Value::Array(items) => {
-            for (index, item) in items.iter().enumerate() {
-                walk(item, &format!("{at}/{index}"), found);
-            }
-        }
-        Value::Object(map) => {
-            if map.contains_key(KEYWORD) {
-                let path = if at.is_empty() { "/" } else { at };
-                found.push((path.to_string(), targets(node)));
-            }
-            for (key, child) in map {
-                if !matches!(
-                    key.as_str(),
-                    KEYWORD | "examples" | "const" | "enum" | "default"
-                ) {
-                    walk(child, &format!("{at}/{key}"), found);
+    let Value::Object(map) = node else {
+        return;
+    };
+    if map.contains_key(KEYWORD) {
+        let path = if at.is_empty() { "/" } else { at };
+        found.push((path.to_string(), targets(node)));
+    }
+    // Only the keywords that hold schemas: anywhere else a "refersTo" is a
+    // property name or part of an example, not this keyword.
+    for (key, child) in map {
+        let here = format!("{at}/{key}");
+        match (key.as_str(), child) {
+            (
+                "properties" | "patternProperties" | "$defs" | "definitions" | "dependentSchemas",
+                Value::Object(named),
+            ) => {
+                for (name, schema) in named {
+                    walk(schema, &format!("{here}/{name}"), found);
                 }
             }
+            ("allOf" | "anyOf" | "oneOf" | "prefixItems" | "items", Value::Array(schemas)) => {
+                for (index, schema) in schemas.iter().enumerate() {
+                    walk(schema, &format!("{here}/{index}"), found);
+                }
+            }
+            (
+                "items"
+                | "additionalItems"
+                | "additionalProperties"
+                | "unevaluatedItems"
+                | "unevaluatedProperties"
+                | "contains"
+                | "propertyNames"
+                | "not"
+                | "if"
+                | "then"
+                | "else",
+                schema,
+            ) => walk(schema, &here, found),
+            _ => {}
         }
-        _ => {}
     }
 }
 
@@ -79,4 +99,37 @@ pub fn problems(tool: &Tool) -> Vec<String> {
         }
     }
     problems
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn only_the_keyword_counts_not_a_property_with_its_name() {
+        let schema = json!({
+            "type": "object",
+            "properties": {
+                "refersTo": { "type": "string" },
+                "examples": { "type": "string", "refersTo": "create-poll" },
+                "options": { "type": "array", "items": { "refersTo": ["a", "b"] } }
+            },
+            "examples": [{ "refersTo": "nothing" }]
+        });
+        assert_eq!(
+            find(&schema),
+            vec![
+                (
+                    "/properties/examples".to_string(),
+                    Some(vec!["create-poll".to_string()])
+                ),
+                (
+                    "/properties/options/items".to_string(),
+                    Some(vec!["a".to_string(), "b".to_string()])
+                ),
+            ]
+        );
+    }
 }
