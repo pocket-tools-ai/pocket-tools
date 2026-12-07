@@ -63,6 +63,11 @@ impl Sharing {
     /// blobs, which keep it only once it is installed. Check it before
     /// installing it: whoever shared it may not have.
     pub async fn fetch(&self, hash: &str) -> Result<Vec<u8>, SharingError> {
+        // Installed already, or fetched before: no need for the mailbox, which
+        // may have dropped it or be out of reach.
+        if let Some(zip) = self.blobs.read(hash).await {
+            return Ok(zip);
+        }
         let hash: Hash = hash
             .parse()
             .map_err(|_| SharingError::NotAHash(hash.to_string()))?;

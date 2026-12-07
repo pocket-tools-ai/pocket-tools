@@ -12,7 +12,7 @@ const NOT_EMPTY: &str = "picks only from lists that have something";
 const LOOK_FOR_REFERENCES: f64 = 0.25;
 // Every check together, across topic types: each round runs validate.js at
 // most three times, so a tool, however many rules it has, cannot keep a
-// server or phone checking for long. Counted, not timed, so the verdict is
+// server checking for long. Counted, not timed, so the verdict is
 // the same on any machine.
 const MAX_ROUNDS: usize = 800;
 const ROUNDS_PER_OP_TYPE: usize = 100;
@@ -75,11 +75,10 @@ struct Rules<'a> {
     op_type: &'a str,
     folder: String,
     schema: &'a Schema,
-    too_long_keyword: Option<&'static str>,
+    too_large: bool,
 }
 
-/// A payload field that holds another operation's hash.
-struct Ref {
+struct ReferenceField {
     path: String,
     /// The type of the earlier operation it points at; None when it points
     /// at nothing.
@@ -107,14 +106,15 @@ pub fn run(tool: &Tool, seed: u32) -> Findings {
             op_type,
             folder: format!("topics/{topic_type}/ops/{op_type}"),
             schema,
-            too_long_keyword: too_long(schema.json()),
+            too_large: too_large(schema.json()),
         });
     }
     let mut findings = Findings::default();
-    let mut rounds_left = MAX_ROUNDS;
+    // Shared evenly, so no operation type goes untried for coming last.
+    let op_types: usize = by_topic.values().map(Vec::len).sum();
+    let rounds_per_op_type = ROUNDS_PER_OP_TYPE.min(MAX_ROUNDS / op_types.max(1));
     for (topic_type, rules) in &by_topic {
-        let rounds = (ROUNDS_PER_OP_TYPE * rules.len()).min(rounds_left);
-        rounds_left -= rounds;
+        let rounds = rounds_per_op_type * rules.len();
         let mut rng = ChaCha8Rng::seed_from_u64(u64::from(seed));
         fuzz_topic(tool, topic_type, rules, rounds, &mut rng, &mut findings);
     }
@@ -258,7 +258,7 @@ fn fuzz_topic(
 }
 
 fn fitting_payload(rules: &Rules, rng: &mut ChaCha8Rng) -> Option<Value> {
-    if rules.too_long_keyword.is_some() {
+    if rules.too_large {
         return None;
     }
     for _ in 0..8 {
@@ -272,25 +272,78 @@ fn fitting_payload(rules: &Rules, rng: &mut ChaCha8Rng) -> Option<Value> {
     None
 }
 
-// noson builds whatever length a schema asks for, so one schema asking for a
-// billion items would take the memory of whoever checks it. Looked for
-// anywhere, even inside annotations: a false alarm only skips made-up
+// noson builds whatever a schema allows: a string up to its maxLength, an
+// array up to its maxItems, nested through $ref up to 16 deep. One schema
+// could take the memory of whoever checks it, so the most it could build is
+// worked out first, with the defaults noson takes when a bound is unset.
+// Every branch counts, so it overestimates: that only skips made-up
 // payloads for that operation type.
-const MAX_LENGTH: f64 = 1_000.0;
+const MAX_PAYLOAD_SIZE: f64 = 100_000.0;
+const NOSON_MAX_DEPTH: u32 = 16;
+const NOSON_STRING_LENGTH: f64 = 10.0;
+const NOSON_ITEMS: f64 = 3.0;
 
-fn too_long(value: &Value) -> Option<&'static str> {
-    match value {
-        Value::Object(map) => ["minLength", "minItems", "minContains", "minProperties"]
-            .into_iter()
-            .find(|keyword| {
-                map.get(*keyword)
-                    .and_then(Value::as_f64)
-                    .is_some_and(|wanted| wanted > MAX_LENGTH)
-            })
-            .or_else(|| map.values().find_map(too_long)),
-        Value::Array(items) => items.iter().find_map(too_long),
-        _ => None,
+fn too_large(schema: &Value) -> bool {
+    largest_payload(schema, schema, 0) > MAX_PAYLOAD_SIZE
+}
+
+/// In characters and values.
+fn largest_payload(root: &Value, schema: &Value, depth: u32) -> f64 {
+    let Value::Object(map) = schema else {
+        return 1.0;
+    };
+    // Here a $ref and the subschema it leads to are a level each, so this
+    // goes twice as deep as noson can.
+    if depth > 2 * NOSON_MAX_DEPTH {
+        return 1.0;
     }
+    let number = |keyword: &str| map.get(keyword).and_then(Value::as_f64);
+    let inner = |subschema: &Value| largest_payload(root, subschema, depth + 1);
+    // `items` holds one schema, `allOf` a list of them, `properties` them by name.
+    let subschemas = |keyword: &str| -> f64 {
+        match map.get(keyword) {
+            Some(Value::Array(list)) => list.iter().map(inner).sum(),
+            Some(one) => inner(one),
+            None => 0.0,
+        }
+    };
+    let named_subschemas = |keyword: &str| -> f64 {
+        match map.get(keyword) {
+            Some(Value::Object(by_name)) => by_name.values().map(inner).sum(),
+            _ => 0.0,
+        }
+    };
+
+    let mut size = 1.0;
+    if let Some(target) = map
+        .get("$ref")
+        .and_then(Value::as_str)
+        .and_then(|pointer| pointer.strip_prefix('#'))
+        .and_then(|pointer| root.pointer(pointer))
+    {
+        size += inner(target);
+    }
+    let min_length = number("minLength").unwrap_or(0.0);
+    size += number("maxLength").unwrap_or(min_length.max(NOSON_STRING_LENGTH));
+
+    let min_items = ["minItems", "minContains"]
+        .into_iter()
+        .filter_map(number)
+        .fold(0.0, f64::max);
+    let items = number("maxItems").unwrap_or(min_items.max(NOSON_ITEMS));
+    let largest_item = ["items", "contains", "additionalProperties"]
+        .into_iter()
+        .map(subschemas)
+        .fold(1.0, f64::max);
+    size += items * largest_item + subschemas("prefixItems");
+
+    let min_properties = number("minProperties").unwrap_or(0.0);
+    size += number("maxProperties").unwrap_or(min_properties) * largest_item;
+    size += named_subschemas("properties") + named_subschemas("patternProperties");
+    for keyword in ["allOf", "anyOf", "oneOf", "then", "else"] {
+        size += subschemas(keyword);
+    }
+    size
 }
 
 /// The generic paths of the payload's string fields that validate.js looks
@@ -353,12 +406,12 @@ fn with_references(
     known: &BTreeMap<String, BTreeSet<String>>,
     topic: &Playground,
     rng: &mut ChaCha8Rng,
-    refs: &mut Vec<Ref>,
+    refs: &mut Vec<ReferenceField>,
 ) -> Value {
     match value {
         Value::String(_) if known.contains_key(&generic_path(at)) => {
             let (hash, points_at) = pick_ref(topic, rng);
-            refs.push(Ref {
+            refs.push(ReferenceField {
                 path: at.to_string(),
                 points_at,
             });
@@ -443,9 +496,10 @@ fn note_unexercised(
         );
         match tallies.get(op_rules.op_type) {
             None => {
-                let why = match op_rules.too_long_keyword {
-                    Some(keyword) => format!("its schema.json has a {keyword} above {MAX_LENGTH}"),
-                    None => "no payload made up from its schema.json fit it".to_string(),
+                let why = if op_rules.too_large {
+                    "its schema.json allows payloads too large to make up (bound its maxLength and maxItems)"
+                } else {
+                    "no payload made up from its schema.json fit it"
                 };
                 findings.note(
                     format!("{where_}/unfit"),
@@ -493,7 +547,7 @@ fn generic_path(path: &str) -> String {
 
 /// The payload in a line, with hashes cut short and what each reference
 /// points at.
-fn describe(payload: &Value, refs: &[Ref]) -> String {
+fn describe(payload: &Value, refs: &[ReferenceField]) -> String {
     let mut text = with_short_hashes(payload).to_string();
     if text.chars().count() > MAX_EXAMPLE_CHARS {
         text = format!(

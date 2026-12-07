@@ -29,28 +29,32 @@ impl LoadedTools {
         }
     }
 
-    pub fn get(&self, tool_id: &str) -> Result<Arc<Tool>, ToolsError> {
-        let mut by_id = self
-            .by_id
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if let Some(tool) = by_id.get(tool_id) {
+    pub async fn get(&self, tool_id: &str) -> Result<Arc<Tool>, ToolsError> {
+        if let Some(tool) = self.by_id().get(tool_id) {
             return Ok(tool.clone());
         }
-        let tool = Arc::new(load(&self.files, tool_id)?);
-        by_id.insert(tool_id.to_string(), tool.clone());
+        // Compiling a tool plays its scenarios: off the async threads, and
+        // without holding up every other tool meanwhile.
+        let files = self.files.clone();
+        let id = tool_id.to_string();
+        let tool = tokio::task::spawn_blocking(move || load(&files, &id))
+            .await
+            .map_err(|error| ToolsError::Io(std::io::Error::other(error)))??;
+        let tool = Arc::new(tool);
+        self.by_id().insert(tool_id.to_string(), tool.clone());
         Ok(tool)
     }
 
     /// For when the tool's files change on disk.
     pub fn forget(&self, tool_id: &str) {
-        let mut by_id = self
-            .by_id
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        by_id.remove(tool_id);
-        drop(by_id);
+        self.by_id().remove(tool_id);
         self.changes.send_modify(|count| *count += 1);
+    }
+
+    fn by_id(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Tool>>> {
+        self.by_id
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub fn changes(&self) -> watch::Receiver<u64> {

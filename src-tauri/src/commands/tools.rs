@@ -76,8 +76,8 @@ pub async fn check_tool(
     let zip = match opened_files::tool_file_at(&url) {
         Some(file) => opened_files::read(&app, file)?,
         None => match links::link_in(&url)? {
-            links::Link::Tool(hash) => sharing.fetch(&hash).await?,
-            links::Link::Zip(url) => links::download(url).await?,
+            links::Link::ZipHash(hash) => sharing.fetch(&hash).await?,
+            links::Link::ZipUrl(url) => links::download(url).await?,
         },
     };
     let checked = tauri::async_runtime::spawn_blocking(move || PendingInstall::check(&zip))
@@ -119,12 +119,13 @@ pub async fn install(
     let checked = pending
         .take(&pending_id)
         .ok_or(ToolsError::NoSuchPendingInstall)?;
-    // Kept as it came, so sharing it hands on the same zip, by the same hash.
-    blobs.put(checked.zip()).await?;
     let installed = node.personal().borrow().tools.clone();
+    let zip = checked.zip().to_vec();
     let tool = checked.install(&files, &installed)?;
-    node.record_installed(&tool.id, loaded.get(&tool.id)?.as_ref())
+    node.record_installed(&tool.id, loaded.get(&tool.id).await?.as_ref())
         .await?;
+    // Kept once installed, so sharing it hands on the same zip by the same hash.
+    blobs.put(&zip).await?;
     Ok(tool)
 }
 

@@ -48,7 +48,7 @@ pub async fn respond(blobs: &Blobs, loaded: &LoadedTools, uri_path: &str) -> Res
     let Some((tool_id, file_path)) = uri_path.trim_start_matches('/').split_once('/') else {
         return status(StatusCode::NOT_FOUND);
     };
-    let Ok(tool) = loaded.get(tool_id) else {
+    let Ok(tool) = loaded.get(tool_id).await else {
         return status(StatusCode::NOT_FOUND);
     };
     if file_path == TOOL_API_PATH {

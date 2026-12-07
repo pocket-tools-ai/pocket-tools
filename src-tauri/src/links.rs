@@ -26,9 +26,8 @@ pub enum LinkError {
 /// What a link points to.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Link {
-    /// A tool the mailbox keeps, by the hash of its zip.
-    Tool(String),
-    Zip(Url),
+    ZipHash(String),
+    ZipUrl(Url),
 }
 
 /// The link that shares a kept tool.
@@ -56,7 +55,7 @@ pub fn link_in(link: &str) -> Result<Link, LinkError> {
         if !is_hash {
             return Err(not_a_link());
         }
-        return Ok(Link::Tool(hash.to_ascii_lowercase()));
+        return Ok(Link::ZipHash(hash.to_ascii_lowercase()));
     }
     let url = parsed
         .query_pairs()
@@ -68,7 +67,7 @@ pub fn link_in(link: &str) -> Result<Link, LinkError> {
     if url.scheme() != "https" && !(url.scheme() == "http" && local) {
         return Err(not_a_link());
     }
-    Ok(Link::Zip(url))
+    Ok(Link::ZipUrl(url))
 }
 
 /// Downloads the zip, stopping past what a tool may weigh.
@@ -105,7 +104,7 @@ mod tests {
             format!("https://einesdebutxaca.cat/install?url={encoded}"),
             format!(" https://einesdebutxaca.cat/install/?url={encoded} "),
         ] {
-            assert_eq!(link_in(&link).unwrap(), Link::Zip(zip.clone()), "{link}");
+            assert_eq!(link_in(&link).unwrap(), Link::ZipUrl(zip.clone()), "{link}");
         }
     }
 
@@ -114,11 +113,11 @@ mod tests {
         let hash = "ab".repeat(32);
         assert_eq!(
             link_in(&share_link(&hash)).unwrap(),
-            Link::Tool(hash.clone())
+            Link::ZipHash(hash.clone())
         );
         assert_eq!(
             link_in(&format!("einesdebutxaca://install?tool={hash}")).unwrap(),
-            Link::Tool(hash)
+            Link::ZipHash(hash)
         );
         assert!(link_in("einesdebutxaca://install?tool=not-a-hash").is_err());
     }

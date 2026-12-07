@@ -100,12 +100,16 @@ fn a_rule_that_needs_the_clock_never_accepts() {
 }
 
 #[test]
-fn a_schema_asking_for_huge_lengths_is_not_made_up_from() {
-    let findings = fuzz(&with(
-        "topics/items/ops/add-item/schema.json",
+fn a_schema_allowing_huge_payloads_is_not_made_up_from() {
+    for schema in [
         r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "minLength": 4000000000 } } }"#,
-    ));
-    assert!(has(&findings.notes, Kind::NoPayloadFits));
+        r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "maxLength": 1000000000000 } } }"#,
+        r#"{ "type": "array", "minItems": 100, "items": { "type": "array", "minItems": 100, "items": { "type": "array", "minItems": 100 } } }"#,
+        r##"{ "type": "array", "items": { "$ref": "#" } }"##,
+    ] {
+        let findings = fuzz(&with("topics/items/ops/add-item/schema.json", schema));
+        assert!(has(&findings.notes, Kind::NoPayloadFits), "{schema}");
+    }
 }
 
 #[test]

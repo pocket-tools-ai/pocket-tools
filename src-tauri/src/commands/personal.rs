@@ -5,24 +5,23 @@ use tauri_plugin_subscriptions::subscription;
 use super::CommandError;
 
 use crate::{
-    app_node::{AppNode, Personal},
+    app_node::{AppNode, Installation},
     loaded_tools::LoadedTools,
     tools::InstalledTool,
 };
 
 /// The installed tools, with each one's current name.
-fn tools_in(personal: &Personal, loaded: &LoadedTools) -> Vec<InstalledTool> {
-    personal
-        .tools
-        .iter()
-        .filter_map(|installed| {
-            let tool = loaded.get(&installed.tool_id).ok()?;
-            Some(InstalledTool {
-                id: installed.tool_id.clone(),
+async fn tools_in(installed: &[Installation], loaded: &LoadedTools) -> Vec<InstalledTool> {
+    let mut tools = Vec::new();
+    for installation in installed {
+        if let Ok(tool) = loaded.get(&installation.tool_id).await {
+            tools.push(InstalledTool {
+                id: installation.tool_id.clone(),
                 name: tool.manifest.name.clone(),
-            })
-        })
-        .collect()
+            });
+        }
+    }
+    tools
 }
 
 /// The installed tools, now and after each change, including a tool renamed
@@ -37,7 +36,8 @@ pub async fn subscribe_to_tools(
     let mut tools_changed = loaded.changes();
     Ok(async_stream::stream! {
         loop {
-            let tools = tools_in(&personal.borrow_and_update(), &app.state::<LoadedTools>());
+            let installed = personal.borrow_and_update().tools.clone();
+            let tools = tools_in(&installed, &app.state::<LoadedTools>()).await;
             yield Ok(tools);
             tokio::select! {
                 changed = personal.changed() => if changed.is_err() { break },
@@ -51,26 +51,28 @@ pub async fn subscribe_to_tools(
 mod tests {
     use super::*;
     use crate::{
-        app_node::Installation,
+        app_node::{Installation, Personal},
         filesystem::FileSystem,
         tools::{self, installed_for_tests},
     };
 
-    #[test]
-    fn a_renamed_tool_shows_its_new_name() {
+    #[tokio::test]
+    async fn a_renamed_tool_shows_its_new_name() {
         let (_folder, files) = FileSystem::temporary();
         let loaded = LoadedTools::new(files.clone());
         let created = installed_for_tests(&files, "Compra");
         let personal = Personal {
-            tools: vec![Installation::of(&created.id, &loaded.get(&created.id).unwrap()).unwrap()],
+            tools: vec![
+                Installation::of(&created.id, &loaded.get(&created.id).await.unwrap()).unwrap(),
+            ],
         };
-        assert_eq!(tools_in(&personal, &loaded)[0].name, "Compra");
+        assert_eq!(tools_in(&personal.tools, &loaded).await[0].name, "Compra");
 
         let manifest = tools::tool_dir(&files, &created.id)
             .unwrap()
             .join("manifest.json");
         std::fs::write(&manifest, r#"{ "name": "Mercat", "icon": "icon.svg" }"#).unwrap();
         loaded.forget(&created.id);
-        assert_eq!(tools_in(&personal, &loaded)[0].name, "Mercat");
+        assert_eq!(tools_in(&personal.tools, &loaded).await[0].name, "Mercat");
     }
 }

@@ -82,7 +82,7 @@ impl OpenTools {
         loaded: &LoadedTools,
         tool_id: &str,
     ) -> Result<Arc<ToolNode>, CommandError> {
-        let tool = loaded.get(tool_id)?;
+        let tool = loaded.get(tool_id).await?;
         let network = tool.network_id().to_hex().to_string();
         let mut state = self.state.lock().await;
         state

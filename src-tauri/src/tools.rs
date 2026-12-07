@@ -151,7 +151,12 @@ pub fn uninstall(
     installed: &[Installation],
     tool_id: &str,
 ) -> Result<(), ToolsError> {
-    let network = loaded.get(tool_id)?.network_id().to_hex().to_string();
+    // As recorded, so a tool whose files no longer compile can still go.
+    let network = installed
+        .iter()
+        .find(|tool| tool.tool_id == tool_id)
+        .map(|tool| tool.network_id.clone())
+        .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
     delete(files, tool_id)?;
     loaded.forget(tool_id);
     let shared = installed
@@ -195,29 +200,38 @@ pub(crate) fn installed_for_tests(files: &FileSystem, name: &str) -> InstalledTo
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_shared_bundle_installs_once() {
+    #[tokio::test]
+    async fn a_shared_bundle_installs_once() {
         let (_folder, files) = FileSystem::temporary();
         let loaded = LoadedTools::new(files.clone());
         let original = installed_for_tests(&files, "Compra");
-        let zip = loaded.get(&original.id).unwrap().bundle().to_zip().unwrap();
+        let zip = loaded
+            .get(&original.id)
+            .await
+            .unwrap()
+            .bundle()
+            .to_zip()
+            .unwrap();
 
         let (_their_folder, their_files) = FileSystem::temporary();
         let their_loaded = LoadedTools::new(their_files.clone());
         let installed = install_zip(&their_files, &[], &zip).unwrap();
         assert_eq!(installed.name, "Compra");
-        let recorded =
-            Installation::of(&installed.id, &their_loaded.get(&installed.id).unwrap()).unwrap();
+        let recorded = Installation::of(
+            &installed.id,
+            &their_loaded.get(&installed.id).await.unwrap(),
+        )
+        .unwrap();
         let again = install_zip(&their_files, &[recorded], &zip).unwrap();
         assert_eq!(again, installed);
     }
 
-    #[test]
-    fn a_broken_tool_is_refused_with_what_is_wrong() {
+    #[tokio::test]
+    async fn a_broken_tool_is_refused_with_what_is_wrong() {
         let (_folder, files) = FileSystem::temporary();
         let loaded = LoadedTools::new(files.clone());
         let sound = installed_for_tests(&files, "Compra");
-        let mut bundle = loaded.get(&sound.id).unwrap().bundle();
+        let mut bundle = loaded.get(&sound.id).await.unwrap().bundle();
         bundle
             .edit(
                 "topics/items/ops/add-item/validate.js",
@@ -231,7 +245,7 @@ mod tests {
                 if problems[0].file == "topics/items/ops/add-item/validate.js"),
             "{refused:?}"
         );
-        let mut wrong_name = loaded.get(&sound.id).unwrap().bundle();
+        let mut wrong_name = loaded.get(&sound.id).await.unwrap().bundle();
         wrong_name
             .edit(
                 "topics/items/ops/add-item/validate.js",
@@ -249,12 +263,12 @@ mod tests {
         assert!(not_a_tool.is_err());
     }
 
-    #[test]
-    fn rules_that_look_up_other_operations_install() {
+    #[tokio::test]
+    async fn rules_that_look_up_other_operations_install() {
         let (_folder, files) = FileSystem::temporary();
         let loaded = LoadedTools::new(files.clone());
         let sound = installed_for_tests(&files, "Compra");
-        let mut bundle = loaded.get(&sound.id).unwrap().bundle();
+        let mut bundle = loaded.get(&sound.id).await.unwrap().bundle();
         bundle
             .create(
                 "topics/items/ops/favourite/schema.json",
