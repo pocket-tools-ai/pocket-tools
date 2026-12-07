@@ -9,7 +9,7 @@ const BLOBS_SCHEME = 'blobs';
 
 /** A shared tool, checked: waiting for the person to agree to install it,
  * or installed before. */
-export type Prepared =
+export type Checked =
 	| {
 			kind: 'pending';
 			pendingId: string;
@@ -99,8 +99,8 @@ export class Backend {
 	}
 
 	/** Gets the tool a link or a tool file points to and checks it works. */
-	prepareInstall(url: string) {
-		return invoke<Prepared>('prepare_install', { url });
+	checkTool(url: string) {
+		return invoke<Checked>('check_tool', { url });
 	}
 
 	install(pendingId: string) {
@@ -109,6 +109,12 @@ export class Backend {
 
 	cancelInstall(pendingId: string) {
 		return invoke<void>('cancel_install', { pendingId });
+	}
+
+	/** Hands the tool to the tool repository server; resolves with the link
+	 * that installs it. */
+	shareTool(toolId: string) {
+		return invoke<string>('share_tool', { toolId });
 	}
 
 	/** The tool files the system opened with the app since the last call. */

@@ -4,8 +4,6 @@ use std::{
     time::Duration,
 };
 
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use tokio::{sync::Mutex, task::JoinHandle};
 use tool_node::{EphemeralMessage, ToolNode};
 
@@ -41,22 +39,13 @@ pub type DeliverEphemeral = Arc<dyn Fn(&str, &EphemeralMessage) + Send + Sync>;
 /// tools catch up through mailboxes when opened.
 pub struct OpenTools {
     state: Arc<Mutex<State>>,
-    /// What every node judges its tool's operations with.
-    schema_validator: Arc<JsonSchemaValidator>,
-    sandbox: Arc<QuickJsSandbox>,
     deliver_ephemeral: DeliverEphemeral,
 }
 
 impl OpenTools {
-    pub fn new(
-        schema_validator: Arc<JsonSchemaValidator>,
-        sandbox: Arc<QuickJsSandbox>,
-        deliver_ephemeral: DeliverEphemeral,
-    ) -> Self {
+    pub fn new(deliver_ephemeral: DeliverEphemeral) -> Self {
         OpenTools {
             state: Arc::default(),
-            schema_validator,
-            sandbox,
             deliver_ephemeral,
         }
     }
@@ -109,16 +98,7 @@ impl OpenTools {
         }
         let dir = files.network_dir(&network)?;
         let credentials = files.credentials()?;
-        let node = Arc::new(
-            ToolNode::open(
-                tool,
-                self.schema_validator.clone(),
-                self.sandbox.clone(),
-                credentials,
-                &dir,
-            )
-            .await?,
-        );
+        let node = Arc::new(ToolNode::open(tool, credentials, &dir).await?);
         if let Some(url) = mailbox_url() {
             node.connect_mailbox(&url).await;
         }
@@ -199,11 +179,7 @@ mod tests {
         // Same template, different names: only the look differs.
         let compra = installed_for_tests(&files, "Compra");
         let mercat = installed_for_tests(&files, "Mercat");
-        let open_tools = OpenTools::new(
-            Arc::new(JsonSchemaValidator::default()),
-            Arc::new(QuickJsSandbox::default()),
-            Arc::new(|_, _| {}),
-        );
+        let open_tools = OpenTools::new(Arc::new(|_, _| {}));
 
         let first = open_tools.open(&files, &loaded, &compra.id).await.unwrap();
         let second = open_tools.open(&files, &loaded, &mercat.id).await.unwrap();

@@ -6,3 +6,5 @@ procs:
     autostart: false
   mailbox:
     shell: just dev mailbox
+  tool-repository:
+    shell: just dev tool-repository

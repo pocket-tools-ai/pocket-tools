@@ -20,8 +20,6 @@ mime_guess = "2"
 p2panda = { workspace = true }
 tool-node = { workspace = true }
 reqwest = { version = "0.12", features = ["json"] }
-sandbox = { workspace = true }
-schema = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tauri = { version = "2.12.4", features = ["devtools"] }
@@ -33,6 +31,11 @@ thiserror = { workspace = true }
 tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread"] }
 tokio-stream = "0.1"
 tool = { workspace = true }
+tool-checks = { workspace = true }
+tool-repository = { workspace = true }
+iroh = { workspace = true }
+iroh-blobs = { workspace = true }
+bytes = "1"
 uuid = { version = "1", features = ["v4"] }
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]

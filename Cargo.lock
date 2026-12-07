@@ -2010,13 +2010,14 @@ version = "0.1.0"
 dependencies = [
  "async-stream",
  "blake3",
+ "bytes",
  "futures",
+ "iroh",
+ "iroh-blobs 0.105.0",
  "log",
  "mime_guess",
  "p2panda",
  "reqwest 0.12.28",
- "sandbox",
- "schema",
  "serde",
  "serde_json",
  "tauri",
@@ -2033,7 +2034,9 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tool",
+ "tool-checks",
  "tool-node",
+ "tool-repository",
  "uuid",
 ]
 
@@ -7322,30 +7325,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "sandbox"
-version = "0.1.0"
-dependencies = [
- "rquickjs",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "schannel"
 version = "0.1.30"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9cb23c424d8ee841bb4d813677ca237e2a610067d594fec130f87d6093495ab5"
 dependencies = [
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "schema"
-version = "0.1.0"
-dependencies = [
- "jsonschema",
- "serde_json",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -9245,8 +9230,8 @@ name = "tool"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "sandbox",
- "schema",
+ "jsonschema",
+ "rquickjs",
  "serde",
  "serde_json",
  "tempfile",
@@ -9258,12 +9243,9 @@ dependencies = [
 name = "tool-checks"
 version = "0.1.0"
 dependencies = [
- "jsonschema",
  "rand 0.10.4",
  "rand_chacha 0.10.0",
  "referencing",
- "sandbox",
- "schema",
  "serde",
  "serde_json",
  "tool",
@@ -9286,8 +9268,6 @@ dependencies = [
  "p2panda-core",
  "p2panda-store",
  "rusqlite",
- "sandbox",
- "schema",
  "serde",
  "serde_bytes",
  "serde_json",
@@ -9311,9 +9291,7 @@ dependencies = [
  "iroh",
  "iroh-blobs 0.105.0",
  "irpc 1.0.0",
- "rusqlite",
- "sandbox",
- "schema",
+ "n0-future",
  "serde",
  "serde_json",
  "tempfile",
@@ -9336,6 +9314,7 @@ dependencies = [
  "http-body-util",
  "iroh",
  "iroh-blobs 0.105.0",
+ "rusqlite",
  "serde",
  "serde_json",
  "tempfile",

@@ -6,14 +6,13 @@ mod links;
 mod loaded_tools;
 mod open_tools;
 mod opened_files;
+mod sharing;
 mod tool_protocol;
 mod tools;
 
 use std::sync::Arc;
 
 use filesystem::FileSystem;
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use tauri::Manager;
 
 /// Set by `just dev` to the local mailbox server, until there is a deployed one.
@@ -79,25 +78,27 @@ pub fn run() {
                 }
             }
             let files = FileSystem::new(app.handle())?;
-            let node = tauri::async_runtime::block_on(app_node::AppNode::open(
-                files.credentials()?,
-                &files.node_dir()?,
-            ))?;
+            let (node, sharing) = tauri::async_runtime::block_on(async {
+                let repository = tool_repository::ToolRepository::open(
+                    &files.repository_dir(),
+                    tool_repository::Policy::default(),
+                )
+                .await?;
+                let node = app_node::AppNode::open(
+                    files.credentials()?,
+                    &files.node_dir()?,
+                    repository.clone(),
+                )
+                .await?;
+                let sharing = sharing::Sharing::new(repository, node.endpoint().await?);
+                Ok::<_, Box<dyn std::error::Error>>((node, sharing))
+            })?;
             app.manage(node);
-            // One of each serves every tool, so their caches stay warm.
-            let schema_validator = Arc::new(JsonSchemaValidator::default());
-            let sandbox = Arc::new(QuickJsSandbox::default());
+            app.manage(sharing);
             let events = app.handle().clone();
-            app.manage(open_tools::OpenTools::new(
-                schema_validator.clone(),
-                sandbox.clone(),
-                Arc::new(move |tool_id, message| {
-                    commands::data::emit_ephemeral(&events, tool_id, message)
-                }),
-            ));
-            // Installing checks a tool with them before taking it.
-            app.manage(schema_validator);
-            app.manage(sandbox);
+            app.manage(open_tools::OpenTools::new(Arc::new(
+                move |tool_id, message| commands::data::emit_ephemeral(&events, tool_id, message),
+            )));
             app.manage(loaded_tools::LoadedTools::new(files.clone()));
             app.manage(files);
             Ok(())
@@ -118,9 +119,10 @@ pub fn run() {
             commands::personal::subscribe_to_tools,
             commands::blobs::put_blob,
             commands::tools::delete_tool,
-            commands::tools::prepare_install,
+            commands::tools::check_tool,
             commands::tools::install,
             commands::tools::cancel_install,
+            commands::tools::share_tool,
             commands::tools::take_opened_files,
             commands::data::open_tool,
             commands::data::close_tool,

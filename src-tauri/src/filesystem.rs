@@ -77,6 +77,11 @@ impl FileSystem {
         self.app_data_dir.join("tools")
     }
 
+    /// The installed tools' zips, which other devices can fetch.
+    pub fn repository_dir(&self) -> PathBuf {
+        self.app_data_dir.join("repository")
+    }
+
     /// One file per blob, named after the hash of its bytes.
     pub fn blobs_dir(&self) -> PathBuf {
         self.app_data_dir.join("blobs")

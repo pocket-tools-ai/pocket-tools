@@ -1,7 +1,5 @@
 use std::{collections::HashMap, fs, io, path::PathBuf, sync::Mutex};
 
-use sandbox::Sandbox;
-use schema::SchemaValidator;
 use serde::{Deserialize, Serialize};
 use tool::{BundleError, Tool, ToolBundle, ToolError};
 
@@ -24,8 +22,10 @@ pub enum ToolsError {
     UnknownTool(String),
     #[error("that install is no longer pending")]
     NoSuchPendingInstall,
-    #[error("this is not a working tool: {}", .0.join("; "))]
-    Broken(Vec<String>),
+    #[error("this tool does not pass the checks: {}", findings(.0))]
+    Refused(tool_checks::Report),
+    #[error("the tool could not be kept: {0}")]
+    NotKept(String),
     #[error(transparent)]
     Tool(#[from] ToolError),
     #[error(transparent)]
@@ -34,6 +34,15 @@ pub enum ToolsError {
     Io(#[from] io::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+}
+
+fn findings(report: &tool_checks::Report) -> String {
+    report
+        .problems
+        .iter()
+        .map(|finding| finding.message.as_str())
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 /// Tool ids come from the frontend and from URLs, and become folder names.
@@ -50,25 +59,26 @@ pub struct PendingInstall {
     bundle: ToolBundle,
     pub tool: Tool,
     zip_hash: String,
+    /// Whether checking it put its zip in this device's repository, which
+    /// lets it go again if the person does not install it.
+    pub newly_kept: bool,
 }
 
 impl PendingInstall {
-    pub fn check(
-        zip: &[u8],
-        validator: &dyn SchemaValidator,
-        sandbox: &dyn Sandbox,
-    ) -> Result<Self, ToolsError> {
+    /// Reading the tool already refuses one whose rules cannot run.
+    pub fn check(zip: &[u8]) -> Result<Self, ToolsError> {
         let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
         let tool = bundle.tool()?;
-        let problems = tool.problems(validator, sandbox);
-        if !problems.is_empty() {
-            return Err(ToolsError::Broken(problems));
-        }
         Ok(Self {
             bundle,
             tool,
             zip_hash: blake3::hash(zip).to_hex().to_string(),
+            newly_kept: false,
         })
+    }
+
+    pub fn zip_hash(&self) -> &str {
+        &self.zip_hash
     }
 
     /// The tool already installed from the same zip, which is not installed
@@ -124,10 +134,8 @@ fn install_zip(
     files: &FileSystem,
     installed: &[Installation],
     zip: &[u8],
-    validator: &dyn SchemaValidator,
-    sandbox: &dyn Sandbox,
 ) -> Result<InstalledTool, ToolsError> {
-    PendingInstall::check(zip, validator, sandbox)?.install(files, installed)
+    PendingInstall::check(zip)?.install(files, installed)
 }
 
 pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
@@ -188,14 +196,7 @@ pub(crate) fn installed_for_tests(files: &FileSystem, name: &str) -> InstalledTo
             .collect(),
     )
     .unwrap();
-    install_zip(
-        files,
-        &[],
-        &bundle.to_zip().unwrap(),
-        &schema::JsonSchemaValidator::default(),
-        &sandbox::QuickJsSandbox::default(),
-    )
-    .unwrap()
+    install_zip(files, &[], &bundle.to_zip().unwrap()).unwrap()
 }
 
 #[cfg(test)]
@@ -211,13 +212,11 @@ mod tests {
 
         let (_their_folder, their_files) = FileSystem::temporary();
         let their_loaded = LoadedTools::new(their_files.clone());
-        let validator = schema::JsonSchemaValidator::default();
-        let sandbox = sandbox::QuickJsSandbox::default();
-        let installed = install_zip(&their_files, &[], &zip, &validator, &sandbox).unwrap();
+        let installed = install_zip(&their_files, &[], &zip).unwrap();
         assert_eq!(installed.name, "Compra");
         let recorded =
             Installation::of(&installed.id, &their_loaded.get(&installed.id).unwrap()).unwrap();
-        let again = install_zip(&their_files, &[recorded], &zip, &validator, &sandbox).unwrap();
+        let again = install_zip(&their_files, &[recorded], &zip).unwrap();
         assert_eq!(again, installed);
     }
 
@@ -234,16 +233,10 @@ mod tests {
                 "export function validate(op",
             )
             .unwrap();
-        let refused = install_zip(
-            &files,
-            &[],
-            &bundle.to_zip().unwrap(),
-            &schema::JsonSchemaValidator::default(),
-            &sandbox::QuickJsSandbox::default(),
-        );
+        let refused = install_zip(&files, &[], &bundle.to_zip().unwrap());
         assert!(
-            matches!(&refused, Err(ToolsError::Broken(problems))
-                if problems[0].starts_with("topics/items/ops/add-item/validate.js")),
+            matches!(&refused, Err(ToolsError::Tool(ToolError::Rules(problems)))
+                if problems[0].file == "topics/items/ops/add-item/validate.js"),
             "{refused:?}"
         );
         let mut wrong_name = loaded.get(&sound.id).unwrap().bundle();
@@ -254,25 +247,13 @@ mod tests {
                 "export function check(op)",
             )
             .unwrap();
-        let refused = install_zip(
-            &files,
-            &[],
-            &wrong_name.to_zip().unwrap(),
-            &schema::JsonSchemaValidator::default(),
-            &sandbox::QuickJsSandbox::default(),
-        );
+        let refused = install_zip(&files, &[], &wrong_name.to_zip().unwrap());
         assert!(
-            matches!(&refused, Err(ToolsError::Broken(problems))
-                if problems[0].ends_with("does not export a function called validate")),
+            matches!(&refused, Err(ToolsError::Tool(ToolError::Rules(problems)))
+                if problems[0].kind == tool::ProblemKind::NotExported("validate".to_string())),
             "{refused:?}"
         );
-        let not_a_tool = install_zip(
-            &files,
-            &[],
-            b"not a zip",
-            &schema::JsonSchemaValidator::default(),
-            &sandbox::QuickJsSandbox::default(),
-        );
+        let not_a_tool = install_zip(&files, &[], b"not a zip");
         assert!(not_a_tool.is_err());
     }
 
@@ -294,13 +275,7 @@ mod tests {
                 "export function validate(op, ctx) { return ctx.get(op.payload.recipe) !== null; }",
             )
             .unwrap();
-        let installed = install_zip(
-            &files,
-            &[],
-            &bundle.to_zip().unwrap(),
-            &schema::JsonSchemaValidator::default(),
-            &sandbox::QuickJsSandbox::default(),
-        );
+        let installed = install_zip(&files, &[], &bundle.to_zip().unwrap());
         assert!(installed.is_ok(), "{installed:?}");
     }
 

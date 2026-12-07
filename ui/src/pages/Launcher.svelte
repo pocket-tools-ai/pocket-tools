@@ -23,6 +23,7 @@
 				buttons: [
 					[
 						{ text: tool.name, label: true },
+						{ text: m.tool_share(), onClick: () => share(tool) },
 						{
 							text: m.tool_delete(),
 							color: 'red',
@@ -33,6 +34,27 @@
 				],
 			})
 			.open();
+	}
+
+	/** Hands the tool to the tool repository server, then offers its link with
+	 * the system's share sheet, or copies it where there is none. */
+	async function share(tool: InstalledTool) {
+		const sharing = f7.dialog.preloader(m.tool_sharing());
+		let link: string;
+		try {
+			link = await backend.shareTool(tool.id);
+		} catch (error) {
+			f7.dialog.alert(escapeHtml(String(error)), m.tool_share_failed());
+			return;
+		} finally {
+			sharing.close();
+		}
+		if (navigator.share) {
+			await navigator.share({ title: tool.name, url: link }).catch(() => {});
+			return;
+		}
+		await navigator.clipboard.writeText(link);
+		f7.toast.show({ text: m.tool_share_copied(), closeTimeout: 2000 });
 	}
 
 	/** The link in the tool's QR code: scanned on a phone, pasted elsewhere. */

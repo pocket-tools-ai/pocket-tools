@@ -2,7 +2,7 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { f7 } from 'framework7-svelte';
 
-import { type InstalledTool, type Prepared, backend } from './backend';
+import { type Checked, type InstalledTool, backend } from './backend';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 
@@ -10,20 +10,20 @@ import { m } from './paraglide/messages.js';
  * if the person agrees; one installed before just opens. */
 export async function installFrom(url: string) {
 	const checking = f7.dialog.preloader(m.link_opening());
-	let prepared: Prepared;
+	let checked: Checked;
 	try {
-		prepared = await backend.prepareInstall(url);
+		checked = await backend.checkTool(url);
 	} catch (error) {
 		failed(error);
 		return;
 	} finally {
 		checking.close();
 	}
-	if (prepared.kind === 'alreadyInstalled') {
-		openTool(prepared.tool);
+	if (checked.kind === 'alreadyInstalled') {
+		openTool(checked.tool);
 		return;
 	}
-	const { pendingId, name, icon, iconType } = prepared;
+	const { pendingId, name, icon, iconType } = checked;
 	const iconUrl = URL.createObjectURL(
 		new Blob([new Uint8Array(icon)], { type: iconType }),
 	);
