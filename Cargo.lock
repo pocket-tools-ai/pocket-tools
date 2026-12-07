@@ -1629,7 +1629,7 @@ dependencies = [
  "dashmap",
  "futures",
  "iroh",
- "iroh-blobs 0.104.1",
+ "iroh-blobs",
  "log",
  "tokio",
  "tracing",
@@ -2010,13 +2010,15 @@ version = "0.1.0"
 dependencies = [
  "async-stream",
  "blake3",
- "bytes",
+ "dashchat-utils",
  "futures",
  "iroh",
- "iroh-blobs 0.105.0",
+ "iroh-blobs",
  "log",
+ "mailbox-server",
  "mime_guess",
  "p2panda",
+ "p2panda-core",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -2036,7 +2038,6 @@ dependencies = [
  "tool",
  "tool-checks",
  "tool-node",
- "tool-repository",
  "uuid",
 ]
 
@@ -3475,6 +3476,7 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "tower-service",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -3871,7 +3873,7 @@ dependencies = [
  "iroh-metrics",
  "iroh-tickets",
  "iroh-util",
- "irpc 0.17.0",
+ "irpc",
  "n0-error",
  "n0-future",
  "nested_enum_utils",
@@ -3887,48 +3889,6 @@ dependencies = [
  "smallvec",
  "tokio",
  "tracing",
-]
-
-[[package]]
-name = "iroh-blobs"
-version = "0.105.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b9ef502f80b48a0d87bc6b4212a9140ecc2915e2683cb3f2606b9241fec4349a"
-dependencies = [
- "bao-tree",
- "bytes",
- "cfg_aliases",
- "chrono",
- "constant_time_eq 0.5.0",
- "data-encoding",
- "derive_more 2.1.1",
- "genawaiter",
- "getrandom 0.4.3",
- "hex",
- "iroh",
- "iroh-base",
- "iroh-io",
- "iroh-metrics",
- "iroh-tickets",
- "iroh-util",
- "irpc 1.0.0",
- "libc",
- "n0-error",
- "n0-future",
- "nested_enum_utils",
- "noq",
- "postcard",
- "rand 0.10.4",
- "range-collections",
- "redb 4.6.0",
- "ref-cast",
- "reflink-copy",
- "self_cell",
- "serde",
- "smallvec",
- "tokio",
- "tracing",
- "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4120,36 +4080,10 @@ checksum = "3623d6ff582b415904b29bbe6ebcb4a4f9a262ccdee05a45fdd003ef0950c386"
 dependencies = [
  "futures-buffered",
  "futures-util",
- "irpc-derive 0.17.0",
+ "irpc-derive",
  "n0-error",
  "n0-future",
  "noq",
- "postcard",
- "rcgen",
- "rustls",
- "serde",
- "smallvec",
- "tokio",
- "tokio-util",
- "tracing",
-]
-
-[[package]]
-name = "irpc"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fecfcc2a6db86a2a0c1d8138fd58cd83e882e9923cb9e4faf5962ffa2b5a6f7e"
-dependencies = [
- "derive_more 2.1.1",
- "futures-buffered",
- "futures-util",
- "getrandom 0.4.3",
- "iroh",
- "irpc-derive 1.0.0",
- "n0-error",
- "n0-future",
- "noq",
- "portable-atomic",
  "postcard",
  "rcgen",
  "rustls",
@@ -4169,17 +4103,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
-]
-
-[[package]]
-name = "irpc-derive"
-version = "1.0.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9c29e19b1a86c662125cdaa33860723dc966c4f50cad207d21ea64b4a14b51aa"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.10",
 ]
 
 [[package]]
@@ -4745,7 +4668,7 @@ dependencies = [
  "derive_more 1.0.0",
  "futures",
  "iroh",
- "iroh-blobs 0.104.1",
+ "iroh-blobs",
  "mailbox-server",
  "nanoid",
  "netwatch-http-client",
@@ -4776,7 +4699,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "iroh",
- "iroh-blobs 0.104.1",
+ "iroh-blobs",
  "p2panda-net",
  "panic-policy",
  "push-notifications-client",
@@ -4803,7 +4726,7 @@ dependencies = [
  "chrono",
  "ciborium",
  "iroh",
- "iroh-blobs 0.104.1",
+ "iroh-blobs",
  "mailbox-client",
  "mailbox-server",
  "reporting",
@@ -6714,6 +6637,62 @@ dependencies = [
 ]
 
 [[package]]
+name = "quinn"
+version = "0.11.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4051e23e9185c255a7e33ef59cdbca87a22d359052eecd22fc6b901fb37d9d11"
+dependencies = [
+ "bytes",
+ "cfg_aliases",
+ "pin-project-lite",
+ "quinn-proto",
+ "quinn-udp",
+ "rustc-hash",
+ "rustls",
+ "socket2",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "web-time",
+]
+
+[[package]]
+name = "quinn-proto"
+version = "0.11.19"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe"
+dependencies = [
+ "bytes",
+ "getrandom 0.4.3",
+ "lru-slab",
+ "rand 0.10.4",
+ "rand_pcg",
+ "ring",
+ "rustc-hash",
+ "rustls",
+ "rustls-pki-types",
+ "slab",
+ "thiserror 2.0.21",
+ "tinyvec",
+ "tracing",
+ "web-time",
+]
+
+[[package]]
+name = "quinn-udp"
+version = "0.5.16"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "af66907df18639dcf4db56ca65490cabc4b27a97dbadd96f2926cca73298f016"
+dependencies = [
+ "cfg_aliases",
+ "libc",
+ "once_cell",
+ "socket2",
+ "tracing",
+ "windows-sys 0.52.0",
+]
+
+[[package]]
 name = "quote"
 version = "1.0.47"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7050,6 +7029,8 @@ dependencies = [
  "native-tls",
  "percent-encoding",
  "pin-project-lite",
+ "quinn",
+ "rustls",
  "rustls-pki-types",
  "serde",
  "serde_json",
@@ -7057,6 +7038,7 @@ dependencies = [
  "sync_wrapper",
  "tokio",
  "tokio-native-tls",
+ "tokio-rustls",
  "tower",
  "tower-http",
  "tower-service",
@@ -7064,6 +7046,7 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+ "webpki-roots",
 ]
 
 [[package]]
@@ -9291,47 +9274,23 @@ dependencies = [
 ]
 
 [[package]]
-name = "tool-repository"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "blake3",
- "bytes",
- "governor",
- "iroh",
- "iroh-blobs 0.105.0",
- "irpc 1.0.0",
- "n0-future",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tool",
- "tool-checks",
- "tracing",
-]
-
-[[package]]
 name = "tool-repository-server"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "axum",
+ "blake3",
  "bytes",
  "clap",
  "governor",
  "http-body-util",
- "iroh",
- "iroh-blobs 0.105.0",
- "rusqlite",
+ "reqwest 0.12.28",
  "serde",
  "serde_json",
- "tempfile",
+ "thiserror 2.0.21",
  "tokio",
  "tool",
  "tool-checks",
- "tool-repository",
  "tower",
  "tower-http",
  "tower_governor",

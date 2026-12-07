@@ -1,39 +1,32 @@
 # Tool repository server
 
-An always-on node of the tool repository: it keeps eines de butxaca that pass
-every check, serves them to phones over iroh, and gives agents and browsers an
-HTTP API. The store is `crates/tool-repository` and the checks are
-`crates/tool-checks`, which the app runs too, so a tool this server accepts is
-one the app installs. Phones serve the tools they installed the same way, but
-only this server keeps tools others push to it.
+What agents talk to while they build eines de butxaca: it runs every check
+on a tool, the same `crates/tool-checks` the app runs before installing, and
+hands a tool that passes to the mailbox, where phones fetch it by its hash.
+It keeps nothing itself.
 
 ## HTTP API
 
 | Route | Does |
 | --- | --- |
-| `POST /check` | Runs every check on the `.tool` file in the body, storing nothing; answers `{ valid, problems, notes }`, where each finding is `{ kind, at, message }`: a stable kind such as `accepts-missing-reference`, the file or operation type it is about, and a sentence. `?seed=` tries other made-up operations |
-| `POST /tools` | Runs every check and keeps the tool if it passes: `201` new or `200` already kept, with `hash`, `installUrl` and the report; `422` with the report if it fails; `413` over 1 MB |
-| `GET /tools/{hash}` | The `.tool` file; counts a download |
-| `GET /health` | `{ "status": "ok", "endpointId": … }`: the iroh endpoint id the app fetches from and pushes to |
+| `POST /check` | Runs every check on the `.tool` file in the body, keeping nothing; answers `{ valid, problems, notes }`, where each finding is `{ kind, at, message }`: a stable kind such as `accepts-missing-reference`, the file or operation type it is about, and a sentence. `?seed=` tries other made-up operations |
+| `POST /tools` | Runs every check and, if the tool passes, uploads it to the mailbox: `200` with `hash`, `installUrl` and the report; `422` with the report if it fails; `413` over 1 MB |
+| `GET /health` | `{ "status": "ok" }` |
 
-Each client IP is rate-limited per route group (uploads, checks, reads), and
-at most one check per CPU core runs at a time; beyond that the API answers
-`503`.
+Each client IP is rate-limited per route group (uploads, checks), and at most
+one check per CPU core runs at a time; beyond that the API answers `503`.
 
-Over iroh, the server speaks iroh-blobs on UDP port 11204: it serves only
-tools it keeps (each completed fetch counts as a download) and accepts tools
-pushed by phones, which it keeps only if they pass its checks. Tools are not
-deleted on a schedule: when the store passes 80% of its quota, the tools with
-the lowest score (uploads, downloads and re-shares, halving every week) go
-until it is under 60%.
+The mailbox is Dash Chat's: it keeps blobs for a week, so an install link
+works for a week after the tool was last uploaded or shared. Phones fetch the
+tool from it over iroh-blobs; there is no HTTP download.
 
 ## Running it
 
 ```bash
-cargo run -p tool-repository-server -- --data-dir /tmp/tool-repository --addr 127.0.0.1:3000
+cargo run -p tool-repository-server -- --addr 127.0.0.1:3001 --mailbox-url http://127.0.0.1:3000
 ```
 
-`--help` lists the rest: the iroh port and the quota.
+`just dev` runs it next to a local mailbox.
 
 Rate limits key on the client IP from `X-Forwarded-For` (falling back to the
 socket's peer). Run it behind exactly one proxy that overwrites that header,
@@ -47,7 +40,8 @@ the HTTPS certificate. You need `nix`, `docker` (logged in to `ghcr.io`),
 `doctl` (logged in to the DigitalOcean account) and `jq`.
 
 1. Check `.env.production`: the domain the server will answer at and the
-   DigitalOcean project its droplet goes in.
+   DigitalOcean project its droplet goes in. Set `MAILBOX_URL` to the mailbox
+   tools are handed to.
 2. Run `ENV=production just infra deploy`. It builds and pushes the image for
    the app's current version if the registry does not have it yet, creates
    the droplet, points the domain at it (or prints the A record to set, if
@@ -56,5 +50,5 @@ the HTTPS certificate. You need `nix`, `docker` (logged in to `ghcr.io`),
 
 Each step is also a recipe of its own (`just infra build`, `push`,
 `create-droplet`, `point-domain`, `await-https`, `check`); `just --list infra`
-shows them. The droplet keeps its state in `/data`; a new version is a new
-droplet, so copy `/data` across to keep the tools and the iroh identity.
+shows them. The server keeps no state, so a new version is simply a new
+droplet.

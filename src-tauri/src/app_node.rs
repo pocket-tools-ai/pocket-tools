@@ -1,7 +1,7 @@
 //! The app's own node, running as long as the app does. It holds the
 //! personal space: what this person has, encrypted, with only them in it.
 
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{path::Path, time::Duration};
 
 use p2panda::{
     Credentials,
@@ -12,9 +12,7 @@ use serde::{Deserialize, Serialize};
 use tokio::{sync::watch, task::JoinHandle};
 use tokio_stream::StreamExt;
 
-use iroh_blobs::BlobsProtocol;
 use tool::{BundleError, Tool};
-use tool_repository::{PeerLimits, ToolRepository, provider_events};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -105,29 +103,14 @@ fn network_id() -> [u8; 32] {
 }
 
 impl AppNode {
-    /// `dir` holds the node's database. The node also serves the tools
-    /// `repository` keeps to other devices.
-    pub async fn open(
-        credentials: Credentials,
-        dir: &Path,
-        repository: Arc<ToolRepository>,
-    ) -> Result<Self, AppNodeError> {
+    /// `dir` holds the node's database.
+    pub async fn open(credentials: Credentials, dir: &Path) -> Result<Self, AppNodeError> {
         let database = dir.join(NETWORK_DATABASE);
         let p2panda = p2panda::Node::builder()
             .network_id(network_id())
             .credentials(credentials.clone())
             .database_url(&format!("sqlite://{}?mode=rwc", database.display()))
             .spawn()
-            .await
-            .map_err(|error| AppNodeError::Spawn(error.to_string()))?;
-        let blobs = BlobsProtocol::new(
-            repository.blobs(),
-            Some(provider_events(repository.clone(), PeerLimits::default())),
-        );
-        p2panda
-            .endpoint()
-            .map_err(|error| AppNodeError::Spawn(error.to_string()))?
-            .accept(iroh_blobs::ALPN, blobs)
             .await
             .map_err(|error| AppNodeError::Spawn(error.to_string()))?;
 
@@ -192,8 +175,8 @@ impl AppNode {
         })
     }
 
-    /// The iroh endpoint this device is known by, which fetches and pushes
-    /// tools too.
+    /// The iroh endpoint this device is known by, which fetches shared tools
+    /// too.
     pub async fn endpoint(&self) -> Result<iroh::Endpoint, AppNodeError> {
         self.p2panda
             .endpoint()
@@ -232,12 +215,6 @@ impl AppNode {
 mod tests {
     use super::*;
 
-    async fn repository(dir: &Path) -> Arc<ToolRepository> {
-        ToolRepository::open(&dir.join("repository"), tool_repository::Policy::default())
-            .await
-            .unwrap()
-    }
-
     async fn until(personal: &mut watch::Receiver<Personal>, done: impl Fn(&Personal) -> bool) {
         tokio::time::timeout(Duration::from_secs(10), personal.wait_for(done))
             .await
@@ -254,10 +231,8 @@ mod tests {
             bundle_hash: "a".repeat(64),
             network_id: "b".repeat(64),
         };
-        // One store per process, as in the app.
-        let repository = repository(dir.path()).await;
 
-        let node = AppNode::open(credentials.clone(), dir.path(), repository.clone())
+        let node = AppNode::open(credentials.clone(), dir.path())
             .await
             .unwrap();
         node.publish(PersonalOp::ToolInstalled(installation.clone()))
@@ -268,9 +243,7 @@ mod tests {
         node.close().await;
 
         // Reopened, everything is there before anyone asks.
-        let node = AppNode::open(credentials, dir.path(), repository)
-            .await
-            .unwrap();
+        let node = AppNode::open(credentials, dir.path()).await.unwrap();
         let personal = node.personal();
         assert_eq!(
             *personal.borrow(),

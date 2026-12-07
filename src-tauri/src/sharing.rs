@@ -1,115 +1,151 @@
-//! Sharing tools through the tool repository server. Every installed tool's
-//! zip is kept in this device's repository, which serves it over iroh; sharing
-//! pushes it to the server, and a link names it by its hash.
+//! Sharing tools through the mailbox the app already uses for operations: a
+//! shared tool's zip is uploaded to it, and a link names the tool by the hash
+//! of that zip, which any phone fetches from the mailbox over iroh-blobs.
 
-use std::sync::Arc;
+use iroh::{Endpoint, EndpointAddr};
+use iroh_blobs::{Hash, store::mem::MemStore};
 
-use iroh::{Endpoint, EndpointId};
-use iroh_blobs::Hash;
-use tokio::sync::OnceCell;
-use tool_repository::{ToolRepository, client};
+use crate::links::MAX_ZIP_BYTES;
+
+// The network the mailbox serves blobs on: Dash Chat's default, which ours
+// keeps since it is started without `--network-id`.
+const MAILBOX_NETWORK_ID: [u8; 32] = *b"usability, reliability, security";
 
 #[derive(thiserror::Error, Debug)]
 pub enum SharingError {
-    #[error("there is no tool repository server to share through")]
-    NoServer,
-    #[error("the tool repository server could not be reached: {0}")]
-    Server(String),
-    #[error("this tool was installed before tools could be shared: install it again to share it")]
-    NotKept,
+    #[error("there is no mailbox to share tools through")]
+    NoMailbox,
+    #[error("the mailbox could not be reached: {0}")]
+    Mailbox(String),
     #[error("{0} is not a tool's hash")]
     NotAHash(String),
-    #[error("the tool could not be sent or fetched: {0}")]
-    Transfer(String),
-}
-
-/// Set by `just dev`, or at build time, to the tool repository server.
-pub fn tool_repository_url() -> Option<String> {
-    std::env::var("TOOL_REPOSITORY_URL")
-        .ok()
-        .or_else(|| option_env!("TOOL_REPOSITORY_URL").map(str::to_string))
+    #[error("the tool could not be fetched: {0}")]
+    Fetch(String),
+    #[error("the tool is larger than {MAX_ZIP_BYTES} bytes")]
+    TooLarge,
 }
 
 pub struct Sharing {
-    repository: Arc<ToolRepository>,
     endpoint: Endpoint,
-    server_url: Option<String>,
-    server_id: OnceCell<EndpointId>,
+    mailbox_url: Option<String>,
+    http: reqwest::Client,
 }
 
 impl Sharing {
-    pub fn new(repository: Arc<ToolRepository>, endpoint: Endpoint) -> Self {
+    /// `endpoint` dials the mailbox at `mailbox_url` to fetch tools.
+    pub fn new(endpoint: Endpoint, mailbox_url: Option<String>) -> Self {
         Sharing {
-            repository,
             endpoint,
-            server_url: tool_repository_url(),
-            server_id: OnceCell::new(),
+            mailbox_url: mailbox_url.map(|url| url.trim_end_matches('/').to_string()),
+            http: reqwest::Client::new(),
         }
     }
 
-    pub fn repository(&self) -> &Arc<ToolRepository> {
-        &self.repository
-    }
-
-    /// Hands a kept tool to the server, so a link to it works while this
-    /// device is off.
-    pub async fn push(&self, hash: &str) -> Result<(), SharingError> {
-        if !self
-            .repository
-            .is_kept(hash)
+    /// Hands the tool's zip to the mailbox; returns the hash a link names it
+    /// by. The mailbox keeps it for a week.
+    pub async fn share(&self, zip: Vec<u8>) -> Result<String, SharingError> {
+        let url = self.mailbox_url.as_deref().ok_or(SharingError::NoMailbox)?;
+        let hash = blake3::hash(&zip).to_hex().to_string();
+        self.http
+            .post(format!("{url}/blobs/upload"))
+            .body(zip)
+            .send()
             .await
-            .map_err(|error| SharingError::Transfer(error.to_string()))?
-        {
-            return Err(SharingError::NotKept);
-        }
-        let server = self.server().await?;
-        client::push(
-            &self.endpoint,
-            self.repository.blobs(),
-            server,
-            parse(hash)?,
-        )
-        .await
-        .map_err(|error| SharingError::Transfer(error.to_string()))
+            .and_then(reqwest::Response::error_for_status)
+            .map_err(|error| SharingError::Mailbox(error.to_string()))?;
+        Ok(hash)
     }
 
-    /// The tool a link names, fetched from the server. Check it before
-    /// installing it: no device trusts another's verdict.
+    /// The tool a link names, fetched from the mailbox. Check it before
+    /// installing it: whoever shared it may not have.
     pub async fn fetch(&self, hash: &str) -> Result<Vec<u8>, SharingError> {
-        let server = self.server().await?;
-        let zip = client::fetch(
-            &self.endpoint,
-            self.repository.blobs(),
-            server,
-            parse(hash)?,
-        )
-        .await
-        .map_err(|error| SharingError::Transfer(error.to_string()))?;
+        let hash: Hash = hash
+            .parse()
+            .map_err(|_| SharingError::NotAHash(hash.to_string()))?;
+        let mailbox = self.mailbox().await?;
+        let alpn = p2panda_core::Hash::digest([iroh_blobs::ALPN, &MAILBOX_NETWORK_ID].concat());
+        let connection = self
+            .endpoint
+            .connect(mailbox, alpn.as_bytes())
+            .await
+            .map_err(|error| SharingError::Fetch(error.to_string()))?;
+        let store = MemStore::new();
+        store
+            .remote()
+            .fetch(connection, hash)
+            .complete()
+            .await
+            .map_err(|error| SharingError::Fetch(error.to_string()))?;
+        let zip = store
+            .get_bytes(hash)
+            .await
+            .map_err(|error| SharingError::Fetch(error.to_string()))?;
+        if zip.len() as u64 > MAX_ZIP_BYTES {
+            return Err(SharingError::TooLarge);
+        }
         Ok(zip.to_vec())
     }
 
-    async fn server(&self) -> Result<EndpointId, SharingError> {
-        let url = self.server_url.as_deref().ok_or(SharingError::NoServer)?;
-        self.server_id
-            .get_or_try_init(|| async {
-                let health: serde_json::Value = reqwest::get(format!("{url}/health"))
-                    .await
-                    .and_then(reqwest::Response::error_for_status)
-                    .map_err(|error| SharingError::Server(error.to_string()))?
-                    .json()
-                    .await
-                    .map_err(|error| SharingError::Server(error.to_string()))?;
-                health["endpointId"]
-                    .as_str()
-                    .and_then(|id| id.parse().ok())
-                    .ok_or_else(|| SharingError::Server("it gave no endpoint id".to_string()))
-            })
+    async fn mailbox(&self) -> Result<EndpointAddr, SharingError> {
+        let url = self.mailbox_url.as_deref().ok_or(SharingError::NoMailbox)?;
+        let health: serde_json::Value = self
+            .http
+            .get(format!("{url}/health"))
+            .send()
             .await
-            .copied()
+            .and_then(reqwest::Response::error_for_status)
+            .map_err(|error| SharingError::Mailbox(error.to_string()))?
+            .json()
+            .await
+            .map_err(|error| SharingError::Mailbox(error.to_string()))?;
+        serde_json::from_value(health["endpoint_addr"].clone())
+            .map_err(|error| SharingError::Mailbox(format!("it gave no address: {error}")))
     }
 }
 
-fn parse(hash: &str) -> Result<Hash, SharingError> {
-    hash.parse()
-        .map_err(|_| SharingError::NotAHash(hash.to_string()))
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_network_is_the_mailboxes_default() {
+        assert_eq!(MAILBOX_NETWORK_ID, *dashchat_utils::NETWORK_ID);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_shared_tool_is_fetched_back_from_the_mailbox() {
+        let dir = tempfile::tempdir().unwrap();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let mailbox_url = format!("http://{}", listener.local_addr().unwrap());
+        let db_path = dir.path().join("mailbox.redb");
+        tokio::spawn(async move {
+            let served = mailbox_server::spawn_server(
+                db_path,
+                listener,
+                MAILBOX_NETWORK_ID,
+                None,
+                std::future::pending(),
+            )
+            .await;
+            served.is_ok()
+        });
+        let endpoint = Endpoint::builder(iroh::endpoint::presets::Minimal)
+            .bind()
+            .await
+            .unwrap();
+        let sharing = Sharing::new(endpoint, Some(mailbox_url));
+
+        let zip = b"not really a zip, which the mailbox does not mind".to_vec();
+        let mut hash = None;
+        // The server starts in the background.
+        for _ in 0..50 {
+            if let Ok(shared) = sharing.share(zip.clone()).await {
+                hash = Some(shared);
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        let hash = hash.expect("the mailbox took the tool");
+        assert_eq!(sharing.fetch(&hash).await.unwrap(), zip);
+    }
 }

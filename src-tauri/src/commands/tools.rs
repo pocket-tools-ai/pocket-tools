@@ -1,9 +1,7 @@
-use bytes::Bytes;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use super::CommandError;
-use tool_repository::AddError;
 
 use crate::{
     app_node::{AppNode, PersonalOp},
@@ -22,7 +20,6 @@ pub async fn delete_tool(
     loaded: State<'_, LoadedTools>,
     open_tools: State<'_, OpenTools>,
     node: State<'_, AppNode>,
-    sharing: State<'_, Sharing>,
     tool_id: String,
 ) -> Result<(), CommandError> {
     open_tools.close(&tool_id).await;
@@ -31,16 +28,7 @@ pub async fn delete_tool(
         tool_id: tool_id.clone(),
     })
     .await?;
-    tools::uninstall(&files, &loaded, &installed, &tool_id)?;
-    // The zip goes with the last tool installed from it.
-    if let Some(removed) = installed.iter().find(|tool| tool.tool_id == tool_id)
-        && !installed
-            .iter()
-            .any(|other| other.tool_id != tool_id && other.bundle_hash == removed.bundle_hash)
-    {
-        sharing.repository().forget(&removed.bundle_hash).await?;
-    }
-    Ok(())
+    Ok(tools::uninstall(&files, &loaded, &installed, &tool_id)?)
 }
 
 /// A shared tool, checked: waiting for the person to agree to install it, or
@@ -64,9 +52,8 @@ pub enum Checked {
 }
 
 /// Gets the tool a link or a tool file points to, and runs every check on it,
-/// the same the tool repository server runs: a tool that passes is kept, so
-/// this device can serve it to others. Files are those the system opened with
-/// the app or that were dropped on it.
+/// the same the tool repository server runs. Files are those the system opened
+/// with the app or that were dropped on it.
 #[tauri::command]
 pub async fn check_tool(
     app: AppHandle,
@@ -82,16 +69,12 @@ pub async fn check_tool(
             links::Link::Zip(url) => links::download(url).await?,
         },
     };
-    let mut checked = PendingInstall::check(&zip)?;
+    let checked = tauri::async_runtime::spawn_blocking(move || PendingInstall::check(&zip))
+        .await
+        .map_err(|error| CommandError::from(format!("checking the tool failed: {error}")))??;
     if let Some(tool) = checked.installed_as(&node.personal().borrow().tools) {
         return Ok(Checked::AlreadyInstalled { tool });
     }
-    let added = match sharing.repository().add(Bytes::from(zip)).await {
-        Ok(added) => added,
-        Err(AddError::Refused(report)) => return Err(ToolsError::Refused(report).into()),
-        Err(error) => return Err(ToolsError::NotKept(error.to_string()).into()),
-    };
-    checked.newly_kept = added.new;
     let manifest = &checked.tool.manifest;
     let name = manifest.name.clone();
     let icon = checked.tool.files()[&manifest.icon].clone();
@@ -132,36 +115,30 @@ pub async fn install(
 }
 
 #[tauri::command]
-pub async fn cancel_install(
-    pending: State<'_, PendingInstalls>,
-    sharing: State<'_, Sharing>,
-    pending_id: String,
-) -> Result<(), CommandError> {
-    if let Some(cancelled) = pending.take(&pending_id)
-        && cancelled.newly_kept
-    {
-        sharing.repository().forget(cancelled.zip_hash()).await?;
-    }
-    Ok(())
+pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
+    pending.take(&pending_id);
 }
 
-/// Hands an installed tool to the tool repository server and gives the link
-/// that installs it.
+/// Hands an installed tool to the mailbox and gives the link that installs
+/// it, for a week.
 #[tauri::command]
 pub async fn share_tool(
+    files: State<'_, FileSystem>,
+    loaded: State<'_, LoadedTools>,
     node: State<'_, AppNode>,
     sharing: State<'_, Sharing>,
     tool_id: String,
 ) -> Result<String, CommandError> {
-    let hash = node
+    let installation = node
         .personal()
         .borrow()
         .tools
         .iter()
         .find(|tool| tool.tool_id == tool_id)
-        .map(|tool| tool.bundle_hash.clone())
+        .cloned()
         .ok_or(ToolsError::UnknownTool(tool_id))?;
-    sharing.push(&hash).await?;
+    let zip = tools::zip_of(&files, &loaded, &installation)?;
+    let hash = sharing.share(zip).await?;
     Ok(links::share_link(&hash))
 }
 

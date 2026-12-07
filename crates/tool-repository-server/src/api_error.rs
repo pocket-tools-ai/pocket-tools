@@ -4,7 +4,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde_json::json;
-use tool_repository::Busy;
+
+#[derive(thiserror::Error, Debug, Clone, Copy, PartialEq, Eq)]
+#[error("too many tools are being checked right now: try again in a moment")]
+pub(crate) struct Busy;
 
 pub(crate) struct ApiError(pub StatusCode, pub String);
 

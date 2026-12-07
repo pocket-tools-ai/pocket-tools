@@ -13,16 +13,12 @@ pub(crate) struct CheckQuery {
     seed: Option<u32>,
 }
 
-/// Every check an upload runs, storing nothing: what agents loop on while
+/// Every check an upload runs, keeping nothing: what agents loop on while
 /// they build a tool.
 pub(crate) async fn check(
     State(state): State<AppState>,
     Query(query): Query<CheckQuery>,
     body: Bytes,
 ) -> Result<Json<Report>, ApiError> {
-    let report = state
-        .repository
-        .check(body, query.seed.unwrap_or(1))
-        .await?;
-    Ok(Json(report))
+    Ok(Json(state.check(body, query.seed.unwrap_or(1)).await?))
 }

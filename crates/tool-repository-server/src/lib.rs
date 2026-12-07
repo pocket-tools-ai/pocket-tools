@@ -1,6 +1,5 @@
 mod api_error;
 mod endpoints;
-mod usage;
 
 use std::{sync::Arc, time::Duration};
 
@@ -10,8 +9,11 @@ use axum::{
     http::StatusCode,
     routing::{get, post},
 };
-use endpoints::{check::check, download::download, health::health, upload::upload};
-use tool_repository::ToolRepository;
+use bytes::Bytes;
+use endpoints::{check::check, health::health, upload::upload};
+use tokio::sync::Semaphore;
+use tool::ToolBundle;
+use tool_checks::{Finding, FindingKind, Report};
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };
@@ -22,7 +24,8 @@ use tower_http::{
     timeout::TimeoutLayer,
     trace::TraceLayer,
 };
-pub use usage::{Quota, Scoring, Usage};
+
+use crate::api_error::Busy;
 
 /// How often one client may call each group of routes.
 #[derive(Clone, Copy, Debug)]
@@ -33,20 +36,30 @@ pub struct RateLimit {
 
 #[derive(Clone, Debug)]
 pub struct Config {
+    /// The mailbox a tool that passes is handed to, which phones fetch it
+    /// from by its hash.
+    pub mailbox_url: String,
     /// The tool's hash is appended to this to make its install link.
     pub install_url_prefix: String,
-    pub endpoint_id: String,
+    /// The largest `.tool` file taken, zipped.
+    pub max_tool_bytes: usize,
+    /// What a `.tool` file may unpack to while it is checked.
+    pub max_unpacked_bytes: u64,
+    /// Checks run rules: at most this many at once, beyond that `503`.
+    pub concurrent_checks: usize,
     pub uploads: RateLimit,
     pub checks: RateLimit,
-    pub reads: RateLimit,
     pub request_timeout: Duration,
 }
 
 impl Config {
-    pub fn new(endpoint_id: String) -> Self {
+    pub fn new(mailbox_url: String) -> Self {
         Config {
+            mailbox_url,
             install_url_prefix: "https://einesdebutxaca.cat/install?tool=".to_string(),
-            endpoint_id,
+            max_tool_bytes: 1024 * 1024,
+            max_unpacked_bytes: 16 * 1024 * 1024,
+            concurrent_checks: std::thread::available_parallelism().map_or(1, |n| n.get()),
             uploads: RateLimit {
                 burst: 5,
                 every: Duration::from_secs(60),
@@ -55,10 +68,6 @@ impl Config {
                 burst: 20,
                 every: Duration::from_secs(5),
             },
-            reads: RateLimit {
-                burst: 60,
-                every: Duration::from_millis(100),
-            },
             request_timeout: Duration::from_secs(10),
         }
     }
@@ -66,19 +75,50 @@ impl Config {
 
 #[derive(Clone)]
 struct AppState {
-    repository: Arc<ToolRepository>,
-    usage: Arc<Usage>,
     config: Arc<Config>,
+    check_slots: Arc<Semaphore>,
+    http: reqwest::Client,
 }
 
-/// The HTTP API agents and browsers use. The app talks to the same
-/// repository over iroh instead.
-pub fn router(repository: Arc<ToolRepository>, usage: Arc<Usage>, config: Config) -> Router {
-    let max_body = repository.policy().max_tool_bytes as usize;
+impl AppState {
+    // The permit goes into the blocking task: if the request gives up, the
+    // check still runs to the end and keeps its slot until then.
+    async fn check(&self, zip: Bytes, seed: u32) -> Result<Report, Busy> {
+        let permit = self
+            .check_slots
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| Busy)?;
+        let max_unpacked_bytes = self.config.max_unpacked_bytes;
+        let checked = tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            match ToolBundle::from_zip(&zip, max_unpacked_bytes) {
+                Ok(bundle) => tool_checks::check(&bundle, seed),
+                Err(error) => Report::refusing(Finding::new(
+                    FindingKind::NotATool,
+                    "",
+                    format!("this is not a .tool file: {error}"),
+                )),
+            }
+        })
+        .await;
+        Ok(checked.unwrap_or_else(|error| {
+            Report::refusing(Finding::new(
+                FindingKind::CheckCrashed,
+                "",
+                format!("checking the tool failed: {error}"),
+            ))
+        }))
+    }
+}
+
+/// The HTTP API agents use: check a tool while building it, and hand one that
+/// passes to the mailbox phones fetch tools from. It keeps nothing itself.
+pub fn router(config: Config) -> Router {
     let state = AppState {
-        repository,
-        usage,
+        check_slots: Arc::new(Semaphore::new(config.concurrent_checks.max(1))),
         config: Arc::new(config.clone()),
+        http: reqwest::Client::new(),
     };
     let uploads = Router::new()
         .route("/tools", post(upload))
@@ -86,15 +126,11 @@ pub fn router(repository: Arc<ToolRepository>, usage: Arc<Usage>, config: Config
     let checks = Router::new()
         .route("/check", post(check))
         .layer(limited(config.checks));
-    let reads = Router::new()
-        .route("/tools/{hash}", get(download))
-        .layer(limited(config.reads));
     Router::new()
         .merge(uploads)
         .merge(checks)
-        .merge(reads)
         .route("/health", get(health))
-        .layer(DefaultBodyLimit::max(max_body))
+        .layer(DefaultBodyLimit::max(config.max_tool_bytes))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             config.request_timeout,

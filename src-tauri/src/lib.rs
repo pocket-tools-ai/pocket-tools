@@ -79,18 +79,9 @@ pub fn run() {
             }
             let files = FileSystem::new(app.handle())?;
             let (node, sharing) = tauri::async_runtime::block_on(async {
-                let repository = tool_repository::ToolRepository::open(
-                    &files.repository_dir(),
-                    tool_repository::Policy::default(),
-                )
-                .await?;
-                let node = app_node::AppNode::open(
-                    files.credentials()?,
-                    &files.node_dir()?,
-                    repository.clone(),
-                )
-                .await?;
-                let sharing = sharing::Sharing::new(repository, node.endpoint().await?);
+                let node =
+                    app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
+                let sharing = sharing::Sharing::new(node.endpoint().await?, mailbox_url());
                 Ok::<_, Box<dyn std::error::Error>>((node, sharing))
             })?;
             app.manage(node);

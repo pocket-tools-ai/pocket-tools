@@ -12,7 +12,6 @@ dev:
     export MAILBOX_URL="http://127.0.0.1:$MAILBOX_PORT"
     echo "MAILBOX_URL=$MAILBOX_URL"
     export TOOL_REPOSITORY_PORT=$(pnpm --silent exec get-port)
-    export TOOL_REPOSITORY_IROH_PORT=$(pnpm --silent exec get-port)
     export TOOL_REPOSITORY_URL="http://127.0.0.1:$TOOL_REPOSITORY_PORT"
     echo "TOOL_REPOSITORY_URL=$TOOL_REPOSITORY_URL"
     pnpm exec mprocs
@@ -31,10 +30,10 @@ mailbox:
     mkdir -p .dbs/dev
     nix run {{ mailbox-server }} -- --db-path .dbs/dev/mailbox.redb --addr 127.0.0.1:${MAILBOX_PORT:-3000}
 
-# the tool repository server alone, on TOOL_REPOSITORY_PORT (3001 if unset)
+# the tool repository server alone, on TOOL_REPOSITORY_PORT (3001 if unset), handing tools to the local mailbox
 tool-repository:
     mkdir -p .dbs/dev
-    cargo run -p tool-repository-server -- --data-dir .dbs/dev/tool-repository --addr 127.0.0.1:${TOOL_REPOSITORY_PORT:-3001} --iroh-port ${TOOL_REPOSITORY_IROH_PORT:-11204}
+    cargo run -p tool-repository-server -- --addr 127.0.0.1:${TOOL_REPOSITORY_PORT:-3001} --mailbox-url ${MAILBOX_URL:-http://127.0.0.1:3000}
 
 # remove every instance's data and the mailbox's
 clean:

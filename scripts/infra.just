@@ -25,10 +25,10 @@ create-droplet version region='ams3' size='s-1vcpu-1gb': (_require-no-droplet "t
         exit 1
     fi
     domain="${TOOL_REPOSITORY_DOMAIN:?Set ENV=production}"
+    mailbox_url="${MAILBOX_URL:?Set MAILBOX_URL to the mailbox tools that pass are handed to}"
     project="${DROPLET_PROJECT:?Set ENV=production}"
     project_id=$(doctl projects list --format ID,Name --no-header | grep " $project$" | cut -d' ' -f1)
     ssh_keys=$(doctl compute ssh-key list --format ID --no-header | paste -sd,)
-    # iroh's udp port is published directly: phones connect to it, not through caddy
     doctl compute droplet create "tool-repository-server-{{replace(version, '.', '-')}}" \
         --image ubuntu-24-04-x64 \
         --region {{region}} \
@@ -39,9 +39,9 @@ create-droplet version region='ams3' size='s-1vcpu-1gb': (_require-no-droplet "t
     packages:
       - docker.io
     runcmd:
-      - mkdir -p /data /caddy
+      - mkdir -p /caddy
       - docker network create eines
-      - docker run -d --name tool-repository-server --restart unless-stopped --ulimit nofile=65536:65536 --network eines -p 11204:11204/udp -v /data:/var/lib/tool-repository-server {{image}}:{{version}}
+      - docker run -d --name tool-repository-server --restart unless-stopped --ulimit nofile=65536:65536 --network eines {{image}}:{{version}} --mailbox-url $mailbox_url
       - docker run -d --name caddy --restart unless-stopped --network eines -p 80:80 -p 443:443 -v /caddy:/data caddy:2 caddy reverse-proxy --from $domain --to tool-repository-server:80" \
         --wait \
         --format Name,PublicIPv4,Region
@@ -101,13 +101,13 @@ await-https domain ip:
         exit 1
     fi
 
-# check that the environment's tool repository answers its health route and print its iroh endpoint id (e.g. ENV=production just infra check)
+# check that the environment's tool repository answers its health route (e.g. ENV=production just infra check)
 check:
     #!/usr/bin/env bash
     set -euo pipefail
     url="${TOOL_REPOSITORY_URL:?Set ENV=production}"
     curl --fail --silent --show-error --max-time 10 "$url/health" | jq --exit-status '.status == "ok"' > /dev/null
-    echo "ok: tool repository answers at $url, iroh endpoint $(curl --fail --silent --max-time 10 "$url/health" | jq -r .endpointId)"
+    echo "ok: tool repository answers at $url"
 
 # build, publish and start the tool repository for the current app version, point its domain at it and wait for https (e.g. ENV=production just infra deploy)
 deploy:

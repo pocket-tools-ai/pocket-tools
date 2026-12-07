@@ -3,8 +3,8 @@ use std::{collections::HashMap, fs, io, path::PathBuf, sync::Mutex};
 use serde::{Deserialize, Serialize};
 use tool::{BundleError, Tool, ToolBundle, ToolError};
 
-use crate::filesystem::FileSystem;
 use crate::{app_node::Installation, loaded_tools::LoadedTools};
+use crate::{blobs, filesystem::FileSystem};
 
 /// What a shared bundle may unpack to, so a stranger's link can't fill the
 /// device.
@@ -24,8 +24,6 @@ pub enum ToolsError {
     NoSuchPendingInstall,
     #[error("this tool does not pass the checks: {}", findings(.0))]
     Refused(tool_checks::Report),
-    #[error("the tool could not be kept: {0}")]
-    NotKept(String),
     #[error(transparent)]
     Tool(#[from] ToolError),
     #[error(transparent)]
@@ -58,27 +56,27 @@ pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError
 pub struct PendingInstall {
     bundle: ToolBundle,
     pub tool: Tool,
+    zip: Vec<u8>,
     zip_hash: String,
-    /// Whether checking it put its zip in this device's repository, which
-    /// lets it go again if the person does not install it.
-    pub newly_kept: bool,
 }
 
 impl PendingInstall {
-    /// Reading the tool already refuses one whose rules cannot run.
+    /// Every check the tool repository server runs, so a phone installs only
+    /// what it would accept. Runs rules for a few seconds: call it off the
+    /// async runtime.
     pub fn check(zip: &[u8]) -> Result<Self, ToolsError> {
         let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
         let tool = bundle.tool()?;
+        let report = tool_checks::check(&bundle, 1);
+        if !report.valid {
+            return Err(ToolsError::Refused(report));
+        }
         Ok(Self {
             bundle,
             tool,
+            zip: zip.to_vec(),
             zip_hash: blake3::hash(zip).to_hex().to_string(),
-            newly_kept: false,
         })
-    }
-
-    pub fn zip_hash(&self) -> &str {
-        &self.zip_hash
     }
 
     /// The tool already installed from the same zip, which is not installed
@@ -103,6 +101,8 @@ impl PendingInstall {
         }
         let id = uuid::Uuid::new_v4().to_string();
         self.bundle.write_to_dir(&tool_dir(files, &id)?)?;
+        // Kept as it came, so sharing it hands on the same zip, by the same hash.
+        blobs::put(files, &self.zip)?;
         Ok(InstalledTool {
             id,
             name: self.tool.manifest.name,
@@ -149,6 +149,19 @@ pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
 fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {
     fs::remove_dir_all(tool_dir(files, tool_id)?)?;
     Ok(())
+}
+
+/// The zip the tool was installed from, or, for one installed before zips
+/// were kept, a zip of its files.
+pub fn zip_of(
+    files: &FileSystem,
+    loaded: &LoadedTools,
+    installation: &Installation,
+) -> Result<Vec<u8>, ToolsError> {
+    if let Some(zip) = blobs::read(files, &installation.bundle_hash) {
+        return Ok(zip);
+    }
+    Ok(loaded.get(&installation.tool_id)?.bundle().to_zip()?)
 }
 
 /// Removes the tool from this device. Tools that only look different share
