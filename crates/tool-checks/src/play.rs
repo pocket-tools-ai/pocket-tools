@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use sandbox::Sandbox;
 use schema::SchemaValidator;
 use serde::Deserialize;
-use serde_json::{Map, Value};
-use tool::{OpForRules, OpRules, OpType, OpTypeLookup, Tool};
+use serde_json::{Map, Value, json};
+use tool::{Op, OpRules, OpType, OpTypeLookup, Tool};
 
 use crate::{accepted::Accepted, checks::CHECKS_FILE};
 
@@ -84,16 +84,17 @@ fn play_topic(
             .clone()
             // Shaped like a real hash, so no step name can be the same.
             .unwrap_or_else(|| format!("{:064x}", index + 1));
-        let op = OpForRules {
-            hash: &hash,
-            author,
+        let op = Op {
+            hash,
+            author: author.to_string(),
             timestamp: (index as u64 + 1) * 1000,
-            op_type: &step.op_type,
-            payload: &step.payload,
+            op_type: step.op_type.clone(),
+            payload: step.payload.clone(),
+            deps: Vec::new(),
         };
-        let outcome = tool.validate(topic_type, op, validator, sandbox, &accepted);
+        let outcome = tool.validate(topic_type, &op, validator, sandbox, &accepted);
         match (outcome, step.refused) {
-            (Ok(()), false) => accepted.push(op.to_value()),
+            (Ok(()), false) => accepted.push(json!(op)),
             (Ok(()), true) => {
                 problems.push(format!("{at} should be refused, but the rules accept it"))
             }

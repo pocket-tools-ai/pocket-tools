@@ -1,27 +1,8 @@
 use sandbox::{HostLookups, Sandbox, SandboxError};
 use schema::{SchemaError, SchemaValidator};
-use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::{OpRules, OpType, OpTypeLookup, Tool, UnknownOpType};
-
-/// tool-node serializes its operations through this, and tool-checks makes
-/// operations up with it, so a rule sees the same shape in both.
-#[derive(Clone, Copy, Debug, Serialize)]
-pub struct OpForRules<'a> {
-    pub hash: &'a str,
-    pub author: &'a str,
-    pub timestamp: u64,
-    #[serde(rename = "type")]
-    pub op_type: &'a str,
-    pub payload: &'a Value,
-}
-
-impl OpForRules<'_> {
-    pub fn to_value(&self) -> Value {
-        serde_json::to_value(self).expect("strings, a number and a JSON value always serialize")
-    }
-}
+use crate::{Op, OpRules, OpType, OpTypeLookup, Tool, UnknownOpType};
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum SchemaRejection {
@@ -56,12 +37,12 @@ impl Tool {
     pub fn validate(
         &self,
         topic_type: &str,
-        op: OpForRules<'_>,
+        op: &Op,
         schema_validator: &dyn SchemaValidator,
         sandbox: &dyn Sandbox,
         past: &dyn HostLookups,
     ) -> Result<(), ValidationError> {
-        self.validate_schema(topic_type, op.op_type, op.payload, schema_validator)?;
+        self.validate_schema(topic_type, &op.op_type, &op.payload, schema_validator)?;
         self.validate_rules(topic_type, op, sandbox, past)?;
         Ok(())
     }
@@ -89,7 +70,7 @@ impl Tool {
     pub fn validate_rules(
         &self,
         topic_type: &str,
-        op: OpForRules<'_>,
+        op: &Op,
         sandbox: &dyn Sandbox,
         past: &dyn HostLookups,
     ) -> Result<(), RulesRejection> {
@@ -98,7 +79,7 @@ impl Tool {
                 validate_source, ..
             },
             ..
-        }) = self.op_type(topic_type, op.op_type)?
+        }) = self.op_type(topic_type, &op.op_type)?
         else {
             return Ok(());
         };
@@ -106,7 +87,7 @@ impl Tool {
             .call(
                 validate_source,
                 "validate",
-                &op.to_value(),
+                &json!(op),
                 &Map::new(),
                 past,
                 sandbox::VALIDATE_LIMITS,

@@ -16,7 +16,7 @@ pub fn process(
         database,
         deps: &schema_ok.op.deps,
     };
-    let outcome = tool.validate_rules(topic_type, schema_ok.op.for_rules(), sandbox, &causal_past);
+    let outcome = tool.validate_rules(topic_type, &schema_ok.op, sandbox, &causal_past);
     let status = match outcome {
         Ok(()) => Status::Valid,
         Err(_) => Status::Rejected,

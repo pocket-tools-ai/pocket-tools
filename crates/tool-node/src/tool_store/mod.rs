@@ -150,12 +150,7 @@ impl ToolStore {
             deps: &draft.deps,
         };
         self.tool
-            .validate_rules(
-                &topic_type,
-                draft.for_rules(),
-                self.sandbox.as_ref(),
-                &causal_past,
-            )
+            .validate_rules(&topic_type, &draft, self.sandbox.as_ref(), &causal_past)
             .map_err(Rejection::from)?;
         Ok(deps)
     }

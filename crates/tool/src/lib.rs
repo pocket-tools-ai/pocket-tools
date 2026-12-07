@@ -2,6 +2,7 @@ mod bundle;
 mod error;
 mod layout;
 mod notification;
+mod op;
 mod topic_id;
 mod validation;
 
@@ -13,7 +14,8 @@ pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notificati
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 pub use topic_id::{NotATopicId, TopicId};
-pub use validation::{OpForRules, RulesRejection, SchemaRejection, ValidationError};
+pub use op::Op;
+pub use validation::{RulesRejection, SchemaRejection, ValidationError};
 
 /// Group changes come from p2panda's own group rules, so a tool can react to
 /// them (notify) but cannot define what they look like or when they are valid.

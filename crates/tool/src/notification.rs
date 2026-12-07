@@ -2,7 +2,7 @@ use sandbox::{HostLookups, Limits, Sandbox, SandboxError};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
-use crate::{OpForRules, OpTypeLookup, Tool};
+use crate::{Op, OpTypeLookup, Tool};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -73,12 +73,12 @@ impl Tool {
     pub fn notify(
         &self,
         topic_type: &str,
-        op: OpForRules<'_>,
+        op: &Op,
         sandbox: &dyn Sandbox,
         past: &dyn HostLookups,
         me: &str,
     ) -> Result<Option<Notification>, NotifyError> {
-        let declared = match self.op_type(topic_type, op.op_type) {
+        let declared = match self.op_type(topic_type, &op.op_type) {
             Ok(OpTypeLookup::DefinedByTool(declared)) => Some(declared),
             Ok(OpTypeLookup::GroupManagement(declared)) => declared,
             Err(_) => None,
@@ -93,7 +93,7 @@ impl Tool {
             .call(
                 notify_source,
                 "notify",
-                &op.to_value(),
+                &json!(op),
                 &ctx_values,
                 past,
                 NOTIFY_LIMITS,

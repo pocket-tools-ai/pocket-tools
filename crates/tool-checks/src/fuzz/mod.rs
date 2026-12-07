@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, HashSet};
 
 use sandbox::{Sandbox, SandboxError};
 use schema::SchemaValidator;
-use serde_json::Value;
-use tool::{OpForRules, RulesRejection, Tool};
+use serde_json::{Value, json};
+use tool::{Op, RulesRejection, Tool};
 
 mod generate;
 
@@ -119,17 +119,18 @@ fn fuzz_topic(
         let tally = tallies.entry(op_rules.op_type).or_default();
         tally.tried += 1;
         let author = random.pick(&authors).clone();
-        let op = OpForRules {
-            hash: &random.hex(),
-            author: &author,
+        let op = Op {
+            hash: random.hex(),
+            author,
             timestamp: (round as u64 + 1) * 1000,
-            op_type: op_rules.op_type,
-            payload: &payload,
+            op_type: op_rules.op_type.to_string(),
+            payload: payload.clone(),
+            deps: Vec::new(),
         };
         let example = describe(&payload, &refs);
 
-        let first = tool.validate_rules(topic_type, op, sandbox, &accepted);
-        let second = tool.validate_rules(topic_type, op, sandbox, &accepted);
+        let first = tool.validate_rules(topic_type, &op, sandbox, &accepted);
+        let second = tool.validate_rules(topic_type, &op, sandbox, &accepted);
         if first.is_ok() != second.is_ok() {
             findings.problem(
                 format!("{where_}/differs"),
@@ -170,7 +171,7 @@ fn fuzz_topic(
             Ok(()) => {}
         }
         tally.accepted += 1;
-        accepted.push(op.to_value());
+        accepted.push(json!(op));
         report_accepted_refs(&where_, &refs, &example, findings);
     }
     note_unexercised(topic_type, rules, &tallies, findings);
