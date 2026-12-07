@@ -5,6 +5,7 @@ use super::CommandError;
 
 use crate::{
     app_node::{AppNode, PersonalOp},
+    blobs::Blobs,
     filesystem::FileSystem,
     links,
     loaded_tools::LoadedTools,
@@ -102,11 +103,14 @@ pub async fn install(
     loaded: State<'_, LoadedTools>,
     pending: State<'_, PendingInstalls>,
     node: State<'_, AppNode>,
+    blobs: State<'_, Blobs>,
     pending_id: String,
 ) -> Result<InstalledTool, CommandError> {
     let checked = pending
         .take(&pending_id)
         .ok_or(ToolsError::NoSuchPendingInstall)?;
+    // Kept as it came, so sharing it hands on the same zip, by the same hash.
+    blobs.put(checked.zip()).await?;
     let installed = node.personal().borrow().tools.clone();
     let tool = checked.install(&files, &installed)?;
     node.record_installed(&tool.id, loaded.get(&tool.id)?.as_ref())
@@ -123,8 +127,7 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
 /// it, for a week.
 #[tauri::command]
 pub async fn share_tool(
-    files: State<'_, FileSystem>,
-    loaded: State<'_, LoadedTools>,
+    blobs: State<'_, Blobs>,
     node: State<'_, AppNode>,
     sharing: State<'_, Sharing>,
     tool_id: String,
@@ -137,7 +140,10 @@ pub async fn share_tool(
         .find(|tool| tool.tool_id == tool_id)
         .cloned()
         .ok_or(ToolsError::UnknownTool(tool_id))?;
-    let zip = tools::zip_of(&files, &loaded, &installation)?;
+    let zip = blobs
+        .read(&installation.bundle_hash)
+        .await
+        .ok_or(ToolsError::NoZip)?;
     let hash = sharing.share(zip).await?;
     Ok(links::share_link(&hash))
 }

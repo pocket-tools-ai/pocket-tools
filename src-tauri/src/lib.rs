@@ -78,13 +78,16 @@ pub fn run() {
                 }
             }
             let files = FileSystem::new(app.handle())?;
-            let (node, sharing) = tauri::async_runtime::block_on(async {
+            let (node, blobs, sharing) = tauri::async_runtime::block_on(async {
                 let node =
                     app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
-                let sharing = sharing::Sharing::new(node.endpoint().await?, mailbox_url());
-                Ok::<_, Box<dyn std::error::Error>>((node, sharing))
+                let blobs = blobs::Blobs::open(&files.blob_store_dir()).await?;
+                let sharing =
+                    sharing::Sharing::new(node.endpoint().await?, blobs.clone(), mailbox_url());
+                Ok::<_, Box<dyn std::error::Error>>((node, blobs, sharing))
             })?;
             app.manage(node);
+            app.manage(blobs);
             app.manage(sharing);
             let events = app.handle().clone();
             app.manage(open_tools::OpenTools::new(Arc::new(
@@ -94,18 +97,35 @@ pub fn run() {
             app.manage(files);
             Ok(())
         })
-        .register_uri_scheme_protocol(tool_protocol::SCHEME, |context, request| {
-            let app = context.app_handle();
-            tool_protocol::respond(
-                &app.state::<FileSystem>(),
-                &app.state::<loaded_tools::LoadedTools>(),
-                request.uri().path(),
-            )
-        })
-        .register_uri_scheme_protocol(tool_protocol::BLOBS_SCHEME, |context, request| {
-            let files = context.app_handle().state::<FileSystem>();
-            tool_protocol::respond_with_blob(&files, request.uri().path())
-        })
+        .register_asynchronous_uri_scheme_protocol(
+            tool_protocol::SCHEME,
+            |context, request, responder| {
+                let app = context.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let response = tool_protocol::respond(
+                        &app.state::<blobs::Blobs>(),
+                        &app.state::<loaded_tools::LoadedTools>(),
+                        request.uri().path(),
+                    )
+                    .await;
+                    responder.respond(response);
+                });
+            },
+        )
+        .register_asynchronous_uri_scheme_protocol(
+            tool_protocol::BLOBS_SCHEME,
+            |context, request, responder| {
+                let app = context.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let response = tool_protocol::respond_with_blob(
+                        &app.state::<blobs::Blobs>(),
+                        request.uri().path(),
+                    )
+                    .await;
+                    responder.respond(response);
+                });
+            },
+        )
         .invoke_handler(tauri::generate_handler![
             commands::personal::subscribe_to_tools,
             commands::blobs::put_blob,

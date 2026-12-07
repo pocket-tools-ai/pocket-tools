@@ -3,9 +3,9 @@
 //! of that zip, which any phone fetches from the mailbox over iroh-blobs.
 
 use iroh::{Endpoint, EndpointAddr};
-use iroh_blobs::{Hash, store::mem::MemStore};
+use iroh_blobs::Hash;
 
-use crate::links::MAX_ZIP_BYTES;
+use crate::{blobs::Blobs, links::MAX_ZIP_BYTES};
 
 // The network the mailbox serves blobs on: Dash Chat's default, which ours
 // keeps since it is started without `--network-id`.
@@ -27,15 +27,18 @@ pub enum SharingError {
 
 pub struct Sharing {
     endpoint: Endpoint,
+    blobs: Blobs,
     mailbox_url: Option<String>,
     http: reqwest::Client,
 }
 
 impl Sharing {
-    /// `endpoint` dials the mailbox at `mailbox_url` to fetch tools.
-    pub fn new(endpoint: Endpoint, mailbox_url: Option<String>) -> Self {
+    /// `endpoint` dials the mailbox at `mailbox_url` to fetch tools into
+    /// `blobs`.
+    pub fn new(endpoint: Endpoint, blobs: Blobs, mailbox_url: Option<String>) -> Self {
         Sharing {
             endpoint,
+            blobs,
             mailbox_url: mailbox_url.map(|url| url.trim_end_matches('/').to_string()),
             http: reqwest::Client::new(),
         }
@@ -56,7 +59,8 @@ impl Sharing {
         Ok(hash)
     }
 
-    /// The tool a link names, fetched from the mailbox. Check it before
+    /// The tool a link names, fetched from the mailbox into this device's
+    /// blobs, which keep it only once it is installed. Check it before
     /// installing it: whoever shared it may not have.
     pub async fn fetch(&self, hash: &str) -> Result<Vec<u8>, SharingError> {
         let hash: Hash = hash
@@ -69,7 +73,7 @@ impl Sharing {
             .connect(mailbox, alpn.as_bytes())
             .await
             .map_err(|error| SharingError::Fetch(error.to_string()))?;
-        let store = MemStore::new();
+        let store = self.blobs.store();
         store
             .remote()
             .fetch(connection, hash)
@@ -133,7 +137,8 @@ mod tests {
             .bind()
             .await
             .unwrap();
-        let sharing = Sharing::new(endpoint, Some(mailbox_url));
+        let (_blobs_folder, blobs) = crate::blobs::temporary().await;
+        let sharing = Sharing::new(endpoint, blobs, Some(mailbox_url));
 
         let zip = b"not really a zip, which the mailbox does not mind".to_vec();
         let mut hash = None;

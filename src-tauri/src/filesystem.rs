@@ -77,9 +77,10 @@ impl FileSystem {
         self.app_data_dir.join("tools")
     }
 
-    /// One file per blob, named after the hash of its bytes.
-    pub fn blobs_dir(&self) -> PathBuf {
-        self.app_data_dir.join("blobs")
+    /// The app's iroh-blobs store: pictures tools keep and installed tools'
+    /// zips.
+    pub fn blob_store_dir(&self) -> PathBuf {
+        self.app_data_dir.join("blob-store")
     }
 }
 

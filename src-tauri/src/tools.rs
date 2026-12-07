@@ -3,8 +3,8 @@ use std::{collections::HashMap, fs, io, path::PathBuf, sync::Mutex};
 use serde::{Deserialize, Serialize};
 use tool::{BundleError, Tool, ToolBundle, ToolError};
 
+use crate::filesystem::FileSystem;
 use crate::{app_node::Installation, loaded_tools::LoadedTools};
-use crate::{blobs, filesystem::FileSystem};
 
 /// What a shared bundle may unpack to, so a stranger's link can't fill the
 /// device.
@@ -22,6 +22,8 @@ pub enum ToolsError {
     UnknownTool(String),
     #[error("that install is no longer pending")]
     NoSuchPendingInstall,
+    #[error("the zip this tool was installed from is not on this device")]
+    NoZip,
     #[error("this tool does not pass the checks: {}", findings(.0))]
     Refused(tool_checks::Report),
     #[error(transparent)]
@@ -79,6 +81,10 @@ impl PendingInstall {
         })
     }
 
+    pub fn zip(&self) -> &[u8] {
+        &self.zip
+    }
+
     /// The tool already installed from the same zip, which is not installed
     /// twice.
     pub fn installed_as(&self, installed: &[Installation]) -> Option<InstalledTool> {
@@ -101,8 +107,6 @@ impl PendingInstall {
         }
         let id = uuid::Uuid::new_v4().to_string();
         self.bundle.write_to_dir(&tool_dir(files, &id)?)?;
-        // Kept as it came, so sharing it hands on the same zip, by the same hash.
-        blobs::put(files, &self.zip)?;
         Ok(InstalledTool {
             id,
             name: self.tool.manifest.name,
@@ -149,19 +153,6 @@ pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
 fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {
     fs::remove_dir_all(tool_dir(files, tool_id)?)?;
     Ok(())
-}
-
-/// The zip the tool was installed from, or, for one installed before zips
-/// were kept, a zip of its files.
-pub fn zip_of(
-    files: &FileSystem,
-    loaded: &LoadedTools,
-    installation: &Installation,
-) -> Result<Vec<u8>, ToolsError> {
-    if let Some(zip) = blobs::read(files, &installation.bundle_hash) {
-        return Ok(zip);
-    }
-    Ok(loaded.get(&installation.tool_id)?.bundle().to_zip()?)
 }
 
 /// Removes the tool from this device. Tools that only look different share
