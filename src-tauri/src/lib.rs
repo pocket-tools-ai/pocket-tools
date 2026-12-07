@@ -3,7 +3,6 @@ mod blobs;
 mod commands;
 mod filesystem;
 mod links;
-mod open_tools;
 mod opened_files;
 mod pending_installs;
 mod sharing;
