@@ -11,6 +11,13 @@ pub struct Limits {
     pub memory_bytes: usize,
 }
 
+/// Every peer must reach the same verdict on the same operation, so these are
+/// part of the protocol: changing them splits old and new app versions.
+pub const VALIDATE_LIMITS: Limits = Limits {
+    steps: 2_000,
+    memory_bytes: 32 * 1024 * 1024,
+};
+
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum SandboxError {
     #[error("is not valid JavaScript: {0}")]

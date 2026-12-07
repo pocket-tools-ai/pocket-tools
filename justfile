@@ -1,7 +1,12 @@
+set dotenv-filename := x'.env.${ENV:-}'
+
 import 'scripts/mailbox.just'
 
 # start the app with its dev tools
 mod dev 'scripts/dev.just'
+
+# build the tool repository server's docker image and run it on a digital ocean droplet
+mod infra 'scripts/infra.just'
 
 # Show available recipes.
 _default:

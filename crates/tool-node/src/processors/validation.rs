@@ -5,12 +5,7 @@ use tool::{OpRules, OpType, OpTypeLookup, Tool, UnknownOpType};
 use super::CausalPast;
 use crate::{Database, DatabaseError, Op, Status, StoredOp};
 
-/// Every peer must reach the same verdict on the same operation, so these are
-/// part of the protocol: changing them splits old and new app versions.
-pub const LIMITS: Limits = Limits {
-    steps: 2_000,
-    memory_bytes: 32 * 1024 * 1024,
-};
+pub const LIMITS: Limits = sandbox::VALIDATE_LIMITS;
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum Rejection {

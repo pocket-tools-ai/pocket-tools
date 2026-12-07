@@ -1,10 +1,9 @@
 use std::{collections::HashMap, fs, io, path::PathBuf, sync::Mutex};
 
 use sandbox::Sandbox;
-use schema::{SchemaError, SchemaValidator};
+use schema::SchemaValidator;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
-use tool::{BundleError, OpRules, Tool, ToolBundle, ToolError};
+use tool::{BundleError, Tool, ToolBundle, ToolError};
 
 use crate::filesystem::FileSystem;
 use crate::{app_node::Installation, loaded_tools::LoadedTools};
@@ -131,59 +130,10 @@ fn install_zip(
     PendingInstall::check(zip, validator, sandbox)?.install(files, installed)
 }
 
-/// Everything that would stop the tool from judging its operations: schemas
-/// that don't compile, scripts that don't load or don't export their
-/// function. Empty when the tool is sound.
+/// Everything that would stop the tool from judging its operations, the
+/// same checks every node runs before keeping a tool. Empty when it is sound.
 fn check(tool: &Tool, validator: &dyn SchemaValidator, sandbox: &dyn Sandbox) -> Vec<String> {
-    let mut problems = Vec::new();
-    for (topic_type, topic) in &tool.topic_types {
-        for (message_type, schema) in &topic.ephemeral_schemas {
-            if let Err(SchemaError::InvalidSchema(reason)) = validator.check(schema, &json!({})) {
-                problems.push(format!(
-                    "topics/{topic_type}/ephemeral/{message_type}/schema.json: {reason}"
-                ));
-            }
-        }
-        for (op_type, declared) in &topic.op_types {
-            let folder = format!("topics/{topic_type}/ops/{op_type}");
-            if let OpRules::DefinedByTool {
-                schema,
-                validate_source,
-            } = &declared.rules
-            {
-                if let Err(SchemaError::InvalidSchema(reason)) = validator.check(schema, &json!({}))
-                {
-                    problems.push(format!("{folder}/schema.json: {reason}"));
-                }
-                problems.extend(syntax_problem(
-                    sandbox,
-                    &folder,
-                    "validate",
-                    validate_source,
-                ));
-            }
-            if let Some(notify_source) = &declared.notify_source {
-                problems.extend(syntax_problem(sandbox, &folder, "notify", notify_source));
-            }
-        }
-    }
-    problems
-}
-
-/// Whether the file is JavaScript that exports the function, which is all
-/// the app can know of a rule before it judges real operations.
-fn syntax_problem(
-    sandbox: &dyn Sandbox,
-    folder: &str,
-    function: &str,
-    source: &str,
-) -> Option<String> {
-    let limits = sandbox::Limits {
-        steps: 100,
-        memory_bytes: 16 * 1024 * 1024,
-    };
-    let problem = sandbox.exports(source, function, limits).err()?;
-    Some(format!("{folder}/{function}.js {problem}"))
+    tool_repository::install_problems(tool, validator, sandbox)
 }
 
 pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
