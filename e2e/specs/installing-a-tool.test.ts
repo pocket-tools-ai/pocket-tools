@@ -6,12 +6,11 @@ import { after, before, describe, it } from 'node:test';
 
 import { App } from '../setup/app.ts';
 import {
-	type FixtureServer,
 	addItem,
 	agreeToInstall,
 	dialog,
+	linkTo,
 	openTool,
-	serveFixtures,
 	toolAction,
 	toolFile,
 	topicRef,
@@ -24,7 +23,6 @@ describe('a tool, from its link to everyone using it', () => {
 	let martasDevice: string;
 	let joansDevice: string;
 	let mailbox: Mailbox;
-	let fixtures: FixtureServer;
 	let marta: App | undefined;
 	let joan: App | undefined;
 
@@ -35,7 +33,6 @@ describe('a tool, from its link to everyone using it', () => {
 		await mkdir(martasDevice);
 		await mkdir(joansDevice);
 		mailbox = await startMailbox(dir);
-		fixtures = await serveFixtures();
 		console.log(`Logs and data are in ${dir}`);
 	});
 
@@ -67,7 +64,6 @@ describe('a tool, from its link to everyone using it', () => {
 		await marta?.quit();
 		await joan?.quit();
 		mailbox?.stop();
-		fixtures?.stop();
 	});
 
 	/** As a person adds a tool on a desktop: + and the link from its QR code. */
@@ -88,7 +84,7 @@ describe('a tool, from its link to everyone using it', () => {
 	});
 
 	step('adds a tool from its link', async () => {
-		await addByLink(marta!, fixtures.linkTo('shopping-list'));
+		await addByLink(marta!, await linkTo(mailbox, 'shopping-list'));
 		await agreeToInstall(marta!);
 		await marta!.page('tool-page', 30_000);
 		await marta!.$('tool-leave').click();
@@ -112,7 +108,7 @@ describe('a tool, from its link to everyone using it', () => {
 	step('someone else opening the same link sees what is in it', async () => {
 		// As the system passes a link it hands to the app.
 		joan = await App.launch(joansDevice, mailbox.url, [
-			fixtures.linkTo('shopping-list'),
+			await linkTo(mailbox, 'shopping-list'),
 		]);
 		await agreeToInstall(joan);
 		await joan.page('tool-page', 60_000);
@@ -144,7 +140,7 @@ describe('a tool, from its link to everyone using it', () => {
 	step(
 		'a link to something that is not a working tool is refused',
 		async () => {
-			await addByLink(marta!, fixtures.linkTo('broken-list'));
+			await addByLink(marta!, await linkTo(mailbox, 'broken-list'));
 			// The paste dialog is still fading out when the refusal opens.
 			await marta!.browser.waitUntil(
 				() =>

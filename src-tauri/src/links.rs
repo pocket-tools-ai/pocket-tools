@@ -1,9 +1,6 @@
-//! Getting a tool from a link. A link names the tool by its hash, fetched
-//! from the mailbox (`einesdebutxaca://install?tool=<hash>`), or
-//! points to its zip anywhere on the web (`?url=<zip>`); the same works on the
-//! website for phones without the app yet.
-
-use std::time::Duration;
+//! Getting a tool from a link. A link names the tool by the hash of its zip,
+//! which the mailbox keeps (`einesdebutxaca://install?tool=<hash>`); the same
+//! works on the website for phones without the app yet.
 
 use reqwest::Url;
 
@@ -11,33 +8,19 @@ const LINK_DOMAIN: &str = "einesdebutxaca.cat";
 const INSTALL_PATH: &str = "install";
 /// What a tool's zip may weigh.
 pub const MAX_ZIP_BYTES: u64 = 16 * 1024 * 1024;
-const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(thiserror::Error, Debug)]
-pub enum LinkError {
-    #[error("{0} is not a link to a tool")]
-    NotALink(String),
-    #[error("the tool could not be fetched: {0}")]
-    Download(String),
-    #[error("the tool is larger than {MAX_ZIP_BYTES} bytes")]
-    TooLarge,
-}
-
-/// What a link points to.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Link {
-    ZipHash(String),
-    ZipUrl(Url),
-}
+#[error("{0} is not a link to a tool")]
+pub struct NotALink(String);
 
 /// The link that shares a kept tool.
 pub fn share_link(hash: &str) -> String {
     format!("https://{LINK_DOMAIN}/{INSTALL_PATH}?tool={hash}")
 }
 
-/// What either form of link points to.
-pub fn link_in(link: &str) -> Result<Link, LinkError> {
-    let not_a_link = || LinkError::NotALink(link.to_string());
+/// The hash of the tool's zip the link names.
+pub fn hash_in(link: &str) -> Result<String, NotALink> {
+    let not_a_link = || NotALink(link.to_string());
     let parsed = Url::parse(link.trim()).map_err(|_| not_a_link())?;
     let is_install = match parsed.scheme() {
         "einesdebutxaca" => parsed.host_str() == Some(INSTALL_PATH),
@@ -50,45 +33,16 @@ pub fn link_in(link: &str) -> Result<Link, LinkError> {
     if !is_install {
         return Err(not_a_link());
     }
-    if let Some((_, hash)) = parsed.query_pairs().find(|(name, _)| name == "tool") {
-        let is_hash = hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit());
-        if !is_hash {
-            return Err(not_a_link());
-        }
-        return Ok(Link::ZipHash(hash.to_ascii_lowercase()));
-    }
-    let url = parsed
+    let hash = parsed
         .query_pairs()
-        .find(|(name, _)| name == "url")
-        .and_then(|(_, url)| Url::parse(&url).ok())
+        .find(|(name, _)| name == "tool")
+        .map(|(_, hash)| hash)
         .ok_or_else(not_a_link)?;
-    // Plain http only for this device, which is where tests serve tools from.
-    let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1"));
-    if url.scheme() != "https" && !(url.scheme() == "http" && local) {
+    let is_hash = hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit());
+    if !is_hash {
         return Err(not_a_link());
     }
-    Ok(Link::ZipUrl(url))
-}
-
-/// Downloads the zip, stopping past what a tool may weigh.
-pub async fn download(url: Url) -> Result<Vec<u8>, LinkError> {
-    let failed = |error: reqwest::Error| LinkError::Download(error.to_string());
-    let mut response = reqwest::Client::new()
-        .get(url)
-        .timeout(DOWNLOAD_TIMEOUT)
-        .send()
-        .await
-        .map_err(failed)?
-        .error_for_status()
-        .map_err(failed)?;
-    let mut zip = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(failed)? {
-        zip.extend_from_slice(&chunk);
-        if zip.len() as u64 > MAX_ZIP_BYTES {
-            return Err(LinkError::TooLarge);
-        }
-    }
-    Ok(zip)
+    Ok(hash.to_ascii_lowercase())
 }
 
 #[cfg(test)]
@@ -96,45 +50,30 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_link_carries_where_the_zip_is() {
-        let zip = Url::parse("https://files.catbox.moe/abc123.zip").unwrap();
-        let encoded = "https%3A%2F%2Ffiles.catbox.moe%2Fabc123.zip";
-        for link in [
-            format!("einesdebutxaca://install?url={encoded}"),
-            format!("https://einesdebutxaca.cat/install?url={encoded}"),
-            format!(" https://einesdebutxaca.cat/install/?url={encoded} "),
-        ] {
-            assert_eq!(link_in(&link).unwrap(), Link::ZipUrl(zip.clone()), "{link}");
-        }
-    }
-
-    #[test]
-    fn a_link_can_name_a_kept_tool_by_its_hash() {
+    fn a_link_names_a_kept_tool_by_its_hash() {
         let hash = "ab".repeat(32);
-        assert_eq!(
-            link_in(&share_link(&hash)).unwrap(),
-            Link::ZipHash(hash.clone())
-        );
-        assert_eq!(
-            link_in(&format!("einesdebutxaca://install?tool={hash}")).unwrap(),
-            Link::ZipHash(hash)
-        );
-        assert!(link_in("einesdebutxaca://install?tool=not-a-hash").is_err());
+        for link in [
+            share_link(&hash),
+            format!("einesdebutxaca://install?tool={hash}"),
+            format!(
+                " https://einesdebutxaca.cat/install/?tool={} ",
+                hash.to_uppercase()
+            ),
+        ] {
+            assert_eq!(hash_in(&link).unwrap(), hash, "{link}");
+        }
     }
 
     #[test]
-    fn zips_are_only_fetched_over_https() {
+    fn anything_else_is_not_a_link() {
         for refused in [
-            "einesdebutxaca://install?url=http%3A%2F%2Fexample.com%2Ft.zip",
-            "einesdebutxaca://install?url=file%3A%2F%2F%2Fetc%2Fpasswd",
-            "einesdebutxaca://install",
-            "https://example.com/install?url=https%3A%2F%2Fexample.com%2Ft.zip",
-            "hola",
+            "einesdebutxaca://install?tool=not-a-hash".to_string(),
+            "einesdebutxaca://install?url=https%3A%2F%2Fexample.com%2Ft.zip".to_string(),
+            "einesdebutxaca://install".to_string(),
+            format!("https://example.com/install?tool={}", "ab".repeat(32)),
+            "hola".to_string(),
         ] {
-            assert!(link_in(refused).is_err(), "{refused}");
+            assert!(hash_in(&refused).is_err(), "{refused}");
         }
-        assert!(
-            link_in("einesdebutxaca://install?url=http%3A%2F%2F127.0.0.1%3A8000%2Ft.zip").is_ok()
-        );
     }
 }

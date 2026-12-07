@@ -1,11 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { App } from './app.ts';
+import type { Mailbox } from './mailbox.ts';
 
 /** Syncing goes through the mailbox, which is polled. */
 export const SYNC_TIMEOUT = 60_000;
@@ -155,14 +154,6 @@ export async function untilMembers(
 	);
 }
 
-export interface FixtureServer {
-	/** The link a published tool's QR code would hold. */
-	linkTo(name: string): string;
-	stop(): void;
-}
-
-/** Serves the tools in `fixtures/` as .tool files, the way a coding agent publishes
- * one. */
 /** Says yes when the app asks whether to install a shared tool. */
 export async function agreeToInstall(app: App) {
 	// The checking dialog may still be fading out.
@@ -184,23 +175,16 @@ export function toolFile(name: string, dir: string): string {
 	return file;
 }
 
-export async function serveFixtures(): Promise<FixtureServer> {
-	const zips = mkdtempSync(path.join(tmpdir(), 'zips-'));
-	const server = createServer((request, response) => {
-		const name = path.basename(request.url ?? '', '.tool');
-		try {
-			const file = toolFile(name, zips);
-			response.writeHead(200, { 'content-type': 'application/zip' });
-			response.end(readFileSync(file));
-		} catch {
-			response.writeHead(404).end();
-		}
+/** Hands the fixture to the mailbox, as the tools server does with a tool that
+ * passes, and returns the link its QR code would hold. */
+export async function linkTo(mailbox: Mailbox, name: string): Promise<string> {
+	const file = toolFile(name, mkdtempSync(path.join(tmpdir(), 'tools-')));
+	const response = await fetch(`${mailbox.url}/blobs/upload`, {
+		method: 'POST',
+		body: readFileSync(file),
 	});
-	await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
-	const { port } = server.address() as AddressInfo;
-	return {
-		linkTo: name =>
-			`einesdebutxaca://install?url=${encodeURIComponent(`http://127.0.0.1:${port}/${name}.tool`)}`,
-		stop: () => server.close(),
-	};
+	if (!response.ok)
+		throw new Error(`the mailbox did not take ${name}: ${response.status}`);
+	const { hash } = (await response.json()) as { hash: string };
+	return `einesdebutxaca://install?tool=${hash}`;
 }

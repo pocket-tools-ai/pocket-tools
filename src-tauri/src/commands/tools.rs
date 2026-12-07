@@ -50,10 +50,7 @@ pub async fn check_tool(
 ) -> Result<Checked, CommandError> {
     let zip = match opened_files::tool_file_at(&url) {
         Some(file) => opened_files::read(&app, file)?,
-        None => match links::link_in(&url)? {
-            links::Link::ZipHash(hash) => sharing.fetch(&hash).await?,
-            links::Link::ZipUrl(url) => links::download(url).await?,
-        },
+        None => sharing.fetch(&links::hash_in(&url)?).await?,
     };
     let tool = pending_installs::compile(zip).await?;
     if let Some(tool_id) = tools.installed_as(&tool)? {

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { App } from './setup/app.ts';
-import { agreeToInstall, serveFixtures } from './setup/flows.ts';
+import { agreeToInstall, linkTo } from './setup/flows.ts';
 import { startMailbox } from './setup/mailbox.ts';
 
 const out = path.resolve(process.argv[2] ?? 'screenshots');
@@ -14,7 +14,6 @@ const dir = await mkdtemp(path.join(tmpdir(), 'eines-shots-'));
 const device = path.join(dir, 'device');
 await mkdir(device);
 const mailbox = await startMailbox(dir);
-const fixtures = await serveFixtures();
 const settle = () => new Promise(resolve => setTimeout(resolve, 800));
 
 let app = await App.launch(device, mailbox.url);
@@ -30,7 +29,7 @@ try {
 	await app.quit();
 
 	for (const tool of ['shopping-list', 'secret-lists']) {
-		app = await App.launch(device, mailbox.url, [fixtures.linkTo(tool)]);
+		app = await App.launch(device, mailbox.url, [await linkTo(mailbox, tool)]);
 		if (tool === 'shopping-list') await shot('5-install-dialog');
 		await agreeToInstall(app);
 		await app.page('tool-page', 60_000);
@@ -42,13 +41,13 @@ try {
 	await shot('7-launcher');
 	const tile = await app.$('tool-tile');
 	await app.browser.execute(
-		tile => tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
+		tile =>
+			tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
 		tile,
 	);
 	await shot('8-tool-actions');
 } finally {
 	await app.quit();
 	mailbox.stop();
-	fixtures.stop();
 }
 console.log(`Screenshots are in ${out}`);

@@ -7,11 +7,10 @@ import { after, before, describe, it } from 'node:test';
 
 import { App } from '../setup/app.ts';
 import {
-	type FixtureServer,
 	addItem,
 	agreeToInstall,
 	callTool,
-	serveFixtures,
+	linkTo,
 	texts,
 	untilHeard,
 	untilMembers,
@@ -24,7 +23,6 @@ describe('a private topic, between the people in it', () => {
 	let mailbox: Mailbox;
 	let marta: App | undefined;
 	let joan: App | undefined;
-	let fixtures: FixtureServer;
 	let martasList: string;
 	let joansList: string;
 	let joansId: string;
@@ -57,7 +55,7 @@ describe('a private topic, between the people in it', () => {
 		const device = path.join(dir, name.toLowerCase());
 		await mkdir(device);
 		const withTool = await App.launch(device, mailbox.url, [
-			fixtures.linkTo('secret-lists'),
+			await linkTo(mailbox, 'secret-lists'),
 		]);
 		await agreeToInstall(withTool);
 		await withTool.page('tool-page', 60_000);
@@ -67,7 +65,6 @@ describe('a private topic, between the people in it', () => {
 	before(async () => {
 		dir = await mkdtemp(path.join(tmpdir(), 'eines-e2e-'));
 		mailbox = await startMailbox(dir);
-		fixtures = await serveFixtures();
 		console.log(`Logs and data are in ${dir}`);
 	});
 
@@ -75,7 +72,6 @@ describe('a private topic, between the people in it', () => {
 		await marta?.quit();
 		await joan?.quit();
 		mailbox?.stop();
-		fixtures?.stop();
 	});
 
 	step('two people get a tool with private lists', async () => {
