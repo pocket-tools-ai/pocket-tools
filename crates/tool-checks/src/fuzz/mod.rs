@@ -1,63 +1,64 @@
-use std::collections::{BTreeMap, HashSet};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
+};
 
-use sandbox::{Sandbox, SandboxError};
-use schema::SchemaValidator;
+use rand::{RngExt, SeedableRng, seq::IndexedRandom};
+use rand_chacha::ChaCha8Rng;
+use referencing::{Draft, Registry};
 use serde_json::{Value, json};
-use tool::{Op, RulesRejection, Tool};
+use tool::{Op, RulesRejection, SandboxError, Schema, Tool, TopicContext};
 
 mod generate;
 
 use generate::PayloadGenerator;
-use rand::{RngExt, SeedableRng, seq::IndexedRandom};
-use rand_chacha::ChaCha8Rng;
-use referencing::{Draft, Registry};
 
-use crate::{accepted::Accepted, checks::defined_op_types, refs};
+use crate::{
+    accepted::Accepted,
+    checks::{Finding, FindingKind, defined_op_types},
+};
 
 const MAX_EXAMPLE_CHARS: usize = 200;
 const NOT_EMPTY: &str = "picks only from lists that have something";
 // Only names the schema while its $refs are looked up.
 const SCHEMA_URI: &str = "urn:einesdebutxaca:schema";
+// How often a round first looks for references in its payload. Each look
+// costs one more run of validate.js.
+const LOOK_FOR_REFERENCES: f64 = 0.25;
 
 #[derive(Default)]
 pub struct Findings {
-    pub problems: Vec<String>,
-    pub notes: Vec<String>,
+    pub problems: Vec<Finding>,
+    pub notes: Vec<Finding>,
     seen: HashSet<String>,
 }
 
 impl Findings {
-    fn problem(&mut self, key: String, message: String) {
+    fn problem(&mut self, key: String, finding: Finding) {
         if self.seen.insert(key) {
-            self.problems.push(message);
+            self.problems.push(finding);
         }
     }
 
-    fn note(&mut self, key: String, message: String) {
+    fn note(&mut self, key: String, finding: Finding) {
         if self.seen.insert(key) {
-            self.notes.push(message);
+            self.notes.push(finding);
         }
     }
 }
 
 struct Rules<'a> {
     op_type: &'a str,
-    schema: &'a Value,
+    folder: String,
+    schema: &'a Schema,
     registry: Option<Registry<'a>>,
-    has_refs: bool,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum RefKind {
-    Fits,
-    WrongType,
-    Missing,
-}
-
+/// A payload field that holds another operation's hash.
 struct Ref {
-    kind: RefKind,
     path: String,
-    targets: Vec<String>,
+    /// The type of the earlier operation it points at; None when it points
+    /// at nothing.
     points_at: Option<String>,
 }
 
@@ -69,35 +70,26 @@ struct Tally {
 
 /// Tries every `validate.js` on operations made up from its schema, one
 /// after the other, as the app would see them, and reports what no rule
-/// should do: refer to nothing or the wrong type and still accept, give two
-/// answers for one operation, or run out of steps.
-pub fn run(
-    tool: &Tool,
-    validator: &dyn SchemaValidator,
-    sandbox: &dyn Sandbox,
-    seed: u32,
-) -> Findings {
+/// should do: accept a reference to nothing, give two answers for one
+/// operation, or run out of steps.
+///
+/// Nothing in the schema says which fields refer to other operations: the
+/// checks watch which payload values `validate.js` looks up with `ctx.get`,
+/// then try those fields with hashes of earlier operations and of nothing.
+pub fn run(tool: &Tool, seed: u32) -> Findings {
     let mut by_topic: BTreeMap<&str, Vec<Rules>> = BTreeMap::new();
-    for (topic_type, op_type, schema, _) in defined_op_types(tool) {
+    for (topic_type, op_type, schema) in defined_op_types(tool) {
         by_topic.entry(topic_type).or_default().push(Rules {
             op_type,
+            folder: format!("topics/{topic_type}/ops/{op_type}"),
             schema,
-            registry: registry(schema),
-            has_refs: !refs::find(schema).is_empty(),
+            registry: registry(schema.json()),
         });
     }
     let mut findings = Findings::default();
     for (topic_type, rules) in &by_topic {
-        let mut random = ChaCha8Rng::seed_from_u64(u64::from(seed));
-        fuzz_topic(
-            tool,
-            topic_type,
-            rules,
-            validator,
-            sandbox,
-            &mut random,
-            &mut findings,
-        );
+        let mut rng = ChaCha8Rng::seed_from_u64(u64::from(seed));
+        fuzz_topic(tool, topic_type, rules, &mut rng, &mut findings);
     }
     findings
 }
@@ -106,64 +98,100 @@ fn fuzz_topic(
     tool: &Tool,
     topic_type: &str,
     rules: &[Rules],
-    validator: &dyn SchemaValidator,
-    sandbox: &dyn Sandbox,
-    random: &mut ChaCha8Rng,
+    rng: &mut ChaCha8Rng,
     findings: &mut Findings,
 ) {
-    let authors: Vec<String> = (0..3).map(|_| hex(random)).collect();
+    let authors: Vec<String> = (0..3).map(|_| hex(rng)).collect();
     let mut accepted = Accepted::default();
     let mut tallies: BTreeMap<&str, Tally> = BTreeMap::new();
+    // By operation type: the generic path of each field validate.js looked
+    // up, and the types of the operations it accepted it pointing at.
+    let mut references: HashMap<&str, BTreeMap<String, BTreeSet<String>>> = HashMap::new();
     let rounds = (100 * rules.len()).min(800);
     for round in 0..rounds {
-        let op_rules = rules.choose(random).expect(NOT_EMPTY);
+        let op_rules = rules.choose(rng).expect(NOT_EMPTY);
         let where_ = format!(
             "operation type {} of topic type {topic_type}",
             op_rules.op_type
         );
-        let Some((payload, refs)) = fitting_payload(op_rules, validator, &accepted, random) else {
+        let Some(payload) = fitting_payload(op_rules, rng) else {
             continue;
         };
-        let tally = tallies.entry(op_rules.op_type).or_default();
-        tally.tried += 1;
-        let author = authors.choose(random).expect(NOT_EMPTY).clone();
-        let op = Op {
-            hash: hex(random),
-            author,
+        let author = authors.choose(rng).expect(NOT_EMPTY).clone();
+        let op = |hash: String, payload: Value| Op {
+            hash,
+            author: author.clone(),
             timestamp: (round as u64 + 1) * 1000,
             op_type: op_rules.op_type.to_string(),
-            payload: payload.clone(),
+            payload,
             deps: Vec::new(),
         };
+        let known = references.entry(op_rules.op_type).or_default();
+        if rng.random_bool(LOOK_FOR_REFERENCES) {
+            let found = looked_up(
+                tool,
+                topic_type,
+                op_rules.schema,
+                &payload,
+                &accepted,
+                rng,
+                |payload| op(String::new(), payload),
+            );
+            for path in found {
+                known.entry(path).or_default();
+            }
+        }
+        let mut refs = Vec::new();
+        let payload = with_references(payload, "", known, &accepted, rng, &mut refs);
+        // A hash may break what the schema says of its field.
+        if op_rules.schema.check(&payload).is_err() {
+            continue;
+        }
+        let tally = tallies.entry(op_rules.op_type).or_default();
+        tally.tried += 1;
+        let op = op(hex(rng), payload.clone());
         let example = describe(&payload, &refs);
 
-        let first = tool.validate_rules(topic_type, &op, sandbox, &accepted);
-        let second = tool.validate_rules(topic_type, &op, sandbox, &accepted);
+        let first = tool.validate_rules(topic_type, &op, &accepted);
+        let second = tool.validate_rules(topic_type, &op, &accepted);
         if first.is_ok() != second.is_ok() {
             findings.problem(
                 format!("{where_}/differs"),
-                format!("{where_}: validate.js gave two answers for the same operation, such as {example}: every device must reach the same one"),
+                Finding::new(
+                    FindingKind::TwoAnswers,
+                    &op_rules.folder,
+                    format!("{where_}: validate.js gave two answers for the same operation, such as {example}: every device must reach the same one"),
+                ),
             );
         }
         match &first {
-            Err(RulesRejection::Failed(SandboxError::OutOfSteps | SandboxError::OutOfMemory)) => {
-                let what = if matches!(first, Err(RulesRejection::Failed(SandboxError::OutOfSteps)))
-                {
-                    "steps"
+            Err(RulesRejection::Failed(
+                error @ (SandboxError::OutOfSteps | SandboxError::OutOfMemory),
+            )) => {
+                let (kind, what) = if *error == SandboxError::OutOfSteps {
+                    (FindingKind::RanOutOfSteps, "steps")
                 } else {
-                    "memory"
+                    (FindingKind::RanOutOfMemory, "memory")
                 };
                 findings.problem(
                     format!("{where_}/limits"),
-                    format!("{where_}: validate.js ran out of {what} on {example}, so the app refuses it. Look for a loop that never ends"),
+                    Finding::new(
+                        kind,
+                        &op_rules.folder,
+                        format!("{where_}: validate.js ran out of {what} on {example}, so the app refuses it. Look for a loop that never ends"),
+                    ),
                 );
                 continue;
             }
             Err(RulesRejection::Failed(error)) => {
-                if refs.iter().all(|r| r.kind == RefKind::Fits) {
+                if refs.iter().all(|r| r.points_at.is_some()) {
                     findings.note(
                         format!("{where_}/threw"),
-                        format!("{where_}: validate.js {error} on {example}, which refuses it; if that is meant, return false instead"),
+                        Finding::new(
+                            FindingKind::Threw,
+                            &op_rules.folder,
+                            format!("{where_}: validate.js {error} on {example}, which refuses it; if that is meant, return false instead"),
+                        ),
                     );
                 }
                 continue;
@@ -171,7 +199,11 @@ fn fuzz_topic(
             Err(RulesRejection::NotTrue(verdict)) if !verdict.is_boolean() => {
                 findings.note(
                     format!("{where_}/not-boolean"),
-                    format!("{where_}: validate.js returned {verdict} for {example}, which refuses it: only exactly true accepts"),
+                    Finding::new(
+                        FindingKind::NotBoolean,
+                        &op_rules.folder,
+                        format!("{where_}: validate.js returned {verdict} for {example}, which refuses it: only exactly true accepts"),
+                    ),
                 );
                 continue;
             }
@@ -180,97 +212,204 @@ fn fuzz_topic(
         }
         tally.accepted += 1;
         accepted.push(json!(op));
-        report_accepted_refs(&where_, &refs, &example, findings);
+        for r in &refs {
+            let field = field_name(&r.path);
+            let shape = generic_path(&r.path);
+            match &r.points_at {
+                None => findings.problem(
+                    format!("{where_}/missing{shape}"),
+                    Finding::new(
+                        FindingKind::AcceptsMissingReference,
+                        &op_rules.folder,
+                        format!("{where_}: validate.js accepted one whose {field} refers to an operation that does not exist or that its author had not seen, such as {example}: refuse it when ctx.get({field}) is null"),
+                    ),
+                ),
+                Some(op_type) => {
+                    known.entry(shape).or_default().insert(op_type.clone());
+                }
+            }
+        }
     }
+    note_several_types(topic_type, rules, &references, findings);
     note_unexercised(topic_type, rules, &tallies, findings);
 }
 
-fn fitting_payload(
-    rules: &Rules,
-    validator: &dyn SchemaValidator,
-    accepted: &Accepted,
-    random: &mut ChaCha8Rng,
-) -> Option<(Value, Vec<Ref>)> {
+fn fitting_payload(rules: &Rules, rng: &mut ChaCha8Rng) -> Option<Value> {
     let registry = rules.registry.as_ref()?;
     let base = referencing::uri::from_str(SCHEMA_URI).expect("a valid URI");
     for _ in 0..8 {
-        let mut refs = Vec::new();
         let resolver = registry.resolver(base.clone());
-        let payload =
-            PayloadGenerator::new(random, rules.schema, resolver, |random, targets, path| {
-                let made = pick_ref(random, accepted, targets, path);
-                let hash = made.1.clone();
-                refs.push(made.0);
-                hash
-            })
-            .payload();
-        if validator.check(rules.schema, &payload).is_ok() {
-            return Some((payload, refs));
+        let payload = PayloadGenerator::new(rng, rules.schema.json(), resolver).payload();
+        if rules.schema.check(&payload).is_ok() {
+            return Some(payload);
         }
     }
     None
 }
 
-/// Mostly an earlier operation of a type the field refers to, sometimes one
-/// of another type, sometimes nothing at all.
-fn pick_ref(
-    random: &mut ChaCha8Rng,
-    accepted: &Accepted,
-    targets: &[String],
-    path: &str,
-) -> (Ref, String) {
-    let type_of = |op: &Value| op["type"].as_str().unwrap_or_default().to_string();
-    let (fitting, other): (Vec<&Value>, Vec<&Value>) = accepted
-        .all()
-        .iter()
-        .partition(|op| targets.contains(&type_of(op)));
-    let roll = random.random::<f64>();
-    // With nothing of the right type yet, half wrong type and half nothing.
-    let wrong_type_below = if fitting.is_empty() { 0.5 } else { 0.875 };
-    let (kind, chosen) = if !fitting.is_empty() && roll < 0.75 {
-        (
-            RefKind::Fits,
-            Some(*fitting.choose(random).expect(NOT_EMPTY)),
-        )
-    } else if !other.is_empty() && roll < wrong_type_below {
-        (
-            RefKind::WrongType,
-            Some(*other.choose(random).expect(NOT_EMPTY)),
-        )
-    } else {
-        (RefKind::Missing, None)
-    };
-    let hash = chosen.map_or_else(
-        || hex(random),
-        |op| op["hash"].as_str().unwrap_or_default().to_string(),
-    );
-    let made = Ref {
-        kind,
-        path: path.to_string(),
-        targets: targets.to_vec(),
-        points_at: chosen.map(type_of),
-    };
-    (made, hash)
+/// Answers like the operations accepted so far, and remembers every hash it
+/// was asked for.
+struct Watching<'a> {
+    accepted: &'a Accepted,
+    asked: RefCell<Vec<String>>,
 }
 
-fn report_accepted_refs(where_: &str, refs: &[Ref], example: &str, findings: &mut Findings) {
-    for r in refs {
-        let field = field_name(&r.path);
-        let shape = generic_path(&r.path);
-        match r.kind {
-            RefKind::Missing => findings.problem(
-                format!("{where_}/missing{shape}"),
-                format!("{where_}: validate.js accepted one whose {field} refers to an operation that does not exist or that its author had not seen, such as {example}: refuse it when ctx.get({field}) is null"),
-            ),
-            RefKind::WrongType => findings.problem(
-                format!("{where_}/wrong-type{shape}"),
-                format!(
-                    "{where_}: validate.js accepted one whose {field} refers to an operation of type {}, but its schema says it refers to {}, such as {example}: check the type of what ctx.get({field}) returns",
-                    r.points_at.as_deref().unwrap_or("?"),
-                    r.targets.join(" or ")
+impl TopicContext for Watching<'_> {
+    fn get(&self, hash: &str) -> Option<Value> {
+        self.asked.borrow_mut().push(hash.to_string());
+        self.accepted.get(hash)
+    }
+
+    fn get_log(&self, hash: &str, max_ops: usize) -> Vec<Value> {
+        self.asked.borrow_mut().push(hash.to_string());
+        self.accepted.get_log(hash, max_ops)
+    }
+}
+
+/// The generic paths of the payload's string fields that validate.js looks
+/// up: each string is swapped for a hash of its own, so a hash asked for
+/// tells which field it came from.
+fn looked_up(
+    tool: &Tool,
+    topic_type: &str,
+    schema: &Schema,
+    payload: &Value,
+    accepted: &Accepted,
+    rng: &mut ChaCha8Rng,
+    op: impl Fn(Value) -> Op,
+) -> Vec<String> {
+    let mut paths_by_hash = HashMap::new();
+    let mut tagged = payload.clone();
+    for path in string_paths(payload, "") {
+        let hash = hex(rng);
+        let mut with_hash = tagged.clone();
+        *with_hash
+            .pointer_mut(&path)
+            .expect("a path read from the payload") = json!(hash);
+        // Only where a hash still fits the schema.
+        if schema.check(&with_hash).is_ok() {
+            tagged = with_hash;
+            paths_by_hash.insert(hash, path);
+        }
+    }
+    let watching = Watching {
+        accepted,
+        asked: RefCell::default(),
+    };
+    tool.validate_rules(topic_type, &op(tagged), &watching).ok();
+    watching
+        .asked
+        .into_inner()
+        .iter()
+        .filter_map(|hash| paths_by_hash.get(hash))
+        .map(|path| generic_path(path))
+        .collect()
+}
+
+fn string_paths(value: &Value, at: &str) -> Vec<String> {
+    match value {
+        Value::String(_) => vec![at.to_string()],
+        Value::Array(items) => items
+            .iter()
+            .enumerate()
+            .flat_map(|(index, item)| string_paths(item, &format!("{at}/{index}")))
+            .collect(),
+        Value::Object(map) => map
+            .iter()
+            .flat_map(|(key, child)| string_paths(child, &format!("{at}/{}", escape(key))))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn escape(key: &str) -> String {
+    key.replace('~', "~0").replace('/', "~1")
+}
+
+/// The payload with every field known to hold a reference pointing at an
+/// earlier operation of any type, or at nothing.
+fn with_references(
+    value: Value,
+    at: &str,
+    known: &BTreeMap<String, BTreeSet<String>>,
+    accepted: &Accepted,
+    rng: &mut ChaCha8Rng,
+    refs: &mut Vec<Ref>,
+) -> Value {
+    match value {
+        Value::String(_) if known.contains_key(&generic_path(at)) => {
+            let (hash, points_at) = pick_ref(accepted, rng);
+            refs.push(Ref {
+                path: at.to_string(),
+                points_at,
+            });
+            Value::String(hash)
+        }
+        Value::Array(items) => Value::Array(
+            items
+                .into_iter()
+                .enumerate()
+                .map(|(index, item)| {
+                    with_references(item, &format!("{at}/{index}"), known, accepted, rng, refs)
+                })
+                .collect(),
+        ),
+        Value::Object(map) => Value::Object(
+            map.into_iter()
+                .map(|(key, child)| {
+                    let here = format!("{at}/{}", escape(&key));
+                    let child = with_references(child, &here, known, accepted, rng, refs);
+                    (key, child)
+                })
+                .collect(),
+        ),
+        other => other,
+    }
+}
+
+/// Mostly an earlier operation, of whatever type, sometimes nothing at all.
+fn pick_ref(accepted: &Accepted, rng: &mut ChaCha8Rng) -> (String, Option<String>) {
+    let earlier = accepted.all();
+    if earlier.is_empty() || rng.random_bool(0.25) {
+        return (hex(rng), None);
+    }
+    let op = earlier.choose(rng).expect(NOT_EMPTY);
+    (
+        op["hash"].as_str().unwrap_or_default().to_string(),
+        Some(op["type"].as_str().unwrap_or_default().to_string()),
+    )
+}
+
+/// A field accepted pointing at operations of several types may only mean
+/// one, and validate.js forgot to check which.
+fn note_several_types(
+    topic_type: &str,
+    rules: &[Rules],
+    references: &HashMap<&str, BTreeMap<String, BTreeSet<String>>>,
+    findings: &mut Findings,
+) {
+    for op_rules in rules {
+        let Some(fields) = references.get(op_rules.op_type) else {
+            continue;
+        };
+        for (shape, types) in fields {
+            if types.len() < 2 {
+                continue;
+            }
+            let where_ = format!(
+                "operation type {} of topic type {topic_type}",
+                op_rules.op_type
+            );
+            let field = field_name(shape);
+            let types = types.iter().cloned().collect::<Vec<_>>().join(", ");
+            findings.note(
+                format!("{where_}/several-types{shape}"),
+                Finding::new(
+                    FindingKind::AcceptsSeveralTypes,
+                    &op_rules.folder,
+                    format!("{where_}: validate.js accepted {field} pointing at operations of types {types}; if it means only one, check the type of what ctx.get({field}) returns"),
                 ),
-            ),
-            RefKind::Fits => {}
+            );
         }
     }
 }
@@ -286,30 +425,30 @@ fn note_unexercised(
             "operation type {} of topic type {topic_type}",
             op_rules.op_type
         );
-        let tally = tallies.get(op_rules.op_type);
-        match tally {
+        match tallies.get(op_rules.op_type) {
             None => findings.note(
                 format!("{where_}/unfit"),
-                format!("{where_}: could not make up a payload that fits its schema.json, so its validate.js was not tried; give the schema \"examples\""),
+                Finding::new(
+                    FindingKind::NoPayloadFits,
+                    &op_rules.folder,
+                    format!("{where_}: could not make up a payload that fits its schema.json, so its validate.js was not tried; give the schema \"examples\""),
+                ),
             ),
-            Some(tally) if tally.accepted == 0 => {
-                let hint = if op_rules.has_refs {
-                    "give its schema.json an \"examples\" entry that does"
-                } else {
-                    "give its schema.json an \"examples\" entry that does, and if it refers to other operations, mark where with \"refersTo\""
-                };
-                findings.note(
-                    format!("{where_}/never"),
-                    format!("{where_}: validate.js refused all {} made-up operations that fit its schema; if some should pass, {hint}", tally.tried),
-                );
-            }
+            Some(tally) if tally.accepted == 0 => findings.note(
+                format!("{where_}/never"),
+                Finding::new(
+                    FindingKind::NeverAccepted,
+                    &op_rules.folder,
+                    format!("{where_}: validate.js refused all {} made-up operations that fit its schema; if some should pass, give its schema.json an \"examples\" entry that does", tally.tried),
+                ),
+            ),
             Some(_) => {}
         }
     }
 }
 
 fn field_name(path: &str) -> String {
-    if path == "/" {
+    if path.is_empty() || path == "/" {
         "payload".to_string()
     } else {
         format!("payload{}", path.replace('/', "."))

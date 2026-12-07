@@ -10,11 +10,9 @@ use iroh_blobs::{
     },
 };
 use n0_future::StreamExt;
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use tokio::sync::{Semaphore, broadcast};
 use tool::ToolBundle;
-use tool_checks::Report;
+use tool_checks::{Finding, FindingKind, Report};
 
 /// What a node takes in and checks.
 #[derive(Clone, Copy, Debug)]
@@ -83,8 +81,6 @@ pub enum AddError {
 /// that failed its checks, are garbage collected.
 pub struct ToolRepository {
     blobs: FsStore,
-    validator: JsonSchemaValidator,
-    sandbox: QuickJsSandbox,
     policy: Policy,
     check_slots: Arc<Semaphore>,
     events: broadcast::Sender<Event>,
@@ -112,8 +108,6 @@ impl ToolRepository {
         let blobs = FsStore::load_with_opts(blobs_dir.join("blobs.db"), options).await?;
         Ok(Arc::new(ToolRepository {
             blobs,
-            validator: JsonSchemaValidator::default(),
-            sandbox: QuickJsSandbox::default(),
             check_slots: Arc::new(Semaphore::new(policy.concurrent_checks.max(1))),
             policy,
             events: broadcast::channel(EVENTS_BUFFERED).0,
@@ -141,7 +135,11 @@ impl ToolRepository {
     /// Every check, storing nothing.
     pub async fn check(self: &Arc<Self>, zip: Bytes, seed: u32) -> Result<Report, Busy> {
         if let Err(error) = self.size_allowed(zip.len() as u64) {
-            return Ok(refusal(error.to_string()));
+            return Ok(Report::refusing(Finding::new(
+                FindingKind::TooLarge,
+                "",
+                error.to_string(),
+            )));
         }
         self.check_off_runtime(zip, seed).await
     }
@@ -159,12 +157,24 @@ impl ToolRepository {
             let _permit = permit;
             let bundle = match ToolBundle::from_zip(&zip, checking.policy.max_unpacked_bytes) {
                 Ok(bundle) => bundle,
-                Err(error) => return refusal(format!("this is not a .tool file: {error}")),
+                Err(error) => {
+                    return Report::refusing(Finding::new(
+                        FindingKind::NotATool,
+                        "",
+                        format!("this is not a .tool file: {error}"),
+                    ));
+                }
             };
-            tool_checks::check(&bundle, &checking.validator, &checking.sandbox, seed)
+            tool_checks::check(&bundle, seed)
         })
         .await;
-        Ok(checked.unwrap_or_else(|error| refusal(format!("checking the tool failed: {error}"))))
+        Ok(checked.unwrap_or_else(|error| {
+            Report::refusing(Finding::new(
+                FindingKind::CheckCrashed,
+                "",
+                format!("checking the tool failed: {error}"),
+            ))
+        }))
     }
 
     /// Keeps the tool if it passes every check. A tool already kept is not
@@ -263,13 +273,5 @@ impl ToolRepository {
             });
         }
         Ok(())
-    }
-}
-
-fn refusal(problem: String) -> Report {
-    Report {
-        valid: false,
-        problems: vec![problem],
-        notes: Vec::new(),
     }
 }

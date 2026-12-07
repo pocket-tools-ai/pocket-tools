@@ -141,12 +141,9 @@ async fn broken_or_unknown_tools_are_refused() {
 
     let (status, _, body) = api.call(Method::POST, "/tools", broken).await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
-    assert!(
-        json(&body)["problems"][0]
-            .as_str()
-            .unwrap()
-            .contains("validate.js")
-    );
+    let problem = &json(&body)["problems"][0];
+    assert!(problem["at"].as_str().unwrap().ends_with("validate.js"));
+    assert_eq!(problem["kind"], "invalid-script");
 
     let unknown = "0".repeat(64);
     let (status, _, _) = api
@@ -185,7 +182,8 @@ async fn over_quota_the_least_used_tool_goes() {
     let api = Api::with_quota(
         Policy::default(),
         Quota {
-            bytes: first.len() as u64 * 3 / 2,
+            // Two tools pass the high watermark; one alone is under the low one.
+            bytes: first.len() as u64 * 2,
             ..Quota::default()
         },
     )

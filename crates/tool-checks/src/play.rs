@@ -1,12 +1,13 @@
 use std::collections::HashSet;
 
-use sandbox::Sandbox;
-use schema::SchemaValidator;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tool::{Op, OpRules, OpType, OpTypeLookup, Tool};
 
-use crate::{accepted::Accepted, checks::CHECKS_FILE};
+use crate::{
+    accepted::Accepted,
+    checks::{CHECKS_FILE, Finding, FindingKind},
+};
 
 /// One operation of `checks.json`: written after every step accepted before
 /// it, and expected to be accepted unless it says `"refused": true`. Its
@@ -26,36 +27,34 @@ struct Step {
 
 /// Plays `checks.json`, which says what this tool means each rule to accept
 /// and refuse. Each step that goes the other way is a problem.
-pub fn problems(
-    tool: &Tool,
-    validator: &dyn SchemaValidator,
-    sandbox: &dyn Sandbox,
-) -> Vec<String> {
+pub fn problems(tool: &Tool) -> Vec<Finding> {
     let checks: Map<String, Value> = match serde_json::from_slice(&tool.files()[CHECKS_FILE]) {
         Ok(checks) => checks,
         Err(error) => {
-            return vec![format!(
-                "{CHECKS_FILE} must be an object with a list of steps for each topic type: {error}"
+            return vec![Finding::new(
+                FindingKind::ChecksFileInvalid,
+                CHECKS_FILE,
+                format!(
+                    "{CHECKS_FILE} must be an object with a list of steps for each topic type: {error}"
+                ),
             )];
         }
     };
     let mut problems = Vec::new();
     for (topic_type, steps) in &checks {
         match serde_json::from_value::<Vec<Step>>(steps.clone()) {
-            Ok(steps) => problems.extend(play_topic(tool, validator, sandbox, topic_type, &steps)),
-            Err(error) => problems.push(format!("{CHECKS_FILE}: {topic_type}: {error}")),
+            Ok(steps) => problems.extend(play_topic(tool, topic_type, &steps)),
+            Err(error) => problems.push(Finding::new(
+                FindingKind::ChecksFileInvalid,
+                CHECKS_FILE,
+                format!("{CHECKS_FILE}: {topic_type}: {error}"),
+            )),
         }
     }
     problems
 }
 
-fn play_topic(
-    tool: &Tool,
-    validator: &dyn SchemaValidator,
-    sandbox: &dyn Sandbox,
-    topic_type: &str,
-    steps: &[Step],
-) -> Vec<String> {
+fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Finding> {
     let mut problems = Vec::new();
     let mut accepted = Accepted::default();
     let mut names = HashSet::new();
@@ -67,16 +66,24 @@ fn play_topic(
             step.op_type
         );
         if !has_own_rules(tool, topic_type, &step.op_type) {
-            problems.push(format!(
-                "{at}: topic type {topic_type} has no operation type {} with rules of its own",
-                step.op_type
+            problems.push(Finding::new(
+                FindingKind::StepUnknownOpType,
+                CHECKS_FILE,
+                format!(
+                    "{at}: topic type {topic_type} has no operation type {} with rules of its own",
+                    step.op_type
+                ),
             ));
             continue;
         }
         if let Some(name) = &step.name
             && !names.insert(name.clone())
         {
-            problems.push(format!("{at}: another step is already called {name}"));
+            problems.push(Finding::new(
+                FindingKind::StepNameTaken,
+                CHECKS_FILE,
+                format!("{at}: another step is already called {name}"),
+            ));
             continue;
         }
         let hash = step
@@ -92,15 +99,19 @@ fn play_topic(
             payload: step.payload.clone(),
             deps: Vec::new(),
         };
-        let outcome = tool.validate(topic_type, &op, validator, sandbox, &accepted);
+        let outcome = tool.validate(topic_type, &op, &accepted);
         match (outcome, step.refused) {
             (Ok(()), false) => accepted.push(json!(op)),
-            (Ok(()), true) => {
-                problems.push(format!("{at} should be refused, but the rules accept it"))
-            }
-            (Err(refusal), false) => {
-                problems.push(format!("{at} should be accepted, but {refusal}"))
-            }
+            (Ok(()), true) => problems.push(Finding::new(
+                FindingKind::StepAccepted,
+                CHECKS_FILE,
+                format!("{at} should be refused, but the rules accept it"),
+            )),
+            (Err(refusal), false) => problems.push(Finding::new(
+                FindingKind::StepRefused,
+                CHECKS_FILE,
+                format!("{at} should be accepted, but {refusal}"),
+            )),
             (Err(_), true) => {}
         }
     }

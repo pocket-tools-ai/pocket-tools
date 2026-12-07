@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
-use sandbox::HostLookups;
 use serde_json::{Value, json};
+use tool::TopicContext;
 
 use crate::{Database, StoredOp};
 
@@ -31,7 +31,7 @@ impl CausalPast<'_> {
     }
 }
 
-impl HostLookups for CausalPast<'_> {
+impl TopicContext for CausalPast<'_> {
     fn get(&self, hash: &str) -> Option<Value> {
         self.reachable(hash).map(|stored| json!(stored.op))
     }

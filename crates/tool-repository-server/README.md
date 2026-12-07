@@ -2,14 +2,16 @@
 
 An always-on node of the tool repository: it keeps eines de butxaca that pass
 every check, serves them to phones over iroh, and gives agents and browsers an
-HTTP API. The store and the checks themselves are in `crates/tool-repository`,
-which the app uses too, so a tool this server accepts is one the app installs.
+HTTP API. The store is `crates/tool-repository` and the checks are
+`crates/tool-checks`, which the app runs too, so a tool this server accepts is
+one the app installs. Phones serve the tools they installed the same way, but
+only this server keeps tools others push to it.
 
 ## HTTP API
 
 | Route | Does |
 | --- | --- |
-| `POST /check` | Runs every check on the `.tool` file in the body, storing nothing; answers `{ valid, problems, notes }`. `?seed=` tries other made-up operations |
+| `POST /check` | Runs every check on the `.tool` file in the body, storing nothing; answers `{ valid, problems, notes }`, where each finding is `{ kind, at, message }`: a stable kind such as `accepts-missing-reference`, the file or operation type it is about, and a sentence. `?seed=` tries other made-up operations |
 | `POST /tools` | Runs every check and keeps the tool if it passes: `201` new or `200` already kept, with `hash`, `installUrl` and the report; `422` with the report if it fails; `413` over 1 MB |
 | `GET /tools/{hash}` | The `.tool` file; counts a download |
 | `GET /health` | `{ "status": "ok", "endpointId": … }`: the iroh endpoint id the app fetches from and pushes to |

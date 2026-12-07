@@ -3,7 +3,10 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{GROUP_OP_TYPES, Manifest, OpRules, OpType, Tool, ToolError, TopicType};
+use crate::{
+    GROUP_OP_TYPES, Manifest, OpRules, OpType, Problem, ProblemKind, Tool, ToolError, TopicType,
+    sandbox::Script, schema::Schema,
+};
 
 pub const MANIFEST_PATH: &str = "manifest.json";
 pub const TOPICS_DIR: &str = "topics/";
@@ -33,7 +36,8 @@ struct TopicTypeFiles {
     ephemeral_schemas: BTreeMap<String, Value>,
 }
 
-/// What a tool's files mean. Their paths are already known to be plain.
+/// What a tool's files mean, with every schema and script compiled. Their
+/// paths are already known to be plain.
 pub(crate) fn read(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolError> {
     {
         let manifest: Manifest = parse_json(&files, MANIFEST_PATH)?;
@@ -49,10 +53,17 @@ pub(crate) fn read(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolError> 
             sort_topic_file(&files, path, inside_topics, &mut topic_types_files)?;
         }
 
+        let mut problems = Vec::new();
         let topic_types = topic_types_files
             .into_iter()
-            .map(|(name, topic_files)| Ok((name.clone(), topic_type(&name, topic_files)?)))
+            .map(|(name, topic_files)| {
+                let topic_type = topic_type(&name, topic_files, &mut problems)?;
+                Ok((name, topic_type))
+            })
             .collect::<Result<_, ToolError>>()?;
+        if !problems.is_empty() {
+            return Err(ToolError::Rules(problems));
+        }
 
         Ok(Tool {
             manifest,
@@ -130,22 +141,32 @@ fn op_type_files<'a>(
     Ok(topic_files.op_types.entry(op_type.to_string()).or_default())
 }
 
-fn topic_type(name: &str, topic_files: TopicTypeFiles) -> Result<TopicType, ToolError> {
+fn topic_type(
+    name: &str,
+    topic_files: TopicTypeFiles,
+    problems: &mut Vec<Problem>,
+) -> Result<TopicType, ToolError> {
     let config = topic_files
         .config
         .ok_or_else(|| ToolError::MissingFile(format!("{TOPICS_DIR}{name}/{TOPIC_CONFIG_FILE}")))?;
-    let op_types = topic_files
-        .op_types
+    let mut op_types = BTreeMap::new();
+    for (op_name, op_files) in topic_files.op_types {
+        if let Some(op_type) = op_type(name, &op_name, config.private, op_files, problems)? {
+            op_types.insert(op_name, op_type);
+        }
+    }
+    let ephemeral_schemas = topic_files
+        .ephemeral_schemas
         .into_iter()
-        .map(|(op_name, op_files)| {
-            let op_type = op_type(name, &op_name, config.private, op_files)?;
-            Ok((op_name, op_type))
+        .filter_map(|(message_type, json)| {
+            let file = format!("{TOPICS_DIR}{name}/{EPHEMERAL_DIR}{message_type}/{SCHEMA_FILE}");
+            Some((message_type, compiled_schema(json, file, problems)?))
         })
-        .collect::<Result<_, ToolError>>()?;
+        .collect();
     Ok(TopicType {
         private: config.private,
         op_types,
-        ephemeral_schemas: topic_files.ephemeral_schemas,
+        ephemeral_schemas,
     })
 }
 
@@ -154,7 +175,9 @@ fn op_type(
     op_type: &str,
     topic_is_private: bool,
     op_files: OpTypeFiles,
-) -> Result<OpType, ToolError> {
+    problems: &mut Vec<Problem>,
+) -> Result<Option<OpType>, ToolError> {
+    let folder = format!("{TOPICS_DIR}{topic_type}/ops/{op_type}");
     let names = || (topic_type.to_string(), op_type.to_string());
     let rules = if GROUP_OP_TYPES.contains(&op_type) {
         if !topic_is_private {
@@ -181,15 +204,31 @@ fn op_type(
                 op_type,
             });
         };
-        OpRules::DefinedByTool {
-            schema,
+        let schema = compiled_schema(schema, format!("{folder}/{SCHEMA_FILE}"), problems);
+        let validate = compiled_script(
             validate_source,
-        }
+            "validate",
+            format!("{folder}/{VALIDATE_FILE}"),
+            problems,
+        );
+        let (Some(schema), Some(validate)) = (schema, validate) else {
+            return Ok(None);
+        };
+        OpRules::DefinedByTool { schema, validate }
     };
-    Ok(OpType {
-        rules,
-        notify_source: op_files.notify_source,
-    })
+    let notify = match op_files.notify_source {
+        Some(source) => match compiled_script(
+            source,
+            "notify",
+            format!("{folder}/{NOTIFY_FILE}"),
+            problems,
+        ) {
+            Some(notify) => Some(notify),
+            None => return Ok(None),
+        },
+        None => None,
+    };
+    Ok(Some(OpType { rules, notify }))
 }
 
 fn parse_json<T: serde::de::DeserializeOwned>(
@@ -229,4 +268,31 @@ pub(crate) fn is_plain_relative_path(path: &str) -> bool {
         && path
             .split('/')
             .all(|part| !part.is_empty() && part != "." && part != "..")
+}
+
+fn compiled_schema(json: Value, file: String, problems: &mut Vec<Problem>) -> Option<Schema> {
+    Schema::compile(json)
+        .map_err(|reason| {
+            problems.push(Problem {
+                file,
+                kind: ProblemKind::InvalidSchema(reason),
+            })
+        })
+        .ok()
+}
+
+fn compiled_script(
+    source: String,
+    function: &str,
+    file: String,
+    problems: &mut Vec<Problem>,
+) -> Option<Script> {
+    Script::compile(source, function)
+        .map_err(|error| {
+            problems.push(Problem {
+                file,
+                kind: error.into(),
+            })
+        })
+        .ok()
 }

@@ -2,6 +2,5 @@ mod accepted;
 mod checks;
 mod fuzz;
 mod play;
-mod refs;
 
-pub use checks::{CHECKS_FILE, README_FILE, Report, check};
+pub use checks::{CHECKS_FILE, Finding, FindingKind, README_FILE, Report, check};

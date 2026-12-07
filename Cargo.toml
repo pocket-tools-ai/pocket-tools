@@ -8,10 +8,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2.0"
 
-sandbox = { path = "crates/sandbox" }
 tool-node = { path = "crates/tool-node" }
 tool = { path = "crates/tool" }
-schema = { path = "crates/schema" }
 tool-checks = { path = "crates/tool-checks" }
 tool-repository = { path = "crates/tool-repository" }
 tool-repository-server = { path = "crates/tool-repository-server" }

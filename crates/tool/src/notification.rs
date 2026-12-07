@@ -1,4 +1,4 @@
-use sandbox::{HostLookups, Limits, Sandbox, SandboxError};
+use crate::sandbox::{NOTIFY_LIMITS, SandboxError, TopicContext};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
@@ -54,11 +54,6 @@ pub struct BlobIcon {
     pub blob: String,
 }
 
-const NOTIFY_LIMITS: Limits = Limits {
-    steps: 2_000,
-    memory_bytes: 32 * 1024 * 1024,
-};
-
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum NotifyError {
     #[error("notify {0}")]
@@ -74,8 +69,7 @@ impl Tool {
         &self,
         topic_type: &str,
         op: &Op,
-        sandbox: &dyn Sandbox,
-        past: &dyn HostLookups,
+        context: &dyn TopicContext,
         me: &str,
     ) -> Result<Option<Notification>, NotifyError> {
         let declared = match self.op_type(topic_type, &op.op_type) {
@@ -83,21 +77,13 @@ impl Tool {
             Ok(OpTypeLookup::GroupManagement(declared)) => declared,
             Err(_) => None,
         };
-        let Some(notify_source) = declared.and_then(|op_type| op_type.notify_source.as_ref())
-        else {
+        let Some(notify) = declared.and_then(|op_type| op_type.notify.as_ref()) else {
             return Ok(None);
         };
         let mut ctx_values = Map::new();
         ctx_values.insert("me".to_string(), json!(me));
-        let returned = sandbox
-            .call(
-                notify_source,
-                "notify",
-                &json!(op),
-                &ctx_values,
-                past,
-                NOTIFY_LIMITS,
-            )
+        let returned = notify
+            .call("notify", &json!(op), &ctx_values, context, NOTIFY_LIMITS)
             .map_err(NotifyError::Failed)?;
         serde_json::from_value(returned)
             .map_err(|error| NotifyError::NotANotification(error.to_string()))

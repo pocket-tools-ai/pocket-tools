@@ -87,7 +87,7 @@ fn validate_message(
 ) -> Result<(), NodeError> {
     store
         .tool()
-        .validate_ephemeral(topic_type, message_type, payload, store.schema_validator())
+        .validate_ephemeral(topic_type, message_type, payload)
         .map_err(|rejection| match rejection {
             SchemaRejection::UnknownOpType(unknown) => NodeError::from(unknown),
             SchemaRejection::Schema(error) => NodeError::EphemeralRefused(error.to_string()),

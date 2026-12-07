@@ -1,14 +1,12 @@
 use std::collections::BTreeMap;
 
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use tool::ToolBundle;
-use tool_checks::{Report, check};
+use tool_checks::{Finding, FindingKind, Report, check};
 
 /// A shared list where `check-item` and `remove-item` refer to an `add-item`.
 fn list_tool() -> BTreeMap<&'static str, String> {
     let item = r#"{ "type": "object", "required": ["item"], "additionalProperties": false,
-        "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128, "refersTo": "add-item" } } }"#;
+        "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128 } } }"#;
     BTreeMap::from([
         ("manifest.json", r#"{ "name": "Compra", "icon": "icon.svg" }"#.to_string()),
         ("icon.svg", "<svg/>".to_string()),
@@ -46,12 +44,7 @@ fn check_files(files: &BTreeMap<&'static str, String>) -> Report {
             .collect(),
     )
     .unwrap();
-    check(
-        &bundle,
-        &JsonSchemaValidator::default(),
-        &QuickJsSandbox::default(),
-        1,
-    )
+    check(&bundle, 1)
 }
 
 fn with(path: &'static str, contents: &str) -> BTreeMap<&'static str, String> {
@@ -60,23 +53,28 @@ fn with(path: &'static str, contents: &str) -> BTreeMap<&'static str, String> {
     files
 }
 
-fn mentions(list: &[String], text: &str) -> bool {
-    list.iter().any(|item| item.contains(text))
+fn mentions(list: &[Finding], text: &str) -> bool {
+    list.iter().any(|finding| finding.message.contains(text))
+}
+
+fn has(list: &[Finding], kind: FindingKind) -> bool {
+    list.iter().any(|finding| finding.kind == kind)
 }
 
 #[test]
 fn a_sound_tool_passes_with_nothing_to_note() {
     let report = check_files(&list_tool());
-    assert_eq!(report.problems, Vec::<String>::new());
-    assert_eq!(report.notes, Vec::<String>::new());
+    assert_eq!(report.problems, Vec::new());
+    assert_eq!(report.notes, Vec::new());
     assert!(report.valid);
 }
 
 #[test]
 fn accepting_a_reference_to_nothing_is_a_problem() {
+    // Looks the item up, then forgets to refuse when there is none.
     let report = check_files(&with(
         "topics/items/ops/check-item/validate.js",
-        "export function validate() { return true; }",
+        "export function validate(op, ctx) { ctx.get(op.payload.item); return true; }",
     ));
     assert!(!report.valid);
     assert!(
@@ -87,7 +85,12 @@ fn accepting_a_reference_to_nothing_is_a_problem() {
         "{report:?}"
     );
     assert!(
-        mentions(&report.problems, "refers to an operation of type"),
+        has(&report.problems, FindingKind::AcceptsMissingReference),
+        "{report:?}"
+    );
+    // Found by watching ctx.get: the schema says nothing about references.
+    assert!(
+        has(&report.notes, FindingKind::AcceptsSeveralTypes),
         "{report:?}"
     );
 }
@@ -108,18 +111,6 @@ fn a_rule_that_needs_the_clock_never_accepts() {
         "export function validate(op) { return Date.now() > 0; }",
     ));
     assert!(mentions(&report.notes, "refused all"), "{report:?}");
-}
-
-#[test]
-fn refers_to_must_name_an_operation_type_of_the_topic() {
-    let report = check_files(&with(
-        "topics/items/ops/check-item/schema.json",
-        r#"{ "type": "object", "required": ["item"], "properties": { "item": { "type": "string", "refersTo": "add-iteem" } } }"#,
-    ));
-    assert!(
-        mentions(&report.problems, "refers to add-iteem"),
-        "{report:?}"
-    );
 }
 
 #[test]

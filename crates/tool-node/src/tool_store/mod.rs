@@ -12,9 +12,6 @@ use serde_json::Value;
 use tokio::sync::watch;
 use tool::{Tool, TopicId};
 
-use sandbox::Sandbox;
-use schema::SchemaValidator;
-
 use crate::{Database, NodeError, Op, Rejection, Topic, processors};
 
 /// Everything one author published in a topic that the rules accepted,
@@ -32,26 +29,15 @@ pub struct Log {
 pub struct ToolStore {
     tool: Arc<Tool>,
     database: Arc<Mutex<Database>>,
-    schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
-    sandbox: Arc<dyn Sandbox + Send + Sync>,
     /// Counts writes, so readers know when to look again.
     writes: Arc<watch::Sender<u64>>,
 }
 
 impl ToolStore {
-    /// `schema_validator` and `sandbox` run the tool's rules; one of each can serve
-    /// every tool, which keeps their caches warm.
-    pub fn new(
-        tool: Arc<Tool>,
-        database: Database,
-        schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
-        sandbox: Arc<dyn Sandbox + Send + Sync>,
-    ) -> Result<Self, NodeError> {
+    pub fn new(tool: Arc<Tool>, database: Database) -> Result<Self, NodeError> {
         let store = ToolStore {
             tool,
             database: Arc::new(Mutex::new(database)),
-            schema_validator,
-            sandbox,
             writes: Arc::new(watch::channel(0).0),
         };
         // The app may have stopped with operations half processed.
@@ -130,12 +116,7 @@ impl ToolStore {
             .ok_or_else(|| NodeError::UnknownTopic(topic.to_string()))?;
         let deps = database.heads(topic)?;
         self.tool
-            .validate_schema(
-                &topic_type,
-                op_type,
-                payload,
-                self.schema_validator.as_ref(),
-            )
+            .validate_schema(&topic_type, op_type, payload)
             .map_err(Rejection::from)?;
         let draft = Op {
             hash: String::new(),
@@ -150,17 +131,13 @@ impl ToolStore {
             deps: &draft.deps,
         };
         self.tool
-            .validate_rules(&topic_type, &draft, self.sandbox.as_ref(), &causal_past)
+            .validate_rules(&topic_type, &draft, &causal_past)
             .map_err(Rejection::from)?;
         Ok(deps)
     }
 
     pub fn tool(&self) -> &Tool {
         &self.tool
-    }
-
-    pub fn schema_validator(&self) -> &dyn SchemaValidator {
-        self.schema_validator.as_ref()
     }
 
     /// The type of a topic this device is subscribed to.

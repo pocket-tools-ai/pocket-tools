@@ -1,4 +1,3 @@
-use schema::SchemaValidator;
 use tool::{SchemaRejection, Tool};
 
 use crate::{Database, DatabaseError, Status, StoredOp};
@@ -7,16 +6,10 @@ use crate::{Database, DatabaseError, Status, StoredOp};
 pub fn process(
     database: &Database,
     tool: &Tool,
-    schema_validator: &dyn SchemaValidator,
     topic_type: &str,
     received: &StoredOp,
 ) -> Result<Result<(), SchemaRejection>, DatabaseError> {
-    let outcome = tool.validate_schema(
-        topic_type,
-        &received.op.op_type,
-        &received.op.payload,
-        schema_validator,
-    );
+    let outcome = tool.validate_schema(topic_type, &received.op.op_type, &received.op.payload);
     let status = match outcome {
         Ok(()) => Status::SchemaOk,
         Err(_) => Status::Rejected,

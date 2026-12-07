@@ -1,9 +1,4 @@
-use std::{
-    cell::Cell,
-    collections::HashMap,
-    rc::Rc,
-    sync::{Arc, Mutex},
-};
+use std::{cell::Cell, rc::Rc};
 
 use rquickjs::{
     Coerced, Context, Ctx, Error, Exception, Function, Module, Object, Runtime, WriteOptions,
@@ -11,7 +6,7 @@ use rquickjs::{
 };
 use serde_json::{Map, Value};
 
-use crate::{HostLookups, Limits, Sandbox, SandboxError};
+use super::{Limits, SandboxError, TopicContext};
 
 type CompileIntrinsics = (
     intrinsic::Eval,
@@ -32,29 +27,7 @@ type CallIntrinsics = (
     intrinsic::Promise,
 );
 
-/// Parses each module once and reuses its bytecode: the same few files run
-/// for every operation of a tool.
-#[derive(Default)]
-pub struct QuickJsSandbox {
-    bytecode_by_source: Mutex<HashMap<String, Arc<Vec<u8>>>>,
-}
-
-impl QuickJsSandbox {
-    fn bytecode(&self, source: &str) -> Result<Arc<Vec<u8>>, SandboxError> {
-        let mut bytecode_by_source = self
-            .bytecode_by_source
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
-        if let Some(bytecode) = bytecode_by_source.get(source) {
-            return Ok(bytecode.clone());
-        }
-        let bytecode = Arc::new(parse(source)?);
-        bytecode_by_source.insert(source.to_string(), bytecode.clone());
-        Ok(bytecode)
-    }
-}
-
-fn parse(source: &str) -> Result<Vec<u8>, SandboxError> {
+pub(super) fn compile(source: &str) -> Result<Vec<u8>, SandboxError> {
     let runtime = Runtime::new().map_err(|error| SandboxError::Threw(error.to_string()))?;
     let context = Context::custom::<CompileIntrinsics>(&runtime)
         .map_err(|error| SandboxError::Threw(error.to_string()))?;
@@ -65,84 +38,77 @@ fn parse(source: &str) -> Result<Vec<u8>, SandboxError> {
     })
 }
 
-impl QuickJsSandbox {
-    /// Runs `body` in a fresh runtime held to `limits`, telling the limits
-    /// running out apart from what the module threw.
-    fn in_fresh_runtime<T>(
-        &self,
-        limits: Limits,
-        body: impl for<'js> FnOnce(&Ctx<'js>) -> rquickjs::Result<T>,
-    ) -> Result<T, SandboxError> {
-        // A fresh runtime per call: nothing a module keeps in memory survives
-        // into the next call, and the step count always starts from zero.
-        let runtime = Runtime::new().map_err(|error| SandboxError::Threw(error.to_string()))?;
-        let context = Context::custom::<CallIntrinsics>(&runtime)
-            .map_err(|error| SandboxError::Threw(error.to_string()))?;
+/// Runs `body` in a fresh runtime held to `limits`, telling the limits
+/// running out apart from what the module threw.
+fn in_fresh_runtime<T>(
+    limits: Limits,
+    body: impl for<'js> FnOnce(&Ctx<'js>) -> rquickjs::Result<T>,
+) -> Result<T, SandboxError> {
+    // A fresh runtime per call: nothing a module keeps in memory survives
+    // into the next call, and the step count always starts from zero.
+    let runtime = Runtime::new().map_err(|error| SandboxError::Threw(error.to_string()))?;
+    let context = Context::custom::<CallIntrinsics>(&runtime)
+        .map_err(|error| SandboxError::Threw(error.to_string()))?;
 
-        let ran_out_of_steps = Rc::new(Cell::new(false));
-        runtime.set_interrupt_handler(Some(Box::new({
-            let ran_out_of_steps = ran_out_of_steps.clone();
-            let mut steps_left = limits.steps;
-            move || {
-                if steps_left == 0 {
-                    ran_out_of_steps.set(true);
-                    return true;
-                }
-                steps_left -= 1;
-                false
+    let ran_out_of_steps = Rc::new(Cell::new(false));
+    runtime.set_interrupt_handler(Some(Box::new({
+        let ran_out_of_steps = ran_out_of_steps.clone();
+        let mut steps_left = limits.steps;
+        move || {
+            if steps_left == 0 {
+                ran_out_of_steps.set(true);
+                return true;
             }
-        })));
-        runtime.set_memory_limit(limits.memory_bytes);
+            steps_left -= 1;
+            false
+        }
+    })));
+    runtime.set_memory_limit(limits.memory_bytes);
 
-        context.with(|ctx| {
-            body(&ctx).map_err(|error| {
-                if ran_out_of_steps.get() {
-                    return SandboxError::OutOfSteps;
-                }
-                if is_out_of_memory(&ctx, &error) {
-                    return SandboxError::OutOfMemory;
-                }
-                SandboxError::Threw(thrown_message(&ctx, error))
-            })
+    context.with(|ctx| {
+        body(&ctx).map_err(|error| {
+            if ran_out_of_steps.get() {
+                return SandboxError::OutOfSteps;
+            }
+            if is_out_of_memory(&ctx, &error) {
+                return SandboxError::OutOfMemory;
+            }
+            SandboxError::Threw(thrown_message(&ctx, error))
         })
-    }
+    })
 }
 
-impl Sandbox for QuickJsSandbox {
-    fn call(
-        &self,
-        source: &str,
-        function: &str,
-        args: &Value,
-        ctx_values: &Map<String, Value>,
-        host: &dyn HostLookups,
-        limits: Limits,
-    ) -> Result<Value, SandboxError> {
-        let bytecode = self.bytecode(source)?;
-        // SAFETY: rquickjs only accepts host functions that could outlive this
-        // call, but the runtime that owns them is dropped before it returns.
-        let host: &'static dyn HostLookups = unsafe { std::mem::transmute(host) };
-        self.in_fresh_runtime(limits, |ctx| {
-            run(ctx, &bytecode, function, args, ctx_values, host)
-        })
-    }
+pub(super) fn call(
+    bytecode: &[u8],
+    function: &str,
+    args: &Value,
+    ctx_values: &Map<String, Value>,
+    context: &dyn TopicContext,
+    limits: Limits,
+) -> Result<Value, SandboxError> {
+    // SAFETY: rquickjs only accepts host functions that could outlive this
+    // call, but the runtime that owns them is dropped before it returns.
+    let context: &'static dyn TopicContext = unsafe { std::mem::transmute(context) };
+    in_fresh_runtime(limits, |ctx| {
+        run(ctx, bytecode, function, args, ctx_values, context)
+    })
+}
 
-    fn exports(&self, source: &str, function: &str, limits: Limits) -> Result<(), SandboxError> {
-        let bytecode = self.bytecode(source)?;
-        let exported = self.in_fresh_runtime(limits, |ctx| {
-            let module = evaluate(ctx, &bytecode)?;
-            Ok(module.get::<_, rquickjs::Value>(function)?.is_function())
-        })?;
-        if !exported {
-            return Err(SandboxError::NotExported(function.to_string()));
-        }
-        Ok(())
+/// Whether the module loads and exports `function`, without calling it.
+pub(super) fn exports(bytecode: &[u8], function: &str, limits: Limits) -> Result<(), SandboxError> {
+    let exported = in_fresh_runtime(limits, |ctx| {
+        let module = evaluate(ctx, bytecode)?;
+        Ok(module.get::<_, rquickjs::Value>(function)?.is_function())
+    })?;
+    if !exported {
+        return Err(SandboxError::NotExported(function.to_string()));
     }
+    Ok(())
 }
 
 fn evaluate<'js>(ctx: &Ctx<'js>, bytecode: &[u8]) -> rquickjs::Result<Object<'js>> {
     ctx.globals().get::<_, Object>("Math")?.remove("random")?;
-    // SAFETY: the bytecode was written by this same engine in `parse`.
+    // SAFETY: the bytecode was written by this same engine in `compile`.
     let module = unsafe { Module::load(ctx.clone(), bytecode)? };
     let (module, evaluation) = module.eval()?;
     evaluation.finish::<()>()?;
@@ -155,7 +121,7 @@ fn run<'js>(
     function: &str,
     args: &Value,
     ctx_values: &Map<String, Value>,
-    host: &'static dyn HostLookups,
+    host: &'static dyn TopicContext,
 ) -> rquickjs::Result<Value> {
     let module = evaluate(ctx, bytecode)?;
     let function: Function = module.get(function)?;
@@ -171,7 +137,7 @@ fn run<'js>(
 fn ctx_object<'js>(
     ctx: &Ctx<'js>,
     ctx_values: &Map<String, Value>,
-    host: &'static dyn HostLookups,
+    host: &'static dyn TopicContext,
 ) -> rquickjs::Result<Object<'js>> {
     let values_json = Value::Object(ctx_values.clone()).to_string();
     let lookups: Object = ctx.json_parse(values_json)?.get()?;

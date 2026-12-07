@@ -4,7 +4,6 @@ use referencing::{Draft, Resolver};
 use serde_json::{Map, Value, json};
 
 use super::{NOT_EMPTY, hex};
-use crate::refs;
 
 const STRINGS: [&str; 13] = [
     "",
@@ -34,29 +33,21 @@ const MAX_VALUES: usize = 2_000;
 // does not fit, instead of filling memory.
 const MAX_LENGTH: usize = 1_000;
 
-/// Makes up payloads from an operation type's JSON Schema. Where the schema
-/// says `refersTo`, it asks `pick_ref(random, targets, pointer)` for the hash.
-pub struct PayloadGenerator<'a, F: FnMut(&mut ChaCha8Rng, &[String], &str) -> String> {
+/// Makes up payloads from an operation type's JSON Schema.
+pub struct PayloadGenerator<'a> {
     random: &'a mut ChaCha8Rng,
     root: &'a Value,
     resolver: Resolver<'a>,
-    pick_ref: F,
     values_left: usize,
 }
 
-impl<'a, F: FnMut(&mut ChaCha8Rng, &[String], &str) -> String> PayloadGenerator<'a, F> {
+impl<'a> PayloadGenerator<'a> {
     /// `resolver` looks up the `$ref`s in `root`, which its registry holds.
-    pub fn new(
-        random: &'a mut ChaCha8Rng,
-        root: &'a Value,
-        resolver: Resolver<'a>,
-        pick_ref: F,
-    ) -> Self {
+    pub fn new(random: &'a mut ChaCha8Rng, root: &'a Value, resolver: Resolver<'a>) -> Self {
         PayloadGenerator {
             random,
             root,
             resolver,
-            pick_ref,
             values_left: MAX_VALUES,
         }
     }
@@ -64,10 +55,10 @@ impl<'a, F: FnMut(&mut ChaCha8Rng, &[String], &str) -> String> PayloadGenerator<
     pub fn payload(&mut self) -> Value {
         self.values_left = MAX_VALUES;
         let resolver = self.resolver.clone();
-        self.value(self.root, &resolver, "", 0)
+        self.value(self.root, &resolver, 0)
     }
 
-    fn value(&mut self, raw: &Value, resolver: &Resolver<'a>, path: &str, depth: usize) -> Value {
+    fn value(&mut self, raw: &Value, resolver: &Resolver<'a>, depth: usize) -> Value {
         if depth > MAX_REQUIRED_DEPTH || self.values_left == 0 {
             return Value::Null;
         }
@@ -76,10 +67,6 @@ impl<'a, F: FnMut(&mut ChaCha8Rng, &[String], &str) -> String> PayloadGenerator<
         let Value::Object(_) = schema else {
             return self.anything();
         };
-        if let Some(targets) = schema.get(refs::KEYWORD).and_then(refs::targets) {
-            let at = if path.is_empty() { "/" } else { path };
-            return Value::String((self.pick_ref)(self.random, &targets, at));
-        }
         if let Some(constant) = schema.get("const") {
             return constant.clone();
         }
@@ -90,16 +77,13 @@ impl<'a, F: FnMut(&mut ChaCha8Rng, &[String], &str) -> String> PayloadGenerator<
         }
         if let Some(Value::Array(examples)) = schema.get("examples")
             && !examples.is_empty()
-            // An example that refers to something would point at nothing here;
-            // a false alarm only skips the example.
-            && !schema.to_string().contains(refs::KEYWORD)
             && self.random.random_bool(0.3)
         {
             return examples.choose(self.random).expect(NOT_EMPTY).clone();
         }
         match self.type_of(&schema).as_str() {
-            "object" => self.object(&schema, &resolver, path, depth),
-            "array" => self.array(&schema, &resolver, path, depth),
+            "object" => self.object(&schema, &resolver, depth),
+            "array" => self.array(&schema, &resolver, depth),
             "string" => self.string(&schema),
             "integer" => self.number(&schema, true),
             "number" => self.number(&schema, false),
@@ -204,13 +188,7 @@ impl<'a, F: FnMut(&mut ChaCha8Rng, &[String], &str) -> String> PayloadGenerator<
         (schema, resolver)
     }
 
-    fn object(
-        &mut self,
-        schema: &Value,
-        resolver: &Resolver<'a>,
-        path: &str,
-        depth: usize,
-    ) -> Value {
+    fn object(&mut self, schema: &Value, resolver: &Resolver<'a>, depth: usize) -> Value {
         let required: Vec<String> = schema
             .get("required")
             .and_then(Value::as_array)
@@ -228,7 +206,7 @@ impl<'a, F: FnMut(&mut ChaCha8Rng, &[String], &str) -> String> PayloadGenerator<
         let mut result = Map::new();
         for (key, child) in &properties {
             if required.contains(key) || (depth < MAX_DEPTH && self.random.random_bool(0.6)) {
-                let value = self.value(child, resolver, &format!("{path}/{key}"), depth + 1);
+                let value = self.value(child, resolver, depth + 1);
                 result.insert(key.clone(), value);
             }
         }
@@ -238,20 +216,14 @@ impl<'a, F: FnMut(&mut ChaCha8Rng, &[String], &str) -> String> PayloadGenerator<
             .unwrap_or(Value::Bool(true));
         for key in &required {
             if !result.contains_key(key) {
-                let value = self.value(&extra, resolver, &format!("{path}/{key}"), depth + 1);
+                let value = self.value(&extra, resolver, depth + 1);
                 result.insert(key.clone(), value);
             }
         }
         Value::Object(result)
     }
 
-    fn array(
-        &mut self,
-        schema: &Value,
-        resolver: &Resolver<'a>,
-        path: &str,
-        depth: usize,
-    ) -> Value {
+    fn array(&mut self, schema: &Value, resolver: &Resolver<'a>, depth: usize) -> Value {
         let prefix = schema
             .get("prefixItems")
             .and_then(Value::as_array)
@@ -284,13 +256,12 @@ impl<'a, F: FnMut(&mut ChaCha8Rng, &[String], &str) -> String> PayloadGenerator<
             if child == Value::Bool(false) {
                 break;
             }
-            let at = format!("{path}/{index}");
-            let mut item = self.value(&child, resolver, &at, depth + 1);
+            let mut item = self.value(&child, resolver, depth + 1);
             for _ in 0..5 {
                 if !unique || !result.contains(&item) {
                     break;
                 }
-                item = self.value(&child, resolver, &at, depth + 1);
+                item = self.value(&child, resolver, depth + 1);
             }
             result.push(item);
         }
@@ -424,51 +395,16 @@ mod tests {
         let make = || {
             let registry = crate::fuzz::registry(&schema).unwrap();
             let mut random = ChaCha8Rng::seed_from_u64(7);
-            let mut generator =
-                PayloadGenerator::new(&mut random, &schema, resolver(&registry), |_, _, _| {
-                    String::new()
-                });
+            let mut generator = PayloadGenerator::new(&mut random, &schema, resolver(&registry));
             (0..20).map(|_| generator.payload()).collect::<Vec<_>>()
         };
         assert_eq!(make(), make());
     }
 
-    #[test]
-    fn references_are_filled_by_the_caller() {
-        let schema = json!({
-            "type": "object",
-            "required": ["polls"],
-            "properties": {
-                "polls": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string", "refersTo": "create-poll" } }
-            }
-        });
-        let registry = crate::fuzz::registry(&schema).unwrap();
-        let mut random = ChaCha8Rng::seed_from_u64(1);
-        let mut asked = Vec::new();
-        let payload = PayloadGenerator::new(
-            &mut random,
-            &schema,
-            resolver(&registry),
-            |_, targets, at| {
-                asked.push((targets.to_vec(), at.to_string()));
-                "the-hash".to_string()
-            },
-        )
-        .payload();
-        assert_eq!(payload, json!({ "polls": ["the-hash", "the-hash"] }));
-        assert_eq!(
-            asked[1],
-            (vec!["create-poll".to_string()], "/polls/1".to_string())
-        );
-    }
-
     fn payloads(schema: &Value) -> Vec<Value> {
         let registry = crate::fuzz::registry(&schema).unwrap();
         let mut random = ChaCha8Rng::seed_from_u64(3);
-        let mut generator =
-            PayloadGenerator::new(&mut random, schema, resolver(&registry), |_, _, _| {
-                String::new()
-            });
+        let mut generator = PayloadGenerator::new(&mut random, schema, resolver(&registry));
         (0..20).map(|_| generator.payload()).collect()
     }
 

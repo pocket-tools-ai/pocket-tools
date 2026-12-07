@@ -1,15 +1,17 @@
-use sandbox::{HostLookups, Sandbox, SandboxError};
-use schema::{SchemaError, SchemaValidator};
 use serde_json::{Map, Value, json};
 
-use crate::{Op, OpRules, OpType, OpTypeLookup, Tool, UnknownOpType};
+use crate::{
+    Op, OpRules, OpType, OpTypeLookup, Tool, UnknownOpType,
+    sandbox::{SandboxError, TopicContext, VALIDATE_LIMITS},
+    schema::SchemaMismatch,
+};
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum SchemaRejection {
     #[error(transparent)]
     UnknownOpType(#[from] UnknownOpType),
     #[error("the payload does not fit the schema: {0}")]
-    Schema(SchemaError),
+    Schema(SchemaMismatch),
 }
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
@@ -32,18 +34,16 @@ pub enum ValidationError {
 
 impl Tool {
     /// The schema, then `validate`: what every node decides about `op`.
-    /// `past` must only answer for operations `op` depends on, directly or
+    /// `context` must only answer for operations `op` depends on, directly or
     /// not: anything else would let two peers disagree.
     pub fn validate(
         &self,
         topic_type: &str,
         op: &Op,
-        schema_validator: &dyn SchemaValidator,
-        sandbox: &dyn Sandbox,
-        past: &dyn HostLookups,
+        context: &dyn TopicContext,
     ) -> Result<(), ValidationError> {
-        self.validate_schema(topic_type, &op.op_type, &op.payload, schema_validator)?;
-        self.validate_rules(topic_type, op, sandbox, past)?;
+        self.validate_schema(topic_type, &op.op_type, &op.payload)?;
+        self.validate_rules(topic_type, op, context)?;
         Ok(())
     }
 
@@ -52,7 +52,6 @@ impl Tool {
         topic_type: &str,
         op_type: &str,
         payload: &Value,
-        schema_validator: &dyn SchemaValidator,
     ) -> Result<(), SchemaRejection> {
         let OpTypeLookup::DefinedByTool(OpType {
             rules: OpRules::DefinedByTool { schema, .. },
@@ -61,9 +60,7 @@ impl Tool {
         else {
             return Ok(());
         };
-        schema_validator
-            .check(schema, payload)
-            .map_err(SchemaRejection::Schema)
+        schema.check(payload).map_err(SchemaRejection::Schema)
     }
 
     /// Only exactly `true` from the operation type's `validate` accepts.
@@ -71,26 +68,22 @@ impl Tool {
         &self,
         topic_type: &str,
         op: &Op,
-        sandbox: &dyn Sandbox,
-        past: &dyn HostLookups,
+        context: &dyn TopicContext,
     ) -> Result<(), RulesRejection> {
         let OpTypeLookup::DefinedByTool(OpType {
-            rules: OpRules::DefinedByTool {
-                validate_source, ..
-            },
+            rules: OpRules::DefinedByTool { validate, .. },
             ..
         }) = self.op_type(topic_type, &op.op_type)?
         else {
             return Ok(());
         };
-        let verdict = sandbox
+        let verdict = validate
             .call(
-                validate_source,
                 "validate",
                 &json!(op),
                 &Map::new(),
-                past,
-                sandbox::VALIDATE_LIMITS,
+                context,
+                VALIDATE_LIMITS,
             )
             .map_err(RulesRejection::Failed)?;
         if verdict == Value::Bool(true) {
@@ -105,11 +98,9 @@ impl Tool {
         topic_type: &str,
         message_type: &str,
         payload: &Value,
-        schema_validator: &dyn SchemaValidator,
     ) -> Result<(), SchemaRejection> {
-        let schema = self.ephemeral_schema(topic_type, message_type)?;
-        schema_validator
-            .check(schema, payload)
+        self.ephemeral_schema(topic_type, message_type)?
+            .check(payload)
             .map_err(SchemaRejection::Schema)
     }
 }

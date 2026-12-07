@@ -7,9 +7,6 @@ edition = "2024"
 rand = "0.10"
 rand_chacha = "0.10"
 referencing = { version = "0.64.1", default-features = false }
-jsonschema = { version = "0.64.1", default-features = false }
-sandbox = { workspace = true }
-schema = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tool = { workspace = true }

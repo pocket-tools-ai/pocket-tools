@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
-use sandbox::HostLookups;
 use serde_json::Value;
+use tool::TopicContext;
 
 /// Operations accepted so far in one topic, in the order they were written,
 /// standing in for the causal past the app gives `validate`.
@@ -23,7 +23,7 @@ impl Accepted {
     }
 }
 
-impl HostLookups for Accepted {
+impl TopicContext for Accepted {
     fn get(&self, hash: &str) -> Option<Value> {
         self.index_by_hash
             .get(hash)

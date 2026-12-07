@@ -1,4 +1,3 @@
-use sandbox::Sandbox;
 use tool::{RulesRejection, Tool};
 
 use super::CausalPast;
@@ -8,7 +7,6 @@ use crate::{Database, DatabaseError, Status, StoredOp};
 pub fn process(
     database: &Database,
     tool: &Tool,
-    sandbox: &dyn Sandbox,
     topic_type: &str,
     schema_ok: &StoredOp,
 ) -> Result<Result<(), RulesRejection>, DatabaseError> {
@@ -16,7 +14,7 @@ pub fn process(
         database,
         deps: &schema_ok.op.deps,
     };
-    let outcome = tool.validate_rules(topic_type, &schema_ok.op, sandbox, &causal_past);
+    let outcome = tool.validate_rules(topic_type, &schema_ok.op, &causal_past);
     let status = match outcome {
         Ok(()) => Status::Valid,
         Err(_) => Status::Rejected,

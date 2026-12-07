@@ -42,9 +42,6 @@ use tokio_stream::StreamExt;
 use processors::Envelope;
 use tool::Tool;
 
-use sandbox::Sandbox;
-use schema::SchemaValidator;
-
 use mailbox::ToolMailboxStore;
 pub use mailbox::{AuthorLog, MailboxOperation};
 
@@ -101,15 +98,10 @@ fn p2panda_topic(topic_id: &TopicId) -> p2panda::Topic {
     p2panda::Topic::from(*topic_id.as_bytes())
 }
 
-fn open_store(
-    tool: Arc<Tool>,
-    schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
-    sandbox: Arc<dyn Sandbox + Send + Sync>,
-    dir: &Path,
-) -> Result<ToolStore, ToolNodeError> {
+fn open_store(tool: Arc<Tool>, dir: &Path) -> Result<ToolStore, ToolNodeError> {
     let database = Database::open(&dir.join(DATA_DATABASE))
         .map_err(|error| ToolNodeError::Database(error.to_string()))?;
-    Ok(ToolStore::new(tool, database, schema_validator, sandbox)?)
+    Ok(ToolStore::new(tool, database)?)
 }
 
 async fn open_pool(path: &Path) -> Result<sqlx::SqlitePool, ToolNodeError> {
@@ -143,12 +135,10 @@ impl ToolNode {
     /// this tool's databases.
     pub async fn open(
         tool: Arc<Tool>,
-        schema_validator: Arc<dyn SchemaValidator + Send + Sync>,
-        sandbox: Arc<dyn Sandbox + Send + Sync>,
         credentials: Credentials,
         dir: &Path,
     ) -> Result<Self, ToolNodeError> {
-        let store = open_store(tool, schema_validator, sandbox, dir)?;
+        let store = open_store(tool, dir)?;
         // Shared with p2panda so the mailbox store can read its logs.
         let pool = open_pool(&dir.join(NETWORK_DATABASE)).await?;
         let p2panda = p2panda::Node::builder()

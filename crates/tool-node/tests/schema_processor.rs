@@ -1,7 +1,6 @@
 mod fixtures;
 
 use fixtures::word_list;
-use schema::{JsonSchemaValidator, SchemaError};
 use serde_json::json;
 use tool::SchemaRejection as Rejection;
 use tool::UnknownOpType;
@@ -9,72 +8,50 @@ use tool::UnknownOpType;
 #[test]
 fn the_payload_must_fit_the_schema() {
     let tool = word_list(false, &[]);
-    let validator = JsonSchemaValidator::default();
     assert_eq!(
-        tool.validate_schema("words", "add-word", &json!({ "word": "poma" }), &validator),
+        tool.validate_schema("words", "add-word", &json!({ "word": "poma" })),
         Ok(())
     );
     assert!(matches!(
-        tool.validate_schema("words", "add-word", &json!({ "word": 3 }), &validator),
-        Err(Rejection::Schema(SchemaError::Mismatch(_)))
+        tool.validate_schema("words", "add-word", &json!({ "word": 3 })),
+        Err(Rejection::Schema(_))
     ));
     assert!(matches!(
         tool.validate_schema(
             "words",
             "add-word",
-            &json!({ "word": "poma", "extra": true }),
-            &validator
+            &json!({ "word": "poma", "extra": true })
         ),
-        Err(Rejection::Schema(SchemaError::Mismatch(_)))
+        Err(Rejection::Schema(_))
     ));
 }
 
 #[test]
 fn unknown_topic_and_op_types_are_rejected() {
     let tool = word_list(false, &[]);
-    let validator = JsonSchemaValidator::default();
     assert_eq!(
-        tool.validate_schema("songs", "add-word", &json!({}), &validator),
+        tool.validate_schema("songs", "add-word", &json!({})),
         Err(Rejection::UnknownOpType(UnknownOpType::TopicType(
             "songs".to_string()
         )))
     );
     assert!(matches!(
-        tool.validate_schema("words", "delete-everything", &json!({}), &validator),
+        tool.validate_schema("words", "delete-everything", &json!({})),
         Err(Rejection::UnknownOpType(UnknownOpType::OpType { .. }))
     ));
 }
 
 #[test]
 fn group_ops_pass_in_private_topics_only() {
-    let validator = JsonSchemaValidator::default();
     let private = word_list(true, &[]);
     assert_eq!(
-        private.validate_schema("words", "add-member", &json!({ "anything": 1 }), &validator),
+        private.validate_schema("words", "add-member", &json!({ "anything": 1 })),
         Ok(())
     );
 
     let public = word_list(false, &[]);
     assert!(matches!(
-        public.validate_schema("words", "add-member", &json!({}), &validator),
+        public.validate_schema("words", "add-member", &json!({})),
         Err(Rejection::UnknownOpType(_))
-    ));
-}
-
-#[test]
-fn a_broken_schema_rejects_every_payload() {
-    let bad_schema = [(
-        "topics/words/ops/add-word/schema.json",
-        r#"{ "type": "no-such-type" }"#,
-    )];
-    let tool = word_list(false, &bad_schema);
-    assert!(matches!(
-        tool.validate_schema(
-            "words",
-            "add-word",
-            &json!({ "word": "poma" }),
-            &JsonSchemaValidator::default()
-        ),
-        Err(Rejection::Schema(SchemaError::InvalidSchema(_)))
     ));
 }

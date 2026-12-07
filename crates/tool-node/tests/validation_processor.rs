@@ -1,13 +1,13 @@
 mod fixtures;
 
 use fixtures::{op, word_list};
-use sandbox::{HostLookups, NoLookups, QuickJsSandbox, SandboxError};
 use serde_json::{Value, json};
 use tool::RulesRejection as Rejection;
+use tool::{NoContext, SandboxError, TopicContext};
 
 struct PastWithOneWord;
 
-impl HostLookups for PastWithOneWord {
+impl TopicContext for PastWithOneWord {
     fn get(&self, hash: &str) -> Option<Value> {
         (hash == "word-hash").then(|| json!(op("add-word", json!({ "word": "poma" }))))
     }
@@ -20,13 +20,11 @@ impl HostLookups for PastWithOneWord {
 #[test]
 fn validate_must_return_true() {
     let tool = word_list(false, &[]);
-    let sandbox = QuickJsSandbox::default();
     assert_eq!(
         tool.validate_rules(
             "words",
             &op("add-word", json!({ "word": "poma" })),
-            &sandbox,
-            &NoLookups
+            &NoContext
         ),
         Ok(())
     );
@@ -34,8 +32,7 @@ fn validate_must_return_true() {
         tool.validate_rules(
             "words",
             &op("add-word", json!({ "word": "  " })),
-            &sandbox,
-            &NoLookups
+            &NoContext
         ),
         Err(Rejection::NotTrue(serde_json::Value::Bool(false)))
     );
@@ -44,16 +41,15 @@ fn validate_must_return_true() {
 #[test]
 fn validate_sees_the_causal_past_and_nothing_else() {
     let tool = word_list(false, &[]);
-    let sandbox = QuickJsSandbox::default();
     let known = op("mark-learned", json!({ "word": "word-hash" }));
     assert_eq!(
-        tool.validate_rules("words", &known, &sandbox, &PastWithOneWord),
+        tool.validate_rules("words", &known, &PastWithOneWord),
         Ok(())
     );
 
     let elsewhere = op("mark-learned", json!({ "word": "somewhere-else" }));
     assert!(matches!(
-        tool.validate_rules("words", &elsewhere, &sandbox, &PastWithOneWord),
+        tool.validate_rules("words", &elsewhere, &PastWithOneWord),
         Err(Rejection::Failed(SandboxError::Threw(_)))
     ));
 }
@@ -69,41 +65,17 @@ fn a_validate_that_never_ends_rejects_the_op() {
         tool.validate_rules(
             "words",
             &op("add-word", json!({ "word": "poma" })),
-            &QuickJsSandbox::default(),
-            &NoLookups
+            &NoContext
         ),
         Err(Rejection::Failed(SandboxError::OutOfSteps))
     );
 }
 
 #[test]
-fn a_validate_that_is_not_javascript_rejects_the_op() {
-    let broken = [(
-        "topics/words/ops/add-word/validate.js",
-        "export function validate( {",
-    )];
-    let tool = word_list(false, &broken);
-    assert!(matches!(
-        tool.validate_rules(
-            "words",
-            &op("add-word", json!({ "word": "poma" })),
-            &QuickJsSandbox::default(),
-            &NoLookups
-        ),
-        Err(Rejection::Failed(SandboxError::InvalidSource(_)))
-    ));
-}
-
-#[test]
 fn group_ops_are_not_the_tools_to_judge() {
     let tool = word_list(true, &[]);
     assert_eq!(
-        tool.validate_rules(
-            "words",
-            &op("add-member", json!({})),
-            &QuickJsSandbox::default(),
-            &NoLookups
-        ),
+        tool.validate_rules("words", &op("add-member", json!({})), &NoContext),
         Ok(())
     );
 }
