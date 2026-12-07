@@ -1,0 +1,13 @@
+[package]
+name = "json-schema-values"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rand = "0.10"
+rand_chacha = "0.10"
+referencing = { version = "0.64.1", default-features = false }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

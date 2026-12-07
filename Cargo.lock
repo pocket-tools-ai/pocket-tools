@@ -4419,6 +4419,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "json-schema-values"
+version = "0.1.0"
+dependencies = [
+ "rand 0.10.4",
+ "rand_chacha 0.10.0",
+ "referencing",
+ "serde_json",
+]
+
+[[package]]
 name = "jsonptr"
 version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -9243,9 +9253,9 @@ dependencies = [
 name = "tool-checks"
 version = "0.1.0"
 dependencies = [
+ "json-schema-values",
  "rand 0.10.4",
  "rand_chacha 0.10.0",
- "referencing",
  "serde",
  "serde_json",
  "tool",

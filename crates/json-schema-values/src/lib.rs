@@ -1,9 +1,11 @@
 use rand::{RngExt, seq::IndexedRandom};
 use rand_chacha::ChaCha8Rng;
-use referencing::{Draft, Resolver};
+use referencing::{Draft, Registry, Resolver};
 use serde_json::{Map, Value, json};
 
-use super::{NOT_EMPTY, hex};
+const NOT_EMPTY: &str = "picks only from lists that have something";
+// Only names the schema while its $refs are looked up.
+const SCHEMA_URI: &str = "urn:json-schema-values:schema";
 
 const STRINGS: [&str; 13] = [
     "",
@@ -33,18 +35,42 @@ const MAX_VALUES: usize = 2_000;
 // does not fit, instead of filling memory.
 const MAX_LENGTH: usize = 1_000;
 
-/// Makes up payloads from an operation type's JSON Schema.
-pub struct PayloadGenerator<'a> {
+/// Makes up values from a JSON Schema: deterministic for a seed, and bounded,
+/// so a schema that refers to itself or asks for huge lengths cannot hang or
+/// fill memory. A value may still not fit its schema; check it.
+pub struct Generator<'a> {
+    schema: &'a Value,
+    registry: Registry<'a>,
+}
+
+impl<'a> Generator<'a> {
+    /// None when the schema's `$ref`s cannot be resolved.
+    pub fn new(schema: &'a Value) -> Option<Self> {
+        let registry = Registry::new()
+            .draft(Draft::Draft202012)
+            .add(SCHEMA_URI, schema)
+            .ok()?
+            .prepare()
+            .ok()?;
+        Some(Generator { schema, registry })
+    }
+
+    pub fn generate(&self, rng: &mut ChaCha8Rng) -> Value {
+        let base = referencing::uri::from_str(SCHEMA_URI).expect("a valid URI");
+        Walk::new(rng, self.schema, self.registry.resolver(base)).run()
+    }
+}
+
+struct Walk<'a> {
     random: &'a mut ChaCha8Rng,
     root: &'a Value,
     resolver: Resolver<'a>,
     values_left: usize,
 }
 
-impl<'a> PayloadGenerator<'a> {
-    /// `resolver` looks up the `$ref`s in `root`, which its registry holds.
-    pub fn new(random: &'a mut ChaCha8Rng, root: &'a Value, resolver: Resolver<'a>) -> Self {
-        PayloadGenerator {
+impl<'a> Walk<'a> {
+    fn new(random: &'a mut ChaCha8Rng, root: &'a Value, resolver: Resolver<'a>) -> Self {
+        Walk {
             random,
             root,
             resolver,
@@ -52,8 +78,7 @@ impl<'a> PayloadGenerator<'a> {
         }
     }
 
-    pub fn payload(&mut self) -> Value {
-        self.values_left = MAX_VALUES;
+    fn run(&mut self) -> Value {
         let resolver = self.resolver.clone();
         self.value(self.root, &resolver, 0)
     }
@@ -372,15 +397,17 @@ fn merge(base: Value, extra: &Value) -> Value {
     Value::Object(base)
 }
 
+fn hex(rng: &mut ChaCha8Rng) -> String {
+    (0..32)
+        .map(|_| format!("{:02x}", rng.random::<u8>()))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::*;
     use rand::SeedableRng;
-    use referencing::Registry;
 
-    fn resolver<'a>(registry: &'a Registry<'a>) -> Resolver<'a> {
-        registry.resolver(referencing::uri::from_str(crate::fuzz::SCHEMA_URI).unwrap())
-    }
+    use super::*;
 
     #[test]
     fn the_same_seed_makes_the_same_payloads() {
@@ -392,20 +419,20 @@ mod tests {
                 "options": { "type": "array", "minItems": 2, "maxItems": 5, "items": { "type": "string" } }
             }
         });
+        let generator = Generator::new(&schema).unwrap();
         let make = || {
-            let registry = crate::fuzz::registry(&schema).unwrap();
-            let mut random = ChaCha8Rng::seed_from_u64(7);
-            let mut generator = PayloadGenerator::new(&mut random, &schema, resolver(&registry));
-            (0..20).map(|_| generator.payload()).collect::<Vec<_>>()
+            let mut rng = ChaCha8Rng::seed_from_u64(7);
+            (0..20)
+                .map(|_| generator.generate(&mut rng))
+                .collect::<Vec<_>>()
         };
         assert_eq!(make(), make());
     }
 
     fn payloads(schema: &Value) -> Vec<Value> {
-        let registry = crate::fuzz::registry(&schema).unwrap();
-        let mut random = ChaCha8Rng::seed_from_u64(3);
-        let mut generator = PayloadGenerator::new(&mut random, schema, resolver(&registry));
-        (0..20).map(|_| generator.payload()).collect()
+        let generator = Generator::new(schema).unwrap();
+        let mut rng = ChaCha8Rng::seed_from_u64(3);
+        (0..20).map(|_| generator.generate(&mut rng)).collect()
     }
 
     #[test]

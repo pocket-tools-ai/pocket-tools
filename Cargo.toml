@@ -10,6 +10,7 @@ thiserror = "2.0"
 
 tool-node = { path = "crates/tool-node" }
 tool = { path = "crates/tool" }
+json-schema-values = { path = "crates/json-schema-values" }
 tool-checks = { path = "crates/tool-checks" }
 tool-repository = { path = "crates/tool-repository" }
 tool-repository-server = { path = "crates/tool-repository-server" }

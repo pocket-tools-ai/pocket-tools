@@ -6,10 +6,10 @@ edition = "2024"
 [dependencies]
 rand = "0.10"
 rand_chacha = "0.10"
-referencing = { version = "0.64.1", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tool = { workspace = true }
+json-schema-values = { workspace = true }
 
 [lints]
 workspace = true

@@ -5,13 +5,10 @@ use std::{
 
 use rand::{RngExt, SeedableRng, seq::IndexedRandom};
 use rand_chacha::ChaCha8Rng;
-use referencing::{Draft, Registry};
 use serde_json::{Value, json};
 use tool::{Op, RulesRejection, SandboxError, Schema, Tool, TopicContext};
 
-mod generate;
-
-use generate::PayloadGenerator;
+use json_schema_values::Generator;
 
 use crate::{
     accepted::Accepted,
@@ -20,8 +17,6 @@ use crate::{
 
 const MAX_EXAMPLE_CHARS: usize = 200;
 const NOT_EMPTY: &str = "picks only from lists that have something";
-// Only names the schema while its $refs are looked up.
-const SCHEMA_URI: &str = "urn:einesdebutxaca:schema";
 // How often a round first looks for references in its payload. Each look
 // costs one more run of validate.js.
 const LOOK_FOR_REFERENCES: f64 = 0.25;
@@ -51,7 +46,7 @@ struct Rules<'a> {
     op_type: &'a str,
     folder: String,
     schema: &'a Schema,
-    registry: Option<Registry<'a>>,
+    generator: Option<Generator<'a>>,
 }
 
 /// A payload field that holds another operation's hash.
@@ -83,7 +78,7 @@ pub fn run(tool: &Tool, seed: u32) -> Findings {
             op_type,
             folder: format!("topics/{topic_type}/ops/{op_type}"),
             schema,
-            registry: registry(schema.json()),
+            generator: Generator::new(schema.json()),
         });
     }
     let mut findings = Findings::default();
@@ -235,11 +230,9 @@ fn fuzz_topic(
 }
 
 fn fitting_payload(rules: &Rules, rng: &mut ChaCha8Rng) -> Option<Value> {
-    let registry = rules.registry.as_ref()?;
-    let base = referencing::uri::from_str(SCHEMA_URI).expect("a valid URI");
+    let generator = rules.generator.as_ref()?;
     for _ in 0..8 {
-        let resolver = registry.resolver(base.clone());
-        let payload = PayloadGenerator::new(rng, rules.schema.json(), resolver).payload();
+        let payload = generator.generate(rng);
         if rules.schema.check(&payload).is_ok() {
             return Some(payload);
         }
@@ -520,13 +513,4 @@ fn hex(rng: &mut ChaCha8Rng) -> String {
     (0..32)
         .map(|_| format!("{:02x}", rng.random::<u8>()))
         .collect()
-}
-
-fn registry(schema: &Value) -> Option<Registry<'_>> {
-    Registry::new()
-        .draft(Draft::Draft202012)
-        .add(SCHEMA_URI, schema)
-        .ok()?
-        .prepare()
-        .ok()
 }
