@@ -1,4 +1,7 @@
-use serde_json::Value;
+use std::sync::{Arc, Mutex};
+
+use jsonschema::{Keyword, ValidationError, paths::Location};
+use serde_json::{Map, Value};
 use tool::Tool;
 
 use crate::checks::defined_op_types;
@@ -9,10 +12,9 @@ use crate::checks::defined_op_types;
 /// the right type, the wrong type and nothing.
 pub const KEYWORD: &str = "refersTo";
 
-/// The operation types a schema node's `refersTo` names, if it has one that
-/// is well formed.
-pub fn targets(node: &Value) -> Option<Vec<String>> {
-    match node.get(KEYWORD)? {
+/// The operation types a `refersTo` value names, if it is well formed.
+pub fn targets(value: &Value) -> Option<Vec<String>> {
+    match value {
         Value::String(target) => Some(vec![target.clone()]),
         Value::Array(list) => list
             .iter()
@@ -23,56 +25,54 @@ pub fn targets(node: &Value) -> Option<Vec<String>> {
     }
 }
 
-/// Every `refersTo` in a schema, as (JSON pointer, its targets if well formed).
-pub fn find(schema: &Value) -> Vec<(String, Option<Vec<String>>)> {
-    let mut found = Vec::new();
-    walk(schema, "", &mut found);
-    found
+struct Annotation;
+
+impl<'i> Keyword<'i> for Annotation {
+    fn validate(&self, _: &'i Value) -> Result<(), ValidationError<'i>> {
+        Ok(())
+    }
+
+    fn is_valid(&self, _: &'i Value) -> bool {
+        true
+    }
 }
 
-fn walk(node: &Value, at: &str, found: &mut Vec<(String, Option<Vec<String>>)>) {
-    let Value::Object(map) = node else {
-        return;
-    };
-    if map.contains_key(KEYWORD) {
-        let path = if at.is_empty() { "/" } else { at };
-        found.push((path.to_string(), targets(node)));
+/// Every `refersTo` in a schema, as (JSON pointer of the schema that has it,
+/// its targets if well formed), found by jsonschema as it compiles the schema,
+/// so only where JSON Schema holds schemas. A definition no `$ref` uses is
+/// left out: it constrains nothing.
+pub fn find(schema: &Value) -> Vec<(String, Option<Vec<String>>)> {
+    let found: Arc<Mutex<Vec<(String, Option<Vec<String>>)>>> = Arc::default();
+    let sink = found.clone();
+    let suffix = format!("/{KEYWORD}");
+    let compiled = jsonschema::options()
+        .with_keyword(
+            KEYWORD,
+            move |_: &Map<String, Value>, value: &Value, location: Location| {
+                let holder = location
+                    .as_str()
+                    .strip_suffix(suffix.as_str())
+                    .unwrap_or("");
+                let holder = if holder.is_empty() { "/" } else { holder };
+                sink.lock()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner())
+                    .push((holder.to_string(), targets(value)));
+                Ok(Box::new(Annotation) as Box<dyn for<'i> Keyword<'i>>)
+            },
+        )
+        .build(schema);
+    // A schema that doesn't compile is reported by the install checks.
+    if compiled.is_err() {
+        return Vec::new();
     }
-    // Only the keywords that hold schemas: anywhere else a "refersTo" is a
-    // property name or part of an example, not this keyword.
-    for (key, child) in map {
-        let here = format!("{at}/{key}");
-        match (key.as_str(), child) {
-            (
-                "properties" | "patternProperties" | "$defs" | "definitions" | "dependentSchemas",
-                Value::Object(named),
-            ) => {
-                for (name, schema) in named {
-                    walk(schema, &format!("{here}/{name}"), found);
-                }
-            }
-            ("allOf" | "anyOf" | "oneOf" | "prefixItems" | "items", Value::Array(schemas)) => {
-                for (index, schema) in schemas.iter().enumerate() {
-                    walk(schema, &format!("{here}/{index}"), found);
-                }
-            }
-            (
-                "items"
-                | "additionalItems"
-                | "additionalProperties"
-                | "unevaluatedItems"
-                | "unevaluatedProperties"
-                | "contains"
-                | "propertyNames"
-                | "not"
-                | "if"
-                | "then"
-                | "else",
-                schema,
-            ) => walk(schema, &here, found),
-            _ => {}
-        }
-    }
+    let mut found = std::mem::take(
+        &mut *found
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()),
+    );
+    found.sort();
+    found.dedup();
+    found
 }
 
 /// `refersTo` must name operation types of the same topic type, the only
@@ -100,7 +100,6 @@ pub fn problems(tool: &Tool) -> Vec<String> {
     }
     problems
 }
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;

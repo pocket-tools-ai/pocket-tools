@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use tool::ToolBundle;
-use tool_checks::{Report, check_zip};
+use tool_checks::{Report, check};
 
 /// A shared list where `check-item` and `remove-item` refer to an `add-item`.
 fn list_tool() -> BTreeMap<&'static str, String> {
@@ -38,7 +38,7 @@ fn list_tool() -> BTreeMap<&'static str, String> {
     ])
 }
 
-fn check(files: &BTreeMap<&'static str, String>) -> Report {
+fn check_files(files: &BTreeMap<&'static str, String>) -> Report {
     let bundle = ToolBundle::new(
         files
             .iter()
@@ -46,15 +46,12 @@ fn check(files: &BTreeMap<&'static str, String>) -> Report {
             .collect(),
     )
     .unwrap();
-    let zip = bundle.to_zip().unwrap();
-    check_zip(
-        &zip,
-        16 * 1024 * 1024,
+    check(
+        &bundle,
         &JsonSchemaValidator::default(),
         &QuickJsSandbox::default(),
         1,
     )
-    .1
 }
 
 fn with(path: &'static str, contents: &str) -> BTreeMap<&'static str, String> {
@@ -69,7 +66,7 @@ fn mentions(list: &[String], text: &str) -> bool {
 
 #[test]
 fn a_sound_tool_passes_with_nothing_to_note() {
-    let report = check(&list_tool());
+    let report = check_files(&list_tool());
     assert_eq!(report.problems, Vec::<String>::new());
     assert_eq!(report.notes, Vec::<String>::new());
     assert!(report.valid);
@@ -77,7 +74,7 @@ fn a_sound_tool_passes_with_nothing_to_note() {
 
 #[test]
 fn accepting_a_reference_to_nothing_is_a_problem() {
-    let report = check(&with(
+    let report = check_files(&with(
         "topics/items/ops/check-item/validate.js",
         "export function validate() { return true; }",
     ));
@@ -97,7 +94,7 @@ fn accepting_a_reference_to_nothing_is_a_problem() {
 
 #[test]
 fn an_endless_loop_is_a_problem() {
-    let report = check(&with(
+    let report = check_files(&with(
         "topics/items/ops/add-item/validate.js",
         "export function validate(op) { if (op.payload.text.includes('a')) { while (true) {} } return true; }",
     ));
@@ -106,7 +103,7 @@ fn an_endless_loop_is_a_problem() {
 
 #[test]
 fn a_rule_that_needs_the_clock_never_accepts() {
-    let report = check(&with(
+    let report = check_files(&with(
         "topics/items/ops/add-item/validate.js",
         "export function validate(op) { return Date.now() > 0; }",
     ));
@@ -115,7 +112,7 @@ fn a_rule_that_needs_the_clock_never_accepts() {
 
 #[test]
 fn refers_to_must_name_an_operation_type_of_the_topic() {
-    let report = check(&with(
+    let report = check_files(&with(
         "topics/items/ops/check-item/schema.json",
         r#"{ "type": "object", "required": ["item"], "properties": { "item": { "type": "string", "refersTo": "add-iteem" } } }"#,
     ));
@@ -132,14 +129,14 @@ fn checks_json_says_what_the_rules_are_meant_to_do() {
         { "author": "joan", "type": "remove-item", "payload": { "item": "pomes" }, "refused": true },
         { "author": "marta", "type": "remove-item", "payload": { "item": "pomes" } }
     ] }"#;
-    assert!(check(&with("checks.json", checks)).valid);
+    assert!(check_files(&with("checks.json", checks)).valid);
 
     let mut anyone_removes = with("checks.json", checks);
     anyone_removes.insert(
         "topics/items/ops/remove-item/validate.js",
         "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }".to_string(),
     );
-    let report = check(&anyone_removes);
+    let report = check_files(&anyone_removes);
     assert!(
         mentions(
             &report.problems,
@@ -153,7 +150,7 @@ fn checks_json_says_what_the_rules_are_meant_to_do() {
 fn a_missing_readme_is_noted() {
     let mut files = list_tool();
     files.remove("README.md");
-    let report = check(&files);
+    let report = check_files(&files);
     assert!(report.valid);
     assert!(
         mentions(&report.notes, "README.md is missing"),
@@ -163,7 +160,7 @@ fn a_missing_readme_is_noted() {
 
 #[test]
 fn an_example_that_does_not_fit_its_schema_is_a_problem() {
-    let report = check(&with(
+    let report = check_files(&with(
         "topics/items/ops/add-item/schema.json",
         r#"{ "type": "object", "required": ["text"], "examples": [{ "text": 3 }], "properties": { "text": { "type": "string" } } }"#,
     ));

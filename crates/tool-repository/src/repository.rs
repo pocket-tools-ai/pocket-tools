@@ -16,7 +16,8 @@ use iroh_blobs::{
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use tokio::sync::Semaphore;
-use tool_checks::{Report, check_zip};
+use tool::ToolBundle;
+use tool_checks::Report;
 
 use crate::database::{Database, EventKind, Scoring, StoredTool};
 
@@ -123,11 +124,7 @@ impl ToolRepository {
     /// Every check, storing nothing.
     pub async fn check(self: &Arc<Self>, zip: Bytes, seed: u32) -> Result<Report, Busy> {
         if let Err(error) = self.size_allowed(zip.len() as u64) {
-            return Ok(Report {
-                valid: false,
-                problems: vec![error.to_string()],
-                notes: Vec::new(),
-            });
+            return Ok(refusal(error.to_string()));
         }
         Ok(self.check_off_runtime(zip, seed).await?.1)
     }
@@ -138,7 +135,7 @@ impl ToolRepository {
         self: &Arc<Self>,
         zip: Bytes,
         seed: u32,
-    ) -> Result<(Option<tool::Tool>, Report), Busy> {
+    ) -> Result<(Option<ToolBundle>, Report), Busy> {
         let permit = self
             .check_slots
             .clone()
@@ -147,25 +144,16 @@ impl ToolRepository {
         let checking = self.clone();
         let checked = tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            check_zip(
-                &zip,
-                checking.policy.max_unpacked_bytes,
-                &checking.validator,
-                &checking.sandbox,
-                seed,
-            )
+            let bundle = match ToolBundle::from_zip(&zip, checking.policy.max_unpacked_bytes) {
+                Ok(bundle) => bundle,
+                Err(error) => return (None, refusal(format!("this is not a .tool file: {error}"))),
+            };
+            let report = tool_checks::check(&bundle, &checking.validator, &checking.sandbox, seed);
+            (Some(bundle), report)
         })
         .await;
-        Ok(checked.unwrap_or_else(|error| {
-            (
-                None,
-                Report {
-                    valid: false,
-                    problems: vec![format!("checking the tool failed: {error}")],
-                    notes: Vec::new(),
-                },
-            )
-        }))
+        Ok(checked
+            .unwrap_or_else(|error| (None, refusal(format!("checking the tool failed: {error}")))))
     }
 
     /// Keeps the tool if it passes every check. A tool already kept is not
@@ -184,8 +172,8 @@ impl ToolRepository {
                 },
             });
         }
-        let (tool, report) = self.check_off_runtime(zip.clone(), 1).await?;
-        let Some(tool) = tool.filter(|_| report.valid) else {
+        let (bundle, report) = self.check_off_runtime(zip.clone(), 1).await?;
+        let Some(bundle) = bundle.filter(|_| report.valid) else {
             return Err(AddError::Refused(report));
         };
         self.blobs
@@ -195,7 +183,8 @@ impl ToolRepository {
             .map_err(anyhow::Error::from)?;
         let stored = StoredTool {
             hash: hash.clone(),
-            manifest: serde_json::to_value(&tool.manifest).map_err(anyhow::Error::from)?,
+            manifest: serde_json::to_value(bundle.tool().map_err(anyhow::Error::from)?.manifest)
+                .map_err(anyhow::Error::from)?,
             size: zip.len() as u64,
             uploaded_at: now(),
         };
@@ -302,4 +291,12 @@ fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_secs())
+}
+
+fn refusal(problem: String) -> Report {
+    Report {
+        valid: false,
+        problems: vec![problem],
+        notes: Vec::new(),
+    }
 }

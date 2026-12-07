@@ -3,6 +3,7 @@ mod error;
 mod layout;
 mod notification;
 mod op;
+mod problems;
 mod topic_id;
 mod validation;
 
@@ -11,10 +12,10 @@ use std::collections::BTreeMap;
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
+pub use op::Op;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 pub use topic_id::{NotATopicId, TopicId};
-pub use op::Op;
 pub use validation::{RulesRejection, SchemaRejection, ValidationError};
 
 /// Group changes come from p2panda's own group rules, so a tool can react to

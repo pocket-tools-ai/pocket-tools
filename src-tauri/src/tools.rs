@@ -60,7 +60,7 @@ impl PendingInstall {
     ) -> Result<Self, ToolsError> {
         let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
         let tool = bundle.tool()?;
-        let problems = tool_checks::install_problems(&tool, validator, sandbox);
+        let problems = tool.problems(validator, sandbox);
         if !problems.is_empty() {
             return Err(ToolsError::Broken(problems));
         }

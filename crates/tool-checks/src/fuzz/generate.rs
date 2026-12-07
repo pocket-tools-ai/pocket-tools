@@ -103,7 +103,7 @@ impl<'a, F: FnMut(&mut Random, &[String], &str) -> String> PayloadGenerator<'a, 
         let Value::Object(_) = schema else {
             return self.anything();
         };
-        if let Some(targets) = refs::targets(&schema) {
+        if let Some(targets) = schema.get(refs::KEYWORD).and_then(refs::targets) {
             let at = if path.is_empty() { "/" } else { path };
             return Value::String((self.pick_ref)(self.random, &targets, at));
         }
@@ -117,7 +117,9 @@ impl<'a, F: FnMut(&mut Random, &[String], &str) -> String> PayloadGenerator<'a, 
         }
         if let Some(Value::Array(examples)) = schema.get("examples")
             && !examples.is_empty()
-            && refs::find(&schema).is_empty()
+            // An example that refers to something would point at nothing here;
+            // a false alarm only skips the example.
+            && !schema.to_string().contains(refs::KEYWORD)
             && self.random.chance(0.3)
         {
             return self.random.pick(examples).clone();
