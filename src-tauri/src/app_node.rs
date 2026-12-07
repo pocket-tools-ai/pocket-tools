@@ -12,8 +12,6 @@ use serde::{Deserialize, Serialize};
 use tokio::{sync::watch, task::JoinHandle};
 use tokio_stream::StreamExt;
 
-use tool::{BundleError, Tool};
-
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
 /// Holds the id p2panda gave the personal space when it was created; p2panda
@@ -42,25 +40,12 @@ pub struct ToolRecord {
     pub network_id: String,
 }
 
-impl ToolRecord {
-    pub fn of(tool_id: &str, tool: &Tool) -> Result<Self, BundleError> {
-        Ok(ToolRecord {
-            tool_id: tool_id.to_string(),
-            bundle_hash: blake3::hash(&tool.bundle().to_zip()?).to_hex().to_string(),
-            network_id: tool.network_id().to_hex().to_string(),
-        })
-    }
-}
-
 /// What can be published in the personal space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PersonalOp {
-    /// Also published when a tool's files change, replacing what it held.
     ToolInstalled(ToolRecord),
-    ToolRemoved {
-        tool_id: String,
-    },
+    ToolRemoved { tool_id: String },
 }
 
 /// What the personal space holds, after every operation so far.
@@ -196,13 +181,6 @@ impl AppNode {
             .await
             .map_err(|error| AppNodeError::Publish(error.to_string()))?;
         Ok(())
-    }
-
-    /// Records the tool as it now is on this device.
-    pub async fn record_installed(&self, tool_id: &str, tool: &Tool) -> Result<(), AppNodeError> {
-        let record = ToolRecord::of(tool_id, tool)
-            .map_err(|error| AppNodeError::Publish(error.to_string()))?;
-        self.publish(PersonalOp::ToolInstalled(record)).await
     }
 
     pub async fn close(&self) {

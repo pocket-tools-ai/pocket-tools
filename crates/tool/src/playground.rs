@@ -26,14 +26,6 @@ impl<'a> Playground<'a> {
         }
     }
 
-    /// Judges the operation against what the topic holds, and keeps it if
-    /// accepted.
-    pub fn write(&mut self, op: Op) -> Result<(), ValidationError> {
-        self.validate(&op)?;
-        self.keep(op);
-        Ok(())
-    }
-
     /// The verdict on the operation, keeping nothing.
     pub fn validate(&self, op: &Op) -> Result<(), ValidationError> {
         self.tool.validate(&self.topic_type, op, self)
@@ -50,7 +42,7 @@ impl<'a> Playground<'a> {
         (verdict, watching.asked.into_inner())
     }
 
-    /// For an operation already judged accepted, so its rules don't run again.
+    /// For an operation judged accepted.
     pub fn keep(&mut self, op: Op) {
         self.index_by_hash.insert(op.hash.clone(), self.ops.len());
         self.ops.push(op);

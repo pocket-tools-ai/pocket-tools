@@ -78,8 +78,18 @@ impl Tools {
     /// Gives the new tool's id. A tool already installed from the same files
     /// is not installed twice.
     pub async fn install(&self, tool: Tool) -> Result<String, ToolsError> {
-        let (zip, tool_id) = write(&self.files, &self.recorded(), &tool)?;
-        self.node.record_installed(&tool_id, &tool).await?;
+        let zip = tool.bundle().to_zip()?;
+        let bundle_hash = blake3::hash(&zip).to_hex().to_string();
+        if let Some(same) = installed_with(&self.recorded(), &bundle_hash) {
+            return Ok(same);
+        }
+        let tool_id = write(&self.files, &tool)?;
+        let record = ToolRecord {
+            tool_id: tool_id.clone(),
+            bundle_hash,
+            network_id: tool.network_id().to_hex().to_string(),
+        };
+        self.node.publish(PersonalOp::ToolInstalled(record)).await?;
         locked(&self.compiled).insert(tool_id.clone(), Arc::new(tool));
         // Kept once installed, so sharing it hands on the same zip by the same
         // hash.
@@ -142,7 +152,7 @@ impl Tools {
 
     /// The id of the installed tool with the same files as `tool`, if any.
     pub fn installed_as(&self, tool: &Tool) -> Result<Option<String>, ToolsError> {
-        installed_as(&self.recorded(), tool)
+        Ok(installed_with(&self.recorded(), &tool.bundle().hash()?))
     }
 
     fn recorded(&self) -> Vec<ToolRecord> {
@@ -172,30 +182,18 @@ pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError
     Ok(files.tools_dir().join(tool_id))
 }
 
-fn installed_as(installed: &[ToolRecord], tool: &Tool) -> Result<Option<String>, ToolsError> {
-    let hash = blake3::hash(&tool.bundle().to_zip()?).to_hex().to_string();
-    Ok(installed
+fn installed_with(records: &[ToolRecord], bundle_hash: &str) -> Option<String> {
+    records
         .iter()
-        .find(|record| record.bundle_hash == hash)
-        .map(|same| same.tool_id.clone()))
+        .find(|record| record.bundle_hash == bundle_hash)
+        .map(|same| same.tool_id.clone())
 }
 
-/// Writes the tool's files into a folder of its own, unless the same files
-/// are installed already; gives the zip they make, the same whatever zip
-/// they came in.
-fn write(
-    files: &FileSystem,
-    installed: &[ToolRecord],
-    tool: &Tool,
-) -> Result<(Vec<u8>, String), ToolsError> {
-    let bundle = tool.bundle();
-    let zip = bundle.to_zip()?;
-    if let Some(same) = installed_as(installed, tool)? {
-        return Ok((zip, same));
-    }
+/// Writes the tool's files into a folder of its own; gives the new tool's id.
+fn write(files: &FileSystem, tool: &Tool) -> Result<String, ToolsError> {
     let id = uuid::Uuid::new_v4().to_string();
-    bundle.write_to_dir(&tool_dir(files, &id)?)?;
-    Ok((zip, id))
+    tool.bundle().write_to_dir(&tool_dir(files, &id)?)?;
+    Ok(id)
 }
 
 fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
@@ -213,7 +211,10 @@ fn install_zip(
     zip: &[u8],
 ) -> Result<String, ToolsError> {
     let tool = ToolBundle::from_zip(zip, 1 << 30)?.compile()?;
-    Ok(write(files, installed, &tool)?.1)
+    match installed_with(installed, &tool.bundle().hash()?) {
+        Some(same) => Ok(same),
+        None => write(files, &tool),
+    }
 }
 
 #[cfg(test)]
@@ -277,8 +278,12 @@ mod tests {
         let (_their_folder, their_files) = FileSystem::temporary();
         let (_their_blobs, their_tools) = tools_for_tests(&their_files).await;
         let installed = install_zip(&their_files, &[], &zip).unwrap();
-        let recorded =
-            ToolRecord::of(&installed, &their_tools.get(&installed).await.unwrap()).unwrap();
+        let tool = their_tools.get(&installed).await.unwrap();
+        let recorded = ToolRecord {
+            tool_id: installed.clone(),
+            bundle_hash: tool.bundle().hash().unwrap(),
+            network_id: tool.network_id().to_hex().to_string(),
+        };
         let again = install_zip(&their_files, &[recorded], &zip).unwrap();
         assert_eq!(again, installed);
     }

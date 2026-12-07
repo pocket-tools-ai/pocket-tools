@@ -108,7 +108,7 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move {
                     let response = tool_protocol::respond(
                         &app.state::<blobs::Blobs>(),
-                        &app.state::<tools::Tools>(),
+                        &app.state::<FileSystem>(),
                         request.uri().path(),
                     )
                     .await;

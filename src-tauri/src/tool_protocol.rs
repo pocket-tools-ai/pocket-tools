@@ -1,6 +1,8 @@
 use tauri::http::{Response, StatusCode, header};
 
-use crate::{blobs::Blobs, tools::Tools};
+use tool::ToolBundle;
+
+use crate::{blobs::Blobs, filesystem::FileSystem, tools::tool_dir};
 
 pub const SCHEME: &str = "tool";
 /// The shell's own way to show a blob: `blobs://localhost/<hash>`.
@@ -44,22 +46,27 @@ fn file_response(path: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
 }
 
 /// Answers `tool://localhost/<tool id>/<file path>` from the tool's files.
-pub async fn respond(blobs: &Blobs, tools: &Tools, uri_path: &str) -> Response<Vec<u8>> {
+pub async fn respond(blobs: &Blobs, files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
     let Some((tool_id, file_path)) = uri_path.trim_start_matches('/').split_once('/') else {
         return status(StatusCode::NOT_FOUND);
     };
-    let Ok(tool) = tools.get(tool_id).await else {
+    let Ok(dir) = tool_dir(files, tool_id) else {
         return status(StatusCode::NOT_FOUND);
     };
+    if !dir.is_dir() {
+        return status(StatusCode::NOT_FOUND);
+    }
     if file_path == TOOL_API_PATH {
         return file_response(file_path, TOOL_API.as_bytes().to_vec());
     }
     if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
         return blob_response(blobs, hash).await;
     }
-    match tool.files().get(file_path) {
-        Some(contents) => file_response(file_path, contents.clone()),
-        None => status(StatusCode::NOT_FOUND),
+    // Straight from its folder: showing a tool needs its files, not its rules
+    // compiled.
+    match ToolBundle::read_file_in(&dir, file_path) {
+        Ok(contents) => file_response(file_path, contents),
+        Err(_) => status(StatusCode::NOT_FOUND),
     }
 }
 
@@ -81,8 +88,7 @@ mod tests {
 
     async fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
         let (_folder, blobs) = blobs::temporary().await;
-        let (_tools_blobs, tools) = crate::tools::tools_for_tests(files).await;
-        super::respond(&blobs, &tools, uri_path).await
+        super::respond(&blobs, files, uri_path).await
     }
 
     fn files_with_tool() -> (tempfile::TempDir, FileSystem, String) {
@@ -137,15 +143,14 @@ mod tests {
         let (_folder, files, tool_id) = files_with_tool();
         let (_blobs_folder, blobs) = blobs::temporary().await;
         let hash = blobs.put(b"a picture").await.unwrap();
-        let (_tools_blobs, tools) = crate::tools::tools_for_tests(&files).await;
 
         let to_shell = respond_with_blob(&blobs, &format!("/{hash}")).await;
         assert_eq!(to_shell.body().as_slice(), b"a picture");
 
-        let to_tool = super::respond(&blobs, &tools, &format!("/{tool_id}/__blobs/{hash}")).await;
+        let to_tool = super::respond(&blobs, &files, &format!("/{tool_id}/__blobs/{hash}")).await;
         assert_eq!(to_tool.body().as_slice(), b"a picture");
 
-        let unknown = super::respond(&blobs, &tools, &format!("/{tool_id}/__blobs/nope")).await;
+        let unknown = super::respond(&blobs, &files, &format!("/{tool_id}/__blobs/nope")).await;
         assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
     }
 }

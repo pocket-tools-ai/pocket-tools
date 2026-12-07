@@ -48,6 +48,12 @@ impl ToolBundle {
         Self::new(files)
     }
 
+    /// One file of the tool written to `dir`, without reading the rest.
+    pub fn read_file_in(dir: &Path, path: &str) -> Result<Vec<u8>, BundleError> {
+        inside(path)?;
+        Ok(std::fs::read(dir.join(path))?)
+    }
+
     pub fn write_to_dir(&self, dir: &Path) -> Result<(), BundleError> {
         for (path, contents) in &self.files {
             let target = dir.join(path);
@@ -79,6 +85,11 @@ impl ToolBundle {
             files.insert(path, contents);
         }
         Self::new(files)
+    }
+
+    /// The hash of the zip, which names these files whatever zip they came in.
+    pub fn hash(&self) -> Result<String, BundleError> {
+        Ok(blake3::hash(&self.to_zip()?).to_hex().to_string())
     }
 
     /// The same files always give the same zip, so its hash names the tool.
