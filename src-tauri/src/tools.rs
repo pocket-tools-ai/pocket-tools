@@ -10,7 +10,7 @@ use std::{
 use tool::{BundleError, Tool, ToolBundle, ToolError};
 
 use crate::{
-    app_node::{AppNode, AppNodeError, Installation, PersonalOp},
+    app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
     blobs::Blobs,
     filesystem::FileSystem,
     tools::networks::{DeliverEphemeral, Networks},
@@ -99,7 +99,7 @@ impl Tools {
             .find(|tool| tool.tool_id == tool_id)
             .cloned()
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
-        let others: Vec<&Installation> = installed
+        let others: Vec<&ToolRecord> = installed
             .iter()
             .filter(|other| other.tool_id != tool_id)
             .collect();
@@ -129,13 +129,13 @@ impl Tools {
 
     /// The zip the tool was installed from, to share it as it came.
     pub async fn zip(&self, tool_id: &str) -> Result<Vec<u8>, ToolsError> {
-        let installation = self
+        let record = self
             .recorded()
             .into_iter()
             .find(|tool| tool.tool_id == tool_id)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
         self.blobs
-            .read(&installation.bundle_hash)
+            .read(&record.bundle_hash)
             .await
             .ok_or(ToolsError::NoZip)
     }
@@ -145,7 +145,7 @@ impl Tools {
         installed_as(&self.recorded(), tool)
     }
 
-    fn recorded(&self) -> Vec<Installation> {
+    fn recorded(&self) -> Vec<ToolRecord> {
         self.node.personal().borrow().tools.clone()
     }
 }
@@ -172,11 +172,11 @@ pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError
     Ok(files.tools_dir().join(tool_id))
 }
 
-fn installed_as(installed: &[Installation], tool: &Tool) -> Result<Option<String>, ToolsError> {
+fn installed_as(installed: &[ToolRecord], tool: &Tool) -> Result<Option<String>, ToolsError> {
     let hash = blake3::hash(&tool.bundle().to_zip()?).to_hex().to_string();
     Ok(installed
         .iter()
-        .find(|installation| installation.bundle_hash == hash)
+        .find(|record| record.bundle_hash == hash)
         .map(|same| same.tool_id.clone()))
 }
 
@@ -185,7 +185,7 @@ fn installed_as(installed: &[Installation], tool: &Tool) -> Result<Option<String
 /// they came in.
 fn write(
     files: &FileSystem,
-    installed: &[Installation],
+    installed: &[ToolRecord],
     tool: &Tool,
 ) -> Result<(Vec<u8>, String), ToolsError> {
     let bundle = tool.bundle();
@@ -209,7 +209,7 @@ fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
 #[cfg(test)]
 fn install_zip(
     files: &FileSystem,
-    installed: &[Installation],
+    installed: &[ToolRecord],
     zip: &[u8],
 ) -> Result<String, ToolsError> {
     let tool = ToolBundle::from_zip(zip, 1 << 30)?.compile()?;
@@ -278,7 +278,7 @@ mod tests {
         let (_their_blobs, their_tools) = tools_for_tests(&their_files).await;
         let installed = install_zip(&their_files, &[], &zip).unwrap();
         let recorded =
-            Installation::of(&installed, &their_tools.get(&installed).await.unwrap()).unwrap();
+            ToolRecord::of(&installed, &their_tools.get(&installed).await.unwrap()).unwrap();
         let again = install_zip(&their_files, &[recorded], &zip).unwrap();
         assert_eq!(again, installed);
     }
