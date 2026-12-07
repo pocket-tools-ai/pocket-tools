@@ -35,8 +35,11 @@ until it is under 60%.
 cargo run -p tool-repository-server -- --data-dir /tmp/tool-repository --addr 127.0.0.1:3000
 ```
 
-`--help` lists the rest: the iroh port, the quota and where the client IP
-comes from (use `--client-ip rightmost-forwarded-for` behind one reverse proxy).
+`--help` lists the rest: the iroh port and the quota.
+
+Rate limits key on the client IP from `X-Forwarded-For` (falling back to the
+socket's peer). Run it behind exactly one proxy that overwrites that header,
+as Caddy does by default, and never expose its HTTP port directly.
 
 ## Deploying to DigitalOcean
 

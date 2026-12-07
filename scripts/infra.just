@@ -41,7 +41,7 @@ create-droplet version region='ams3' size='s-1vcpu-1gb': (_require-no-droplet "t
     runcmd:
       - mkdir -p /data /caddy
       - docker network create eines
-      - docker run -d --name tool-repository-server --restart unless-stopped --ulimit nofile=65536:65536 --network eines -p 11204:11204/udp -v /data:/var/lib/tool-repository-server {{image}}:{{version}} --client-ip rightmost-forwarded-for
+      - docker run -d --name tool-repository-server --restart unless-stopped --ulimit nofile=65536:65536 --network eines -p 11204:11204/udp -v /data:/var/lib/tool-repository-server {{image}}:{{version}}
       - docker run -d --name caddy --restart unless-stopped --network eines -p 80:80 -p 443:443 -v /caddy:/data caddy:2 caddy reverse-proxy --from $domain --to tool-repository-server:80" \
         --wait \
         --format Name,PublicIPv4,Region

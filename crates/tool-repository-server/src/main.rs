@@ -4,7 +4,7 @@ use clap::Parser;
 use iroh::{Endpoint, SecretKey, endpoint::presets, protocol::Router};
 use iroh_blobs::{ALPN, BlobsProtocol};
 use tool_repository::{PeerLimits, Policy, ToolRepository, provider_events};
-use tool_repository_server::{ClientIpSource, Config, evict, router};
+use tool_repository_server::{Config, evict, router};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Parser, Debug)]
@@ -28,10 +28,6 @@ struct Args {
     /// Disk the tools may take, in megabytes, before the least used go
     #[arg(long, default_value_t = 10 * 1024)]
     quota_mb: u64,
-
-    /// Where the client's address comes from, for rate limits
-    #[arg(long, value_enum, default_value_t = ClientIpSource::Peer)]
-    client_ip: ClientIpSource,
 
     /// A tool's install link is this followed by its hash
     #[arg(long, default_value = "https://einesdebutxaca.cat/install?tool=")]
@@ -81,7 +77,6 @@ async fn main() -> anyhow::Result<()> {
     });
 
     let mut config = Config::new(endpoint_id.clone());
-    config.client_ip = args.client_ip;
     config.install_url_prefix = args.install_url_prefix;
     let app = router(repository, config);
     let listener = tokio::net::TcpListener::bind(args.addr).await?;
