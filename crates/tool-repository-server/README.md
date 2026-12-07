@@ -11,12 +11,8 @@ which the app uses too, so a tool this server accepts is one the app installs.
 | --- | --- |
 | `POST /check` | Runs every check on the `.tool` file in the body, storing nothing; answers `{ valid, problems, notes }`. `?seed=` tries other made-up operations |
 | `POST /tools` | Runs every check and keeps the tool if it passes: `201` new or `200` already kept, with `hash`, `installUrl`, `tool` and the report; `422` with the report if it fails; `413` over 1 MB |
-| `HEAD /tools/{hash}` | `200` if kept, `404` if not |
 | `GET /tools/{hash}` | The `.tool` file; counts a download |
-| `GET /tools/{hash}/meta` | Name, manifest, size, upload time, downloads, icon URL and the server's iroh endpoint id |
-| `GET /tools/{hash}/icon` | The tool's icon |
-| `GET /node` | The server's iroh endpoint id |
-| `GET /health` | `{ "status": "ok" }` |
+| `GET /health` | `{ "status": "ok", "endpointId": … }`: the iroh endpoint id the app fetches from and pushes to |
 
 Each client IP is rate-limited per route group (uploads, checks, reads), and
 at most one check per CPU core runs at a time; beyond that the API answers

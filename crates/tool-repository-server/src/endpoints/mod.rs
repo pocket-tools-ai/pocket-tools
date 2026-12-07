@@ -1,10 +1,6 @@
 pub(crate) mod check;
 pub(crate) mod download;
-pub(crate) mod head;
 pub(crate) mod health;
-pub(crate) mod icon;
-pub(crate) mod meta;
-pub(crate) mod node;
 pub(crate) mod upload;
 
 use axum::http::StatusCode;

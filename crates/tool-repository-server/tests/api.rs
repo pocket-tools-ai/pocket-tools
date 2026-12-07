@@ -109,11 +109,6 @@ async fn a_tool_is_checked_uploaded_and_downloaded() {
     let (status, _, _) = api.call(Method::POST, "/tools", zip(SOUND)).await;
     assert_eq!(status, StatusCode::OK);
 
-    let (status, _, _) = api
-        .call(Method::HEAD, &format!("/tools/{hash}"), vec![])
-        .await;
-    assert_eq!(status, StatusCode::OK);
-
     let (status, headers, body) = api
         .call(Method::GET, &format!("/tools/{hash}"), vec![])
         .await;
@@ -125,19 +120,8 @@ async fn a_tool_is_checked_uploaded_and_downloaded() {
     );
     assert_eq!(headers["etag"], format!("\"{hash}\""));
 
-    let (_, _, body) = api
-        .call(Method::GET, &format!("/tools/{hash}/meta"), vec![])
-        .await;
-    let meta = json(&body);
-    assert_eq!(meta["name"], "Llista de la compra");
-    assert_eq!(meta["downloads"], 1);
-    assert_eq!(meta["endpointId"], "the-endpoint");
-
-    let (status, headers, _) = api
-        .call(Method::GET, &format!("/tools/{hash}/icon"), vec![])
-        .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(headers["content-type"], "image/svg+xml");
+    let (_, _, body) = api.call(Method::GET, "/health", vec![]).await;
+    assert_eq!(json(&body)["endpointId"], "the-endpoint");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -160,7 +144,7 @@ async fn broken_or_unknown_tools_are_refused() {
 
     let unknown = "0".repeat(64);
     let (status, _, _) = api
-        .call(Method::HEAD, &format!("/tools/{unknown}"), vec![])
+        .call(Method::GET, &format!("/tools/{unknown}"), vec![])
         .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     let (status, _, _) = api.call(Method::GET, "/tools/not-a-hash", vec![]).await;

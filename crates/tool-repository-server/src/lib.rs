@@ -9,10 +9,7 @@ use axum::{
     http::StatusCode,
     routing::{get, post},
 };
-use endpoints::{
-    check::check, download::download, head::head, health::health, icon::icon, meta::meta,
-    node::node, upload::upload,
-};
+use endpoints::{check::check, download::download, health::health, upload::upload};
 use tool_repository::ToolRepository;
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
@@ -86,10 +83,7 @@ pub fn router(repository: Arc<ToolRepository>, config: Config) -> Router {
         .route("/check", post(check))
         .layer(limited(config.checks));
     let reads = Router::new()
-        .route("/tools/{hash}", get(download).head(head))
-        .route("/tools/{hash}/meta", get(meta))
-        .route("/tools/{hash}/icon", get(icon))
-        .route("/node", get(node))
+        .route("/tools/{hash}", get(download))
         .layer(limited(config.reads));
     Router::new()
         .merge(uploads)
@@ -104,11 +98,7 @@ pub fn router(repository: Arc<ToolRepository>, config: Config) -> Router {
         .layer(
             CorsLayer::new()
                 .allow_origin(Any)
-                .allow_methods([
-                    axum::http::Method::GET,
-                    axum::http::Method::HEAD,
-                    axum::http::Method::POST,
-                ])
+                .allow_methods([axum::http::Method::GET, axum::http::Method::POST])
                 .allow_headers(Any),
         )
         .layer(CatchPanicLayer::new())

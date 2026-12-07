@@ -107,7 +107,7 @@ check:
     set -euo pipefail
     url="${TOOL_REPOSITORY_URL:?Set ENV=production}"
     curl --fail --silent --show-error --max-time 10 "$url/health" | jq --exit-status '.status == "ok"' > /dev/null
-    echo "ok: tool repository answers at $url, iroh endpoint $(curl --fail --silent --max-time 10 "$url/node" | jq -r .endpointId)"
+    echo "ok: tool repository answers at $url, iroh endpoint $(curl --fail --silent --max-time 10 "$url/health" | jq -r .endpointId)"
 
 # build, publish and start the tool repository for the current app version, point its domain at it and wait for https (e.g. ENV=production just infra deploy)
 deploy:
