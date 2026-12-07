@@ -7,7 +7,7 @@ use std::{
 
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::{BundleError, Tool, ToolError, layout};
+use crate::{BundleError, Tool, ToolError, compile, layout};
 
 /// Larger files are libraries nobody should read or rewrite line by line.
 const MAX_READABLE_BYTES: usize = 100 * 1024;
@@ -36,8 +36,10 @@ impl ToolBundle {
         &self.files
     }
 
-    pub fn tool(&self) -> Result<Tool, ToolError> {
-        layout::read(self.files.clone())
+    /// The tool these files make, once its schemas and scripts compile and its
+    /// `scenarios.json` holds; otherwise every problem found.
+    pub fn compile(self) -> Result<Tool, ToolError> {
+        compile::compile(self.files)
     }
 
     pub fn from_dir(dir: &Path) -> Result<Self, BundleError> {

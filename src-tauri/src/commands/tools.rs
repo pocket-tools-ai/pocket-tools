@@ -62,9 +62,9 @@ pub enum Checked {
     },
 }
 
-/// Gets the tool a link or a tool file points to, and runs every check on it,
-/// the same the tools server runs. Files are those the system opened
-/// with the app or that were dropped on it.
+/// Gets the tool a link or a tool file points to, and compiles it: its rules
+/// must compile and its scenarios hold. Files are those the system opened with
+/// the app or that were dropped on it.
 #[tauri::command]
 pub async fn check_tool(
     app: AppHandle,

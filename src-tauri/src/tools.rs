@@ -56,8 +56,8 @@ impl PendingInstall {
     /// scenarios don't hold. Plays those scenarios: call it off the async
     /// runtime.
     pub fn check(zip: &[u8]) -> Result<Self, ToolsError> {
-        let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
-        let tool = bundle.tool()?;
+        let tool = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?.compile()?;
+        let bundle = tool.bundle();
         // The same zip whatever made the one received, so the hash installs
         // are recorded, kept and shared by is the same for the same tool.
         let zip = bundle.to_zip()?;
@@ -135,7 +135,7 @@ pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
     if !dir.is_dir() {
         return Err(ToolsError::UnknownTool(tool_id.to_string()));
     }
-    Ok(ToolBundle::from_dir(&dir)?.tool()?)
+    Ok(ToolBundle::from_dir(&dir)?.compile()?)
 }
 
 fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {

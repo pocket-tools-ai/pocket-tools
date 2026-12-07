@@ -89,7 +89,7 @@ impl AppState {
         let checked = tokio::task::spawn_blocking(move || {
             let _permit = permit;
             match ToolBundle::from_zip(&zip, max_unpacked_tool_bytes) {
-                Ok(bundle) => report::check(&bundle, seed),
+                Ok(bundle) => report::check(bundle, seed),
                 Err(error) => Report::refusing(Finding::new(
                     FindingKind::NotATool,
                     "",

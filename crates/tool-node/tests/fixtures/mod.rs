@@ -42,7 +42,7 @@ pub fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
         .chain(extra_files)
         .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
         .collect();
-    ToolBundle::new(files).unwrap().tool().unwrap()
+    ToolBundle::new(files).unwrap().compile().unwrap()
 }
 
 pub fn op(op_type: &str, payload: serde_json::Value) -> tool_node::Op {
@@ -105,7 +105,7 @@ pub fn list_tool(style: &str) -> Arc<Tool> {
         .into_iter()
         .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
         .collect();
-    Arc::new(ToolBundle::new(files).unwrap().tool().unwrap())
+    Arc::new(ToolBundle::new(files).unwrap().compile().unwrap())
 }
 
 /// What `author` published at `seq` in their log, as it arrives from them.

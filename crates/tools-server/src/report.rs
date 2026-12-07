@@ -69,11 +69,11 @@ impl Report {
     }
 }
 
-/// The verdict the app reaches before installing (reading the tool, which
-/// plays its scenarios, then made-up operations), told to an agent.
-pub fn check(bundle: &ToolBundle, seed: u32) -> Report {
+/// What the app checks before installing (the tool compiles and its scenarios
+/// hold), and on top of it what made-up operations show, told to an agent.
+pub fn check(bundle: ToolBundle, seed: u32) -> Report {
     let mut report = Report::default();
-    match bundle.tool() {
+    match bundle.compile() {
         Ok(tool) => {
             if !tool.files().contains_key(README_FILE) {
                 report.notes.push(Finding::new(

@@ -43,7 +43,7 @@ fn read(files: &BTreeMap<&'static str, String>) -> Result<Tool, ToolError> {
             .collect(),
     )
     .unwrap()
-    .tool()
+    .compile()
 }
 
 fn with(path: &'static str, contents: &str) -> BTreeMap<&'static str, String> {

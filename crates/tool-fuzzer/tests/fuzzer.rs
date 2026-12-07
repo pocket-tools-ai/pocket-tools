@@ -44,7 +44,7 @@ fn tool_of(files: &BTreeMap<&'static str, String>) -> Tool {
             .collect(),
     )
     .unwrap()
-    .tool()
+    .compile()
     .unwrap()
 }
 
