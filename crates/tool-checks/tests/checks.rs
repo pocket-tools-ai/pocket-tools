@@ -148,3 +148,21 @@ fn a_missing_readme_is_noted() {
         "{report:?}"
     );
 }
+
+#[test]
+fn a_schema_asking_for_huge_lengths_is_not_made_up_from() {
+    let report = check_files(&with(
+        "topics/items/ops/add-item/schema.json",
+        r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string", "minLength": 4000000000 } } }"#,
+    ));
+    assert!(has(&report.notes, FindingKind::NoPayloadFits), "{report:?}");
+}
+
+#[test]
+fn a_schema_that_requires_itself_ends() {
+    let report = check_files(&with(
+        "topics/items/ops/add-item/schema.json",
+        r##"{ "type": "object", "required": ["next"], "properties": { "next": { "$ref": "#" } } }"##,
+    ));
+    assert!(has(&report.notes, FindingKind::NoPayloadFits), "{report:?}");
+}

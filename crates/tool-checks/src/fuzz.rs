@@ -8,8 +8,6 @@ use rand_chacha::ChaCha8Rng;
 use serde_json::{Value, json};
 use tool::{Op, RulesRejection, SandboxError, Schema, Tool, TopicContext};
 
-use json_schema_values::Generator;
-
 use crate::{
     accepted::Accepted,
     checks::{Finding, FindingKind, defined_op_types},
@@ -52,7 +50,7 @@ struct Rules<'a> {
     op_type: &'a str,
     folder: String,
     schema: &'a Schema,
-    generator: Option<Generator<'a>>,
+    too_long_keyword: Option<&'static str>,
 }
 
 /// A payload field that holds another operation's hash.
@@ -84,7 +82,7 @@ pub fn run(tool: &Tool, seed: u32) -> Findings {
             op_type,
             folder: format!("topics/{topic_type}/ops/{op_type}"),
             schema,
-            generator: Generator::new(schema.json()),
+            too_long_keyword: too_long(schema.json()),
         });
     }
     let mut findings = Findings::default();
@@ -239,14 +237,39 @@ fn fuzz_topic(
 }
 
 fn fitting_payload(rules: &Rules, rng: &mut ChaCha8Rng) -> Option<Value> {
-    let generator = rules.generator.as_ref()?;
+    if rules.too_long_keyword.is_some() {
+        return None;
+    }
     for _ in 0..8 {
-        let payload = generator.generate(rng);
+        // An error is the schema itself: one that requires itself forever, or
+        // bounds no value fits. Trying again would not change it.
+        let payload = noson::generate(rules.schema.json(), rng).ok()?;
         if rules.schema.check(&payload).is_ok() {
             return Some(payload);
         }
     }
     None
+}
+
+// noson builds whatever length a schema asks for, so one schema asking for a
+// billion items would take the memory of whoever checks it. Looked for
+// anywhere, even inside annotations: a false alarm only skips made-up
+// payloads for that operation type.
+const MAX_LENGTH: f64 = 1_000.0;
+
+fn too_long(value: &Value) -> Option<&'static str> {
+    match value {
+        Value::Object(map) => ["minLength", "minItems", "minContains", "minProperties"]
+            .into_iter()
+            .find(|keyword| {
+                map.get(*keyword)
+                    .and_then(Value::as_f64)
+                    .is_some_and(|wanted| wanted > MAX_LENGTH)
+            })
+            .or_else(|| map.values().find_map(too_long)),
+        Value::Array(items) => items.iter().find_map(too_long),
+        _ => None,
+    }
 }
 
 /// Answers like the operations accepted so far, and remembers every hash it
@@ -428,14 +451,20 @@ fn note_unexercised(
             op_rules.op_type
         );
         match tallies.get(op_rules.op_type) {
-            None => findings.note(
-                format!("{where_}/unfit"),
-                Finding::new(
-                    FindingKind::NoPayloadFits,
-                    &op_rules.folder,
-                    format!("{where_}: could not make up a payload that fits its schema.json, so its validate.js was not tried; say in checks.json what it should accept"),
-                ),
-            ),
+            None => {
+                let why = match op_rules.too_long_keyword {
+                    Some(keyword) => format!("its schema.json has a {keyword} above {MAX_LENGTH}"),
+                    None => "no payload made up from its schema.json fit it".to_string(),
+                };
+                findings.note(
+                    format!("{where_}/unfit"),
+                    Finding::new(
+                        FindingKind::NoPayloadFits,
+                        &op_rules.folder,
+                        format!("{where_}: {why}, so its validate.js was not tried; say in checks.json what it should accept"),
+                    ),
+                );
+            }
             Some(tally) if tally.accepted == 0 => findings.note(
                 format!("{where_}/never"),
                 Finding::new(

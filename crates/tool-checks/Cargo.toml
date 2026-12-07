@@ -9,7 +9,7 @@ rand_chacha = "0.10"
 serde = { workspace = true }
 serde_json = { workspace = true }
 tool = { workspace = true }
-json-schema-values = { workspace = true }
+noson = "0.2.3"
 
 [lints]
 workspace = true

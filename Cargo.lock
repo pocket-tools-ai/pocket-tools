@@ -4342,16 +4342,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "json-schema-values"
-version = "0.1.0"
-dependencies = [
- "rand 0.10.4",
- "rand_chacha 0.10.0",
- "referencing",
- "serde_json",
-]
-
-[[package]]
 name = "jsonptr"
 version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5328,6 +5318,20 @@ dependencies = [
  "socket2",
  "tracing",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "noson"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f9f9759891498662c1beb124ef8216d3eb4bec745fa3127de4493d4fb0c1547f"
+dependencies = [
+ "jiff 1.1.0",
+ "rand 0.10.4",
+ "regex-syntax",
+ "serde_json",
+ "thiserror 2.0.21",
+ "uuid",
 ]
 
 [[package]]
@@ -6689,7 +6693,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -9236,7 +9240,7 @@ dependencies = [
 name = "tool-checks"
 version = "0.1.0"
 dependencies = [
- "json-schema-values",
+ "noson",
  "rand 0.10.4",
  "rand_chacha 0.10.0",
  "serde",
