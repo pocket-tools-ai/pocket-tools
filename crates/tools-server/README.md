@@ -1,9 +1,11 @@
 # Tools server
 
 What agents talk to while they build eines de butxaca: it runs every check
-on a tool, the same `crates/tool-checks` the app runs before installing, and
-hands a tool that passes to the mailbox, where phones fetch it by its hash.
-It keeps nothing itself.
+on a tool and hands one that passes to the mailbox, where phones fetch it by
+its hash. It keeps nothing itself. Reading the tool (`crates/tool`) compiles its
+rules and plays its `scenarios.json`, the same as the app does before
+installing; on top of that, `crates/tool-fuzzer` tries every `validate.js` on
+made-up operations, as feedback for the agent.
 
 ## HTTP API
 

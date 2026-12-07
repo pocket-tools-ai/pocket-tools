@@ -1,15 +1,14 @@
 [package]
-name = "tool-checks"
+name = "tool-fuzzer"
 version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+noson = "0.2.3"
 rand = "0.10"
 rand_chacha = "0.10"
-serde = { workspace = true }
 serde_json = { workspace = true }
 tool = { workspace = true }
-noson = "0.2.3"
 
 [lints]
 workspace = true

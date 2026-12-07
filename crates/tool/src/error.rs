@@ -22,7 +22,7 @@ pub enum ToolError {
     GroupOpInPublicTopic { topic_type: String, op_type: String },
     #[error("the manifest's icon, {0}, is not among the tool's files")]
     MissingIcon(String),
-    #[error("its rules can't run: {}", problems_list(.0))]
+    #[error("its rules do not hold: {}", problems_list(.0))]
     Rules(Vec<crate::Problem>),
 }
 

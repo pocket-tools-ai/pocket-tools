@@ -10,7 +10,7 @@ thiserror = "2.0"
 
 tool-node = { path = "crates/tool-node" }
 tool = { path = "crates/tool" }
-tool-checks = { path = "crates/tool-checks" }
+tool-fuzzer = { path = "crates/tool-fuzzer" }
 tools-server = { path = "crates/tools-server" }
 
 # The Dash Chat fork of p2panda (upstream 0.8.1 plus Dash Chat's patches), at

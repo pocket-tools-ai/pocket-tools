@@ -24,8 +24,6 @@ pub enum ToolsError {
     NoSuchPendingInstall,
     #[error("the zip this tool was installed from is not on this device")]
     NoZip,
-    #[error("this tool does not pass the checks: {}", findings(.0))]
-    Refused(tool_checks::Report),
     #[error(transparent)]
     Tool(#[from] ToolError),
     #[error(transparent)]
@@ -34,15 +32,6 @@ pub enum ToolsError {
     Io(#[from] io::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
-}
-
-fn findings(report: &tool_checks::Report) -> String {
-    report
-        .problems
-        .iter()
-        .map(|finding| finding.message.as_str())
-        .collect::<Vec<_>>()
-        .join("; ")
 }
 
 /// Tool ids come from the frontend and from URLs, and become folder names.
@@ -63,16 +52,12 @@ pub struct PendingInstall {
 }
 
 impl PendingInstall {
-    /// Every check the tools server runs, so a phone installs only
-    /// what it would accept. Runs rules for a few seconds: call it off the
-    /// async runtime.
+    /// Reading the tool refuses one whose rules don't compile or whose
+    /// scenarios don't hold. Plays those scenarios: call it off the async
+    /// runtime.
     pub fn check(zip: &[u8]) -> Result<Self, ToolsError> {
         let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
         let tool = bundle.tool()?;
-        let report = tool_checks::check(&bundle, 1);
-        if !report.valid {
-            return Err(ToolsError::Refused(report));
-        }
         // The same zip whatever made the one received, so the hash installs
         // are recorded, kept and shared by is the same for the same tool.
         let zip = bundle.to_zip()?;

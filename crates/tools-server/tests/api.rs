@@ -17,7 +17,11 @@ use tools_server::{Config, router};
 use tower::ServiceExt;
 
 fn zip(validate: &str) -> Vec<u8> {
-    let files = BTreeMap::from([
+    zip_of(validate, true)
+}
+
+fn zip_of(validate: &str, with_readme: bool) -> Vec<u8> {
+    let mut files = BTreeMap::from([
         (
             "manifest.json",
             r#"{ "name": "Llista de la compra", "icon": "icon.svg" }"#,
@@ -31,6 +35,9 @@ fn zip(validate: &str) -> Vec<u8> {
         ),
         ("topics/items/ops/add-item/validate.js", validate),
     ]);
+    if !with_readme {
+        files.remove("README.md");
+    }
     ToolBundle::new(
         files
             .into_iter()
@@ -163,4 +170,15 @@ async fn large_tools_and_floods_are_turned_away() {
         Some(&StatusCode::TOO_MANY_REQUESTS),
         "{statuses:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_missing_readme_is_noted() {
+    let api = Api::new().await;
+    let (_, _, body) = api.call(Method::POST, "/check", zip_of(SOUND, false)).await;
+    let report = json(&body);
+    assert_eq!(report["valid"], true);
+    assert_eq!(report["notes"][0]["kind"], "readme-missing");
+    let (_, _, body) = api.call(Method::POST, "/check", zip(SOUND)).await;
+    assert_eq!(json(&body)["notes"], serde_json::json!([]));
 }

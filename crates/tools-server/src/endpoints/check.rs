@@ -1,10 +1,10 @@
+use crate::report::Report;
 use axum::{
     Json,
     body::Bytes,
     extract::{Query, State},
 };
 use serde::Deserialize;
-use tool_checks::Report;
 
 use crate::{AppState, api_error::ApiError};
 

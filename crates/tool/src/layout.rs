@@ -65,12 +65,18 @@ pub(crate) fn read(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolError> 
             return Err(ToolError::Rules(problems));
         }
 
-        Ok(Tool {
+        let tool = Tool {
             manifest,
             topic_types,
             network_id: network_id(&files),
             files,
-        })
+        };
+        // Rules that run but don't do what the tool says are as broken.
+        let problems = crate::scenarios::play(&tool);
+        if !problems.is_empty() {
+            return Err(ToolError::Rules(problems));
+        }
+        Ok(tool)
     }
 }
 

@@ -34,7 +34,6 @@ tool = { workspace = true }
 iroh = { workspace = true }
 iroh-blobs = { workspace = true }
 p2panda-core = { workspace = true }
-tool-checks = { workspace = true }
 uuid = { version = "1", features = ["v4"] }
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]

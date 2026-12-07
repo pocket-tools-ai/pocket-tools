@@ -1,5 +1,6 @@
 mod api_error;
 mod endpoints;
+mod report;
 
 use std::{sync::Arc, time::Duration};
 
@@ -11,9 +12,9 @@ use axum::{
 };
 use bytes::Bytes;
 use endpoints::{check::check, health::health, upload::upload};
+use report::{Finding, FindingKind, Report};
 use tokio::sync::Semaphore;
 use tool::ToolBundle;
-use tool_checks::{Finding, FindingKind, Report};
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };
@@ -88,7 +89,7 @@ impl AppState {
         let checked = tokio::task::spawn_blocking(move || {
             let _permit = permit;
             match ToolBundle::from_zip(&zip, max_unpacked_tool_bytes) {
-                Ok(bundle) => tool_checks::check(&bundle, seed),
+                Ok(bundle) => report::check(&bundle, seed),
                 Err(error) => Report::refusing(Finding::new(
                     FindingKind::NotATool,
                     "",

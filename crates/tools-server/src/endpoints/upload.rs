@@ -1,3 +1,4 @@
+use crate::report::Report;
 use axum::{
     Json,
     body::Bytes,
@@ -6,7 +7,6 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
-use tool_checks::Report;
 
 use crate::{AppState, api_error::ApiError};
 

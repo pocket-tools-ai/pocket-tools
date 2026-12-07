@@ -1,19 +1,23 @@
 use std::collections::HashSet;
 
+use crate::{Op, OpRules, OpType, OpTypeLookup, Playground, Problem, ProblemKind, Tool};
 use serde::Deserialize;
-use serde_json::{Map, Value, json};
-use tool::{Op, OpRules, OpType, OpTypeLookup, Tool};
+use serde_json::{Map, Value};
 
-use crate::{
-    accepted::Accepted,
-    checks::{CHECKS_FILE, Finding, FindingKind},
-};
+pub const SCENARIOS_FILE: &str = "scenarios.json";
 
-// Each step runs validate.js once; past this, checks.json would keep a server
+fn problem(kind: impl FnOnce(String) -> ProblemKind, message: String) -> Problem {
+    Problem {
+        file: SCENARIOS_FILE.to_string(),
+        kind: kind(message),
+    }
+}
+
+// Each step runs validate.js once; past this, scenarios.json would keep a server
 // or phone checking for long.
 const MAX_STEPS: usize = 500;
 
-/// One operation of `checks.json`: written after every step accepted before
+/// One operation of `scenarios.json`: written after every step accepted before
 /// it, and expected to be accepted unless it says `"refused": true`. Its
 /// `name` is also its hash, so later payloads refer to it by name.
 #[derive(Deserialize)]
@@ -29,18 +33,19 @@ struct Step {
     refused: bool,
 }
 
-/// Plays `checks.json`, which says what this tool means each rule to accept
-/// and refuse. Each step that goes the other way is a problem.
-pub fn problems(tool: &Tool) -> Vec<Finding> {
-    let checks: Map<String, Value> = match serde_json::from_slice(&tool.files()[CHECKS_FILE]) {
+/// Plays the tool's `scenarios.json`, which says what it means each rule to
+/// accept and refuse, if it has one. Each step that goes the other way is a
+/// problem.
+pub(crate) fn play(tool: &Tool) -> Vec<Problem> {
+    let Some(file) = tool.files().get(SCENARIOS_FILE) else {
+        return Vec::new();
+    };
+    let checks: Map<String, Value> = match serde_json::from_slice(file) {
         Ok(checks) => checks,
         Err(error) => {
-            return vec![Finding::new(
-                FindingKind::ChecksFileInvalid,
-                CHECKS_FILE,
-                format!(
-                    "{CHECKS_FILE} must be an object with a list of steps for each topic type: {error}"
-                ),
+            return vec![problem(
+                ProblemKind::InvalidScenarios,
+                format!("must be an object with a list of steps for each topic type: {error}"),
             )];
         }
     };
@@ -50,41 +55,38 @@ pub fn problems(tool: &Tool) -> Vec<Finding> {
         .map(Vec::len)
         .sum();
     if steps > MAX_STEPS {
-        return vec![Finding::new(
-            FindingKind::ChecksFileInvalid,
-            CHECKS_FILE,
-            format!("{CHECKS_FILE} has {steps} steps; up to {MAX_STEPS} are played"),
+        return vec![problem(
+            ProblemKind::InvalidScenarios,
+            format!("has {steps} steps; up to {MAX_STEPS} are played"),
         )];
     }
     let mut problems = Vec::new();
     for (topic_type, steps) in &checks {
         match serde_json::from_value::<Vec<Step>>(steps.clone()) {
             Ok(steps) => problems.extend(play_topic(tool, topic_type, &steps)),
-            Err(error) => problems.push(Finding::new(
-                FindingKind::ChecksFileInvalid,
-                CHECKS_FILE,
-                format!("{CHECKS_FILE}: {topic_type}: {error}"),
+            Err(error) => problems.push(problem(
+                ProblemKind::InvalidScenarios,
+                format!("{topic_type}: {error}"),
             )),
         }
     }
     problems
 }
 
-fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Finding> {
+fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
     let mut problems = Vec::new();
-    let mut accepted = Accepted::default();
+    let mut playground = Playground::new(tool, topic_type);
     let mut names = HashSet::new();
     for (index, step) in steps.iter().enumerate() {
         let author = step.author.as_deref().unwrap_or("someone");
         let at = format!(
-            "{CHECKS_FILE}, {topic_type} step {} ({} by {author})",
+            "{topic_type} step {} ({} by {author})",
             index + 1,
             step.op_type
         );
         if !has_own_rules(tool, topic_type, &step.op_type) {
-            problems.push(Finding::new(
-                FindingKind::StepUnknownOpType,
-                CHECKS_FILE,
+            problems.push(problem(
+                ProblemKind::ScenarioUnknownOpType,
                 format!(
                     "{at}: topic type {topic_type} has no operation type {} with rules of its own",
                     step.op_type
@@ -95,9 +97,8 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Finding> {
         if let Some(name) = &step.name
             && !names.insert(name.clone())
         {
-            problems.push(Finding::new(
-                FindingKind::StepNameTaken,
-                CHECKS_FILE,
+            problems.push(problem(
+                ProblemKind::ScenarioNameTaken,
                 format!("{at}: another step is already called {name}"),
             ));
             continue;
@@ -115,17 +116,15 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Finding> {
             payload: step.payload.clone(),
             deps: Vec::new(),
         };
-        let outcome = tool.validate(topic_type, &op, &accepted);
+        let outcome = playground.validate(&op);
         match (outcome, step.refused) {
-            (Ok(()), false) => accepted.push(json!(op)),
-            (Ok(()), true) => problems.push(Finding::new(
-                FindingKind::StepAccepted,
-                CHECKS_FILE,
+            (Ok(()), false) => playground.keep(op),
+            (Ok(()), true) => problems.push(problem(
+                ProblemKind::ScenarioAccepted,
                 format!("{at} should be refused, but the rules accept it"),
             )),
-            (Err(refusal), false) => problems.push(Finding::new(
-                FindingKind::StepRefused,
-                CHECKS_FILE,
+            (Err(refusal), false) => problems.push(problem(
+                ProblemKind::ScenarioRefused,
                 format!("{at} should be accepted, but {refusal}"),
             )),
             (Err(_), true) => {}

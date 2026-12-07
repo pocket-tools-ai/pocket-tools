@@ -2036,7 +2036,6 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tool",
- "tool-checks",
  "tool-node",
  "uuid",
 ]
@@ -9237,13 +9236,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "tool-checks"
+name = "tool-fuzzer"
 version = "0.1.0"
 dependencies = [
  "noson",
  "rand 0.10.4",
  "rand_chacha 0.10.0",
- "serde",
  "serde_json",
  "tool",
 ]
@@ -9294,7 +9292,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tool",
- "tool-checks",
+ "tool-fuzzer",
  "tower",
  "tower-http",
  "tower_governor",
