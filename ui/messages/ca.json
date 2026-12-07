@@ -5,6 +5,7 @@
 	"launcher_empty": "Toca + i escaneja el codi d'una eina per afegir-la",
 	"tool_leave": "Torna a les meves eines",
 	"tool_share": "Comparteix",
+	"tool_broken": "Una eina que ja no funciona",
 	"tool_sharing": "Compartint l'eina…",
 	"tool_share_failed": "No s'ha pogut compartir l'eina",
 	"tool_share_copied": "Enllaç copiat",

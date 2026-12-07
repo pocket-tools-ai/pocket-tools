@@ -2,7 +2,7 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { f7 } from 'framework7-svelte';
 
-import { type Checked, type InstalledTool, backend } from './backend';
+import { type Checked, backend } from './backend';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 
@@ -20,7 +20,7 @@ export async function installFrom(url: string) {
 		checking.close();
 	}
 	if (checked.kind === 'alreadyInstalled') {
-		openTool(checked.tool);
+		openTool(checked.toolId);
 		return;
 	}
 	const { pendingId, name, icon, iconType } = checked;
@@ -45,8 +45,8 @@ export async function installFrom(url: string) {
 		.open();
 }
 
-function openTool(tool: InstalledTool) {
-	f7.views.main.router.navigate(`/tool/${tool.id}/`);
+function openTool(toolId: string) {
+	f7.views.main.router.navigate(`/tool/${toolId}/`);
 }
 
 function failed(error: unknown) {

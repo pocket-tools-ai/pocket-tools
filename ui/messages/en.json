@@ -5,6 +5,7 @@
 	"launcher_empty": "Tap + and scan a tool's code to add it",
 	"tool_leave": "Back to my tools",
 	"tool_share": "Share",
+	"tool_broken": "A tool that no longer works",
 	"tool_sharing": "Sharing the tool…",
 	"tool_share_failed": "The tool could not be shared",
 	"tool_share_copied": "Link copied",

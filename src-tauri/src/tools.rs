@@ -7,8 +7,6 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 
-use serde::{Deserialize, Serialize};
-use tokio::sync::watch;
 use tool::{BundleError, Tool, ToolBundle, ToolError};
 
 use crate::{
@@ -17,12 +15,6 @@ use crate::{
     filesystem::FileSystem,
     tools::networks::{DeliverEphemeral, Networks},
 };
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct InstalledTool {
-    pub id: String,
-    pub name: String,
-}
 
 #[derive(thiserror::Error, Debug)]
 pub enum ToolsError {
@@ -51,8 +43,6 @@ pub struct Tools {
     networks: Arc<tokio::sync::Mutex<Networks>>,
     deliver_ephemeral: DeliverEphemeral,
     compiled: Mutex<HashMap<String, Arc<Tool>>>,
-    /// Counts tools whose files changed, so what shows them can look again.
-    changes: watch::Sender<u64>,
 }
 
 impl Tools {
@@ -69,7 +59,6 @@ impl Tools {
             networks: Arc::default(),
             deliver_ephemeral,
             compiled: Mutex::default(),
-            changes: watch::Sender::default(),
         }
     }
 
@@ -86,35 +75,16 @@ impl Tools {
         Ok(tool)
     }
 
-    pub fn changes(&self) -> watch::Receiver<u64> {
-        self.changes.subscribe()
-    }
-
-    /// The installed tools, each with its current name; one whose files no
-    /// longer compile is left out.
-    pub async fn installed(&self) -> Vec<InstalledTool> {
-        let installations = self.recorded();
-        let mut tools = Vec::new();
-        for installation in &installations {
-            if let Ok(tool) = self.get(&installation.tool_id).await {
-                tools.push(InstalledTool {
-                    id: installation.tool_id.clone(),
-                    name: tool.manifest.name.clone(),
-                });
-            }
-        }
-        tools
-    }
-
-    /// A tool already installed from the same files is not installed twice.
-    pub async fn install(&self, tool: Tool) -> Result<InstalledTool, ToolsError> {
-        let (zip, written) = write(&self.files, &self.recorded(), &tool)?;
-        self.node.record_installed(&written.id, &tool).await?;
-        locked(&self.compiled).insert(written.id.clone(), Arc::new(tool));
+    /// Gives the new tool's id. A tool already installed from the same files
+    /// is not installed twice.
+    pub async fn install(&self, tool: Tool) -> Result<String, ToolsError> {
+        let (zip, tool_id) = write(&self.files, &self.recorded(), &tool)?;
+        self.node.record_installed(&tool_id, &tool).await?;
+        locked(&self.compiled).insert(tool_id.clone(), Arc::new(tool));
         // Kept once installed, so sharing it hands on the same zip by the same
         // hash.
         self.blobs.put(&zip).await?;
-        Ok(written)
+        Ok(tool_id)
     }
 
     /// Removes the tool from this device. Tools that only look different share
@@ -135,7 +105,6 @@ impl Tools {
             .collect();
         fs::remove_dir_all(tool_dir(&self.files, tool_id)?)?;
         locked(&self.compiled).remove(tool_id);
-        self.changes.send_modify(|count| *count += 1);
         if !others
             .iter()
             .any(|other| other.network_id == removed.network_id)
@@ -171,18 +140,13 @@ impl Tools {
             .ok_or(ToolsError::NoZip)
     }
 
-    /// The installed tool with the same files as `tool`, if any.
-    pub fn installed_as(&self, tool: &Tool) -> Result<Option<InstalledTool>, ToolsError> {
+    /// The id of the installed tool with the same files as `tool`, if any.
+    pub fn installed_as(&self, tool: &Tool) -> Result<Option<String>, ToolsError> {
         installed_as(&self.recorded(), tool)
     }
 
     fn recorded(&self) -> Vec<Installation> {
         self.node.personal().borrow().tools.clone()
-    }
-
-    #[cfg(test)]
-    pub(crate) fn forget(&self, tool_id: &str) {
-        locked(&self.compiled).remove(tool_id);
     }
 }
 
@@ -208,18 +172,12 @@ pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError
     Ok(files.tools_dir().join(tool_id))
 }
 
-fn installed_as(
-    installed: &[Installation],
-    tool: &Tool,
-) -> Result<Option<InstalledTool>, ToolsError> {
+fn installed_as(installed: &[Installation], tool: &Tool) -> Result<Option<String>, ToolsError> {
     let hash = blake3::hash(&tool.bundle().to_zip()?).to_hex().to_string();
     Ok(installed
         .iter()
         .find(|installation| installation.bundle_hash == hash)
-        .map(|same| InstalledTool {
-            id: same.tool_id.clone(),
-            name: tool.manifest.name.clone(),
-        }))
+        .map(|same| same.tool_id.clone()))
 }
 
 /// Writes the tool's files into a folder of its own, unless the same files
@@ -229,7 +187,7 @@ fn write(
     files: &FileSystem,
     installed: &[Installation],
     tool: &Tool,
-) -> Result<(Vec<u8>, InstalledTool), ToolsError> {
+) -> Result<(Vec<u8>, String), ToolsError> {
     let bundle = tool.bundle();
     let zip = bundle.to_zip()?;
     if let Some(same) = installed_as(installed, tool)? {
@@ -237,8 +195,7 @@ fn write(
     }
     let id = uuid::Uuid::new_v4().to_string();
     bundle.write_to_dir(&tool_dir(files, &id)?)?;
-    let name = tool.manifest.name.clone();
-    Ok((zip, InstalledTool { id, name }))
+    Ok((zip, id))
 }
 
 fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
@@ -254,7 +211,7 @@ fn install_zip(
     files: &FileSystem,
     installed: &[Installation],
     zip: &[u8],
-) -> Result<InstalledTool, ToolsError> {
+) -> Result<String, ToolsError> {
     let tool = ToolBundle::from_zip(zip, 1 << 30)?.compile()?;
     Ok(write(files, installed, &tool)?.1)
 }
@@ -274,7 +231,7 @@ pub(crate) async fn tools_for_tests(files: &FileSystem) -> (tempfile::TempDir, T
 
 /// A small tool, installed as if from a shared zip.
 #[cfg(test)]
-pub(crate) fn installed_for_tests(files: &FileSystem, name: &str) -> InstalledTool {
+pub(crate) fn installed_for_tests(files: &FileSystem, name: &str) -> String {
     let manifest = format!(r#"{{ "name": "{name}", "icon": "icon.svg" }}"#);
     let tool_files = [
         ("manifest.json", manifest.as_str()),
@@ -310,7 +267,7 @@ mod tests {
         let (_blobs, tools) = tools_for_tests(&files).await;
         let original = installed_for_tests(&files, "Compra");
         let zip = tools
-            .get(&original.id)
+            .get(&original)
             .await
             .unwrap()
             .bundle()
@@ -320,12 +277,8 @@ mod tests {
         let (_their_folder, their_files) = FileSystem::temporary();
         let (_their_blobs, their_tools) = tools_for_tests(&their_files).await;
         let installed = install_zip(&their_files, &[], &zip).unwrap();
-        assert_eq!(installed.name, "Compra");
-        let recorded = Installation::of(
-            &installed.id,
-            &their_tools.get(&installed.id).await.unwrap(),
-        )
-        .unwrap();
+        let recorded =
+            Installation::of(&installed, &their_tools.get(&installed).await.unwrap()).unwrap();
         let again = install_zip(&their_files, &[recorded], &zip).unwrap();
         assert_eq!(again, installed);
     }
@@ -335,7 +288,7 @@ mod tests {
         let (_folder, files) = FileSystem::temporary();
         let (_blobs, tools) = tools_for_tests(&files).await;
         let sound = installed_for_tests(&files, "Compra");
-        let mut bundle = tools.get(&sound.id).await.unwrap().bundle();
+        let mut bundle = tools.get(&sound).await.unwrap().bundle();
         bundle
             .edit(
                 "topics/items/ops/add-item/validate.js",
@@ -349,7 +302,7 @@ mod tests {
                 if problems[0].file == "topics/items/ops/add-item/validate.js"),
             "{refused:?}"
         );
-        let mut wrong_name = tools.get(&sound.id).await.unwrap().bundle();
+        let mut wrong_name = tools.get(&sound).await.unwrap().bundle();
         wrong_name
             .edit(
                 "topics/items/ops/add-item/validate.js",
@@ -372,7 +325,7 @@ mod tests {
         let (_folder, files) = FileSystem::temporary();
         let (_blobs, tools) = tools_for_tests(&files).await;
         let sound = installed_for_tests(&files, "Compra");
-        let mut bundle = tools.get(&sound.id).await.unwrap().bundle();
+        let mut bundle = tools.get(&sound).await.unwrap().bundle();
         bundle
             .create(
                 "topics/items/ops/favourite/schema.json",
@@ -390,31 +343,30 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn an_installed_tool_is_listed_with_its_current_name() {
+    async fn an_installed_tool_is_recorded_and_its_zip_kept_to_share() {
         let (_folder, files) = FileSystem::temporary();
         let (_tools_folder, tools) = tools_for_tests(&files).await;
         let compra = installed_for_tests(&files, "Compra");
-        let tool = tools.get(&compra.id).await.unwrap();
+        let tool = tools.get(&compra).await.unwrap();
+        let zip = tool.bundle().to_zip().unwrap();
+
         let (_their_folder, their_files) = FileSystem::temporary();
         let (_their_tools_folder, their_tools) = tools_for_tests(&their_files).await;
         let installed = their_tools.install((*tool).clone()).await.unwrap();
         // The personal space takes the record in the background.
-        let mut names = Vec::new();
+        let mut shared = Err(ToolsError::NoZip);
         for _ in 0..50 {
-            names = their_tools.installed().await;
-            if !names.is_empty() {
+            shared = their_tools.zip(&installed).await;
+            if shared.is_ok() {
                 break;
             }
             tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         }
-        assert_eq!(names[0].name, "Compra");
-
-        let manifest = tool_dir(&their_files, &installed.id)
-            .unwrap()
-            .join("manifest.json");
-        std::fs::write(&manifest, r#"{ "name": "Mercat", "icon": "icon.svg" }"#).unwrap();
-        their_tools.forget(&installed.id);
-        assert_eq!(their_tools.installed().await[0].name, "Mercat");
+        assert_eq!(shared.unwrap(), zip);
+        assert_eq!(
+            their_tools.installed_as(&tool).unwrap(),
+            Some(installed.clone())
+        );
     }
 
     #[test]

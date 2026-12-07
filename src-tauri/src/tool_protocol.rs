@@ -88,7 +88,7 @@ mod tests {
     fn files_with_tool() -> (tempfile::TempDir, FileSystem, String) {
         let (folder, files) = FileSystem::temporary();
         let created = installed_for_tests(&files, "Compra");
-        (folder, files, created.id)
+        (folder, files, created)
     }
 
     #[tokio::test]

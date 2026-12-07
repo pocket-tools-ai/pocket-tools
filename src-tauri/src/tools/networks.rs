@@ -164,14 +164,14 @@ mod tests {
         // Same template, different names: only the look differs.
         let compra = installed_for_tests(&files, "Compra");
         let mercat = installed_for_tests(&files, "Mercat");
-        let first = tools.open(&compra.id).await.unwrap();
-        let second = tools.open(&mercat.id).await.unwrap();
+        let first = tools.open(&compra).await.unwrap();
+        let second = tools.open(&mercat).await.unwrap();
         assert!(Arc::ptr_eq(&first, &second));
 
-        tools.close(&compra.id).await;
-        assert!(tools.node(&mercat.id).await.is_ok(), "Mercat still uses it");
-        assert!(tools.node(&compra.id).await.is_err());
-        tools.close(&mercat.id).await;
-        assert!(tools.node(&mercat.id).await.is_err());
+        tools.close(&compra).await;
+        assert!(tools.node(&mercat).await.is_ok(), "Mercat still uses it");
+        assert!(tools.node(&compra).await.is_err());
+        tools.close(&mercat).await;
+        assert!(tools.node(&mercat).await.is_err());
     }
 }

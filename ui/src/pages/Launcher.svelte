@@ -4,7 +4,7 @@
 	import { Fab, Navbar, Page, f7 } from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import type { InstalledTool } from '../lib/backend';
+	import type { Tool } from '../lib/backend';
 	import { escapeHtml } from '../lib/html';
 	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
@@ -17,7 +17,7 @@
 
 	const tools = useSignal(() => backend.tools.value);
 
-	function offerToolActions(tool: InstalledTool) {
+	function offerToolActions(tool: Tool) {
 		f7.actions
 			.create({
 				buttons: [
@@ -38,7 +38,7 @@
 
 	/** Hands the tool to the mailbox, then offers its link with the system's
 	 * share sheet, or copies it where there is none. */
-	async function share(tool: InstalledTool) {
+	async function share(tool: Tool) {
 		const sharing = f7.dialog.preloader(m.tool_sharing());
 		let link: string;
 		try {
@@ -117,7 +117,7 @@
 		};
 	});
 
-	function confirmDelete(tool: InstalledTool) {
+	function confirmDelete(tool: Tool) {
 		f7.dialog.confirm(
 			m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
 			m.tool_delete(),
@@ -146,7 +146,7 @@
 					offerToolActions(tool);
 				}}
 			>
-				<img src={backend.toolUrl(tool.id, 'icon.svg')} alt="" />
+				{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
 				<span>{tool.name}</span>
 			</button>
 		{/each}

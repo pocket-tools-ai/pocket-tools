@@ -1,6 +1,7 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { signal } from 'signalium';
 
+import { m } from './paraglide/messages.js';
 import { subscribe } from './subscriptions';
 import { TauriToolApi } from './tauri-tool-api';
 
@@ -17,11 +18,14 @@ export type Checked =
 			icon: number[];
 			iconType: string;
 	  }
-	| { kind: 'alreadyInstalled'; tool: InstalledTool };
+	| { kind: 'alreadyInstalled'; toolId: string };
 
-export interface InstalledTool {
+/** An installed tool as its manifest shows it; `iconUrl` is missing when
+ * its files no longer make a tool. */
+export interface Tool {
 	id: string;
 	name: string;
+	iconUrl?: string;
 }
 
 export interface ToolOp {
@@ -68,7 +72,7 @@ export interface ToolApi {
 }
 
 export class Backend {
-	tools = signal<InstalledTool[]>([]);
+	tools = signal<Tool[]>([]);
 	private toolApis = new Map<string, ToolApi>();
 
 	/** Resolves once the installed tools are known, so the launcher never
@@ -76,7 +80,12 @@ export class Backend {
 	static async start(): Promise<Backend> {
 		const backend = new Backend();
 		await new Promise<void>(resolve => {
-			subscribe<InstalledTool[]>('subscribe_to_tools', {}, tools => {
+			let latest = 0;
+			subscribe<string[]>('subscribe_to_tools', {}, async ids => {
+				const asked = ++latest;
+				const tools = await Promise.all(ids.map(id => backend.readTool(id)));
+				// A newer list may have come while this one was read.
+				if (asked !== latest) return;
 				backend.tools.value = tools;
 				resolve();
 			});
@@ -104,7 +113,7 @@ export class Backend {
 	}
 
 	install(pendingId: string) {
-		return invoke<InstalledTool>('install', { pendingId });
+		return invoke<string>('install', { pendingId });
 	}
 
 	cancelInstall(pendingId: string) {
@@ -129,6 +138,21 @@ export class Backend {
 
 	closeTool(toolId: string) {
 		return invoke<void>('close_tool', { toolId });
+	}
+
+	private async readTool(id: string): Promise<Tool> {
+		try {
+			const response = await fetch(this.toolUrl(id, 'manifest.json'));
+			if (!response.ok) throw new Error(response.statusText);
+			const manifest: { name: string; icon: string } = await response.json();
+			return {
+				id,
+				name: manifest.name,
+				iconUrl: this.toolUrl(id, manifest.icon),
+			};
+		} catch {
+			return { id, name: m.tool_broken() };
+		}
 	}
 
 	toolUrl(toolId: string, path: string) {

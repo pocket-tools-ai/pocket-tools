@@ -8,7 +8,7 @@ use crate::{
     opened_files::{self, OpenedFiles},
     pending_installs::{self, PendingInstalls},
     sharing::Sharing,
-    tools::{InstalledTool, Tools},
+    tools::Tools,
 };
 
 #[tauri::command]
@@ -33,7 +33,7 @@ pub enum Checked {
         icon_type: &'static str,
     },
     AlreadyInstalled {
-        tool: InstalledTool,
+        tool_id: String,
     },
 }
 
@@ -56,8 +56,8 @@ pub async fn check_tool(
         },
     };
     let tool = pending_installs::compile(zip).await?;
-    if let Some(tool) = tools.installed_as(&tool)? {
-        return Ok(Checked::AlreadyInstalled { tool });
+    if let Some(tool_id) = tools.installed_as(&tool)? {
+        return Ok(Checked::AlreadyInstalled { tool_id });
     }
     let name = tool.manifest.name.clone();
     let icon = tool.files()[&tool.manifest.icon].clone();
@@ -84,7 +84,7 @@ pub async fn install(
     tools: State<'_, Tools>,
     pending: State<'_, PendingInstalls>,
     pending_id: String,
-) -> Result<InstalledTool, CommandError> {
+) -> Result<String, CommandError> {
     let tool = pending
         .take(&pending_id)
         .ok_or("that install is no longer pending")?;
