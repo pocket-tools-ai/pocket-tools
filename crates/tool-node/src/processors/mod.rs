@@ -2,7 +2,6 @@
 //! Each reads and writes only the operation's status in the shared table.
 
 pub mod dependencies;
-pub mod notification;
 pub mod schema;
 pub mod validation;
 

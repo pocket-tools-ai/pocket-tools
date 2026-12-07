@@ -7,7 +7,7 @@ use std::{
 
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::{BundleError, Tool, ToolError, layout};
+use crate::{BundleError, Tool, ToolError, compile, layout};
 
 /// Larger files are libraries nobody should read or rewrite line by line.
 const MAX_READABLE_BYTES: usize = 100 * 1024;
@@ -36,14 +36,22 @@ impl ToolBundle {
         &self.files
     }
 
-    pub fn tool(&self) -> Result<Tool, ToolError> {
-        layout::read(self.files.clone())
+    /// The tool these files make, once its schemas and scripts compile and its
+    /// `scenarios.json` holds; otherwise every problem found.
+    pub fn compile(self) -> Result<Tool, ToolError> {
+        compile::compile(self.files)
     }
 
     pub fn from_dir(dir: &Path) -> Result<Self, BundleError> {
         let mut files = BTreeMap::new();
         collect_dir_files(dir, dir, &mut files)?;
         Self::new(files)
+    }
+
+    /// One file of the tool written to `dir`, without reading the rest.
+    pub fn read_file_in(dir: &Path, path: &str) -> Result<Vec<u8>, BundleError> {
+        inside(path)?;
+        Ok(std::fs::read(dir.join(path))?)
     }
 
     pub fn write_to_dir(&self, dir: &Path) -> Result<(), BundleError> {
@@ -77,6 +85,11 @@ impl ToolBundle {
             files.insert(path, contents);
         }
         Self::new(files)
+    }
+
+    /// The hash of the zip, which names these files whatever zip they came in.
+    pub fn hash(&self) -> Result<String, BundleError> {
+        Ok(blake3::hash(&self.to_zip()?).to_hex().to_string())
     }
 
     /// The same files always give the same zip, so its hash names the tool.

@@ -1,6 +1,7 @@
-//! Getting a tool from a link. A link points to the tool's zip anywhere on
-//! the web: `einesdebutxaca://install?url=<zip>`, or the same on the website
-//! for phones without the app yet.
+//! Getting a tool from a link. A link names the tool by its hash, fetched
+//! from the mailbox (`einesdebutxaca://install?tool=<hash>`), or
+//! points to its zip anywhere on the web (`?url=<zip>`); the same works on the
+//! website for phones without the app yet.
 
 use std::time::Duration;
 
@@ -22,8 +23,20 @@ pub enum LinkError {
     TooLarge,
 }
 
-/// Where the tool's zip is, read out of either form of link.
-pub fn zip_url_in(link: &str) -> Result<Url, LinkError> {
+/// What a link points to.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Link {
+    ZipHash(String),
+    ZipUrl(Url),
+}
+
+/// The link that shares a kept tool.
+pub fn share_link(hash: &str) -> String {
+    format!("https://{LINK_DOMAIN}/{INSTALL_PATH}?tool={hash}")
+}
+
+/// What either form of link points to.
+pub fn link_in(link: &str) -> Result<Link, LinkError> {
     let not_a_link = || LinkError::NotALink(link.to_string());
     let parsed = Url::parse(link.trim()).map_err(|_| not_a_link())?;
     let is_install = match parsed.scheme() {
@@ -37,6 +50,13 @@ pub fn zip_url_in(link: &str) -> Result<Url, LinkError> {
     if !is_install {
         return Err(not_a_link());
     }
+    if let Some((_, hash)) = parsed.query_pairs().find(|(name, _)| name == "tool") {
+        let is_hash = hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit());
+        if !is_hash {
+            return Err(not_a_link());
+        }
+        return Ok(Link::ZipHash(hash.to_ascii_lowercase()));
+    }
     let url = parsed
         .query_pairs()
         .find(|(name, _)| name == "url")
@@ -47,7 +67,7 @@ pub fn zip_url_in(link: &str) -> Result<Url, LinkError> {
     if url.scheme() != "https" && !(url.scheme() == "http" && local) {
         return Err(not_a_link());
     }
-    Ok(url)
+    Ok(Link::ZipUrl(url))
 }
 
 /// Downloads the zip, stopping past what a tool may weigh.
@@ -84,8 +104,22 @@ mod tests {
             format!("https://einesdebutxaca.cat/install?url={encoded}"),
             format!(" https://einesdebutxaca.cat/install/?url={encoded} "),
         ] {
-            assert_eq!(zip_url_in(&link).unwrap(), zip, "{link}");
+            assert_eq!(link_in(&link).unwrap(), Link::ZipUrl(zip.clone()), "{link}");
         }
+    }
+
+    #[test]
+    fn a_link_can_name_a_kept_tool_by_its_hash() {
+        let hash = "ab".repeat(32);
+        assert_eq!(
+            link_in(&share_link(&hash)).unwrap(),
+            Link::ZipHash(hash.clone())
+        );
+        assert_eq!(
+            link_in(&format!("einesdebutxaca://install?tool={hash}")).unwrap(),
+            Link::ZipHash(hash)
+        );
+        assert!(link_in("einesdebutxaca://install?tool=not-a-hash").is_err());
     }
 
     #[test]
@@ -97,11 +131,10 @@ mod tests {
             "https://example.com/install?url=https%3A%2F%2Fexample.com%2Ft.zip",
             "hola",
         ] {
-            assert!(zip_url_in(refused).is_err(), "{refused}");
+            assert!(link_in(refused).is_err(), "{refused}");
         }
         assert!(
-            zip_url_in("einesdebutxaca://install?url=http%3A%2F%2F127.0.0.1%3A8000%2Ft.zip")
-                .is_ok()
+            link_in("einesdebutxaca://install?url=http%3A%2F%2F127.0.0.1%3A8000%2Ft.zip").is_ok()
         );
     }
 }

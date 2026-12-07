@@ -1,6 +1,8 @@
 use tauri::http::{Response, StatusCode, header};
 
-use crate::{blobs, filesystem::FileSystem, loaded_tools::LoadedTools};
+use tool::ToolBundle;
+
+use crate::{blobs::Blobs, filesystem::FileSystem, tools::tool_dir};
 
 pub const SCHEME: &str = "tool";
 /// The shell's own way to show a blob: `blobs://localhost/<hash>`.
@@ -44,55 +46,61 @@ fn file_response(path: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
 }
 
 /// Answers `tool://localhost/<tool id>/<file path>` from the tool's files.
-pub fn respond(files: &FileSystem, loaded: &LoadedTools, uri_path: &str) -> Response<Vec<u8>> {
+pub async fn respond(blobs: &Blobs, files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
     let Some((tool_id, file_path)) = uri_path.trim_start_matches('/').split_once('/') else {
         return status(StatusCode::NOT_FOUND);
     };
-    let Ok(tool) = loaded.get(tool_id) else {
+    let Ok(dir) = tool_dir(files, tool_id) else {
         return status(StatusCode::NOT_FOUND);
     };
+    if !dir.is_dir() {
+        return status(StatusCode::NOT_FOUND);
+    }
     if file_path == TOOL_API_PATH {
         return file_response(file_path, TOOL_API.as_bytes().to_vec());
     }
     if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
-        return blob_response(files, hash);
+        return blob_response(blobs, hash).await;
     }
-    match tool.files().get(file_path) {
-        Some(contents) => file_response(file_path, contents.clone()),
-        None => status(StatusCode::NOT_FOUND),
+    // Straight from its folder: showing a tool needs its files, not its rules
+    // compiled.
+    match ToolBundle::read_file_in(&dir, file_path) {
+        Ok(contents) => file_response(file_path, contents),
+        Err(_) => status(StatusCode::NOT_FOUND),
     }
 }
 
-fn blob_response(files: &FileSystem, hash: &str) -> Response<Vec<u8>> {
-    match blobs::read(files, hash) {
+async fn blob_response(blobs: &Blobs, hash: &str) -> Response<Vec<u8>> {
+    match blobs.read(hash).await {
         Some(bytes) => file_response("blob", bytes),
         None => status(StatusCode::NOT_FOUND),
     }
 }
 
-pub fn respond_with_blob(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
-    blob_response(files, uri_path.trim_start_matches('/'))
+pub async fn respond_with_blob(blobs: &Blobs, uri_path: &str) -> Response<Vec<u8>> {
+    blob_response(blobs, uri_path.trim_start_matches('/')).await
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::installed_for_tests;
+    use crate::{blobs, filesystem::FileSystem, tools::installed_for_tests};
 
-    fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
-        super::respond(files, &LoadedTools::new(files.clone()), uri_path)
+    async fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
+        let (_folder, blobs) = blobs::temporary().await;
+        super::respond(&blobs, files, uri_path).await
     }
 
     fn files_with_tool() -> (tempfile::TempDir, FileSystem, String) {
         let (folder, files) = FileSystem::temporary();
         let created = installed_for_tests(&files, "Compra");
-        (folder, files, created.id)
+        (folder, files, created)
     }
 
-    #[test]
-    fn serves_a_tools_own_files_with_their_type() {
+    #[tokio::test]
+    async fn serves_a_tools_own_files_with_their_type() {
         let (_folder, files, tool_id) = files_with_tool();
-        let response = respond(&files, &format!("/{tool_id}/index.html"));
+        let response = respond(&files, &format!("/{tool_id}/index.html")).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()[header::CONTENT_TYPE], "text/html");
         assert!(
@@ -101,47 +109,48 @@ mod tests {
                 .contains_key(header::CONTENT_SECURITY_POLICY)
         );
 
-        let nested = respond(&files, &format!("/{tool_id}/topics/items/topic.json"));
+        let nested = respond(&files, &format!("/{tool_id}/topics/items/topic.json")).await;
         assert_eq!(nested.status(), StatusCode::OK);
     }
 
-    #[test]
-    fn serves_the_tool_api_inside_every_tool() {
+    #[tokio::test]
+    async fn serves_the_tool_api_inside_every_tool() {
         let (_folder, files, tool_id) = files_with_tool();
-        let response = respond(&files, &format!("/{tool_id}/__api.js"));
+        let response = respond(&files, &format!("/{tool_id}/__api.js")).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.body().as_slice(), TOOL_API.as_bytes());
     }
 
-    #[test]
-    fn nothing_outside_the_tool_is_served() {
+    #[tokio::test]
+    async fn nothing_outside_the_tool_is_served() {
         let (_folder, files, tool_id) = files_with_tool();
         files.credentials().unwrap();
-        let escaped = respond(&files, &format!("/{tool_id}/../../credentials.json"));
+        let escaped = respond(&files, &format!("/{tool_id}/../../credentials.json")).await;
         assert_eq!(escaped.status(), StatusCode::NOT_FOUND);
-        let no_tool = respond(&files, "/../credentials.json");
+        let no_tool = respond(&files, "/../credentials.json").await;
         assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
     }
 
-    #[test]
-    fn a_missing_file_is_not_found() {
+    #[tokio::test]
+    async fn a_missing_file_is_not_found() {
         let (_folder, files, tool_id) = files_with_tool();
-        let response = respond(&files, &format!("/{tool_id}/nope.js"));
+        let response = respond(&files, &format!("/{tool_id}/nope.js")).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
     }
 
-    #[test]
-    fn serves_blobs_to_the_shell_and_inside_every_tool() {
+    #[tokio::test]
+    async fn serves_blobs_to_the_shell_and_inside_every_tool() {
         let (_folder, files, tool_id) = files_with_tool();
-        let hash = blobs::put(&files, b"a picture").unwrap();
+        let (_blobs_folder, blobs) = blobs::temporary().await;
+        let hash = blobs.put(b"a picture").await.unwrap();
 
-        let to_shell = respond_with_blob(&files, &format!("/{hash}"));
+        let to_shell = respond_with_blob(&blobs, &format!("/{hash}")).await;
         assert_eq!(to_shell.body().as_slice(), b"a picture");
 
-        let to_tool = respond(&files, &format!("/{tool_id}/__blobs/{hash}"));
+        let to_tool = super::respond(&blobs, &files, &format!("/{tool_id}/__blobs/{hash}")).await;
         assert_eq!(to_tool.body().as_slice(), b"a picture");
 
-        let unknown = respond(&files, &format!("/{tool_id}/__blobs/nope"));
+        let unknown = super::respond(&blobs, &files, &format!("/{tool_id}/__blobs/nope")).await;
         assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
     }
 }

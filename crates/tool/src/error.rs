@@ -22,6 +22,8 @@ pub enum ToolError {
     GroupOpInPublicTopic { topic_type: String, op_type: String },
     #[error("the manifest's icon, {0}, is not among the tool's files")]
     MissingIcon(String),
+    #[error("its rules do not hold: {}", problems_list(.0))]
+    Rules(Vec<crate::Problem>),
 }
 
 /// Why a tool's files could not be read, written or changed.
@@ -49,4 +51,12 @@ pub enum BundleError {
     Zip(#[from] zip::result::ZipError),
     #[error(transparent)]
     Io(#[from] std::io::Error),
+}
+
+fn problems_list(problems: &[crate::Problem]) -> String {
+    problems
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("; ")
 }

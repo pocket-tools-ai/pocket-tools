@@ -4,7 +4,7 @@
 	import { Fab, Navbar, Page, f7 } from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import type { InstalledTool } from '../lib/backend';
+	import type { Tool } from '../lib/backend';
 	import { escapeHtml } from '../lib/html';
 	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
@@ -17,12 +17,13 @@
 
 	const tools = useSignal(() => backend.tools.value);
 
-	function offerToolActions(tool: InstalledTool) {
+	function offerToolActions(tool: Tool) {
 		f7.actions
 			.create({
 				buttons: [
 					[
 						{ text: tool.name, label: true },
+						{ text: m.tool_share(), onClick: () => share(tool) },
 						{
 							text: m.tool_delete(),
 							color: 'red',
@@ -33,6 +34,32 @@
 				],
 			})
 			.open();
+	}
+
+	/** Hands the tool to the mailbox, then offers its link with the system's
+	 * share sheet, or copies it where there is none. */
+	async function share(tool: Tool) {
+		const sharing = f7.dialog.preloader(m.tool_sharing());
+		let link: string;
+		try {
+			link = await backend.shareTool(tool.id);
+		} catch (error) {
+			f7.dialog.alert(escapeHtml(String(error)), m.tool_share_failed());
+			return;
+		} finally {
+			sharing.close();
+		}
+		if (navigator.share) {
+			await navigator.share({ title: tool.name, url: link }).catch(() => {});
+			return;
+		}
+		try {
+			await navigator.clipboard.writeText(link);
+			f7.toast.show({ text: m.tool_share_copied(), closeTimeout: 2000 });
+		} catch {
+			// No clipboard: the person copies the link themselves.
+			f7.dialog.alert(escapeHtml(link), escapeHtml(tool.name));
+		}
 	}
 
 	/** The link in the tool's QR code: scanned on a phone, pasted elsewhere. */
@@ -90,7 +117,7 @@
 		};
 	});
 
-	function confirmDelete(tool: InstalledTool) {
+	function confirmDelete(tool: Tool) {
 		f7.dialog.confirm(
 			m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
 			m.tool_delete(),
@@ -119,7 +146,7 @@
 					offerToolActions(tool);
 				}}
 			>
-				<img src={backend.toolUrl(tool.id, 'icon.svg')} alt="" />
+				{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
 				<span>{tool.name}</span>
 			</button>
 		{/each}

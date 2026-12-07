@@ -1,32 +1,27 @@
-use std::{collections::HashMap, fs, io, path::PathBuf, sync::Mutex};
+mod networks;
 
-use sandbox::Sandbox;
-use schema::{SchemaError, SchemaValidator};
-use serde::{Deserialize, Serialize};
-use serde_json::json;
-use tool::{BundleError, OpRules, Tool, ToolBundle, ToolError};
+use std::{
+    collections::HashMap,
+    fs, io,
+    path::PathBuf,
+    sync::{Arc, Mutex, MutexGuard},
+};
 
-use crate::filesystem::FileSystem;
-use crate::{app_node::Installation, loaded_tools::LoadedTools};
+use tool::{BundleError, Tool, ToolBundle, ToolError};
 
-/// What a shared bundle may unpack to, so a stranger's link can't fill the
-/// device.
-const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct InstalledTool {
-    pub id: String,
-    pub name: String,
-}
+use crate::{
+    app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
+    blobs::Blobs,
+    filesystem::FileSystem,
+    tools::networks::{DeliverEphemeral, Networks},
+};
 
 #[derive(thiserror::Error, Debug)]
 pub enum ToolsError {
     #[error("{0} is not a tool on this device")]
     UnknownTool(String),
-    #[error("that install is no longer pending")]
-    NoSuchPendingInstall,
-    #[error("this is not a working tool: {}", .0.join("; "))]
-    Broken(Vec<String>),
+    #[error("the zip this tool was installed from is not on this device")]
+    NoZip,
     #[error(transparent)]
     Tool(#[from] ToolError),
     #[error(transparent)]
@@ -35,6 +30,148 @@ pub enum ToolsError {
     Io(#[from] io::Error),
     #[error(transparent)]
     Json(#[from] serde_json::Error),
+    #[error(transparent)]
+    Node(#[from] AppNodeError),
+}
+
+/// The tools on this device: their folders, each compiled once, the zips they
+/// were installed from, and the record of them in the personal space.
+pub struct Tools {
+    files: FileSystem,
+    blobs: Blobs,
+    node: Arc<AppNode>,
+    networks: Arc<tokio::sync::Mutex<Networks>>,
+    deliver_ephemeral: DeliverEphemeral,
+    compiled: Mutex<HashMap<String, Arc<Tool>>>,
+}
+
+impl Tools {
+    pub fn new(
+        files: FileSystem,
+        blobs: Blobs,
+        node: Arc<AppNode>,
+        deliver_ephemeral: DeliverEphemeral,
+    ) -> Self {
+        Tools {
+            files,
+            blobs,
+            node,
+            networks: Arc::default(),
+            deliver_ephemeral,
+            compiled: Mutex::default(),
+        }
+    }
+
+    pub async fn get(&self, tool_id: &str) -> Result<Arc<Tool>, ToolsError> {
+        if let Some(tool) = locked(&self.compiled).get(tool_id) {
+            return Ok(tool.clone());
+        }
+        // Compiling a tool plays its scenarios: off the async threads, and
+        // without holding up every other tool meanwhile.
+        let files = self.files.clone();
+        let id = tool_id.to_string();
+        let tool = Arc::new(off_the_runtime(move || load(&files, &id)).await?);
+        locked(&self.compiled).insert(tool_id.to_string(), tool.clone());
+        Ok(tool)
+    }
+
+    /// Gives the new tool's id. A tool already installed from the same files
+    /// is not installed twice.
+    pub async fn install(&self, tool: Tool) -> Result<String, ToolsError> {
+        let zip = tool.bundle().to_zip()?;
+        let bundle_hash = blake3::hash(&zip).to_hex().to_string();
+        if let Some(same) = installed_with(&self.recorded(), &bundle_hash) {
+            return Ok(same);
+        }
+        let tool_id = write(&self.files, &tool)?;
+        let record = ToolRecord {
+            tool_id: tool_id.clone(),
+            bundle_hash,
+            network_id: tool.network_id().to_hex().to_string(),
+        };
+        self.node.publish(PersonalOp::ToolInstalled(record)).await?;
+        locked(&self.compiled).insert(tool_id.clone(), Arc::new(tool));
+        // Kept once installed, so sharing it hands on the same zip by the same
+        // hash.
+        self.blobs.put(&zip).await?;
+        Ok(tool_id)
+    }
+
+    /// Removes the tool from this device. Tools that only look different share
+    /// their data, so the data goes with the last of them, and so does the zip
+    /// with the last tool installed from it.
+    pub async fn uninstall(&self, tool_id: &str) -> Result<(), ToolsError> {
+        self.close(tool_id).await;
+        let installed = self.recorded();
+        // As recorded, so a tool whose files no longer compile can still go.
+        let removed = installed
+            .iter()
+            .find(|tool| tool.tool_id == tool_id)
+            .cloned()
+            .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
+        let others: Vec<&ToolRecord> = installed
+            .iter()
+            .filter(|other| other.tool_id != tool_id)
+            .collect();
+        fs::remove_dir_all(tool_dir(&self.files, tool_id)?)?;
+        locked(&self.compiled).remove(tool_id);
+        if !others
+            .iter()
+            .any(|other| other.network_id == removed.network_id)
+        {
+            // Its databases are in use until its node has delivered and closed.
+            self.closed(&removed.network_id).await;
+            fs::remove_dir_all(self.files.network_dir(&removed.network_id)?)?;
+        }
+        self.node
+            .publish(PersonalOp::ToolRemoved {
+                tool_id: tool_id.to_string(),
+            })
+            .await?;
+        if !others
+            .iter()
+            .any(|other| other.bundle_hash == removed.bundle_hash)
+        {
+            self.blobs.forget(&removed.bundle_hash).await?;
+        }
+        Ok(())
+    }
+
+    /// The zip the tool was installed from, to share it as it came.
+    pub async fn zip(&self, tool_id: &str) -> Result<Vec<u8>, ToolsError> {
+        let record = self
+            .recorded()
+            .into_iter()
+            .find(|tool| tool.tool_id == tool_id)
+            .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
+        self.blobs
+            .read(&record.bundle_hash)
+            .await
+            .ok_or(ToolsError::NoZip)
+    }
+
+    /// The id of the installed tool with the same files as `tool`, if any.
+    pub fn installed_as(&self, tool: &Tool) -> Result<Option<String>, ToolsError> {
+        Ok(installed_with(&self.recorded(), &tool.bundle().hash()?))
+    }
+
+    fn recorded(&self) -> Vec<ToolRecord> {
+        self.node.personal().borrow().tools.clone()
+    }
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+pub(crate) async fn off_the_runtime<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, ToolsError> + Send + 'static,
+) -> Result<T, ToolsError> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|error| ToolsError::Io(io::Error::other(error)))?
 }
 
 /// Tool ids come from the frontend and from URLs, and become folder names.
@@ -45,183 +182,57 @@ pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError
     Ok(files.tools_dir().join(tool_id))
 }
 
-/// A tool shared through a link or a file, known to work, and installed only
-/// once the person agrees.
-pub struct PendingInstall {
-    bundle: ToolBundle,
-    pub tool: Tool,
-    zip_hash: String,
+fn installed_with(records: &[ToolRecord], bundle_hash: &str) -> Option<String> {
+    records
+        .iter()
+        .find(|record| record.bundle_hash == bundle_hash)
+        .map(|same| same.tool_id.clone())
 }
 
-impl PendingInstall {
-    pub fn check(
-        zip: &[u8],
-        validator: &dyn SchemaValidator,
-        sandbox: &dyn Sandbox,
-    ) -> Result<Self, ToolsError> {
-        let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
-        let tool = bundle.tool()?;
-        let problems = check(&tool, validator, sandbox);
-        if !problems.is_empty() {
-            return Err(ToolsError::Broken(problems));
-        }
-        Ok(Self {
-            bundle,
-            tool,
-            zip_hash: blake3::hash(zip).to_hex().to_string(),
-        })
-    }
-
-    /// The tool already installed from the same zip, which is not installed
-    /// twice.
-    pub fn installed_as(&self, installed: &[Installation]) -> Option<InstalledTool> {
-        let same = installed
-            .iter()
-            .find(|tool| tool.bundle_hash == self.zip_hash)?;
-        Some(InstalledTool {
-            id: same.tool_id.clone(),
-            name: self.tool.manifest.name.clone(),
-        })
-    }
-
-    pub fn install(
-        self,
-        files: &FileSystem,
-        installed: &[Installation],
-    ) -> Result<InstalledTool, ToolsError> {
-        if let Some(same) = self.installed_as(installed) {
-            return Ok(same);
-        }
-        let id = uuid::Uuid::new_v4().to_string();
-        self.bundle.write_to_dir(&tool_dir(files, &id)?)?;
-        Ok(InstalledTool {
-            id,
-            name: self.tool.manifest.name,
-        })
-    }
+/// Writes the tool's files into a folder of its own; gives the new tool's id.
+fn write(files: &FileSystem, tool: &Tool) -> Result<String, ToolsError> {
+    let id = uuid::Uuid::new_v4().to_string();
+    tool.bundle().write_to_dir(&tool_dir(files, &id)?)?;
+    Ok(id)
 }
 
-/// Tools waiting for the person to agree to install them, or not.
-#[derive(Default)]
-pub struct PendingInstalls(Mutex<HashMap<String, PendingInstall>>);
-
-impl PendingInstalls {
-    pub fn keep(&self, pending: PendingInstall) -> String {
-        let id = uuid::Uuid::new_v4().to_string();
-        self.0
-            .lock()
-            .expect("never poisoned")
-            .insert(id.clone(), pending);
-        id
+fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
+    let dir = tool_dir(files, tool_id)?;
+    if !dir.is_dir() {
+        return Err(ToolsError::UnknownTool(tool_id.to_string()));
     }
-
-    pub fn take(&self, pending_id: &str) -> Option<PendingInstall> {
-        self.0.lock().expect("never poisoned").remove(pending_id)
-    }
+    Ok(ToolBundle::from_dir(&dir)?.compile()?)
 }
 
 #[cfg(test)]
 fn install_zip(
     files: &FileSystem,
-    installed: &[Installation],
+    installed: &[ToolRecord],
     zip: &[u8],
-    validator: &dyn SchemaValidator,
-    sandbox: &dyn Sandbox,
-) -> Result<InstalledTool, ToolsError> {
-    PendingInstall::check(zip, validator, sandbox)?.install(files, installed)
-}
-
-/// Everything that would stop the tool from judging its operations: schemas
-/// that don't compile, scripts that don't load or don't export their
-/// function. Empty when the tool is sound.
-fn check(tool: &Tool, validator: &dyn SchemaValidator, sandbox: &dyn Sandbox) -> Vec<String> {
-    let mut problems = Vec::new();
-    for (topic_type, topic) in &tool.topic_types {
-        for (message_type, schema) in &topic.ephemeral_schemas {
-            if let Err(SchemaError::InvalidSchema(reason)) = validator.check(schema, &json!({})) {
-                problems.push(format!(
-                    "topics/{topic_type}/ephemeral/{message_type}/schema.json: {reason}"
-                ));
-            }
-        }
-        for (op_type, declared) in &topic.op_types {
-            let folder = format!("topics/{topic_type}/ops/{op_type}");
-            if let OpRules::DefinedByTool {
-                schema,
-                validate_source,
-            } = &declared.rules
-            {
-                if let Err(SchemaError::InvalidSchema(reason)) = validator.check(schema, &json!({}))
-                {
-                    problems.push(format!("{folder}/schema.json: {reason}"));
-                }
-                problems.extend(syntax_problem(
-                    sandbox,
-                    &folder,
-                    "validate",
-                    validate_source,
-                ));
-            }
-            if let Some(notify_source) = &declared.notify_source {
-                problems.extend(syntax_problem(sandbox, &folder, "notify", notify_source));
-            }
-        }
+) -> Result<String, ToolsError> {
+    let tool = ToolBundle::from_zip(zip, 1 << 30)?.compile()?;
+    match installed_with(installed, &tool.bundle().hash()?) {
+        Some(same) => Ok(same),
+        None => write(files, &tool),
     }
-    problems
 }
 
-/// Whether the file is JavaScript that exports the function, which is all
-/// the app can know of a rule before it judges real operations.
-fn syntax_problem(
-    sandbox: &dyn Sandbox,
-    folder: &str,
-    function: &str,
-    source: &str,
-) -> Option<String> {
-    let limits = sandbox::Limits {
-        steps: 100,
-        memory_bytes: 16 * 1024 * 1024,
-    };
-    let problem = sandbox.exports(source, function, limits).err()?;
-    Some(format!("{folder}/{function}.js {problem}"))
-}
-
-pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
-    let dir = tool_dir(files, tool_id)?;
-    if !dir.is_dir() {
-        return Err(ToolsError::UnknownTool(tool_id.to_string()));
-    }
-    Ok(ToolBundle::from_dir(&dir)?.tool()?)
-}
-
-fn delete(files: &FileSystem, tool_id: &str) -> Result<(), ToolsError> {
-    fs::remove_dir_all(tool_dir(files, tool_id)?)?;
-    Ok(())
-}
-
-/// Removes the tool from this device. Tools that only look different share
-/// their data, so the data goes with the last of them.
-pub fn uninstall(
-    files: &FileSystem,
-    loaded: &LoadedTools,
-    installed: &[Installation],
-    tool_id: &str,
-) -> Result<(), ToolsError> {
-    let network = loaded.get(tool_id)?.network_id().to_hex().to_string();
-    delete(files, tool_id)?;
-    loaded.forget(tool_id);
-    let shared = installed
-        .iter()
-        .any(|other| other.tool_id != tool_id && other.network_id == network);
-    if !shared {
-        fs::remove_dir_all(files.network_dir(&network)?)?;
-    }
-    Ok(())
+#[cfg(test)]
+pub(crate) async fn tools_for_tests(files: &FileSystem) -> (tempfile::TempDir, Tools) {
+    let folder = tempfile::tempdir().unwrap();
+    let blobs = Blobs::open(&folder.path().join("blobs")).await.unwrap();
+    let node = AppNode::open(p2panda::Credentials::generate(), folder.path())
+        .await
+        .unwrap();
+    (
+        folder,
+        Tools::new(files.clone(), blobs, Arc::new(node), Arc::new(|_, _| {})),
+    )
 }
 
 /// A small tool, installed as if from a shared zip.
 #[cfg(test)]
-pub(crate) fn installed_for_tests(files: &FileSystem, name: &str) -> InstalledTool {
+pub(crate) fn installed_for_tests(files: &FileSystem, name: &str) -> String {
     let manifest = format!(r#"{{ "name": "{name}", "icon": "icon.svg" }}"#);
     let tool_files = [
         ("manifest.json", manifest.as_str()),
@@ -244,45 +255,45 @@ pub(crate) fn installed_for_tests(files: &FileSystem, name: &str) -> InstalledTo
             .collect(),
     )
     .unwrap();
-    install_zip(
-        files,
-        &[],
-        &bundle.to_zip().unwrap(),
-        &schema::JsonSchemaValidator::default(),
-        &sandbox::QuickJsSandbox::default(),
-    )
-    .unwrap()
+    install_zip(files, &[], &bundle.to_zip().unwrap()).unwrap()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_shared_bundle_installs_once() {
+    #[tokio::test]
+    async fn a_shared_bundle_installs_once() {
         let (_folder, files) = FileSystem::temporary();
-        let loaded = LoadedTools::new(files.clone());
+        let (_blobs, tools) = tools_for_tests(&files).await;
         let original = installed_for_tests(&files, "Compra");
-        let zip = loaded.get(&original.id).unwrap().bundle().to_zip().unwrap();
+        let zip = tools
+            .get(&original)
+            .await
+            .unwrap()
+            .bundle()
+            .to_zip()
+            .unwrap();
 
         let (_their_folder, their_files) = FileSystem::temporary();
-        let their_loaded = LoadedTools::new(their_files.clone());
-        let validator = schema::JsonSchemaValidator::default();
-        let sandbox = sandbox::QuickJsSandbox::default();
-        let installed = install_zip(&their_files, &[], &zip, &validator, &sandbox).unwrap();
-        assert_eq!(installed.name, "Compra");
-        let recorded =
-            Installation::of(&installed.id, &their_loaded.get(&installed.id).unwrap()).unwrap();
-        let again = install_zip(&their_files, &[recorded], &zip, &validator, &sandbox).unwrap();
+        let (_their_blobs, their_tools) = tools_for_tests(&their_files).await;
+        let installed = install_zip(&their_files, &[], &zip).unwrap();
+        let tool = their_tools.get(&installed).await.unwrap();
+        let recorded = ToolRecord {
+            tool_id: installed.clone(),
+            bundle_hash: tool.bundle().hash().unwrap(),
+            network_id: tool.network_id().to_hex().to_string(),
+        };
+        let again = install_zip(&their_files, &[recorded], &zip).unwrap();
         assert_eq!(again, installed);
     }
 
-    #[test]
-    fn a_broken_tool_is_refused_with_what_is_wrong() {
+    #[tokio::test]
+    async fn a_broken_tool_is_refused_with_what_is_wrong() {
         let (_folder, files) = FileSystem::temporary();
-        let loaded = LoadedTools::new(files.clone());
+        let (_blobs, tools) = tools_for_tests(&files).await;
         let sound = installed_for_tests(&files, "Compra");
-        let mut bundle = loaded.get(&sound.id).unwrap().bundle();
+        let mut bundle = tools.get(&sound).await.unwrap().bundle();
         bundle
             .edit(
                 "topics/items/ops/add-item/validate.js",
@@ -290,19 +301,13 @@ mod tests {
                 "export function validate(op",
             )
             .unwrap();
-        let refused = install_zip(
-            &files,
-            &[],
-            &bundle.to_zip().unwrap(),
-            &schema::JsonSchemaValidator::default(),
-            &sandbox::QuickJsSandbox::default(),
-        );
+        let refused = install_zip(&files, &[], &bundle.to_zip().unwrap());
         assert!(
-            matches!(&refused, Err(ToolsError::Broken(problems))
-                if problems[0].starts_with("topics/items/ops/add-item/validate.js")),
+            matches!(&refused, Err(ToolsError::Tool(ToolError::Rules(problems)))
+                if problems[0].file == "topics/items/ops/add-item/validate.js"),
             "{refused:?}"
         );
-        let mut wrong_name = loaded.get(&sound.id).unwrap().bundle();
+        let mut wrong_name = tools.get(&sound).await.unwrap().bundle();
         wrong_name
             .edit(
                 "topics/items/ops/add-item/validate.js",
@@ -310,34 +315,22 @@ mod tests {
                 "export function check(op)",
             )
             .unwrap();
-        let refused = install_zip(
-            &files,
-            &[],
-            &wrong_name.to_zip().unwrap(),
-            &schema::JsonSchemaValidator::default(),
-            &sandbox::QuickJsSandbox::default(),
-        );
+        let refused = install_zip(&files, &[], &wrong_name.to_zip().unwrap());
         assert!(
-            matches!(&refused, Err(ToolsError::Broken(problems))
-                if problems[0].ends_with("does not export a function called validate")),
+            matches!(&refused, Err(ToolsError::Tool(ToolError::Rules(problems)))
+                if problems[0].kind == tool::ProblemKind::NotExported("validate".to_string())),
             "{refused:?}"
         );
-        let not_a_tool = install_zip(
-            &files,
-            &[],
-            b"not a zip",
-            &schema::JsonSchemaValidator::default(),
-            &sandbox::QuickJsSandbox::default(),
-        );
+        let not_a_tool = install_zip(&files, &[], b"not a zip");
         assert!(not_a_tool.is_err());
     }
 
-    #[test]
-    fn rules_that_look_up_other_operations_install() {
+    #[tokio::test]
+    async fn rules_that_look_up_other_operations_install() {
         let (_folder, files) = FileSystem::temporary();
-        let loaded = LoadedTools::new(files.clone());
+        let (_blobs, tools) = tools_for_tests(&files).await;
         let sound = installed_for_tests(&files, "Compra");
-        let mut bundle = loaded.get(&sound.id).unwrap().bundle();
+        let mut bundle = tools.get(&sound).await.unwrap().bundle();
         bundle
             .create(
                 "topics/items/ops/favourite/schema.json",
@@ -350,21 +343,42 @@ mod tests {
                 "export function validate(op, ctx) { return ctx.get(op.payload.recipe) !== null; }",
             )
             .unwrap();
-        let installed = install_zip(
-            &files,
-            &[],
-            &bundle.to_zip().unwrap(),
-            &schema::JsonSchemaValidator::default(),
-            &sandbox::QuickJsSandbox::default(),
-        );
+        let installed = install_zip(&files, &[], &bundle.to_zip().unwrap());
         assert!(installed.is_ok(), "{installed:?}");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_installed_tool_is_recorded_and_its_zip_kept_to_share() {
+        let (_folder, files) = FileSystem::temporary();
+        let (_tools_folder, tools) = tools_for_tests(&files).await;
+        let compra = installed_for_tests(&files, "Compra");
+        let tool = tools.get(&compra).await.unwrap();
+        let zip = tool.bundle().to_zip().unwrap();
+
+        let (_their_folder, their_files) = FileSystem::temporary();
+        let (_their_tools_folder, their_tools) = tools_for_tests(&their_files).await;
+        let installed = their_tools.install((*tool).clone()).await.unwrap();
+        // The personal space takes the record in the background.
+        let mut shared = Err(ToolsError::NoZip);
+        for _ in 0..50 {
+            shared = their_tools.zip(&installed).await;
+            if shared.is_ok() {
+                break;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        }
+        assert_eq!(shared.unwrap(), zip);
+        assert_eq!(
+            their_tools.installed_as(&tool).unwrap(),
+            Some(installed.clone())
+        );
     }
 
     #[test]
     fn a_tool_id_cannot_point_outside_the_tools_folder() {
         let (_folder, files) = FileSystem::temporary();
         assert!(matches!(
-            delete(&files, "../credentials.json"),
+            tool_dir(&files, "../credentials.json"),
             Err(ToolsError::UnknownTool(_))
         ));
     }

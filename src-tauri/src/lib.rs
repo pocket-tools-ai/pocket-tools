@@ -3,17 +3,15 @@ mod blobs;
 mod commands;
 mod filesystem;
 mod links;
-mod loaded_tools;
-mod open_tools;
 mod opened_files;
+mod pending_installs;
+mod sharing;
 mod tool_protocol;
 mod tools;
 
 use std::sync::Arc;
 
 use filesystem::FileSystem;
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use tauri::Manager;
 
 /// Set by `just dev` to the local mailbox server, until there is a deployed one.
@@ -65,7 +63,6 @@ pub fn run() {
     }
     builder
         .manage(opened_files)
-        .manage(tools::PendingInstalls::default())
         .plugin(tauri_plugin_subscriptions::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_deep_link::init())
@@ -79,48 +76,68 @@ pub fn run() {
                 }
             }
             let files = FileSystem::new(app.handle())?;
-            let node = tauri::async_runtime::block_on(app_node::AppNode::open(
-                files.credentials()?,
-                &files.node_dir()?,
-            ))?;
-            app.manage(node);
-            // One of each serves every tool, so their caches stay warm.
-            let schema_validator = Arc::new(JsonSchemaValidator::default());
-            let sandbox = Arc::new(QuickJsSandbox::default());
+            let (node, blobs, sharing) = tauri::async_runtime::block_on(async {
+                let node =
+                    app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
+                let blobs = blobs::Blobs::open(&files.blob_store_dir()).await?;
+                let sharing =
+                    sharing::Sharing::new(node.endpoint().await?, blobs.clone(), mailbox_url());
+                Ok::<_, Box<dyn std::error::Error>>((node, blobs, sharing))
+            })?;
+            let node = Arc::new(node);
+            app.manage(pending_installs::PendingInstalls::default());
             let events = app.handle().clone();
-            app.manage(open_tools::OpenTools::new(
-                schema_validator.clone(),
-                sandbox.clone(),
+            app.manage(tools::Tools::new(
+                files.clone(),
+                blobs.clone(),
+                node.clone(),
                 Arc::new(move |tool_id, message| {
                     commands::data::emit_ephemeral(&events, tool_id, message)
                 }),
             ));
-            // Installing checks a tool with them before taking it.
-            app.manage(schema_validator);
-            app.manage(sandbox);
-            app.manage(loaded_tools::LoadedTools::new(files.clone()));
+            app.manage(node);
+            app.manage(blobs);
+            app.manage(sharing);
             app.manage(files);
             Ok(())
         })
-        .register_uri_scheme_protocol(tool_protocol::SCHEME, |context, request| {
-            let app = context.app_handle();
-            tool_protocol::respond(
-                &app.state::<FileSystem>(),
-                &app.state::<loaded_tools::LoadedTools>(),
-                request.uri().path(),
-            )
-        })
-        .register_uri_scheme_protocol(tool_protocol::BLOBS_SCHEME, |context, request| {
-            let files = context.app_handle().state::<FileSystem>();
-            tool_protocol::respond_with_blob(&files, request.uri().path())
-        })
+        .register_asynchronous_uri_scheme_protocol(
+            tool_protocol::SCHEME,
+            |context, request, responder| {
+                let app = context.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let response = tool_protocol::respond(
+                        &app.state::<blobs::Blobs>(),
+                        &app.state::<FileSystem>(),
+                        request.uri().path(),
+                    )
+                    .await;
+                    responder.respond(response);
+                });
+            },
+        )
+        .register_asynchronous_uri_scheme_protocol(
+            tool_protocol::BLOBS_SCHEME,
+            |context, request, responder| {
+                let app = context.app_handle().clone();
+                tauri::async_runtime::spawn(async move {
+                    let response = tool_protocol::respond_with_blob(
+                        &app.state::<blobs::Blobs>(),
+                        request.uri().path(),
+                    )
+                    .await;
+                    responder.respond(response);
+                });
+            },
+        )
         .invoke_handler(tauri::generate_handler![
             commands::personal::subscribe_to_tools,
             commands::blobs::put_blob,
             commands::tools::delete_tool,
-            commands::tools::prepare_install,
+            commands::tools::check_tool,
             commands::tools::install,
             commands::tools::cancel_install,
+            commands::tools::share_tool,
             commands::tools::take_opened_files,
             commands::data::open_tool,
             commands::data::close_tool,
@@ -141,7 +158,7 @@ pub fn run() {
         .expect("the app could not start")
         .run(|app, event| match event {
             tauri::RunEvent::Exit => {
-                let node = app.state::<app_node::AppNode>();
+                let node = app.state::<Arc<app_node::AppNode>>();
                 tauri::async_runtime::block_on(node.close());
             }
             // How macOS, iOS and Android open a file with the app.

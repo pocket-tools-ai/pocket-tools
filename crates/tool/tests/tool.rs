@@ -5,7 +5,7 @@ use tool::{BundleError, OpRules, Tool, ToolBundle, ToolError};
 const MAX_UNPACKED_BYTES: u64 = 1024 * 1024;
 
 fn read(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolError> {
-    ToolBundle::new(files).unwrap().tool()
+    ToolBundle::new(files).unwrap().compile()
 }
 
 fn word_list_files() -> BTreeMap<String, Vec<u8>> {
@@ -59,7 +59,7 @@ fn reads_manifest_topic_types_and_op_types() {
     assert!(!words.private);
     let add_word = &words.op_types["add-word"];
     assert!(matches!(add_word.rules, OpRules::DefinedByTool { .. }));
-    assert!(add_word.notify_source.is_some());
+    assert!(add_word.notify.is_some());
 }
 
 #[test]
@@ -71,7 +71,7 @@ fn reads_short_lived_message_types() {
     ))
     .unwrap();
     assert_eq!(
-        tool.ephemeral_schema("words", "typing").unwrap()["required"][0],
+        tool.ephemeral_schema("words", "typing").unwrap().json()["required"][0],
         "word"
     );
     assert!(tool.ephemeral_schema("words", "cursor").is_err());
@@ -153,8 +153,8 @@ fn a_zip_round_trips_and_is_reproducible() {
     let reopened = ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES).unwrap();
     assert_eq!(reopened, bundle);
     assert_eq!(
-        reopened.tool().unwrap().network_id(),
-        bundle.tool().unwrap().network_id()
+        reopened.compile().unwrap().network_id(),
+        bundle.clone().compile().unwrap().network_id()
     );
 }
 
@@ -169,7 +169,7 @@ fn a_folder_round_trips() {
 #[test]
 fn a_tool_gives_back_its_bundle() {
     let bundle = ToolBundle::new(word_list_files()).unwrap();
-    assert_eq!(bundle.tool().unwrap().bundle(), bundle);
+    assert_eq!(bundle.clone().compile().unwrap().bundle(), bundle);
 }
 
 #[test]
@@ -260,4 +260,39 @@ fn paths_cannot_leave_the_tool() {
 fn the_icon_must_be_among_the_files() {
     let files = without_file(word_list_files(), "icon.svg");
     assert!(matches!(read(files), Err(ToolError::MissingIcon(_))));
+}
+
+#[test]
+fn rules_that_cannot_run_are_each_named() {
+    let files = with_file(
+        with_file(
+            word_list_files(),
+            "topics/words/ops/add-word/schema.json",
+            r#"{ "type": "no-such-type" }"#,
+        ),
+        "topics/words/ops/add-word/validate.js",
+        "export function check() { return true; }",
+    );
+    let Err(ToolError::Rules(problems)) = read(files) else {
+        panic!("broken rules were read as a tool");
+    };
+    let files: Vec<&str> = problems
+        .iter()
+        .map(|problem| problem.file.as_str())
+        .collect();
+    assert_eq!(
+        files,
+        [
+            "topics/words/ops/add-word/schema.json",
+            "topics/words/ops/add-word/validate.js"
+        ]
+    );
+    assert!(matches!(
+        problems[0].kind,
+        tool::ProblemKind::InvalidSchema(_)
+    ));
+    assert_eq!(
+        problems[1].kind,
+        tool::ProblemKind::NotExported("validate".to_string())
+    );
 }

@@ -1,4 +1,4 @@
-use sandbox::{HostLookups, Limits, NoLookups, QuickJsSandbox, Sandbox, SandboxError};
+use super::{Limits, NoContext, SandboxError, TopicContext, quickjs};
 use serde_json::{Map, Value, json};
 
 const LIMITS: Limits = Limits {
@@ -7,22 +7,23 @@ const LIMITS: Limits = Limits {
 };
 
 fn call(source: &str, function: &str, args: Value) -> Result<Value, SandboxError> {
-    call_with(source, function, args, &NoLookups, LIMITS)
+    call_with(source, function, args, &NoContext, LIMITS)
 }
 
 fn call_with(
     source: &str,
     function: &str,
     args: Value,
-    host: &dyn HostLookups,
+    host: &dyn TopicContext,
     limits: Limits,
 ) -> Result<Value, SandboxError> {
-    QuickJsSandbox::default().call(source, function, &args, &Map::new(), host, limits)
+    let bytecode = quickjs::compile(source)?;
+    quickjs::call(&bytecode, function, &args, &Map::new(), host, limits)
 }
 
 struct OneOpPast;
 
-impl HostLookups for OneOpPast {
+impl TopicContext for OneOpPast {
     fn get(&self, hash: &str) -> Option<Value> {
         (hash == "aa").then(|| json!({ "type": "add-word", "payload": { "word": "poma" } }))
     }
@@ -136,7 +137,7 @@ fn hoarding_memory_runs_out_of_memory() {
         memory_bytes: 4 * 1024 * 1024,
     };
     assert_eq!(
-        call_with(source, "validate", json!({}), &NoLookups, limits),
+        call_with(source, "validate", json!({}), &NoContext, limits),
         Err(SandboxError::OutOfMemory)
     );
 }
@@ -152,7 +153,7 @@ fn the_step_budget_gives_the_same_verdict_every_run() {
         (0..80)
             .map(|steps| {
                 let limits = Limits { steps, ..LIMITS };
-                call_with(source, "validate", json!({}), &NoLookups, limits).is_ok()
+                call_with(source, "validate", json!({}), &NoContext, limits).is_ok()
             })
             .collect()
     };
@@ -164,19 +165,8 @@ fn the_step_budget_gives_the_same_verdict_every_run() {
 #[test]
 fn nothing_survives_from_one_call_to_the_next() {
     let source = "let calls = 0; export function validate() { calls += 1; return calls; }";
-    let sandbox = QuickJsSandbox::default();
     for _ in 0..3 {
-        assert_eq!(
-            sandbox.call(
-                source,
-                "validate",
-                &json!({}),
-                &Map::new(),
-                &NoLookups,
-                LIMITS
-            ),
-            Ok(json!(1))
-        );
+        assert_eq!(call(source, "validate", json!({})), Ok(json!(1)));
     }
 }
 
@@ -247,19 +237,22 @@ fn looking_up_outside_the_causal_past_finds_nothing() {
 
 #[test]
 fn tells_whether_a_module_exports_a_function_without_calling_it() {
-    let sandbox = QuickJsSandbox::default();
+    let exports = |source: &str| {
+        quickjs::compile(source)
+            .and_then(|bytecode| quickjs::exports(&bytecode, "validate", LIMITS))
+    };
     let rule = "export function validate(op, ctx) { return ctx.get(op.payload.recipe) !== null; }";
-    assert_eq!(sandbox.exports(rule, "validate", LIMITS), Ok(()));
+    assert_eq!(exports(rule), Ok(()));
     assert_eq!(
-        sandbox.exports("export const validate = 3;", "validate", LIMITS),
+        exports("export const validate = 3;"),
         Err(SandboxError::NotExported("validate".to_string()))
     );
     assert_eq!(
-        sandbox.exports("export function check() {}", "validate", LIMITS),
+        exports("export function check() {}"),
         Err(SandboxError::NotExported("validate".to_string()))
     );
     assert!(matches!(
-        sandbox.exports("export function validate(", "validate", LIMITS),
+        exports("export function validate("),
         Err(SandboxError::InvalidSource(_))
     ));
 }
@@ -269,12 +262,13 @@ fn ctx_carries_the_values_it_is_given() {
     let source = "export function notify(op, ctx) { return ctx.me === op.author; }";
     let mut ctx_values = Map::new();
     ctx_values.insert("me".to_string(), json!("marta"));
-    let returned = QuickJsSandbox::default().call(
-        source,
+    let bytecode = quickjs::compile(source).unwrap();
+    let returned = quickjs::call(
+        &bytecode,
         "notify",
         &json!({ "author": "marta" }),
         &ctx_values,
-        &NoLookups,
+        &NoContext,
         LIMITS,
     );
     assert_eq!(returned, Ok(json!(true)));

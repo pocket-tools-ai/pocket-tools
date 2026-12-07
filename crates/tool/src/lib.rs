@@ -1,15 +1,31 @@
 mod bundle;
+mod compile;
 mod error;
 mod layout;
+mod notification;
+mod op;
+mod playground;
+mod problems;
+mod sandbox;
+mod scenarios;
+mod schema;
 mod topic_id;
+mod validation;
 
 use std::collections::BTreeMap;
 
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
+pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
+pub use op::Op;
+pub use playground::Playground;
+pub use problems::{Problem, ProblemKind};
+pub use sandbox::{Limits, NoContext, SandboxError, Script, TopicContext, VALIDATE_LIMITS};
+pub use scenarios::SCENARIOS_FILE;
+pub use schema::{Schema, SchemaMismatch};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 pub use topic_id::{NotATopicId, TopicId};
+pub use validation::{RulesRejection, SchemaRejection, ValidationError};
 
 /// Group changes come from p2panda's own group rules, so a tool can react to
 /// them (notify) but cannot define what they look like or when they are valid.
@@ -34,21 +50,18 @@ pub struct TopicType {
     pub op_types: BTreeMap<String, OpType>,
     /// The JSON Schema of each kind of short-lived message, which reaches only
     /// whoever has the tool open and is never stored.
-    pub ephemeral_schemas: BTreeMap<String, Value>,
+    pub ephemeral_schemas: BTreeMap<String, Schema>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct OpType {
     pub rules: OpRules,
-    pub notify_source: Option<String>,
+    pub notify: Option<Script>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum OpRules {
-    DefinedByTool {
-        schema: Value,
-        validate_source: String,
-    },
+    DefinedByTool { schema: Schema, validate: Script },
     GroupManagement,
 }
 
@@ -128,7 +141,7 @@ impl Tool {
         &self,
         topic_type: &str,
         message_type: &str,
-    ) -> Result<&Value, UnknownOpType> {
+    ) -> Result<&Schema, UnknownOpType> {
         let topic = self
             .topic_types
             .get(topic_type)

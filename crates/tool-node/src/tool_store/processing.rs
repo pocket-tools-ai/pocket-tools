@@ -38,23 +38,13 @@ impl ToolStore {
                 Verdict::Rejected(_) => return Ok(true),
                 Verdict::Ready => {}
             }
-            let schema_validator = self.schema_validator.as_ref();
-            if processors::schema::process(
-                database,
-                &self.tool,
-                schema_validator,
-                &topic_type,
-                &received,
-            )?
-            .is_err()
-            {
+            if processors::schema::process(database, &self.tool, &topic_type, &received)?.is_err() {
                 return Ok(true);
             }
         }
-        let sandbox = self.sandbox.as_ref();
         // Accepted or refused, the verdict is in the database now.
         let _verdict =
-            processors::validation::process(database, &self.tool, sandbox, &topic_type, &received)?;
+            processors::validation::process(database, &self.tool, &topic_type, &received)?;
         Ok(true)
     }
 }

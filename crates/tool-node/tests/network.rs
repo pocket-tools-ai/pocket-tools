@@ -1,26 +1,18 @@
 mod fixtures;
 
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{path::Path, time::Duration};
 
 use fixtures::list_tool;
 use mailbox_client::backends::mem::MemMailbox;
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use serde_json::json;
 use tool_node::{
     Credentials, MailboxOperation, NodeError, Op, Rejection, ToolNode, ToolNodeError, TopicId,
 };
 
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
-    ToolNode::open(
-        list_tool(""),
-        Arc::new(JsonSchemaValidator::default()),
-        Arc::new(QuickJsSandbox::default()),
-        credentials.clone(),
-        dir,
-    )
-    .await
-    .unwrap()
+    ToolNode::open(list_tool(""), credentials.clone(), dir)
+        .await
+        .unwrap()
 }
 
 /// What `author` published in the topic, as this node has it now.

@@ -1,22 +1,14 @@
 mod fixtures;
 
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 use fixtures::{list_tool, published};
 use futures::{Stream, StreamExt};
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use serde_json::json;
 use tool_node::{Database, Log, NodeError, Op, Status, ToolStore, Topic, TopicId};
 
 fn list_with(database: Database) -> ToolStore {
-    ToolStore::new(
-        list_tool(""),
-        database,
-        Arc::new(JsonSchemaValidator::default()),
-        Arc::new(QuickJsSandbox::default()),
-    )
-    .unwrap()
+    ToolStore::new(list_tool(""), database).unwrap()
 }
 
 fn list() -> ToolStore {

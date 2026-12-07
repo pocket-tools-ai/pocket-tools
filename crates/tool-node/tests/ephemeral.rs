@@ -1,24 +1,16 @@
 mod fixtures;
 
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{path::Path, time::Duration};
 
 use fixtures::list_tool;
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::TryRecvError;
 use tool_node::{Credentials, EphemeralMessage, NodeError, ToolNode, ToolNodeError, TopicId};
 
 async fn open(dir: &Path) -> ToolNode {
-    ToolNode::open(
-        list_tool(""),
-        Arc::new(JsonSchemaValidator::default()),
-        Arc::new(QuickJsSandbox::default()),
-        Credentials::generate(),
-        dir,
-    )
-    .await
-    .unwrap()
+    ToolNode::open(list_tool(""), Credentials::generate(), dir)
+        .await
+        .unwrap()
 }
 
 /// Sends until `to` hears it: peers take a moment to find each other, and a

@@ -1,37 +1,20 @@
-use std::sync::Arc;
-
-use sandbox::QuickJsSandbox;
-use schema::JsonSchemaValidator;
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use super::CommandError;
 
 use crate::{
-    app_node::{AppNode, PersonalOp},
-    filesystem::FileSystem,
     links,
-    loaded_tools::LoadedTools,
-    open_tools::OpenTools,
     opened_files::{self, OpenedFiles},
-    tools::{self, InstalledTool, PendingInstall, PendingInstalls, ToolsError},
+    pending_installs::{self, PendingInstalls},
+    sharing::Sharing,
+    tools::Tools,
 };
 
 #[tauri::command]
-pub async fn delete_tool(
-    files: State<'_, FileSystem>,
-    loaded: State<'_, LoadedTools>,
-    open_tools: State<'_, OpenTools>,
-    node: State<'_, AppNode>,
-    tool_id: String,
-) -> Result<(), CommandError> {
-    open_tools.close(&tool_id).await;
-    let installed = node.personal().borrow().tools.clone();
-    node.publish(PersonalOp::ToolRemoved {
-        tool_id: tool_id.clone(),
-    })
-    .await?;
-    Ok(tools::uninstall(&files, &loaded, &installed, &tool_id)?)
+pub async fn delete_tool(tools: State<'_, Tools>, tool_id: String) -> Result<(), CommandError> {
+    tools.uninstall(&tool_id).await?;
+    Ok(())
 }
 
 /// A shared tool, checked: waiting for the person to agree to install it, or
@@ -42,7 +25,7 @@ pub async fn delete_tool(
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub enum Prepared {
+pub enum Checked {
     Pending {
         pending_id: String,
         name: String,
@@ -50,36 +33,37 @@ pub enum Prepared {
         icon_type: &'static str,
     },
     AlreadyInstalled {
-        tool: InstalledTool,
+        tool_id: String,
     },
 }
 
-/// Gets the tool a link or a tool file points to, and checks it is a working
-/// tool. Files are those the system opened with the app or that were dropped
-/// on it.
+/// Gets the tool a link or a tool file points to, and compiles it: its rules
+/// must compile and its scenarios hold. Files are those the system opened with
+/// the app or that were dropped on it.
 #[tauri::command]
-pub async fn prepare_install(
+pub async fn check_tool(
     app: AppHandle,
+    tools: State<'_, Tools>,
     pending: State<'_, PendingInstalls>,
-    schema_validator: State<'_, Arc<JsonSchemaValidator>>,
-    sandbox: State<'_, Arc<QuickJsSandbox>>,
-    node: State<'_, AppNode>,
+    sharing: State<'_, Sharing>,
     url: String,
-) -> Result<Prepared, CommandError> {
+) -> Result<Checked, CommandError> {
     let zip = match opened_files::tool_file_at(&url) {
         Some(file) => opened_files::read(&app, file)?,
-        None => links::download(links::zip_url_in(&url)?).await?,
+        None => match links::link_in(&url)? {
+            links::Link::ZipHash(hash) => sharing.fetch(&hash).await?,
+            links::Link::ZipUrl(url) => links::download(url).await?,
+        },
     };
-    let checked = PendingInstall::check(&zip, schema_validator.as_ref(), sandbox.as_ref())?;
-    if let Some(tool) = checked.installed_as(&node.personal().borrow().tools) {
-        return Ok(Prepared::AlreadyInstalled { tool });
+    let tool = pending_installs::compile(zip).await?;
+    if let Some(tool_id) = tools.installed_as(&tool)? {
+        return Ok(Checked::AlreadyInstalled { tool_id });
     }
-    let manifest = &checked.tool.manifest;
-    let name = manifest.name.clone();
-    let icon = checked.tool.files()[&manifest.icon].clone();
-    let icon_type = image_type(&manifest.icon);
-    Ok(Prepared::Pending {
-        pending_id: pending.keep(checked),
+    let name = tool.manifest.name.clone();
+    let icon = tool.files()[&tool.manifest.icon].clone();
+    let icon_type = image_type(&tool.manifest.icon);
+    Ok(Checked::Pending {
+        pending_id: pending.keep(tool),
         name,
         icon,
         icon_type,
@@ -97,25 +81,32 @@ fn image_type(path: &str) -> &'static str {
 
 #[tauri::command]
 pub async fn install(
-    files: State<'_, FileSystem>,
-    loaded: State<'_, LoadedTools>,
+    tools: State<'_, Tools>,
     pending: State<'_, PendingInstalls>,
-    node: State<'_, AppNode>,
     pending_id: String,
-) -> Result<InstalledTool, CommandError> {
-    let checked = pending
+) -> Result<String, CommandError> {
+    let tool = pending
         .take(&pending_id)
-        .ok_or(ToolsError::NoSuchPendingInstall)?;
-    let installed = node.personal().borrow().tools.clone();
-    let tool = checked.install(&files, &installed)?;
-    node.record_installed(&tool.id, loaded.get(&tool.id)?.as_ref())
-        .await?;
-    Ok(tool)
+        .ok_or("that install is no longer pending")?;
+    Ok(tools.install(tool).await?)
 }
 
 #[tauri::command]
 pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
     pending.take(&pending_id);
+}
+
+/// Hands an installed tool to the mailbox and gives the link that installs
+/// it, for a week.
+#[tauri::command]
+pub async fn share_tool(
+    tools: State<'_, Tools>,
+    sharing: State<'_, Sharing>,
+    tool_id: String,
+) -> Result<String, CommandError> {
+    let zip = tools.zip(&tool_id).await?;
+    let hash = sharing.share(zip).await?;
+    Ok(links::share_link(&hash))
 }
 
 /// The tool files the system opened with the app since the last call.

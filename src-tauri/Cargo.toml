@@ -20,8 +20,6 @@ mime_guess = "2"
 p2panda = { workspace = true }
 tool-node = { workspace = true }
 reqwest = { version = "0.12", features = ["json"] }
-sandbox = { workspace = true }
-schema = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tauri = { version = "2.12.4", features = ["devtools"] }
@@ -33,6 +31,9 @@ thiserror = { workspace = true }
 tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread"] }
 tokio-stream = "0.1"
 tool = { workspace = true }
+iroh = { workspace = true }
+iroh-blobs = { workspace = true }
+p2panda-core = { workspace = true }
 uuid = { version = "1", features = ["v4"] }
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
@@ -48,6 +49,8 @@ tauri-plugin-barcode-scanner = "2"
 e2e-tests = ["dep:tauri-plugin-wdio-webdriver"]
 
 [dev-dependencies]
+mailbox-server = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04", default-features = false }
+dashchat-utils = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
 tempfile = "3.27.0"
 
 [lints]

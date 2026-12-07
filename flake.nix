@@ -5,11 +5,17 @@
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
     rust-overlay.url = "github:oxalica/rust-overlay";
     flake-parts.url = "github:hercules-ci/flake-parts";
+    crane.url = "github:ipetkov/crane";
   };
 
   outputs =
     inputs:
     inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [
+        ./nix/docker.nix
+        ./crates/tools-server/default.nix
+      ];
+
       systems = [
         "x86_64-linux"
         "aarch64-linux"

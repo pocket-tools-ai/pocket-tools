@@ -1,4 +1,8 @@
+use crate::sandbox::{NOTIFY_LIMITS, SandboxError, TopicContext};
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, json};
+
+use crate::{Op, OpTypeLookup, Tool};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -48,4 +52,40 @@ pub struct Conversation {
 #[serde(deny_unknown_fields)]
 pub struct BlobIcon {
     pub blob: String,
+}
+
+#[derive(thiserror::Error, Debug, PartialEq, Eq)]
+pub enum NotifyError {
+    #[error("notify {0}")]
+    Failed(SandboxError),
+    #[error("notify returned something that is not a notification: {0}")]
+    NotANotification(String),
+}
+
+impl Tool {
+    /// What a valid operation should show as a notification, if anything. `me`
+    /// lets the tool treat this device's own operations differently.
+    pub fn notify(
+        &self,
+        topic_type: &str,
+        op: &Op,
+        context: &dyn TopicContext,
+        me: &str,
+    ) -> Result<Option<Notification>, NotifyError> {
+        let declared = match self.op_type(topic_type, &op.op_type) {
+            Ok(OpTypeLookup::DefinedByTool(declared)) => Some(declared),
+            Ok(OpTypeLookup::GroupManagement(declared)) => declared,
+            Err(_) => None,
+        };
+        let Some(notify) = declared.and_then(|op_type| op_type.notify.as_ref()) else {
+            return Ok(None);
+        };
+        let mut ctx_values = Map::new();
+        ctx_values.insert("me".to_string(), json!(me));
+        let returned = notify
+            .call("notify", &json!(op), &ctx_values, context, NOTIFY_LIMITS)
+            .map_err(NotifyError::Failed)?;
+        serde_json::from_value(returned)
+            .map_err(|error| NotifyError::NotANotification(error.to_string()))
+    }
 }

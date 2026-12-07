@@ -1,27 +1,18 @@
 mod fixtures;
 
 use fixtures::{op, word_list};
-use sandbox::{NoLookups, QuickJsSandbox};
 use serde_json::json;
-use tool_node::{
-    LargeIcon,
-    processors::notification::{NotifyError, notify},
-};
+use tool::NoContext;
+use tool::{LargeIcon, NotifyError};
 
 #[test]
 fn shows_what_the_tool_returns() {
     let tool = word_list(false, &[]);
     let word = op("add-word", json!({ "word": "poma" }));
-    let notification = notify(
-        &tool,
-        &QuickJsSandbox::default(),
-        "words",
-        &word,
-        &NoLookups,
-        "guillem",
-    )
-    .unwrap()
-    .unwrap();
+    let notification = tool
+        .notify("words", &word, &NoContext, "guillem")
+        .unwrap()
+        .unwrap();
     assert_eq!(notification.title, "Paraules");
     assert_eq!(notification.body, "poma");
     assert!(matches!(
@@ -34,14 +25,7 @@ fn shows_what_the_tool_returns() {
 fn can_stay_silent_for_your_own_ops() {
     let tool = word_list(false, &[]);
     let word = op("add-word", json!({ "word": "poma" }));
-    let shown = notify(
-        &tool,
-        &QuickJsSandbox::default(),
-        "words",
-        &word,
-        &NoLookups,
-        "marta",
-    );
+    let shown = tool.notify("words", &word, &NoContext, "marta");
     assert_eq!(shown, Ok(None));
 }
 
@@ -49,14 +33,7 @@ fn can_stay_silent_for_your_own_ops() {
 fn an_op_type_without_notify_shows_nothing() {
     let tool = word_list(false, &[]);
     let learned = op("mark-learned", json!({ "word": "x" }));
-    let shown = notify(
-        &tool,
-        &QuickJsSandbox::default(),
-        "words",
-        &learned,
-        &NoLookups,
-        "guillem",
-    );
+    let shown = tool.notify("words", &learned, &NoContext, "guillem");
     assert_eq!(shown, Ok(None));
 }
 
@@ -64,14 +41,7 @@ fn an_op_type_without_notify_shows_nothing() {
 fn a_malformed_notification_is_an_error() {
     let tool = word_list(false, &[]);
     let word = op("add-word", json!({ "word": "trencat" }));
-    let shown = notify(
-        &tool,
-        &QuickJsSandbox::default(),
-        "words",
-        &word,
-        &NoLookups,
-        "guillem",
-    );
+    let shown = tool.notify("words", &word, &NoContext, "guillem");
     assert!(matches!(shown, Err(NotifyError::NotANotification(_))));
 }
 
@@ -82,15 +52,9 @@ fn a_tool_can_notify_group_ops() {
         "export function notify() { return { title: 'Paraules', body: 'Algú ha entrat' }; }",
     )];
     let tool = word_list(true, &joined);
-    let notification = notify(
-        &tool,
-        &QuickJsSandbox::default(),
-        "words",
-        &op("add-member", json!({})),
-        &NoLookups,
-        "guillem",
-    )
-    .unwrap()
-    .unwrap();
+    let notification = tool
+        .notify("words", &op("add-member", json!({})), &NoContext, "guillem")
+        .unwrap()
+        .unwrap();
     assert_eq!(notification.body, "Algú ha entrat");
 }

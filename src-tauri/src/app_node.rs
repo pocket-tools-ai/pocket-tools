@@ -12,8 +12,6 @@ use serde::{Deserialize, Serialize};
 use tokio::{sync::watch, task::JoinHandle};
 use tokio_stream::StreamExt;
 
-use tool::{BundleError, Tool};
-
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
 /// Holds the id p2panda gave the personal space when it was created; p2panda
@@ -28,57 +26,46 @@ pub enum AppNodeError {
     PersonalSpace(String),
     #[error("the operation could not be published: {0}")]
     Publish(String),
+    #[error("the app's node could not be reached: {0}")]
+    Endpoint(String),
 }
 
-/// A tool on this device: exactly which files it has, by the hash of their
-/// zip, and the network its data lives in.
+/// Enough for any of the person's devices to fetch the tool's zip by its
+/// hash and join the network its data lives in.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Installation {
+pub struct ToolRecord {
     pub tool_id: String,
     pub bundle_hash: String,
     pub network_id: String,
-}
-
-impl Installation {
-    pub fn of(tool_id: &str, tool: &Tool) -> Result<Self, BundleError> {
-        Ok(Installation {
-            tool_id: tool_id.to_string(),
-            bundle_hash: blake3::hash(&tool.bundle().to_zip()?).to_hex().to_string(),
-            network_id: tool.network_id().to_hex().to_string(),
-        })
-    }
 }
 
 /// What can be published in the personal space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PersonalOp {
-    /// Also published when a tool's files change, replacing what it held.
-    ToolInstalled(Installation),
-    ToolRemoved {
-        tool_id: String,
-    },
+    ToolInstalled(ToolRecord),
+    ToolRemoved { tool_id: String },
 }
 
 /// What the personal space holds, after every operation so far.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Personal {
     /// What a tool is called lives in its files, which can change.
-    pub tools: Vec<Installation>,
+    pub tools: Vec<ToolRecord>,
 }
 
 impl Personal {
     fn apply(&mut self, op: PersonalOp) {
         match op {
-            PersonalOp::ToolInstalled(installation) => {
+            PersonalOp::ToolInstalled(record) => {
                 match self
                     .tools
                     .iter_mut()
-                    .find(|installed| installed.tool_id == installation.tool_id)
+                    .find(|installed| installed.tool_id == record.tool_id)
                 {
-                    Some(installed) => *installed = installation,
-                    None => self.tools.push(installation),
+                    Some(installed) => *installed = record,
+                    None => self.tools.push(record),
                 }
             }
             PersonalOp::ToolRemoved { tool_id } => {
@@ -173,6 +160,17 @@ impl AppNode {
         })
     }
 
+    /// The iroh endpoint this device is known by, which fetches shared tools
+    /// too.
+    pub async fn endpoint(&self) -> Result<iroh::Endpoint, AppNodeError> {
+        self.p2panda
+            .endpoint()
+            .map_err(|error| AppNodeError::Endpoint(error.to_string()))?
+            .endpoint()
+            .await
+            .map_err(|error| AppNodeError::Endpoint(error.to_string()))
+    }
+
     pub fn personal(&self) -> watch::Receiver<Personal> {
         self.personal.clone()
     }
@@ -183,13 +181,6 @@ impl AppNode {
             .await
             .map_err(|error| AppNodeError::Publish(error.to_string()))?;
         Ok(())
-    }
-
-    /// Records the tool as it now is on this device.
-    pub async fn record_installed(&self, tool_id: &str, tool: &Tool) -> Result<(), AppNodeError> {
-        let installation = Installation::of(tool_id, tool)
-            .map_err(|error| AppNodeError::Publish(error.to_string()))?;
-        self.publish(PersonalOp::ToolInstalled(installation)).await
     }
 
     pub async fn close(&self) {
@@ -213,7 +204,7 @@ mod tests {
     async fn the_personal_space_keeps_what_was_saved_in_it() {
         let dir = tempfile::tempdir().unwrap();
         let credentials = Credentials::generate();
-        let installation = Installation {
+        let record = ToolRecord {
             tool_id: "compra".to_string(),
             bundle_hash: "a".repeat(64),
             network_id: "b".repeat(64),
@@ -222,7 +213,7 @@ mod tests {
         let node = AppNode::open(credentials.clone(), dir.path())
             .await
             .unwrap();
-        node.publish(PersonalOp::ToolInstalled(installation.clone()))
+        node.publish(PersonalOp::ToolInstalled(record.clone()))
             .await
             .unwrap();
         let mut personal = node.personal();
@@ -235,7 +226,7 @@ mod tests {
         assert_eq!(
             *personal.borrow(),
             Personal {
-                tools: vec![installation],
+                tools: vec![record],
             }
         );
         node.close().await;
