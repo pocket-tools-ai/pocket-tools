@@ -5,7 +5,6 @@ use super::CommandError;
 
 use crate::{
     links,
-    open_tools::OpenTools,
     opened_files::{self, OpenedFiles},
     pending_installs::{self, PendingInstalls},
     sharing::Sharing,
@@ -13,12 +12,7 @@ use crate::{
 };
 
 #[tauri::command]
-pub async fn delete_tool(
-    tools: State<'_, Tools>,
-    open_tools: State<'_, OpenTools>,
-    tool_id: String,
-) -> Result<(), CommandError> {
-    open_tools.close(&tool_id).await;
+pub async fn delete_tool(tools: State<'_, Tools>, tool_id: String) -> Result<(), CommandError> {
     tools.uninstall(&tool_id).await?;
     Ok(())
 }

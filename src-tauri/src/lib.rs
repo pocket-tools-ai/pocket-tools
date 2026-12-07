@@ -87,18 +87,18 @@ pub fn run() {
             })?;
             let node = Arc::new(node);
             app.manage(pending_installs::PendingInstalls::default());
+            let events = app.handle().clone();
             app.manage(tools::Tools::new(
                 files.clone(),
                 blobs.clone(),
                 node.clone(),
+                Arc::new(move |tool_id, message| {
+                    commands::data::emit_ephemeral(&events, tool_id, message)
+                }),
             ));
             app.manage(node);
             app.manage(blobs);
             app.manage(sharing);
-            let events = app.handle().clone();
-            app.manage(open_tools::OpenTools::new(Arc::new(
-                move |tool_id, message| commands::data::emit_ephemeral(&events, tool_id, message),
-            )));
             app.manage(files);
             Ok(())
         })

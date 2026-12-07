@@ -12,8 +12,11 @@ use tool::{BundleError, Tool, ToolBundle, ToolError};
 use crate::{
     app_node::{AppNode, AppNodeError, Installation, PersonalOp},
     blobs::Blobs,
+    commands::CommandError,
     filesystem::FileSystem,
+    open_tools::{DeliverEphemeral, OpenTools},
 };
+use tool_node::ToolNode;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstalledTool {
@@ -45,17 +48,24 @@ pub struct Tools {
     files: FileSystem,
     blobs: Blobs,
     node: Arc<AppNode>,
+    open: OpenTools,
     compiled: Mutex<HashMap<String, Arc<Tool>>>,
     /// Counts tools whose files changed, so what shows them can look again.
     changes: watch::Sender<u64>,
 }
 
 impl Tools {
-    pub fn new(files: FileSystem, blobs: Blobs, node: Arc<AppNode>) -> Self {
+    pub fn new(
+        files: FileSystem,
+        blobs: Blobs,
+        node: Arc<AppNode>,
+        deliver_ephemeral: DeliverEphemeral,
+    ) -> Self {
         Tools {
             files,
             blobs,
             node,
+            open: OpenTools::new(deliver_ephemeral),
             compiled: Mutex::default(),
             changes: watch::Sender::default(),
         }
@@ -109,6 +119,7 @@ impl Tools {
     /// their data, so the data goes with the last of them, and so does the zip
     /// with the last tool installed from it.
     pub async fn uninstall(&self, tool_id: &str) -> Result<(), ToolsError> {
+        self.open.close_now(tool_id).await;
         let installed = self.recorded();
         // As recorded, so a tool whose files no longer compile can still go.
         let removed = installed
@@ -154,6 +165,21 @@ impl Tools {
             .read(&installation.bundle_hash)
             .await
             .ok_or(ToolsError::NoZip)
+    }
+
+    /// Starts the network of the tool's data; it runs until the tool is
+    /// closed.
+    pub async fn open(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
+        let tool = self.get(tool_id).await?;
+        self.open.open(&self.files, tool, tool_id).await
+    }
+
+    pub async fn node(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
+        self.open.node(tool_id).await
+    }
+
+    pub async fn close(&self, tool_id: &str) {
+        self.open.close(tool_id).await;
     }
 
     /// The installed tool with the same files as `tool`, if any.
@@ -251,7 +277,10 @@ pub(crate) async fn tools_for_tests(files: &FileSystem) -> (tempfile::TempDir, T
     let node = AppNode::open(p2panda::Credentials::generate(), folder.path())
         .await
         .unwrap();
-    (folder, Tools::new(files.clone(), blobs, Arc::new(node)))
+    (
+        folder,
+        Tools::new(files.clone(), blobs, Arc::new(node), Arc::new(|_, _| {})),
+    )
 }
 
 /// A small tool, installed as if from a shared zip.

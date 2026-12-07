@@ -7,7 +7,9 @@ use std::{
 use tokio::{sync::Mutex, task::JoinHandle};
 use tool_node::{EphemeralMessage, ToolNode};
 
-use crate::{commands::CommandError, filesystem::FileSystem, mailbox_url, tools::Tools};
+use tool::Tool;
+
+use crate::{commands::CommandError, filesystem::FileSystem, mailbox_url};
 
 /// How long a left tool's node may keep running to hand what this device
 /// published to its mailboxes.
@@ -77,10 +79,9 @@ impl OpenTools {
     pub async fn open(
         &self,
         files: &FileSystem,
-        tools: &Tools,
+        tool: Arc<Tool>,
         tool_id: &str,
     ) -> Result<Arc<ToolNode>, CommandError> {
-        let tool = tools.get(tool_id).await?;
         let network = tool.network_id().to_hex().to_string();
         let mut state = self.state.lock().await;
         state
@@ -111,7 +112,7 @@ impl OpenTools {
         Ok(node)
     }
 
-    pub async fn get(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
+    pub async fn node(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
         let state = self.state.lock().await;
         state
             .network_of_tool
@@ -121,9 +122,9 @@ impl OpenTools {
             .ok_or_else(|| format!("tool {tool_id} is not open").into())
     }
 
-    /// The person left the tool. If no other open tool uses its node, the
+    /// The person closed the tool. If no other open tool uses its node, the
     /// node delivers what is left in the background, then closes.
-    pub async fn leave(&self, tool_id: &str) {
+    pub async fn close(&self, tool_id: &str) {
         let mut state = self.state.lock().await;
         let Some(node) = Self::release(&mut state, tool_id) else {
             return;
@@ -142,7 +143,7 @@ impl OpenTools {
 
     /// For a tool that is going away: its node closes now if no other open
     /// tool uses it.
-    pub async fn close(&self, tool_id: &str) {
+    pub async fn close_now(&self, tool_id: &str) {
         let node = {
             let mut state = self.state.lock().await;
             Self::release(&mut state, tool_id)
@@ -177,19 +178,14 @@ mod tests {
         // Same template, different names: only the look differs.
         let compra = installed_for_tests(&files, "Compra");
         let mercat = installed_for_tests(&files, "Mercat");
-        let open_tools = OpenTools::new(Arc::new(|_, _| {}));
-
-        let first = open_tools.open(&files, &tools, &compra.id).await.unwrap();
-        let second = open_tools.open(&files, &tools, &mercat.id).await.unwrap();
+        let first = tools.open(&compra.id).await.unwrap();
+        let second = tools.open(&mercat.id).await.unwrap();
         assert!(Arc::ptr_eq(&first, &second));
 
-        open_tools.close(&compra.id).await;
-        assert!(
-            open_tools.get(&mercat.id).await.is_ok(),
-            "Mercat still uses it"
-        );
-        assert!(open_tools.get(&compra.id).await.is_err());
-        open_tools.close(&mercat.id).await;
-        assert!(open_tools.get(&mercat.id).await.is_err());
+        tools.close(&compra.id).await;
+        assert!(tools.node(&mercat.id).await.is_ok(), "Mercat still uses it");
+        assert!(tools.node(&compra.id).await.is_err());
+        tools.close(&mercat.id).await;
+        assert!(tools.node(&mercat.id).await.is_err());
     }
 }
