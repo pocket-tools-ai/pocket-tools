@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{Manifest, ToolError};
+use crate::{Manifest, Problem, ProblemKind};
 
 pub const MANIFEST_PATH: &str = "manifest.json";
 pub const TOPICS_DIR: &str = "topics/";
@@ -33,22 +33,37 @@ pub(crate) struct TopicTypeFiles {
     pub(crate) ephemeral_schemas: BTreeMap<String, Value>,
 }
 
-/// The manifest, and each topic type's files sorted by what they are.
+/// The manifest, and each topic type's files sorted by what they are; what
+/// can't be read or doesn't belong goes into `problems`.
 pub(crate) fn sort(
     files: &BTreeMap<String, Vec<u8>>,
-) -> Result<(Manifest, BTreeMap<String, TopicTypeFiles>), ToolError> {
-    let manifest: Manifest = parse_json(files, MANIFEST_PATH)?;
-    if !files.contains_key(&manifest.icon) {
-        return Err(ToolError::MissingIcon(manifest.icon));
+    problems: &mut Vec<Problem>,
+) -> (Option<Manifest>, BTreeMap<String, TopicTypeFiles>) {
+    let manifest = match parse_json::<Manifest>(files, MANIFEST_PATH) {
+        Ok(manifest) => Some(manifest),
+        Err(kind) => {
+            problems.push(Problem::new(MANIFEST_PATH, kind));
+            None
+        }
+    };
+    if let Some(manifest) = &manifest
+        && !files.contains_key(&manifest.icon)
+    {
+        problems.push(Problem::new(
+            MANIFEST_PATH,
+            ProblemKind::MissingIcon(manifest.icon.clone()),
+        ));
     }
     let mut topic_types_files: BTreeMap<String, TopicTypeFiles> = BTreeMap::new();
     for path in files.keys() {
         let Some(inside_topics) = path.strip_prefix(TOPICS_DIR) else {
             continue;
         };
-        sort_topic_file(files, path, inside_topics, &mut topic_types_files)?;
+        if let Err(kind) = sort_topic_file(files, path, inside_topics, &mut topic_types_files) {
+            problems.push(Problem::new(path, kind));
+        }
     }
-    Ok((manifest, topic_types_files))
+    (manifest, topic_types_files)
 }
 
 /// Only the files under `topics/` count: a tool whose look changes stays on
@@ -73,9 +88,10 @@ fn sort_topic_file(
     path: &str,
     inside_topics: &str,
     topic_types_files: &mut BTreeMap<String, TopicTypeFiles>,
-) -> Result<(), ToolError> {
-    let unexpected = || ToolError::UnexpectedTopicFile(path.to_string());
-    let (topic_type, inside_topic) = inside_topics.split_once('/').ok_or_else(unexpected)?;
+) -> Result<(), ProblemKind> {
+    let (topic_type, inside_topic) = inside_topics
+        .split_once('/')
+        .ok_or(ProblemKind::UnexpectedFile)?;
     require_name(topic_type)?;
     let topic_files = topic_types_files.entry(topic_type.to_string()).or_default();
 
@@ -85,9 +101,11 @@ fn sort_topic_file(
     }
 
     if let Some(inside_ephemeral) = inside_topic.strip_prefix(EPHEMERAL_DIR) {
-        let (message_type, file) = inside_ephemeral.split_once('/').ok_or_else(unexpected)?;
+        let (message_type, file) = inside_ephemeral
+            .split_once('/')
+            .ok_or(ProblemKind::UnexpectedFile)?;
         if file != SCHEMA_FILE {
-            return Err(unexpected());
+            return Err(ProblemKind::UnexpectedFile);
         }
         require_name(message_type)?;
         topic_files
@@ -99,43 +117,31 @@ fn sort_topic_file(
     let (op_type, op_file) = inside_topic
         .strip_prefix("ops/")
         .and_then(|inside_ops| inside_ops.split_once('/'))
-        .ok_or_else(unexpected)?;
-    let op_files = op_type_files(topic_files, op_type)?;
+        .ok_or(ProblemKind::UnexpectedFile)?;
+    require_name(op_type)?;
+    let op_files = topic_files.op_types.entry(op_type.to_string()).or_default();
     match op_file {
         SCHEMA_FILE => op_files.schema = Some(parse_json(files, path)?),
         VALIDATE_FILE => op_files.validate_source = Some(read_text(files, path)?),
         NOTIFY_FILE => op_files.notify_source = Some(read_text(files, path)?),
-        _ => return Err(unexpected()),
+        _ => return Err(ProblemKind::UnexpectedFile),
     }
     Ok(())
 }
 
-fn op_type_files<'a>(
-    topic_files: &'a mut TopicTypeFiles,
-    op_type: &str,
-) -> Result<&'a mut OpTypeFiles, ToolError> {
-    require_name(op_type)?;
-    Ok(topic_files.op_types.entry(op_type.to_string()).or_default())
-}
-
-fn parse_json<T: serde::de::DeserializeOwned>(
+pub(crate) fn parse_json<T: serde::de::DeserializeOwned>(
     files: &BTreeMap<String, Vec<u8>>,
     path: &str,
-) -> Result<T, ToolError> {
-    let contents = files
-        .get(path)
-        .ok_or_else(|| ToolError::MissingFile(path.to_string()))?;
-    serde_json::from_slice(contents).map_err(|error| ToolError::InvalidJson {
-        path: path.to_string(),
-        reason: error.to_string(),
-    })
+) -> Result<T, ProblemKind> {
+    let contents = files.get(path).ok_or(ProblemKind::MissingFile)?;
+    serde_json::from_slice(contents).map_err(|error| ProblemKind::InvalidJson(error.to_string()))
 }
 
-fn read_text(files: &BTreeMap<String, Vec<u8>>, path: &str) -> Result<String, ToolError> {
-    String::from_utf8(files[path].clone()).map_err(|_| ToolError::NotUtf8(path.to_string()))
+fn read_text(files: &BTreeMap<String, Vec<u8>>, path: &str) -> Result<String, ProblemKind> {
+    String::from_utf8(files[path].clone()).map_err(|_| ProblemKind::NotUtf8)
 }
 
-fn require_name(name: &str) -> Result<(), ToolError> {
+fn require_name(name: &str) -> Result<(), ProblemKind> {
     let usable = !name.is_empty()
         && name
             .chars()
@@ -143,7 +149,7 @@ fn require_name(name: &str) -> Result<(), ToolError> {
     if usable {
         Ok(())
     } else {
-        Err(ToolError::InvalidName(name.to_string()))
+        Err(ProblemKind::InvalidName(name.to_string()))
     }
 }
 

@@ -70,7 +70,7 @@ fn a_tool_whose_rules_do_other_than_its_scenarios_say_is_not_read() {
         "topics/items/ops/remove-item/validate.js",
         "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }".to_string(),
     );
-    let Err(ToolError::Rules(problems)) = read(&anyone_removes) else {
+    let Err(ToolError(problems)) = read(&anyone_removes) else {
         panic!("rules that break their scenarios were read");
     };
     assert_eq!(problems[0].file, "scenarios.json");
@@ -83,7 +83,7 @@ fn a_tool_whose_rules_do_other_than_its_scenarios_say_is_not_read() {
 
 #[test]
 fn scenarios_that_are_not_steps_are_a_problem() {
-    let Err(ToolError::Rules(problems)) = read(&with("scenarios.json", "[]")) else {
+    let Err(ToolError(problems)) = read(&with("scenarios.json", "[]")) else {
         panic!("scenarios that are not steps were read");
     };
     assert!(matches!(problems[0].kind, ProblemKind::InvalidScenarios(_)));

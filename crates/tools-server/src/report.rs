@@ -1,5 +1,6 @@
 use serde::Serialize;
-use tool::{ProblemKind, ToolBundle, ToolError};
+use serde_json::Value;
+use tool::ToolBundle;
 
 /// What the server says about a `.tool` file. `problems` stop it from being
 /// handed on; `notes` are worth fixing but stop nothing.
@@ -14,45 +15,21 @@ pub struct Report {
 /// `message`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Finding {
-    pub kind: FindingKind,
+    /// Named as `tool::ProblemKind` and `tool_fuzzer::Kind` name it, or one
+    /// of the server's own: `not-a-tool`, `check-crashed`, `readme-missing`.
+    pub kind: String,
     /// A file inside the tool, or the folder of an operation type such as
     /// `topics/polls/ops/vote`.
     pub at: String,
     pub message: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum FindingKind {
-    NotATool,
-    CheckCrashed,
-    InvalidSchema,
-    InvalidScript,
-    NotExported,
-    FailedToLoad,
-    InvalidScenarios,
-    ScenarioUnknownOpType,
-    ScenarioNameTaken,
-    ScenarioAccepted,
-    ScenarioRefused,
-    ReadmeMissing,
-    TwoAnswers,
-    RanOutOfSteps,
-    RanOutOfMemory,
-    Threw,
-    NotBoolean,
-    AcceptsMissingReference,
-    AcceptsSeveralTypes,
-    NoPayloadFits,
-    NeverAccepted,
-}
-
 const README_FILE: &str = "README.md";
 
 impl Finding {
-    pub fn new(kind: FindingKind, at: impl Into<String>, message: impl Into<String>) -> Self {
+    pub fn new(kind: &str, at: impl Into<String>, message: impl Into<String>) -> Self {
         Finding {
-            kind,
+            kind: kind.to_string(),
             at: at.into(),
             message: message.into(),
         }
@@ -69,6 +46,20 @@ impl Report {
     }
 }
 
+/// The name serde gives a kind, whether it serializes as a bare name or, with
+/// its detail, as `{ "kind": name, … }`.
+fn kind_name(kind: &impl Serialize) -> String {
+    match serde_json::to_value(kind) {
+        Ok(Value::String(name)) => name,
+        Ok(Value::Object(fields)) => fields
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        _ => String::new(),
+    }
+}
+
 /// What the app checks before installing (the tool compiles and its scenarios
 /// hold), and on top of it what made-up operations show, told to an agent.
 pub fn check(bundle: ToolBundle, seed: u32) -> Report {
@@ -77,7 +68,7 @@ pub fn check(bundle: ToolBundle, seed: u32) -> Report {
         Ok(tool) => {
             if !tool.files().contains_key(README_FILE) {
                 report.notes.push(Finding::new(
-                    FindingKind::ReadmeMissing,
+                    "readme-missing",
                     README_FILE,
                     format!(
                         "{README_FILE} is missing: it tells whoever gets the tool later that it is an eina de butxaca and where to read how to change it"
@@ -85,6 +76,9 @@ pub fn check(bundle: ToolBundle, seed: u32) -> Report {
                 ));
             }
             let fuzzed = tool_fuzzer::run(&tool, seed);
+            let from_fuzzer = |finding: tool_fuzzer::Finding| {
+                Finding::new(&kind_name(&finding.kind), finding.at, finding.message)
+            };
             report
                 .problems
                 .extend(fuzzed.problems.into_iter().map(from_fuzzer));
@@ -92,44 +86,16 @@ pub fn check(bundle: ToolBundle, seed: u32) -> Report {
                 .notes
                 .extend(fuzzed.notes.into_iter().map(from_fuzzer));
         }
-        Err(ToolError::Rules(problems)) => {
+        Err(tool::ToolError(problems)) => {
             report.problems.extend(problems.into_iter().map(|problem| {
-                let kind = match problem.kind {
-                    ProblemKind::InvalidSchema(_) => FindingKind::InvalidSchema,
-                    ProblemKind::InvalidScript(_) => FindingKind::InvalidScript,
-                    ProblemKind::NotExported(_) => FindingKind::NotExported,
-                    ProblemKind::FailedToLoad(_) => FindingKind::FailedToLoad,
-                    ProblemKind::InvalidScenarios(_) => FindingKind::InvalidScenarios,
-                    ProblemKind::ScenarioUnknownOpType(_) => FindingKind::ScenarioUnknownOpType,
-                    ProblemKind::ScenarioNameTaken(_) => FindingKind::ScenarioNameTaken,
-                    ProblemKind::ScenarioAccepted(_) => FindingKind::ScenarioAccepted,
-                    ProblemKind::ScenarioRefused(_) => FindingKind::ScenarioRefused,
-                };
-                Finding::new(kind, problem.file.clone(), problem.to_string())
+                Finding::new(
+                    &kind_name(&problem.kind),
+                    &problem.file,
+                    problem.to_string(),
+                )
             }));
-        }
-        Err(error) => {
-            report
-                .problems
-                .push(Finding::new(FindingKind::NotATool, "", error.to_string()))
         }
     }
     report.valid = report.problems.is_empty();
     report
-}
-
-fn from_fuzzer(finding: tool_fuzzer::Finding) -> Finding {
-    use tool_fuzzer::Kind;
-    let kind = match finding.kind {
-        Kind::TwoAnswers => FindingKind::TwoAnswers,
-        Kind::RanOutOfSteps => FindingKind::RanOutOfSteps,
-        Kind::RanOutOfMemory => FindingKind::RanOutOfMemory,
-        Kind::Threw => FindingKind::Threw,
-        Kind::NotBoolean => FindingKind::NotBoolean,
-        Kind::AcceptsMissingReference => FindingKind::AcceptsMissingReference,
-        Kind::AcceptsSeveralTypes => FindingKind::AcceptsSeveralTypes,
-        Kind::NoPayloadFits => FindingKind::NoPayloadFits,
-        Kind::NeverAccepted => FindingKind::NeverAccepted,
-    };
-    Finding::new(kind, finding.at, finding.message)
 }

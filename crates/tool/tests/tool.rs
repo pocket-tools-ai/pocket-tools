@@ -1,11 +1,25 @@
 use std::collections::BTreeMap;
 
-use tool::{BundleError, OpRules, Tool, ToolBundle, ToolError};
+use tool::{BundleError, OpRules, Problem, ProblemKind, Tool, ToolBundle, ToolError};
 
 const MAX_UNPACKED_BYTES: u64 = 1024 * 1024;
 
 fn read(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolError> {
     ToolBundle::new(files).unwrap().compile()
+}
+
+fn problems(read: Result<Tool, ToolError>) -> Vec<Problem> {
+    match read {
+        Ok(_) => panic!("broken files were read as a tool"),
+        Err(ToolError(problems)) => problems,
+    }
+}
+
+fn kinds(read: Result<Tool, ToolError>) -> Vec<ProblemKind> {
+    problems(read)
+        .into_iter()
+        .map(|problem| problem.kind)
+        .collect()
 }
 
 fn word_list_files() -> BTreeMap<String, Vec<u8>> {
@@ -81,10 +95,7 @@ fn reads_short_lived_message_types() {
         "topics/words/ephemeral/typing/validate.js",
         "export function validate() { return true; }",
     ));
-    assert!(matches!(
-        with_script,
-        Err(ToolError::UnexpectedTopicFile(_))
-    ));
+    assert!(kinds(with_script).contains(&ProblemKind::UnexpectedFile));
 }
 
 #[test]
@@ -183,21 +194,47 @@ fn an_oversized_zip_is_refused() {
 }
 
 #[test]
+fn every_problem_is_named_at_once_with_where_it_is() {
+    let files = without_file(word_list_files(), "icon.svg");
+    let files = without_file(files, "topics/words/ops/add-word/validate.js");
+    let files = with_file(files, "topics/words/stray.txt", "hola");
+    let mut found: Vec<(String, ProblemKind)> = problems(read(files))
+        .into_iter()
+        .map(|problem| (problem.file, problem.kind))
+        .collect();
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        found,
+        [
+            (
+                "manifest.json".to_string(),
+                ProblemKind::MissingIcon("icon.svg".to_string())
+            ),
+            (
+                "topics/words/ops/add-word".to_string(),
+                ProblemKind::IncompleteOpType
+            ),
+            (
+                "topics/words/stray.txt".to_string(),
+                ProblemKind::UnexpectedFile
+            ),
+        ]
+    );
+}
+
+#[test]
 fn an_op_type_needs_schema_and_validate() {
     let files = without_file(word_list_files(), "topics/words/ops/add-word/validate.js");
-    assert!(matches!(
-        read(files),
-        Err(ToolError::IncompleteOpType { .. })
-    ));
+    assert!(kinds(read(files)).contains(&ProblemKind::IncompleteOpType));
 }
 
 #[test]
 fn a_topic_type_needs_its_config() {
     let files = without_file(word_list_files(), "topics/words/topic.json");
-    assert!(matches!(
-        read(files),
-        Err(ToolError::MissingFile(path)) if path == "topics/words/topic.json"
-    ));
+    assert!(problems(read(files)).contains(&Problem {
+        file: "topics/words/topic.json".to_string(),
+        kind: ProblemKind::MissingFile,
+    }));
 }
 
 #[test]
@@ -219,10 +256,7 @@ fn group_ops_can_be_notified_but_not_redefined() {
     );
 
     let redefined = with_file(private, "topics/words/ops/add-member/schema.json", "{}");
-    assert!(matches!(
-        read(redefined),
-        Err(ToolError::GroupOpRedefined { .. })
-    ));
+    assert!(kinds(read(redefined)).contains(&ProblemKind::GroupOpRedefined));
 }
 
 #[test]
@@ -232,19 +266,13 @@ fn group_ops_do_not_belong_in_public_topics() {
         "topics/words/ops/add-member/notify.js",
         "export function notify() { return null; }",
     );
-    assert!(matches!(
-        read(files),
-        Err(ToolError::GroupOpInPublicTopic { .. })
-    ));
+    assert!(kinds(read(files)).contains(&ProblemKind::GroupOpInPublicTopic));
 }
 
 #[test]
 fn stray_files_under_topics_are_refused() {
     let files = with_file(word_list_files(), "topics/words/notes.txt", "hola");
-    assert!(matches!(
-        read(files),
-        Err(ToolError::UnexpectedTopicFile(_))
-    ));
+    assert!(kinds(read(files)).contains(&ProblemKind::UnexpectedFile));
 }
 
 #[test]
@@ -259,7 +287,7 @@ fn paths_cannot_leave_the_tool() {
 #[test]
 fn the_icon_must_be_among_the_files() {
     let files = without_file(word_list_files(), "icon.svg");
-    assert!(matches!(read(files), Err(ToolError::MissingIcon(_))));
+    assert!(kinds(read(files)).contains(&ProblemKind::MissingIcon("icon.svg".to_string())));
 }
 
 #[test]
@@ -273,9 +301,7 @@ fn rules_that_cannot_run_are_each_named() {
         "topics/words/ops/add-word/validate.js",
         "export function check() { return true; }",
     );
-    let Err(ToolError::Rules(problems)) = read(files) else {
-        panic!("broken rules were read as a tool");
-    };
+    let problems = problems(read(files));
     let files: Vec<&str> = problems
         .iter()
         .map(|problem| problem.file.as_str())

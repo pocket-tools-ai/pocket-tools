@@ -12,7 +12,7 @@ use axum::{
 };
 use bytes::Bytes;
 use endpoints::{check::check, health::health, upload::upload};
-use report::{Finding, FindingKind, Report};
+use report::{Finding, Report};
 use tokio::sync::Semaphore;
 use tool::ToolBundle;
 use tower_governor::{
@@ -91,7 +91,7 @@ impl AppState {
             match ToolBundle::from_zip(&zip, max_unpacked_tool_bytes) {
                 Ok(bundle) => report::check(bundle, seed),
                 Err(error) => Report::refusing(Finding::new(
-                    FindingKind::NotATool,
+                    "not-a-tool",
                     "",
                     format!("this is not a .tool file: {error}"),
                 )),
@@ -100,7 +100,7 @@ impl AppState {
         .await;
         Ok(checked.unwrap_or_else(|error| {
             Report::refusing(Finding::new(
-                FindingKind::CheckCrashed,
+                "check-crashed",
                 "",
                 format!("checking the tool failed: {error}"),
             ))

@@ -2,12 +2,12 @@ use serde::Serialize;
 
 use crate::sandbox::SandboxError;
 
-/// Something in a tool's files that would stop every node from using its
-/// rules.
+/// Something in a tool's files that keeps it from working.
 #[derive(thiserror::Error, Debug, Clone, PartialEq, Eq, Serialize)]
 #[error("{file}: {kind}")]
 pub struct Problem {
-    /// The file inside the tool, such as `topics/votes/ops/vote/schema.json`.
+    /// The file or folder inside the tool, such as
+    /// `topics/votes/ops/vote/schema.json` or `topics/votes/ops/vote`.
     pub file: String,
     #[serde(flatten)]
     pub kind: ProblemKind,
@@ -16,6 +16,24 @@ pub struct Problem {
 #[derive(thiserror::Error, Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "kind", content = "detail", rename_all = "kebab-case")]
 pub enum ProblemKind {
+    #[error("is missing")]
+    MissingFile,
+    #[error("is not valid JSON for its purpose: {0}")]
+    InvalidJson(String),
+    #[error("is not valid UTF-8")]
+    NotUtf8,
+    #[error("is not a file a tool can contain under topics/")]
+    UnexpectedFile,
+    #[error("{0} is not a usable name: use lowercase letters, digits and dashes")]
+    InvalidName(String),
+    #[error("needs both a schema.json and a validate.js")]
+    IncompleteOpType,
+    #[error("is a group operation: only a notify.js can be added for it")]
+    GroupOpRedefined,
+    #[error("is a group operation, and its topic type is not private")]
+    GroupOpInPublicTopic,
+    #[error("names the icon {0}, which is not among the tool's files")]
+    MissingIcon(String),
     #[error("not a valid JSON Schema: {0}")]
     InvalidSchema(String),
     #[error("not valid JavaScript: {0}")]
@@ -36,6 +54,15 @@ pub enum ProblemKind {
     /// A step the tool says its rules accept, which they refuse.
     #[error("{0}")]
     ScenarioRefused(String),
+}
+
+impl Problem {
+    pub(crate) fn new(file: impl Into<String>, kind: ProblemKind) -> Self {
+        Problem {
+            file: file.into(),
+            kind,
+        }
+    }
 }
 
 impl From<SandboxError> for ProblemKind {

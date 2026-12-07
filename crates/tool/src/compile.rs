@@ -13,20 +13,20 @@ use crate::{
 };
 
 /// The tool a bundle's files make, with every schema and script compiled and
-/// its scenarios played. Their paths are already known to be plain.
+/// its scenarios played; otherwise every problem found. Their paths are
+/// already known to be plain.
 pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolError> {
-    let (manifest, topic_types_files) = layout::sort(&files)?;
     let mut problems = Vec::new();
-    let topic_types = topic_types_files
-        .into_iter()
-        .map(|(name, topic_files)| {
-            let topic_type = topic_type(&name, topic_files, &mut problems)?;
-            Ok((name, topic_type))
-        })
-        .collect::<Result<_, ToolError>>()?;
-    if !problems.is_empty() {
-        return Err(ToolError::Rules(problems));
+    let (manifest, topic_types_files) = layout::sort(&files, &mut problems);
+    let mut topic_types = BTreeMap::new();
+    for (name, topic_files) in topic_types_files {
+        if let Some(topic_type) = topic_type(&name, topic_files, &mut problems) {
+            topic_types.insert(name, topic_type);
+        }
     }
+    let Some(manifest) = manifest.filter(|_| problems.is_empty()) else {
+        return Err(ToolError(problems));
+    };
     let tool = Tool {
         manifest,
         topic_types,
@@ -36,7 +36,7 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
     // Rules that run but don't do what the tool says are as broken.
     let problems = crate::scenarios::play(&tool);
     if !problems.is_empty() {
-        return Err(ToolError::Rules(problems));
+        return Err(ToolError(problems));
     }
     Ok(tool)
 }
@@ -45,13 +45,18 @@ fn topic_type(
     name: &str,
     topic_files: TopicTypeFiles,
     problems: &mut Vec<Problem>,
-) -> Result<TopicType, ToolError> {
-    let config = topic_files
-        .config
-        .ok_or_else(|| ToolError::MissingFile(format!("{TOPICS_DIR}{name}/{TOPIC_CONFIG_FILE}")))?;
+) -> Option<TopicType> {
+    let Some(config) = topic_files.config else {
+        problems.push(Problem::new(
+            format!("{TOPICS_DIR}{name}/{TOPIC_CONFIG_FILE}"),
+            ProblemKind::MissingFile,
+        ));
+        return None;
+    };
     let mut op_types = BTreeMap::new();
     for (op_name, op_files) in topic_files.op_types {
-        if let Some(op_type) = op_type(name, &op_name, config.private, op_files, problems)? {
+        let folder = format!("{TOPICS_DIR}{name}/ops/{op_name}");
+        if let Some(op_type) = op_type(&folder, &op_name, config.private, op_files, problems) {
             op_types.insert(op_name, op_type);
         }
     }
@@ -63,7 +68,7 @@ fn topic_type(
             Some((message_type, compiled_schema(json, file, problems)?))
         })
         .collect();
-    Ok(TopicType {
+    Some(TopicType {
         private: config.private,
         op_types,
         ephemeral_schemas,
@@ -71,38 +76,28 @@ fn topic_type(
 }
 
 fn op_type(
-    topic_type: &str,
+    folder: &str,
     op_type: &str,
     topic_is_private: bool,
     op_files: OpTypeFiles,
     problems: &mut Vec<Problem>,
-) -> Result<Option<OpType>, ToolError> {
-    let folder = format!("{TOPICS_DIR}{topic_type}/ops/{op_type}");
-    let names = || (topic_type.to_string(), op_type.to_string());
+) -> Option<OpType> {
+    let mut wrong = |kind| {
+        problems.push(Problem::new(folder, kind));
+        None
+    };
     let rules = if GROUP_OP_TYPES.contains(&op_type) {
         if !topic_is_private {
-            let (topic_type, op_type) = names();
-            return Err(ToolError::GroupOpInPublicTopic {
-                topic_type,
-                op_type,
-            });
+            return wrong(ProblemKind::GroupOpInPublicTopic);
         }
         if op_files.schema.is_some() || op_files.validate_source.is_some() {
-            let (topic_type, op_type) = names();
-            return Err(ToolError::GroupOpRedefined {
-                topic_type,
-                op_type,
-            });
+            return wrong(ProblemKind::GroupOpRedefined);
         }
         OpRules::GroupManagement
     } else {
         let (Some(schema), Some(validate_source)) = (op_files.schema, op_files.validate_source)
         else {
-            let (topic_type, op_type) = names();
-            return Err(ToolError::IncompleteOpType {
-                topic_type,
-                op_type,
-            });
+            return wrong(ProblemKind::IncompleteOpType);
         };
         let schema = compiled_schema(schema, format!("{folder}/{SCHEMA_FILE}"), problems);
         let validate = compiled_script(
@@ -111,34 +106,26 @@ fn op_type(
             format!("{folder}/{VALIDATE_FILE}"),
             problems,
         );
-        let (Some(schema), Some(validate)) = (schema, validate) else {
-            return Ok(None);
-        };
-        OpRules::DefinedByTool { schema, validate }
+        OpRules::DefinedByTool {
+            schema: schema?,
+            validate: validate?,
+        }
     };
     let notify = match op_files.notify_source {
-        Some(source) => match compiled_script(
+        Some(source) => Some(compiled_script(
             source,
             "notify",
             format!("{folder}/{NOTIFY_FILE}"),
             problems,
-        ) {
-            Some(notify) => Some(notify),
-            None => return Ok(None),
-        },
+        )?),
         None => None,
     };
-    Ok(Some(OpType { rules, notify }))
+    Some(OpType { rules, notify })
 }
 
 fn compiled_schema(json: Value, file: String, problems: &mut Vec<Problem>) -> Option<Schema> {
     Schema::compile(json)
-        .map_err(|reason| {
-            problems.push(Problem {
-                file,
-                kind: ProblemKind::InvalidSchema(reason),
-            })
-        })
+        .map_err(|reason| problems.push(Problem::new(file, ProblemKind::InvalidSchema(reason))))
         .ok()
 }
 
@@ -149,11 +136,6 @@ fn compiled_script(
     problems: &mut Vec<Problem>,
 ) -> Option<Script> {
     Script::compile(source, function)
-        .map_err(|error| {
-            problems.push(Problem {
-                file,
-                kind: error.into(),
-            })
-        })
+        .map_err(|error| problems.push(Problem::new(file, error.into())))
         .ok()
 }

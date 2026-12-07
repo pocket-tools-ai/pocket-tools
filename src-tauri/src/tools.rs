@@ -303,7 +303,7 @@ mod tests {
             .unwrap();
         let refused = install_zip(&files, &[], &bundle.to_zip().unwrap());
         assert!(
-            matches!(&refused, Err(ToolsError::Tool(ToolError::Rules(problems)))
+            matches!(&refused, Err(ToolsError::Tool(ToolError(problems)))
                 if problems[0].file == "topics/items/ops/add-item/validate.js"),
             "{refused:?}"
         );
@@ -317,7 +317,7 @@ mod tests {
             .unwrap();
         let refused = install_zip(&files, &[], &wrong_name.to_zip().unwrap());
         assert!(
-            matches!(&refused, Err(ToolsError::Tool(ToolError::Rules(problems)))
+            matches!(&refused, Err(ToolsError::Tool(ToolError(problems)))
                 if problems[0].kind == tool::ProblemKind::NotExported("validate".to_string())),
             "{refused:?}"
         );
