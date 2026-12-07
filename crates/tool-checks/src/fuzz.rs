@@ -424,7 +424,7 @@ fn note_unexercised(
                 Finding::new(
                     FindingKind::NoPayloadFits,
                     &op_rules.folder,
-                    format!("{where_}: could not make up a payload that fits its schema.json, so its validate.js was not tried; give the schema \"examples\""),
+                    format!("{where_}: could not make up a payload that fits its schema.json, so its validate.js was not tried; say in checks.json what it should accept"),
                 ),
             ),
             Some(tally) if tally.accepted == 0 => findings.note(
@@ -432,7 +432,7 @@ fn note_unexercised(
                 Finding::new(
                     FindingKind::NeverAccepted,
                     &op_rules.folder,
-                    format!("{where_}: validate.js refused all {} made-up operations that fit its schema; if some should pass, give its schema.json an \"examples\" entry that does", tally.tried),
+                    format!("{where_}: validate.js refused all {} made-up operations that fit its schema; if some should pass, say which in checks.json", tally.tried),
                 ),
             ),
             Some(_) => {}

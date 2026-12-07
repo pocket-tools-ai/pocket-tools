@@ -100,12 +100,6 @@ impl<'a> Walk<'a> {
         {
             return options.choose(self.random).expect(NOT_EMPTY).clone();
         }
-        if let Some(Value::Array(examples)) = schema.get("examples")
-            && !examples.is_empty()
-            && self.random.random_bool(0.3)
-        {
-            return examples.choose(self.random).expect(NOT_EMPTY).clone();
-        }
         match self.type_of(&schema).as_str() {
             "object" => self.object(&schema, &resolver, depth),
             "array" => self.array(&schema, &resolver, depth),

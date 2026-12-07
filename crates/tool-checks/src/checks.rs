@@ -1,5 +1,5 @@
 use serde::Serialize;
-use serde_json::Value;
+
 use tool::{OpRules, ProblemKind, Schema, Tool, ToolBundle, ToolError};
 
 use crate::{fuzz, play};
@@ -35,7 +35,6 @@ pub enum FindingKind {
     NotExported,
     FailedToLoad,
     ReadmeMissing,
-    ExampleDoesNotFit,
     ChecksFileInvalid,
     StepUnknownOpType,
     StepNameTaken,
@@ -113,37 +112,12 @@ fn check_tool(tool: &Tool, seed: u32, report: &mut Report) {
             ),
         ));
     }
-    report.problems.extend(example_problems(tool));
     if tool.files().contains_key(CHECKS_FILE) {
         report.problems.extend(play::problems(tool));
     }
     let findings = fuzz::run(tool, seed);
     report.problems.extend(findings.problems);
     report.notes.extend(findings.notes);
-}
-
-/// A schema's `examples` show what its payloads look like, so each must fit.
-fn example_problems(tool: &Tool) -> Vec<Finding> {
-    let mut problems = Vec::new();
-    for (topic_type, op_type, schema) in defined_op_types(tool) {
-        let Some(Value::Array(examples)) = schema.json().get("examples") else {
-            continue;
-        };
-        let file = format!("topics/{topic_type}/ops/{op_type}/schema.json");
-        for (index, example) in examples.iter().enumerate() {
-            if let Err(mismatch) = schema.check(example) {
-                problems.push(Finding::new(
-                    FindingKind::ExampleDoesNotFit,
-                    file.clone(),
-                    format!(
-                        "{file}'s example {} does not match the schema: {mismatch}",
-                        index + 1
-                    ),
-                ));
-            }
-        }
-    }
-    problems
 }
 
 /// Each operation type whose schema and validate the tool wrote itself, as

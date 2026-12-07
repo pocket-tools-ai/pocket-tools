@@ -15,7 +15,7 @@ fn list_tool() -> BTreeMap<&'static str, String> {
         ("topics/items/topic.json", r#"{ "private": false }"#.to_string()),
         (
             "topics/items/ops/add-item/schema.json",
-            r#"{ "type": "object", "required": ["text"], "examples": [{ "text": "pomes" }], "additionalProperties": false,
+            r#"{ "type": "object", "required": ["text"], "additionalProperties": false,
                 "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 200 } } }"#
                 .to_string(),
         ),
@@ -145,18 +145,6 @@ fn a_missing_readme_is_noted() {
     assert!(report.valid);
     assert!(
         mentions(&report.notes, "README.md is missing"),
-        "{report:?}"
-    );
-}
-
-#[test]
-fn an_example_that_does_not_fit_its_schema_is_a_problem() {
-    let report = check_files(&with(
-        "topics/items/ops/add-item/schema.json",
-        r#"{ "type": "object", "required": ["text"], "examples": [{ "text": 3 }], "properties": { "text": { "type": "string" } } }"#,
-    ));
-    assert!(
-        mentions(&report.problems, "example 1 does not match"),
         "{report:?}"
     );
 }
