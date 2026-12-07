@@ -59,8 +59,12 @@
 
 	$effect(() => {
 		window.addEventListener('message', onMessage);
+		const stopEphemeral = backend
+			.toolApi(toolId)
+			.onEphemeral(message => answer({ kind: 'ephemeral', message }));
 		return () => {
 			window.removeEventListener('message', onMessage);
+			stopEphemeral();
 			[...stopUpdates.keys()].forEach(stopListening);
 		};
 	});

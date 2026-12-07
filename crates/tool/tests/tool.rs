@@ -63,6 +63,31 @@ fn reads_manifest_topic_types_and_op_types() {
 }
 
 #[test]
+fn reads_short_lived_message_types() {
+    let tool = read(with_file(
+        word_list_files(),
+        "topics/words/ephemeral/typing/schema.json",
+        r#"{ "type": "object", "required": ["word"] }"#,
+    ))
+    .unwrap();
+    assert_eq!(
+        tool.ephemeral_schema("words", "typing").unwrap()["required"][0],
+        "word"
+    );
+    assert!(tool.ephemeral_schema("words", "cursor").is_err());
+
+    let with_script = read(with_file(
+        word_list_files(),
+        "topics/words/ephemeral/typing/validate.js",
+        "export function validate() { return true; }",
+    ));
+    assert!(matches!(
+        with_script,
+        Err(ToolError::UnexpectedTopicFile(_))
+    ));
+}
+
+#[test]
 fn a_page_needs_no_topic_types() {
     let files = [
         ("manifest.json", r#"{ "name": "Web", "icon": "icon.svg" }"#),

@@ -83,7 +83,15 @@ pub fn list_tool(style: &str) -> Arc<Tool> {
             r#"{ "type": "object", "required": ["item"] }"#,
         ),
         ("topics/items/ops/remove-item/validate.js", VALIDATE_REMOVE),
+        (
+            "topics/items/ephemeral/typing/schema.json",
+            r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
+        ),
         ("topics/secrets/topic.json", r#"{ "private": true }"#),
+        (
+            "topics/secrets/ephemeral/typing/schema.json",
+            r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
+        ),
         (
             "topics/secrets/ops/add-item/schema.json",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,

@@ -137,6 +137,13 @@ fn install_zip(
 fn check(tool: &Tool, validator: &dyn SchemaValidator, sandbox: &dyn Sandbox) -> Vec<String> {
     let mut problems = Vec::new();
     for (topic_type, topic) in &tool.topic_types {
+        for (message_type, schema) in &topic.ephemeral_schemas {
+            if let Err(SchemaError::InvalidSchema(reason)) = validator.check(schema, &json!({})) {
+                problems.push(format!(
+                    "topics/{topic_type}/ephemeral/{message_type}/schema.json: {reason}"
+                ));
+            }
+        }
         for (op_type, declared) in &topic.op_types {
             let folder = format!("topics/{topic_type}/ops/{op_type}");
             if let OpRules::DefinedByTool {

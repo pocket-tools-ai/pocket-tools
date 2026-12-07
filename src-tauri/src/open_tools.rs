@@ -7,7 +7,7 @@ use std::{
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use tokio::{sync::Mutex, task::JoinHandle};
-use tool_node::ToolNode;
+use tool_node::{EphemeralMessage, ToolNode};
 
 use crate::{
     commands::CommandError, filesystem::FileSystem, loaded_tools::LoadedTools, mailbox_url,
@@ -32,23 +32,59 @@ struct State {
     leaving: HashMap<String, JoinHandle<()>>,
 }
 
+/// Hands a short-lived message to an open tool: the id of the tool and the
+/// message.
+pub type DeliverEphemeral = Arc<dyn Fn(&str, &EphemeralMessage) + Send + Sync>;
+
 /// The nodes of the networks whose tools are open right now. A node runs
 /// while one of its tools is open (and briefly after, to deliver); closed
 /// tools catch up through mailboxes when opened.
 pub struct OpenTools {
-    state: Mutex<State>,
+    state: Arc<Mutex<State>>,
     /// What every node judges its tool's operations with.
     schema_validator: Arc<JsonSchemaValidator>,
     sandbox: Arc<QuickJsSandbox>,
+    deliver_ephemeral: DeliverEphemeral,
 }
 
 impl OpenTools {
-    pub fn new(schema_validator: Arc<JsonSchemaValidator>, sandbox: Arc<QuickJsSandbox>) -> Self {
+    pub fn new(
+        schema_validator: Arc<JsonSchemaValidator>,
+        sandbox: Arc<QuickJsSandbox>,
+        deliver_ephemeral: DeliverEphemeral,
+    ) -> Self {
         OpenTools {
-            state: Mutex::default(),
+            state: Arc::default(),
             schema_validator,
             sandbox,
+            deliver_ephemeral,
         }
+    }
+
+    /// Each short-lived message the node accepts goes to every open tool on
+    /// its network, until the node goes away.
+    fn deliver_ephemeral_of(&self, node: &ToolNode, network: String) {
+        let mut messages = node.ephemeral_messages();
+        let state = self.state.clone();
+        let deliver = self.deliver_ephemeral.clone();
+        tokio::spawn(async move {
+            use tokio::sync::broadcast::error::RecvError;
+            loop {
+                let message = match messages.recv().await {
+                    Ok(message) => message,
+                    // Short-lived messages are only worth it while fresh.
+                    Err(RecvError::Lagged(_)) => continue,
+                    Err(RecvError::Closed) => return,
+                };
+                let tools: Vec<String> = match state.lock().await.networks.get(&network) {
+                    Some(open) => open.tools.iter().cloned().collect(),
+                    None => continue,
+                };
+                for tool_id in &tools {
+                    deliver(tool_id, &message);
+                }
+            }
+        });
     }
 
     pub async fn open(
@@ -86,6 +122,7 @@ impl OpenTools {
         if let Some(url) = mailbox_url() {
             node.connect_mailbox(&url).await;
         }
+        self.deliver_ephemeral_of(&node, network.clone());
         state.networks.insert(
             network,
             OpenNetwork {
@@ -165,6 +202,7 @@ mod tests {
         let open_tools = OpenTools::new(
             Arc::new(JsonSchemaValidator::default()),
             Arc::new(QuickJsSandbox::default()),
+            Arc::new(|_, _| {}),
         );
 
         let first = open_tools.open(&files, &loaded, &compra.id).await.unwrap();

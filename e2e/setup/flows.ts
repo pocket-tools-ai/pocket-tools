@@ -21,6 +21,12 @@ interface ToolApiForTests {
 		toolId: string,
 		topicId: string,
 	): { member: string; access: string }[];
+	ephemeral(toolId: string): {
+		topicId: string;
+		author: string;
+		type: string;
+		payload: { text: string };
+	}[];
 }
 
 declare global {
@@ -103,6 +109,30 @@ export async function untilTexts(
 		async () =>
 			JSON.stringify(await texts(app, topicId)) === JSON.stringify(expected),
 		{ timeout, timeoutMsg: `the tool never showed ${expected.join(', ')}` },
+	);
+}
+
+/** Sends a short-lived message from `from` until `to` hears it: they reach
+ * only peers already connected, which takes a moment after opening. */
+export async function untilHeard(
+	from: App,
+	to: App,
+	topicId: string,
+	text: string,
+	timeout = SYNC_TIMEOUT,
+) {
+	await to.browser.waitUntil(
+		async () => {
+			await callTool(from, 'sendEphemeral', topicId, 'typing', { text });
+			const heard = await to.browser.execute(() => {
+				const [toolId] = window.toolApiForTests.toolIds();
+				return window.toolApiForTests.ephemeral(toolId);
+			});
+			return heard.find(
+				message => message.topicId === topicId && message.payload.text === text,
+			);
+		},
+		{ timeout, interval: 500, timeoutMsg: `"${text}" was never heard` },
 	);
 }
 

@@ -87,9 +87,13 @@ pub fn run() {
             // One of each serves every tool, so their caches stay warm.
             let schema_validator = Arc::new(JsonSchemaValidator::default());
             let sandbox = Arc::new(QuickJsSandbox::default());
+            let events = app.handle().clone();
             app.manage(open_tools::OpenTools::new(
                 schema_validator.clone(),
                 sandbox.clone(),
+                Arc::new(move |tool_id, message| {
+                    commands::data::emit_ephemeral(&events, tool_id, message)
+                }),
             ));
             // Installing checks a tool with them before taking it.
             app.manage(schema_validator);
@@ -131,6 +135,7 @@ pub fn run() {
             commands::data::add_member,
             commands::data::remove_member,
             commands::data::subscribe_to_members,
+            commands::data::send_ephemeral,
         ])
         .build(tauri::generate_context!())
         .expect("the app could not start")

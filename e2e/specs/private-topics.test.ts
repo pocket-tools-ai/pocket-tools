@@ -13,6 +13,7 @@ import {
 	callTool,
 	serveFixtures,
 	texts,
+	untilHeard,
 	untilMembers,
 	untilTexts,
 } from '../setup/flows.ts';
@@ -111,6 +112,11 @@ describe('a private topic, between the people in it', () => {
 		await untilMembers(joan!, joansList, 2);
 		await addItem(joan!, joansList, 'pastís');
 		await untilTexts(marta!, martasList, ['pastís', 'regal per la Laia']);
+	});
+
+	step('both hear what the other sends while they have it open', async () => {
+		await untilHeard(marta!, joan!, martasList, 'escrivint…');
+		await untilHeard(joan!, marta!, joansList, 'jo també');
 	});
 
 	step('someone removed gets nothing written after', async () => {

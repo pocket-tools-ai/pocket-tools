@@ -25,6 +25,8 @@ pub enum NodeError {
     UnknownTopicType(#[from] UnknownOpType),
     #[error("the tool's rules refuse it: {0}")]
     Rejected(#[from] Rejection),
+    #[error("the short-lived message was not sent: {0}")]
+    EphemeralRefused(String),
     #[error(transparent)]
     Database(#[from] DatabaseError),
 }

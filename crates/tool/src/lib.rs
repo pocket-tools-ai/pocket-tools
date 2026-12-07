@@ -32,6 +32,9 @@ pub struct Manifest {
 pub struct TopicType {
     pub private: bool,
     pub op_types: BTreeMap<String, OpType>,
+    /// The JSON Schema of each kind of short-lived message, which reaches only
+    /// whoever has the tool open and is never stored.
+    pub ephemeral_schemas: BTreeMap<String, Value>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -72,6 +75,11 @@ pub enum UnknownOpType {
     TopicType(String),
     #[error("topic type {topic_type} has no operation type {op_type}")]
     OpType { topic_type: String, op_type: String },
+    #[error("topic type {topic_type} has no short-lived message type {message_type}")]
+    EphemeralType {
+        topic_type: String,
+        message_type: String,
+    },
 }
 
 /// Length prefixes keep ("ab", "c") and ("a", "bc") apart.
@@ -113,6 +121,24 @@ impl Tool {
             .ok_or_else(|| UnknownOpType::OpType {
                 topic_type: topic_type.to_string(),
                 op_type: op_type.to_string(),
+            })
+    }
+
+    pub fn ephemeral_schema(
+        &self,
+        topic_type: &str,
+        message_type: &str,
+    ) -> Result<&Value, UnknownOpType> {
+        let topic = self
+            .topic_types
+            .get(topic_type)
+            .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()))?;
+        topic
+            .ephemeral_schemas
+            .get(message_type)
+            .ok_or_else(|| UnknownOpType::EphemeralType {
+                topic_type: topic_type.to_string(),
+                message_type: message_type.to_string(),
             })
     }
 

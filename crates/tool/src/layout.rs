@@ -11,6 +11,7 @@ const TOPIC_CONFIG_FILE: &str = "topic.json";
 const SCHEMA_FILE: &str = "schema.json";
 const VALIDATE_FILE: &str = "validate.js";
 const NOTIFY_FILE: &str = "notify.js";
+const EPHEMERAL_DIR: &str = "ephemeral/";
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,6 +30,7 @@ struct OpTypeFiles {
 struct TopicTypeFiles {
     config: Option<TopicConfig>,
     op_types: BTreeMap<String, OpTypeFiles>,
+    ephemeral_schemas: BTreeMap<String, Value>,
 }
 
 /// What a tool's files mean. Their paths are already known to be plain.
@@ -94,6 +96,18 @@ fn sort_topic_file(
         return Ok(());
     }
 
+    if let Some(inside_ephemeral) = inside_topic.strip_prefix(EPHEMERAL_DIR) {
+        let (message_type, file) = inside_ephemeral.split_once('/').ok_or_else(unexpected)?;
+        if file != SCHEMA_FILE {
+            return Err(unexpected());
+        }
+        require_name(message_type)?;
+        topic_files
+            .ephemeral_schemas
+            .insert(message_type.to_string(), parse_json(files, path)?);
+        return Ok(());
+    }
+
     let (op_type, op_file) = inside_topic
         .strip_prefix("ops/")
         .and_then(|inside_ops| inside_ops.split_once('/'))
@@ -131,6 +145,7 @@ fn topic_type(name: &str, topic_files: TopicTypeFiles) -> Result<TopicType, Tool
     Ok(TopicType {
         private: config.private,
         op_types,
+        ephemeral_schemas: topic_files.ephemeral_schemas,
     })
 }
 

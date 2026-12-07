@@ -1,6 +1,13 @@
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 
-import type { ToolApi, ToolLog, ToolMember, ToolOp } from './backend';
+import type {
+	EphemeralMessage,
+	ToolApi,
+	ToolLog,
+	ToolMember,
+	ToolOp,
+} from './backend';
 import { subscribe } from './subscriptions';
 
 interface Topic {
@@ -60,7 +67,23 @@ export class TauriToolApi implements ToolApi {
 			const [topic, member] = args;
 			return invoke('remove_member', { toolId, topic, member });
 		}
+		if (method === 'sendEphemeral') {
+			const [topic, messageType, payload] = args;
+			return invoke('send_ephemeral', { toolId, topic, messageType, payload });
+		}
 		throw new Error(`The tool API has no method ${method}`);
+	}
+
+	onEphemeral(onMessage: (message: EphemeralMessage) => void) {
+		const stopListening = listen<{ toolId: string; message: EphemeralMessage }>(
+			'ephemeral-message',
+			({ payload }) => {
+				if (payload.toolId === this.toolId) onMessage(payload.message);
+			},
+		);
+		return () => {
+			stopListening.then(stop => stop()).catch(() => {});
+		};
 	}
 
 	subscribeMembers(

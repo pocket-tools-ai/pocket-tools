@@ -38,6 +38,16 @@ export interface ToolLog {
 	ops: ToolOp[];
 }
 
+/** A short-lived message: it reaches only whoever has the tool open, and is
+ * never stored. */
+export interface EphemeralMessage {
+	topicId: string;
+	author: string;
+	timestamp: number;
+	type: string;
+	payload: unknown;
+}
+
 /** Someone in a private topic, and what they may do there. */
 export interface ToolMember {
 	member: string;
@@ -52,6 +62,9 @@ export interface ToolApi {
 		topicId: string,
 		onMembers: (members: ToolMember[]) => void,
 	): () => void;
+	/** Calls `onMessage` with each short-lived message the tool receives, in
+	 * any topic, and returns a function that stops it. */
+	onEphemeral(onMessage: (message: EphemeralMessage) => void): () => void;
 }
 
 export class Backend {

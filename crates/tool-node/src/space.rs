@@ -115,6 +115,7 @@ impl ToolNode {
             .lock()
             .await
             .insert(topic.id, Subscription::Space(space.clone()));
+        self.listen_ephemeral(&topic, Some(space.clone())).await?;
         self.take_in(&topic.id, subscription, Some(space)).await;
         self.take_in_from_mailboxes(p2panda_topic, importer).await?;
         Ok(topic)

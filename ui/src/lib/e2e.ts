@@ -1,4 +1,4 @@
-import type { ToolLog, ToolMember } from './backend';
+import type { EphemeralMessage, ToolLog, ToolMember } from './backend';
 import { backend } from './backend';
 
 declare global {
@@ -41,6 +41,15 @@ const toolApiForTests = {
 		watch<ToolLog[]>(toolId, `logs ${topicId}`, onLogs =>
 			backend.toolApi(toolId).subscribeLogs(topicId, onLogs),
 		),
+	/** The short-lived messages heard so far; the first call starts listening. */
+	ephemeral: (toolId: string) =>
+		watch<EphemeralMessage[]>(toolId, 'ephemeral', onHeard => {
+			const heard: EphemeralMessage[] = [];
+			return backend.toolApi(toolId).onEphemeral(message => {
+				heard.push(message);
+				onHeard([...heard]);
+			});
+		}),
 	/** Who is in the private topic now; the first call starts watching. */
 	members: (toolId: string, topicId: string) =>
 		watch<ToolMember[]>(toolId, `members ${topicId}`, onMembers =>

@@ -3,13 +3,20 @@
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
 const listeners = new Map();
+const ephemeralHandlers = new Set();
 let lastId = 0;
 
 window.addEventListener('message', event => {
 	if (event.source !== window.parent) return;
 	const message = event.data;
 	if (message.kind === 'result') settleCall(message);
-	if (message.kind === 'update') listeners.get(message.subscription)?.(message.value);
+	if (message.kind === 'update')
+		listeners.get(message.subscription)?.(message.value);
+	if (message.kind === 'ephemeral') {
+		for (const { topicId, handler } of ephemeralHandlers) {
+			if (topicId === message.message.topicId) handler(message.message);
+		}
+	}
 });
 
 function settleCall({ id, error, value }) {
@@ -67,7 +74,31 @@ export const blobUrl = blobHash => `./__blobs/${blobHash}`;
  * operations, oldest first: `{ hash, author, timestamp, type, payload }`.
  * Returns a function that stops listening.
  */
-export const subscribeLogs = (topicId, onLogs) => listen('logs', topicId, onLogs);
+export const subscribeLogs = (topicId, onLogs) =>
+	listen('logs', topicId, onLogs);
+
+/**
+ * Sends a short-lived message to everyone who has the tool open on the topic
+ * right now, such as a move while both play, or "typing…". It is never
+ * stored and does not reach anyone later: what must last is an operation.
+ * `messageType` needs `topics/<topicType>/ephemeral/<messageType>/schema.json`,
+ * and the payload must fit it. In a private topic, only members who may write
+ * can send. Rejects if it is refused, or weighs more than 4 KB as JSON.
+ */
+export const sendEphemeral = (topicId, messageType, payload) =>
+	call('sendEphemeral', topicId, messageType, payload);
+
+/**
+ * Calls `onMessage` with each short-lived message that arrives on the topic
+ * while the tool is open: `{ topicId, author, timestamp, type, payload }`,
+ * already checked against its type's schema. Messages this device sent do
+ * not come back. Returns a function that stops listening.
+ */
+export function onEphemeral(topicId, onMessage) {
+	const entry = { topicId, handler: onMessage };
+	ephemeralHandlers.add(entry);
+	return () => ephemeralHandlers.delete(entry);
+}
 
 function listen(what, topicId, onValue) {
 	const subscription = ++lastId;
@@ -91,7 +122,8 @@ export const createSpace = topicType => call('createSpace', topicType);
  * Subscribes to the private topic with this id, someone else started, and resolves
  * with the id. It stays empty until someone in it adds this device.
  */
-export const joinSpace = (topicType, topicId) => call('joinSpace', topicType, topicId);
+export const joinSpace = (topicType, topicId) =>
+	call('joinSpace', topicType, topicId);
 
 /**
  * Resolves with this device's key bundle: what a member of a private topic
@@ -109,11 +141,13 @@ export const addMember = (topicId, keyBundle, access = 'write') =>
 	call('addMember', topicId, keyBundle, access);
 
 /** Removes a member: what is written from then on is out of their reach. */
-export const removeMember = (topicId, member) => call('removeMember', topicId, member);
+export const removeMember = (topicId, member) =>
+	call('removeMember', topicId, member);
 
 /**
  * Calls `onMembers` with `{ member, access }[]`, who is in the private topic,
  * now and after each change. It is empty until this device is in it. Returns a
  * function that stops listening.
  */
-export const subscribeMembers = (topicId, onMembers) => listen('members', topicId, onMembers);
+export const subscribeMembers = (topicId, onMembers) =>
+	listen('members', topicId, onMembers);

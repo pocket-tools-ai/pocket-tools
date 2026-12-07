@@ -1,11 +1,12 @@
 use futures::{Stream, StreamExt};
+use serde::Serialize;
 use serde_json::Value;
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use super::CommandError;
 use tauri_plugin_subscriptions::subscription;
 use tokio_stream::wrappers::WatchStream;
-use tool_node::{Log, SpaceMember, ToolStore, Topic, TopicId};
+use tool_node::{EphemeralMessage, Log, SpaceMember, ToolStore, Topic, TopicId};
 
 use crate::{filesystem::FileSystem, loaded_tools::LoadedTools, open_tools::OpenTools};
 
@@ -61,6 +62,36 @@ pub async fn create_operation(
         .await?
         .publish(&topic, &op_type, payload)
         .await?)
+}
+
+/// Sends a short-lived message to whoever has the tool open on the topic.
+#[tauri::command]
+pub async fn send_ephemeral(
+    open_tools: State<'_, OpenTools>,
+    tool_id: String,
+    topic: TopicId,
+    message_type: String,
+    payload: Value,
+) -> Result<(), CommandError> {
+    Ok(open_tools
+        .get(&tool_id)
+        .await?
+        .send_ephemeral(&topic, &message_type, payload)
+        .await?)
+}
+
+/// What the UI hears for each short-lived message an open tool receives.
+pub const EPHEMERAL_EVENT: &str = "ephemeral-message";
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct EphemeralEvent<'a> {
+    tool_id: &'a str,
+    message: &'a EphemeralMessage,
+}
+
+pub fn emit_ephemeral(app: &AppHandle, tool_id: &str, message: &EphemeralMessage) {
+    let _ = app.emit(EPHEMERAL_EVENT, EphemeralEvent { tool_id, message });
 }
 
 /// The topics this device is subscribed to in the tool.

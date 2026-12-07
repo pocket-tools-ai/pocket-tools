@@ -1,4 +1,5 @@
 mod database;
+mod ephemeral;
 mod error;
 mod mailbox;
 mod notification;
@@ -9,6 +10,7 @@ mod tool_store;
 mod topic;
 
 pub use database::{Database, DatabaseError, StoredOp};
+pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use error::{NodeError, Rejection};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use op::{Op, Status};
@@ -92,6 +94,7 @@ pub struct ToolNode {
     tasks: Mutex<Vec<JoinHandle<()>>>,
     published: ToolMailboxStore,
     pool: sqlx::SqlitePool,
+    ephemeral: ephemeral::Ephemeral,
 }
 
 fn p2panda_topic(topic_id: &TopicId) -> p2panda::Topic {
@@ -180,6 +183,7 @@ impl ToolNode {
             tasks: Mutex::new(Vec::new()),
             published,
             pool,
+            ephemeral: ephemeral::Ephemeral::default(),
         };
         for topic in network.store.topics()? {
             network.subscribe(&topic).await?;
@@ -219,6 +223,7 @@ impl ToolNode {
                 .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
             subscriptions.insert(topic.id, Subscription::Topic(publisher.clone()));
             drop(subscriptions);
+            self.listen_ephemeral(topic, None).await?;
             self.take_in(&topic.id, subscription, None).await;
             return self.take_in_from_mailboxes(p2panda_topic, publisher).await;
         }
@@ -231,6 +236,7 @@ impl ToolNode {
         let space = Arc::new(PrivateSpace::default());
         subscriptions.insert(topic.id, Subscription::Space(space.clone()));
         drop(subscriptions);
+        self.listen_ephemeral(topic, Some(space.clone())).await?;
         let joining = space.clone();
         self.tasks.lock().await.push(tokio::spawn(async move {
             match pending.joined().await {
@@ -319,6 +325,7 @@ impl ToolNode {
         for task in self.tasks.lock().await.drain(..) {
             task.abort();
         }
+        self.ephemeral.close().await;
         self.mailboxes.close().await;
         for subscription in self
             .subscriptions

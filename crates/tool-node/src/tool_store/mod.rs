@@ -164,6 +164,15 @@ impl ToolStore {
         &self.tool
     }
 
+    pub fn schema_validator(&self) -> &dyn SchemaValidator {
+        self.schema_validator.as_ref()
+    }
+
+    /// The type of a topic this device is subscribed to.
+    pub fn topic_type(&self, topic: &TopicId) -> Result<Option<String>, NodeError> {
+        Ok(self.database().topic_type(topic)?)
+    }
+
     /// Every author's log in the topic, as they are now.
     pub fn logs(&self, topic: &TopicId) -> Result<Vec<Log>, NodeError> {
         self.logs_since(topic, &mut HashMap::new())
