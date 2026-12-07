@@ -4,7 +4,7 @@ use axum::{
     extract::{Query, State},
 };
 use serde::Deserialize;
-use tool_repository::Report;
+use tool_checks::Report;
 
 use crate::{
     AppState,

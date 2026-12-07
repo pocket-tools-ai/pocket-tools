@@ -10,6 +10,7 @@ use serde_bytes::ByteBuf;
 use serde_json::Value;
 use tokio::sync::broadcast;
 use tokio_stream::StreamExt;
+use tool::SchemaRejection;
 
 use crate::{
     NodeError, Subscription, ToolNode, ToolNodeError, Topic, TopicId, space::PrivateSpace,
@@ -78,17 +79,19 @@ fn may_write(space: &PrivateSpace, author: &str) -> bool {
     })
 }
 
-fn check(
+fn validate_message(
     store: &ToolStore,
     topic_type: &str,
     message_type: &str,
     payload: &Value,
 ) -> Result<(), NodeError> {
-    let schema = store.tool().ephemeral_schema(topic_type, message_type)?;
     store
-        .schema_validator()
-        .check(schema, payload)
-        .map_err(|error| NodeError::EphemeralRefused(error.to_string()))
+        .tool()
+        .validate_ephemeral(topic_type, message_type, payload, store.schema_validator())
+        .map_err(|rejection| match rejection {
+            SchemaRejection::UnknownOpType(unknown) => NodeError::from(unknown),
+            SchemaRejection::Schema(error) => NodeError::EphemeralRefused(error.to_string()),
+        })
 }
 
 impl ToolNode {
@@ -135,7 +138,7 @@ impl ToolNode {
             .store
             .topic_type(topic_id)?
             .ok_or_else(|| NodeError::UnknownTopic(topic_id.to_string()))?;
-        check(&self.store, &topic_type, message_type, &payload)?;
+        validate_message(&self.store, &topic_type, message_type, &payload)?;
         if let Some(Subscription::Space(space)) = self.subscriptions.lock().await.get(topic_id)
             && !may_write(space, &self.author())
         {
@@ -195,7 +198,7 @@ fn accept(
         return None;
     }
     let body: Body = serde_json::from_slice(bytes).ok()?;
-    check(store, &topic.topic_type, &body.message_type, &body.payload).ok()?;
+    validate_message(store, &topic.topic_type, &body.message_type, &body.payload).ok()?;
     Some(EphemeralMessage {
         topic_id: topic.id,
         author,

@@ -12,6 +12,7 @@ sandbox = { path = "crates/sandbox" }
 tool-node = { path = "crates/tool-node" }
 tool = { path = "crates/tool" }
 schema = { path = "crates/schema" }
+tool-checks = { path = "crates/tool-checks" }
 tool-repository = { path = "crates/tool-repository" }
 tool-repository-server = { path = "crates/tool-repository-server" }
 

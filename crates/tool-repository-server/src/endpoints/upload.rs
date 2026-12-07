@@ -6,7 +6,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde::Serialize;
-use tool_repository::{AddError, Report, StoredTool};
+use tool_checks::Report;
+use tool_repository::{AddError, StoredTool};
 
 use crate::{
     AppState,

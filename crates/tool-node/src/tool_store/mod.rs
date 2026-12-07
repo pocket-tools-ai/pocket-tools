@@ -129,14 +129,14 @@ impl ToolStore {
             .topic_type(topic)?
             .ok_or_else(|| NodeError::UnknownTopic(topic.to_string()))?;
         let deps = database.heads(topic)?;
-        processors::schema::check(
-            &self.tool,
-            self.schema_validator.as_ref(),
-            &topic_type,
-            op_type,
-            payload,
-        )
-        .map_err(Rejection::from)?;
+        self.tool
+            .validate_schema(
+                &topic_type,
+                op_type,
+                payload,
+                self.schema_validator.as_ref(),
+            )
+            .map_err(Rejection::from)?;
         let draft = Op {
             hash: String::new(),
             author: author.to_string(),
@@ -149,14 +149,14 @@ impl ToolStore {
             database: &database,
             deps: &draft.deps,
         };
-        processors::validation::check(
-            &self.tool,
-            self.sandbox.as_ref(),
-            &topic_type,
-            &draft,
-            &causal_past,
-        )
-        .map_err(Rejection::from)?;
+        self.tool
+            .validate_rules(
+                &topic_type,
+                draft.for_rules(),
+                self.sandbox.as_ref(),
+                &causal_past,
+            )
+            .map_err(Rejection::from)?;
         Ok(deps)
     }
 

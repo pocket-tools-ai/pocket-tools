@@ -3,12 +3,12 @@ use std::collections::{BTreeMap, HashSet};
 use sandbox::{Sandbox, SandboxError};
 use schema::SchemaValidator;
 use serde_json::Value;
-use tool::Tool;
+use tool::{OpForRules, RulesRejection, Tool};
 
 use crate::{
+    accepted::Accepted,
     checks::defined_op_types,
     generate::{PayloadGenerator, Random},
-    judge::{self, Accepted, Refusal},
     refs,
 };
 
@@ -38,7 +38,6 @@ impl Findings {
 struct Rules<'a> {
     op_type: &'a str,
     schema: &'a Value,
-    validate_source: &'a str,
     has_refs: bool,
 }
 
@@ -73,11 +72,10 @@ pub fn run(
     seed: u32,
 ) -> Findings {
     let mut by_topic: BTreeMap<&str, Vec<Rules>> = BTreeMap::new();
-    for (topic_type, op_type, schema, validate_source) in defined_op_types(tool) {
+    for (topic_type, op_type, schema, _) in defined_op_types(tool) {
         by_topic.entry(topic_type).or_default().push(Rules {
             op_type,
             schema,
-            validate_source,
             has_refs: !refs::find(schema).is_empty(),
         });
     }
@@ -85,6 +83,7 @@ pub fn run(
     for (topic_type, rules) in &by_topic {
         let mut random = Random::new(seed);
         fuzz_topic(
+            tool,
             topic_type,
             rules,
             validator,
@@ -97,6 +96,7 @@ pub fn run(
 }
 
 fn fuzz_topic(
+    tool: &Tool,
     topic_type: &str,
     rules: &[Rules],
     validator: &dyn SchemaValidator,
@@ -120,17 +120,17 @@ fn fuzz_topic(
         let tally = tallies.entry(op_rules.op_type).or_default();
         tally.tried += 1;
         let author = random.pick(&authors).clone();
-        let op = judge::op(
-            &random.hex(),
-            &author,
-            (round as u64 + 1) * 1000,
-            op_rules.op_type,
-            &payload,
-        );
+        let op = OpForRules {
+            hash: &random.hex(),
+            author: &author,
+            timestamp: (round as u64 + 1) * 1000,
+            op_type: op_rules.op_type,
+            payload: &payload,
+        };
         let example = describe(&payload, &refs);
 
-        let first = judge::run_validate(sandbox, op_rules.validate_source, &op, &accepted);
-        let second = judge::run_validate(sandbox, op_rules.validate_source, &op, &accepted);
+        let first = tool.validate_rules(topic_type, op, sandbox, &accepted);
+        let second = tool.validate_rules(topic_type, op, sandbox, &accepted);
         if first.is_ok() != second.is_ok() {
             findings.problem(
                 format!("{where_}/differs"),
@@ -138,8 +138,9 @@ fn fuzz_topic(
             );
         }
         match &first {
-            Err(Refusal::Failed(SandboxError::OutOfSteps | SandboxError::OutOfMemory)) => {
-                let what = if matches!(first, Err(Refusal::Failed(SandboxError::OutOfSteps))) {
+            Err(RulesRejection::Failed(SandboxError::OutOfSteps | SandboxError::OutOfMemory)) => {
+                let what = if matches!(first, Err(RulesRejection::Failed(SandboxError::OutOfSteps)))
+                {
                     "steps"
                 } else {
                     "memory"
@@ -150,7 +151,7 @@ fn fuzz_topic(
                 );
                 continue;
             }
-            Err(Refusal::Failed(error)) => {
+            Err(RulesRejection::Failed(error)) => {
                 if refs.iter().all(|r| r.kind == RefKind::Fits) {
                     findings.note(
                         format!("{where_}/threw"),
@@ -159,7 +160,7 @@ fn fuzz_topic(
                 }
                 continue;
             }
-            Err(Refusal::NotTrue(verdict)) if !verdict.is_boolean() => {
+            Err(RulesRejection::NotTrue(verdict)) if !verdict.is_boolean() => {
                 findings.note(
                     format!("{where_}/not-boolean"),
                     format!("{where_}: validate.js returned {verdict} for {example}, which refuses it: only exactly true accepts"),
@@ -170,7 +171,7 @@ fn fuzz_topic(
             Ok(()) => {}
         }
         tally.accepted += 1;
-        accepted.push(op);
+        accepted.push(op.to_value());
         report_accepted_refs(&where_, &refs, &example, findings);
     }
     note_unexercised(topic_type, rules, &tallies, findings);

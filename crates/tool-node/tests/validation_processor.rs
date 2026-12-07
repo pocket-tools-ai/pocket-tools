@@ -3,7 +3,18 @@ mod fixtures;
 use fixtures::{op, word_list};
 use sandbox::{HostLookups, NoLookups, QuickJsSandbox, SandboxError};
 use serde_json::{Value, json};
-use tool_node::processors::validation::{Rejection, check};
+use tool::{RulesRejection as Rejection, Tool};
+use tool_node::Op;
+
+fn check(
+    tool: &Tool,
+    sandbox: &dyn sandbox::Sandbox,
+    topic_type: &str,
+    op: &Op,
+    past: &dyn HostLookups,
+) -> Result<(), Rejection> {
+    tool.validate_rules(topic_type, op.for_rules(), sandbox, past)
+}
 
 struct PastWithOneWord;
 
@@ -39,7 +50,7 @@ fn validate_must_return_true() {
             &op("add-word", json!({ "word": "  " })),
             &NoLookups
         ),
-        Err(Rejection::NotTrue("false".to_string()))
+        Err(Rejection::NotTrue(serde_json::Value::Bool(false)))
     );
 }
 

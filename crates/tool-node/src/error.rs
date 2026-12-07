@@ -8,9 +8,9 @@ pub enum Rejection {
     #[error(transparent)]
     Dependencies(#[from] processors::dependencies::Rejection),
     #[error(transparent)]
-    Schema(#[from] processors::schema::Rejection),
+    Schema(#[from] tool::SchemaRejection),
     #[error(transparent)]
-    Validation(#[from] processors::validation::Rejection),
+    Validation(#[from] tool::RulesRejection),
 }
 
 #[derive(thiserror::Error, Debug)]

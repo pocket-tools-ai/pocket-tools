@@ -2033,8 +2033,8 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tool",
+ "tool-checks",
  "tool-node",
- "tool-repository",
  "uuid",
 ]
 
@@ -9167,11 +9167,24 @@ name = "tool"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "sandbox",
+ "schema",
  "serde",
  "serde_json",
  "tempfile",
  "thiserror 2.0.21",
  "zip",
+]
+
+[[package]]
+name = "tool-checks"
+version = "0.1.0"
+dependencies = [
+ "sandbox",
+ "schema",
+ "serde",
+ "serde_json",
+ "tool",
 ]
 
 [[package]]
@@ -9226,6 +9239,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tool",
+ "tool-checks",
  "tracing",
 ]
 
@@ -9246,6 +9260,7 @@ dependencies = [
  "tempfile",
  "tokio",
  "tool",
+ "tool-checks",
  "tool-repository",
  "tower",
  "tower-http",

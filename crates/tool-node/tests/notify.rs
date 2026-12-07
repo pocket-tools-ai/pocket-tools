@@ -1,12 +1,22 @@
 mod fixtures;
 
 use fixtures::{op, word_list};
+use sandbox::{HostLookups, Sandbox};
 use sandbox::{NoLookups, QuickJsSandbox};
 use serde_json::json;
-use tool_node::{
-    LargeIcon,
-    processors::notification::{NotifyError, notify},
-};
+use tool::{LargeIcon, Notification, NotifyError, Tool};
+use tool_node::Op;
+
+fn notify(
+    tool: &Tool,
+    sandbox: &dyn Sandbox,
+    topic_type: &str,
+    op: &Op,
+    past: &dyn HostLookups,
+    me: &str,
+) -> Result<Option<Notification>, NotifyError> {
+    tool.notify(topic_type, op.for_rules(), sandbox, past, me)
+}
 
 #[test]
 fn shows_what_the_tool_returns() {

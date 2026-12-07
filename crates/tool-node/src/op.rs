@@ -1,7 +1,8 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, Serializer};
 use serde_json::Value;
+use tool::OpForRules;
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Op {
     pub hash: String,
     pub author: String,
@@ -13,6 +14,26 @@ pub struct Op {
     // the heads stay free to be encoded differently or trimmed.
     #[serde(skip)]
     pub deps: Vec<String>,
+}
+
+impl Op {
+    pub fn for_rules(&self) -> OpForRules<'_> {
+        OpForRules {
+            hash: &self.hash,
+            author: &self.author,
+            timestamp: self.timestamp,
+            op_type: &self.op_type,
+            payload: &self.payload,
+        }
+    }
+}
+
+// Through OpForRules, so tools see exactly the operations tool-checks makes up
+// when it checks them.
+impl Serialize for Op {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.for_rules().serialize(serializer)
+    }
 }
 
 /// How far an operation has come through the processors. `Valid` and

@@ -1,57 +1,8 @@
-use sandbox::{HostLookups, Limits, Sandbox, SandboxError};
-use serde_json::{Map, Value, json};
-use tool::{OpRules, OpType, OpTypeLookup, Tool, UnknownOpType};
+use sandbox::Sandbox;
+use tool::{RulesRejection, Tool};
 
 use super::CausalPast;
-use crate::{Database, DatabaseError, Op, Status, StoredOp};
-
-pub const LIMITS: Limits = sandbox::VALIDATE_LIMITS;
-
-#[derive(thiserror::Error, Debug, PartialEq, Eq)]
-pub enum Rejection {
-    #[error(transparent)]
-    UnknownOpType(#[from] UnknownOpType),
-    #[error("validate returned {0} instead of true")]
-    NotTrue(String),
-    #[error("validate {0}")]
-    Failed(SandboxError),
-}
-
-/// Whether the operation type's `validate` accepts the operation.
-/// `causal_past` must only answer for operations `op` depends on, directly or
-/// not: anything else would let two peers disagree.
-pub fn check(
-    tool: &Tool,
-    sandbox: &dyn Sandbox,
-    topic_type: &str,
-    op: &Op,
-    causal_past: &dyn HostLookups,
-) -> Result<(), Rejection> {
-    let OpTypeLookup::DefinedByTool(OpType {
-        rules: OpRules::DefinedByTool {
-            validate_source, ..
-        },
-        ..
-    }) = tool.op_type(topic_type, &op.op_type)?
-    else {
-        return Ok(());
-    };
-    let verdict = sandbox
-        .call(
-            validate_source,
-            "validate",
-            &json!(op),
-            &Map::new(),
-            causal_past,
-            LIMITS,
-        )
-        .map_err(Rejection::Failed)?;
-    if verdict == Value::Bool(true) {
-        Ok(())
-    } else {
-        Err(Rejection::NotTrue(verdict.to_string()))
-    }
-}
+use crate::{Database, DatabaseError, Status, StoredOp};
 
 /// Moves a schema-ok operation to valid or rejected.
 pub fn process(
@@ -60,12 +11,12 @@ pub fn process(
     sandbox: &dyn Sandbox,
     topic_type: &str,
     schema_ok: &StoredOp,
-) -> Result<Result<(), Rejection>, DatabaseError> {
+) -> Result<Result<(), RulesRejection>, DatabaseError> {
     let causal_past = CausalPast {
         database,
         deps: &schema_ok.op.deps,
     };
-    let outcome = check(tool, sandbox, topic_type, &schema_ok.op, &causal_past);
+    let outcome = tool.validate_rules(topic_type, schema_ok.op.for_rules(), sandbox, &causal_past);
     let status = match outcome {
         Ok(()) => Status::Valid,
         Err(_) => Status::Rejected,

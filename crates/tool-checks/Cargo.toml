@@ -1,0 +1,14 @@
+[package]
+name = "tool-checks"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+sandbox = { workspace = true }
+schema = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tool = { workspace = true }
+
+[lints]
+workspace = true

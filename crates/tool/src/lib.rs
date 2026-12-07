@@ -1,15 +1,19 @@
 mod bundle;
 mod error;
 mod layout;
+mod notification;
 mod topic_id;
+mod validation;
 
 use std::collections::BTreeMap;
 
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
+pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 pub use topic_id::{NotATopicId, TopicId};
+pub use validation::{OpForRules, RulesRejection, SchemaRejection, ValidationError};
 
 /// Group changes come from p2panda's own group rules, so a tool can react to
 /// them (notify) but cannot define what they look like or when they are valid.

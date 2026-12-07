@@ -16,11 +16,9 @@ use iroh_blobs::{
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 
-use crate::{
-    Report,
-    checks::check_zip,
-    database::{Database, EventKind, Scoring, StoredTool},
-};
+use tool_checks::{Report, check_zip};
+
+use crate::database::{Database, EventKind, Scoring, StoredTool};
 
 /// How much a node keeps and when it lets tools go.
 #[derive(Clone, Copy, Debug)]

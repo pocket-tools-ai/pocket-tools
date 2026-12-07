@@ -60,7 +60,7 @@ impl PendingInstall {
     ) -> Result<Self, ToolsError> {
         let bundle = ToolBundle::from_zip(zip, MAX_UNPACKED_BYTES)?;
         let tool = bundle.tool()?;
-        let problems = check(&tool, validator, sandbox);
+        let problems = tool_checks::install_problems(&tool, validator, sandbox);
         if !problems.is_empty() {
             return Err(ToolsError::Broken(problems));
         }
@@ -128,12 +128,6 @@ fn install_zip(
     sandbox: &dyn Sandbox,
 ) -> Result<InstalledTool, ToolsError> {
     PendingInstall::check(zip, validator, sandbox)?.install(files, installed)
-}
-
-/// Everything that would stop the tool from judging its operations, the
-/// same checks every node runs before keeping a tool. Empty when it is sound.
-fn check(tool: &Tool, validator: &dyn SchemaValidator, sandbox: &dyn Sandbox) -> Vec<String> {
-    tool_repository::install_problems(tool, validator, sandbox)
 }
 
 pub fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {

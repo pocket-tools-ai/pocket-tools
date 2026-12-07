@@ -4,12 +4,9 @@ use sandbox::Sandbox;
 use schema::SchemaValidator;
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use tool::{OpRules, OpTypeLookup, Tool};
+use tool::{OpForRules, OpRules, OpType, OpTypeLookup, Tool};
 
-use crate::{
-    checks::CHECKS_FILE,
-    judge::{self, Accepted},
-};
+use crate::{accepted::Accepted, checks::CHECKS_FILE};
 
 /// One operation of `checks.json`: written after every step accepted before
 /// it, and expected to be accepted unless it says `"refused": true`. Its
@@ -69,13 +66,13 @@ fn play_topic(
             index + 1,
             step.op_type
         );
-        let Some((schema, validate_source)) = rules(tool, topic_type, &step.op_type) else {
+        if !has_own_rules(tool, topic_type, &step.op_type) {
             problems.push(format!(
                 "{at}: topic type {topic_type} has no operation type {} with rules of its own",
                 step.op_type
             ));
             continue;
-        };
+        }
         if let Some(name) = &step.name
             && !names.insert(name.clone())
         {
@@ -86,16 +83,16 @@ fn play_topic(
             .name
             .clone()
             .unwrap_or_else(|| format!("step-{}", index + 1));
-        let op = judge::op(
-            &hash,
+        let op = OpForRules {
+            hash: &hash,
             author,
-            (index as u64 + 1) * 1000,
-            &step.op_type,
-            &step.payload,
-        );
-        let outcome = judge::judge(validator, sandbox, schema, validate_source, &op, &accepted);
+            timestamp: (index as u64 + 1) * 1000,
+            op_type: &step.op_type,
+            payload: &step.payload,
+        };
+        let outcome = tool.validate(topic_type, op, validator, sandbox, &accepted);
         match (outcome, step.refused) {
-            (Ok(()), false) => accepted.push(op),
+            (Ok(()), false) => accepted.push(op.to_value()),
             (Ok(()), true) => {
                 problems.push(format!("{at} should be refused, but the rules accept it"))
             }
@@ -108,15 +105,12 @@ fn play_topic(
     problems
 }
 
-fn rules<'a>(tool: &'a Tool, topic_type: &str, op_type: &str) -> Option<(&'a Value, &'a str)> {
-    let Ok(OpTypeLookup::DefinedByTool(declared)) = tool.op_type(topic_type, op_type) else {
-        return None;
-    };
-    match &declared.rules {
-        OpRules::DefinedByTool {
-            schema,
-            validate_source,
-        } => Some((schema, validate_source)),
-        OpRules::GroupManagement => None,
-    }
+fn has_own_rules(tool: &Tool, topic_type: &str, op_type: &str) -> bool {
+    matches!(
+        tool.op_type(topic_type, op_type),
+        Ok(OpTypeLookup::DefinedByTool(OpType {
+            rules: OpRules::DefinedByTool { .. },
+            ..
+        }))
+    )
 }

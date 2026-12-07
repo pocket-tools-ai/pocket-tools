@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
 use tool::ToolBundle;
-use tool_repository::{Report, check_zip};
+use tool_checks::{Report, check_zip};
 
 /// A shared list where `check-item` and `remove-item` refer to an `add-item`.
 fn list_tool() -> BTreeMap<&'static str, String> {

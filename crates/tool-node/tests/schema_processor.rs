@@ -1,10 +1,22 @@
 mod fixtures;
 
 use fixtures::word_list;
+use schema::SchemaValidator;
 use schema::{JsonSchemaValidator, SchemaError};
+use serde_json::Value;
 use serde_json::json;
 use tool::UnknownOpType;
-use tool_node::processors::schema::{Rejection, check};
+use tool::{SchemaRejection as Rejection, Tool};
+
+fn check(
+    tool: &Tool,
+    schema_validator: &dyn SchemaValidator,
+    topic_type: &str,
+    op_type: &str,
+    payload: &Value,
+) -> Result<(), Rejection> {
+    tool.validate_schema(topic_type, op_type, payload, schema_validator)
+}
 
 #[test]
 fn the_payload_must_fit_the_schema() {
