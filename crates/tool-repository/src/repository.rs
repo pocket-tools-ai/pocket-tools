@@ -7,7 +7,7 @@ use std::{
 use bytes::Bytes;
 use iroh_blobs::{
     Hash,
-    api::Store,
+    api::{Store, proto::BlobStatus},
     store::{
         GcConfig,
         fs::{FsStore, options::Options},
@@ -15,7 +15,7 @@ use iroh_blobs::{
 };
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
-
+use tokio::sync::Semaphore;
 use tool_checks::{Report, check_zip};
 
 use crate::database::{Database, EventKind, Scoring, StoredTool};
@@ -33,6 +33,8 @@ pub struct Policy {
     pub high_watermark: f64,
     pub low_watermark: f64,
     pub scoring: Scoring,
+    /// Checks run rules: at most this many at once, from any source.
+    pub concurrent_checks: usize,
 }
 
 impl Default for Policy {
@@ -44,6 +46,7 @@ impl Default for Policy {
             high_watermark: 0.8,
             low_watermark: 0.6,
             scoring: Scoring::default(),
+            concurrent_checks: std::thread::available_parallelism().map_or(1, |n| n.get()),
         }
     }
 }
@@ -56,12 +59,18 @@ pub struct Added {
     pub report: Report,
 }
 
+#[derive(thiserror::Error, Debug, Clone, Copy, PartialEq, Eq)]
+#[error("too many tools are being checked right now: try again in a moment")]
+pub struct Busy;
+
 #[derive(thiserror::Error, Debug)]
 pub enum AddError {
     #[error("the file is {size} bytes; tools are kept up to {max} bytes")]
     TooLarge { size: u64, max: u64 },
     #[error("the tool does not pass the checks")]
     Refused(Report),
+    #[error(transparent)]
+    Busy(#[from] Busy),
     #[error(transparent)]
     Internal(#[from] anyhow::Error),
 }
@@ -74,6 +83,7 @@ pub struct ToolRepository {
     validator: JsonSchemaValidator,
     sandbox: QuickJsSandbox,
     policy: Policy,
+    check_slots: Arc<Semaphore>,
 }
 
 const GC_INTERVAL: Duration = Duration::from_secs(60 * 60);
@@ -97,6 +107,7 @@ impl ToolRepository {
             database: Mutex::new(database),
             validator: JsonSchemaValidator::default(),
             sandbox: QuickJsSandbox::default(),
+            check_slots: Arc::new(Semaphore::new(policy.concurrent_checks.max(1))),
             policy,
         }))
     }
@@ -109,24 +120,52 @@ impl ToolRepository {
         self.policy
     }
 
-    /// Every check, storing nothing. Runs rules, so call it off the async
-    /// runtime's threads.
-    pub fn check(&self, zip: &[u8], seed: u32) -> Report {
+    /// Every check, storing nothing.
+    pub async fn check(self: &Arc<Self>, zip: Bytes, seed: u32) -> Result<Report, Busy> {
         if let Err(error) = self.size_allowed(zip.len() as u64) {
-            return Report {
+            return Ok(Report {
                 valid: false,
                 problems: vec![error.to_string()],
                 notes: Vec::new(),
-            };
+            });
         }
-        check_zip(
-            zip,
-            self.policy.max_unpacked_bytes,
-            &self.validator,
-            &self.sandbox,
-            seed,
-        )
-        .1
+        Ok(self.check_off_runtime(zip, seed).await?.1)
+    }
+
+    // The permit goes into the blocking task: if the caller gives up, the
+    // check still runs to the end and keeps its slot until then.
+    async fn check_off_runtime(
+        self: &Arc<Self>,
+        zip: Bytes,
+        seed: u32,
+    ) -> Result<(Option<tool::Tool>, Report), Busy> {
+        let permit = self
+            .check_slots
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| Busy)?;
+        let checking = self.clone();
+        let checked = tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            check_zip(
+                &zip,
+                checking.policy.max_unpacked_bytes,
+                &checking.validator,
+                &checking.sandbox,
+                seed,
+            )
+        })
+        .await;
+        Ok(checked.unwrap_or_else(|error| {
+            (
+                None,
+                Report {
+                    valid: false,
+                    problems: vec![format!("checking the tool failed: {error}")],
+                    notes: Vec::new(),
+                },
+            )
+        }))
     }
 
     /// Keeps the tool if it passes every check. A tool already kept is not
@@ -145,19 +184,7 @@ impl ToolRepository {
                 },
             });
         }
-        let checking = self.clone();
-        let checked = zip.clone();
-        let (tool, report) = tokio::task::spawn_blocking(move || {
-            check_zip(
-                &checked,
-                checking.policy.max_unpacked_bytes,
-                &checking.validator,
-                &checking.sandbox,
-                1,
-            )
-        })
-        .await
-        .map_err(anyhow::Error::from)?;
+        let (tool, report) = self.check_off_runtime(zip.clone(), 1).await?;
         let Some(tool) = tool.filter(|_| report.valid) else {
             return Err(AddError::Refused(report));
         };
@@ -189,6 +216,12 @@ impl ToolRepository {
     /// A tool another node pushed over iroh: kept like an upload if it passes
     /// the checks, otherwise left untagged for the garbage collector.
     pub async fn adopt_pushed(self: &Arc<Self>, hash: Hash) -> Result<Added, AddError> {
+        // iroh-blobs can't tell how big a push is until it has stored it, so
+        // at least don't read an oversized one into memory.
+        match self.blobs.status(hash).await.map_err(anyhow::Error::from)? {
+            BlobStatus::Complete { size } => self.size_allowed(size)?,
+            _ => return Err(anyhow::anyhow!("the pushed tool is not complete").into()),
+        }
         let zip = self
             .blobs
             .get_bytes(hash)

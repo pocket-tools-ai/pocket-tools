@@ -6,10 +6,7 @@ use axum::{
 use serde::Deserialize;
 use tool_checks::Report;
 
-use crate::{
-    AppState,
-    api_error::{ApiError, busy},
-};
+use crate::{AppState, api_error::ApiError};
 
 #[derive(Deserialize)]
 pub(crate) struct CheckQuery {
@@ -23,17 +20,9 @@ pub(crate) async fn check(
     Query(query): Query<CheckQuery>,
     body: Bytes,
 ) -> Result<Json<Report>, ApiError> {
-    let permit = state
-        .check_slots
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| busy())?;
-    let repository = state.repository.clone();
-    let report = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        repository.check(&body, query.seed.unwrap_or(1))
-    })
-    .await
-    .map_err(anyhow::Error::from)?;
+    let report = state
+        .repository
+        .check(body, query.seed.unwrap_or(1))
+        .await?;
     Ok(Json(report))
 }

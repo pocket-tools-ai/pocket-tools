@@ -9,11 +9,7 @@ use serde::Serialize;
 use tool_checks::Report;
 use tool_repository::{AddError, StoredTool};
 
-use crate::{
-    AppState,
-    api_error::{ApiError, busy},
-    evict,
-};
+use crate::{AppState, api_error::ApiError, evict};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -28,12 +24,11 @@ pub(crate) async fn upload(
     State(state): State<AppState>,
     body: Bytes,
 ) -> Result<Response, ApiError> {
-    let _permit = state
-        .check_slots
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| busy())?;
-    let added = match state.repository.add(body).await {
+    // Its own task, so a request that times out still keeps a tool that
+    // passes: sending it again then finds it kept.
+    let repository = state.repository.clone();
+    let adding = tokio::spawn(async move { repository.add(body).await });
+    let added = match adding.await.map_err(anyhow::Error::from)? {
         Ok(added) => added,
         Err(error @ AddError::TooLarge { .. }) => {
             return Err(ApiError(StatusCode::PAYLOAD_TOO_LARGE, error.to_string()));
@@ -41,6 +36,7 @@ pub(crate) async fn upload(
         Err(AddError::Refused(report)) => {
             return Ok((StatusCode::UNPROCESSABLE_ENTITY, Json(report)).into_response());
         }
+        Err(AddError::Busy(busy)) => return Err(busy.into()),
         Err(AddError::Internal(error)) => return Err(error.into()),
     };
     if added.new {

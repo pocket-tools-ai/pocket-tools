@@ -4,6 +4,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use serde_json::json;
+use tool_repository::Busy;
 
 pub(crate) struct ApiError(pub StatusCode, pub String);
 
@@ -23,9 +24,8 @@ impl From<anyhow::Error> for ApiError {
     }
 }
 
-pub(crate) fn busy() -> ApiError {
-    ApiError(
-        StatusCode::SERVICE_UNAVAILABLE,
-        "too many tools are being checked right now: try again in a moment".to_string(),
-    )
+impl From<Busy> for ApiError {
+    fn from(busy: Busy) -> Self {
+        ApiError(StatusCode::SERVICE_UNAVAILABLE, busy.to_string())
+    }
 }

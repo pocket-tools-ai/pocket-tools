@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     num::NonZeroU32,
     sync::{Arc, Mutex},
 };
@@ -14,6 +14,7 @@ use iroh_blobs::{
     },
 };
 use irpc::channel::mpsc;
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 use crate::{ToolRepository, database::EventKind};
 
@@ -38,21 +39,50 @@ fn nonzero(n: u32) -> NonZeroU32 {
 }
 
 const MAX_REMEMBERED_CONNECTIONS: usize = 4096;
+// A push is stored whole before it can be checked, so few at once bound the
+// disk they can take before the garbage collector frees refused ones.
+const MAX_PUSHES_AT_ONCE: usize = 8;
 
+#[derive(Default)]
+struct Connections {
+    peers: HashMap<u64, EndpointId>,
+    oldest_first: VecDeque<u64>,
+}
+
+impl Connections {
+    fn remember(&mut self, connection_id: u64, peer: EndpointId) {
+        if self.peers.insert(connection_id, peer).is_none() {
+            self.oldest_first.push_back(connection_id);
+        }
+        while self.oldest_first.len() > MAX_REMEMBERED_CONNECTIONS {
+            if let Some(oldest) = self.oldest_first.pop_front() {
+                self.peers.remove(&oldest);
+            }
+        }
+    }
+}
+
+// Keyed by peer; connections whose peer was forgotten share the None bucket
+// rather than being refused.
 struct Peers {
-    by_connection: Mutex<HashMap<u64, EndpointId>>,
-    fetches: DefaultKeyedRateLimiter<EndpointId>,
-    pushes: DefaultKeyedRateLimiter<EndpointId>,
+    connections: Mutex<Connections>,
+    fetches: DefaultKeyedRateLimiter<Option<EndpointId>>,
+    pushes: DefaultKeyedRateLimiter<Option<EndpointId>>,
+    pushes_at_once: Arc<Semaphore>,
 }
 
 impl Peers {
-    fn allowed(&self, limiter: &DefaultKeyedRateLimiter<EndpointId>, connection_id: u64) -> bool {
+    fn allowed(
+        &self,
+        limiter: &DefaultKeyedRateLimiter<Option<EndpointId>>,
+        connection_id: u64,
+    ) -> bool {
         let peer = self
-            .by_connection
+            .connections
             .lock()
             .ok()
-            .and_then(|peers| peers.get(&connection_id).copied());
-        peer.is_some_and(|peer| limiter.check_key(&peer).is_ok())
+            .and_then(|connections| connections.peers.get(&connection_id).copied());
+        limiter.check_key(&peer).is_ok()
     }
 }
 
@@ -70,9 +100,10 @@ pub fn provider_events(repository: Arc<ToolRepository>, limits: PeerLimits) -> E
     };
     let (sender, mut receiver) = EventSender::channel(64, mask);
     let peers = Arc::new(Peers {
-        by_connection: Mutex::default(),
+        connections: Mutex::default(),
         fetches: RateLimiter::keyed(limits.fetches),
         pushes: RateLimiter::keyed(limits.pushes),
+        pushes_at_once: Arc::new(Semaphore::new(MAX_PUSHES_AT_ONCE)),
     });
     tokio::spawn(async move {
         while let Some(message) = receiver.recv().await {
@@ -85,15 +116,12 @@ pub fn provider_events(repository: Arc<ToolRepository>, limits: PeerLimits) -> E
 async fn handle(repository: &Arc<ToolRepository>, peers: &Arc<Peers>, message: ProviderMessage) {
     match message {
         // A connection's close can arrive before its requests, so peers are
-        // forgotten in bulk rather than when their connection closes.
+        // forgotten oldest first rather than when their connection closes.
         ProviderMessage::ClientConnectedNotify(connected) => {
-            if let (Some(peer), Ok(mut by_connection)) =
-                (connected.endpoint_id, peers.by_connection.lock())
+            if let (Some(peer), Ok(mut connections)) =
+                (connected.endpoint_id, peers.connections.lock())
             {
-                if by_connection.len() >= MAX_REMEMBERED_CONNECTIONS {
-                    by_connection.clear();
-                }
-                by_connection.insert(connected.connection_id, peer);
+                connections.remember(connected.connection_id, peer);
             }
         }
         ProviderMessage::GetRequestReceived(request) => {
@@ -117,17 +145,18 @@ async fn handle(repository: &Arc<ToolRepository>, peers: &Arc<Peers>, message: P
         }
         ProviderMessage::PushRequestReceived(request) => {
             let hash = request.request.hash;
+            let slot = peers.pushes_at_once.clone().try_acquire_owned().ok();
             let verdict = if !request.request.ranges.is_blob() {
                 Err(AbortReason::Permission)
-            } else if !peers.allowed(&peers.pushes, request.connection_id) {
+            } else if slot.is_none() || !peers.allowed(&peers.pushes, request.connection_id) {
                 Err(AbortReason::RateLimited)
             } else {
                 Ok(())
             };
             let allowed = verdict.is_ok();
             request.tx.send(verdict).await.ok();
-            if allowed {
-                adopt_when_received(repository.clone(), hash, request.rx);
+            if let (true, Some(slot)) = (allowed, slot) {
+                adopt_when_received(repository.clone(), hash, request.rx, slot);
             }
         }
         _ => {}
@@ -155,8 +184,10 @@ fn adopt_when_received(
     repository: Arc<ToolRepository>,
     hash: Hash,
     mut updates: mpsc::Receiver<RequestUpdate>,
+    slot: OwnedSemaphorePermit,
 ) {
     tokio::spawn(async move {
+        let _slot = slot;
         while let Ok(Some(update)) = updates.recv().await {
             match update {
                 RequestUpdate::Completed(_) => {

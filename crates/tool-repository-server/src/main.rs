@@ -95,15 +95,30 @@ async fn main() -> anyhow::Result<()> {
 /// app knows stays valid.
 fn load_or_create_secret_key(data_dir: &std::path::Path) -> anyhow::Result<SecretKey> {
     let path = data_dir.join("iroh-secret-key");
-    if let Ok(bytes) = std::fs::read(&path) {
-        let bytes: [u8; 32] = bytes
-            .try_into()
-            .map_err(|_| anyhow::anyhow!("{} is not a 32-byte key", path.display()))?;
-        return Ok(SecretKey::from_bytes(&bytes));
+    match std::fs::read(&path) {
+        Ok(bytes) => {
+            let bytes: [u8; 32] = bytes
+                .try_into()
+                .map_err(|_| anyhow::anyhow!("{} is not a 32-byte key", path.display()))?;
+            Ok(SecretKey::from_bytes(&bytes))
+        }
+        // Any other error must not replace the key: phones know this node by it.
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            let key = SecretKey::generate();
+            write_private(&path, &key.to_bytes())?;
+            Ok(key)
+        }
+        Err(error) => Err(anyhow::anyhow!("reading {}: {error}", path.display())),
     }
-    let key = SecretKey::generate();
-    std::fs::write(&path, key.to_bytes())?;
-    Ok(key)
+}
+
+fn write_private(path: &std::path::Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options.open(path)?.write_all(bytes)
 }
 
 /// Docker stops a container with SIGTERM, a terminal with Ctrl-C.

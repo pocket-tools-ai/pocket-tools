@@ -13,7 +13,6 @@ use endpoints::{
     check::check, download::download, head::head, health::health, icon::icon, meta::meta,
     node::node, upload::upload,
 };
-use tokio::sync::Semaphore;
 use tool_repository::ToolRepository;
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
@@ -41,8 +40,6 @@ pub struct Config {
     pub uploads: RateLimit,
     pub checks: RateLimit,
     pub reads: RateLimit,
-    /// Checks run rules: at most this many at once, beyond that `503`.
-    pub concurrent_checks: usize,
     pub request_timeout: Duration,
 }
 
@@ -63,7 +60,6 @@ impl Config {
                 burst: 60,
                 every: Duration::from_millis(100),
             },
-            concurrent_checks: std::thread::available_parallelism().map_or(1, |n| n.get()),
             request_timeout: Duration::from_secs(10),
         }
     }
@@ -73,7 +69,6 @@ impl Config {
 struct AppState {
     repository: Arc<ToolRepository>,
     config: Arc<Config>,
-    check_slots: Arc<Semaphore>,
 }
 
 /// The HTTP API agents and browsers use. The app talks to the same
@@ -82,7 +77,6 @@ pub fn router(repository: Arc<ToolRepository>, config: Config) -> Router {
     let max_body = repository.policy().max_tool_bytes as usize;
     let state = AppState {
         repository,
-        check_slots: Arc::new(Semaphore::new(config.concurrent_checks.max(1))),
         config: Arc::new(config.clone()),
     };
     let uploads = Router::new()
