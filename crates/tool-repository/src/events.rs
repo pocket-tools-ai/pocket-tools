@@ -16,7 +16,7 @@ use iroh_blobs::{
 use irpc::channel::mpsc;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
-use crate::{ToolRepository, database::EventKind};
+use crate::{Event, ToolRepository};
 
 /// How often one peer may fetch or push tools over iroh.
 #[derive(Clone, Copy, Debug)]
@@ -127,9 +127,7 @@ async fn handle(repository: &Arc<ToolRepository>, peers: &Arc<Peers>, message: P
         ProviderMessage::GetRequestReceived(request) => {
             let hash = request.request.hash;
             let kept = request.request.ranges.is_blob()
-                && repository
-                    .stored(&hash.to_hex())
-                    .is_ok_and(|stored| stored.is_some());
+                && repository.is_kept(&hash.to_hex()).await.unwrap_or(false);
             let verdict = if !kept {
                 Err(AbortReason::Permission)
             } else if !peers.allowed(&peers.fetches, request.connection_id) {
@@ -171,9 +169,9 @@ fn count_download(
     tokio::spawn(async move {
         while let Ok(Some(update)) = updates.recv().await {
             if let RequestUpdate::Completed(_) = update {
-                if let Err(error) = repository.record(&hash.to_hex(), EventKind::Download) {
-                    tracing::warn!(%hash, "could not count a download: {error}");
-                }
+                repository.emit(Event::Fetched {
+                    hash: hash.to_hex().to_string(),
+                });
                 return;
             }
         }

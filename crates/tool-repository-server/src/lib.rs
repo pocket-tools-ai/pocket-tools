@@ -1,5 +1,6 @@
 mod api_error;
 mod endpoints;
+mod usage;
 
 use std::{sync::Arc, time::Duration};
 
@@ -21,6 +22,7 @@ use tower_http::{
     timeout::TimeoutLayer,
     trace::TraceLayer,
 };
+pub use usage::{Quota, Scoring, Usage};
 
 /// How often one client may call each group of routes.
 #[derive(Clone, Copy, Debug)]
@@ -65,15 +67,17 @@ impl Config {
 #[derive(Clone)]
 struct AppState {
     repository: Arc<ToolRepository>,
+    usage: Arc<Usage>,
     config: Arc<Config>,
 }
 
 /// The HTTP API agents and browsers use. The app talks to the same
 /// repository over iroh instead.
-pub fn router(repository: Arc<ToolRepository>, config: Config) -> Router {
+pub fn router(repository: Arc<ToolRepository>, usage: Arc<Usage>, config: Config) -> Router {
     let max_body = repository.policy().max_tool_bytes as usize;
     let state = AppState {
         repository,
+        usage,
         config: Arc::new(config.clone()),
     };
     let uploads = Router::new()
@@ -131,15 +135,4 @@ fn limited(
         }
     });
     GovernorLayer::new(config)
-}
-
-/// Lets the lowest-scoring tools go if the store is over its high watermark.
-pub async fn evict(repository: &ToolRepository) {
-    match repository.evict().await {
-        Ok(evicted) if !evicted.is_empty() => {
-            tracing::info!(count = evicted.len(), "evicted tools")
-        }
-        Ok(_) => {}
-        Err(error) => tracing::error!("eviction failed: {error:#}"),
-    }
 }

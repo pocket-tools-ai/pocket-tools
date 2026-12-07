@@ -10,7 +10,7 @@ which the app uses too, so a tool this server accepts is one the app installs.
 | Route | Does |
 | --- | --- |
 | `POST /check` | Runs every check on the `.tool` file in the body, storing nothing; answers `{ valid, problems, notes }`. `?seed=` tries other made-up operations |
-| `POST /tools` | Runs every check and keeps the tool if it passes: `201` new or `200` already kept, with `hash`, `installUrl`, `tool` and the report; `422` with the report if it fails; `413` over 1 MB |
+| `POST /tools` | Runs every check and keeps the tool if it passes: `201` new or `200` already kept, with `hash`, `installUrl` and the report; `422` with the report if it fails; `413` over 1 MB |
 | `GET /tools/{hash}` | The `.tool` file; counts a download |
 | `GET /health` | `{ "status": "ok", "endpointId": … }`: the iroh endpoint id the app fetches from and pushes to |
 

@@ -11,7 +11,7 @@ governor = "0.10"
 irpc = "1"
 iroh = { workspace = true }
 iroh-blobs = { workspace = true }
-rusqlite = { version = "0.43.0", features = ["bundled", "fallible_uint"] }
+n0-future = "0.3"
 sandbox = { workspace = true }
 schema = { workspace = true }
 serde = { workspace = true }

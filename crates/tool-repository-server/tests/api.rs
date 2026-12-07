@@ -10,7 +10,7 @@ use http_body_util::BodyExt;
 use serde_json::Value;
 use tool::ToolBundle;
 use tool_repository::{Policy, ToolRepository};
-use tool_repository_server::{Config, router};
+use tool_repository_server::{Config, Quota, Usage, router};
 use tower::ServiceExt;
 
 fn zip(validate: &str) -> Vec<u8> {
@@ -48,11 +48,17 @@ struct Api {
 
 impl Api {
     async fn new(policy: Policy) -> Self {
+        Self::with_quota(policy, Quota::default()).await
+    }
+
+    async fn with_quota(policy: Policy, quota: Quota) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let repository: Arc<ToolRepository> =
             ToolRepository::open(dir.path(), policy).await.unwrap();
+        let usage =
+            Usage::open(&dir.path().join("usage.sqlite"), quota, repository.clone()).unwrap();
         Api {
-            app: router(repository, Config::new("the-endpoint".to_string())),
+            app: router(repository, usage, Config::new("the-endpoint".to_string())),
             _dir: dir,
         }
     }
@@ -170,4 +176,38 @@ async fn large_tools_and_floods_are_turned_away() {
         Some(&StatusCode::TOO_MANY_REQUESTS),
         "{statuses:?}"
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn over_quota_the_least_used_tool_goes() {
+    let first = zip(SOUND);
+    let second = zip("export function validate(op) { return op.payload.text.length > 0; }");
+    let api = Api::with_quota(
+        Policy::default(),
+        Quota {
+            bytes: first.len() as u64 * 3 / 2,
+            ..Quota::default()
+        },
+    )
+    .await;
+    let mut hashes = Vec::new();
+    for tool in [first, second] {
+        let (status, _, body) = api.call(Method::POST, "/tools", tool).await;
+        assert_eq!(status, StatusCode::CREATED);
+        hashes.push(json(&body)["hash"].as_str().unwrap().to_string());
+    }
+    for _ in 0..100 {
+        let mut kept = 0;
+        for hash in &hashes {
+            let (status, _, _) = api
+                .call(Method::GET, &format!("/tools/{hash}"), vec![])
+                .await;
+            kept += usize::from(status == StatusCode::OK);
+        }
+        if kept == 1 {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    panic!("both tools are still kept");
 }

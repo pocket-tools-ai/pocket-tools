@@ -1,9 +1,17 @@
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use iroh::{Endpoint, endpoint::presets, protocol::Router};
 use iroh_blobs::{ALPN, BlobsProtocol, Hash};
 use tool::ToolBundle;
-use tool_repository::{AddError, PeerLimits, Policy, ToolRepository, client, provider_events};
+use tool_repository::{
+    AddError, Event, PeerLimits, Policy, ToolRepository, client, provider_events,
+};
+
+type Events = Arc<Mutex<Vec<Event>>>;
 
 fn zip(validate: &str) -> bytes::Bytes {
     let files = BTreeMap::from([
@@ -32,8 +40,16 @@ fn zip(validate: &str) -> bytes::Bytes {
 
 const SOUND: &str = "export function validate(op) { return typeof op.payload.text === 'string'; }";
 
-async fn node(dir: &std::path::Path) -> (Arc<ToolRepository>, Endpoint, Router) {
+async fn node(dir: &std::path::Path) -> (Arc<ToolRepository>, Events, Endpoint, Router) {
     let repository = ToolRepository::open(dir, Policy::default()).await.unwrap();
+    let events = Events::default();
+    let heard = events.clone();
+    let mut subscription = repository.subscribe();
+    tokio::spawn(async move {
+        while let Ok(event) = subscription.recv().await {
+            heard.lock().unwrap().push(event);
+        }
+    });
     let endpoint = Endpoint::builder(presets::Minimal).bind().await.unwrap();
     let blobs = BlobsProtocol::new(
         repository.blobs(),
@@ -42,7 +58,7 @@ async fn node(dir: &std::path::Path) -> (Arc<ToolRepository>, Endpoint, Router) 
     let router = Router::builder(endpoint.clone())
         .accept(ALPN, blobs)
         .spawn();
-    (repository, endpoint, router)
+    (repository, events, endpoint, router)
 }
 
 async fn eventually(mut done: impl FnMut() -> bool) {
@@ -58,16 +74,23 @@ async fn eventually(mut done: impl FnMut() -> bool) {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_pushed_to_a_node_is_kept_and_served_to_others() {
     let dirs = [(); 3].map(|_| tempfile::tempdir().unwrap());
-    let (server, server_endpoint, _server_router) = node(dirs[0].path()).await;
-    let (phone, phone_endpoint, _phone_router) = node(dirs[1].path()).await;
-    let (friend, friend_endpoint, _friend_router) = node(dirs[2].path()).await;
+    let (_server, heard, server_endpoint, _server_router) = node(dirs[0].path()).await;
+    let (phone, _, phone_endpoint, _phone_router) = node(dirs[1].path()).await;
+    let (friend, _, friend_endpoint, _friend_router) = node(dirs[2].path()).await;
 
     let shared = phone.add(zip(SOUND)).await.unwrap();
-    let hash: Hash = shared.tool.hash.parse().unwrap();
+    let hash: Hash = shared.hash.parse().unwrap();
     client::push(&phone_endpoint, phone.blobs(), server_endpoint.addr(), hash)
         .await
         .unwrap();
-    eventually(|| server.stored(&shared.tool.hash).unwrap().is_some()).await;
+    eventually(|| {
+        heard
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|event| matches!(event, Event::Kept { hash, .. } if *hash == shared.hash))
+    })
+    .await;
 
     let fetched = client::fetch(
         &friend_endpoint,
@@ -78,15 +101,20 @@ async fn a_tool_pushed_to_a_node_is_kept_and_served_to_others() {
     .await
     .unwrap();
     assert_eq!(fetched, zip(SOUND));
-    eventually(|| server.downloads(&shared.tool.hash).unwrap() == 1).await;
+    eventually(|| {
+        heard.lock().unwrap().contains(&Event::Fetched {
+            hash: shared.hash.clone(),
+        })
+    })
+    .await;
     assert!(friend.add(fetched).await.unwrap().new);
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_node_serves_only_tools_that_passed_its_checks() {
     let dirs = [(); 2].map(|_| tempfile::tempdir().unwrap());
-    let (server, server_endpoint, _server_router) = node(dirs[0].path()).await;
-    let (phone, phone_endpoint, _phone_router) = node(dirs[1].path()).await;
+    let (server, _, server_endpoint, _server_router) = node(dirs[0].path()).await;
+    let (phone, _, phone_endpoint, _phone_router) = node(dirs[1].path()).await;
 
     let broken = zip("export function validate(op) { return true }}");
     assert!(matches!(
@@ -99,7 +127,7 @@ async fn a_node_serves_only_tools_that_passed_its_checks() {
         .await
         .unwrap();
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(server.stored(&hash.to_hex()).unwrap(), None);
+    assert!(!server.is_kept(&hash.to_hex()).await.unwrap());
     assert!(
         client::fetch(
             &phone_endpoint,

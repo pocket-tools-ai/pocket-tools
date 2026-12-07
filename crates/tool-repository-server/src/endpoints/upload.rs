@@ -7,16 +7,15 @@ use axum::{
 };
 use serde::Serialize;
 use tool_checks::Report;
-use tool_repository::{AddError, StoredTool};
+use tool_repository::AddError;
 
-use crate::{AppState, api_error::ApiError, evict};
+use crate::{AppState, api_error::ApiError};
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Uploaded {
     hash: String,
     install_url: String,
-    tool: StoredTool,
     report: Report,
 }
 
@@ -39,19 +38,14 @@ pub(crate) async fn upload(
         Err(AddError::Busy(busy)) => return Err(busy.into()),
         Err(AddError::Internal(error)) => return Err(error.into()),
     };
-    if added.new {
-        let repository = state.repository.clone();
-        tokio::spawn(async move { evict(&repository).await });
-    }
     let status = if added.new {
         StatusCode::CREATED
     } else {
         StatusCode::OK
     };
     let answer = Uploaded {
-        install_url: format!("{}{}", state.config.install_url_prefix, added.tool.hash),
-        hash: added.tool.hash.clone(),
-        tool: added.tool,
+        install_url: format!("{}{}", state.config.install_url_prefix, added.hash),
+        hash: added.hash,
         report: added.report,
     };
     Ok((status, Json(answer)).into_response())

@@ -1,7 +1,6 @@
 use std::path::Path;
 
-use rusqlite::{Connection, OptionalExtension, params};
-use serde::Serialize;
+use rusqlite::{Connection, params};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EventKind {
@@ -18,15 +17,6 @@ impl EventKind {
             EventKind::Reshare => "reshare",
         }
     }
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StoredTool {
-    pub hash: String,
-    pub manifest: serde_json::Value,
-    pub size: u64,
-    pub uploaded_at: u64,
 }
 
 /// How much each event adds to a tool's score, and how fast scores fade.
@@ -49,7 +39,7 @@ impl Default for Scoring {
     }
 }
 
-/// The tools a node keeps and what happened to them. Scores are worked out
+/// The tools the server keeps, their sizes and what happened to them. Scores are worked out
 /// from the raw events only when eviction needs them, so the formula can
 /// change without migrating anything.
 pub struct Database {
@@ -71,10 +61,8 @@ impl Database {
             "PRAGMA foreign_keys = ON;
              PRAGMA journal_mode = WAL;
              CREATE TABLE IF NOT EXISTS tools (
-               hash        TEXT PRIMARY KEY,
-               manifest    TEXT NOT NULL,
-               size        INTEGER NOT NULL,
-               uploaded_at INTEGER NOT NULL
+               hash TEXT PRIMARY KEY,
+               size INTEGER NOT NULL
              );
              CREATE TABLE IF NOT EXISTS events (
                hash TEXT NOT NULL REFERENCES tools(hash) ON DELETE CASCADE,
@@ -86,10 +74,10 @@ impl Database {
         Ok(Database { connection })
     }
 
-    pub fn insert_tool(&self, tool: &StoredTool) -> rusqlite::Result<()> {
+    pub fn insert_tool(&self, hash: &str, size: u64) -> rusqlite::Result<()> {
         self.connection.execute(
-            "INSERT OR IGNORE INTO tools (hash, manifest, size, uploaded_at) VALUES (?1, ?2, ?3, ?4)",
-            params![tool.hash, tool.manifest.to_string(), tool.size, tool.uploaded_at],
+            "INSERT OR IGNORE INTO tools (hash, size) VALUES (?1, ?2)",
+            params![hash, size],
         )?;
         Ok(())
     }
@@ -100,32 +88,6 @@ impl Database {
             params![hash, kind.as_str(), at],
         )?;
         Ok(())
-    }
-
-    pub fn tool(&self, hash: &str) -> rusqlite::Result<Option<StoredTool>> {
-        self.connection
-            .query_row(
-                "SELECT hash, manifest, size, uploaded_at FROM tools WHERE hash = ?1",
-                params![hash],
-                |row| {
-                    let manifest: String = row.get(1)?;
-                    Ok(StoredTool {
-                        hash: row.get(0)?,
-                        manifest: serde_json::from_str(&manifest).unwrap_or_default(),
-                        size: row.get(2)?,
-                        uploaded_at: row.get(3)?,
-                    })
-                },
-            )
-            .optional()
-    }
-
-    pub fn downloads(&self, hash: &str) -> rusqlite::Result<u64> {
-        self.connection.query_row(
-            "SELECT COUNT(*) FROM events WHERE hash = ?1 AND kind = 'download'",
-            params![hash],
-            |row| row.get(0),
-        )
     }
 
     pub fn total_size(&self) -> rusqlite::Result<u64> {
@@ -189,21 +151,12 @@ fn decay(scoring: Scoring, age_seconds: u64) -> f64 {
 mod tests {
     use super::*;
 
-    fn tool(hash: &str, uploaded_at: u64) -> StoredTool {
-        StoredTool {
-            hash: hash.into(),
-            manifest: serde_json::json!({ "name": hash }),
-            size: 100,
-            uploaded_at,
-        }
-    }
-
     #[test]
     fn downloads_and_age_decide_the_ranking() {
         let database = Database::in_memory().unwrap();
         let day = 86_400;
         for (hash, at) in [("old", 0), ("used", 0), ("new", 20 * day)] {
-            database.insert_tool(&tool(hash, at)).unwrap();
+            database.insert_tool(hash, 100).unwrap();
             database.record(hash, EventKind::Upload, at).unwrap();
         }
         for _ in 0..3 {
@@ -219,7 +172,7 @@ mod tests {
     #[test]
     fn deleting_a_tool_deletes_its_events() {
         let database = Database::in_memory().unwrap();
-        database.insert_tool(&tool("a", 0)).unwrap();
+        database.insert_tool("a", 100).unwrap();
         database.record("a", EventKind::Download, 1).unwrap();
         database.delete_tool("a").unwrap();
         database.record("a", EventKind::Download, 2).unwrap();

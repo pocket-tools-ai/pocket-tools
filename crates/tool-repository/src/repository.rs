@@ -1,8 +1,4 @@
-use std::{
-    path::Path,
-    sync::{Arc, Mutex},
-    time::{Duration, SystemTime, UNIX_EPOCH},
-};
+use std::{path::Path, sync::Arc, time::Duration};
 
 use bytes::Bytes;
 use iroh_blobs::{
@@ -13,27 +9,20 @@ use iroh_blobs::{
         fs::{FsStore, options::Options},
     },
 };
+use n0_future::StreamExt;
 use sandbox::QuickJsSandbox;
 use schema::JsonSchemaValidator;
-use tokio::sync::Semaphore;
+use tokio::sync::{Semaphore, broadcast};
 use tool::ToolBundle;
 use tool_checks::Report;
 
-use crate::database::{Database, EventKind, Scoring, StoredTool};
-
-/// How much a node keeps and when it lets tools go.
+/// What a node takes in and checks.
 #[derive(Clone, Copy, Debug)]
 pub struct Policy {
     /// The largest `.tool` file kept, zipped.
     pub max_tool_bytes: u64,
     /// What a `.tool` file may unpack to while it is checked.
     pub max_unpacked_bytes: u64,
-    /// Eviction starts above `high_watermark` of this and stops below
-    /// `low_watermark` of it.
-    pub quota_bytes: u64,
-    pub high_watermark: f64,
-    pub low_watermark: f64,
-    pub scoring: Scoring,
     /// Checks run rules: at most this many at once, from any source.
     pub concurrent_checks: usize,
 }
@@ -43,18 +32,26 @@ impl Default for Policy {
         Policy {
             max_tool_bytes: 1024 * 1024,
             max_unpacked_bytes: 16 * 1024 * 1024,
-            quota_bytes: 10 * 1024 * 1024 * 1024,
-            high_watermark: 0.8,
-            low_watermark: 0.6,
-            scoring: Scoring::default(),
             concurrent_checks: std::thread::available_parallelism().map_or(1, |n| n.get()),
         }
     }
 }
 
+/// What happened to a kept tool, for whoever decides what to stop keeping.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Event {
+    /// Uploaded or pushed, and it passed the checks.
+    Kept { hash: String, size: u64 },
+    /// Sent again while already kept.
+    Reshared { hash: String },
+    /// Fetched whole over iroh.
+    Fetched { hash: String },
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Added {
-    pub tool: StoredTool,
+    pub hash: String,
+    pub size: u64,
     /// False when the node already had it; then it counts as a re-share.
     pub new: bool,
     pub report: Report,
@@ -77,20 +74,27 @@ pub enum AddError {
 }
 
 /// A node's tool store: `.tool` files that passed every check, kept in
-/// iroh-blobs under their hash so any node can fetch them from any other.
+/// iroh-blobs under their hash so any node can fetch them from any other. A
+/// named tag on a blob is what keeps it: untagged blobs, such as a pushed tool
+/// that failed its checks, are garbage collected.
 pub struct ToolRepository {
     blobs: FsStore,
-    database: Mutex<Database>,
     validator: JsonSchemaValidator,
     sandbox: QuickJsSandbox,
     policy: Policy,
     check_slots: Arc<Semaphore>,
+    events: broadcast::Sender<Event>,
 }
 
 const GC_INTERVAL: Duration = Duration::from_secs(60 * 60);
-/// Tags this node holds on the tools it keeps; untagged blobs, such as a
-/// pushed tool that failed its checks, are garbage collected.
 const TAG_PREFIX: &str = "tool-";
+// Room for a burst of uploads before a slow subscriber lags; one that does
+// is told so and can catch up with `kept`.
+const EVENTS_BUFFERED: usize = 1024;
+
+fn tag(hash: &str) -> String {
+    format!("{TAG_PREFIX}{hash}")
+}
 
 impl ToolRepository {
     pub async fn open(dir: &Path, policy: Policy) -> anyhow::Result<Arc<Self>> {
@@ -102,14 +106,13 @@ impl ToolRepository {
             add_protected: None,
         });
         let blobs = FsStore::load_with_opts(blobs_dir.join("blobs.db"), options).await?;
-        let database = Database::open(&dir.join("tools.sqlite"))?;
         Ok(Arc::new(ToolRepository {
             blobs,
-            database: Mutex::new(database),
             validator: JsonSchemaValidator::default(),
             sandbox: QuickJsSandbox::default(),
             check_slots: Arc::new(Semaphore::new(policy.concurrent_checks.max(1))),
             policy,
+            events: broadcast::channel(EVENTS_BUFFERED).0,
         }))
     }
 
@@ -121,21 +124,27 @@ impl ToolRepository {
         self.policy
     }
 
+    /// Every tool kept, re-shared or fetched from now on.
+    pub fn subscribe(&self) -> broadcast::Receiver<Event> {
+        self.events.subscribe()
+    }
+
+    pub(crate) fn emit(&self, event: Event) {
+        // No subscribers is fine: a phone keeps tools without counting them.
+        self.events.send(event).ok();
+    }
+
     /// Every check, storing nothing.
     pub async fn check(self: &Arc<Self>, zip: Bytes, seed: u32) -> Result<Report, Busy> {
         if let Err(error) = self.size_allowed(zip.len() as u64) {
             return Ok(refusal(error.to_string()));
         }
-        Ok(self.check_off_runtime(zip, seed).await?.1)
+        self.check_off_runtime(zip, seed).await
     }
 
     // The permit goes into the blocking task: if the caller gives up, the
     // check still runs to the end and keeps its slot until then.
-    async fn check_off_runtime(
-        self: &Arc<Self>,
-        zip: Bytes,
-        seed: u32,
-    ) -> Result<(Option<ToolBundle>, Report), Busy> {
+    async fn check_off_runtime(self: &Arc<Self>, zip: Bytes, seed: u32) -> Result<Report, Busy> {
         let permit = self
             .check_slots
             .clone()
@@ -146,14 +155,12 @@ impl ToolRepository {
             let _permit = permit;
             let bundle = match ToolBundle::from_zip(&zip, checking.policy.max_unpacked_bytes) {
                 Ok(bundle) => bundle,
-                Err(error) => return (None, refusal(format!("this is not a .tool file: {error}"))),
+                Err(error) => return refusal(format!("this is not a .tool file: {error}")),
             };
-            let report = tool_checks::check(&bundle, &checking.validator, &checking.sandbox, seed);
-            (Some(bundle), report)
+            tool_checks::check(&bundle, &checking.validator, &checking.sandbox, seed)
         })
         .await;
-        Ok(checked
-            .unwrap_or_else(|error| (None, refusal(format!("checking the tool failed: {error}")))))
+        Ok(checked.unwrap_or_else(|error| refusal(format!("checking the tool failed: {error}"))))
     }
 
     /// Keeps the tool if it passes every check. A tool already kept is not
@@ -161,10 +168,12 @@ impl ToolRepository {
     pub async fn add(self: &Arc<Self>, zip: Bytes) -> Result<Added, AddError> {
         self.size_allowed(zip.len() as u64)?;
         let hash = Hash::from(blake3::hash(&zip)).to_hex();
-        if let Some(tool) = self.stored(&hash)? {
-            self.record(&hash, EventKind::Reshare)?;
+        let size = zip.len() as u64;
+        if self.is_kept(&hash).await? {
+            self.emit(Event::Reshared { hash: hash.clone() });
             return Ok(Added {
-                tool,
+                hash,
+                size,
                 new: false,
                 report: Report {
                     valid: true,
@@ -172,31 +181,22 @@ impl ToolRepository {
                 },
             });
         }
-        let (bundle, report) = self.check_off_runtime(zip.clone(), 1).await?;
-        let Some(bundle) = bundle.filter(|_| report.valid) else {
+        let report = self.check_off_runtime(zip.clone(), 1).await?;
+        if !report.valid {
             return Err(AddError::Refused(report));
         };
         self.blobs
-            .add_bytes(zip.clone())
-            .with_named_tag(format!("{TAG_PREFIX}{hash}"))
+            .add_bytes(zip)
+            .with_named_tag(tag(&hash))
             .await
             .map_err(anyhow::Error::from)?;
-        let stored = StoredTool {
+        self.emit(Event::Kept {
             hash: hash.clone(),
-            manifest: serde_json::to_value(bundle.tool().map_err(anyhow::Error::from)?.manifest)
-                .map_err(anyhow::Error::from)?,
-            size: zip.len() as u64,
-            uploaded_at: now(),
-        };
-        {
-            let database = self.database()?;
-            database.insert_tool(&stored).map_err(anyhow::Error::from)?;
-            database
-                .record(&hash, EventKind::Upload, stored.uploaded_at)
-                .map_err(anyhow::Error::from)?;
-        }
+            size,
+        });
         Ok(Added {
-            tool: stored,
+            hash,
+            size,
             new: true,
             report,
         })
@@ -219,55 +219,36 @@ impl ToolRepository {
         self.add(zip).await
     }
 
-    pub fn stored(&self, hash: &str) -> anyhow::Result<Option<StoredTool>> {
-        Ok(self.database()?.tool(hash)?)
+    pub async fn is_kept(&self, hash: &str) -> anyhow::Result<bool> {
+        Ok(self.blobs.tags().get(tag(hash)).await?.is_some())
     }
 
-    pub fn downloads(&self, hash: &str) -> anyhow::Result<u64> {
-        Ok(self.database()?.downloads(hash)?)
+    /// Every tool this node keeps, with its size.
+    pub async fn kept(&self) -> anyhow::Result<Vec<(String, u64)>> {
+        let mut tags = self.blobs.tags().list_prefix(TAG_PREFIX).await?;
+        let mut kept = Vec::new();
+        while let Some(tag) = tags.next().await {
+            let hash = tag?.hash;
+            if let BlobStatus::Complete { size } = self.blobs.status(hash).await? {
+                kept.push((hash.to_hex().to_string(), size));
+            }
+        }
+        Ok(kept)
     }
 
+    /// The `.tool` file, if this node keeps it.
     pub async fn bytes(&self, hash: &str) -> anyhow::Result<Option<Bytes>> {
-        if self.stored(hash)?.is_none() {
+        if !self.is_kept(hash).await? {
             return Ok(None);
         }
         let hash: Hash = hash.parse()?;
         Ok(Some(self.blobs.get_bytes(hash).await?))
     }
 
-    pub fn record(&self, hash: &str, kind: EventKind) -> anyhow::Result<()> {
-        self.database()?.record(hash, kind, now())?;
+    /// Stops keeping the tool; the garbage collector frees its blob.
+    pub async fn forget(&self, hash: &str) -> anyhow::Result<()> {
+        self.blobs.tags().delete(tag(hash)).await?;
         Ok(())
-    }
-
-    /// Above the high watermark, lets the lowest-scoring tools go until
-    /// usage is below the low one. Returns their hashes.
-    pub async fn evict(&self) -> anyhow::Result<Vec<String>> {
-        let to_evict = {
-            let database = self.database()?;
-            let mut used = database.total_size()?;
-            let quota = self.policy.quota_bytes as f64;
-            if (used as f64) <= quota * self.policy.high_watermark {
-                return Ok(Vec::new());
-            }
-            let mut chosen = Vec::new();
-            for (hash, size, _) in database.ranked(self.policy.scoring, now())? {
-                if (used as f64) < quota * self.policy.low_watermark {
-                    break;
-                }
-                used = used.saturating_sub(size);
-                chosen.push(hash);
-            }
-            chosen
-        };
-        for hash in &to_evict {
-            self.blobs
-                .tags()
-                .delete(format!("{TAG_PREFIX}{hash}"))
-                .await?;
-            self.database()?.delete_tool(hash)?;
-        }
-        Ok(to_evict)
     }
 
     fn size_allowed(&self, size: u64) -> Result<(), AddError> {
@@ -279,18 +260,6 @@ impl ToolRepository {
         }
         Ok(())
     }
-
-    fn database(&self) -> anyhow::Result<std::sync::MutexGuard<'_, Database>> {
-        self.database
-            .lock()
-            .map_err(|_| anyhow::anyhow!("the tool database lock was poisoned"))
-    }
-}
-
-fn now() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs())
 }
 
 fn refusal(problem: String) -> Report {

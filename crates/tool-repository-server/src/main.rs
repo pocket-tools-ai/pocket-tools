@@ -1,10 +1,10 @@
-use std::{net::SocketAddr, path::PathBuf, time::Duration};
+use std::{net::SocketAddr, path::PathBuf};
 
 use clap::Parser;
 use iroh::{Endpoint, SecretKey, endpoint::presets, protocol::Router};
 use iroh_blobs::{ALPN, BlobsProtocol};
 use tool_repository::{PeerLimits, Policy, ToolRepository, provider_events};
-use tool_repository_server::{Config, evict, router};
+use tool_repository_server::{Config, Quota, Usage, router};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Parser, Debug)]
@@ -34,8 +34,6 @@ struct Args {
     install_url_prefix: String,
 }
 
-const EVICTION_INTERVAL: Duration = Duration::from_secs(60 * 60);
-
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::registry()
@@ -48,11 +46,16 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let args = Args::parse();
 
-    let policy = Policy {
-        quota_bytes: args.quota_mb * 1024 * 1024,
-        ..Policy::default()
+    let repository = ToolRepository::open(&args.data_dir, Policy::default()).await?;
+    let quota = Quota {
+        bytes: args.quota_mb * 1024 * 1024,
+        ..Quota::default()
     };
-    let repository = ToolRepository::open(&args.data_dir, policy).await?;
+    let usage = Usage::open(
+        &args.data_dir.join("usage.sqlite"),
+        quota,
+        repository.clone(),
+    )?;
 
     let endpoint = Endpoint::builder(presets::N0)
         .secret_key(load_or_create_secret_key(&args.data_dir)?)
@@ -67,18 +70,9 @@ async fn main() -> anyhow::Result<()> {
     );
     let iroh_router = Router::builder(endpoint).accept(ALPN, blobs).spawn();
 
-    let evicting = repository.clone();
-    tokio::spawn(async move {
-        let mut every_hour = tokio::time::interval(EVICTION_INTERVAL);
-        loop {
-            every_hour.tick().await;
-            evict(&evicting).await;
-        }
-    });
-
     let mut config = Config::new(endpoint_id.clone());
     config.install_url_prefix = args.install_url_prefix;
-    let app = router(repository, config);
+    let app = router(repository, usage, config);
     let listener = tokio::net::TcpListener::bind(args.addr).await?;
     tracing::info!(addr = %args.addr, iroh_port = args.iroh_port, %endpoint_id, "tool repository listening");
     axum::serve(
