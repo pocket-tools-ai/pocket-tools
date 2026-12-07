@@ -63,7 +63,7 @@ pub struct PendingInstall {
 }
 
 impl PendingInstall {
-    /// Every check the tool repository server runs, so a phone installs only
+    /// Every check the tools server runs, so a phone installs only
     /// what it would accept. Runs rules for a few seconds: call it off the
     /// async runtime.
     pub fn check(zip: &[u8]) -> Result<Self, ToolsError> {

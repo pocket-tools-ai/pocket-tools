@@ -18,13 +18,13 @@
         doCheck = false;
         buildInputs = [ pkgs.openssl ];
         nativeBuildInputs = [ pkgs.pkg-config pkgs.perl ];
-        cargoExtraArgs = "-p tool-repository-server";
+        cargoExtraArgs = "-p tools-server";
       };
 
       cargoArtifacts = craneLib.buildDepsOnly commonArgs;
     in
     {
-      packages.tool-repository-server =
+      packages.tools-server =
         craneLib.buildPackage (commonArgs // { inherit cargoArtifacts; });
     };
 }

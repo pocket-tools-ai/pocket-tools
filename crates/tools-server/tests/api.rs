@@ -13,7 +13,7 @@ use axum::{
 use http_body_util::BodyExt;
 use serde_json::Value;
 use tool::ToolBundle;
-use tool_repository_server::{Config, router};
+use tools_server::{Config, router};
 use tower::ServiceExt;
 
 fn zip(validate: &str) -> Vec<u8> {

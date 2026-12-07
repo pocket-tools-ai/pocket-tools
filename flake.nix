@@ -13,7 +13,7 @@
     inputs.flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
         ./nix/docker.nix
-        ./crates/tool-repository-server/default.nix
+        ./crates/tools-server/default.nix
       ];
 
       systems = [

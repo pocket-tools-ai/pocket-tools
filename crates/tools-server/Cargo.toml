@@ -1,10 +1,10 @@
 [package]
-name = "tool-repository-server"
+name = "tools-server"
 version = "0.1.0"
 edition = "2024"
 
 [[bin]]
-name = "tool-repository-server"
+name = "tools-server"
 path = "src/main.rs"
 
 [dependencies]

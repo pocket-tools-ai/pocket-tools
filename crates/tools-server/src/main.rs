@@ -1,11 +1,11 @@
 use std::net::SocketAddr;
 
 use clap::Parser;
-use tool_repository_server::{Config, router};
+use tools_server::{Config, router};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Parser, Debug)]
-#[command(name = "tool-repository-server")]
+#[command(name = "tools-server")]
 #[command(
     about = "Checks eines de butxaca for agents, and hands those that pass to the mailbox phones fetch them from"
 )]
@@ -28,7 +28,7 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::registry()
         .with(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "tool_repository_server=info,tower_http=info".into()),
+                .unwrap_or_else(|_| "tools_server=info,tower_http=info".into()),
         )
         .with(tracing_subscriber::fmt::layer())
         .init();
@@ -38,7 +38,7 @@ async fn main() -> anyhow::Result<()> {
     config.install_url_prefix = args.install_url_prefix;
     let app = router(config);
     let listener = tokio::net::TcpListener::bind(args.addr).await?;
-    tracing::info!(addr = %args.addr, "tool repository listening");
+    tracing::info!(addr = %args.addr, "tools server listening");
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),

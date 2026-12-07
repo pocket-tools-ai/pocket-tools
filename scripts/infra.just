@@ -1,35 +1,35 @@
 set working-directory := '..'
 
-image := "ghcr.io/einesdebutxaca/tool-repository-server"
+image := "ghcr.io/einesdebutxaca/tools-server"
 
 # a short ttl, so that clients follow the domain to a replacement droplet within a minute
 a_record_ttl_seconds := '60'
 
-# build the tool repository server's docker image with nix and load it into docker (e.g. just infra build)
+# build the tools server's docker image with nix and load it into docker (e.g. just infra build)
 build:
     #!/usr/bin/env bash
     set -euo pipefail
-    script=$(nix build .#tool-repository-server-docker --print-out-paths --no-link)
+    script=$(nix build .#tools-server-docker --print-out-paths --no-link)
     "$script" | docker load
 
 # push the image to the github container registry (requires docker login ghcr.io) (e.g. just infra push 0.1.0)
 push version:
     docker push {{image}}:{{version}}
 
-# create a droplet that runs the tool repository server behind caddy (e.g. ENV=production just infra create-droplet 0.1.0)
-create-droplet version region='ams3' size='s-1vcpu-1gb': (_require-no-droplet "tool-repository-server-" + replace(version, '.', '-'))
+# create a droplet that runs the tools server behind caddy (e.g. ENV=production just infra create-droplet 0.1.0)
+create-droplet version region='ams3' size='s-1vcpu-1gb': (_require-no-droplet "tools-server-" + replace(version, '.', '-'))
     #!/usr/bin/env bash
     set -euo pipefail
     if ! docker manifest inspect {{image}}:{{version}} > /dev/null; then
         echo "{{image}}:{{version}} is not in the registry (run: just infra build && just infra push {{version}})" >&2
         exit 1
     fi
-    domain="${TOOL_REPOSITORY_DOMAIN:?Set ENV=production}"
+    domain="${TOOLS_SERVER_DOMAIN:?Set ENV=production}"
     mailbox_url="${MAILBOX_URL:?Set MAILBOX_URL to the mailbox tools that pass are handed to}"
     project="${DROPLET_PROJECT:?Set ENV=production}"
     project_id=$(doctl projects list --format ID,Name --no-header | grep " $project$" | cut -d' ' -f1)
     ssh_keys=$(doctl compute ssh-key list --format ID --no-header | paste -sd,)
-    doctl compute droplet create "tool-repository-server-{{replace(version, '.', '-')}}" \
+    doctl compute droplet create "tools-server-{{replace(version, '.', '-')}}" \
         --image ubuntu-24-04-x64 \
         --region {{region}} \
         --size {{size}} \
@@ -41,8 +41,8 @@ create-droplet version region='ams3' size='s-1vcpu-1gb': (_require-no-droplet "t
     runcmd:
       - mkdir -p /caddy
       - docker network create eines
-      - docker run -d --name tool-repository-server --restart unless-stopped --ulimit nofile=65536:65536 --network eines {{image}}:{{version}} --mailbox-url $mailbox_url
-      - docker run -d --name caddy --restart unless-stopped --network eines -p 80:80 -p 443:443 -v /caddy:/data caddy:2 caddy reverse-proxy --from $domain --to tool-repository-server:80" \
+      - docker run -d --name tools-server --restart unless-stopped --ulimit nofile=65536:65536 --network eines {{image}}:{{version}} --mailbox-url $mailbox_url
+      - docker run -d --name caddy --restart unless-stopped --network eines -p 80:80 -p 443:443 -v /caddy:/data caddy:2 caddy reverse-proxy --from $domain --to tools-server:80" \
         --wait \
         --format Name,PublicIPv4,Region
 
@@ -54,7 +54,7 @@ _require-no-droplet name:
         exit 1
     fi
 
-# print the public ip of a droplet (e.g. just infra ip tool-repository-server-0-1-0)
+# print the public ip of a droplet (e.g. just infra ip tools-server-0-1-0)
 ip name:
     @doctl compute droplet list --format Name,PublicIPv4 --no-header | awk -v name="{{name}}" '$1 == name { print $2 }'
 
@@ -101,15 +101,15 @@ await-https domain ip:
         exit 1
     fi
 
-# check that the environment's tool repository answers its health route (e.g. ENV=production just infra check)
+# check that the environment's tools server answers its health route (e.g. ENV=production just infra check)
 check:
     #!/usr/bin/env bash
     set -euo pipefail
-    url="${TOOL_REPOSITORY_URL:?Set ENV=production}"
+    url="${TOOLS_SERVER_URL:?Set ENV=production}"
     curl --fail --silent --show-error --max-time 10 "$url/health" | jq --exit-status '.status == "ok"' > /dev/null
-    echo "ok: tool repository answers at $url"
+    echo "ok: tools server answers at $url"
 
-# build, publish and start the tool repository for the current app version, point its domain at it and wait for https (e.g. ENV=production just infra deploy)
+# build, publish and start the tools server for the current app version, point its domain at it and wait for https (e.g. ENV=production just infra deploy)
 deploy:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -119,7 +119,7 @@ deploy:
         just infra push $version
     fi
     just infra create-droplet $version
-    ip=$(just infra ip tool-repository-server-${version//./-})
-    just infra point-domain "$TOOL_REPOSITORY_DOMAIN" "$ip"
-    just infra await-https "$TOOL_REPOSITORY_DOMAIN" "$ip"
+    ip=$(just infra ip tools-server-${version//./-})
+    just infra point-domain "$TOOLS_SERVER_DOMAIN" "$ip"
+    just infra await-https "$TOOLS_SERVER_DOMAIN" "$ip"
     just infra check

@@ -2,7 +2,7 @@ set working-directory := '..'
 
 import 'mailbox.just'
 
-# start an app instance, a local mailbox server and a local tool repository (a second instance from mprocs)
+# start an app instance, a local mailbox server and a local tools server (a second instance from mprocs)
 [default]
 dev:
     #!/usr/bin/env bash
@@ -11,9 +11,9 @@ dev:
     export MAILBOX_PORT=$(pnpm --silent exec get-port)
     export MAILBOX_URL="http://127.0.0.1:$MAILBOX_PORT"
     echo "MAILBOX_URL=$MAILBOX_URL"
-    export TOOL_REPOSITORY_PORT=$(pnpm --silent exec get-port)
-    export TOOL_REPOSITORY_URL="http://127.0.0.1:$TOOL_REPOSITORY_PORT"
-    echo "TOOL_REPOSITORY_URL=$TOOL_REPOSITORY_URL"
+    export TOOLS_SERVER_PORT=$(pnpm --silent exec get-port)
+    export TOOLS_SERVER_URL="http://127.0.0.1:$TOOLS_SERVER_PORT"
+    echo "TOOLS_SERVER_URL=$TOOLS_SERVER_URL"
     pnpm exec mprocs
 
 # start a tauri instance with its own Vite dev server on a free port, so several
@@ -30,10 +30,10 @@ mailbox:
     mkdir -p .dbs/dev
     nix run {{ mailbox-server }} -- --db-path .dbs/dev/mailbox.redb --addr 127.0.0.1:${MAILBOX_PORT:-3000}
 
-# the tool repository server alone, on TOOL_REPOSITORY_PORT (3001 if unset), handing tools to the local mailbox
-tool-repository:
+# the tools server alone, on TOOLS_SERVER_PORT (3001 if unset), handing tools to the local mailbox
+tools-server:
     mkdir -p .dbs/dev
-    cargo run -p tool-repository-server -- --addr 127.0.0.1:${TOOL_REPOSITORY_PORT:-3001} --mailbox-url ${MAILBOX_URL:-http://127.0.0.1:3000}
+    cargo run -p tools-server -- --addr 127.0.0.1:${TOOLS_SERVER_PORT:-3001} --mailbox-url ${MAILBOX_URL:-http://127.0.0.1:3000}
 
 # remove every instance's data and the mailbox's
 clean:

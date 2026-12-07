@@ -1,4 +1,4 @@
-# Tool repository server
+# Tools server
 
 What agents talk to while they build eines de butxaca: it runs every check
 on a tool, the same `crates/tool-checks` the app runs before installing, and
@@ -23,7 +23,7 @@ tool from it over iroh-blobs; there is no HTTP download.
 ## Running it
 
 ```bash
-cargo run -p tool-repository-server -- --addr 127.0.0.1:3001 --mailbox-url http://127.0.0.1:3000
+cargo run -p tools-server -- --addr 127.0.0.1:3001 --mailbox-url http://127.0.0.1:3000
 ```
 
 `just dev` runs it next to a local mailbox.
