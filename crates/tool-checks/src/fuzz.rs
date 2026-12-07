@@ -20,6 +20,12 @@ const NOT_EMPTY: &str = "picks only from lists that have something";
 // How often a round first looks for references in its payload. Each look
 // costs one more run of validate.js.
 const LOOK_FOR_REFERENCES: f64 = 0.25;
+// Every check together, across topic types: each round runs validate.js at
+// most three times, so a tool, however many rules it has, cannot keep a
+// server or phone checking for long. Counted, not timed, so the verdict is
+// the same on any machine.
+const MAX_ROUNDS: usize = 800;
+const ROUNDS_PER_OP_TYPE: usize = 100;
 
 #[derive(Default)]
 pub struct Findings {
@@ -82,9 +88,12 @@ pub fn run(tool: &Tool, seed: u32) -> Findings {
         });
     }
     let mut findings = Findings::default();
+    let mut rounds_left = MAX_ROUNDS;
     for (topic_type, rules) in &by_topic {
+        let rounds = (ROUNDS_PER_OP_TYPE * rules.len()).min(rounds_left);
+        rounds_left -= rounds;
         let mut rng = ChaCha8Rng::seed_from_u64(u64::from(seed));
-        fuzz_topic(tool, topic_type, rules, &mut rng, &mut findings);
+        fuzz_topic(tool, topic_type, rules, rounds, &mut rng, &mut findings);
     }
     findings
 }
@@ -93,6 +102,7 @@ fn fuzz_topic(
     tool: &Tool,
     topic_type: &str,
     rules: &[Rules],
+    rounds: usize,
     rng: &mut ChaCha8Rng,
     findings: &mut Findings,
 ) {
@@ -102,7 +112,6 @@ fn fuzz_topic(
     // By operation type: the generic path of each field validate.js looked
     // up, and the types of the operations it accepted it pointing at.
     let mut references: HashMap<&str, BTreeMap<String, BTreeSet<String>>> = HashMap::new();
-    let rounds = (100 * rules.len()).min(800);
     for round in 0..rounds {
         let op_rules = rules.choose(rng).expect(NOT_EMPTY);
         let where_ = format!(

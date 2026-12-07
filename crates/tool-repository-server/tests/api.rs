@@ -150,7 +150,7 @@ async fn a_broken_tool_is_refused_and_not_handed_on() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn large_tools_and_floods_are_turned_away() {
-    let api = Api::with(|config| config.max_tool_bytes = 2000).await;
+    let api = Api::with(|config| config.max_zipped_tool_bytes = 2000).await;
     let (status, _, _) = api.call(Method::POST, "/tools", vec![0; 5000]).await;
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
 

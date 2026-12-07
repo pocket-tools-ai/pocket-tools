@@ -9,6 +9,10 @@ use crate::{
     checks::{CHECKS_FILE, Finding, FindingKind},
 };
 
+// Each step runs validate.js once; past this, checks.json would keep a server
+// or phone checking for long.
+const MAX_STEPS: usize = 500;
+
 /// One operation of `checks.json`: written after every step accepted before
 /// it, and expected to be accepted unless it says `"refused": true`. Its
 /// `name` is also its hash, so later payloads refer to it by name.
@@ -40,6 +44,18 @@ pub fn problems(tool: &Tool) -> Vec<Finding> {
             )];
         }
     };
+    let steps: usize = checks
+        .values()
+        .filter_map(Value::as_array)
+        .map(Vec::len)
+        .sum();
+    if steps > MAX_STEPS {
+        return vec![Finding::new(
+            FindingKind::ChecksFileInvalid,
+            CHECKS_FILE,
+            format!("{CHECKS_FILE} has {steps} steps; up to {MAX_STEPS} are played"),
+        )];
+    }
     let mut problems = Vec::new();
     for (topic_type, steps) in &checks {
         match serde_json::from_value::<Vec<Step>>(steps.clone()) {

@@ -73,11 +73,14 @@ impl PendingInstall {
         if !report.valid {
             return Err(ToolsError::Refused(report));
         }
+        // The same zip whatever made the one received, so the hash installs
+        // are recorded, kept and shared by is the same for the same tool.
+        let zip = bundle.to_zip()?;
         Ok(Self {
             bundle,
             tool,
-            zip: zip.to_vec(),
-            zip_hash: blake3::hash(zip).to_hex().to_string(),
+            zip_hash: blake3::hash(&zip).to_hex().to_string(),
+            zip,
         })
     }
 

@@ -57,7 +57,16 @@ impl Blobs {
         Some(self.store.get_bytes(hash).await.ok()?.to_vec())
     }
 
-    /// For fetching blobs from other devices into it.
+    /// The garbage collector frees it once nothing else keeps it.
+    pub async fn forget(&self, hash: &str) -> io::Result<()> {
+        self.store
+            .tags()
+            .delete(format!("{TAG_PREFIX}{hash}"))
+            .await
+            .map_err(io::Error::other)?;
+        Ok(())
+    }
+
     pub fn store(&self) -> &Store {
         &self.store
     }

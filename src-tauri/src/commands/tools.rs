@@ -21,6 +21,7 @@ pub async fn delete_tool(
     loaded: State<'_, LoadedTools>,
     open_tools: State<'_, OpenTools>,
     node: State<'_, AppNode>,
+    blobs: State<'_, Blobs>,
     tool_id: String,
 ) -> Result<(), CommandError> {
     open_tools.close(&tool_id).await;
@@ -29,7 +30,16 @@ pub async fn delete_tool(
         tool_id: tool_id.clone(),
     })
     .await?;
-    Ok(tools::uninstall(&files, &loaded, &installed, &tool_id)?)
+    tools::uninstall(&files, &loaded, &installed, &tool_id)?;
+    // The zip goes with the last tool installed from it.
+    if let Some(removed) = installed.iter().find(|tool| tool.tool_id == tool_id)
+        && !installed
+            .iter()
+            .any(|other| other.tool_id != tool_id && other.bundle_hash == removed.bundle_hash)
+    {
+        blobs.forget(&removed.bundle_hash).await?;
+    }
+    Ok(())
 }
 
 /// A shared tool, checked: waiting for the person to agree to install it, or

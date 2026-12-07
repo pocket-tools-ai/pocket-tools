@@ -73,7 +73,20 @@ impl Sharing {
             .connect(mailbox, alpn.as_bytes())
             .await
             .map_err(|error| SharingError::Fetch(error.to_string()))?;
+        // Asked before downloading, so a link cannot fill the phone.
+        let (size, _) = iroh_blobs::get::request::get_verified_size(&connection, &hash)
+            .await
+            .map_err(|error| SharingError::Fetch(error.to_string()))?;
+        if size > MAX_ZIP_BYTES {
+            return Err(SharingError::TooLarge);
+        }
         let store = self.blobs.store();
+        // Until it is read: the garbage collector frees untagged blobs.
+        let _kept = store
+            .tags()
+            .temp_tag(hash)
+            .await
+            .map_err(|error| SharingError::Fetch(error.to_string()))?;
         store
             .remote()
             .fetch(connection, hash)
@@ -84,9 +97,6 @@ impl Sharing {
             .get_bytes(hash)
             .await
             .map_err(|error| SharingError::Fetch(error.to_string()))?;
-        if zip.len() as u64 > MAX_ZIP_BYTES {
-            return Err(SharingError::TooLarge);
-        }
         Ok(zip.to_vec())
     }
 

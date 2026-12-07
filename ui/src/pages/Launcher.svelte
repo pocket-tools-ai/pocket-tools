@@ -36,8 +36,8 @@
 			.open();
 	}
 
-	/** Hands the tool to the tool repository server, then offers its link with
-	 * the system's share sheet, or copies it where there is none. */
+	/** Hands the tool to the mailbox, then offers its link with the system's
+	 * share sheet, or copies it where there is none. */
 	async function share(tool: InstalledTool) {
 		const sharing = f7.dialog.preloader(m.tool_sharing());
 		let link: string;
@@ -53,8 +53,13 @@
 			await navigator.share({ title: tool.name, url: link }).catch(() => {});
 			return;
 		}
-		await navigator.clipboard.writeText(link);
-		f7.toast.show({ text: m.tool_share_copied(), closeTimeout: 2000 });
+		try {
+			await navigator.clipboard.writeText(link);
+			f7.toast.show({ text: m.tool_share_copied(), closeTimeout: 2000 });
+		} catch {
+			// No clipboard: the person copies the link themselves.
+			f7.dialog.alert(escapeHtml(link), escapeHtml(tool.name));
+		}
 	}
 
 	/** The link in the tool's QR code: scanned on a phone, pasted elsewhere. */

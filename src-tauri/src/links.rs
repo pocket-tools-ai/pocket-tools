@@ -1,5 +1,5 @@
 //! Getting a tool from a link. A link names the tool by its hash, fetched
-//! from the tool repository server (`einesdebutxaca://install?tool=<hash>`), or
+//! from the mailbox (`einesdebutxaca://install?tool=<hash>`), or
 //! points to its zip anywhere on the web (`?url=<zip>`); the same works on the
 //! website for phones without the app yet.
 
@@ -26,7 +26,7 @@ pub enum LinkError {
 /// What a link points to.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Link {
-    /// A tool the tool repository server keeps, by the hash of its zip.
+    /// A tool the mailbox keeps, by the hash of its zip.
     Tool(String),
     Zip(Url),
 }

@@ -36,15 +36,10 @@ pub struct RateLimit {
 
 #[derive(Clone, Debug)]
 pub struct Config {
-    /// The mailbox a tool that passes is handed to, which phones fetch it
-    /// from by its hash.
     pub mailbox_url: String,
-    /// The tool's hash is appended to this to make its install link.
     pub install_url_prefix: String,
-    /// The largest `.tool` file taken, zipped.
-    pub max_tool_bytes: usize,
-    /// What a `.tool` file may unpack to while it is checked.
-    pub max_unpacked_bytes: u64,
+    pub max_zipped_tool_bytes: usize,
+    pub max_unpacked_tool_bytes: u64,
     /// Checks run rules: at most this many at once, beyond that `503`.
     pub concurrent_checks: usize,
     pub uploads: RateLimit,
@@ -57,8 +52,8 @@ impl Config {
         Config {
             mailbox_url,
             install_url_prefix: "https://einesdebutxaca.cat/install?tool=".to_string(),
-            max_tool_bytes: 1024 * 1024,
-            max_unpacked_bytes: 16 * 1024 * 1024,
+            max_zipped_tool_bytes: 1024 * 1024,
+            max_unpacked_tool_bytes: 16 * 1024 * 1024,
             concurrent_checks: std::thread::available_parallelism().map_or(1, |n| n.get()),
             uploads: RateLimit {
                 burst: 5,
@@ -89,10 +84,10 @@ impl AppState {
             .clone()
             .try_acquire_owned()
             .map_err(|_| Busy)?;
-        let max_unpacked_bytes = self.config.max_unpacked_bytes;
+        let max_unpacked_tool_bytes = self.config.max_unpacked_tool_bytes;
         let checked = tokio::task::spawn_blocking(move || {
             let _permit = permit;
-            match ToolBundle::from_zip(&zip, max_unpacked_bytes) {
+            match ToolBundle::from_zip(&zip, max_unpacked_tool_bytes) {
                 Ok(bundle) => tool_checks::check(&bundle, seed),
                 Err(error) => Report::refusing(Finding::new(
                     FindingKind::NotATool,
@@ -130,7 +125,7 @@ pub fn router(config: Config) -> Router {
         .merge(uploads)
         .merge(checks)
         .route("/health", get(health))
-        .layer(DefaultBodyLimit::max(config.max_tool_bytes))
+        .layer(DefaultBodyLimit::max(config.max_zipped_tool_bytes))
         .layer(TimeoutLayer::with_status_code(
             StatusCode::REQUEST_TIMEOUT,
             config.request_timeout,

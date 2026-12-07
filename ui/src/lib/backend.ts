@@ -111,8 +111,8 @@ export class Backend {
 		return invoke<void>('cancel_install', { pendingId });
 	}
 
-	/** Hands the tool to the tool repository server; resolves with the link
-	 * that installs it. */
+	/** Hands the tool to the mailbox; resolves with the link that installs it,
+	 * for a week. */
 	shareTool(toolId: string) {
 		return invoke<string>('share_tool', { toolId });
 	}
