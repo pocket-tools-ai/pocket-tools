@@ -46,7 +46,11 @@ async fn main() -> anyhow::Result<()> {
         .init();
     let args = Args::parse();
 
-    let repository = ToolRepository::open(&args.data_dir, Policy::default()).await?;
+    let policy = Policy {
+        accept_pushes: true,
+        ..Policy::default()
+    };
+    let repository = ToolRepository::open(&args.data_dir, policy).await?;
     let quota = Quota {
         bytes: args.quota_mb * 1024 * 1024,
         ..Quota::default()

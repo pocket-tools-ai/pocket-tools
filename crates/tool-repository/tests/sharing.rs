@@ -40,8 +40,18 @@ fn zip(validate: &str) -> bytes::Bytes {
 
 const SOUND: &str = "export function validate(op) { return typeof op.payload.text === 'string'; }";
 
-async fn node(dir: &std::path::Path) -> (Arc<ToolRepository>, Events, Endpoint, Router) {
-    let repository = ToolRepository::open(dir, Policy::default()).await.unwrap();
+fn server() -> Policy {
+    Policy {
+        accept_pushes: true,
+        ..Policy::default()
+    }
+}
+
+async fn node(
+    dir: &std::path::Path,
+    policy: Policy,
+) -> (Arc<ToolRepository>, Events, Endpoint, Router) {
+    let repository = ToolRepository::open(dir, policy).await.unwrap();
     let events = Events::default();
     let heard = events.clone();
     let mut subscription = repository.subscribe();
@@ -74,9 +84,10 @@ async fn eventually(mut done: impl FnMut() -> bool) {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_pushed_to_a_node_is_kept_and_served_to_others() {
     let dirs = [(); 3].map(|_| tempfile::tempdir().unwrap());
-    let (_server, heard, server_endpoint, _server_router) = node(dirs[0].path()).await;
-    let (phone, _, phone_endpoint, _phone_router) = node(dirs[1].path()).await;
-    let (friend, _, friend_endpoint, _friend_router) = node(dirs[2].path()).await;
+    let (_server, heard, server_endpoint, _server_router) = node(dirs[0].path(), server()).await;
+    let (phone, _, phone_endpoint, _phone_router) = node(dirs[1].path(), Policy::default()).await;
+    let (friend, _, friend_endpoint, _friend_router) =
+        node(dirs[2].path(), Policy::default()).await;
 
     let shared = phone.add(zip(SOUND)).await.unwrap();
     let hash: Hash = shared.hash.parse().unwrap();
@@ -113,8 +124,8 @@ async fn a_tool_pushed_to_a_node_is_kept_and_served_to_others() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_node_serves_only_tools_that_passed_its_checks() {
     let dirs = [(); 2].map(|_| tempfile::tempdir().unwrap());
-    let (server, _, server_endpoint, _server_router) = node(dirs[0].path()).await;
-    let (phone, _, phone_endpoint, _phone_router) = node(dirs[1].path()).await;
+    let (server, _, server_endpoint, _server_router) = node(dirs[0].path(), server()).await;
+    let (phone, _, phone_endpoint, _phone_router) = node(dirs[1].path(), Policy::default()).await;
 
     let broken = zip("export function validate(op) { return true }}");
     assert!(matches!(
@@ -152,4 +163,26 @@ async fn too_large_tools_are_refused_before_any_check() {
         repository.add(zip(SOUND)).await,
         Err(AddError::TooLarge { .. })
     ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_phone_keeps_nothing_pushed_to_it() {
+    let dirs = [(); 2].map(|_| tempfile::tempdir().unwrap());
+    let (phone, _, phone_endpoint, _phone_router) = node(dirs[0].path(), Policy::default()).await;
+    let (friend, _, friend_endpoint, _friend_router) =
+        node(dirs[1].path(), Policy::default()).await;
+
+    let shared = friend.add(zip(SOUND)).await.unwrap();
+    let hash: Hash = shared.hash.parse().unwrap();
+    assert!(
+        client::push(
+            &friend_endpoint,
+            friend.blobs(),
+            phone_endpoint.addr(),
+            hash
+        )
+        .await
+        .is_err()
+    );
+    assert!(!phone.is_kept(&shared.hash).await.unwrap());
 }

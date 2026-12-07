@@ -94,7 +94,11 @@ pub fn provider_events(repository: Arc<ToolRepository>, limits: PeerLimits) -> E
         connected: ConnectMode::Notify,
         get: RequestMode::InterceptLog,
         get_many: RequestMode::Disabled,
-        push: RequestMode::InterceptLog,
+        push: if repository.policy().accept_pushes {
+            RequestMode::InterceptLog
+        } else {
+            RequestMode::Disabled
+        },
         observe: ObserveMode::None,
         throttle: ThrottleMode::None,
     };

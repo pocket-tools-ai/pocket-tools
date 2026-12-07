@@ -25,6 +25,9 @@ pub struct Policy {
     pub max_unpacked_bytes: u64,
     /// Checks run rules: at most this many at once, from any source.
     pub concurrent_checks: usize,
+    /// Whether other nodes may push tools here to be kept: an always-on
+    /// server does, a phone only keeps what its person installs.
+    pub accept_pushes: bool,
 }
 
 impl Default for Policy {
@@ -33,6 +36,7 @@ impl Default for Policy {
             max_tool_bytes: 1024 * 1024,
             max_unpacked_bytes: 16 * 1024 * 1024,
             concurrent_checks: std::thread::available_parallelism().map_or(1, |n| n.get()),
+            accept_pushes: false,
         }
     }
 }
