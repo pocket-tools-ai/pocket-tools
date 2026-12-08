@@ -1,10 +1,19 @@
 <script lang="ts">
-	import { mdiContentCopy, mdiPlus, mdiViewGridPlusOutline } from '@mdi/js';
+	import { mdiPlus, mdiViewGridPlusOutline } from '@mdi/js';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
-	import { Link, NavRight, Navbar, Page, f7 } from 'framework7-svelte';
+	import {
+		Link,
+		List,
+		NavRight,
+		Navbar,
+		Page,
+		Popover,
+		f7,
+	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import type { Tool } from '../lib/backend';
+	import { offerToCopy } from '../lib/copyable-dialog';
 	import { escapeHtml } from '../lib/html';
 	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
@@ -15,27 +24,15 @@
 
 	const tools = useSignal(() => backend.tools.value);
 
-	function offerToolActions(tool: Tool) {
-		f7.actions
-			.create({
-				buttons: [
-					[
-						{ text: tool.name, label: true },
-						{ text: m.tool_share(), onClick: () => share(tool) },
-						{
-							text: m.tool_delete(),
-							color: 'red',
-							onClick: () => confirmDelete(tool),
-						},
-					],
-					[{ text: m.cancel() }],
-				],
-			})
-			.open();
+	let toolOfTheMenu = $state<Tool>();
+
+	function offerToolActions(tool: Tool, tile: EventTarget | null) {
+		toolOfTheMenu = tool;
+		f7.popover.open('.tool-menu', tile as HTMLElement);
 	}
 
-	/** Hands the tool to the mailbox, then offers its link with the system's
-	 * share sheet, or copies it where there is none. */
+	/** Hands the tool to the mailbox, then offers its link: on a desktop to
+	 * copy, with how to pass it on; on a phone with the system's share sheet. */
 	async function share(tool: Tool) {
 		const sharing = f7.dialog.preloader(m.tool_sharing());
 		let link: string;
@@ -46,6 +43,15 @@
 			return;
 		} finally {
 			sharing.close();
+		}
+		if (f7.device.desktop) {
+			offerToCopy({
+				title: m.tool_share_title({ name: tool.name }),
+				explanation: m.tool_share_explanation(),
+				copyable: link,
+				scannable: true,
+			});
+			return;
 		}
 		if (navigator.share) {
 			await navigator.share({ title: tool.name, url: link }).catch(() => {});
@@ -63,30 +69,11 @@
 	/** Tools are made by an AI agent that follows the guide on the website;
 	 * the link it ends with opens here on its own. */
 	function explainMakingATool() {
-		const prompt = m.make_tool_prompt();
-		const dialog = f7.dialog.create({
+		offerToCopy({
 			title: m.launcher_make(),
-			cssClass: 'make-tool-dialog',
-			text: escapeHtml(m.make_tool_explanation()),
-			content: `<div class="make-tool-copyable">
-				<p class="make-tool-prompt" data-testid="make-tool-prompt">${escapeHtml(prompt)}</p>
-				<a class="link icon-only" role="button" data-testid="make-tool-copy" aria-label="${escapeHtml(m.copy())}">
-					<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${mdiContentCopy}" fill="currentColor" /></svg>
-				</a>
-			</div>`,
-			// It has no buttons: a tap outside closes it.
-			closeByBackdropClick: true,
-			destroyOnClose: true,
+			explanation: m.make_tool_explanation(),
+			copyable: m.make_tool_prompt(),
 		});
-		dialog.el
-			?.querySelector('[data-testid="make-tool-copy"]')
-			?.addEventListener('click', async () => {
-				// Stays open if copying fails, so the prompt can be selected.
-				await navigator.clipboard.writeText(prompt);
-				dialog.close();
-				f7.toast.show({ text: m.copied(), closeTimeout: 2000 });
-			});
-		dialog.open();
 	}
 
 	const isToolFile = (path: string) => path.endsWith('.tool');
@@ -150,10 +137,10 @@
 				class="tile"
 				data-testid="tool-tile"
 				onclick={() => showTool(tool.id)}
-				use:tapHold={() => offerToolActions(tool)}
+				use:tapHold={event => offerToolActions(tool, event.currentTarget)}
 				oncontextmenu={event => {
 					event.preventDefault();
-					offerToolActions(tool);
+					offerToolActions(tool, event.currentTarget);
 				}}
 			>
 				{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
@@ -161,6 +148,32 @@
 			</button>
 		{/each}
 	</div>
+
+	<Popover class="tool-menu">
+		<List>
+			<!-- framework7-svelte's ListButton calls its onclick twice per tap. -->
+			<li>
+				<a
+					class="list-button item-link popover-close"
+					href="#share"
+					data-testid="tool-menu-share"
+					onclick={() => toolOfTheMenu && share(toolOfTheMenu)}
+				>
+					{m.tool_share()}
+				</a>
+			</li>
+			<li>
+				<a
+					class="list-button item-link popover-close text-color-red"
+					href="#delete"
+					data-testid="tool-menu-delete"
+					onclick={() => toolOfTheMenu && confirmDelete(toolOfTheMenu)}
+				>
+					{m.tool_delete()}
+				</a>
+			</li>
+		</List>
+	</Popover>
 
 	{#if dropping}
 		<div class="drop" data-testid="launcher-drop">{m.launcher_drop()}</div>

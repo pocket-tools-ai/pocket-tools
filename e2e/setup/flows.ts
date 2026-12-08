@@ -35,7 +35,7 @@ declare global {
 	}
 }
 
-/** What the long press (a right click on desktop) offers for the tool. */
+/** What a right click on the tool offers, in a menu over its tile. */
 export async function toolAction(app: App, action: 'delete') {
 	// The WebDriver server's right click sends no contextmenu event, which is
 	// what a right click opens the menu with.
@@ -45,13 +45,7 @@ export async function toolAction(app: App, action: 'delete') {
 			tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
 		tile,
 	);
-	await app.browser.$('.actions-modal.modal-in').waitForDisplayed();
-	const buttons = await app.browser.$$(
-		'.actions-modal.modal-in .actions-button',
-	);
-	// After Share.
-	const index = { delete: 1 }[action];
-	await buttons[index].click();
+	await app.$(`tool-menu-${action}`).click();
 }
 
 export function dialog(app: App) {

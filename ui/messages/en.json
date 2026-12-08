@@ -5,6 +5,8 @@
 	"launcher_empty_title": "No tools yet",
 	"launcher_empty_hint": "Tap + to create one with an AI agent, or open a link someone shares with you",
 	"tool_share": "Share",
+	"tool_share_title": "Share {name}",
+	"tool_share_explanation": "Copy this link and send it to anyone you like so they can add this tool to their pocket.",
 	"tool_broken": "A tool that no longer works",
 	"tool_sharing": "Sharing the tool…",
 	"tool_share_failed": "The tool could not be shared",

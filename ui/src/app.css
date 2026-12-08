@@ -10,18 +10,18 @@ body,
 }
 
 /* Framework7 sizes dialogs for a one-line alert. */
-.make-tool-dialog {
+.copyable-dialog {
 	--f7-dialog-width: min(400px, calc(100vw - 32px));
 }
 
-.make-tool-copyable {
+.copyable {
 	display: flex;
 	align-items: center;
 	gap: 16px;
 	margin-block-start: 12px;
 }
 
-.make-tool-prompt {
+.copyable-text {
 	flex: 1;
 	margin: 0;
 	padding: 10px 12px;
@@ -53,4 +53,25 @@ body,
    until the page scrolls; the launcher's title stays. */
 .page[data-name='launcher'] .navbar-transparent .title {
 	opacity: 1 !important;
+}
+
+/* Framework7's popovers are 260px wide, most of a phone-sized window. */
+.tool-menu {
+	--f7-popover-width: 180px;
+}
+
+/* Dark on white whatever the theme, with the quiet margin scanners need. */
+.copyable-qr {
+	width: 200px;
+	margin: 16px auto 4px;
+	padding: 8px;
+	border-radius: 12px;
+	background: #fff;
+	line-height: 0;
+}
+
+.copyable-qr svg {
+	display: block;
+	width: 100%;
+	height: auto;
 }
