@@ -37,9 +37,6 @@ pub fn run() {
     );
     #[cfg(all(not(mobile), feature = "e2e-tests"))]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
-    // Adding a tool scans its QR code; desktops paste the link instead.
-    #[cfg(mobile)]
-    let builder = builder.plugin(tauri_plugin_barcode_scanner::init());
     // A link opened while the app runs reaches the running app instead of
     // starting another. Development and the e2e tests run several side by
     // side. It must come before deep-link to hand links over.

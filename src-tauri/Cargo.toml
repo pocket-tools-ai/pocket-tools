@@ -40,9 +40,6 @@ uuid = { version = "1", features = ["v4"] }
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-wdio-webdriver = { version = "1.5", optional = true }
 
-[target."cfg(any(target_os = \"android\", target_os = \"ios\"))".dependencies]
-tauri-plugin-barcode-scanner = "2"
-
 [features]
 # Serves WebDriver on TAURI_WEBDRIVER_PORT for the end-to-end tests, and
 # leaves the coding model out.

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { mdiPlus } from '@mdi/js';
+	import { mdiContentCopy, mdiPlus, mdiViewGridPlusOutline } from '@mdi/js';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
-	import { Fab, Navbar, Page, f7 } from 'framework7-svelte';
+	import { Link, NavRight, Navbar, Page, f7 } from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import type { Tool } from '../lib/backend';
@@ -62,38 +62,33 @@
 		}
 	}
 
-	/** The link in the tool's QR code: scanned on a phone, pasted elsewhere. */
-	async function readLink(): Promise<string | undefined> {
-		if (/Android|iPhone|iPad/.test(navigator.userAgent)) {
-			const { Format, scan } =
-				await import('@tauri-apps/plugin-barcode-scanner');
-			const scanned = await scan({ formats: [Format.QRCode] });
-			return scanned.content;
-		}
-		// Handed over once the dialog has closed: Framework7 queues dialogs, so
-		// one the install opens would otherwise wait behind this one for good.
-		return new Promise(resolve => {
-			let link: string | undefined;
-			f7.dialog
-				.prompt(m.add_tool_paste(), m.launcher_add(), pasted => {
-					link = pasted;
-				})
-				.once('closed', () => resolve(link));
+	/** Tools are made by an AI agent that follows the guide on the website;
+	 * the link it ends with opens here on its own. */
+	function explainMakingATool() {
+		const prompt = m.make_tool_prompt();
+		const dialog = f7.dialog.create({
+			title: m.launcher_make(),
+			cssClass: 'make-tool-dialog',
+			text: escapeHtml(m.make_tool_explanation()),
+			content: `<div class="make-tool-copyable">
+				<p class="make-tool-prompt" data-testid="make-tool-prompt">${escapeHtml(prompt)}</p>
+				<a class="link icon-only" role="button" data-testid="make-tool-copy" aria-label="${escapeHtml(m.copy())}">
+					<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${mdiContentCopy}" fill="currentColor" /></svg>
+				</a>
+			</div>`,
+			// It has no buttons: a tap outside closes it.
+			closeByBackdropClick: true,
+			destroyOnClose: true,
 		});
-	}
-
-	// framework7-svelte's Fab calls its onclick twice per tap.
-	let adding = false;
-
-	async function addTool() {
-		if (adding) return;
-		adding = true;
-		try {
-			const link = await readLink();
-			if (link?.trim()) await installFrom(link);
-		} finally {
-			adding = false;
-		}
+		dialog.el
+			?.querySelector('[data-testid="make-tool-copy"]')
+			?.addEventListener('click', async () => {
+				// Stays open if copying fails, so the prompt can be selected.
+				await navigator.clipboard.writeText(prompt);
+				dialog.close();
+				f7.toast.show({ text: m.copied(), closeTimeout: 2000 });
+			});
+		dialog.open();
 	}
 
 	const isToolFile = (path: string) => path.endsWith('.tool');
@@ -127,10 +122,27 @@
 </script>
 
 <Page name="launcher" data-testid="launcher-page">
-	<Navbar title={m.launcher_title()} />
+	<Navbar title={m.launcher_title()} transparent>
+		<NavRight>
+			<Link
+				iconOnly
+				onclick={explainMakingATool}
+				data-testid="launcher-make"
+				aria-label={m.launcher_make()}
+			>
+				<MdiIcon path={mdiPlus} size={28} />
+			</Link>
+		</NavRight>
+	</Navbar>
 
 	{#if $tools.length === 0}
-		<p class="empty" data-testid="launcher-empty">{m.launcher_empty()}</p>
+		<div class="empty" data-testid="launcher-empty">
+			<div class="empty-icon">
+				<MdiIcon path={mdiViewGridPlusOutline} size={72} />
+			</div>
+			<h2>{m.launcher_empty_title()}</h2>
+			<p>{m.launcher_empty_hint()}</p>
+		</div>
 	{/if}
 
 	<div class="grid">
@@ -155,21 +167,36 @@
 	{#if dropping}
 		<div class="drop" data-testid="launcher-drop">{m.launcher_drop()}</div>
 	{/if}
-
-	<Fab
-		position="center-bottom"
-		onclick={addTool}
-		data-testid="launcher-add"
-		aria-label={m.launcher_add()}
-	>
-		<MdiIcon path={mdiPlus} size={32} />
-	</Fab>
 </Page>
 
 <style>
 	.empty {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
 		text-align: center;
-		margin-block-start: 30vh;
+		margin-block-start: 18vh;
+		padding-inline: 32px;
+	}
+
+	.empty-icon {
+		display: grid;
+		place-items: center;
+		width: 136px;
+		height: 136px;
+		border-radius: 50%;
+		background: rgb(from var(--f7-theme-color) r g b / 12%);
+		color: var(--f7-theme-color);
+	}
+
+	.empty h2 {
+		margin-block: 24px 8px;
+		font-size: 22px;
+	}
+
+	.empty p {
+		margin: 0;
+		max-width: 28ch;
 		opacity: 0.6;
 	}
 
@@ -177,7 +204,7 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
 		gap: 20px 12px;
-		padding: 20px 16px 120px;
+		padding: 20px 16px;
 	}
 
 	.tile {
