@@ -25,5 +25,5 @@
 </script>
 
 <App {...params}>
-	<View main url="/" />
+	<View main url="/" mdSwipeBack />
 </App>

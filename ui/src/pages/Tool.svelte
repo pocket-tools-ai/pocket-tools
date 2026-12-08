@@ -1,11 +1,8 @@
 <script lang="ts">
-	import { mdiViewGridOutline } from '@mdi/js';
 	import { Page } from 'framework7-svelte';
 
-	import MdiIcon from '../lib/MdiIcon.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { backend } from '../lib/backend';
-	import { m } from '../lib/paraglide/messages.js';
 
 	let {
 		f7router,
@@ -30,7 +27,15 @@
 			backend.closeTool(opened);
 		};
 	});
+
+	// Where there is no edge to swipe from. It only hears the key while the
+	// tool's frame does not have the keyboard.
+	function leaveOnEscape(event: KeyboardEvent) {
+		if (event.key === 'Escape') f7router.back();
+	}
 </script>
+
+<svelte:window onkeydown={leaveOnEscape} />
 
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>
 	<div class="full-screen">
@@ -38,17 +43,9 @@
 			<ToolFrame {toolId} />
 		{/if}
 	</div>
-	<!-- The tool fills the screen and swallows every touch, so this is the
-	     one way back that works on every platform. -->
-	<button
-		type="button"
-		class="leave"
-		aria-label={m.tool_leave()}
-		onclick={() => f7router.back()}
-		data-testid="tool-leave"
-	>
-		<MdiIcon path={mdiViewGridOutline} size={18} />
-	</button>
+	<!-- The tool fills the screen and swallows every touch, so the app keeps
+	     this strip for itself: a swipe that starts on it goes back. -->
+	<div class="back-edge" data-testid="tool-back-edge"></div>
 </Page>
 
 <style>
@@ -56,19 +53,12 @@
 		height: 100%;
 	}
 
-	.leave {
+	/* Inside the 30px from the edge where Framework7 starts a swipe back. */
+	.back-edge {
 		position: absolute;
-		inset-block-end: calc(10px + env(safe-area-inset-bottom));
-		inset-inline-start: 50%;
-		translate: -50% 0;
-		width: 56px;
-		height: 28px;
-		border: 0;
-		border-radius: 14px;
-		background: rgb(0 0 0 / 45%);
-		color: #fff;
-		display: grid;
-		place-items: center;
+		inset-block: 0;
+		inset-inline-start: 0;
+		width: 20px;
 		z-index: 10;
 	}
 </style>
