@@ -9,6 +9,7 @@ import {
 	addItem,
 	agreeToInstall,
 	dialog,
+	leaveTool,
 	linkTo,
 	openTool,
 	toolAction,
@@ -66,16 +67,12 @@ describe('a tool, from its link to everyone using it', () => {
 		mailbox?.stop();
 	});
 
-	/** As a person adds a tool on a desktop: + and the link from its QR code. */
-	async function addByLink(app: App, link: string) {
-		// The test id sits on the Fab's wrapper; a tap lands on its link.
-		await app.browser.$('[data-testid="launcher-add"] a').click();
-		// Earlier dialogs may still be fading out.
-		const open = '.dialog.modal-in:not(.modal-out)';
-		const input = app.browser.$(`${open} input`);
-		await input.waitForDisplayed();
-		await input.setValue(link);
-		await app.browser.$$(`${open} .dialog-button`)[1].click();
+	/** As a person opens a tool's link while the app runs. */
+	async function openLink(app: App, link: string) {
+		await app.browser.execute(
+			opened => void window.toolApiForTests.openLink(opened),
+			link,
+		);
 	}
 
 	step('a new person gets an empty launcher', async () => {
@@ -84,10 +81,10 @@ describe('a tool, from its link to everyone using it', () => {
 	});
 
 	step('adds a tool from its link', async () => {
-		await addByLink(marta!, await linkTo(mailbox, 'shopping-list'));
+		await openLink(marta!, await linkTo(mailbox, 'shopping-list'));
 		await agreeToInstall(marta!);
 		await marta!.page('tool-page', 30_000);
-		await marta!.$('tool-leave').click();
+		await leaveTool(marta!);
 		await marta!.page('launcher-page');
 		assert.equal((await marta!.$('tool-tile').getText()).trim(), 'Compra');
 	});
@@ -101,7 +98,7 @@ describe('a tool, from its link to everyone using it', () => {
 			['pomes'],
 			10_000,
 		);
-		await marta!.$('tool-leave').click();
+		await leaveTool(marta!);
 		await marta!.page('launcher-page');
 	});
 
@@ -133,21 +130,21 @@ describe('a tool, from its link to everyone using it', () => {
 			['pa', 'pomes'],
 			10_000,
 		);
-		await marta.$('tool-leave').click();
+		await leaveTool(marta);
 		await marta.page('launcher-page');
 	});
 
 	step(
 		'a link to something that is not a working tool is refused',
 		async () => {
-			await addByLink(marta!, await linkTo(mailbox, 'broken-list'));
-			// The paste dialog is still fading out when the refusal opens.
+			await openLink(marta!, await linkTo(mailbox, 'broken-list'));
+			// The "getting the tool" dialog is still fading out when the refusal opens.
 			await marta!.browser.waitUntil(
 				() =>
 					marta!.browser.execute(() =>
 						[
 							...document.querySelectorAll('.dialog.modal-in .dialog-text'),
-						].some(text => text.textContent?.includes('not a working tool')),
+						].some(text => text.textContent?.includes('not a tool that works')),
 					),
 				{ timeout: 15_000, timeoutMsg: 'the link was never refused' },
 			);
@@ -178,7 +175,7 @@ describe('a tool, from its link to everyone using it', () => {
 		]);
 		await agreeToInstall(marta);
 		await marta.page('tool-page', 30_000);
-		await marta.$('tool-leave').click();
+		await leaveTool(marta);
 		await marta.page('launcher-page');
 		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');
 	});

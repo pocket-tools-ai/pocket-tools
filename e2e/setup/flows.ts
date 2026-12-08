@@ -10,6 +10,7 @@ import type { Mailbox } from './mailbox.ts';
 export const SYNC_TIMEOUT = 60_000;
 
 interface ToolApiForTests {
+	openLink(link: string): Promise<void>;
 	toolIds(): string[];
 	call(toolId: string, method: string, args: unknown[]): Promise<unknown>;
 	logs(
@@ -48,12 +49,18 @@ export async function toolAction(app: App, action: 'delete') {
 	const buttons = await app.browser.$$(
 		'.actions-modal.modal-in .actions-button',
 	);
-	const index = { delete: 0 }[action];
+	// After Share.
+	const index = { delete: 1 }[action];
 	await buttons[index].click();
 }
 
 export function dialog(app: App) {
 	return app.browser.$('.dialog.modal-in');
+}
+
+/** As on a desktop, where there is no edge to swipe back from. */
+export async function leaveTool(app: App) {
+	await app.browser.keys('Escape');
 }
 
 export async function openTool(app: App) {

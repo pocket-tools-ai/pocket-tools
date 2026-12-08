@@ -24,8 +24,8 @@ const shot = async (name: string) => {
 try {
 	await app.page('launcher-empty');
 	await shot('3-launcher-empty');
-	await app.browser.$('[data-testid="launcher-add"] a').click();
-	await shot('4-add-dialog');
+	await app.browser.$('[data-testid="launcher-make"]').click();
+	await shot('4-make-dialog');
 	await app.quit();
 
 	for (const tool of ['shopping-list', 'secret-lists']) {

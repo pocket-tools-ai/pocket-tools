@@ -1,5 +1,6 @@
 import type { EphemeralMessage, ToolLog, ToolMember } from './backend';
 import { backend } from './backend';
+import { installFrom } from './links';
 
 declare global {
 	interface Window {
@@ -33,6 +34,8 @@ function watch<T>(
 }
 
 const toolApiForTests = {
+	/** As the system hands the running app a link the person opened. */
+	openLink: installFrom,
 	toolIds: () => backend.tools.value.map(tool => tool.id),
 	call: (toolId: string, method: string, args: unknown[]) =>
 		backend.toolApi(toolId).call(method, args),
