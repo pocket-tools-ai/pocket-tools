@@ -5,6 +5,9 @@ import 'scripts/mailbox.just'
 # start the app with its dev tools
 mod dev 'scripts/dev.just'
 
+# run and build the app on an android phone
+mod android 'scripts/android.just'
+
 # build the tools server's docker image and run it on a digital ocean droplet
 mod infra 'scripts/infra.just'
 

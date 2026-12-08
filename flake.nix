@@ -13,6 +13,7 @@
     inputs.flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
         ./nix/docker.nix
+        ./nix/android.nix
         ./crates/tools-server/default.nix
       ];
 
@@ -24,7 +25,7 @@
       ];
 
       perSystem =
-        { lib, system, ... }:
+        { lib, system, self', ... }:
         let
           overlays = [ (import inputs.rust-overlay) ];
           pkgs = import inputs.nixpkgs { inherit system overlays; };
@@ -49,6 +50,7 @@
               pkgs."nodejs_${nodeVersion}"
               pkgs.pnpm
               pkgs.cargo-nextest
+              pkgs.doctl
               pkgs.jq
               pkgs.pkg-config
               # openssl-sys is built from source and its configure step is a perl script.
@@ -76,6 +78,24 @@
               ]
             );
             shellHook = hostBuildEnvHook;
+          };
+
+          devShells.androidDev = pkgs.mkShell {
+            packages = [
+              rust
+              pkgs."nodejs_${nodeVersion}"
+              pkgs.pnpm
+              pkgs.jdk
+              pkgs.cmake
+              pkgs.perl
+            ];
+            inputsFrom = [ self'.devShells.androidSdk ];
+            shellHook = hostBuildEnvHook + ''
+              # The nix shell exports PKG_CONFIG, which the pkg-config crate
+              # takes as "prepared for cross-compilation": build scripts would
+              # then link this computer's libraries into the Android targets.
+              export PKG_CONFIG_ALLOW_CROSS=0
+            '';
           };
         };
     };

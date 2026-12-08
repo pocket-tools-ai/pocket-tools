@@ -25,6 +25,10 @@ pub fn mailbox_url() -> Option<String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // On a phone in development Tauri fetches the pages from the dev server
+    // with the reqwest it shares with iroh, which iroh sets to bring no
+    // cryptography of its own: without this it panics as the window opens.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     filesystem::init_data_dir();
     // To the terminal and to a file in the app's log folder, which `DATA_DIR`
     // keeps apart per instance.

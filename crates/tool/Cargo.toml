@@ -17,3 +17,8 @@ tempfile = "3.27.0"
 
 [lints]
 workspace = true
+
+# rquickjs ships ready-made bindings for desktops only; for phones they are
+# generated as it builds.
+[target."cfg(any(target_os = \"android\", target_os = \"ios\"))".dependencies]
+rquickjs = { version = "0.15.0", features = ["bindgen"] }
