@@ -38,19 +38,24 @@ as Caddy does by default, and never expose its HTTP port directly.
 
 The same way as Dash Chat's servers: nix builds a docker image, the GitHub
 container registry holds it, and a droplet runs it behind Caddy, which gets
-the HTTPS certificate. You need `nix`, `docker` (logged in to `ghcr.io`),
-`doctl` (logged in to the DigitalOcean account) and `jq`.
+the HTTPS certificate. The mailbox it hands tools to is deployed next to it:
+Dash Chat's mailbox server, at the revision `scripts/mailbox.just` pins. You
+need `nix`, `docker` (logged in to `ghcr.io`), `doctl` (logged in to the
+DigitalOcean account) and `jq`.
 
-1. Check `.env.production`: the domain the server will answer at and the
-   DigitalOcean project its droplet goes in. Set `MAILBOX_URL` to the mailbox
-   tools are handed to.
-2. Run `ENV=production just infra deploy`. It builds and pushes the image for
-   the app's current version if the registry does not have it yet, creates
-   the droplet, points the domain at it (or prints the A record to set, if
-   DigitalOcean does not host the domain's zone), waits for HTTPS and checks
-   the health route.
+1. Check `.env.production`: the domains the two servers will answer at and
+   the DigitalOcean project their droplets go in.
+2. Run `ENV=production just infra deploy-all`. For the app's current version
+   and each server, the mailbox first, it builds and pushes the image if the
+   registry does not have it yet, creates the droplet, points the domain at
+   it (or prints the A record to set, if DigitalOcean does not host the
+   domain's zone), waits for HTTPS and checks the health route.
+   `ENV=production just infra tools-server deploy` does the same for the
+   tools server alone.
 
-Each step is also a recipe of its own (`just infra build`, `push`,
-`create-droplet`, `point-domain`, `await-https`, `check`); `just --list infra`
-shows them. The server keeps no state, so a new version is simply a new
-droplet.
+Each step is also a recipe of its own: `build`, `push`, `create-droplet` and
+`check` under `just infra tools-server` and `just infra mailbox-server`, and
+`point-domain`, `await-https` and `check` under `just infra`;
+`just --list --list-submodules` shows them. The tools server keeps no state,
+so a new version is simply a new droplet. The mailbox keeps the tools it was
+handed, for a week, on its droplet's disk.
