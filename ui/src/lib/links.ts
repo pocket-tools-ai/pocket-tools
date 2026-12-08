@@ -5,6 +5,7 @@ import { f7 } from 'framework7-svelte';
 import { type Checked, backend } from './backend';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
+import { showTool } from './show-tool';
 
 /** Gets the tool a link or a tool file points to, shows it, and installs it
  * if the person agrees; one installed before just opens. */
@@ -20,7 +21,7 @@ export async function installFrom(url: string) {
 		checking.close();
 	}
 	if (checked.kind === 'alreadyInstalled') {
-		openTool(checked.toolId);
+		await showTool(checked.toolId);
 		return;
 	}
 	const { pendingId, name, icon, iconType } = checked;
@@ -37,16 +38,13 @@ export async function installFrom(url: string) {
 				{
 					text: m.install_accept(),
 					strong: true,
-					onClick: () => backend.install(pendingId).then(openTool, failed),
+					onClick: () =>
+						backend.install(pendingId).then(showTool).catch(failed),
 				},
 			],
 			on: { closed: () => URL.revokeObjectURL(iconUrl) },
 		})
 		.open();
-}
-
-function openTool(toolId: string) {
-	f7.views.main.router.navigate(`/tool/${toolId}/`);
 }
 
 function failed(error: unknown) {

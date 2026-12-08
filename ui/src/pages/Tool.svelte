@@ -4,17 +4,13 @@
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { backend } from '../lib/backend';
 
-	let {
-		f7router,
-		f7route,
-	}: {
-		f7router: { back: () => void };
-		f7route: { params: { toolId: string } };
-	} = $props();
+	let { f7route }: { f7route: { params: { toolId: string } } } = $props();
 
 	const toolId = $derived(f7route.params.toolId);
 
-	// The tool's network runs only while the tool is on screen.
+	// The tool's network runs only while the tool is on screen. A tool's own
+	// window is destroyed without this page leaving, so the app closes its
+	// network itself.
 	let networkOpen = $state(false);
 	$effect(() => {
 		const opened = toolId;
@@ -27,15 +23,7 @@
 			backend.closeTool(opened);
 		};
 	});
-
-	// Where there is no edge to swipe from. It only hears the key while the
-	// tool's frame does not have the keyboard.
-	function leaveOnEscape(event: KeyboardEvent) {
-		if (event.key === 'Escape') f7router.back();
-	}
 </script>
-
-<svelte:window onkeydown={leaveOnEscape} />
 
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>
 	<div class="full-screen">

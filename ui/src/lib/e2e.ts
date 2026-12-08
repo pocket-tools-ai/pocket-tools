@@ -1,3 +1,5 @@
+import { listen } from '@tauri-apps/api/event';
+
 import type { EphemeralMessage, ToolLog, ToolMember } from './backend';
 import { backend } from './backend';
 import { installFrom } from './links';
@@ -64,12 +66,10 @@ const toolApiForTests = {
  * tests reach a tool's data the way the tool itself does. */
 export function exposeToolApiToTests() {
 	window.toolApiForTests = toolApiForTests;
-	const closeTool = backend.closeTool.bind(backend);
-	backend.closeTool = async (toolId: string) => {
+	listen<string>('tool-closed', ({ payload: toolId }) => {
 		for (const watched of watchedByTool.get(toolId)?.values() ?? []) {
 			watched.stop();
 		}
 		watchedByTool.delete(toolId);
-		await closeTool(toolId);
-	};
+	});
 }

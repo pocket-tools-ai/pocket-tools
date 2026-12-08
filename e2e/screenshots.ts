@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { App } from './setup/app.ts';
-import { agreeToInstall, linkTo } from './setup/flows.ts';
+import {
+	agreeToInstall,
+	linkTo,
+	toolWindow,
+	untilToolShown,
+} from './setup/flows.ts';
 import { startMailbox } from './setup/mailbox.ts';
 
 const out = path.resolve(process.argv[2] ?? 'screenshots');
@@ -32,8 +37,11 @@ try {
 		app = await App.launch(device, mailbox.url, [await linkTo(mailbox, tool)]);
 		if (tool === 'shopping-list') await shot('5-install-dialog');
 		await agreeToInstall(app);
-		await app.page('tool-page', 60_000);
-		if (tool === 'shopping-list') await shot('6-tool');
+		await untilToolShown(app, 60_000);
+		if (tool === 'shopping-list') {
+			await app.browser.switchToWindow((await toolWindow(app))!);
+			await shot('6-tool');
+		}
 		await app.quit();
 	}
 	app = await App.launch(device, mailbox.url);

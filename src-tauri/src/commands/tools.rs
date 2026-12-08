@@ -12,9 +12,38 @@ use crate::{
 };
 
 #[tauri::command]
-pub async fn delete_tool(tools: State<'_, Tools>, tool_id: String) -> Result<(), CommandError> {
+pub async fn delete_tool(
+    app: AppHandle,
+    tools: State<'_, Tools>,
+    tool_id: String,
+) -> Result<(), CommandError> {
+    #[cfg(desktop)]
+    crate::tool_windows::close(&app, &tool_id);
+    #[cfg(mobile)]
+    let _ = app;
     tools.uninstall(&tool_id).await?;
     Ok(())
+}
+
+/// Shows the tool in a window of its own and answers true, where there are
+/// windows; a phone answers false and shows it in the one it has.
+#[tauri::command]
+pub async fn show_tool_window(
+    app: AppHandle,
+    tools: State<'_, Tools>,
+    tool_id: String,
+) -> Result<bool, CommandError> {
+    #[cfg(desktop)]
+    {
+        let tool = tools.get(&tool_id).await?;
+        crate::tool_windows::show(&app, &tool_id, &tool.manifest.name).await?;
+        Ok(true)
+    }
+    #[cfg(mobile)]
+    {
+        let _ = (app, tools, tool_id);
+        Ok(false)
+    }
 }
 
 /// A shared tool, checked: waiting for the person to agree to install it, or

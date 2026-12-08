@@ -16,6 +16,7 @@ import {
 	toolFile,
 	topicRef,
 	untilTexts,
+	untilToolShown,
 } from '../setup/flows.ts';
 import { type Mailbox, startMailbox } from '../setup/mailbox.ts';
 
@@ -83,7 +84,7 @@ describe('a tool, from its link to everyone using it', () => {
 	step('adds a tool from its link', async () => {
 		await openLink(marta!, await linkTo(mailbox, 'shopping-list'));
 		await agreeToInstall(marta!);
-		await marta!.page('tool-page', 30_000);
+		await untilToolShown(marta!, 30_000);
 		await leaveTool(marta!);
 		await marta!.page('launcher-page');
 		assert.equal((await marta!.$('tool-tile').getText()).trim(), 'Compra');
@@ -108,7 +109,7 @@ describe('a tool, from its link to everyone using it', () => {
 			await linkTo(mailbox, 'shopping-list'),
 		]);
 		await agreeToInstall(joan);
-		await joan.page('tool-page', 60_000);
+		await untilToolShown(joan, 60_000);
 		await untilTexts(joan, await topicRef(joan, 'items'), ['pomes']);
 	});
 
@@ -174,7 +175,7 @@ describe('a tool, from its link to everyone using it', () => {
 			toolFile('shopping-list', dir),
 		]);
 		await agreeToInstall(marta);
-		await marta.page('tool-page', 30_000);
+		await untilToolShown(marta, 30_000);
 		await leaveTool(marta);
 		await marta.page('launcher-page');
 		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');

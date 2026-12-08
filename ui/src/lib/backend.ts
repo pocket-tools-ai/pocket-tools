@@ -131,6 +131,12 @@ export class Backend {
 		return invoke<string[]>('take_opened_files');
 	}
 
+	/** Shows the tool in a window of its own, where there are windows;
+	 * resolves with whether it did. */
+	showToolWindow(toolId: string) {
+		return invoke<boolean>('show_tool_window', { toolId });
+	}
+
 	/** Starts the tool's network, which runs until `closeTool`. */
 	openTool(toolId: string) {
 		return invoke<void>('open_tool', { toolId });

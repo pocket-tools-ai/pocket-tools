@@ -7,6 +7,8 @@ mod opened_files;
 mod pending_installs;
 mod sharing;
 mod tool_protocol;
+#[cfg(desktop)]
+mod tool_windows;
 mod tools;
 
 use std::sync::Arc;
@@ -83,6 +85,8 @@ pub fn run() {
             })?;
             let node = Arc::new(node);
             app.manage(pending_installs::PendingInstalls::default());
+            #[cfg(desktop)]
+            app.manage(tool_windows::ToolWindows::default());
             let events = app.handle().clone();
             app.manage(tools::Tools::new(
                 files.clone(),
@@ -131,6 +135,7 @@ pub fn run() {
             commands::personal::subscribe_to_tools,
             commands::blobs::put_blob,
             commands::tools::delete_tool,
+            commands::tools::show_tool_window,
             commands::tools::check_tool,
             commands::tools::install,
             commands::tools::cancel_install,

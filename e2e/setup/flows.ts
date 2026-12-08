@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { App } from './app.ts';
+import { type App, UI_TIMEOUT } from './app.ts';
 import type { Mailbox } from './mailbox.ts';
 
 /** Syncing goes through the mailbox, which is polled. */
@@ -58,14 +58,39 @@ export function dialog(app: App) {
 	return app.browser.$('.dialog.modal-in');
 }
 
-/** As on a desktop, where there is no edge to swipe back from. */
+const LAUNCHER_WINDOW = 'main';
+
+export async function toolWindow(app: App) {
+	const windows = await app.browser.getWindowHandles();
+	return windows.find(window => window.startsWith('tool-'));
+}
+
+/** Waits for the tool to show in its own window, as on a desktop, and goes
+ * back to driving the launcher's. */
+export async function untilToolShown(app: App, timeout = UI_TIMEOUT) {
+	await app.browser.waitUntil(
+		async () => (await toolWindow(app)) !== undefined,
+		{ timeout, timeoutMsg: 'the tool never got its window' },
+	);
+	await app.browser.switchToWindow((await toolWindow(app))!);
+	await app.$('tool-frame').waitForDisplayed({ timeout });
+	await app.browser.switchToWindow(LAUNCHER_WINDOW);
+}
+
+/** As a person closes the tool's window. */
 export async function leaveTool(app: App) {
-	await app.browser.keys('Escape');
+	await app.browser.switchToWindow((await toolWindow(app))!);
+	await app.browser.closeWindow();
+	await app.browser.switchToWindow(LAUNCHER_WINDOW);
+	await app.browser.waitUntil(
+		async () => (await toolWindow(app)) === undefined,
+		{ timeoutMsg: "the tool's window never closed" },
+	);
 }
 
 export async function openTool(app: App) {
 	await app.$('tool-tile').click();
-	await app.page('tool-page');
+	await untilToolShown(app);
 }
 
 /** Calls the tool API of the app's only tool, as the tool itself would. */

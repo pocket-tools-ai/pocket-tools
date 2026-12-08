@@ -15,6 +15,7 @@ import {
 	untilHeard,
 	untilMembers,
 	untilTexts,
+	untilToolShown,
 } from '../setup/flows.ts';
 import { type Mailbox, startMailbox } from '../setup/mailbox.ts';
 
@@ -58,7 +59,7 @@ describe('a private topic, between the people in it', () => {
 			await linkTo(mailbox, 'secret-lists'),
 		]);
 		await agreeToInstall(withTool);
-		await withTool.page('tool-page', 60_000);
+		await untilToolShown(withTool, 60_000);
 		return withTool;
 	}
 

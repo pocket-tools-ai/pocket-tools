@@ -9,11 +9,9 @@
 	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
+	import { showTool } from '../lib/show-tool';
 	import { tapHold } from '../lib/tap-hold';
 	import { useSignal } from '../lib/use-signal';
-
-	let { f7router }: { f7router: { navigate: (url: string) => void } } =
-		$props();
 
 	const tools = useSignal(() => backend.tools.value);
 
@@ -151,7 +149,7 @@
 				type="button"
 				class="tile"
 				data-testid="tool-tile"
-				onclick={() => f7router.navigate(`/tool/${tool.id}/`)}
+				onclick={() => showTool(tool.id)}
 				use:tapHold={() => offerToolActions(tool)}
 				oncontextmenu={event => {
 					event.preventDefault();
