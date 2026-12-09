@@ -388,6 +388,31 @@ async fn new_rules_leave_what_was_written_as_it_was() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn rules_that_were_replaced_do_not_come_back() {
+    let (_mailbox, url) = mailbox().await;
+    let marta = Device::new(&url).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    marta
+        .tools
+        .publish_version(&compra, bundle(with_quantities("Compra")))
+        .await
+        .unwrap();
+    let with_quantities = record(&marta, &compra);
+
+    // Undoing a rule change takes rules that differ in something: the first
+    // ones, exactly as they were, are refused before anything is published.
+    let undone = marta
+        .tools
+        .publish_version(&compra, bundle(shopping_list("Compra")))
+        .await;
+    assert!(undone.is_err(), "{undone:?}");
+    assert_eq!(record(&marta, &compra), with_quantities);
+    let node = marta.tools.open(&compra).await.unwrap();
+    assert_eq!(node.store().versions().unwrap().len(), 2);
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn only_the_author_publishes_versions() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
