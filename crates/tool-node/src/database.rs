@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS operations (
     origin TEXT,
     UNIQUE (topic, author, seq)
 );
+CREATE INDEX IF NOT EXISTS operations_by_origin ON operations (topic, origin);
 ";
 
 pub struct Database {
@@ -55,8 +56,6 @@ impl Database {
 
     fn prepared(connection: Connection) -> Result<Self, DatabaseError> {
         connection.execute_batch(SCHEMA)?;
-        drop_network_columns(&connection)?;
-        add_origin_column(&connection)?;
         Ok(Database { connection })
     }
 
@@ -351,40 +350,6 @@ impl Database {
             .op(hash)?
             .filter(|stored| stored.status == Status::Valid))
     }
-}
-
-/// Databases made when they held several networks have a column saying
-/// which; each network now has its own database.
-fn drop_network_columns(connection: &Connection) -> Result<(), DatabaseError> {
-    for table in ["topics", "operations"] {
-        let has_network: bool = connection.query_row(
-            &format!(
-                "SELECT COUNT(*) > 0 FROM pragma_table_info('{table}') WHERE name = 'network'"
-            ),
-            [],
-            |row| row.get(0),
-        )?;
-        if has_network {
-            connection.execute_batch(&format!("ALTER TABLE {table} DROP COLUMN network"))?;
-        }
-    }
-    Ok(())
-}
-
-/// Databases made before migrations don't say where an operation came from.
-fn add_origin_column(connection: &Connection) -> Result<(), DatabaseError> {
-    let has_origin: bool = connection.query_row(
-        "SELECT COUNT(*) > 0 FROM pragma_table_info('operations') WHERE name = 'origin'",
-        [],
-        |row| row.get(0),
-    )?;
-    if !has_origin {
-        connection.execute_batch("ALTER TABLE operations ADD COLUMN origin TEXT")?;
-    }
-    connection.execute_batch(
-        "CREATE INDEX IF NOT EXISTS operations_by_origin ON operations (topic, origin)",
-    )?;
-    Ok(())
 }
 
 pub struct StoredOp {

@@ -39,25 +39,19 @@ pub struct ToolRecord {
     /// The zip the tool runs now.
     pub bundle_hash: String,
     pub network_id: String,
-    /// The tool's topic: `<owner>.<nonce>`. Missing only on records written
-    /// before tools had one; they get one at the next start.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub tool_key: Option<String>,
+    /// The tool's topic: `<owner>.<nonce>`.
+    pub tool_key: String,
     /// The version of the tool's topic this device runs, or builds on when it
     /// runs an edit of its own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
+    pub version: String,
     /// Runs an edit of the look this device made and suggested to the owner,
     /// over `version`, until the owner publishes a newer version.
-    #[serde(default)]
     pub local_edit: bool,
     /// A newer version that could not be verified: this device stays on the
     /// one it has, which can still be cloned.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub untrusted_version: Option<String>,
     /// Shared by link, or installed from one: its versions' zips go to the
     /// mailbox for others to fetch. A tool never shared stays on the device.
-    #[serde(default)]
     pub shared: bool,
 }
 
@@ -229,8 +223,8 @@ mod tests {
             tool_id: "compra".to_string(),
             bundle_hash: "a".repeat(64),
             network_id: "b".repeat(64),
-            tool_key: None,
-            version: None,
+            tool_key: format!("{}.{}", "c".repeat(64), "d".repeat(32)),
+            version: "e".repeat(64),
             local_edit: false,
             untrusted_version: None,
             shared: false,

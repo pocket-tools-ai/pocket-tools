@@ -122,8 +122,7 @@ pub struct ChangeRequestView {
 }
 
 impl Tools {
-    /// Starts following every installed tool's topic, and gives a topic to
-    /// tools recorded before they had one.
+    /// Starts following every installed tool's topic.
     pub async fn start(&self) {
         if let Some(mut checks) = locked(&self.pending_update_checks).take() {
             let tools = self.clone();
@@ -140,32 +139,8 @@ impl Tools {
             });
         }
         for record in self.recorded() {
-            if record.tool_key.is_none()
-                && let Err(error) = self.adopt(&record).await
-            {
-                log::error!("Could not give {} a topic: {error}", record.tool_id);
-                continue;
-            }
             self.follow_versions(&record.tool_id);
         }
-    }
-
-    /// A tool recorded before tools had topics becomes this device's: it
-    /// moves to the network of its key, empty.
-    async fn adopt(&self, record: &ToolRecord) -> Result<(), ToolsError> {
-        let _changing = self.changing.lock().await;
-        let key = self.registry.new_key();
-        let tool = self.get(&record.tool_id).await?;
-        let tool = Arc::new((*tool).clone().for_tool_key(&key.to_string()));
-        let version = self.publish_first_version(&key, &tool, None).await?;
-        locked(&self.compiled).insert(record.tool_id.clone(), tool.clone());
-        self.save_record(ToolRecord {
-            network_id: tool.network_id().to_hex().to_string(),
-            tool_key: Some(key.to_string()),
-            version: Some(version),
-            ..record.clone()
-        })
-        .await
     }
 
     /// Gets the tool a link names: its topic, its newest version and that
@@ -178,7 +153,7 @@ impl Tools {
         if let Some(installed) = self
             .recorded()
             .into_iter()
-            .find(|record| record.tool_key.as_deref() == Some(key.to_string().as_str()))
+            .find(|record| record.tool_key == key.to_string())
         {
             return Ok(Err(installed.tool_id));
         }
@@ -244,8 +219,8 @@ impl Tools {
             tool_id: tool_id.clone(),
             bundle_hash,
             network_id,
-            tool_key: Some(key.to_string()),
-            version: Some(version),
+            tool_key: key.to_string(),
+            version,
             local_edit: false,
             untrusted_version: None,
             // Installed from a link, it is shared already.
@@ -383,10 +358,7 @@ impl Tools {
             return Ok(EditOutcome::Published { version });
         }
         let current = self.get(tool_id).await?;
-        let based_on = record
-            .version
-            .clone()
-            .ok_or_else(|| ToolsError::Refused("this tool has no version yet".to_string()))?;
+        let based_on = record.version.clone();
         // The owner fetches it from the mailbox.
         let bundle_hash = self.upload(&edited, true).await?;
         let change_request = self
@@ -520,7 +492,7 @@ impl Tools {
         self.save_record(ToolRecord {
             bundle_hash: bundle,
             network_id: tool.network_id().to_hex().to_string(),
-            version: Some(version.clone()),
+            version: version.clone(),
             local_edit: false,
             untrusted_version: None,
             ..record.clone()
@@ -804,7 +776,7 @@ impl Tools {
         let Some(latest) = state.latest_version().cloned() else {
             return Ok(UpdateOutcome::UpToDate);
         };
-        let already = record.version.as_deref() == Some(latest.hash.as_str())
+        let already = record.version == latest.hash
             || record.untrusted_version.as_deref() == Some(latest.hash.as_str());
         if already {
             return Ok(UpdateOutcome::UpToDate);
@@ -858,7 +830,7 @@ impl Tools {
         self.save_record(ToolRecord {
             bundle_hash: bundle_hash.clone(),
             network_id: tool.network_id().to_hex().to_string(),
-            version: Some(latest.hash.clone()),
+            version: latest.hash.clone(),
             local_edit: false,
             untrusted_version: None,
             ..record.clone()
@@ -885,8 +857,7 @@ impl Tools {
     pub(super) fn follow_versions(&self, tool_id: &str) {
         let Some(key) = self
             .record(tool_id)
-            .and_then(|record| record.tool_key)
-            .and_then(|key| key.parse::<ToolKey>().ok())
+            .and_then(|record| record.tool_key.parse::<ToolKey>().ok())
         else {
             return;
         };

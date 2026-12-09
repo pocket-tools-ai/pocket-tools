@@ -122,16 +122,15 @@ impl Tools {
         if let Some(tool) = locked(&self.compiled).get(tool_id) {
             return Ok(tool.clone());
         }
-        let key = self.record(tool_id).and_then(|record| record.tool_key);
+        let record = self
+            .record(tool_id)
+            .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
         // Compiling a tool plays its scenarios: off the async threads, and
         // without holding up every other tool meanwhile.
         let files = self.files.clone();
         let id = tool_id.to_string();
         let tool = off_the_runtime(move || load(&files, &id)).await?;
-        let tool = Arc::new(match key {
-            Some(key) => tool.for_tool_key(&key),
-            None => tool,
-        });
+        let tool = Arc::new(tool.for_tool_key(&record.tool_key));
         locked(&self.compiled).insert(tool_id.to_string(), tool.clone());
         Ok(tool)
     }
@@ -196,11 +195,7 @@ impl Tools {
     }
 
     fn key_of(&self, record: &ToolRecord) -> Result<ToolKey, ToolsError> {
-        let key = record
-            .tool_key
-            .as_deref()
-            .ok_or_else(|| ToolsError::Refused("this tool has no topic yet".to_string()))?;
-        Ok(key.parse()?)
+        Ok(record.tool_key.parse()?)
     }
 
     /// Writes the record to the personal space, and waits until it shows, so

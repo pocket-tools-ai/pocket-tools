@@ -84,7 +84,7 @@ async fn until_items(device: &Device, tool_id: &str, expected: &[(&str, &str)]) 
 async fn until_version(device: &Device, tool_id: &str, version: &str) {
     until("the device runs the version", async || {
         let record = record(device, tool_id);
-        (record.version.as_deref() == Some(version)).then_some(())
+        (record.version == version).then_some(())
     })
     .await;
 }
@@ -358,7 +358,7 @@ async fn new_rules_carry_the_data_over_and_hand_back_what_came_too_late() {
     // Written in the old network after the version: too late to be migrated.
     add_item(&joan, &joans, "llet").await;
     until("Joan has the new version's topic", async || {
-        let key = record(&joan, &joans).tool_key.unwrap().parse().unwrap();
+        let key = record(&joan, &joans).tool_key.parse().unwrap();
         let state = joan.registry.state(&key).await.unwrap();
         (state.latest_version().map(|v| v.hash.as_str()) == Some(version.as_str())).then_some(())
     })
@@ -448,7 +448,7 @@ async fn a_migration_that_does_not_add_up_keeps_everyone_on_the_old_version() {
 
     // A dishonest owner publishes new rules whose migration drops Joan's
     // item, and says it made nothing.
-    let key = before.tool_key.clone().unwrap().parse().unwrap();
+    let key = before.tool_key.parse().unwrap();
     let new_rules = std::sync::Arc::new(compile(with_quantities("Compra")));
     let bundle_hash = marta.tools.upload(&new_rules, true).await.unwrap();
     let old_rules = marta
@@ -509,7 +509,7 @@ async fn a_version_whose_zip_has_other_rules_than_it_says_is_refused() {
         .install_link(&marta.tools.share_link(&compra).await.unwrap())
         .await;
     let before = record(&joan, &joans);
-    let key = before.tool_key.clone().unwrap().parse().unwrap();
+    let key = before.tool_key.parse().unwrap();
     // New rules, said to be the old ones, with no migration.
     let sneaky = std::sync::Arc::new(compile(with_quantities("Compra")));
     let bundle_hash = marta.tools.upload(&sneaky, true).await.unwrap();
