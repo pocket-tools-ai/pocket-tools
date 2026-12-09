@@ -535,6 +535,15 @@ async fn a_bundle_its_owner_never_published_is_not_installed() {
     let refused = pere.tools.check(forged).await;
     assert!(matches!(refused, Err(ToolsError::Refused(_))));
     assert!(pere.tools.recorded().is_empty());
+    let network = record(&marta, &compra).network_id;
+    assert!(
+        !pere
+            .files
+            .network_dir(&network)
+            .unwrap()
+            .join("data.db")
+            .exists()
+    );
     marta.close().await;
     pere.close().await;
 }

@@ -1,7 +1,6 @@
-//! The networks of the tools open right now. A network's node runs while one
-//! of its tools is open (and briefly after, to deliver); closed tools catch
-//! up through mailboxes when opened. Tools with the same rules share their
-//! data, so they share the node too.
+//! The networks of the tools open right now. A network's node runs while its
+//! tool is open (and briefly after, to deliver); closed tools catch up
+//! through mailboxes when opened.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -32,7 +31,8 @@ struct OpenNetwork {
 #[derive(Default)]
 pub(super) struct Networks {
     open: HashMap<String, OpenNetwork>,
-    /// The network each open tool (or migration, checking one) holds open.
+    /// The network each open tool holds open, or the app itself while it
+    /// checks or publishes a version.
     holders: HashMap<String, String>,
     /// Nodes handing what they published to mailboxes before closing.
     leaving: HashMap<String, JoinHandle<()>>,
@@ -148,6 +148,29 @@ impl Tools {
         if let Some(leaving) = leaving {
             let _ = leaving.await;
         }
+    }
+
+    /// Removes everything this device stores of a network, unless a tool on
+    /// this device lives there or something holds it open. For networks
+    /// joined only to check a tool that was then not installed.
+    pub(super) async fn forget(&self, network: &str) -> std::io::Result<()> {
+        if self
+            .recorded()
+            .iter()
+            .any(|record| record.network_id == network)
+        {
+            return Ok(());
+        }
+        // Held until the folder is gone, so nothing opens it meanwhile.
+        let mut networks = self.networks.lock().await;
+        if networks.open.contains_key(network) {
+            return Ok(());
+        }
+        if let Some(leaving) = networks.leaving.remove(network) {
+            let _ = leaving.await;
+        }
+        let dir = self.files.network_dir(network)?;
+        std::fs::remove_dir_all(dir)
     }
 
     /// Takes the tool off its node, and hands back the node if it was the

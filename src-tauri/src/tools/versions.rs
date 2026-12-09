@@ -81,6 +81,9 @@ impl Tools {
         let published = until_published(&node, &bundle_hash).await;
         self.release(&holder).await;
         if !published {
+            // Nothing of a network this device has no tool in is kept.
+            let _changing = self.changing.lock().await;
+            self.forget(&network).await?;
             return Err(ToolsError::Refused(
                 "this tool could not be checked: its owner's versions have not arrived, or this is not one of them"
                     .to_string(),
@@ -95,19 +98,10 @@ impl Tools {
     /// from its network goes, unless a tool on this device lives there.
     pub async fn discard(&self, pending: PendingInstall) -> Result<(), ToolsError> {
         let _changing = self.changing.lock().await;
-        let network = hex(pending.tool.network_id());
-        if pending.tool.identity().is_none()
-            || self
-                .recorded()
-                .iter()
-                .any(|record| record.network_id == network)
-        {
+        if pending.tool.identity().is_none() {
             return Ok(());
         }
-        self.closed(&network).await;
-        let dir = self.files.network_dir(&network)?;
-        std::fs::remove_dir_all(dir)?;
-        Ok(())
+        Ok(self.forget(&hex(pending.tool.network_id())).await?)
     }
 
     /// Installs a checked tool; gives its id. One that was nobody's becomes

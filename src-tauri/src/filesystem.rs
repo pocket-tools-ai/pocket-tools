@@ -64,8 +64,8 @@ impl FileSystem {
         Ok(credentials)
     }
 
-    /// Everything one tool's node stores. Tools that only look different
-    /// share it.
+    /// Everything one tool's node stores: every version of the tool keeps
+    /// the same one.
     pub fn network_dir(&self, network_id: &str) -> io::Result<PathBuf> {
         let dir = self.app_data_dir.join("networks").join(network_id);
         fs::create_dir_all(&dir)?;
