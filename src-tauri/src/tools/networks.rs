@@ -10,10 +10,11 @@ use std::{
 };
 
 use tokio::task::JoinHandle;
+use tool::Tool;
 use tool_node::{EphemeralMessage, ToolNode};
 
-use super::{Tools, locked};
-use crate::{commands::CommandError, mailbox_url};
+use super::Tools;
+use crate::commands::CommandError;
 
 /// How long a closed tool's node may keep running to hand what this device
 /// published to its mailboxes.
@@ -31,6 +32,8 @@ struct OpenNetwork {
 #[derive(Default)]
 pub(super) struct Networks {
     open: HashMap<String, OpenNetwork>,
+    /// The network each open tool (or migration, checking one) holds open.
+    holders: HashMap<String, String>,
     /// Nodes handing what they published to mailboxes before closing.
     leaving: HashMap<String, JoinHandle<()>>,
 }
@@ -40,11 +43,29 @@ impl Tools {
     /// closed.
     pub async fn open(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
         let tool = self.get(tool_id).await?;
+        self.open_as(tool_id, tool).await
+    }
+
+    /// Opens the network of `tool`'s data for `holder`, until it calls
+    /// `close` with the same name: an open tool, or a migration reading an
+    /// older version's network.
+    pub(super) async fn open_as(
+        &self,
+        holder: &str,
+        tool: Arc<Tool>,
+    ) -> Result<Arc<ToolNode>, CommandError> {
         let network = tool.network_id().to_hex().to_string();
         let mut networks = self.networks.lock().await;
+        if let Some(held) = networks.holders.get(holder)
+            && held != &network
+        {
+            return Err(format!("{holder} holds another network open").into());
+        }
         if let Some(open) = networks.open.get_mut(&network) {
-            open.tools.insert(tool_id.to_string());
-            return Ok(open.node.clone());
+            open.tools.insert(holder.to_string());
+            let node = open.node.clone();
+            networks.holders.insert(holder.to_string(), network);
+            return Ok(node);
         }
         // Its databases are still in use until the node that is leaving closes.
         if let Some(leaving) = networks.leaving.remove(&network) {
@@ -53,24 +74,32 @@ impl Tools {
         let dir = self.files.network_dir(&network)?;
         let credentials = self.files.credentials()?;
         let node = Arc::new(ToolNode::open(tool, credentials, &dir).await?);
-        if let Some(url) = mailbox_url() {
-            node.connect_mailbox(&url).await;
+        if let Some(url) = &self.mailbox_url {
+            node.connect_mailbox(url).await;
         }
         self.deliver_ephemeral_of(&node, network.clone());
+        networks.holders.insert(holder.to_string(), network.clone());
         networks.open.insert(
             network,
             OpenNetwork {
                 node: node.clone(),
-                tools: HashSet::from([tool_id.to_string()]),
+                tools: HashSet::from([holder.to_string()]),
             },
         );
         Ok(node)
     }
 
+    /// Whether the tool is open now.
+    pub async fn is_open(&self, tool_id: &str) -> bool {
+        self.networks.lock().await.holders.contains_key(tool_id)
+    }
+
     pub async fn node(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
         let networks = self.networks.lock().await;
-        self.network_of(tool_id)
-            .and_then(|network| networks.open.get(&network))
+        networks
+            .holders
+            .get(tool_id)
+            .and_then(|network| networks.open.get(network))
             .filter(|open| open.tools.contains(tool_id))
             .map(|open| open.node.clone())
             .ok_or_else(|| format!("tool {tool_id} is not open").into())
@@ -80,12 +109,19 @@ impl Tools {
     /// node delivers what is left in the background, then closes.
     pub async fn close(&self, tool_id: &str) {
         let mut networks = self.networks.lock().await;
-        let Some((network, node)) = self.release(&mut networks, tool_id) else {
+        let was_open = networks.holders.contains_key(tool_id);
+        let released = self.release(&mut networks, tool_id);
+        // A version that arrived while the tool was open waited for this.
+        if was_open && self.record(tool_id).is_some() {
+            self.request_update_check(tool_id);
+        }
+        let Some((network, node)) = released else {
             return;
         };
+        let has_mailbox = self.mailbox_url.is_some();
         let leaving = tokio::spawn(async move {
             // Without a mailbox, there is nobody to deliver to.
-            if mailbox_url().is_some() {
+            if has_mailbox {
                 node.close_once_delivered(DELIVERY_LIMIT).await;
             } else {
                 node.close().await;
@@ -105,7 +141,7 @@ impl Tools {
     /// Takes the tool off its node, and hands back the node if it was the
     /// last tool using it.
     fn release(&self, networks: &mut Networks, tool_id: &str) -> Option<(String, Arc<ToolNode>)> {
-        let network = self.network_of(tool_id)?;
+        let network = networks.holders.remove(tool_id)?;
         let open = networks.open.get_mut(&network)?;
         open.tools.remove(tool_id);
         if !open.tools.is_empty() {
@@ -113,13 +149,6 @@ impl Tools {
         }
         let open = networks.open.remove(&network)?;
         Some((network, open.node))
-    }
-
-    /// Only of a tool compiled already, as every open one is.
-    fn network_of(&self, tool_id: &str) -> Option<String> {
-        locked(&self.compiled)
-            .get(tool_id)
-            .map(|tool| tool.network_id().to_hex().to_string())
     }
 
     /// Each short-lived message the node accepts goes to every open tool on
@@ -151,27 +180,30 @@ impl Tools {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        filesystem::FileSystem,
-        tools::{installed_for_tests, tools_for_tests},
-    };
     use std::sync::Arc;
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn tools_with_the_same_rules_share_one_node() {
-        let (_folder, files) = FileSystem::temporary();
-        let (_tools_folder, tools) = tools_for_tests(&files).await;
-        // Same template, different names: only the look differs.
-        let compra = installed_for_tests(&files, "Compra");
-        let mercat = installed_for_tests(&files, "Mercat");
-        let first = tools.open(&compra).await.unwrap();
-        let second = tools.open(&mercat).await.unwrap();
-        assert!(Arc::ptr_eq(&first, &second));
+    use crate::tools::test_device::{Device, mailbox, shopping_list};
 
-        tools.close(&compra).await;
-        assert!(tools.node(&mercat).await.is_ok(), "Mercat still uses it");
-        assert!(tools.node(&compra).await.is_err());
-        tools.close(&mercat).await;
-        assert!(tools.node(&mercat).await.is_err());
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_tool_keeps_its_node_until_its_last_holder_lets_go() {
+        let (_mailbox, url) = mailbox().await;
+        let device = Device::new(&url).await;
+        // Same files, two tools: each has its own topic, so its own data.
+        let compra = device.create(shopping_list("Compra")).await;
+        let mercat = device.create(shopping_list("Compra")).await;
+        let first = device.tools.open(&compra).await.unwrap();
+        let second = device.tools.open(&mercat).await.unwrap();
+        assert!(!Arc::ptr_eq(&first, &second));
+
+        let compra_tool = device.tools.get(&compra).await.unwrap();
+        let held = device.tools.open_as("someone", compra_tool).await.unwrap();
+        assert!(Arc::ptr_eq(&first, &held));
+        device.tools.close(&compra).await;
+        assert!(device.tools.node(&compra).await.is_err());
+        assert!(device.tools.is_open("someone").await);
+        device.tools.close("someone").await;
+        device.tools.close(&mercat).await;
+        assert!(device.tools.node(&mercat).await.is_err());
+        device.close().await;
     }
 }

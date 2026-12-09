@@ -2,6 +2,7 @@ mod bundle;
 mod compile;
 mod error;
 mod layout;
+mod migration;
 mod notification;
 mod op;
 mod playground;
@@ -16,8 +17,12 @@ use std::collections::BTreeMap;
 
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
+pub use migration::{
+    MIGRATE_FILE, MIGRATE_LIMITS, MigratedOp, MigrationError, MigrationInput, TopicRef,
+    migration_checksum,
+};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
-pub use op::Op;
+pub use op::{Op, Origin};
 pub use playground::Playground;
 pub use problems::{Problem, ProblemKind};
 pub use sandbox::{Limits, NoContext, SandboxError, Script, TopicContext, VALIDATE_LIMITS};
@@ -71,6 +76,10 @@ pub enum OpRules {
 pub struct Tool {
     pub manifest: Manifest,
     pub topic_types: BTreeMap<String, TopicType>,
+    /// `migrate.js`, which carries data over from the network of the version
+    /// this one replaces, when the rules changed.
+    pub migrate: Option<Script>,
+    rules_id: blake3::Hash,
     network_id: blake3::Hash,
     files: BTreeMap<String, Vec<u8>>,
 }
@@ -93,6 +102,20 @@ pub enum UnknownOpType {
         topic_type: String,
         message_type: String,
     },
+}
+
+/// The network of a tool's data: its key and its rules.
+pub fn keyed_network_id(tool_key: &str, rules_id: &blake3::Hash) -> blake3::Hash {
+    let mut hasher = blake3::Hasher::new();
+    for part in [
+        b"tool network".as_slice(),
+        tool_key.as_bytes(),
+        rules_id.as_bytes(),
+    ] {
+        hasher.update(&(part.len() as u64).to_le_bytes());
+        hasher.update(part);
+    }
+    hasher.finalize()
 }
 
 /// Length prefixes keep ("ab", "c") and ("a", "bc") apart.
@@ -159,9 +182,25 @@ impl Tool {
         &self.files
     }
 
-    /// Tools with the same rules share a network, and with it their data.
+    /// The network the tool's data lives in. Versions of the same tool with
+    /// the same rules share it; see `for_tool_key`.
     pub fn network_id(&self) -> blake3::Hash {
         self.network_id
+    }
+
+    /// The hash of the rules alone: whatever changes it changes what every
+    /// peer accepts.
+    pub fn rules_id(&self) -> blake3::Hash {
+        self.rules_id
+    }
+
+    /// The same tool, with its data in the network of the tool `tool_key`
+    /// names: two tools with the same rules (a clone, or one built from the
+    /// same template) no longer share their data, while every version of one
+    /// tool with the same rules does.
+    pub fn for_tool_key(mut self, tool_key: &str) -> Tool {
+        self.network_id = keyed_network_id(tool_key, &self.rules_id);
+        self
     }
 
     pub fn bundle(&self) -> ToolBundle {
@@ -172,6 +211,24 @@ impl Tool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_key_and_the_rules_make_the_network() {
+        let rules = blake3::hash(b"rules");
+        let other_rules = blake3::hash(b"other rules");
+        assert_eq!(
+            keyed_network_id("a.b", &rules),
+            keyed_network_id("a.b", &rules)
+        );
+        assert_ne!(
+            keyed_network_id("a.b", &rules),
+            keyed_network_id("a.c", &rules)
+        );
+        assert_ne!(
+            keyed_network_id("a.b", &rules),
+            keyed_network_id("a.b", &other_rules)
+        );
+    }
 
     #[test]
     fn the_type_is_part_of_the_topic() {

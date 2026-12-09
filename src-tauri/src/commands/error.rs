@@ -12,3 +12,9 @@ impl<E: std::fmt::Display> From<E> for CommandError {
         CommandError(error.to_string())
     }
 }
+
+impl CommandError {
+    pub fn into_message(self) -> String {
+        self.0
+    }
+}

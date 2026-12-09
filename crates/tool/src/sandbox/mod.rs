@@ -52,6 +52,11 @@ pub enum SandboxError {
 pub trait TopicContext {
     fn get(&self, hash: &str) -> Option<Value>;
     fn get_log(&self, hash: &str, max_ops: usize) -> Vec<Value>;
+    /// The key of the topic being judged, as `ctx.topicKey`: empty for the one
+    /// topic of its type a tool shares, unknown outside a node.
+    fn topic_key(&self) -> Option<String> {
+        None
+    }
 }
 
 /// A topic with nothing in it to look up.

@@ -1,6 +1,7 @@
 # Tool topics: versions, change requests, edit and clone
 
-Status: design, agreed by voice on 2026-12-09. Nothing here is built yet.
+Status: design agreed by voice on 2026-12-09; edit and clone implemented
+(see "As built" at the end).
 
 ## Why
 
@@ -185,3 +186,73 @@ What exists today (commit `d724e77`):
 
 Steps 1–4 are enough for versioned tools with links that keep working;
 5 adds change requests; 6 is only needed once a version changes the rules.
+
+## As built
+
+What the implementation settled, beyond the design above.
+
+### Decisions
+
+- **Each tool has its own data.** The network id is the hash of the tool key
+  and the rules (`tool::keyed_network_id`). Versions of one tool with the same
+  rules share a network; a clone, or another tool from the same template,
+  doesn't. (Open question 1.)
+- **The registry is a tool.** Its rules live in `crates/tool-registry/registry/`
+  and run through the normal pipeline. Validate now sees `ctx.topicKey`, which
+  is how the owner check works.
+- **Only the owner's own log counts** for the description and versions. It's a
+  single linear log, so there is always exactly one latest version, and a
+  version can't be forked or rolled back.
+- **Local tweaks vs. updates.** Your own look edit runs until the owner
+  publishes a newer version, and that version replaces it. Your change request
+  still holds your edit. (Open question 2.)
+- **Bundles go to the mailbox only for shared tools**: once you share a link,
+  or if you installed from one. Change requests always go there, so the owner
+  can fetch them. A tool you never shared never leaves the device as a zip.
+  (Open question 3, partly.)
+- **Migrated ops stay owner-signed** (open question 4). Every device re-runs
+  the migration before it accepts any op that carries an origin. It keeps
+  what it worked out in `migration.json` next to the new network's databases.
+  An op with an origin is refused unless the owner signed it and it is exactly
+  one of those expected ops, so the owner can't put words in anyone's mouth.
+  Someone installing after a migration checks it too, and syncs the older
+  network up to the snapshot to do so (the check is recursive over the chain
+  of rule changes).
+- **Old hashes still resolve.** `ctx.get` also finds a migrated op by its
+  `origin.hash`, so references written in the old network still resolve.
+- **Leftovers and clone data use the same channel:** `carriedOver()` in the
+  toolkit.
+- **A rules change without a migration is refused** by every device, as is a
+  version whose zip has rules other than the ones it names.
+- **Updates wait while the tool is open** and apply when it closes.
+
+### Review: holes found and how they're closed
+
+| Hole | Guard |
+|---|---|
+| Owner forges ops "from" others during a migration | Every device recomputes the migration; the origin gate accepts only those exact ops, signed by the owner |
+| Owner leaves their own ops out of the snapshot | Every device checks that the snapshot holds all of the owner's ops it has; otherwise the version is untrusted |
+| Snapshot names heads from another topic | Each reached op must be in the topic named; otherwise it counts as missing |
+| Huge snapshot or migration keeps phones busy | At most 1000 topics, 64 heads each, 16 ops per input op, 20k ops in total; per-op QuickJS step budget |
+| Half-done migration leaves the owner's log stuck | The whole migration is tried in a throwaway store before anything is published |
+| Version zip ≠ the rules it claims | Recompute `rules_id` after fetching; mismatch means untrusted |
+| Someone else publishes versions or descriptions | Registry validate checks the author against the key's owner; `ToolState::read` checks again |
+| Strangers' summaries and names in the UI | Escaped before they reach Framework7's HTML |
+| Coming back to rules used earlier | Migration checks are merged, not replaced, so peers who sync the earlier data later still accept it |
+| Malicious bundle paths or sizes | Plain relative paths only; 16 MB zips, 64 MB unpacked |
+
+### Known limits
+
+- Anyone can spam a public tool topic with change requests. Every follower
+  stores them, and there is no rate limit yet.
+- The owner can still leave out ops they never synced (accepted). They can
+  also skip publishing some of the migrated ops: devices know what should be
+  there, but don't fill the gap.
+- If the owner crashes between publishing migrated ops and publishing the
+  version, a retry can duplicate them.
+- Private spaces are not migrated.
+- The registry keeps following topics of tools you declined or uninstalled.
+- For unshared tools, descriptions and version hashes still go to the
+  registry's mailbox (metadata only, no zips).
+- No coding agent in the app yet: an edit is a whole edited `.tool` file,
+  picked from the launcher's long-press menu.

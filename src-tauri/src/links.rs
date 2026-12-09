@@ -1,8 +1,10 @@
-//! Getting a tool from a link. A link names the tool by the hash of its zip,
-//! which the mailbox keeps (`einesdebutxaca://install?tool=<hash>`); the same
-//! works on the website for phones without the app yet.
+//! Getting a tool from a link. A link names the tool by its key,
+//! `<owner>.<nonce>`, which names its topic, where its versions are
+//! published (`einesdebutxaca://install?tool=<key>`); the same works on the
+//! website for phones without the app yet.
 
 use reqwest::Url;
+use tool_registry::ToolKey;
 
 const LINK_DOMAIN: &str = "einesdebutxaca.cat";
 const INSTALL_PATH: &str = "install";
@@ -13,13 +15,13 @@ pub const MAX_ZIP_BYTES: u64 = 16 * 1024 * 1024;
 #[error("{0} is not a link to a tool")]
 pub struct NotALink(String);
 
-/// The link that shares a kept tool.
-pub fn share_link(hash: &str) -> String {
-    format!("https://{LINK_DOMAIN}/{INSTALL_PATH}?tool={hash}")
+/// The link that installs the tool.
+pub fn share_link(key: &ToolKey) -> String {
+    format!("https://{LINK_DOMAIN}/{INSTALL_PATH}?tool={key}")
 }
 
-/// The hash of the tool's zip the link names.
-pub fn hash_in(link: &str) -> Result<String, NotALink> {
+/// The key of the tool the link names.
+pub fn key_in(link: &str) -> Result<ToolKey, NotALink> {
     let not_a_link = || NotALink(link.to_string());
     let parsed = Url::parse(link.trim()).map_err(|_| not_a_link())?;
     let is_install = match parsed.scheme() {
@@ -33,16 +35,13 @@ pub fn hash_in(link: &str) -> Result<String, NotALink> {
     if !is_install {
         return Err(not_a_link());
     }
-    let hash = parsed
+    parsed
         .query_pairs()
         .find(|(name, _)| name == "tool")
-        .map(|(_, hash)| hash)
-        .ok_or_else(not_a_link)?;
-    let is_hash = hash.len() == 64 && hash.chars().all(|c| c.is_ascii_hexdigit());
-    if !is_hash {
-        return Err(not_a_link());
-    }
-    Ok(hash.to_ascii_lowercase())
+        .map(|(_, key)| key.to_ascii_lowercase())
+        .ok_or_else(not_a_link)?
+        .parse()
+        .map_err(|_| not_a_link())
 }
 
 #[cfg(test)]
@@ -50,30 +49,33 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_link_names_a_kept_tool_by_its_hash() {
-        let hash = "ab".repeat(32);
+    fn a_link_names_a_tool_by_its_key() {
+        let key = ToolKey::generate(&"ab".repeat(32));
         for link in [
-            share_link(&hash),
-            format!("einesdebutxaca://install?tool={hash}"),
+            share_link(&key),
+            format!("einesdebutxaca://install?tool={key}"),
             format!(
                 " https://einesdebutxaca.cat/install/?tool={} ",
-                hash.to_uppercase()
+                key.to_string().to_uppercase()
             ),
         ] {
-            assert_eq!(hash_in(&link).unwrap(), hash, "{link}");
+            assert_eq!(key_in(&link).unwrap(), key, "{link}");
         }
     }
 
     #[test]
     fn anything_else_is_not_a_link() {
+        let key = ToolKey::generate(&"ab".repeat(32));
         for refused in [
-            "einesdebutxaca://install?tool=not-a-hash".to_string(),
+            "einesdebutxaca://install?tool=not-a-key".to_string(),
+            // Links that named a zip by its hash no longer install anything.
+            format!("einesdebutxaca://install?tool={}", "ab".repeat(32)),
             "einesdebutxaca://install?url=https%3A%2F%2Fexample.com%2Ft.zip".to_string(),
             "einesdebutxaca://install".to_string(),
-            format!("https://example.com/install?tool={}", "ab".repeat(32)),
+            format!("https://example.com/install?tool={key}"),
             "hola".to_string(),
         ] {
-            assert!(hash_in(&refused).is_err(), "{refused}");
+            assert!(key_in(&refused).is_err(), "{refused}");
         }
     }
 }

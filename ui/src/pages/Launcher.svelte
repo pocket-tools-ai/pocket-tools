@@ -4,7 +4,12 @@
 	import { Fab, Navbar, Page, f7 } from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import type { Tool } from '../lib/backend';
+	import type {
+		ChangeRequest,
+		EditOutcome,
+		Tool,
+		ToolStatus,
+	} from '../lib/backend';
 	import { escapeHtml } from '../lib/html';
 	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
@@ -17,23 +22,136 @@
 
 	const tools = useSignal(() => backend.tools.value);
 
-	function offerToolActions(tool: Tool) {
+	async function offerToolActions(tool: Tool) {
+		const status = await backend.toolStatus(tool.id).catch(() => undefined);
+		const buttons: {
+			text: string;
+			label?: boolean;
+			color?: string;
+			onClick?: () => void;
+		}[] = [{ text: escapeHtml(tool.name), label: true }];
+		if (status?.untrusted)
+			buttons.push({ text: m.tool_untrusted(), label: true });
+		buttons.push(
+			{ text: m.tool_share(), onClick: () => share(tool) },
+			{ text: m.tool_edit(), onClick: () => edit(tool, status) },
+		);
+		if (status?.owner && status.openChangeRequests > 0)
+			buttons.push({
+				text: m.tool_change_requests({ count: status.openChangeRequests }),
+				onClick: () => offerChangeRequests(tool),
+			});
+		buttons.push({
+			text: m.tool_delete(),
+			color: 'red',
+			onClick: () => confirmDelete(tool),
+		});
+		f7.actions.create({ buttons: [buttons, [{ text: m.cancel() }]] }).open();
+	}
+
+	/** An edited zip of the tool, as a coding agent hands it over. */
+	function pickToolFile(): Promise<Uint8Array | undefined> {
+		return new Promise(resolve => {
+			const input = document.createElement('input');
+			input.type = 'file';
+			input.accept = '.tool,.zip';
+			input.dataset.testid = 'tool-edit-file';
+			input.style.display = 'none';
+			input.addEventListener('change', async () => {
+				const file = input.files?.[0];
+				input.remove();
+				resolve(file ? new Uint8Array(await file.arrayBuffer()) : undefined);
+			});
+			input.addEventListener('cancel', () => {
+				input.remove();
+				resolve(undefined);
+			});
+			document.body.append(input);
+			input.click();
+		});
+	}
+
+	function askSummary(): Promise<string | undefined> {
+		return new Promise(resolve => {
+			let summary: string | undefined;
+			f7.dialog
+				.prompt(m.tool_edit_summary(), m.tool_edit(), typed => {
+					summary = typed;
+				})
+				.once('closed', () => resolve(summary));
+		});
+	}
+
+	/** Applies an edited zip: the owner publishes it; anyone else suggests it
+	 * to the owner. */
+	async function edit(tool: Tool, status: ToolStatus | undefined) {
+		const zip = await pickToolFile();
+		if (!zip) return;
+		let summary = '';
+		if (!status?.owner) {
+			const typed = await askSummary();
+			if (typed === undefined) return;
+			summary = typed;
+		}
+		const editing = f7.dialog.preloader(m.tool_editing());
+		let outcome: EditOutcome;
+		try {
+			outcome = await backend.editTool(tool.id, zip, summary);
+		} catch (error) {
+			f7.dialog.alert(escapeHtml(String(error)), m.tool_edit_failed());
+			return;
+		} finally {
+			editing.close();
+		}
+		const told =
+			outcome.kind === 'published'
+				? m.tool_edit_published()
+				: outcome.applied
+					? m.tool_edit_requested_applied()
+					: m.tool_edit_requested_waiting();
+		f7.dialog.alert(told, escapeHtml(tool.name));
+	}
+
+	async function offerChangeRequests(tool: Tool) {
+		const requests = await backend.changeRequests(tool.id);
 		f7.actions
 			.create({
 				buttons: [
 					[
-						{ text: tool.name, label: true },
-						{ text: m.tool_share(), onClick: () => share(tool) },
-						{
-							text: m.tool_delete(),
-							color: 'red',
-							onClick: () => confirmDelete(tool),
-						},
+						{ text: escapeHtml(tool.name), label: true },
+						...requests.map(request => ({
+							text: escapeHtml(request.summary),
+							onClick: () => confirmAccept(tool, request),
+						})),
 					],
 					[{ text: m.cancel() }],
 				],
 			})
 			.open();
+	}
+
+	function confirmAccept(tool: Tool, request: ChangeRequest) {
+		const summary = escapeHtml(request.summary);
+		const question = request.changesRules
+			? m.tool_change_request_accept_rules({ summary })
+			: m.tool_change_request_accept({ summary });
+		f7.dialog.confirm(question, escapeHtml(tool.name), async () => {
+			const accepting = f7.dialog.preloader(m.tool_editing());
+			try {
+				await backend.acceptChangeRequest(tool.id, request.hash);
+				f7.toast.show({
+					text: m.tool_change_request_accepted(),
+					closeTimeout: 2000,
+				});
+			} catch (error) {
+				f7.dialog.alert(
+					escapeHtml(String(error)),
+					m.tool_change_request_failed(),
+				);
+			} finally {
+				accepting.close();
+			}
+		});
 	}
 
 	/** Hands the tool to the mailbox, then offers its link with the system's

@@ -2,6 +2,7 @@ mod database;
 mod ephemeral;
 mod error;
 mod mailbox;
+mod migration;
 pub mod processors;
 mod space;
 mod status;
@@ -11,13 +12,20 @@ mod topic;
 pub use database::{Database, DatabaseError, StoredOp};
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use error::{NodeError, Rejection};
+pub use migration::{
+    ExpectedOp, MIGRATION_CHECK_FILE, MigrationCheck, MigrationGate, OriginRejection, canonical,
+};
 pub use p2panda::Credentials;
 pub use space::SpaceMember;
 pub use status::Status;
 pub use tool::Op;
 pub use tool::TopicId;
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
-pub use tool_store::{Log, ToolStore};
+pub use tool::{MigratedOp, Origin, TopicRef};
+pub use tool_store::{
+    Log, MAX_SNAPSHOT_HEADS, MAX_SNAPSHOT_TOPICS, MigrationTrial, SnapshotRead, SnapshotTopic,
+    ToolStore, check_snapshot_size,
+};
 pub use topic::Topic;
 
 use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
@@ -101,7 +109,13 @@ fn p2panda_topic(topic_id: &TopicId) -> p2panda::Topic {
 fn open_store(tool: Arc<Tool>, dir: &Path) -> Result<ToolStore, ToolNodeError> {
     let database = Database::open(&dir.join(DATA_DATABASE))
         .map_err(|error| ToolNodeError::Database(error.to_string()))?;
-    Ok(ToolStore::new(tool, database)?)
+    // A network that a migration started from an older one accepts what it
+    // carried over, as this device worked it out before first opening it.
+    let migration = MigrationCheck::load(dir)
+        .map_err(|error| ToolNodeError::Database(error.to_string()))?
+        .map(MigrationGate::from)
+        .unwrap_or_default();
+    Ok(ToolStore::with_migration(tool, database, migration)?)
 }
 
 async fn open_pool(path: &Path) -> Result<sqlx::SqlitePool, ToolNodeError> {
@@ -263,13 +277,40 @@ impl ToolNode {
         op_type: &str,
         payload: Value,
     ) -> Result<String, ToolNodeError> {
-        let deps = self
-            .store
-            .prepare(topic_id, &self.author(), op_type, &payload)?;
+        self.publish_envelope(topic_id, op_type, payload, None)
+            .await
+    }
+
+    /// Publishes one operation a migration made, as the tool's owner: it
+    /// keeps who wrote it in the older network and its hash there.
+    pub async fn publish_migrated(&self, migrated: &MigratedOp) -> Result<String, ToolNodeError> {
+        let topic = self
+            .topic(&migrated.topic.topic_type, &migrated.topic.key)
+            .await?;
+        self.publish_envelope(
+            &topic.id,
+            &migrated.op_type,
+            migrated.payload.clone(),
+            Some(migrated.origin.clone()),
+        )
+        .await
+    }
+
+    async fn publish_envelope(
+        &self,
+        topic_id: &TopicId,
+        op_type: &str,
+        payload: Value,
+        origin: Option<Origin>,
+    ) -> Result<String, ToolNodeError> {
+        let deps =
+            self.store
+                .prepare(topic_id, &self.author(), op_type, &payload, origin.as_ref())?;
         let envelope = Envelope {
             deps,
             op_type: op_type.to_string(),
             payload,
+            origin,
         };
         let topic = p2panda_topic(topic_id);
         let publish_error = |error: String| ToolNodeError::Publish(error);
@@ -373,6 +414,7 @@ async fn take_in(
             op_type: envelope.op_type,
             payload: envelope.payload,
             deps: envelope.deps,
+            origin: envelope.origin,
         };
         if let Err(error) = store.receive(&topic_id, u64::from(header.seq_num), &op) {
             eprintln!("Could not take in {} of {topic_id}: {error}", op.hash);

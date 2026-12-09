@@ -24,13 +24,31 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
             topic_types.insert(name, topic_type);
         }
     }
+    let migrate = match files.get(crate::MIGRATE_FILE) {
+        None => None,
+        Some(source) => match String::from_utf8(source.clone()) {
+            Ok(source) => compiled_script(
+                source,
+                "migrate",
+                crate::MIGRATE_FILE.to_string(),
+                &mut problems,
+            ),
+            Err(_) => {
+                problems.push(Problem::new(crate::MIGRATE_FILE, ProblemKind::NotUtf8));
+                None
+            }
+        },
+    };
     let Some(manifest) = manifest.filter(|_| problems.is_empty()) else {
         return Err(ToolError(problems));
     };
+    let rules_id = layout::network_id(&files);
     let tool = Tool {
         manifest,
         topic_types,
-        network_id: layout::network_id(&files),
+        migrate,
+        rules_id,
+        network_id: rules_id,
         files,
     };
     // Rules that run but don't do what the tool says are as broken.

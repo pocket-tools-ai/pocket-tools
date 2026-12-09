@@ -11,6 +11,8 @@ pub enum Rejection {
     Schema(#[from] tool::SchemaRejection),
     #[error(transparent)]
     Validation(#[from] tool::RulesRejection),
+    #[error(transparent)]
+    Origin(#[from] crate::migration::OriginRejection),
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -29,4 +31,6 @@ pub enum NodeError {
     EphemeralRefused(String),
     #[error(transparent)]
     Database(#[from] DatabaseError),
+    #[error("the snapshot names a topic twice, has a topic without heads, or is too large")]
+    BadSnapshot,
 }

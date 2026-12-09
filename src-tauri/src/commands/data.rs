@@ -138,6 +138,17 @@ pub async fn author(tools: State<'_, Tools>, tool_id: String) -> Result<String, 
     Ok(tools.node(&tool_id).await?.author())
 }
 
+/// What the tool may carry over into its own data: this device's operations
+/// a migration left behind in an older version's network, or, in a clone,
+/// the original's.
+#[tauri::command]
+pub async fn carried_over(
+    tools: State<'_, Tools>,
+    tool_id: String,
+) -> Result<Vec<crate::tools::CarriedOverOp>, CommandError> {
+    Ok(tools.carried_over(&tool_id).await?)
+}
+
 #[tauri::command]
 pub async fn key_bundle(tools: State<'_, Tools>, tool_id: String) -> Result<String, CommandError> {
     Ok(tools.node(&tool_id).await?.key_bundle().await?)

@@ -11,6 +11,7 @@ use crate::{Database, StoredOp};
 pub struct CausalPast<'a> {
     pub database: &'a Database,
     pub deps: &'a [String],
+    pub topic_key: Option<String>,
 }
 
 impl CausalPast<'_> {
@@ -22,7 +23,11 @@ impl CausalPast<'_> {
                 continue;
             }
             let stored = self.database.valid_op(&visiting).ok()??;
-            if visiting == hash {
+            // An operation carried over by a migration also answers to the hash
+            // it had in the older network, so what refers to it there still
+            // finds it.
+            let was = stored.op.origin.as_ref().map(|origin| origin.hash.as_str());
+            if visiting == hash || was == Some(hash) {
                 return Some(stored);
             }
             to_visit.extend(stored.op.deps);
@@ -48,5 +53,9 @@ impl TopicContext for CausalPast<'_> {
             .filter(|(seq, _)| *seq <= newest.seq)
             .map(|(_, op)| json!(op))
             .collect()
+    }
+
+    fn topic_key(&self) -> Option<String> {
+        self.topic_key.clone()
     }
 }

@@ -65,6 +65,16 @@ export const createOperation = (topicId, opType, payload) =>
  */
 export const me = () => call('me');
 
+/**
+ * Resolves with operations this tool may carry over into its own data, as
+ * `[{ topic: { type, key }, op }]`: when a new version changed the rules,
+ * this person's own operations that came too late for the migration; in a
+ * clone, the original's data. Re-create whichever it wants with
+ * `createOperation`, which signs them anew and checks them against today's
+ * rules. Empty when there is nothing to carry over.
+ */
+export const carriedOver = () => call('carriedOver');
+
 /** A URL the tool can show a blob with, for example as an `<img>` source. */
 export const blobUrl = blobHash => `./__blobs/${blobHash}`;
 

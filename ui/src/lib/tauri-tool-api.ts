@@ -67,6 +67,8 @@ export class TauriToolApi implements ToolApi {
 			const [topic, member] = args;
 			return invoke('remove_member', { toolId, topic, member });
 		}
+		if (method === 'carriedOver')
+			return invoke<unknown[]>('carried_over', { toolId });
 		if (method === 'sendEphemeral') {
 			const [topic, messageType, payload] = args;
 			return invoke('send_ephemeral', { toolId, topic, messageType, payload });

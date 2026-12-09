@@ -49,6 +49,13 @@ impl FileSystem {
         Ok(dir)
     }
 
+    /// The registry: every tool's topic, where its versions are published.
+    pub fn registry_dir(&self) -> io::Result<PathBuf> {
+        let dir = self.app_data_dir.join("registry");
+        fs::create_dir_all(&dir)?;
+        Ok(dir)
+    }
+
     // TODO: keep these in the device keystore too.
     /// The device's one key pair, which signs everything it publishes in every
     /// tool.

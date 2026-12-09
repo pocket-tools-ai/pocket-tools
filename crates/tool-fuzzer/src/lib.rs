@@ -153,6 +153,7 @@ fn fuzz_topic(
             op_type: op_rules.op_type.to_string(),
             payload,
             deps: Vec::new(),
+            origin: None,
         };
         let known = references.entry(op_rules.op_type).or_default();
         if rng.random_bool(LOOK_FOR_REFERENCES) {

@@ -12,6 +12,7 @@ tool-node = { path = "crates/tool-node" }
 tool = { path = "crates/tool" }
 tool-fuzzer = { path = "crates/tool-fuzzer" }
 tools-server = { path = "crates/tools-server" }
+tool-registry = { path = "crates/tool-registry" }
 
 # The Dash Chat fork of p2panda (upstream 0.8.1 plus Dash Chat's patches), at
 # the revision Dash Chat's p2panda-spaces-refactor branch pins, so that its

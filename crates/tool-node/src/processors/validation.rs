@@ -13,6 +13,7 @@ pub fn process(
     let causal_past = CausalPast {
         database,
         deps: &schema_ok.op.deps,
+        topic_key: database.topic(&schema_ok.topic)?.map(|topic| topic.key),
     };
     let outcome = tool.validate_rules(topic_type, &schema_ok.op, &causal_past);
     let status = match outcome {

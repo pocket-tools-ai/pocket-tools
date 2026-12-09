@@ -42,6 +42,10 @@ impl ToolStore {
                 return Ok(true);
             }
         }
+        let gate = self.migration_gate();
+        if processors::origin::process(database, &gate, &received.topic, &received)?.is_err() {
+            return Ok(true);
+        }
         // Accepted or refused, the verdict is in the database now.
         let _verdict =
             processors::validation::process(database, &self.tool, &topic_type, &received)?;

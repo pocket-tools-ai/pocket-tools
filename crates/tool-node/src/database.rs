@@ -2,7 +2,7 @@ use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use tool::{NotATopicId, TopicId};
+use tool::{NotATopicId, Origin, TopicId};
 
 use crate::{Op, Status, Topic};
 
@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS operations (
     timestamp INTEGER NOT NULL,
     -- received | schema-ok | valid | rejected
     status TEXT NOT NULL,
+    origin TEXT,
     UNIQUE (topic, author, seq)
 );
 ";
@@ -55,6 +56,7 @@ impl Database {
     fn prepared(connection: Connection) -> Result<Self, DatabaseError> {
         connection.execute_batch(SCHEMA)?;
         drop_network_columns(&connection)?;
+        add_origin_column(&connection)?;
         Ok(Database { connection })
     }
 
@@ -88,6 +90,37 @@ impl Database {
         .collect()
     }
 
+    /// The topic this device is subscribed to with that id.
+    pub fn topic(&self, topic: &TopicId) -> Result<Option<Topic>, DatabaseError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT topic_type, key FROM topics WHERE topic = ?1",
+                [topic.to_string()],
+                |row| {
+                    Ok(Topic {
+                        id: *topic,
+                        topic_type: row.get(0)?,
+                        key: row.get(1)?,
+                    })
+                },
+            )
+            .optional()?)
+    }
+
+    /// Every valid operation of the topic, in the order they arrived.
+    pub fn valid_ops(&self, topic: &TopicId) -> Result<Vec<Op>, DatabaseError> {
+        let mut query = self.connection.prepare(
+            "SELECT hash, author, timestamp, op_type, payload, deps, origin FROM operations
+             WHERE topic = ?1 AND status = ?2 ORDER BY position",
+        )?;
+        let rows = query.query_map(
+            params![topic.to_string(), Status::Valid.as_column()],
+            |row| op_columns(row, 0),
+        )?;
+        rows.map(|row| row?.into_op()).collect()
+    }
+
     pub fn topic_type(&self, topic: &TopicId) -> Result<Option<String>, DatabaseError> {
         Ok(self
             .connection
@@ -117,8 +150,8 @@ impl Database {
     pub fn insert_received(&self, topic: &TopicId, seq: u64, op: &Op) -> Result<(), DatabaseError> {
         self.connection.execute(
             "INSERT OR IGNORE INTO operations
-             (topic, author, seq, hash, deps, op_type, payload, timestamp, status)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+             (topic, author, seq, hash, deps, op_type, payload, timestamp, status, origin)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 topic.to_string(),
                 op.author,
@@ -129,6 +162,7 @@ impl Database {
                 op.payload.to_string(),
                 op.timestamp,
                 Status::Received.as_column(),
+                op.origin.as_ref().map(serde_json::to_string).transpose()?,
             ],
         )?;
         Ok(())
@@ -197,7 +231,7 @@ impl Database {
         from_seq: u64,
     ) -> Result<Vec<(u64, Op)>, DatabaseError> {
         let mut query = self.connection.prepare(
-            "SELECT seq, hash, author, timestamp, op_type, payload, deps FROM operations
+            "SELECT seq, hash, author, timestamp, op_type, payload, deps, origin FROM operations
              WHERE topic = ?1 AND author = ?2 AND seq >= ?3 AND status = ?4
              ORDER BY seq",
         )?;
@@ -242,7 +276,7 @@ impl Database {
         let found = self
             .connection
             .query_row(
-                "SELECT topic, seq, status, hash, author, timestamp, op_type, payload, deps
+                "SELECT topic, seq, status, hash, author, timestamp, op_type, payload, deps, origin
                  FROM operations WHERE hash = ?1",
                 [hash],
                 |row| {
@@ -292,6 +326,19 @@ fn drop_network_columns(connection: &Connection) -> Result<(), DatabaseError> {
     Ok(())
 }
 
+/// Databases made before migrations don't say where an operation came from.
+fn add_origin_column(connection: &Connection) -> Result<(), DatabaseError> {
+    let has_origin: bool = connection.query_row(
+        "SELECT COUNT(*) > 0 FROM pragma_table_info('operations') WHERE name = 'origin'",
+        [],
+        |row| row.get(0),
+    )?;
+    if !has_origin {
+        connection.execute_batch("ALTER TABLE operations ADD COLUMN origin TEXT")?;
+    }
+    Ok(())
+}
+
 pub struct StoredOp {
     pub topic: TopicId,
     pub seq: u64,
@@ -306,6 +353,7 @@ struct OpColumns {
     op_type: String,
     payload: String,
     deps: String,
+    origin: Option<String>,
 }
 
 fn op_columns(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<OpColumns> {
@@ -316,6 +364,7 @@ fn op_columns(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<OpColum
         op_type: row.get(first + 3)?,
         payload: row.get(first + 4)?,
         deps: row.get(first + 5)?,
+        origin: row.get(first + 6)?,
     })
 }
 
@@ -328,6 +377,10 @@ impl OpColumns {
             op_type: self.op_type,
             payload: serde_json::from_str(&self.payload)?,
             deps: serde_json::from_str(&self.deps)?,
+            origin: self
+                .origin
+                .map(|origin| serde_json::from_str::<Origin>(&origin))
+                .transpose()?,
         })
     }
 }

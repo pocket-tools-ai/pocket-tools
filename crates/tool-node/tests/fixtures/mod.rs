@@ -53,6 +53,7 @@ pub fn op(op_type: &str, payload: serde_json::Value) -> tool_node::Op {
         op_type: op_type.to_string(),
         payload,
         deps: Vec::new(),
+        origin: None,
     }
 }
 
@@ -123,5 +124,6 @@ pub fn published(
         op_type: op_type.to_string(),
         payload,
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        origin: None,
     }
 }

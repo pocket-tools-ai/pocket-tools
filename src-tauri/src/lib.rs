@@ -76,26 +76,41 @@ pub fn run() {
                 }
             }
             let files = FileSystem::new(app.handle())?;
-            let (node, blobs, sharing) = tauri::async_runtime::block_on(async {
+            let (node, blobs, sharing, registry) = tauri::async_runtime::block_on(async {
                 let node =
                     app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
                 let blobs = blobs::Blobs::open(&files.blob_store_dir()).await?;
                 let sharing =
                     sharing::Sharing::new(node.endpoint().await?, blobs.clone(), mailbox_url());
-                Ok::<_, Box<dyn std::error::Error>>((node, blobs, sharing))
+                let registry =
+                    tool_registry::Registry::open(files.credentials()?, &files.registry_dir()?)
+                        .await?;
+                if let Some(url) = mailbox_url() {
+                    registry.connect_mailbox(&url).await;
+                }
+                Ok::<_, Box<dyn std::error::Error>>((node, blobs, sharing, registry))
             })?;
             let node = Arc::new(node);
+            let registry = Arc::new(registry);
             app.manage(pending_installs::PendingInstalls::default());
             let events = app.handle().clone();
-            app.manage(tools::Tools::new(
-                files.clone(),
-                blobs.clone(),
-                node.clone(),
-                Arc::new(move |tool_id, message| {
+            let tools = tools::Tools::new(tools::ToolsParts {
+                files: files.clone(),
+                blobs: blobs.clone(),
+                node: node.clone(),
+                registry: registry.clone(),
+                sharing: sharing.clone(),
+                mailbox_url: mailbox_url(),
+                deliver_ephemeral: Arc::new(move |tool_id, message| {
                     commands::data::emit_ephemeral(&events, tool_id, message)
                 }),
-            ));
+            });
+            // Follows every tool's topic for new versions from now on.
+            let starting = tools.clone();
+            tauri::async_runtime::spawn(async move { starting.start().await });
+            app.manage(tools);
             app.manage(node);
+            app.manage(registry);
             app.manage(blobs);
             app.manage(sharing);
             app.manage(files);
@@ -138,6 +153,10 @@ pub fn run() {
             commands::tools::install,
             commands::tools::cancel_install,
             commands::tools::share_tool,
+            commands::tools::edit_tool,
+            commands::tools::tool_status,
+            commands::tools::change_requests,
+            commands::tools::accept_change_request,
             commands::tools::take_opened_files,
             commands::data::open_tool,
             commands::data::close_tool,
@@ -148,6 +167,7 @@ pub fn run() {
             commands::data::create_space,
             commands::data::join_space,
             commands::data::author,
+            commands::data::carried_over,
             commands::data::key_bundle,
             commands::data::add_member,
             commands::data::remove_member,
@@ -160,6 +180,8 @@ pub fn run() {
             tauri::RunEvent::Exit => {
                 let node = app.state::<Arc<app_node::AppNode>>();
                 tauri::async_runtime::block_on(node.close());
+                let registry = app.state::<Arc<tool_registry::Registry>>();
+                tauri::async_runtime::block_on(registry.close());
             }
             // How macOS, iOS and Android open a file with the app.
             #[cfg(any(target_os = "macos", mobile))]

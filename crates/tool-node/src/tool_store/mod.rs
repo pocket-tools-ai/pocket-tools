@@ -1,5 +1,11 @@
 mod processing;
+mod snapshot;
 mod streams;
+
+pub use snapshot::{
+    MAX_SNAPSHOT_HEADS, MAX_SNAPSHOT_TOPICS, MigrationTrial, SnapshotRead, SnapshotTopic,
+    check_size as check_snapshot_size,
+};
 
 use std::{
     collections::HashMap,
@@ -10,9 +16,9 @@ use std::{
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::watch;
-use tool::{Tool, TopicId};
+use tool::{Origin, Tool, TopicId};
 
-use crate::{Database, NodeError, Op, Rejection, Topic, processors};
+use crate::{Database, NodeError, Op, Rejection, Topic, migration::MigrationGate, processors};
 
 /// Everything one author published in a topic that the rules accepted,
 /// oldest first.
@@ -31,14 +37,27 @@ pub struct ToolStore {
     database: Arc<Mutex<Database>>,
     /// Counts writes, so readers know when to look again.
     writes: Arc<watch::Sender<u64>>,
+    /// What this network accepts as carried over from an older version.
+    migration: Arc<MigrationGate>,
 }
 
 impl ToolStore {
     pub fn new(tool: Arc<Tool>, database: Database) -> Result<Self, NodeError> {
+        Self::with_migration(tool, database, MigrationGate::default())
+    }
+
+    /// A store that accepts what `migration` says was carried over from the
+    /// network of an older version.
+    pub fn with_migration(
+        tool: Arc<Tool>,
+        database: Database,
+        migration: MigrationGate,
+    ) -> Result<Self, NodeError> {
         let store = ToolStore {
             tool,
             database: Arc::new(Mutex::new(database)),
             writes: Arc::new(watch::channel(0).0),
+            migration: Arc::new(migration),
         };
         // The app may have stopped with operations half processed.
         store.run_processors(&store.database())?;
@@ -49,6 +68,10 @@ impl ToolStore {
         self.database
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub(crate) fn migration_gate(&self) -> Arc<MigrationGate> {
+        self.migration.clone()
     }
 
     fn announce_write(&self) {
@@ -109,11 +132,13 @@ impl ToolStore {
         author: &str,
         op_type: &str,
         payload: &Value,
+        origin: Option<&Origin>,
     ) -> Result<Vec<String>, NodeError> {
         let database = self.database();
-        let topic_type = database
-            .topic_type(topic)?
+        let subscribed = database
+            .topic(topic)?
             .ok_or_else(|| NodeError::UnknownTopic(topic.to_string()))?;
+        let topic_type = subscribed.topic_type;
         let deps = database.heads(topic)?;
         self.tool
             .validate_schema(&topic_type, op_type, payload)
@@ -125,10 +150,15 @@ impl ToolStore {
             op_type: op_type.to_string(),
             payload: payload.clone(),
             deps: deps.clone(),
+            origin: origin.cloned(),
         };
+        self.migration
+            .check(topic, &draft)
+            .map_err(Rejection::from)?;
         let causal_past = processors::CausalPast {
             database: &database,
             deps: &draft.deps,
+            topic_key: Some(subscribed.key),
         };
         self.tool
             .validate_rules(&topic_type, &draft, &causal_past)

@@ -20,6 +20,32 @@ export type Checked =
 	  }
 	| { kind: 'alreadyInstalled'; toolId: string };
 
+/** What became of an edit: the owner's is the newest version; anyone
+ * else's goes to the owner, and runs here meanwhile if only the look
+ * changed. */
+export type EditOutcome =
+	| { kind: 'published'; version: string }
+	| { kind: 'requested'; changeRequest: string; applied: boolean };
+
+/** Where this device stands with a tool. */
+export interface ToolStatus {
+	owner: boolean;
+	openChangeRequests: number;
+	/** A newer version could not be verified, so this one stays. */
+	untrusted: boolean;
+	/** Runs an edit of its own, suggested to the owner. */
+	localEdit: boolean;
+}
+
+/** A change someone suggested to a tool this device owns. */
+export interface ChangeRequest {
+	hash: string;
+	author: string;
+	summary: string;
+	timestamp: number;
+	changesRules: boolean;
+}
+
 /** An installed tool as its manifest shows it; `iconUrl` is missing when
  * its files no longer make a tool. */
 export interface Tool {
@@ -120,10 +146,33 @@ export class Backend {
 		return invoke<void>('cancel_install', { pendingId });
 	}
 
-	/** Hands the tool to the mailbox; resolves with the link that installs it,
-	 * for a week. */
+	/** Resolves with the link that installs the tool: it names the tool's
+	 * topic, so it installs whatever version is newest. */
 	shareTool(toolId: string) {
 		return invoke<string>('share_tool', { toolId });
+	}
+
+	/** Edits the tool with an edited zip of it; `summary` tells the owner
+	 * what changed. */
+	editTool(toolId: string, zip: Uint8Array, summary: string) {
+		return invoke<EditOutcome>('edit_tool', {
+			toolId,
+			zip: [...zip],
+			summary,
+		});
+	}
+
+	toolStatus(toolId: string) {
+		return invoke<ToolStatus>('tool_status', { toolId });
+	}
+
+	/** The changes people suggested that no version took in yet. */
+	changeRequests(toolId: string) {
+		return invoke<ChangeRequest[]>('change_requests', { toolId });
+	}
+
+	acceptChangeRequest(toolId: string, changeRequest: string) {
+		return invoke<string>('accept_change_request', { toolId, changeRequest });
 	}
 
 	/** The tool files the system opened with the app since the last call. */

@@ -19,5 +19,18 @@
 	"install_title": "Add this tool?",
 	"install_accept": "Add",
 	"launcher_drop": "Drop to add the tool",
-	"launcher_drop_not_a_tool": "Only .tool files can be added"
+	"launcher_drop_not_a_tool": "Only .tool files can be added",
+	"tool_edit": "Edit",
+	"tool_edit_summary": "What did you change? The owner will read it.",
+	"tool_editing": "Applying the edit…",
+	"tool_edit_failed": "The edit could not be applied",
+	"tool_edit_published": "Published as the tool's newest version",
+	"tool_edit_requested_applied": "Sent to the owner. You're using it already.",
+	"tool_edit_requested_waiting": "This changes the rules everyone shares, so it went to the owner as a suggestion. You'll get it if they accept it.",
+	"tool_change_requests": "Suggested changes ({count})",
+	"tool_change_request_accept": "Accept this change? Everyone using the tool will get it: \"{summary}\"",
+	"tool_change_request_accept_rules": "Accept this change? It changes the rules, so everyone's data moves to the new version: \"{summary}\"",
+	"tool_change_request_accepted": "Everyone will get the change",
+	"tool_change_request_failed": "The change could not be accepted",
+	"tool_untrusted": "An update to this tool could not be verified. You're still on the version you had."
 }

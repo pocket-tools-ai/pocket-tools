@@ -77,14 +77,16 @@ impl Tool {
         else {
             return Ok(());
         };
+        let mut ctx_values = Map::new();
+        if let Some(topic_key) = context.topic_key() {
+            ctx_values.insert("topicKey".to_string(), Value::String(topic_key));
+        }
+        // A migrated operation is judged as written by whoever wrote it in the
+        // older network; that it was carried over honestly is checked apart.
+        let mut judged = json!(op);
+        judged["author"] = Value::String(op.effective_author().to_string());
         let verdict = validate
-            .call(
-                "validate",
-                &json!(op),
-                &Map::new(),
-                context,
-                VALIDATE_LIMITS,
-            )
+            .call("validate", &judged, &ctx_values, context, VALIDATE_LIMITS)
             .map_err(RulesRejection::Failed)?;
         if verdict == Value::Bool(true) {
             Ok(())

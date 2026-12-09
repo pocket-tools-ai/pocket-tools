@@ -1,0 +1,11 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["bundle", "rules", "basedOn", "summary"],
+	"properties": {
+		"bundle": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+		"rules": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+		"basedOn": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+		"summary": { "type": "string", "minLength": 1, "maxLength": 500 }
+	}
+}

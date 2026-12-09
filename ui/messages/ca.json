@@ -19,5 +19,18 @@
 	"install_title": "Vols afegir aquesta eina?",
 	"install_accept": "Afegeix",
 	"launcher_drop": "Deixa-la anar per afegir l'eina",
-	"launcher_drop_not_a_tool": "Només es poden afegir fitxers .tool"
+	"launcher_drop_not_a_tool": "Només es poden afegir fitxers .tool",
+	"tool_edit": "Edita",
+	"tool_edit_summary": "Què has canviat? Ho llegirà qui va fer l'eina.",
+	"tool_editing": "Aplicant el canvi…",
+	"tool_edit_failed": "No s'ha pogut aplicar el canvi",
+	"tool_edit_published": "Publicada com la versió més nova de l'eina",
+	"tool_edit_requested_applied": "Enviat a qui va fer l'eina. Tu ja el fas servir.",
+	"tool_edit_requested_waiting": "Aquest canvi toca les regles que tothom comparteix, així que ha anat com a suggeriment a qui va fer l'eina. El tindràs si l'accepta.",
+	"tool_change_requests": "Canvis suggerits ({count})",
+	"tool_change_request_accept": "Vols acceptar aquest canvi? Tothom qui fa servir l'eina el tindrà: «{summary}»",
+	"tool_change_request_accept_rules": "Vols acceptar aquest canvi? Toca les regles, així que les dades de tothom passaran a la versió nova: «{summary}»",
+	"tool_change_request_accepted": "Tothom tindrà el canvi",
+	"tool_change_request_failed": "No s'ha pogut acceptar el canvi",
+	"tool_untrusted": "No s'ha pogut verificar una actualització d'aquesta eina. Continues amb la versió que tenies."
 }

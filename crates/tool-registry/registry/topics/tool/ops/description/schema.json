@@ -1,0 +1,18 @@
+{
+	"type": "object",
+	"additionalProperties": false,
+	"required": ["name"],
+	"properties": {
+		"name": { "type": "string", "minLength": 1, "maxLength": 80 },
+		"icon": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+		"clonedFrom": {
+			"type": "object",
+			"additionalProperties": false,
+			"required": ["tool", "version"],
+			"properties": {
+				"tool": { "type": "string", "pattern": "^[0-9a-f]{64}\\.[0-9a-f]{32}$" },
+				"version": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+			}
+		}
+	}
+}

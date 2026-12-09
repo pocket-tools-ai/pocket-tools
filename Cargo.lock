@@ -2037,6 +2037,7 @@ dependencies = [
  "tokio-stream",
  "tool",
  "tool-node",
+ "tool-registry",
  "uuid",
 ]
 
@@ -9274,6 +9275,24 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tool",
+]
+
+[[package]]
+name = "tool-registry"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "futures",
+ "mailbox-client",
+ "rand 0.9.5",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-stream",
+ "tool",
+ "tool-node",
 ]
 
 [[package]]

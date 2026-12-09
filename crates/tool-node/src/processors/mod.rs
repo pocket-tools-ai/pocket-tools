@@ -2,6 +2,7 @@
 //! Each reads and writes only the operation's status in the shared table.
 
 pub mod dependencies;
+pub mod origin;
 pub mod schema;
 pub mod validation;
 
@@ -20,4 +21,7 @@ pub struct Envelope {
     #[serde(rename = "type")]
     pub op_type: String,
     pub payload: Value,
+    /// Set on an operation a migration carried over from an older version.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<tool::Origin>,
 }
