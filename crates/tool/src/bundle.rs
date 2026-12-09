@@ -7,7 +7,7 @@ use std::{
 
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::{BundleError, Identity, Tool, ToolError, compile, layout};
+use crate::{BundleError, Tool, ToolError, compile, layout};
 
 /// Larger files are libraries nobody should read or rewrite line by line.
 const MAX_READABLE_BYTES: usize = 100 * 1024;
@@ -17,6 +17,25 @@ const MAX_READABLE_BYTES: usize = 100 * 1024;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToolBundle {
     files: BTreeMap<String, Vec<u8>>,
+}
+
+/// The same files always give the same zip.
+fn zip(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>, BundleError> {
+    let options = SimpleFileOptions::default()
+        .compression_method(CompressionMethod::Deflated)
+        .last_modified_time(DateTime::DEFAULT)
+        .unix_permissions(0o644);
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    for (path, contents) in files {
+        writer.start_file(path, options)?;
+        writer.write_all(contents)?;
+    }
+    Ok(writer.finish()?.into_inner())
+}
+
+/// The hash of the zip these files make.
+pub(crate) fn hash(files: &BTreeMap<String, Vec<u8>>) -> Result<String, BundleError> {
+    Ok(blake3::hash(&zip(files)?).to_hex().to_string())
 }
 
 pub struct ListedFile {
@@ -42,17 +61,36 @@ impl ToolBundle {
         compile::compile(self.files)
     }
 
-    /// The same files as the tool of this identity: what makes a bundle that
-    /// is nobody's yet someone's tool.
-    pub fn with_identity(mut self, identity: &Identity) -> Result<Self, BundleError> {
+    /// The same files as a tool `author` makes now: what turns a bundle that
+    /// is nobody's yet into the one a tool begins as. `nonce` tells it apart
+    /// from another the same author makes from the same files.
+    pub fn made_by(self, author: &str, nonce: &str) -> Result<Self, BundleError> {
+        self.with_manifest_identity(author, Some(nonce), None)
+    }
+
+    /// Writes whose tool this is in the manifest, in place of what it said.
+    fn with_manifest_identity(
+        mut self,
+        author: &str,
+        nonce: Option<&str>,
+        original_bundle_hash: Option<&str>,
+    ) -> Result<Self, BundleError> {
         let invalid = |error: serde_json::Error| BundleError::InvalidManifest(error.to_string());
         let manifest = self.existing(layout::MANIFEST_PATH)?;
         let mut manifest: serde_json::Value = serde_json::from_slice(manifest).map_err(invalid)?;
         let fields = manifest
             .as_object_mut()
             .ok_or_else(|| BundleError::InvalidManifest("it is not an object".to_string()))?;
-        fields.insert("author".to_string(), identity.author.clone().into());
-        fields.insert("nonce".to_string(), identity.nonce.clone().into());
+        fields.insert("author".to_string(), author.into());
+        for (name, value) in [
+            ("nonce", nonce),
+            ("originalBundleHash", original_bundle_hash),
+        ] {
+            match value {
+                Some(value) => fields.insert(name.to_string(), value.into()),
+                None => fields.remove(name),
+            };
+        }
         self.files.insert(
             layout::MANIFEST_PATH.to_string(),
             serde_json::to_vec_pretty(&manifest).map_err(invalid)?,
@@ -61,7 +99,8 @@ impl ToolBundle {
     }
 
     /// These files as the version of the tool that comes after `previous`:
-    /// the same identity, and every earlier rule set kept under `history/`,
+    /// the same author and original bundle, whatever these files said, and
+    /// every earlier rule set kept under `history/`,
     /// `previous`'s own too if these files change the rules. Whatever these
     /// files had under `history/` is replaced: the past is not theirs to
     /// write.
@@ -69,7 +108,11 @@ impl ToolBundle {
         self.files
             .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
         if let Some(identity) = previous.identity() {
-            self = self.with_identity(&identity)?;
+            self = self.with_manifest_identity(
+                &identity.author,
+                None,
+                Some(&identity.original_bundle_hash),
+            )?;
         }
         let rules = layout::rules_hash(&self.files).to_hex().to_string();
         let previous_rules = previous.rules_hash().to_hex().to_string();
@@ -136,21 +179,12 @@ impl ToolBundle {
 
     /// The hash of the zip, which names these files whatever zip they came in.
     pub fn hash(&self) -> Result<String, BundleError> {
-        Ok(blake3::hash(&self.to_zip()?).to_hex().to_string())
+        hash(&self.files)
     }
 
     /// The same files always give the same zip, so its hash names the tool.
     pub fn to_zip(&self) -> Result<Vec<u8>, BundleError> {
-        let options = SimpleFileOptions::default()
-            .compression_method(CompressionMethod::Deflated)
-            .last_modified_time(DateTime::DEFAULT)
-            .unix_permissions(0o644);
-        let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-        for (path, contents) in &self.files {
-            writer.start_file(path, options)?;
-            writer.write_all(contents)?;
-        }
-        Ok(writer.finish()?.into_inner())
+        zip(&self.files)
     }
 
     pub fn list(&self) -> Vec<ListedFile> {

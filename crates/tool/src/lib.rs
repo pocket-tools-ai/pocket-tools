@@ -43,29 +43,36 @@ pub const GROUP_OP_TYPES: [&str; 5] = [
 pub struct Manifest {
     pub name: String,
     pub icon: String,
-    /// Who owns the tool: the public key, in hex, of the device that made
-    /// it. With `nonce` it is the tool's identity, the same in every version:
-    /// only the author publishes versions. A bundle without them is not yet
-    /// anyone's tool.
+    /// Who made the tool: the public key, in hex, of the device that did.
+    /// Only the author publishes its versions. A bundle without one is not
+    /// yet anyone's tool.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author: Option<String>,
-    /// Tells apart two tools the same author makes from the same files.
+    /// Only in the bundle the tool began as: tells apart two tools the same
+    /// author makes from the same files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nonce: Option<String>,
+    /// Only in later versions: the hash of the bundle the tool began as,
+    /// which can't say its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_bundle_hash: Option<String>,
 }
 
-/// Names a tool everywhere, whatever its version: its author and a nonce.
+/// Names a tool everywhere, whatever its version: its author and the bundle
+/// it began as. Two different tools can't share one, since they would have
+/// begun as the same bundle.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Identity {
     pub author: String,
-    pub nonce: String,
+    /// The hash of the zip of the tool's first version.
+    pub original_bundle_hash: String,
 }
 
 impl Identity {
     /// The network the tool's data lives in, the same for every version.
     pub fn network_id(&self) -> blake3::Hash {
         let mut hasher = blake3::Hasher::new();
-        for part in ["tool network", &self.author, &self.nonce] {
+        for part in ["tool network", &self.author, &self.original_bundle_hash] {
             hasher.update(&(part.len() as u64).to_le_bytes());
             hasher.update(part.as_bytes());
         }
@@ -109,6 +116,7 @@ pub struct Tool {
     /// their files: what was written under them is still judged by them.
     history: BTreeMap<String, BTreeMap<String, TopicType>>,
     rules_hash: blake3::Hash,
+    identity: Option<Identity>,
     network_id: blake3::Hash,
     files: BTreeMap<String, Vec<u8>>,
 }
@@ -176,12 +184,9 @@ impl Tool {
             .map(|topic_type| topic_type.private)
     }
 
-    /// Who owns the tool and tells it apart, if it is someone's yet.
+    /// Whose tool this is and which one, if it is someone's yet.
     pub fn identity(&self) -> Option<Identity> {
-        Some(Identity {
-            author: self.manifest.author.clone()?,
-            nonce: self.manifest.nonce.clone()?,
-        })
+        self.identity.clone()
     }
 
     /// The hash of today's rules files.

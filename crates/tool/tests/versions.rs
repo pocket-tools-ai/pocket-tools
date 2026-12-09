@@ -1,5 +1,6 @@
-//! A tool's identity, and the earlier rules its bundle carries: what was
-//! written under them is still judged by them.
+//! A tool's identity (its author and the bundle it began as), and the
+//! earlier rules its bundle carries: what was written under them is still
+//! judged by them.
 
 use std::collections::BTreeMap;
 
@@ -33,17 +34,23 @@ fn compile(files: BTreeMap<String, Vec<u8>>) -> Tool {
     ToolBundle::new(files).unwrap().compile().unwrap()
 }
 
-fn identity() -> Identity {
-    Identity {
-        author: "ab".repeat(32),
-        nonce: "cd".repeat(16),
-    }
+fn author() -> String {
+    "ab".repeat(32)
 }
 
+fn nonce() -> String {
+    "cd".repeat(16)
+}
+
+/// The bundle a tool begins as.
 fn authored(files: BTreeMap<String, Vec<u8>>) -> Tool {
+    made_by(&author(), &nonce(), files)
+}
+
+fn made_by(author: &str, nonce: &str, files: BTreeMap<String, Vec<u8>>) -> Tool {
     ToolBundle::new(files)
         .unwrap()
-        .with_identity(&identity())
+        .made_by(author, nonce)
         .unwrap()
         .compile()
         .unwrap()
@@ -63,42 +70,72 @@ fn add_item(text: &str, rules: &str) -> Op {
 }
 
 #[test]
-fn a_tools_network_is_its_identitys_whatever_its_files() {
+fn a_tool_is_named_after_its_author_and_the_bundle_it_began_as() {
     let first = authored(list_files(ANY_TEXT));
-    let stricter = authored(list_files(SHORT_TEXT));
-    assert_eq!(first.identity(), Some(identity()));
-    assert_eq!(first.network_id(), identity().network_id());
+    let identity = Identity {
+        author: author(),
+        original_bundle_hash: first.bundle().hash().unwrap(),
+    };
+    assert_eq!(first.identity(), Some(identity.clone()));
+    assert_eq!(first.network_id(), identity.network_id());
+
+    // Its later versions say which bundle that was, and stay in its network
+    // whatever their files.
+    let stricter = ToolBundle::new(list_files(SHORT_TEXT))
+        .unwrap()
+        .as_version_after(&first)
+        .unwrap()
+        .compile()
+        .unwrap();
+    assert_eq!(stricter.identity(), Some(identity.clone()));
+    assert_eq!(stricter.manifest.nonce, None);
+    assert_eq!(
+        stricter.manifest.original_bundle_hash,
+        Some(identity.original_bundle_hash.clone())
+    );
     assert_eq!(first.network_id(), stricter.network_id());
     assert_eq!(first.versions_topic_id(), stricter.versions_topic_id());
     assert_ne!(first.rules_hash(), stricter.rules_hash());
-    let someone_elses = Identity {
+
+    // Another tool can't begin in its network: not one with other files
+    // under the same nonce, not the same files under another nonce, and not
+    // the same bundle with someone else's name on it.
+    let other_files = made_by(&author(), &nonce(), list_files(SHORT_TEXT));
+    let other_nonce = made_by(&author(), &"00".repeat(16), list_files(ANY_TEXT));
+    let someone_elses = made_by(&"ef".repeat(32), &nonce(), list_files(ANY_TEXT));
+    for other in [&other_files, &other_nonce, &someone_elses] {
+        assert_ne!(other.network_id(), first.network_id());
+    }
+    let claimed_by_someone_else = Identity {
         author: "ef".repeat(32),
-        ..identity()
+        ..identity
     };
-    assert_ne!(someone_elses.network_id(), identity().network_id());
-    let another = Identity {
-        nonce: "00".repeat(16),
-        ..identity()
-    };
-    assert_ne!(another.network_id(), identity().network_id());
+    assert_ne!(claimed_by_someone_else.network_id(), first.network_id());
+
     // Nobody's tool yet: no identity.
     assert_eq!(compile(list_files(ANY_TEXT)).identity(), None);
 }
 
 #[test]
-fn an_identity_is_an_author_and_a_nonce_or_nothing() {
-    for manifest in [
-        r#"{ "name": "Llista", "icon": "icon.svg", "author": "abab" , "nonce": "cd" }"#.to_string(),
-        format!(
-            r#"{{ "name": "Llista", "icon": "icon.svg", "author": "{}" }}"#,
-            "ab".repeat(32)
-        ),
-        format!(
-            r#"{{ "name": "Llista", "icon": "icon.svg", "author": "{}", "nonce": "{}" }}"#,
-            "AB".repeat(32),
-            "cd".repeat(16)
-        ),
+fn an_identity_is_whole_or_nothing() {
+    let author = "ab".repeat(32);
+    let hash = "12".repeat(32);
+    let nonce = "cd".repeat(16);
+    for identity in [
+        // Too short.
+        r#""author": "abab", "nonce": "cd""#.to_string(),
+        // An author alone.
+        format!(r#""author": "{author}""#),
+        // Not lowercase.
+        format!(r#""author": "{}", "nonce": "{nonce}""#, "AB".repeat(32)),
+        // Nobody's bundle with a past.
+        format!(r#""originalBundleHash": "{hash}""#),
+        // The beginning of a tool and a later version of one, at once.
+        format!(r#""author": "{author}", "nonce": "{nonce}", "originalBundleHash": "{hash}""#),
+        // Not a hash.
+        format!(r#""author": "{author}", "originalBundleHash": "{nonce}""#),
     ] {
+        let manifest = format!(r#"{{ "name": "Llista", "icon": "icon.svg", {identity} }}"#);
         let mut files = list_files(ANY_TEXT);
         files.insert("manifest.json".to_string(), manifest.clone().into_bytes());
         let refused = ToolBundle::new(files).unwrap().compile();

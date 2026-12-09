@@ -42,6 +42,8 @@ pub enum VersionRejection {
     NotAVersion,
     #[error("it does not name a bundle and its rules by their hashes")]
     Malformed,
+    #[error("a tool's first version is the bundle it began as, and this is another")]
+    NotTheOriginal,
 }
 
 fn is_hash(text: &str) -> bool {
@@ -60,10 +62,14 @@ pub fn versions_topic(tool: &Tool) -> Topic {
     }
 }
 
-/// The app's rules for the versions topic.
-pub fn check(tool: &Tool, op: &Op) -> Result<(), VersionRejection> {
-    let author = tool.identity().ok_or(VersionRejection::NoAuthor)?.author;
-    if op.author != author {
+/// The app's rules for the versions topic, for the operation at `seq` in its
+/// author's log. A tool's network is named after the bundle it began as, and
+/// its versions begin with that bundle: the first one must pin it, and none
+/// stands without the one before it. So not even the author can begin
+/// another tool in the network of this one.
+pub fn check(tool: &Tool, seq: u64, op: &Op) -> Result<(), VersionRejection> {
+    let identity = tool.identity().ok_or(VersionRejection::NoAuthor)?;
+    if op.author != identity.author {
         return Err(VersionRejection::NotTheAuthor);
     }
     if op.op_type != VERSION_OP_TYPE {
@@ -73,6 +79,9 @@ pub fn check(tool: &Tool, op: &Op) -> Result<(), VersionRejection> {
         serde_json::from_value(op.payload.clone()).map_err(|_| VersionRejection::Malformed)?;
     if !is_hash(&version.bundle) || !is_hash(&version.rules) {
         return Err(VersionRejection::Malformed);
+    }
+    if seq == 0 && version.bundle != identity.original_bundle_hash {
+        return Err(VersionRejection::NotTheOriginal);
     }
     Ok(())
 }

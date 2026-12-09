@@ -153,7 +153,13 @@ async fn making_a_tool_makes_this_device_its_author() {
     let marta = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let tool = marta.tools.get(&compra).await.unwrap();
-    assert_eq!(tool.identity().unwrap().author, marta.author());
+    let identity = tool.identity().unwrap();
+    assert_eq!(identity.author, marta.author());
+    // The tool is named after the bundle it began as: this one.
+    assert_eq!(
+        identity.original_bundle_hash,
+        record(&marta, &compra).bundle_hash
+    );
     assert_eq!(
         record(&marta, &compra).network_id,
         tool.network_id().to_hex().to_string()
@@ -244,7 +250,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
         file_of(&marta, &compra, "index.html").await,
         "<h1>Llista</h1>"
     );
-    // Marta's edit said nothing of who owns the tool: it is still hers.
+    // Marta's edit said nothing of whose tool it is: it is still hers.
     let tool = marta.tools.get(&compra).await.unwrap();
     assert_eq!(tool.identity().unwrap().author, marta.author());
 
@@ -437,9 +443,17 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
 
     // A dishonest author publishes new rules without the ones before them:
     // what was written so far would lose the rules it is judged by.
-    let forgetful = bundle(with_quantities("Compra"))
-        .with_identity(&current.identity().unwrap())
+    let honest = bundle(with_quantities("Compra"))
+        .as_version_after(&current)
         .unwrap();
+    let forgetful = bundle(
+        honest
+            .files()
+            .iter()
+            .filter(|(path, _)| !path.starts_with("history/"))
+            .map(|(path, contents)| (path.clone(), contents.clone()))
+            .collect(),
+    );
     let rules = forgetful
         .clone()
         .compile()
@@ -518,32 +532,127 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_version_that_names_another_original_bundle_is_refused() {
+    let (_mailbox, url) = mailbox().await;
+    let marta = Device::new(&url).await;
+    let joan = Device::new(&url).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    let joans = joan.install_link(&marta.share(&compra).await).await;
+    let before = record(&joan, &joans);
+    let current = marta.tools.get(&compra).await.unwrap();
+    let rules = current.rules_hash().to_hex().to_string();
+
+    // A version whose bundle says the tool began as something else: it is
+    // another tool's bundle, published in this one's network.
+    let mut files = bundle(restyled("Compra"))
+        .as_version_after(&current)
+        .unwrap()
+        .files()
+        .clone();
+    let mut manifest: Value = serde_json::from_slice(&files["manifest.json"]).unwrap();
+    assert_eq!(
+        manifest["originalBundleHash"],
+        json!(record(&marta, &compra).bundle_hash)
+    );
+    manifest["originalBundleHash"] = json!("12".repeat(32));
+    files.insert(
+        "manifest.json".to_string(),
+        serde_json::to_vec(&manifest).unwrap(),
+    );
+    let hash = marta
+        .sharing
+        .share(bundle(files).to_zip().unwrap())
+        .await
+        .unwrap();
+    {
+        let node = marta.tools.open(&compra).await.unwrap();
+        node.publish_version(&hash, &rules).await.unwrap();
+    }
+    joan.tools.open(&joans).await.unwrap();
+    until_refused(&joan, &joans, 2).await;
+    joan.tools.close(&joans).await;
+    assert_eq!(
+        record(&joan, &joans),
+        before,
+        "Joan stays on the version Joan had"
+    );
+    marta.tools.close(&compra).await;
+
+    // An honest version after it is taken as usual, in the same network.
+    marta
+        .tools
+        .publish_version(&compra, bundle(restyled("Compra")))
+        .await
+        .unwrap();
+    reopen_on_newer_version(&joan, &joans).await;
+    assert_eq!(record(&joan, &joans).network_id, before.network_id);
+    assert_eq!(
+        file_of(&joan, &joans, "index.html").await,
+        "<h1>Llista</h1>"
+    );
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_bundle_its_author_never_published_is_not_installed() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let pere = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     marta.share(&compra).await;
-    // Someone passes around Marta's tool with another interface inside.
     let real = marta.tools.get(&compra).await.unwrap();
-    let mut files = real.files().clone();
-    files.insert(
-        "index.html".to_string(),
-        b"<h1>Dona'm la contrasenya</h1>".to_vec(),
-    );
-    let forged = bundle(files).to_zip().unwrap();
-    let refused = pere.tools.check(forged).await;
-    assert!(matches!(refused, Err(ToolsError::Refused(_))));
-    assert!(pere.tools.recorded().is_empty());
     let network = record(&marta, &compra).network_id;
-    assert!(
-        !pere
-            .files
-            .network_dir(&network)
+    let asks_for_the_password = |mut files: BTreeMap<String, Vec<u8>>| {
+        files.insert(
+            "index.html".to_string(),
+            b"<h1>Dona'm la contrasenya</h1>".to_vec(),
+        );
+        bundle(files)
+    };
+
+    // Someone passes around Marta's tool with another interface inside, as
+    // if it were the bundle the tool began as. It is another tool, in a
+    // network of its own where Marta published nothing.
+    let another_beginning = asks_for_the_password(real.files().clone());
+    let its_network = another_beginning
+        .clone()
+        .compile()
+        .unwrap()
+        .network_id()
+        .to_hex()
+        .to_string();
+    assert_ne!(its_network, network);
+
+    // Or as if it were a later version of Marta's tool: it is in Marta's
+    // network, where no version of hers pins it.
+    let a_later_version = asks_for_the_password(
+        bundle(real.files().clone())
+            .as_version_after(&real)
             .unwrap()
-            .join("data.db")
-            .exists()
+            .files()
+            .clone(),
     );
+    let claimed = a_later_version.clone().compile().unwrap();
+    assert_eq!(claimed.network_id().to_hex().to_string(), network);
+
+    let (first, second) = tokio::join!(
+        pere.tools.check(another_beginning.to_zip().unwrap()),
+        pere.tools.check(a_later_version.to_zip().unwrap()),
+    );
+    assert!(matches!(first, Err(ToolsError::Refused(_))));
+    assert!(matches!(second, Err(ToolsError::Refused(_))));
+    assert!(pere.tools.recorded().is_empty());
+    for joined in [&network, &its_network] {
+        assert!(
+            !pere
+                .files
+                .network_dir(joined)
+                .unwrap()
+                .join("data.db")
+                .exists()
+        );
+    }
     marta.close().await;
     pere.close().await;
 }

@@ -43,7 +43,7 @@ pub enum ProblemKind {
     #[error("could not be loaded: it {0}")]
     FailedToLoad(String),
     #[error(
-        "names an author and a nonce that are not a tool's identity: both or neither, as lowercase hex"
+        "does not say whose tool this is in a way that holds: nothing, or an author with either a nonce (the bundle the tool began as) or an originalBundleHash (a later version), as lowercase hex"
     )]
     InvalidIdentity,
     #[error("holds rules that do not hash to its name")]

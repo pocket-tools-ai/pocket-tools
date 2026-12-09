@@ -1,11 +1,12 @@
-//! A tool's versions: only its author publishes them, every operation is
+//! A tool's versions: only its author publishes them, they begin with the
+//! bundle the tool is named after, every operation is
 //! judged by the rules of the version it names, and nothing builds on what
 //! was written after a later change of the rules.
 
 use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::json;
-use tool::{Identity, Tool, ToolBundle};
+use tool::{Tool, ToolBundle};
 use tool_node::{Database, NodeError, Op, Rejection, ToolStore, TopicId};
 
 const AUTHOR: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
@@ -36,14 +37,10 @@ const SHORT_TEXT: &str = "export function validate(op) { return op.payload.text.
 
 /// The list as its author first made it: any text goes.
 fn first() -> Arc<Tool> {
-    let identity = Identity {
-        author: AUTHOR.to_string(),
-        nonce: "00".repeat(16),
-    };
     Arc::new(
         ToolBundle::new(list_files(ANY_TEXT, "<h1>Hola</h1>"))
             .unwrap()
-            .with_identity(&identity)
+            .made_by(AUTHOR, &"00".repeat(16))
             .unwrap()
             .compile()
             .unwrap(),
@@ -80,13 +77,23 @@ fn store(tool: Arc<Tool>) -> ToolStore {
     ToolStore::new(tool, Database::open_in_memory().unwrap()).unwrap()
 }
 
+/// The bundle version number `seq` pins when it publishes `tool`: the first
+/// is always the bundle the tool began as.
+fn pinned_bundle(tool: &Tool, seq: u64) -> String {
+    if seq == 0 {
+        tool.identity().unwrap().original_bundle_hash
+    } else {
+        tool.bundle().hash().unwrap()
+    }
+}
+
 fn version(hash: &str, author: &str, seq: u64, tool: &Tool, deps: &[&str]) -> Op {
     Op {
         hash: hash.to_string(),
         author: author.to_string(),
         timestamp: seq,
         op_type: "version".to_string(),
-        payload: json!({ "bundle": "b".repeat(64), "rules": tool.rules_hash().to_hex().as_str() }),
+        payload: json!({ "bundle": pinned_bundle(tool, seq), "rules": tool.rules_hash().to_hex().as_str() }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
         rules: String::new(),
         rules_hash: String::new(),
@@ -149,17 +156,87 @@ fn only_the_author_publishes_versions() {
     assert!(store.writing_version().unwrap().is_none());
 
     // Nobody but the author can even prepare one.
+    let fresh = self::store(first());
     let mine = tool_node::Version {
         hash: String::new(),
-        bundle: "b".repeat(64),
+        bundle: pinned_bundle(&first(), 0),
         rules: first().rules_hash().to_hex().to_string(),
         era: 0,
     };
     assert!(matches!(
-        store.prepare_version(ANNA, &mine),
+        fresh.prepare_version(ANNA, &mine),
         Err(NodeError::Rejected(Rejection::Version(_)))
     ));
-    assert!(store.prepare_version(AUTHOR, &mine).is_ok());
+    assert!(fresh.prepare_version(AUTHOR, &mine).is_ok());
+}
+
+#[test]
+fn a_tools_versions_begin_with_the_bundle_it_began_as() {
+    let original = pinned_bundle(&first(), 0);
+    let another_app = "b".repeat(64);
+    let rules = first().rules_hash().to_hex().to_string();
+    let pinning = |hash: &str, seq: u64, bundle: &str| {
+        let mut version = version(hash, AUTHOR, seq, &first(), &[]);
+        version.payload = json!({ "bundle": bundle, "rules": rules });
+        version
+    };
+
+    // Not even the author begins another tool in this one's network: a
+    // first version that pins another bundle is refused, and so is whatever
+    // comes after it.
+    let hijacked = store(first());
+    let versions = hijacked.versions_topic().unwrap().id;
+    hijacked
+        .receive(&versions, 0, &pinning("x0", 0, &another_app))
+        .unwrap();
+    hijacked
+        .receive(&versions, 1, &pinning("x1", 1, &original))
+        .unwrap();
+    assert!(hijacked.versions().unwrap().is_empty());
+    assert!(hijacked.writing_version().unwrap().is_none());
+
+    // A later version waits for the first one, then stands.
+    let store = self::store(first());
+    store
+        .receive(&versions, 1, &pinning("v2", 1, &another_app))
+        .unwrap();
+    assert!(store.versions().unwrap().is_empty());
+    store
+        .receive(&versions, 0, &pinning("v1", 0, &original))
+        .unwrap();
+    let published: Vec<String> = store
+        .versions()
+        .unwrap()
+        .into_iter()
+        .map(|version| version.hash)
+        .collect();
+    assert_eq!(published, vec!["v1", "v2"]);
+
+    // A device that runs a later version asks the same of the first one.
+    let later = self::store(stricter());
+    later
+        .receive(
+            &versions,
+            0,
+            &pinning("x0", 0, &pinned_bundle(&stricter(), 1)),
+        )
+        .unwrap();
+    assert!(later.versions().unwrap().is_empty());
+
+    // The author's own device does not publish another beginning either.
+    let fresh = self::store(first());
+    let mut mine = tool_node::Version {
+        hash: String::new(),
+        bundle: another_app,
+        rules,
+        era: 0,
+    };
+    assert!(matches!(
+        fresh.prepare_version(AUTHOR, &mine),
+        Err(NodeError::Rejected(Rejection::Version(_)))
+    ));
+    mine.bundle = original;
+    assert!(fresh.prepare_version(AUTHOR, &mine).is_ok());
 }
 
 #[test]

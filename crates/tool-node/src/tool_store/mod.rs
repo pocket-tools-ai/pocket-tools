@@ -190,10 +190,11 @@ impl ToolStore {
             rules: String::new(),
             rules_hash: String::new(),
         };
-        versions::check(&self.tool, &draft).map_err(Rejection::from)?;
-        Ok(self
-            .database()
-            .heads(&self.tool.versions_topic_id(), u64::MAX)?)
+        let database = self.database();
+        let topic = self.tool.versions_topic_id();
+        let seq = database.log_len(&topic, author)?;
+        versions::check(&self.tool, seq, &draft).map_err(Rejection::from)?;
+        Ok(database.heads(&topic, u64::MAX)?)
     }
 
     pub fn tool(&self) -> &Tool {

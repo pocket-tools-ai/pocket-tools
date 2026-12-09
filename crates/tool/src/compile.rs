@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::{
-    GROUP_OP_TYPES, OpRules, OpType, Problem, ProblemKind, Tool, ToolError, TopicType,
+    GROUP_OP_TYPES, Identity, OpRules, OpType, Problem, ProblemKind, Tool, ToolError, TopicType,
     layout::{
         self, EPHEMERAL_DIR, NOTIFY_FILE, OpTypeFiles, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR,
         TopicTypeFiles, VALIDATE_FILE,
@@ -51,19 +51,20 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
         return Err(ToolError(problems));
     };
     let rules_hash = layout::rules_hash(&files);
-    let network_id = match (&manifest.author, &manifest.nonce) {
-        (Some(author), Some(nonce)) => crate::Identity {
-            author: author.clone(),
-            nonce: nonce.clone(),
-        }
-        .network_id(),
-        _ => rules_hash,
+    let identity = match identity(&manifest, &files) {
+        Ok(identity) => identity,
+        Err(problem) => return Err(ToolError(vec![problem])),
+    };
+    let network_id = match &identity {
+        Some(identity) => identity.network_id(),
+        None => rules_hash,
     };
     let tool = Tool {
         manifest,
         topic_types,
         history,
         rules_hash,
+        identity,
         network_id,
         files,
     };
@@ -73,6 +74,30 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
         return Err(ToolError(problems));
     }
     Ok(tool)
+}
+
+/// Whose tool these files are and which one. The bundle a tool began as is
+/// named by its own hash; a later version says which bundle that was.
+fn identity(
+    manifest: &crate::Manifest,
+    files: &BTreeMap<String, Vec<u8>>,
+) -> Result<Option<Identity>, Problem> {
+    let Some(author) = manifest.author.clone() else {
+        return Ok(None);
+    };
+    let original_bundle_hash = match &manifest.original_bundle_hash {
+        Some(original) => original.clone(),
+        None => crate::bundle::hash(files).map_err(|error| {
+            Problem::new(
+                layout::MANIFEST_PATH,
+                ProblemKind::FailedToLoad(format!("could not be zipped: {error}")),
+            )
+        })?,
+    };
+    Ok(Some(Identity {
+        author,
+        original_bundle_hash,
+    }))
 }
 
 /// The topic types these files make. `prefix` goes in front of the file each

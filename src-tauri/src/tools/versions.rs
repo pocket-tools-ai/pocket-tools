@@ -12,7 +12,7 @@
 
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
-use tool::{Identity, Tool, ToolBundle};
+use tool::{Tool, ToolBundle};
 use tool_node::{ToolNode, Version};
 
 use super::{Tools, ToolsError, locked, off_the_runtime, write};
@@ -105,19 +105,16 @@ impl Tools {
     }
 
     /// Installs a checked tool; gives its id. One that was nobody's becomes
-    /// this device's: it gets its identity, and its first version is
-    /// published.
+    /// this device's: its manifest says so, the tool is named after that
+    /// bundle from then on, and it is published as its first version.
     pub async fn install(&self, pending: PendingInstall) -> Result<String, ToolsError> {
         let _changing = self.changing.lock().await;
         let joining = pending.tool.identity().is_some();
         let tool = if joining {
             pending.tool
         } else {
-            let identity = Identity {
-                author: self.me()?,
-                nonce: uuid::Uuid::new_v4().simple().to_string(),
-            };
-            let bundle = pending.tool.bundle().with_identity(&identity)?;
+            let nonce = uuid::Uuid::new_v4().simple().to_string();
+            let bundle = pending.tool.bundle().made_by(&self.me()?, &nonce)?;
             off_the_runtime(move || Ok(bundle.compile()?)).await?
         };
         let network_id = hex(tool.network_id());

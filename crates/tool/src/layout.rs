@@ -71,10 +71,17 @@ fn is_hex(text: &str, len: usize) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
+/// Nobody's yet, the bundle a tool began as (an author and a nonce), or a
+/// later version of it (its author and the hash of that first bundle).
 fn has_sound_identity(manifest: &Manifest) -> bool {
-    match (&manifest.author, &manifest.nonce) {
-        (None, None) => true,
-        (Some(author), Some(nonce)) => is_hex(author, 64) && is_hex(nonce, 32),
+    match (
+        &manifest.author,
+        &manifest.nonce,
+        &manifest.original_bundle_hash,
+    ) {
+        (None, None, None) => true,
+        (Some(author), Some(nonce), None) => is_hex(author, 64) && is_hex(nonce, 32),
+        (Some(author), None, Some(original)) => is_hex(author, 64) && is_hex(original, 64),
         _ => false,
     }
 }

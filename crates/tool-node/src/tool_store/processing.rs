@@ -71,14 +71,15 @@ impl ToolStore {
     }
 
     /// A version the author published: judged by the app's own rules, the
-    /// same whatever the tool's.
+    /// same whatever the tool's. Like any operation, it waits for the one
+    /// before it in its author's log, and is refused if that one was.
     fn process_version(&self, database: &Database, received: &StoredOp) -> Result<bool, NodeError> {
         match processors::dependencies::process(database, received)? {
             Verdict::Waiting => return Ok(false),
             Verdict::Rejected(_) => return Ok(true),
             Verdict::Ready => {}
         }
-        let status = match versions::check(&self.tool, &received.op) {
+        let status = match versions::check(&self.tool, received.seq, &received.op) {
             Ok(()) => Status::Valid,
             Err(_) => Status::Rejected,
         };
