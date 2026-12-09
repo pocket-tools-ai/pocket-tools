@@ -23,9 +23,23 @@ impl ToolStore {
         }
     }
 
+    /// The owner's versions, sent whole each time one arrives.
+    pub fn watch_versions(
+        &self,
+    ) -> impl Stream<Item = Result<Vec<crate::Version>, NodeError>> + Send + use<> {
+        let tool = self.tool.clone();
+        replaced_on_write(self.clone(), move |database| {
+            Ok(crate::versions::read(database, &tool)?)
+        })
+    }
+
     /// The tool's topics, sent whole each time the list changes.
     pub fn watch_topics(&self) -> impl Stream<Item = Result<Vec<Topic>, NodeError>> + Send + use<> {
-        replaced_on_write(self.clone(), |database| Ok(database.topics()?))
+        replaced_on_write(self.clone(), |database| {
+            let mut topics = database.topics()?;
+            topics.retain(|topic| topic.topic_type != tool::VERSIONS_TOPIC_TYPE);
+            Ok(topics)
+        })
     }
 
     /// Every author's log in the topic: all of them first, then only what

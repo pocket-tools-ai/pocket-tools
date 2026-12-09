@@ -265,7 +265,14 @@ impl ToolNode {
             url: String::new(),
             reason: error.to_string(),
         };
-        for topic in self.store.topics()? {
+        // The tool's versions count too: without them, nobody else can read
+        // or write the rest.
+        let topics = self
+            .store
+            .versions_topic()
+            .into_iter()
+            .chain(self.store.topics()?);
+        for topic in topics {
             let topic = p2panda_topic(&topic.id);
             let heights = self
                 .published

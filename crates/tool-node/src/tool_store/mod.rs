@@ -10,9 +10,12 @@ use std::{
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::watch;
-use tool::{Tool, TopicId};
+use tool::{Tool, TopicId, VERSIONS_TOPIC_TYPE};
 
-use crate::{Database, NodeError, Op, Rejection, Topic, processors};
+use crate::{
+    Database, NodeError, Op, Rejection, Topic, processors,
+    versions::{self, VERSION_OP_TYPE, Version},
+};
 
 /// Everything one author published in a topic that the rules accepted,
 /// oldest first.
@@ -40,9 +43,36 @@ impl ToolStore {
             database: Arc::new(Mutex::new(database)),
             writes: Arc::new(watch::channel(0).0),
         };
-        // The app may have stopped with operations half processed.
+        // Every tool that is someone's has the topic of its versions.
+        if store.tool.identity().is_some() {
+            store
+                .database()
+                .insert_topic(&versions::versions_topic(&store.tool))?;
+        }
+        // The app may have stopped with operations half processed, or come
+        // back with a newer bundle, whose rules some were waiting for.
         store.run_processors(&store.database())?;
         Ok(store)
+    }
+
+    /// The topic where the tool's owner publishes its versions, if the tool
+    /// is someone's.
+    pub fn versions_topic(&self) -> Option<Topic> {
+        self.tool
+            .identity()
+            .map(|_| versions::versions_topic(&self.tool))
+    }
+
+    /// Every version the owner published that this device has, oldest first.
+    pub fn versions(&self) -> Result<Vec<Version>, NodeError> {
+        Ok(versions::read(&self.database(), &self.tool)?)
+    }
+
+    /// The version this device writes under: the newest one whose rules are
+    /// the ones of the bundle it runs. None until the owner's versions
+    /// arrive, or if the owner never published these rules.
+    pub fn writing_version(&self) -> Result<Option<Version>, NodeError> {
+        Ok(writing_version(&self.database(), &self.tool)?)
     }
 
     fn database(&self) -> MutexGuard<'_, Database> {
@@ -82,10 +112,7 @@ impl ToolStore {
     }
 
     pub fn is_private(&self, topic_type: &str) -> bool {
-        self.tool
-            .topic_types
-            .get(topic_type)
-            .is_some_and(|topic_type| topic_type.private)
+        self.tool.is_private(topic_type).unwrap_or(false)
     }
 
     fn subscribe(&self, topic: Topic) -> Result<Topic, NodeError> {
@@ -100,21 +127,26 @@ impl ToolStore {
     }
 
     /// Checks what `author` is about to publish against the tool's rules,
-    /// before it is signed, and returns the operations it should depend on:
-    /// the topic's current heads. Whatever the payload refers to is valid on
-    /// this device, so it is reachable from them.
+    /// before it is signed, and returns the version it is written under and
+    /// the operations it should depend on: the topic's current heads, among
+    /// what this version may build on. Whatever the payload refers to is
+    /// valid on this device, so it is reachable from them.
     pub fn prepare(
         &self,
         topic: &TopicId,
         author: &str,
         op_type: &str,
         payload: &Value,
-    ) -> Result<Vec<String>, NodeError> {
+    ) -> Result<Prepared, NodeError> {
         let database = self.database();
         let topic_type = database
             .topic_type(topic)?
             .ok_or_else(|| NodeError::UnknownTopic(topic.to_string()))?;
-        let deps = database.heads(topic)?;
+        if topic_type == VERSIONS_TOPIC_TYPE {
+            return Err(NodeError::UnknownTopic(topic.to_string()));
+        }
+        let version = writing_version(&database, &self.tool)?.ok_or(NodeError::NoVersion)?;
+        let deps = database.heads(topic, version.era)?;
         self.tool
             .validate_schema(&topic_type, op_type, payload)
             .map_err(Rejection::from)?;
@@ -125,6 +157,8 @@ impl ToolStore {
             op_type: op_type.to_string(),
             payload: payload.clone(),
             deps: deps.clone(),
+            rules: version.rules.clone(),
+            rules_hash: version.hash.clone(),
         };
         let causal_past = processors::CausalPast {
             database: &database,
@@ -133,7 +167,33 @@ impl ToolStore {
         self.tool
             .validate_rules(&topic_type, &draft, &causal_past)
             .map_err(Rejection::from)?;
-        Ok(deps)
+        Ok(Prepared {
+            deps,
+            rules_hash: version.hash,
+        })
+    }
+
+    /// Checks a version `author` is about to publish, before it is signed,
+    /// and returns the versions it follows.
+    pub fn prepare_version(
+        &self,
+        author: &str,
+        version: &Version,
+    ) -> Result<Vec<String>, NodeError> {
+        let draft = Op {
+            hash: String::new(),
+            author: author.to_string(),
+            timestamp: now_micros(),
+            op_type: VERSION_OP_TYPE.to_string(),
+            payload: serde_json::to_value(version).map_err(crate::DatabaseError::from)?,
+            deps: Vec::new(),
+            rules: String::new(),
+            rules_hash: String::new(),
+        };
+        versions::check(&self.tool, &draft).map_err(Rejection::from)?;
+        Ok(self
+            .database()
+            .heads(&self.tool.versions_topic_id(), u64::MAX)?)
     }
 
     pub fn tool(&self) -> &Tool {
@@ -160,9 +220,14 @@ impl ToolStore {
     ) -> Result<Vec<Log>, NodeError> {
         let database = self.database();
         let mut logs = Vec::new();
+        // An interface only reads what its own rules, or earlier ones, made:
+        // nothing, until the version it runs is known.
+        let Some(era) = reading_era(&database, &self.tool, topic)? else {
+            return Ok(Vec::new());
+        };
         for author in database.authors(topic)? {
             let from = next_seqs.get(&author).copied().unwrap_or(0);
-            let added = database.log_from(topic, &author, from)?;
+            let added = database.log_from_up_to(topic, &author, from, era)?;
             let Some((newest_seq, _)) = added.last() else {
                 continue;
             };
@@ -175,9 +240,11 @@ impl ToolStore {
         Ok(logs)
     }
 
-    /// The topics this device is subscribed to in this tool, as they are now.
+    /// The tool's own topics this device is subscribed to, as they are now.
     pub fn topics(&self) -> Result<Vec<Topic>, NodeError> {
-        Ok(self.database().topics()?)
+        let mut topics = self.database().topics()?;
+        topics.retain(|topic| topic.topic_type != VERSIONS_TOPIC_TYPE);
+        Ok(topics)
     }
 
     /// Takes in an operation another author published, in whatever order it
@@ -195,6 +262,34 @@ impl ToolStore {
         self.announce_write();
         Ok(())
     }
+}
+
+/// What an operation about to be published is written under and builds on.
+pub struct Prepared {
+    pub deps: Vec<String>,
+    /// The version it is written under: the hash of the version operation.
+    pub rules_hash: String,
+}
+
+fn writing_version(database: &Database, tool: &Tool) -> Result<Option<Version>, NodeError> {
+    let rules = tool.rules_hash().to_hex();
+    Ok(versions::read(database, tool)?
+        .into_iter()
+        .rev()
+        .find(|version| version.rules == rules.as_str()))
+}
+
+/// Up to how many rule changes this device's interface reads a topic. The
+/// versions themselves are read whole.
+fn reading_era(
+    database: &Database,
+    tool: &Tool,
+    topic: &TopicId,
+) -> Result<Option<u64>, NodeError> {
+    if *topic == tool.versions_topic_id() {
+        return Ok(Some(u64::MAX));
+    }
+    Ok(writing_version(database, tool)?.map(|version| version.era))
 }
 
 fn now_micros() -> u64 {

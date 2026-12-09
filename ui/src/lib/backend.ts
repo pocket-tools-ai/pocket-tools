@@ -34,6 +34,9 @@ export interface ToolOp {
 	timestamp: number;
 	type: string;
 	payload: unknown;
+	/** The hash of the rules it was written under: earlier ones are the
+	 * folder names in the tool's `history/`. */
+	rules: string;
 }
 
 /** Everything one author published in a topic, oldest first. */

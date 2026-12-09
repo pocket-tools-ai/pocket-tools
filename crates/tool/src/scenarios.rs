@@ -115,6 +115,8 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             op_type: step.op_type.clone(),
             payload: step.payload.clone(),
             deps: Vec::new(),
+            rules: tool.rules_hash().to_hex().to_string(),
+            rules_hash: String::new(),
         };
         let outcome = playground.validate(&op);
         match (outcome, step.refused) {

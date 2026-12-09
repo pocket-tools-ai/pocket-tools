@@ -71,8 +71,18 @@ export const blobUrl = blobHash => `./__blobs/${blobHash}`;
 /**
  * Calls `onLogs` with the topic's logs, now and after each change. There is
  * one log per author: `{ author, ops }[]`, each with that author's valid
- * operations, oldest first: `{ hash, author, timestamp, type, payload }`.
+ * operations, oldest first: `{ hash, author, timestamp, type, payload, rules }`.
  * Returns a function that stops listening.
+ *
+ * `rules` is how to tell data written before the tool's rules changed from
+ * today's. Nothing already written is ever rewritten: each operation stays
+ * as its author signed it, valid by the rules of the version it was written
+ * under, and `rules` is the hash of those rules. The earlier ones are the
+ * folder names in this tool's own `history/`, which the app fills in each
+ * time a version changes the rules: `if (op.rules === '<that hash>')` it has
+ * the old shape. Often the data says enough by itself
+ * (`op.payload.quantity ?? 1`). The same goes for what `ctx.get` answers
+ * inside the rules.
  */
 export const subscribeLogs = (topicId, onLogs) =>
 	listen('logs', topicId, onLogs);

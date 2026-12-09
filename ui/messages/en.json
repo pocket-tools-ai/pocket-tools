@@ -24,5 +24,7 @@
 	"install_title": "Add this tool?",
 	"install_accept": "Add",
 	"launcher_drop": "Drop to add the tool",
-	"launcher_drop_not_a_tool": "Only .tool files can be added"
+	"launcher_drop_not_a_tool": "Only .tool files can be added",
+	"tool_update_title": "New version",
+	"tool_update_ready": "A new version of this tool is ready. Reload it now?"
 }

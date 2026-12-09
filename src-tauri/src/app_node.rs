@@ -36,8 +36,15 @@ pub enum AppNodeError {
 #[serde(rename_all = "camelCase")]
 pub struct ToolRecord {
     pub tool_id: String,
+    /// The zip the tool runs.
     pub bundle_hash: String,
+    /// The network of the tool's data: its identity's, the same whatever
+    /// version it runs.
     pub network_id: String,
+    /// Shared by link, or installed from someone: its owner's newer
+    /// versions go to the mailbox for others to fetch. A tool never shared
+    /// stays on the device.
+    pub shared: bool,
 }
 
 /// What can be published in the personal space.
@@ -208,6 +215,7 @@ mod tests {
             tool_id: "compra".to_string(),
             bundle_hash: "a".repeat(64),
             network_id: "b".repeat(64),
+            shared: false,
         };
 
         let node = AppNode::open(credentials.clone(), dir.path())

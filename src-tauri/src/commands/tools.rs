@@ -6,10 +6,13 @@ use super::CommandError;
 use crate::{
     links,
     opened_files::{self, OpenedFiles},
-    pending_installs::{self, PendingInstalls},
+    pending_installs::PendingInstalls,
     sharing::Sharing,
     tools::Tools,
 };
+
+/// What an edited tool may unpack to.
+const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 
 #[tauri::command]
 pub async fn delete_tool(
@@ -66,9 +69,10 @@ pub enum Checked {
     },
 }
 
-/// Gets the tool a link or a tool file points to, and compiles it: its rules
-/// must compile and its scenarios hold. Files are those the system opened with
-/// the app or that were dropped on it.
+/// Gets the tool a link or a tool file points to, and checks it: its rules
+/// must compile and its scenarios hold, and if it is someone's tool, its
+/// owner must have published exactly this version. Files are those the
+/// system opened with the app or that were dropped on it.
 #[tauri::command]
 pub async fn check_tool(
     app: AppHandle,
@@ -81,15 +85,16 @@ pub async fn check_tool(
         Some(file) => opened_files::read(&app, file)?,
         None => sharing.fetch(&links::hash_in(&url)?).await?,
     };
-    let tool = pending_installs::compile(zip).await?;
-    if let Some(tool_id) = tools.installed_as(&tool)? {
-        return Ok(Checked::AlreadyInstalled { tool_id });
-    }
+    let checked = match tools.check(zip).await? {
+        Ok(checked) => checked,
+        Err(tool_id) => return Ok(Checked::AlreadyInstalled { tool_id }),
+    };
+    let tool = &checked.tool;
     let name = tool.manifest.name.clone();
     let icon = tool.files()[&tool.manifest.icon].clone();
     let icon_type = image_type(&tool.manifest.icon);
     Ok(Checked::Pending {
-        pending_id: pending.keep(tool),
+        pending_id: pending.keep(checked),
         name,
         icon,
         icon_type,
@@ -118,21 +123,38 @@ pub async fn install(
 }
 
 #[tauri::command]
-pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
-    pending.take(&pending_id);
+pub async fn cancel_install(
+    tools: State<'_, Tools>,
+    pending: State<'_, PendingInstalls>,
+    pending_id: String,
+) -> Result<(), CommandError> {
+    if let Some(checked) = pending.take(&pending_id) {
+        tools.discard(checked).await?;
+    }
+    Ok(())
 }
 
 /// Hands an installed tool to the mailbox and gives the link that installs
 /// it, for a week.
 #[tauri::command]
-pub async fn share_tool(
-    tools: State<'_, Tools>,
-    sharing: State<'_, Sharing>,
-    tool_id: String,
-) -> Result<String, CommandError> {
-    let zip = tools.zip(&tool_id).await?;
-    let hash = sharing.share(zip).await?;
+pub async fn share_tool(tools: State<'_, Tools>, tool_id: String) -> Result<String, CommandError> {
+    let hash = tools.share(&tool_id).await?;
     Ok(links::share_link(&hash))
+}
+
+/// Publishes an edited zip of the tool as its newest version, as its owner:
+/// everyone who has the tool moves to it. Gives the version's hash.
+#[tauri::command]
+pub async fn publish_version(
+    tools: State<'_, Tools>,
+    tool_id: String,
+    zip: Vec<u8>,
+) -> Result<String, CommandError> {
+    if zip.len() as u64 > links::MAX_ZIP_BYTES {
+        return Err(format!("the tool is larger than {} bytes", links::MAX_ZIP_BYTES).into());
+    }
+    let files = tool::ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?;
+    Ok(tools.publish_version(&tool_id, files).await?)
 }
 
 /// The tool files the system opened with the app since the last call.

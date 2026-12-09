@@ -25,6 +25,7 @@ pub enum SharingError {
     TooLarge,
 }
 
+#[derive(Clone)]
 pub struct Sharing {
     endpoint: Endpoint,
     blobs: Blobs,

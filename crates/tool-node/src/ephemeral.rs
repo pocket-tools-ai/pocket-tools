@@ -40,6 +40,9 @@ struct Body {
     #[serde(rename = "type")]
     message_type: String,
     payload: Value,
+    /// The version of the tool it was sent under, like an operation's.
+    #[serde(default)]
+    rules_hash: String,
 }
 
 pub(crate) struct Ephemeral {
@@ -81,13 +84,14 @@ fn may_write(space: &PrivateSpace, author: &str) -> bool {
 
 fn validate_message(
     store: &ToolStore,
+    rules: &str,
     topic_type: &str,
     message_type: &str,
     payload: &Value,
 ) -> Result<(), NodeError> {
     store
         .tool()
-        .validate_ephemeral(topic_type, message_type, payload)
+        .validate_ephemeral_under(rules, topic_type, message_type, payload)
         .map_err(|rejection| match rejection {
             SchemaRejection::UnknownOpType(unknown) => NodeError::from(unknown),
             SchemaRejection::Schema(error) => NodeError::EphemeralRefused(error.to_string()),
@@ -138,7 +142,8 @@ impl ToolNode {
             .store
             .topic_type(topic_id)?
             .ok_or_else(|| NodeError::UnknownTopic(topic_id.to_string()))?;
-        validate_message(&self.store, &topic_type, message_type, &payload)?;
+        let version = self.store.writing_version()?.ok_or(NodeError::NoVersion)?;
+        validate_message(&self.store, "", &topic_type, message_type, &payload)?;
         if let Some(Subscription::Space(space)) = self.subscriptions.lock().await.get(topic_id)
             && !may_write(space, &self.author())
         {
@@ -150,6 +155,7 @@ impl ToolNode {
         let body = serde_json::to_vec(&Body {
             message_type: message_type.to_string(),
             payload,
+            rules_hash: version.hash,
         })
         .map_err(|error| NodeError::EphemeralRefused(error.to_string()))?;
         if body.len() > MAX_EPHEMERAL_BYTES {
@@ -175,7 +181,8 @@ impl ToolNode {
     }
 }
 
-/// The message as tools see it, if someone else sent it, its type exists, its
+/// The message as tools see it, if someone else sent it, under a version
+/// whose rules this device's interface reads, its type exists there, its
 /// payload fits the schema and, in a private topic, its author may write
 /// there.
 fn accept(
@@ -198,7 +205,22 @@ fn accept(
         return None;
     }
     let body: Body = serde_json::from_slice(bytes).ok()?;
-    validate_message(store, &topic.topic_type, &body.message_type, &body.payload).ok()?;
+    let versions = store.versions().ok()?;
+    let sent_under = versions
+        .iter()
+        .find(|version| version.hash == body.rules_hash)?;
+    // What later rules made is not for this interface to read.
+    if sent_under.era > store.writing_version().ok()??.era {
+        return None;
+    }
+    validate_message(
+        store,
+        &sent_under.rules,
+        &topic.topic_type,
+        &body.message_type,
+        &body.payload,
+    )
+    .ok()?;
     Some(EphemeralMessage {
         topic_id: topic.id,
         author,

@@ -35,6 +35,12 @@ CREATE TABLE IF NOT EXISTS operations (
     timestamp INTEGER NOT NULL,
     -- received | schema-ok | valid | rejected
     status TEXT NOT NULL,
+    -- The version operation it was written under, as its envelope says.
+    rules_hash TEXT NOT NULL,
+    -- The hash of that version's rules files, once the version is known.
+    rules TEXT,
+    -- How many times the rules had changed by that version.
+    era INTEGER,
     UNIQUE (topic, author, seq)
 );
 ";
@@ -117,8 +123,8 @@ impl Database {
     pub fn insert_received(&self, topic: &TopicId, seq: u64, op: &Op) -> Result<(), DatabaseError> {
         self.connection.execute(
             "INSERT OR IGNORE INTO operations
-             (topic, author, seq, hash, deps, op_type, payload, timestamp, status)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+             (topic, author, seq, hash, deps, op_type, payload, timestamp, status, rules_hash)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             params![
                 topic.to_string(),
                 op.author,
@@ -129,9 +135,70 @@ impl Database {
                 op.payload.to_string(),
                 op.timestamp,
                 Status::Received.as_column(),
+                op.rules_hash,
             ],
         )?;
         Ok(())
+    }
+
+    /// Attaches the rules an operation is judged under, once the version it
+    /// names is known: their hash, and how many rule changes came before.
+    pub fn set_rules(&self, hash: &str, rules: &str, era: u64) -> Result<(), DatabaseError> {
+        self.connection.execute(
+            "UPDATE operations SET rules = ?1, era = ?2 WHERE hash = ?3",
+            params![rules, era, hash],
+        )?;
+        Ok(())
+    }
+
+    /// How many rule changes came before the version the operation was
+    /// written under, once known.
+    pub fn era(&self, hash: &str) -> Result<Option<u64>, DatabaseError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT era FROM operations WHERE hash = ?1",
+                [hash],
+                |row| row.get::<_, Option<u64>>(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
+    /// The same, for the operation at `seq` in an author's log.
+    pub fn era_in_log(
+        &self,
+        topic: &TopicId,
+        author: &str,
+        seq: u64,
+    ) -> Result<Option<u64>, DatabaseError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT era FROM operations WHERE topic = ?1 AND author = ?2 AND seq = ?3",
+                params![topic.to_string(), author, seq],
+                |row| row.get::<_, Option<u64>>(0),
+            )
+            .optional()?
+            .flatten())
+    }
+
+    /// The topic this device is subscribed to with that id.
+    pub fn topic(&self, topic: &TopicId) -> Result<Option<Topic>, DatabaseError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT topic_type, key FROM topics WHERE topic = ?1",
+                [topic.to_string()],
+                |row| {
+                    Ok(Topic {
+                        id: *topic,
+                        topic_type: row.get(0)?,
+                        key: row.get(1)?,
+                    })
+                },
+            )
+            .optional()?)
     }
 
     pub fn set_status(&self, hash: &str, status: Status) -> Result<(), DatabaseError> {
@@ -196,9 +263,24 @@ impl Database {
         author: &str,
         from_seq: u64,
     ) -> Result<Vec<(u64, Op)>, DatabaseError> {
+        self.log_from_up_to(topic, author, from_seq, u64::MAX)
+    }
+
+    /// The same, leaving out what was written after more than `up_to_era`
+    /// rule changes: an interface only reads what its own rules, or earlier
+    /// ones, made.
+    pub fn log_from_up_to(
+        &self,
+        topic: &TopicId,
+        author: &str,
+        from_seq: u64,
+        up_to_era: u64,
+    ) -> Result<Vec<(u64, Op)>, DatabaseError> {
         let mut query = self.connection.prepare(
-            "SELECT seq, hash, author, timestamp, op_type, payload, deps FROM operations
+            "SELECT seq, hash, author, timestamp, op_type, payload, deps, rules_hash, rules
+             FROM operations
              WHERE topic = ?1 AND author = ?2 AND seq >= ?3 AND status = ?4
+               AND COALESCE(era, 0) <= ?5
              ORDER BY seq",
         )?;
         let rows = query.query_map(
@@ -206,7 +288,9 @@ impl Database {
                 topic.to_string(),
                 author,
                 from_seq,
-                Status::Valid.as_column()
+                Status::Valid.as_column(),
+                // SQLite integers are signed.
+                up_to_era.min(i64::MAX as u64)
             ],
             |row| Ok((row.get::<_, u64>(0)?, op_columns(row, 1)?)),
         )?;
@@ -217,20 +301,27 @@ impl Database {
         .collect()
     }
 
-    /// Valid operations of the topic that no other valid operation depends on.
-    pub fn heads(&self, topic: &TopicId) -> Result<Vec<String>, DatabaseError> {
+    /// Valid operations of the topic that no other valid operation depends
+    /// on, among those written after at most `up_to_era` rule changes: what
+    /// an operation written under those rules may build on.
+    pub fn heads(&self, topic: &TopicId, up_to_era: u64) -> Result<Vec<String>, DatabaseError> {
         let mut query = self.connection.prepare(
             "SELECT hash FROM operations AS head
-             WHERE topic = ?1 AND status = ?2
+             WHERE topic = ?1 AND status = ?2 AND COALESCE(head.era, 0) <= ?3
                AND NOT EXISTS (
                  SELECT 1 FROM operations AS later, json_each(later.deps)
                  WHERE later.topic = head.topic AND later.status = ?2
+                   AND COALESCE(later.era, 0) <= ?3
                    AND json_each.value = head.hash)
              ORDER BY position",
         )?;
         let heads = query
             .query_map(
-                params![topic.to_string(), Status::Valid.as_column()],
+                params![
+                    topic.to_string(),
+                    Status::Valid.as_column(),
+                    up_to_era.min(i64::MAX as u64)
+                ],
                 |row| row.get(0),
             )?
             .collect::<Result<_, _>>()?;
@@ -242,7 +333,8 @@ impl Database {
         let found = self
             .connection
             .query_row(
-                "SELECT topic, seq, status, hash, author, timestamp, op_type, payload, deps
+                "SELECT topic, seq, status, hash, author, timestamp, op_type, payload, deps,
+                        rules_hash, rules
                  FROM operations WHERE hash = ?1",
                 [hash],
                 |row| {
@@ -306,6 +398,8 @@ struct OpColumns {
     op_type: String,
     payload: String,
     deps: String,
+    rules_hash: String,
+    rules: Option<String>,
 }
 
 fn op_columns(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<OpColumns> {
@@ -316,6 +410,8 @@ fn op_columns(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<OpColum
         op_type: row.get(first + 3)?,
         payload: row.get(first + 4)?,
         deps: row.get(first + 5)?,
+        rules_hash: row.get(first + 6)?,
+        rules: row.get(first + 7)?,
     })
 }
 
@@ -328,6 +424,8 @@ impl OpColumns {
             op_type: self.op_type,
             payload: serde_json::from_str(&self.payload)?,
             deps: serde_json::from_str(&self.deps)?,
+            rules: self.rules.unwrap_or_default(),
+            rules_hash: self.rules_hash,
         })
     }
 }

@@ -25,6 +25,8 @@ fn receive(database: &Database, hash: &str, author: &str, seq: u64, deps: &[&str
         op_type: "add-word".to_string(),
         payload: json!({}),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        rules: String::new(),
+        rules_hash: String::new(),
     };
     database
         .insert_received(&TopicId::from(TOPIC), seq, &op)

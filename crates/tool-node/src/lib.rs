@@ -7,6 +7,7 @@ mod space;
 mod status;
 mod tool_store;
 mod topic;
+mod versions;
 
 pub use database::{Database, DatabaseError, StoredOp};
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
@@ -17,8 +18,9 @@ pub use status::Status;
 pub use tool::Op;
 pub use tool::TopicId;
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
-pub use tool_store::{Log, ToolStore};
+pub use tool_store::{Log, Prepared, ToolStore};
 pub use topic::Topic;
+pub use versions::{VERSION_OP_TYPE, Version, VersionRejection};
 
 use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
 
@@ -175,6 +177,10 @@ impl ToolNode {
             pool,
             ephemeral: ephemeral::Ephemeral::default(),
         };
+        // The owner's versions first: everything else is judged by them.
+        if let Some(versions) = network.store.versions_topic() {
+            network.subscribe(&versions).await?;
+        }
         for topic in network.store.topics()? {
             network.subscribe(&topic).await?;
         }
@@ -263,14 +269,52 @@ impl ToolNode {
         op_type: &str,
         payload: Value,
     ) -> Result<String, ToolNodeError> {
-        let deps = self
+        let prepared = self
             .store
             .prepare(topic_id, &self.author(), op_type, &payload)?;
         let envelope = Envelope {
-            deps,
+            deps: prepared.deps,
             op_type: op_type.to_string(),
             payload,
+            rules_hash: prepared.rules_hash,
         };
+        self.publish_envelope(topic_id, envelope).await
+    }
+
+    /// Publishes a version of the tool, as its owner: the bundle with this
+    /// hash, whose rules files have this hash. Resolves with the version's
+    /// hash, which operations written under it will carry.
+    pub async fn publish_version(
+        &self,
+        bundle: &str,
+        rules: &str,
+    ) -> Result<String, ToolNodeError> {
+        let version = Version {
+            hash: String::new(),
+            bundle: bundle.to_string(),
+            rules: rules.to_string(),
+            era: 0,
+        };
+        let deps = self.store.prepare_version(&self.author(), &version)?;
+        let topic = self
+            .store
+            .versions_topic()
+            .ok_or(NodeError::Rejected(VersionRejection::NoOwner.into()))?;
+        let envelope = Envelope {
+            deps,
+            op_type: VERSION_OP_TYPE.to_string(),
+            payload: serde_json::to_value(&version)
+                .map_err(|error| ToolNodeError::Publish(error.to_string()))?,
+            rules_hash: String::new(),
+        };
+        self.publish_envelope(&topic.id, envelope).await
+    }
+
+    async fn publish_envelope(
+        &self,
+        topic_id: &TopicId,
+        envelope: Envelope,
+    ) -> Result<String, ToolNodeError> {
         let topic = p2panda_topic(topic_id);
         let publish_error = |error: String| ToolNodeError::Publish(error);
         let subscriptions = self.subscriptions.lock().await;
@@ -373,6 +417,8 @@ async fn take_in(
             op_type: envelope.op_type,
             payload: envelope.payload,
             deps: envelope.deps,
+            rules: String::new(),
+            rules_hash: envelope.rules_hash,
         };
         if let Err(error) = store.receive(&topic_id, u64::from(header.seq_num), &op) {
             eprintln!("Could not take in {} of {topic_id}: {error}", op.hash);

@@ -2,13 +2,13 @@ mod fixtures;
 
 use std::time::Duration;
 
-use fixtures::{list_tool, published};
+use fixtures::{VERSION, list_tool, published, released};
 use futures::{Stream, StreamExt};
 use serde_json::json;
 use tool_node::{Database, Log, NodeError, Op, Status, ToolStore, Topic, TopicId};
 
 fn list_with(database: Database) -> ToolStore {
-    ToolStore::new(list_tool(""), database).unwrap()
+    released(ToolStore::new(list_tool(""), database).unwrap())
 }
 
 fn list() -> ToolStore {
@@ -232,6 +232,8 @@ fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {
         op_type: "add-item".to_string(),
         payload: json!({ "text": text }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        rules: String::new(),
+        rules_hash: VERSION.to_string(),
     }
 }
 

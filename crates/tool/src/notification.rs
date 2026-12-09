@@ -72,7 +72,7 @@ impl Tool {
         context: &dyn TopicContext,
         me: &str,
     ) -> Result<Option<Notification>, NotifyError> {
-        let declared = match self.op_type(topic_type, &op.op_type) {
+        let declared = match self.op_type_under(&op.rules, topic_type, &op.op_type) {
             Ok(OpTypeLookup::DefinedByTool(declared)) => Some(declared),
             Ok(OpTypeLookup::GroupManagement(declared)) => declared,
             Err(_) => None,

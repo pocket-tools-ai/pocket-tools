@@ -7,7 +7,7 @@ use std::{
 
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::{BundleError, Tool, ToolError, compile, layout};
+use crate::{BundleError, Identity, Tool, ToolError, compile, layout};
 
 /// Larger files are libraries nobody should read or rewrite line by line.
 const MAX_READABLE_BYTES: usize = 100 * 1024;
@@ -40,6 +40,53 @@ impl ToolBundle {
     /// `scenarios.json` holds; otherwise every problem found.
     pub fn compile(self) -> Result<Tool, ToolError> {
         compile::compile(self.files)
+    }
+
+    /// The same files as the tool of this identity: what makes a bundle that
+    /// is nobody's yet someone's tool.
+    pub fn owned_as(mut self, identity: &Identity) -> Result<Self, BundleError> {
+        let invalid = |error: serde_json::Error| BundleError::InvalidManifest(error.to_string());
+        let manifest = self.existing(layout::MANIFEST_PATH)?;
+        let mut manifest: serde_json::Value = serde_json::from_slice(manifest).map_err(invalid)?;
+        let fields = manifest
+            .as_object_mut()
+            .ok_or_else(|| BundleError::InvalidManifest("it is not an object".to_string()))?;
+        fields.insert("owner".to_string(), identity.owner.clone().into());
+        fields.insert("nonce".to_string(), identity.nonce.clone().into());
+        self.files.insert(
+            layout::MANIFEST_PATH.to_string(),
+            serde_json::to_vec_pretty(&manifest).map_err(invalid)?,
+        );
+        Ok(self)
+    }
+
+    /// These files as the version of the tool that comes after `previous`:
+    /// the same identity, and every earlier rule set kept under `history/`,
+    /// `previous`'s own too if these files change the rules. Whatever these
+    /// files had under `history/` is replaced: the past is not theirs to
+    /// write.
+    pub fn as_version_after(mut self, previous: &Tool) -> Result<Self, BundleError> {
+        self.files
+            .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
+        if let Some(identity) = previous.identity() {
+            self = self.owned_as(&identity)?;
+        }
+        let rules = layout::rules_hash(&self.files).to_hex().to_string();
+        let previous_rules = previous.rules_hash().to_hex().to_string();
+        for (path, contents) in previous.files() {
+            if path.starts_with(layout::HISTORY_DIR) {
+                self.files.insert(path.clone(), contents.clone());
+            } else if path.starts_with(layout::TOPICS_DIR) && rules != previous_rules {
+                self.files.insert(
+                    format!("{}{previous_rules}/{path}", layout::HISTORY_DIR),
+                    contents.clone(),
+                );
+            }
+        }
+        // Rules the tool comes back to are today's again, not the past.
+        let today = format!("{}{rules}/", layout::HISTORY_DIR);
+        self.files.retain(|path, _| !path.starts_with(&today));
+        Ok(self)
     }
 
     pub fn from_dir(dir: &Path) -> Result<Self, BundleError> {

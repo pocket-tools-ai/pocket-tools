@@ -18,19 +18,53 @@ use crate::{
 pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolError> {
     let mut problems = Vec::new();
     let (manifest, topic_types_files) = layout::sort(&files, &mut problems);
-    let mut topic_types = BTreeMap::new();
-    for (name, topic_files) in topic_types_files {
-        if let Some(topic_type) = topic_type(&name, topic_files, &mut problems) {
-            topic_types.insert(name, topic_type);
+    let topic_types = topic_types(topic_types_files, "", &mut problems);
+    let mut history = BTreeMap::new();
+    for (hash, earlier_files) in layout::history(&files, &mut problems) {
+        let prefix = format!("{}{hash}/", layout::HISTORY_DIR);
+        // Named by what they hold, so nobody can slip other rules into the
+        // past.
+        if layout::rules_hash(&earlier_files).to_hex().as_str() != hash {
+            problems.push(Problem::new(
+                prefix.trim_end_matches('/'),
+                ProblemKind::HistoryMismatch,
+            ));
+            continue;
+        }
+        let earlier = layout::sort_topics(&earlier_files, &prefix, &mut problems);
+        history.insert(hash, self::topic_types(earlier, &prefix, &mut problems));
+    }
+    for earlier in history.values() {
+        for (name, was) in earlier {
+            let changed = topic_types
+                .get(name)
+                .is_some_and(|now| now.private != was.private);
+            if changed {
+                problems.push(Problem::new(
+                    format!("{TOPICS_DIR}{name}/{TOPIC_CONFIG_FILE}"),
+                    ProblemKind::PrivacyChanged(if was.private { "private" } else { "public" }),
+                ));
+            }
         }
     }
     let Some(manifest) = manifest.filter(|_| problems.is_empty()) else {
         return Err(ToolError(problems));
     };
+    let rules_hash = layout::rules_hash(&files);
+    let network_id = match (&manifest.owner, &manifest.nonce) {
+        (Some(owner), Some(nonce)) => crate::Identity {
+            owner: owner.clone(),
+            nonce: nonce.clone(),
+        }
+        .network_id(),
+        _ => rules_hash,
+    };
     let tool = Tool {
         manifest,
         topic_types,
-        network_id: layout::network_id(&files),
+        history,
+        rules_hash,
+        network_id,
         files,
     };
     // Rules that run but don't do what the tool says are as broken.
@@ -41,21 +75,38 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
     Ok(tool)
 }
 
+/// The topic types these files make. `prefix` goes in front of the file each
+/// problem names, for rules kept under `history/`.
+fn topic_types(
+    topic_types_files: BTreeMap<String, TopicTypeFiles>,
+    prefix: &str,
+    problems: &mut Vec<Problem>,
+) -> BTreeMap<String, TopicType> {
+    let mut topic_types = BTreeMap::new();
+    for (name, topic_files) in topic_types_files {
+        if let Some(topic_type) = topic_type(prefix, &name, topic_files, problems) {
+            topic_types.insert(name, topic_type);
+        }
+    }
+    topic_types
+}
+
 fn topic_type(
+    prefix: &str,
     name: &str,
     topic_files: TopicTypeFiles,
     problems: &mut Vec<Problem>,
 ) -> Option<TopicType> {
     let Some(config) = topic_files.config else {
         problems.push(Problem::new(
-            format!("{TOPICS_DIR}{name}/{TOPIC_CONFIG_FILE}"),
+            format!("{prefix}{TOPICS_DIR}{name}/{TOPIC_CONFIG_FILE}"),
             ProblemKind::MissingFile,
         ));
         return None;
     };
     let mut op_types = BTreeMap::new();
     for (op_name, op_files) in topic_files.op_types {
-        let folder = format!("{TOPICS_DIR}{name}/ops/{op_name}");
+        let folder = format!("{prefix}{TOPICS_DIR}{name}/ops/{op_name}");
         if let Some(op_type) = op_type(&folder, &op_name, config.private, op_files, problems) {
             op_types.insert(op_name, op_type);
         }
@@ -64,7 +115,8 @@ fn topic_type(
         .ephemeral_schemas
         .into_iter()
         .filter_map(|(message_type, json)| {
-            let file = format!("{TOPICS_DIR}{name}/{EPHEMERAL_DIR}{message_type}/{SCHEMA_FILE}");
+            let file =
+                format!("{prefix}{TOPICS_DIR}{name}/{EPHEMERAL_DIR}{message_type}/{SCHEMA_FILE}");
             Some((message_type, compiled_schema(json, file, problems)?))
         })
         .collect();

@@ -1,8 +1,10 @@
 <script lang="ts">
-	import { Page } from 'framework7-svelte';
+	import { listen } from '@tauri-apps/api/event';
+	import { Page, f7 } from 'framework7-svelte';
 
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { backend } from '../lib/backend';
+	import { m } from '../lib/paraglide/messages.js';
 
 	let { f7route }: { f7route: { params: { toolId: string } } } = $props();
 
@@ -23,6 +25,29 @@
 			backend.closeTool(opened);
 		};
 	});
+
+	// A newer version of the tool arrived while it is open: it takes it when
+	// closed and opened again, which the person can do right here.
+	$effect(() => {
+		const opened = toolId;
+		const stopListening = listen<string>('tool-update-ready', ({ payload }) => {
+			if (payload !== opened) return;
+			f7.dialog.confirm(m.tool_update_ready(), m.tool_update_title(), () =>
+				reload(opened),
+			);
+		});
+		return () => {
+			stopListening.then(stop => stop());
+		};
+	});
+
+	async function reload(opened: string) {
+		networkOpen = false;
+		await backend.closeTool(opened);
+		if (opened !== toolId) return;
+		await backend.openTool(opened);
+		networkOpen = true;
+	}
 </script>
 
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>

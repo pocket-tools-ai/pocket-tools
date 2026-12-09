@@ -2,17 +2,16 @@ mod fixtures;
 
 use std::{path::Path, time::Duration};
 
-use fixtures::list_tool;
+use fixtures::{open_list, until_writable};
 use mailbox_client::backends::mem::MemMailbox;
 use serde_json::json;
 use tool_node::{
     Credentials, MailboxOperation, NodeError, Op, Rejection, ToolNode, ToolNodeError, TopicId,
 };
 
+/// The list on its owner's device.
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
-    ToolNode::open(list_tool(""), credentials.clone(), dir)
-        .await
-        .unwrap()
+    open_list(dir, credentials, credentials).await
 }
 
 /// What `author` published in the topic, as this node has it now.
@@ -168,10 +167,12 @@ async fn two_devices_catch_up_through_a_mailbox() {
     let mailbox = MemMailbox::<MailboxOperation>::new();
     let martas_dir = tempfile::tempdir().unwrap();
     let joans_dir = tempfile::tempdir().unwrap();
-    let marta = open(martas_dir.path(), &Credentials::generate()).await;
-    let joan = open(joans_dir.path(), &Credentials::generate()).await;
+    let martas = Credentials::generate();
+    let marta = open(martas_dir.path(), &martas).await;
+    let joan = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
     marta.add_mailbox(mailbox.client()).await;
     joan.add_mailbox(mailbox.client()).await;
+    until_writable(&joan).await;
 
     let items = marta.topic("items", "").await.unwrap();
     marta
@@ -200,7 +201,8 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
     let mailbox = MemMailbox::<MailboxOperation>::new();
     let martas_dir = tempfile::tempdir().unwrap();
     let joans_dir = tempfile::tempdir().unwrap();
-    let marta = open(martas_dir.path(), &Credentials::generate()).await;
+    let martas = Credentials::generate();
+    let marta = open(martas_dir.path(), &martas).await;
     let items = marta.topic("items", "").await.unwrap();
     marta
         .publish(&items.id, "add-item", json!({ "text": "pomes" }))
@@ -210,7 +212,7 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
     marta.add_mailbox(mailbox.client()).await;
     marta.close_once_delivered(Duration::from_secs(10)).await;
 
-    let joan = open(joans_dir.path(), &Credentials::generate()).await;
+    let joan = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
     joan.add_mailbox(mailbox.client()).await;
     joan.topic("items", "").await.unwrap();
     let seen = until_ops_by(&joan, &items.id, &marta.author()).await;
@@ -250,12 +252,15 @@ async fn until_members(node: &ToolNode, topic: &TopicId, expected: usize) {
 async fn a_private_topic_reaches_only_its_members() {
     let mailbox = MemMailbox::<MailboxOperation>::new();
     let dirs = [(); 3].map(|_| tempfile::tempdir().unwrap());
-    let marta = open(dirs[0].path(), &Credentials::generate()).await;
-    let joan = open(dirs[1].path(), &Credentials::generate()).await;
-    let pere = open(dirs[2].path(), &Credentials::generate()).await;
+    let martas = Credentials::generate();
+    let marta = open(dirs[0].path(), &martas).await;
+    let joan = open_list(dirs[1].path(), &Credentials::generate(), &martas).await;
+    let pere = open_list(dirs[2].path(), &Credentials::generate(), &martas).await;
     for node in [&marta, &joan, &pere] {
         node.add_mailbox(mailbox.client()).await;
     }
+    until_writable(&joan).await;
+    until_writable(&pere).await;
 
     let secrets = marta.create_space("secrets").await.unwrap();
     let topic = &secrets.id;
@@ -323,8 +328,9 @@ async fn two_devices_catch_up_through_a_mailbox_server() {
     let url = std::env::var("MAILBOX_URL").expect("MAILBOX_URL is set");
     let martas_dir = tempfile::tempdir().unwrap();
     let joans_dir = tempfile::tempdir().unwrap();
-    let marta = open(martas_dir.path(), &Credentials::generate()).await;
-    let joan = open(joans_dir.path(), &Credentials::generate()).await;
+    let martas = Credentials::generate();
+    let marta = open(martas_dir.path(), &martas).await;
+    let joan = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
     marta.connect_mailbox(&url).await;
     joan.connect_mailbox(&url).await;
 

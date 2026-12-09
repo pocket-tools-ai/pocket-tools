@@ -3,7 +3,50 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use tool::{Tool, ToolBundle};
+use serde_json::json;
+use tool::{Identity, Tool, ToolBundle};
+use tool_node::ToolStore;
+
+/// Who owns the tools of these fixtures, when nobody in particular does.
+pub const OWNER: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
+/// The hash of the version `released` publishes, which every fixture
+/// operation is written under.
+pub const VERSION: &str = "version-1";
+
+fn owned_by(owner: &str, files: BTreeMap<String, Vec<u8>>) -> Tool {
+    ToolBundle::new(files)
+        .unwrap()
+        .owned_as(&Identity {
+            owner: owner.to_string(),
+            nonce: "00".repeat(16),
+        })
+        .unwrap()
+        .compile()
+        .unwrap()
+}
+
+/// The owner's version operation that pins `tool`'s rules, as it arrives.
+pub fn version_op(tool: &Tool, hash: &str, seq: u64, deps: &[&str]) -> tool_node::Op {
+    tool_node::Op {
+        hash: hash.to_string(),
+        author: tool.identity().unwrap().owner,
+        timestamp: seq,
+        op_type: "version".to_string(),
+        payload: json!({ "bundle": "b".repeat(64), "rules": tool.rules_hash().to_hex().as_str() }),
+        deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        rules: String::new(),
+        rules_hash: String::new(),
+    }
+}
+
+/// Publishes the version these fixtures' operations are written under, as
+/// the owner's device does when the tool is created.
+pub fn released(store: ToolStore) -> ToolStore {
+    let versions = store.versions_topic().unwrap();
+    let version = version_op(store.tool(), VERSION, 0, &[]);
+    store.receive(&versions.id, 0, &version).unwrap();
+    store
+}
 
 pub fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
     let topic_config = format!(r#"{{ "private": {private} }}"#);
@@ -42,7 +85,7 @@ pub fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
         .chain(extra_files)
         .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
         .collect();
-    ToolBundle::new(files).unwrap().compile().unwrap()
+    owned_by(OWNER, files)
 }
 
 pub fn op(op_type: &str, payload: serde_json::Value) -> tool_node::Op {
@@ -53,7 +96,40 @@ pub fn op(op_type: &str, payload: serde_json::Value) -> tool_node::Op {
         op_type: op_type.to_string(),
         payload,
         deps: Vec::new(),
+        rules: String::new(),
+        rules_hash: String::new(),
     }
+}
+
+/// Opens the shopping list `owner` made on the device with these
+/// credentials. The owner's own device publishes the list's first version,
+/// as it does when a tool is created.
+pub async fn open_list(
+    dir: &std::path::Path,
+    credentials: &tool_node::Credentials,
+    owner: &tool_node::Credentials,
+) -> tool_node::ToolNode {
+    let owner = owner.verifying_key().to_hex();
+    let tool = list_tool_of(&owner, "");
+    let rules = tool.rules_hash().to_hex().to_string();
+    let node = tool_node::ToolNode::open(tool, credentials.clone(), dir)
+        .await
+        .unwrap();
+    if node.author() == owner && node.store().versions().unwrap().is_empty() {
+        node.publish_version(&"b".repeat(64), &rules).await.unwrap();
+    }
+    node
+}
+
+/// Waits until the owner's version has reached the device, so it can write.
+pub async fn until_writable(node: &tool_node::ToolNode) {
+    tokio::time::timeout(std::time::Duration::from_secs(30), async {
+        while node.store().writing_version().unwrap().is_none() {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("the tool's version arrived in time")
 }
 
 const VALIDATE_REMOVE: &str = "export function validate(op, ctx) {
@@ -62,6 +138,11 @@ const VALIDATE_REMOVE: &str = "export function validate(op, ctx) {
 
 /// A shopping list, with private lists too; `style` only changes how it looks.
 pub fn list_tool(style: &str) -> Arc<Tool> {
+    list_tool_of(OWNER, style)
+}
+
+/// The same list, owned by `owner`.
+pub fn list_tool_of(owner: &str, style: &str) -> Arc<Tool> {
     let files = [
         (
             "manifest.json",
@@ -105,7 +186,7 @@ pub fn list_tool(style: &str) -> Arc<Tool> {
         .into_iter()
         .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
         .collect();
-    Arc::new(ToolBundle::new(files).unwrap().compile().unwrap())
+    Arc::new(owned_by(owner, files))
 }
 
 /// What `author` published at `seq` in their log, as it arrives from them.
@@ -123,5 +204,7 @@ pub fn published(
         op_type: op_type.to_string(),
         payload,
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        rules: String::new(),
+        rules_hash: VERSION.to_string(),
     }
 }

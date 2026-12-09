@@ -42,6 +42,18 @@ pub enum ProblemKind {
     NotExported(String),
     #[error("could not be loaded: it {0}")]
     FailedToLoad(String),
+    #[error(
+        "names an owner and a nonce that are not a tool's identity: both or neither, as lowercase hex"
+    )]
+    InvalidIdentity,
+    #[error("holds rules that do not hash to its name")]
+    HistoryMismatch,
+    #[error(
+        "is not a file a tool can contain under history/: only earlier rules, as history/<hash>/topics/…"
+    )]
+    UnexpectedHistoryFile,
+    #[error("was {0} in earlier rules: a topic type can't change between public and private")]
+    PrivacyChanged(&'static str),
     #[error("{0}")]
     InvalidScenarios(String),
     #[error("{0}")]

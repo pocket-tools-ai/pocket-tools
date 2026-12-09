@@ -11,6 +11,10 @@ pub enum Rejection {
     Schema(#[from] tool::SchemaRejection),
     #[error(transparent)]
     Validation(#[from] tool::RulesRejection),
+    #[error(transparent)]
+    Rules(#[from] processors::rules::Rejection),
+    #[error(transparent)]
+    Version(#[from] crate::versions::VersionRejection),
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -27,6 +31,10 @@ pub enum NodeError {
     Rejected(#[from] Rejection),
     #[error("the short-lived message was not sent: {0}")]
     EphemeralRefused(String),
+    #[error(
+        "the tool can't be written to yet: the version this device runs has not arrived from its owner"
+    )]
+    NoVersion,
     #[error(transparent)]
     Database(#[from] DatabaseError),
 }

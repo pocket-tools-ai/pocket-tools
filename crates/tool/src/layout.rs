@@ -7,6 +7,8 @@ use crate::{Manifest, Problem, ProblemKind};
 
 pub const MANIFEST_PATH: &str = "manifest.json";
 pub const TOPICS_DIR: &str = "topics/";
+/// Earlier rules of the tool, each in `history/<hash of its files>/topics/…`.
+pub const HISTORY_DIR: &str = "history/";
 pub(crate) const TOPIC_CONFIG_FILE: &str = "topic.json";
 pub(crate) const SCHEMA_FILE: &str = "schema.json";
 pub(crate) const VALIDATE_FILE: &str = "validate.js";
@@ -54,21 +56,75 @@ pub(crate) fn sort(
             ProblemKind::MissingIcon(manifest.icon.clone()),
         ));
     }
+    if let Some(manifest) = &manifest
+        && !has_sound_identity(manifest)
+    {
+        problems.push(Problem::new(MANIFEST_PATH, ProblemKind::InvalidIdentity));
+    }
+    (manifest, sort_topics(files, "", problems))
+}
+
+fn is_hex(text: &str, len: usize) -> bool {
+    text.len() == len
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+fn has_sound_identity(manifest: &Manifest) -> bool {
+    match (&manifest.owner, &manifest.nonce) {
+        (None, None) => true,
+        (Some(owner), Some(nonce)) => is_hex(owner, 64) && is_hex(nonce, 32),
+        _ => false,
+    }
+}
+
+/// Each topic type's files under `topics/`, sorted by what they are. Problems
+/// name their file with `prefix` in front, for rules kept under `history/`.
+pub(crate) fn sort_topics(
+    files: &BTreeMap<String, Vec<u8>>,
+    prefix: &str,
+    problems: &mut Vec<Problem>,
+) -> BTreeMap<String, TopicTypeFiles> {
     let mut topic_types_files: BTreeMap<String, TopicTypeFiles> = BTreeMap::new();
     for path in files.keys() {
         let Some(inside_topics) = path.strip_prefix(TOPICS_DIR) else {
             continue;
         };
         if let Err(kind) = sort_topic_file(files, path, inside_topics, &mut topic_types_files) {
-            problems.push(Problem::new(path, kind));
+            problems.push(Problem::new(format!("{prefix}{path}"), kind));
         }
     }
-    (manifest, topic_types_files)
+    topic_types_files
 }
 
-/// Only the files under `topics/` count: a tool whose look changes stays on
-/// the same network, one whose rules change becomes another tool.
-pub(crate) fn network_id(files: &BTreeMap<String, Vec<u8>>) -> blake3::Hash {
+/// The earlier rules a bundle carries: for each `history/<hash>/`, its files
+/// with that prefix taken off. What else is under `history/` is a problem.
+pub(crate) fn history(
+    files: &BTreeMap<String, Vec<u8>>,
+    problems: &mut Vec<Problem>,
+) -> BTreeMap<String, BTreeMap<String, Vec<u8>>> {
+    let mut history: BTreeMap<String, BTreeMap<String, Vec<u8>>> = BTreeMap::new();
+    for (path, contents) in files {
+        let Some(inside) = path.strip_prefix(HISTORY_DIR) else {
+            continue;
+        };
+        match inside.split_once('/') {
+            Some((hash, rest)) if is_hex(hash, 64) && rest.starts_with(TOPICS_DIR) => {
+                history
+                    .entry(hash.to_string())
+                    .or_default()
+                    .insert(rest.to_string(), contents.clone());
+            }
+            _ => problems.push(Problem::new(path, ProblemKind::UnexpectedHistoryFile)),
+        }
+    }
+    history
+}
+
+/// Only the files under `topics/` count: a tool whose look changes keeps its
+/// rules.
+pub(crate) fn rules_hash(files: &BTreeMap<String, Vec<u8>>) -> blake3::Hash {
     let mut hasher = blake3::Hasher::new();
     for (path, contents) in files {
         if !path.starts_with(TOPICS_DIR) {

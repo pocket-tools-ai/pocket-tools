@@ -2,15 +2,22 @@ mod fixtures;
 
 use std::{path::Path, time::Duration};
 
-use fixtures::list_tool;
+use fixtures::{open_list, until_writable};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::TryRecvError;
 use tool_node::{Credentials, EphemeralMessage, NodeError, ToolNode, ToolNodeError, TopicId};
 
-async fn open(dir: &Path) -> ToolNode {
-    ToolNode::open(list_tool(""), Credentials::generate(), dir)
-        .await
-        .unwrap()
+/// The list on its owner's device.
+async fn open(dir: &Path) -> (ToolNode, Credentials) {
+    let owner = Credentials::generate();
+    (open_list(dir, &owner, &owner).await, owner)
+}
+
+/// The list on someone else's device, once the owner's version reached it.
+async fn open_of(dir: &Path, owner: &Credentials) -> ToolNode {
+    let node = open_list(dir, &Credentials::generate(), owner).await;
+    until_writable(&node).await;
+    node
 }
 
 /// Sends until `to` hears it: peers take a moment to find each other, and a
@@ -42,8 +49,8 @@ async fn until_heard(
 #[tokio::test(flavor = "multi_thread")]
 async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept() {
     let dirs = [(); 2].map(|_| tempfile::tempdir().unwrap());
-    let marta = open(dirs[0].path()).await;
-    let joan = open(dirs[1].path()).await;
+    let (marta, martas) = open(dirs[0].path()).await;
+    let joan = open_of(dirs[1].path(), &martas).await;
     let items = marta.topic("items", "").await.unwrap();
     joan.topic("items", "").await.unwrap();
 
@@ -64,7 +71,7 @@ async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept
 #[tokio::test(flavor = "multi_thread")]
 async fn what_does_not_fit_its_type_is_not_sent() {
     let dir = tempfile::tempdir().unwrap();
-    let marta = open(dir.path()).await;
+    let (marta, _) = open(dir.path()).await;
     let items = marta.topic("items", "").await.unwrap();
 
     let wrong_shape = marta
@@ -93,9 +100,9 @@ async fn what_does_not_fit_its_type_is_not_sent() {
 #[tokio::test(flavor = "multi_thread")]
 async fn in_a_private_topic_only_those_who_may_write_send() {
     let dirs = [(); 3].map(|_| tempfile::tempdir().unwrap());
-    let marta = open(dirs[0].path()).await;
-    let joan = open(dirs[1].path()).await;
-    let pere = open(dirs[2].path()).await;
+    let (marta, martas) = open(dirs[0].path()).await;
+    let joan = open_of(dirs[1].path(), &martas).await;
+    let pere = open_of(dirs[2].path(), &martas).await;
     let secrets = marta.create_space("secrets").await.unwrap();
     let topic = &secrets.id;
     joan.join_space("secrets", *topic).await.unwrap();
