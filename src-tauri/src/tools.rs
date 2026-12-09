@@ -9,12 +9,9 @@ use std::{
     time::Duration,
 };
 
-use tokio::task::JoinHandle;
 use tool::{BundleError, Tool, ToolBundle, ToolError};
 
 pub use versions::PendingInstall;
-#[cfg(test)]
-pub use versions::UpdateOutcome;
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
@@ -80,14 +77,11 @@ pub struct Tools {
     deliver_ephemeral: DeliverEphemeral,
     announce_update: AnnounceUpdate,
     compiled: Arc<Mutex<HashMap<String, Arc<Tool>>>>,
-    /// The tasks that watch each open tool's versions for newer ones.
-    watchers: Arc<Mutex<HashMap<String, JoinHandle<()>>>>,
-    /// Newer versions fetched and checked while their tool was open, which
+    /// Where each tool's node keeps and exchanges the zips of its versions.
+    bundles: Arc<dyn tool_node::Bundles>,
+    /// Newer versions their nodes had ready while the tool was open, which
     /// it moves to once closed.
     ready_updates: Arc<Mutex<HashMap<String, versions::ReadyUpdate>>>,
-    /// Versions this device looked at and can't move to, so it does not
-    /// fetch them again each time something arrives.
-    refused_versions: Arc<Mutex<std::collections::HashSet<String>>>,
     /// One change to a tool's files or record at a time.
     changing: Arc<tokio::sync::Mutex<()>>,
 }
@@ -106,6 +100,10 @@ impl Tools {
     pub fn new(parts: ToolsParts) -> Self {
         Tools {
             files: parts.files,
+            bundles: Arc::new(versions::AppBundles {
+                blobs: parts.blobs.clone(),
+                sharing: parts.sharing.clone(),
+            }),
             blobs: parts.blobs,
             node: parts.node,
             sharing: parts.sharing,
@@ -114,9 +112,7 @@ impl Tools {
             deliver_ephemeral: parts.deliver_ephemeral,
             announce_update: parts.announce_update,
             compiled: Arc::default(),
-            watchers: Arc::default(),
             ready_updates: Arc::default(),
-            refused_versions: Arc::default(),
             changing: Arc::default(),
         }
     }

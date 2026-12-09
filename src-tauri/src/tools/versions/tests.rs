@@ -7,8 +7,10 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use tool_node::Update;
+
 use crate::tools::{
-    ToolsError, UpdateOutcome,
+    ToolsError,
     test_device::{
         Device, add, add_item, bundle, file_of, items, mailbox, record, reopen_on_newer_version,
         restyled, shopping_list, until, until_items, with_quantities,
@@ -317,10 +319,8 @@ async fn until_refused(device: &Device, tool_id: &str, count: usize) {
     until("the version is refused", async || {
         let node = device.tools.node(tool_id).await.unwrap();
         let arrived = node.store().versions().unwrap().len() == count;
-        let refused = matches!(
-            device.tools.check_for_update(tool_id).await.unwrap(),
-            UpdateOutcome::Refused(_)
-        );
+        let running = record(device, tool_id).bundle_hash;
+        let refused = matches!(node.update(&running).await.unwrap(), Update::Refused(_));
         (arrived && refused).then_some(())
     })
     .await;
@@ -569,16 +569,7 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     assert!(matches!(first, Err(ToolsError::Refused(_))));
     assert!(matches!(second, Err(ToolsError::Refused(_))));
     assert!(pere.tools.recorded().is_empty());
-    for joined in [&network, &its_network] {
-        assert!(
-            !pere
-                .files
-                .network_dir(joined)
-                .unwrap()
-                .join("data.db")
-                .exists()
-        );
-    }
+    assert!(networks_on(&pere).is_empty(), "{:?}", networks_on(&pere));
     marta.close().await;
     pere.close().await;
 }
@@ -604,6 +595,19 @@ async fn uninstalling_takes_the_tool_and_its_data_away() {
     marta.close().await;
 }
 
+/// What the device stores of networks, by folder name.
+fn networks_on(device: &Device) -> Vec<String> {
+    let anywhere = device.files.network_dir("anywhere").unwrap();
+    let networks = anywhere.parent().unwrap();
+    std::fs::remove_dir(&anywhere).unwrap();
+    let mut names: Vec<String> = std::fs::read_dir(networks)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
     let (_mailbox, url) = mailbox().await;
@@ -611,26 +615,12 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
     let pere = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     marta.share(&compra).await;
-    let network = record(&marta, &compra).network_id;
     let zip = marta.tools.zip(&compra).await.unwrap();
 
+    // Checked, and then the person does not install it.
     let checked = pere.tools.check(zip).await.unwrap().unwrap();
-    assert!(
-        pere.files
-            .network_dir(&network)
-            .unwrap()
-            .join("data.db")
-            .exists()
-    );
-    pere.tools.discard(checked).await.unwrap();
-    assert!(
-        !pere
-            .files
-            .network_dir(&network)
-            .unwrap()
-            .join("data.db")
-            .exists()
-    );
+    assert_eq!(checked.tool.manifest.name, "Compra");
+    assert!(networks_on(&pere).is_empty(), "{:?}", networks_on(&pere));
     assert!(pere.tools.recorded().is_empty());
     marta.close().await;
     pere.close().await;

@@ -1,27 +1,23 @@
-//! Tools as their authors version them. Making a tool makes this device its
-//! author and publishes its first version; installing someone's tool checks
-//! that its author published exactly that bundle; an author publishes newer
-//! versions, and every device that has the tool moves to them on its own,
-//! after checking each one.
+//! This device's part in a tool's versions. Making a tool makes this device
+//! its author and publishes its first version; installing someone's tool
+//! checks that its author published exactly that bundle; an author publishes
+//! newer versions, and a tool moves to the newer one its node has ready once
+//! it is closed.
 //!
-//! A version never moves or rewrites data: the tool's network stays the
-//! same, every operation is still judged by the rules of the version it was
-//! written under, and each bundle carries the rules of the versions before
-//! it. So the worst a version can do is read old data badly, which the next
-//! one can put right.
+//! What a version is, and what makes one sound, is the tool's node's to
+//! say. Here are the tool's files on this device, its record in the personal
+//! space, and whether it is open.
 
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 
 use tool::{Tool, ToolBundle};
-use tool_node::{ToolNode, Version};
+use tool_node::{MAX_UNPACKED_BYTES, ToolNode, Update};
 
 use super::{Tools, ToolsError, locked, off_the_runtime, write};
-use crate::{app_node::ToolRecord, links::MAX_ZIP_BYTES};
+use crate::{app_node::ToolRecord, blobs::Blobs, links::MAX_ZIP_BYTES, sharing::Sharing};
 
 /// How long installing waits for the author's versions to arrive.
 const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
-/// What a fetched zip may unpack to, so a version can't fill the device.
-const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 
 /// A tool from a link or a file, checked, waiting for the person to agree to
 /// install it.
@@ -29,24 +25,40 @@ pub struct PendingInstall {
     pub tool: Tool,
 }
 
-/// A newer version, fetched and checked, for its tool to move to.
+/// A newer version its node fetched and checked, for the tool to move to.
 pub(super) struct ReadyUpdate {
     tool: Arc<Tool>,
     bundle_hash: String,
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub enum UpdateOutcome {
-    UpToDate,
-    /// The tool now runs the bundle with this hash.
-    Updated(String),
-    /// Fetched and checked: the tool moves to it when it is closed.
-    Ready(String),
-    /// Could not be fetched for now; tried again when something arrives or
-    /// the tool is opened.
-    Later(String),
-    /// Not a version this device can move to: it stays on the one it has.
-    Refused(String),
+/// The zips of tools' versions: kept in this device's blobs, and exchanged
+/// through the mailbox.
+pub(super) struct AppBundles {
+    pub(super) blobs: Blobs,
+    pub(super) sharing: Sharing,
+}
+
+#[tool_node::async_trait]
+impl tool_node::Bundles for AppBundles {
+    async fn keep(&self, zip: &[u8]) -> Result<String, String> {
+        self.blobs.put(zip).await.map_err(|error| error.to_string())
+    }
+
+    async fn share(&self, zip: Vec<u8>) -> Result<(), String> {
+        let shared = self.sharing.share(zip).await;
+        shared.map(|_| ()).map_err(|error| error.to_string())
+    }
+
+    async fn fetch(&self, hash: &str) -> Result<Vec<u8>, String> {
+        let zip = self.sharing.fetch(hash).await;
+        let zip = zip.map_err(|error| error.to_string())?;
+        // Kept from now on: the tool is about to run it.
+        self.blobs
+            .put(&zip)
+            .await
+            .map_err(|error| error.to_string())?;
+        Ok(zip)
+    }
 }
 
 fn hex(hash: blake3::Hash) -> String {
@@ -56,9 +68,8 @@ fn hex(hash: blake3::Hash) -> String {
 impl Tools {
     /// Checks a tool's zip before it is installed. One that is nobody's yet
     /// will become this device's own. One that is someone's must be a
-    /// version its author published: this device joins the tool's network and
-    /// waits for the author's versions to say so. Gives the id of the tool if
-    /// it is installed already.
+    /// version its author published, which its network says. Gives the id
+    /// of the tool if it is installed already.
     pub async fn check(&self, zip: Vec<u8>) -> Result<Result<PendingInstall, String>, ToolsError> {
         let tool =
             off_the_runtime(move || Ok(ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?.compile()?))
@@ -74,16 +85,20 @@ impl Tools {
         {
             return Ok(Err(installed.tool_id));
         }
-        let bundle_hash = tool.bundle().hash()?;
         let tool = Arc::new(tool);
-        let holder = format!("checking:{network}");
-        let node = self.open_as(&holder, tool.clone()).await?;
-        let published = until_published(&node, &bundle_hash).await;
-        self.release(&holder).await;
+        // Somewhere of its own, gone once the answer is known: nothing of a
+        // tool that was only looked at stays on the device.
+        let scratch = format!("checking-{}", uuid::Uuid::new_v4().simple());
+        let published = tool_node::published_by_its_author(
+            tool.clone(),
+            self.files.credentials()?,
+            self.bundles.clone(),
+            &self.files.network_dir(&scratch)?,
+            self.mailbox_url.as_deref(),
+            VERSIONS_TIMEOUT,
+        )
+        .await?;
         if !published {
-            // Nothing of a network this device has no tool in is kept.
-            let _changing = self.changing.lock().await;
-            self.forget(&network).await?;
             return Err(ToolsError::Refused(
                 "this tool could not be checked: its author's versions have not arrived, or this is not one of them"
                     .to_string(),
@@ -92,16 +107,6 @@ impl Tools {
         Ok(Ok(PendingInstall {
             tool: Arc::unwrap_or_clone(tool),
         }))
-    }
-
-    /// The person did not want the tool after all: what checking it brought
-    /// from its network goes, unless a tool on this device lives there.
-    pub async fn discard(&self, pending: PendingInstall) -> Result<(), ToolsError> {
-        let _changing = self.changing.lock().await;
-        if pending.tool.origin().is_none() {
-            return Ok(());
-        }
-        Ok(self.forget(&hex(pending.tool.network_id())).await?)
     }
 
     /// Installs a checked tool; gives its id. One that was nobody's becomes
@@ -126,14 +131,13 @@ impl Tools {
             return Ok(installed.tool_id);
         }
         let tool = Arc::new(tool);
-        let bundle_hash = self.blobs.put(&tool.bundle().to_zip()?).await?;
+        let bundle_hash = if joining {
+            self.blobs.put(&tool.bundle().to_zip()?).await?
+        } else {
+            self.publish(&tool, &tool, false).await?
+        };
         let tool_id = write(&self.files, &tool)?;
-        locked(&self.compiled).insert(tool_id.clone(), tool.clone());
-        if !joining && let Err(error) = self.publish(&tool_id, &tool, &bundle_hash).await {
-            let _ = std::fs::remove_dir_all(super::tool_dir(&self.files, &tool_id)?);
-            locked(&self.compiled).remove(&tool_id);
-            return Err(error);
-        }
+        locked(&self.compiled).insert(tool_id.clone(), tool);
         self.save_record(ToolRecord {
             tool_id: tool_id.clone(),
             bundle_hash,
@@ -145,20 +149,20 @@ impl Tools {
         Ok(tool_id)
     }
 
-    /// Publishes, in the tool's network, the version that pins this bundle.
+    /// Publishes `next` as the newest version of the tool this device runs
+    /// as `running`, in its network; gives the hash of its zip.
     async fn publish(
         &self,
-        tool_id: &str,
-        tool: &Arc<Tool>,
-        bundle_hash: &str,
+        running: &Arc<Tool>,
+        next: &Arc<Tool>,
+        shared: bool,
     ) -> Result<String, ToolsError> {
-        let holder = format!("publishing:{tool_id}");
-        let node = self.open_as(&holder, tool.clone()).await?;
-        let version = node
-            .publish_version(bundle_hash, &hex(tool.rules_hash()))
-            .await;
-        self.release(&holder).await;
-        Ok(version?)
+        let published = self
+            .with_node(running.clone(), async |node| {
+                node.publish_bundle(next, shared).await
+            })
+            .await?;
+        Ok(published?)
     }
 
     /// Hands the zip the tool runs to the mailbox; gives the hash a link
@@ -181,7 +185,7 @@ impl Tools {
     }
 
     /// Publishes these files as the tool's newest version, as its author, and
-    /// moves to it; gives the version's hash. The files keep the tool's
+    /// moves to it; gives the hash of its zip. The files keep the tool's
     /// origin and carry the rules of every version before.
     pub async fn publish_version(
         &self,
@@ -207,19 +211,16 @@ impl Tools {
                 "the tool is larger than {MAX_ZIP_BYTES} bytes"
             )));
         }
-        let bundle_hash = self.blobs.put(&zip).await?;
-        if bundle_hash == record.bundle_hash {
+        if hex(blake3::hash(&zip)) == record.bundle_hash {
             return Err(ToolsError::Refused("nothing changed".to_string()));
         }
         // Those who have the tool fetch it from the mailbox.
-        if record.shared && self.mailbox_url.is_some() {
-            self.sharing.share(zip).await?;
-        }
+        let shared = record.shared && self.mailbox_url.is_some();
+        let bundle_hash = self.publish(&current, &next, shared).await?;
         self.release(tool_id).await;
-        let version = self.publish(tool_id, &next, &bundle_hash).await?;
         self.replace_files(tool_id, next)?;
-        self.move_record(record, bundle_hash).await?;
-        Ok(version)
+        self.move_record(record, bundle_hash.clone()).await?;
+        Ok(bundle_hash)
     }
 
     /// Records that the tool runs another zip, and lets go of the one it ran
@@ -241,82 +242,35 @@ impl Tools {
         Ok(())
     }
 
-    /// Looks at the versions the author published and, if the newest is not
-    /// the one this device runs, fetches it and checks it: it must be the
-    /// zip the version names, the same tool, with the rules the version
-    /// names, and carry the rules of every version before it. A tool that is
-    /// open moves to it once closed.
-    pub async fn check_for_update(&self, tool_id: &str) -> Result<UpdateOutcome, ToolsError> {
+    /// Has the tool's node look for newer versions while the tool is open.
+    /// One that is ready waits here for the tool to close, and the person is
+    /// told.
+    pub(super) async fn watch_updates(&self, tool_id: &str, node: &Arc<ToolNode>) {
         let Some(record) = self.record(tool_id) else {
-            return Ok(UpdateOutcome::UpToDate);
+            return;
         };
-        let ready = locked(&self.ready_updates)
-            .get(tool_id)
-            .map(|ready| ready.bundle_hash.clone());
-        if let Some(ready) = ready {
-            let _changing = self.changing.lock().await;
-            if self.is_open(tool_id).await {
-                return Ok(UpdateOutcome::Ready(ready));
+        let ready_updates = self.ready_updates.clone();
+        let announce = self.announce_update.clone();
+        let id = tool_id.to_string();
+        node.watch_updates(record.bundle_hash, move |update| match update {
+            Update::Ready { tool, bundle } => {
+                let ready = ReadyUpdate {
+                    tool,
+                    bundle_hash: bundle,
+                };
+                locked(&ready_updates).insert(id.clone(), ready);
+                announce(&id);
             }
-            self.take_ready_update(tool_id).await?;
-            return Ok(UpdateOutcome::Updated(ready));
-        }
-        // The versions arrive while the tool's network runs.
-        let Ok(node) = self.node(tool_id).await else {
-            return Ok(UpdateOutcome::UpToDate);
-        };
-        let versions = node.store().versions()?;
-        let Some(newest) = versions.last() else {
-            return Ok(UpdateOutcome::UpToDate);
-        };
-        if newest.bundle == record.bundle_hash {
-            return Ok(UpdateOutcome::UpToDate);
-        }
-        if locked(&self.refused_versions).contains(&newest.hash) {
-            return Ok(UpdateOutcome::Refused("it was refused before".to_string()));
-        }
-        let current = self.get(tool_id).await?;
-        let tool = match self.fetch(&newest.bundle).await {
-            Ok(tool) => tool,
-            // The mailbox may not have it, for now or for good: not the
-            // author's doing, so nothing is held against the version.
-            Err(error) => return Ok(UpdateOutcome::Later(error.to_string())),
-        };
-        if let Err(reason) = sound_version(&tool, &current, newest, &versions) {
-            log::warn!("Version {} of {tool_id} is refused: {reason}", newest.hash);
-            locked(&self.refused_versions).insert(newest.hash.clone());
-            return Ok(UpdateOutcome::Refused(reason));
-        }
-        locked(&self.ready_updates).insert(
-            tool_id.to_string(),
-            ReadyUpdate {
-                tool: Arc::new(tool),
-                bundle_hash: newest.bundle.clone(),
-            },
-        );
-        (self.announce_update)(tool_id);
-        Ok(UpdateOutcome::Ready(newest.bundle.clone()))
+            Update::Refused(reason) => {
+                log::warn!("The newest version of {id} is refused: {reason}");
+            }
+            Update::UpToDate | Update::Later(_) => {}
+        })
+        .await;
     }
 
-    /// The tool a version's zip makes, fetched and kept on this device.
-    async fn fetch(&self, bundle_hash: &str) -> Result<Tool, ToolsError> {
-        let zip = self.sharing.fetch(bundle_hash).await?;
-        let tool =
-            off_the_runtime(move || Ok(ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?.compile()?))
-                .await?;
-        // Whoever the zip came from, it must be the one named.
-        let zip = tool.bundle().to_zip()?;
-        if hex(blake3::hash(&zip)) != bundle_hash {
-            return Err(ToolsError::Refused(
-                "the zip that arrived is not the one the version names".to_string(),
-            ));
-        }
-        self.blobs.put(&zip).await?;
-        Ok(tool)
-    }
-
-    /// Moves a closed tool to the newer version that was fetched and checked
-    /// for it, if one was. Whoever calls holds the tool's changes.
+    /// Moves a closed tool to the newer version that was ready for it, if
+    /// one was. Whoever calls holds the tool's changes.
     pub(super) async fn take_ready_update(&self, tool_id: &str) -> Result<(), ToolsError> {
         let Some(ready) = locked(&self.ready_updates).remove(tool_id) else {
             return Ok(());
@@ -327,74 +281,6 @@ impl Tools {
         self.replace_files(tool_id, ready.tool)?;
         self.move_record(record, ready.bundle_hash).await
     }
-
-    /// Looks for a newer version each time one of the author's arrives, for as
-    /// long as the tool is open.
-    pub(super) fn watch_versions(&self, tool_id: &str, node: &ToolNode) {
-        let tools = self.clone();
-        let id = tool_id.to_string();
-        let versions = node.store().watch_versions();
-        let watcher = tokio::spawn(async move {
-            use futures::StreamExt;
-            let mut versions = std::pin::pin!(versions);
-            while versions.next().await.is_some() {
-                match tools.check_for_update(&id).await {
-                    Ok(UpdateOutcome::Later(reason)) => {
-                        log::info!("{id} will update later: {reason}");
-                    }
-                    Ok(_) => {}
-                    Err(error) => log::error!("Could not update {id}: {error}"),
-                }
-            }
-        });
-        if let Some(previous) = locked(&self.watchers).insert(tool_id.to_string(), watcher) {
-            previous.abort();
-        }
-    }
-}
-
-/// Whether the author published the bundle with this hash, once their
-/// versions have arrived.
-async fn until_published(node: &ToolNode, bundle_hash: &str) -> bool {
-    tokio::time::timeout(VERSIONS_TIMEOUT, async {
-        loop {
-            let published = node
-                .store()
-                .versions()
-                .is_ok_and(|versions| versions.iter().any(|version| version.bundle == bundle_hash));
-            if published {
-                return;
-            }
-            tokio::time::sleep(Duration::from_millis(200)).await;
-        }
-    })
-    .await
-    .is_ok()
-}
-
-/// Why a device that runs `current` can't move to `tool`, the bundle the
-/// version `newest` pins, if it can't.
-fn sound_version(
-    tool: &Tool,
-    current: &Tool,
-    newest: &Version,
-    versions: &[Version],
-) -> Result<(), String> {
-    if tool.origin() != current.origin() {
-        return Err("its bundle is another tool's".to_string());
-    }
-    if hex(tool.rules_hash()) != newest.rules {
-        return Err("its rules are not the ones it names".to_string());
-    }
-    // Everything written so far keeps the rules it is judged by.
-    let earlier: HashSet<&str> = versions
-        .iter()
-        .map(|version| version.rules.as_str())
-        .collect();
-    if earlier.iter().any(|rules| tool.rules(rules).is_none()) || !tool.carries_rules_of(current) {
-        return Err("it does not carry the rules of the versions before it".to_string());
-    }
-    Ok(())
 }
 
 #[cfg(test)]

@@ -114,7 +114,7 @@ pub async fn open_list(
     let tool = list_tool_of(&author, "");
     let rules = tool.rules_hash().to_hex().to_string();
     let bundle = tool.bundle().hash().unwrap();
-    let node = tool_node::ToolNode::open(tool, credentials.clone(), dir)
+    let node = tool_node::ToolNode::open(tool, credentials.clone(), bundles(), dir)
         .await
         .unwrap();
     if node.author() == author && node.store().versions().unwrap().is_empty() {
@@ -208,4 +208,33 @@ pub fn published(
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
         rules: list_rules(),
     }
+}
+
+/// Zips kept in memory, shared by every device of a test as a mailbox would.
+#[derive(Default)]
+pub struct MemoryBundles(std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>);
+
+#[async_trait::async_trait]
+impl tool_node::Bundles for MemoryBundles {
+    async fn keep(&self, zip: &[u8]) -> Result<String, String> {
+        let hash = blake3::hash(zip).to_hex().to_string();
+        self.0.lock().unwrap().insert(hash.clone(), zip.to_vec());
+        Ok(hash)
+    }
+
+    async fn share(&self, zip: Vec<u8>) -> Result<(), String> {
+        self.keep(&zip).await.map(|_| ())
+    }
+
+    async fn fetch(&self, hash: &str) -> Result<Vec<u8>, String> {
+        let kept = self.0.lock().unwrap().get(hash).cloned();
+        kept.ok_or_else(|| format!("nobody has the zip {hash}"))
+    }
+}
+
+/// The zips every fixture device shares.
+pub fn bundles() -> Arc<dyn tool_node::Bundles> {
+    static BUNDLES: std::sync::LazyLock<Arc<MemoryBundles>> =
+        std::sync::LazyLock::new(|| Arc::new(MemoryBundles::default()));
+    BUNDLES.clone()
 }

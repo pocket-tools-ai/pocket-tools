@@ -12,7 +12,7 @@ use tokio::task::JoinHandle;
 use tool::Tool;
 use tool_node::{EphemeralMessage, ToolNode};
 
-use super::{Tools, locked};
+use super::Tools;
 use crate::commands::CommandError;
 
 /// How long a closed tool's node may keep running to hand what this device
@@ -32,7 +32,7 @@ struct OpenNetwork {
 pub(super) struct Networks {
     open: HashMap<String, OpenNetwork>,
     /// The network each open tool holds open, or the app itself while it
-    /// checks or publishes a version.
+    /// works on one whose tool may be closed.
     holders: HashMap<String, String>,
     /// Nodes handing what they published to mailboxes before closing.
     leaving: HashMap<String, JoinHandle<()>>,
@@ -47,18 +47,28 @@ impl Tools {
         let _changing = self.changing.lock().await;
         let tool = self.get(tool_id).await?;
         let node = self.open_as(tool_id, tool).await?;
-        self.watch_versions(tool_id, &node);
+        self.watch_updates(tool_id, &node).await;
         Ok(node)
     }
 
-    /// Opens the network of `tool`'s data for `holder`, until it calls
-    /// `release` with the same name: an open tool, or the app itself while
-    /// it checks or publishes a version.
-    pub(super) async fn open_as(
+    /// Runs `work` on the node of `tool`'s network: the one that is open if
+    /// the tool is, or one opened for the occasion, which then delivers what
+    /// it published and closes.
+    pub(super) async fn with_node<T>(
         &self,
-        holder: &str,
         tool: Arc<Tool>,
-    ) -> Result<Arc<ToolNode>, CommandError> {
+        work: impl AsyncFnOnce(&ToolNode) -> T,
+    ) -> Result<T, CommandError> {
+        let holder = format!("app:{}", uuid::Uuid::new_v4().simple());
+        let node = self.open_as(&holder, tool).await?;
+        let done = work(&node).await;
+        self.release(&holder).await;
+        Ok(done)
+    }
+
+    /// Opens the network of `tool`'s data for `holder`, until it calls
+    /// `release` with the same name: an open tool, or `with_node`.
+    async fn open_as(&self, holder: &str, tool: Arc<Tool>) -> Result<Arc<ToolNode>, CommandError> {
         let network = tool.network_id().to_hex().to_string();
         let mut networks = self.networks.lock().await;
         if let Some(held) = networks.holders.get(holder)
@@ -78,7 +88,7 @@ impl Tools {
         }
         let dir = self.files.network_dir(&network)?;
         let credentials = self.files.credentials()?;
-        let node = Arc::new(ToolNode::open(tool, credentials, &dir).await?);
+        let node = Arc::new(ToolNode::open(tool, credentials, self.bundles.clone(), &dir).await?);
         if let Some(url) = &self.mailbox_url {
             node.connect_mailbox(url).await;
         }
@@ -92,11 +102,6 @@ impl Tools {
             },
         );
         Ok(node)
-    }
-
-    /// Whether the tool is open now.
-    pub async fn is_open(&self, tool_id: &str) -> bool {
-        self.networks.lock().await.holders.contains_key(tool_id)
     }
 
     pub async fn node(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
@@ -123,9 +128,6 @@ impl Tools {
     /// Lets go of the network `holder` held open. If nobody else holds it,
     /// its node delivers what is left in the background, then closes.
     pub(super) async fn release(&self, holder: &str) {
-        if let Some(watcher) = locked(&self.watchers).remove(holder) {
-            watcher.abort();
-        }
         let mut networks = self.networks.lock().await;
         let Some((network, node)) = self.detach(&mut networks, holder) else {
             return;
@@ -148,29 +150,6 @@ impl Tools {
         if let Some(leaving) = leaving {
             let _ = leaving.await;
         }
-    }
-
-    /// Removes everything this device stores of a network, unless a tool on
-    /// this device lives there or something holds it open. For networks
-    /// joined only to check a tool that was then not installed.
-    pub(super) async fn forget(&self, network: &str) -> std::io::Result<()> {
-        if self
-            .recorded()
-            .iter()
-            .any(|record| record.network_id == network)
-        {
-            return Ok(());
-        }
-        // Held until the folder is gone, so nothing opens it meanwhile.
-        let mut networks = self.networks.lock().await;
-        if networks.open.contains_key(network) {
-            return Ok(());
-        }
-        if let Some(leaving) = networks.leaving.remove(network) {
-            let _ = leaving.await;
-        }
-        let dir = self.files.network_dir(network)?;
-        std::fs::remove_dir_all(dir)
     }
 
     /// Takes the tool off its node, and hands back the node if it was the
@@ -220,7 +199,7 @@ mod tests {
     use crate::tools::test_device::{Device, mailbox, shopping_list};
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_tool_keeps_its_node_until_its_last_holder_lets_go() {
+    async fn the_app_works_on_a_tools_network_open_or_closed() {
         let (_mailbox, url) = mailbox().await;
         let device = Device::new(&url).await;
         // Same files, two tools: each is its own, with its own data.
@@ -230,15 +209,27 @@ mod tests {
         let second = device.tools.open(&mercat).await.unwrap();
         assert!(!Arc::ptr_eq(&first, &second));
 
-        let compra_tool = device.tools.get(&compra).await.unwrap();
-        let held = device.tools.open_as("someone", compra_tool).await.unwrap();
-        assert!(Arc::ptr_eq(&first, &held));
+        // While the tool is open, with the node that runs for it.
+        let tool = device.tools.get(&compra).await.unwrap();
+        let on_the_open_node = device
+            .tools
+            .with_node(tool.clone(), async |node| std::ptr::eq(node, &*first))
+            .await
+            .unwrap();
+        assert!(on_the_open_node);
+        assert!(device.tools.node(&compra).await.is_ok());
+
+        // Once it is closed, with one opened for the occasion.
         device.tools.close(&compra).await;
         assert!(device.tools.node(&compra).await.is_err());
-        assert!(device.tools.is_open("someone").await);
-        device.tools.release("someone").await;
+        let versions = device
+            .tools
+            .with_node(tool, async |node| node.store().versions().unwrap().len())
+            .await
+            .unwrap();
+        assert_eq!(versions, 1);
+        assert!(device.tools.node(&compra).await.is_err());
         device.tools.close(&mercat).await;
-        assert!(device.tools.node(&mercat).await.is_err());
         device.close().await;
     }
 }

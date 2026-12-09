@@ -12,7 +12,6 @@ use crate::{
 };
 
 /// What an edited tool may unpack to.
-const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 
 #[tauri::command]
 pub async fn delete_tool(
@@ -123,15 +122,8 @@ pub async fn install(
 }
 
 #[tauri::command]
-pub async fn cancel_install(
-    tools: State<'_, Tools>,
-    pending: State<'_, PendingInstalls>,
-    pending_id: String,
-) -> Result<(), CommandError> {
-    if let Some(checked) = pending.take(&pending_id) {
-        tools.discard(checked).await?;
-    }
-    Ok(())
+pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
+    pending.take(&pending_id);
 }
 
 /// Hands an installed tool to the mailbox and gives the link that installs
@@ -153,7 +145,7 @@ pub async fn publish_version(
     if zip.len() as u64 > links::MAX_ZIP_BYTES {
         return Err(format!("the tool is larger than {} bytes", links::MAX_ZIP_BYTES).into());
     }
-    let files = tool::ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?;
+    let files = tool::ToolBundle::from_zip(&zip, tool_node::MAX_UNPACKED_BYTES)?;
     Ok(tools.publish_version(&tool_id, files).await?)
 }
 

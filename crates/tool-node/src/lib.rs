@@ -7,8 +7,10 @@ mod space;
 mod status;
 mod tool_store;
 mod topic;
+mod updates;
 mod versions;
 
+pub use async_trait::async_trait;
 pub use database::{Database, DatabaseError, StoredOp};
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use error::{NodeError, Rejection};
@@ -20,6 +22,7 @@ pub use tool::TopicId;
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use tool_store::{Log, Prepared, ToolStore};
 pub use topic::Topic;
+pub use updates::{Bundles, MAX_UNPACKED_BYTES, Update, published_by_its_author};
 pub use versions::{VERSION_OP_TYPE, Version, VersionRejection};
 
 use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
@@ -63,6 +66,8 @@ pub enum ToolNodeError {
     Mailbox { url: String, reason: String },
     #[error("{0}")]
     Space(String),
+    #[error("the tool's zip could not be kept or fetched: {0}")]
+    Bundles(String),
     #[error(transparent)]
     Node(#[from] NodeError),
 }
@@ -94,6 +99,10 @@ pub struct ToolNode {
     published: ToolMailboxStore,
     pool: sqlx::SqlitePool,
     ephemeral: ephemeral::Ephemeral,
+    /// Where the tool's zips are kept and exchanged.
+    bundles: Arc<dyn Bundles>,
+    /// Versions this device looked at and can't move to.
+    refused: std::sync::Mutex<std::collections::HashSet<String>>,
 }
 
 fn p2panda_topic(topic_id: &TopicId) -> p2panda::Topic {
@@ -134,10 +143,11 @@ pub async fn close_connection(node: &p2panda::Node) {
 
 impl ToolNode {
     /// Opens the tool's node and looks for others in its network. `dir` holds
-    /// this tool's databases.
+    /// this tool's databases; the zips of its versions go through `bundles`.
     pub async fn open(
         tool: Arc<Tool>,
         credentials: Credentials,
+        bundles: Arc<dyn Bundles>,
         dir: &Path,
     ) -> Result<Self, ToolNodeError> {
         let store = open_store(tool, dir)?;
@@ -176,6 +186,8 @@ impl ToolNode {
             published,
             pool,
             ephemeral: ephemeral::Ephemeral::default(),
+            bundles,
+            refused: Default::default(),
         };
         // The author's versions first: everything else is judged by them.
         if let Some(versions) = network.store.versions_topic() {
