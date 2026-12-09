@@ -19,25 +19,6 @@ pub struct ToolBundle {
     files: BTreeMap<String, Vec<u8>>,
 }
 
-/// The same files always give the same zip.
-fn zip(files: &BTreeMap<String, Vec<u8>>) -> Result<Vec<u8>, BundleError> {
-    let options = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .last_modified_time(DateTime::DEFAULT)
-        .unix_permissions(0o644);
-    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
-    for (path, contents) in files {
-        writer.start_file(path, options)?;
-        writer.write_all(contents)?;
-    }
-    Ok(writer.finish()?.into_inner())
-}
-
-/// The hash of the zip these files make.
-pub(crate) fn hash(files: &BTreeMap<String, Vec<u8>>) -> Result<String, BundleError> {
-    Ok(blake3::hash(&zip(files)?).to_hex().to_string())
-}
-
 pub struct ListedFile {
     pub path: String,
     pub bytes: u64,
@@ -80,7 +61,7 @@ impl ToolBundle {
     /// earlier rule set kept under `history/`, `previous`'s own too if these
     /// files change the rules. Whatever these files had under `history/` is
     /// replaced: the past is not theirs to write.
-    pub fn as_version_after(mut self, previous: &Tool) -> Result<Self, BundleError> {
+    pub fn as_version_after(mut self, previous: &Tool) -> Self {
         self.files
             .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
         match previous.files().get(layout::ORIGIN_PATH) {
@@ -101,7 +82,7 @@ impl ToolBundle {
                 );
             }
         }
-        Ok(self)
+        self
     }
 
     pub fn from_dir(dir: &Path) -> Result<Self, BundleError> {
@@ -151,12 +132,21 @@ impl ToolBundle {
 
     /// The hash of the zip, which names these files whatever zip they came in.
     pub fn hash(&self) -> Result<String, BundleError> {
-        hash(&self.files)
+        Ok(blake3::hash(&self.to_zip()?).to_hex().to_string())
     }
 
     /// The same files always give the same zip, so its hash names the tool.
     pub fn to_zip(&self) -> Result<Vec<u8>, BundleError> {
-        zip(&self.files)
+        let options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .last_modified_time(DateTime::DEFAULT)
+            .unix_permissions(0o644);
+        let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+        for (path, contents) in &self.files {
+            writer.start_file(path, options)?;
+            writer.write_all(contents)?;
+        }
+        Ok(writer.finish()?.into_inner())
     }
 
     pub fn list(&self) -> Vec<ListedFile> {

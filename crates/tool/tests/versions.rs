@@ -96,7 +96,6 @@ fn a_tool_is_named_after_its_origin() {
     let stricter = ToolBundle::new(renamed)
         .unwrap()
         .as_version_after(&first)
-        .unwrap()
         .compile()
         .unwrap();
     assert_eq!(
@@ -187,7 +186,6 @@ fn the_next_version_keeps_the_origin_and_the_rules_before_it() {
     let second = ToolBundle::new(restyled)
         .unwrap()
         .as_version_after(&first)
-        .unwrap()
         .compile()
         .unwrap();
     assert_eq!(second.origin(), first.origin());
@@ -198,7 +196,6 @@ fn the_next_version_keeps_the_origin_and_the_rules_before_it() {
     let third = ToolBundle::new(list_files(SHORT_TEXT))
         .unwrap()
         .as_version_after(&second)
-        .unwrap()
         .compile()
         .unwrap();
     assert_eq!(third.origin(), first.origin());
@@ -236,7 +233,6 @@ fn the_next_version_keeps_the_origin_and_the_rules_before_it() {
     let came_back = ToolBundle::new(list_files(ANY_TEXT))
         .unwrap()
         .as_version_after(&third)
-        .unwrap()
         .compile();
     assert!(
         matches!(&came_back, Err(ToolError(problems)) if problems[0].kind == ProblemKind::RulesCameBack),
@@ -266,7 +262,6 @@ fn the_past_is_not_an_edits_to_write() {
     let next = ToolBundle::new(edited)
         .unwrap()
         .as_version_after(&first)
-        .unwrap()
         .compile()
         .unwrap();
     assert_eq!(next.origin(), first.origin());
@@ -282,8 +277,7 @@ fn earlier_rules_must_hash_to_their_folders_name() {
     let first = authored(list_files(ANY_TEXT));
     let next = ToolBundle::new(list_files(SHORT_TEXT))
         .unwrap()
-        .as_version_after(&first)
-        .unwrap();
+        .as_version_after(&first);
     let mut files = next.files().clone();
     let first_rules = first.rules_hash().to_hex().to_string();
     files.insert(
@@ -316,7 +310,6 @@ fn a_topic_type_stays_public_or_private() {
     let refused = ToolBundle::new(made_private)
         .unwrap()
         .as_version_after(&first)
-        .unwrap()
         .compile();
     assert!(
         matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::PrivacyChanged("public")),
@@ -334,7 +327,6 @@ fn a_topic_type_stays_public_or_private() {
     let next = ToolBundle::new(renamed)
         .unwrap()
         .as_version_after(&first)
-        .unwrap()
         .compile()
         .unwrap();
     assert_eq!(next.is_private("items"), Some(false));

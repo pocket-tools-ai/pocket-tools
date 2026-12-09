@@ -22,6 +22,7 @@ pub use tool::TopicId;
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use tool_store::{Log, Prepared, ToolStore};
 pub use topic::Topic;
+use updates::WRITABLE_PATIENCE;
 pub use updates::{Bundles, MAX_UNPACKED_BYTES, Update, published_by_its_author};
 pub use versions::{VERSION_OP_TYPE, Version, VersionRejection};
 
@@ -281,6 +282,9 @@ impl ToolNode {
         op_type: &str,
         payload: Value,
     ) -> Result<String, ToolNodeError> {
+        // Right after a tool is installed, the author's versions may still
+        // be on their way.
+        self.until_writable(WRITABLE_PATIENCE).await;
         let prepared = self
             .store
             .prepare(topic_id, &self.author(), op_type, &payload)?;

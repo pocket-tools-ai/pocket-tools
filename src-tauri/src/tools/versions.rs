@@ -51,13 +51,7 @@ impl tool_node::Bundles for AppBundles {
 
     async fn fetch(&self, hash: &str) -> Result<Vec<u8>, String> {
         let zip = self.sharing.fetch(hash).await;
-        let zip = zip.map_err(|error| error.to_string())?;
-        // Kept from now on: the tool is about to run it.
-        self.blobs
-            .put(&zip)
-            .await
-            .map_err(|error| error.to_string())?;
-        Ok(zip)
+        zip.map_err(|error| error.to_string())
     }
 }
 
@@ -203,7 +197,7 @@ impl Tools {
                 "only the tool's author publishes its versions".to_string(),
             ));
         }
-        let next = files.as_version_after(&current)?;
+        let next = files.as_version_after(&current);
         let next = Arc::new(off_the_runtime(move || Ok(next.compile()?)).await?);
         let zip = next.bundle().to_zip()?;
         if zip.len() as u64 > MAX_ZIP_BYTES {
@@ -278,6 +272,8 @@ impl Tools {
         let Some(record) = self.record(tool_id) else {
             return Ok(());
         };
+        // Kept from now on: the tool runs it.
+        self.blobs.put(&ready.tool.bundle().to_zip()?).await?;
         self.replace_files(tool_id, ready.tool)?;
         self.move_record(record, ready.bundle_hash).await
     }

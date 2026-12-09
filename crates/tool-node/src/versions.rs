@@ -45,7 +45,7 @@ pub enum VersionRejection {
     RulesCameBack,
 }
 
-fn is_hash(text: &str) -> bool {
+pub(crate) fn is_hash(text: &str) -> bool {
     text.len() == 64
         && text
             .bytes()

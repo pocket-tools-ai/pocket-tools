@@ -367,7 +367,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
         "topics/items/ops/add-item/validate.js".to_string(),
         b"export function validate(op) { return Number.isInteger(op.payload.quantity); }".to_vec(),
     );
-    let honest = bundle(whole_numbers).as_version_after(&current).unwrap();
+    let honest = bundle(whole_numbers).as_version_after(&current);
     let forgotten = format!("history/{quantity_rules}/");
     assert!(
         honest
@@ -424,9 +424,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     let old_rules = current.rules_hash().to_hex().to_string();
 
     // New rules, published as if they were the old ones.
-    let relabelled = bundle(with_quantities("Compra"))
-        .as_version_after(&current)
-        .unwrap();
+    let relabelled = bundle(with_quantities("Compra")).as_version_after(&current);
     let hash = marta
         .sharing
         .share(relabelled.to_zip().unwrap())
@@ -476,7 +474,6 @@ async fn a_version_with_another_origin_is_refused() {
     // bundle, published in this one's network.
     let mut files = bundle(restyled("Compra"))
         .as_version_after(&current)
-        .unwrap()
         .files()
         .clone();
     let mut origin: Value = serde_json::from_slice(&files["origin.json"]).unwrap();

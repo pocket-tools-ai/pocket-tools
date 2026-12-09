@@ -51,7 +51,6 @@ fn after(previous: &Tool, validate: &str, title: &str) -> Arc<Tool> {
         ToolBundle::new(list_files(validate, title))
             .unwrap()
             .as_version_after(previous)
-            .unwrap()
             .compile()
             .unwrap(),
     )
@@ -424,7 +423,6 @@ fn rules_that_were_replaced_do_not_come_back() {
     let came_back = ToolBundle::new(list_files(ANY_TEXT, "<h1>Hola</h1>"))
         .unwrap()
         .as_version_after(&stricter())
-        .unwrap()
         .compile();
     assert!(came_back.is_err());
     let mut again = version("v3", AUTHOR, 2, &first(), &["v2"]);

@@ -75,7 +75,28 @@ fn sound(
     Ok(())
 }
 
+/// How long a write waits for the version it is written under to arrive.
+pub(crate) const WRITABLE_PATIENCE: Duration = Duration::from_secs(5);
+
 impl ToolNode {
+    /// Waits, up to `patience`, until the author has published a version
+    /// with the rules of the bundle this device runs, so it can write.
+    pub async fn until_writable(&self, patience: Duration) {
+        // Nobody's tool has no versions to wait for.
+        if self.store().tool().origin().is_none() {
+            return;
+        }
+        let writable = async {
+            let mut versions = std::pin::pin!(self.store().watch_versions());
+            while versions.next().await.is_some() {
+                if matches!(self.store().writing_version(), Ok(Some(_))) {
+                    return;
+                }
+            }
+        };
+        let _ = tokio::time::timeout(patience, writable).await;
+    }
+
     /// Whether the tool's author has published the bundle with this hash,
     /// waiting up to `patience` for their versions to arrive.
     pub async fn pins(&self, bundle: &str, patience: Duration) -> bool {
@@ -158,17 +179,25 @@ impl ToolNode {
                 "the zip that arrived is not the one the version names".to_string(),
             ));
         }
+        // The author pinned exactly this zip: what is wrong with it is
+        // theirs.
         let compiled = tokio::task::spawn_blocking(move || {
-            ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)
+            let tool = ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)
                 .map_err(|error| error.to_string())?
                 .compile()
-                .map_err(|error| error.to_string())
+                .map_err(|error| error.to_string())?;
+            let rezipped = tool.bundle().hash().map_err(|error| error.to_string())?;
+            Ok::<_, String>((tool, rezipped))
         })
         .await
         .map_err(|error| ToolNodeError::Bundles(error.to_string()))?;
-        // The author pinned exactly this zip: what is wrong with it is theirs.
         let tool = match compiled {
-            Ok(tool) => tool,
+            // Every device zips a tool's files the same way, so the hash of
+            // what it keeps is the one the version names.
+            Ok((_, rezipped)) if rezipped != newest.bundle => {
+                return refuse("its zip is not written the way tools' zips are".to_string());
+            }
+            Ok((tool, _)) => tool,
             Err(reason) => return refuse(reason),
         };
         if let Err(reason) = sound(&tool, self.store().tool(), newest, &versions) {
@@ -235,12 +264,17 @@ pub async fn published_by_its_author(
         .bundle()
         .hash()
         .map_err(|error| ToolNodeError::Bundles(error.to_string()))?;
-    let node = ToolNode::open(tool, credentials, bundles, dir).await?;
-    if let Some(url) = mailbox_url {
-        node.connect_mailbox(url).await;
+    let published = async {
+        let node = ToolNode::open(tool, credentials, bundles, dir).await?;
+        if let Some(url) = mailbox_url {
+            node.connect_mailbox(url).await;
+        }
+        let published = node.pins(&bundle, patience).await;
+        node.close().await;
+        Ok(published)
     }
-    let published = node.pins(&bundle, patience).await;
-    node.close().await;
+    .await;
+    // Whatever happened, nothing of it stays.
     let _ = std::fs::remove_dir_all(dir);
-    Ok(published)
+    published
 }
