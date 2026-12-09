@@ -25,10 +25,6 @@ pub struct Version {
     pub bundle: String,
     /// The hash of the bundle's rules files.
     pub rules: String,
-    /// How many times the rules had changed by this version: operations
-    /// can't build on ones written after more rule changes than their own.
-    #[serde(skip)]
-    pub era: u64,
 }
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
@@ -121,12 +117,19 @@ pub fn read(database: &Database, tool: &Tool) -> Result<Vec<Version>, DatabaseEr
             continue;
         };
         version.hash = op.hash;
-        version.era = match versions.last() {
-            None => 0,
-            Some(previous) if previous.rules == version.rules => previous.era,
-            Some(previous) => previous.era + 1,
-        };
         versions.push(version);
     }
     Ok(versions)
+}
+
+/// Each set of rules the tool has had, oldest first. Rules never come back
+/// once replaced, so each has one place here.
+pub fn rules_in_order(database: &Database, tool: &Tool) -> Result<Vec<String>, DatabaseError> {
+    let mut rules: Vec<String> = Vec::new();
+    for version in read(database, tool)? {
+        if rules.last() != Some(&version.rules) {
+            rules.push(version.rules);
+        }
+    }
+    Ok(rules)
 }

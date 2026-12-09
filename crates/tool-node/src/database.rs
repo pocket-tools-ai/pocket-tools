@@ -38,9 +38,6 @@ CREATE TABLE IF NOT EXISTS operations (
     -- The hash of the rules files it was written under, as its envelope
     -- says. Empty for a tool's versions.
     rules TEXT NOT NULL,
-    -- How many times the tool's rules had changed when those became its
-    -- rules, once a version with them is known.
-    era INTEGER,
     UNIQUE (topic, author, seq)
 );
 ";
@@ -60,7 +57,6 @@ impl Database {
 
     fn prepared(connection: Connection) -> Result<Self, DatabaseError> {
         connection.execute_batch(SCHEMA)?;
-        drop_network_columns(&connection)?;
         Ok(Database { connection })
     }
 
@@ -141,46 +137,22 @@ impl Database {
         Ok(())
     }
 
-    /// Notes how many rule changes came before the rules an operation was
-    /// written under, once a version with them is known.
-    pub fn set_era(&self, hash: &str, era: u64) -> Result<(), DatabaseError> {
-        self.connection.execute(
-            "UPDATE operations SET era = ?1 WHERE hash = ?2",
-            params![era, hash],
-        )?;
-        Ok(())
-    }
-
-    /// How many rule changes came before the rules the operation was
-    /// written under, once known.
-    pub fn era(&self, hash: &str) -> Result<Option<u64>, DatabaseError> {
-        Ok(self
-            .connection
-            .query_row(
-                "SELECT era FROM operations WHERE hash = ?1",
-                [hash],
-                |row| row.get::<_, Option<u64>>(0),
-            )
-            .optional()?
-            .flatten())
-    }
-
-    /// The same, for the operation at `seq` in an author's log.
-    pub fn era_in_log(
+    /// The rules the operation at `seq` in an author's log names, if it is
+    /// there.
+    pub fn rules_in_log(
         &self,
         topic: &TopicId,
         author: &str,
         seq: u64,
-    ) -> Result<Option<u64>, DatabaseError> {
+    ) -> Result<Option<String>, DatabaseError> {
         Ok(self
             .connection
             .query_row(
-                "SELECT era FROM operations WHERE topic = ?1 AND author = ?2 AND seq = ?3",
+                "SELECT rules FROM operations WHERE topic = ?1 AND author = ?2 AND seq = ?3",
                 params![topic.to_string(), author, seq],
-                |row| row.get::<_, Option<u64>>(0),
+                |row| row.get(0),
             )
-            .optional()?
-            .flatten())
+            .optional()?)
     }
 
     /// The topic this device is subscribed to with that id.
@@ -342,24 +314,6 @@ impl Database {
             .op(hash)?
             .filter(|stored| stored.status == Status::Valid))
     }
-}
-
-/// Databases made when they held several networks have a column saying
-/// which; each network now has its own database.
-fn drop_network_columns(connection: &Connection) -> Result<(), DatabaseError> {
-    for table in ["topics", "operations"] {
-        let has_network: bool = connection.query_row(
-            &format!(
-                "SELECT COUNT(*) > 0 FROM pragma_table_info('{table}') WHERE name = 'network'"
-            ),
-            [],
-            |row| row.get(0),
-        )?;
-        if has_network {
-            connection.execute_batch(&format!("ALTER TABLE {table} DROP COLUMN network"))?;
-        }
-    }
-    Ok(())
 }
 
 pub struct StoredOp {

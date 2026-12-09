@@ -40,12 +40,10 @@ impl ToolStore {
         // First of all, the rules it is judged under: the ones it names,
         // which the author may not have published yet as far as this device
         // knows.
-        if database.era(hash)?.is_none() {
-            match processors::rules::find(database, &self.tool, &received)? {
-                processors::rules::Verdict::Waiting => return Ok(false),
-                processors::rules::Verdict::Rejected(_) => return Ok(true),
-                processors::rules::Verdict::Found => {}
-            }
+        match processors::rules::find(database, &self.tool, &received)? {
+            processors::rules::Verdict::Waiting => return Ok(false),
+            processors::rules::Verdict::Rejected(_) => return Ok(true),
+            processors::rules::Verdict::Found => {}
         }
         // One that passed the schema step already passed the ones before it.
         if received.status == Status::Received {
@@ -54,7 +52,7 @@ impl ToolStore {
                 Verdict::Rejected(_) => return Ok(true),
                 Verdict::Ready => {}
             }
-            if processors::rules::check_dependencies(database, &received)?.is_err() {
+            if processors::rules::check_dependencies(database, &self.tool, &received)?.is_err() {
                 return Ok(true);
             }
             if processors::schema::process(database, &self.tool, &topic_type, &received)?.is_err() {

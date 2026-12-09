@@ -293,7 +293,6 @@ impl ToolNode {
             hash: String::new(),
             bundle: bundle.to_string(),
             rules: rules.to_string(),
-            era: 0,
         };
         let deps = self.store.prepare_version(&self.author(), &version)?;
         let topic = self

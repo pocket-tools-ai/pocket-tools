@@ -159,7 +159,6 @@ fn only_the_author_publishes_versions() {
         hash: String::new(),
         bundle: pinned_bundle(&first(), 0),
         rules: first().rules_hash().to_hex().to_string(),
-        era: 0,
     };
     assert!(matches!(
         fresh.prepare_version(ANNA, &mine),
@@ -227,7 +226,6 @@ fn a_tools_versions_begin_with_the_bundle_it_began_as() {
         hash: String::new(),
         bundle: another_app,
         rules,
-        era: 0,
     };
     assert!(matches!(
         fresh.prepare_version(AUTHOR, &mine),
@@ -359,7 +357,7 @@ fn a_new_look_changes_nothing_about_the_data() {
         .unwrap();
     assert_eq!(hashes(&store, &topic), vec!["a1"]);
     let versions = store.versions().unwrap();
-    assert_eq!((versions[0].era, versions[1].era), (0, 0));
+    assert_eq!(versions[0].rules, versions[1].rules);
 }
 
 #[test]
@@ -458,7 +456,6 @@ fn rules_that_were_replaced_do_not_come_back() {
         hash: String::new(),
         bundle: "c".repeat(64),
         rules: rules(&first()),
-        era: 0,
     };
     assert!(matches!(
         fresh.prepare_version(AUTHOR, &mine),
@@ -470,7 +467,7 @@ fn rules_that_were_replaced_do_not_come_back() {
     release(&fresh, "v3", 2, &stricter(), &["v2"]);
     let published = fresh.versions().unwrap();
     assert_eq!(published.len(), 3);
-    assert_eq!((published[1].era, published[2].era), (1, 1));
+    assert_eq!(published[1].rules, published[2].rules);
 }
 
 #[test]
