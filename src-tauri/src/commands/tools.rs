@@ -71,7 +71,7 @@ pub enum Checked {
 
 /// Gets the tool a link or a tool file points to, and checks it: its rules
 /// must compile and its scenarios hold, and if it is someone's tool, its
-/// owner must have published exactly this version. Files are those the
+/// author must have published exactly this version. Files are those the
 /// system opened with the app or that were dropped on it.
 #[tauri::command]
 pub async fn check_tool(
@@ -142,7 +142,7 @@ pub async fn share_tool(tools: State<'_, Tools>, tool_id: String) -> Result<Stri
     Ok(links::share_link(&hash))
 }
 
-/// Publishes an edited zip of the tool as its newest version, as its owner:
+/// Publishes an edited zip of the tool as its newest version, as its author:
 /// everyone who has the tool moves to it. Gives the version's hash.
 #[tauri::command]
 pub async fn publish_version(

@@ -23,7 +23,7 @@ impl ToolStore {
         }
     }
 
-    /// The owner's versions, sent whole each time one arrives.
+    /// The author's versions, sent whole each time one arrives.
     pub fn watch_versions(
         &self,
     ) -> impl Stream<Item = Result<Vec<crate::Version>, NodeError>> + Send + use<> {

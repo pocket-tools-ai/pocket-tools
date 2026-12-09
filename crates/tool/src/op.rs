@@ -20,7 +20,7 @@ pub struct Op {
     #[serde(default)]
     pub rules: String,
     /// The version of the tool its author wrote it under: the hash of the
-    /// owner's version operation, as its envelope carries it.
+    /// tool author's version operation, as its envelope carries it.
     #[serde(skip)]
     pub rules_hash: String,
 }

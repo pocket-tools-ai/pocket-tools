@@ -38,7 +38,7 @@ pub fn attach(
     }
     let versions = versions::read(database, tool)?;
     let Some(version) = versions.iter().find(|version| &version.hash == named) else {
-        // Something else has that hash, or the owner's version was refused.
+        // Something else has that hash, or the tool author's version was refused.
         return match database.op(named)? {
             Some(other) if other.status.is_final() => {
                 reject(database, received, Rejection::NotAVersion(named.clone()))

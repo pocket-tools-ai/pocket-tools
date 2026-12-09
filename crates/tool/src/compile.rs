@@ -51,9 +51,9 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
         return Err(ToolError(problems));
     };
     let rules_hash = layout::rules_hash(&files);
-    let network_id = match (&manifest.owner, &manifest.nonce) {
-        (Some(owner), Some(nonce)) => crate::Identity {
-            owner: owner.clone(),
+    let network_id = match (&manifest.author, &manifest.nonce) {
+        (Some(author), Some(nonce)) => crate::Identity {
+            author: author.clone(),
             nonce: nonce.clone(),
         }
         .network_id(),

@@ -1,5 +1,5 @@
 //! End to end, between devices that only meet through a mailbox: making a
-//! tool, sharing it by link, and its owner publishing newer versions, with
+//! tool, sharing it by link, and its author publishing newer versions, with
 //! a new look or with new rules. A new version stands in for what a coding
 //! agent would hand over: a whole edited bundle.
 
@@ -56,7 +56,7 @@ async fn items(device: &Device, tool_id: &str) -> Vec<(String, String)> {
     items
 }
 
-/// Writes an item, once the owner's version has reached the device. Leaves
+/// Writes an item, once the author's version has reached the device. Leaves
 /// the tool open.
 async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<String, String> {
     let node = device.tools.open(tool_id).await.unwrap();
@@ -148,12 +148,12 @@ async fn reopen_on_newer_version(device: &Device, tool_id: &str) -> String {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn making_a_tool_makes_this_device_its_owner() {
+async fn making_a_tool_makes_this_device_its_author() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let tool = marta.tools.get(&compra).await.unwrap();
-    assert_eq!(tool.identity().unwrap().owner, marta.author());
+    assert_eq!(tool.identity().unwrap().author, marta.author());
     assert_eq!(
         record(&marta, &compra).network_id,
         tool.network_id().to_hex().to_string()
@@ -193,16 +193,16 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
         record(&joan, &joans).bundle_hash,
         record(&marta, &compra).bundle_hash
     );
-    // The owner is still Marta.
-    let owner = joan
+    // The author is still Marta.
+    let author = joan
         .tools
         .get(&joans)
         .await
         .unwrap()
         .identity()
         .unwrap()
-        .owner;
-    assert_eq!(owner, marta.author());
+        .author;
+    assert_eq!(author, marta.author());
 
     // Installing it again finds it installed.
     let zip = joan.tools.zip(&joans).await.unwrap();
@@ -225,7 +225,7 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_owners_new_look_reaches_everyone_and_keeps_the_data() {
+async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let joan = Device::new(&url).await;
@@ -246,7 +246,7 @@ async fn the_owners_new_look_reaches_everyone_and_keeps_the_data() {
     );
     // Marta's edit said nothing of who owns the tool: it is still hers.
     let tool = marta.tools.get(&compra).await.unwrap();
-    assert_eq!(tool.identity().unwrap().owner, marta.author());
+    assert_eq!(tool.identity().unwrap().author, marta.author());
 
     // Joan gets it the next time the tool is open, and moves to it on
     // closing it.
@@ -382,7 +382,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn only_the_owner_publishes_versions() {
+async fn only_the_author_publishes_versions() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let joan = Device::new(&url).await;
@@ -409,7 +409,7 @@ async fn only_the_owner_publishes_versions() {
     joan.close().await;
 }
 
-/// Waits until the device, with the tool open, has looked at the owner's
+/// Waits until the device, with the tool open, has looked at the author's
 /// version number `count` and refused it.
 async fn until_refused(device: &Device, tool_id: &str, count: usize) {
     until("the version is refused", async || {
@@ -435,10 +435,10 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let before = record(&joan, &joans);
     let current = marta.tools.get(&compra).await.unwrap();
 
-    // A dishonest owner publishes new rules without the ones before them:
+    // A dishonest author publishes new rules without the ones before them:
     // what was written so far would lose the rules it is judged by.
     let forgetful = bundle(with_quantities("Compra"))
-        .owned_as(&current.identity().unwrap())
+        .with_identity(&current.identity().unwrap())
         .unwrap();
     let rules = forgetful
         .clone()
@@ -518,7 +518,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_bundle_its_owner_never_published_is_not_installed() {
+async fn a_bundle_its_author_never_published_is_not_installed() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let pere = Device::new(&url).await;

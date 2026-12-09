@@ -41,7 +41,7 @@ pub struct ToolRecord {
     /// The network of the tool's data: its identity's, the same whatever
     /// version it runs.
     pub network_id: String,
-    /// Shared by link, or installed from someone: its owner's newer
+    /// Shared by link, or installed from someone: its author's newer
     /// versions go to the mailbox for others to fetch. A tool never shared
     /// stays on the device.
     pub shared: bool,

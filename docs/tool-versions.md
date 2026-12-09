@@ -1,6 +1,6 @@
 # Tool versions
 
-A tool keeps being the same tool, with the same data, while its owner changes
+A tool keeps being the same tool, with the same data, while its author changes
 how it looks and what its rules are. This is the ground the edit menu, change
 requests and cloning are built on; none of those are here yet.
 
@@ -9,13 +9,13 @@ requests and cloning are built on; none of those are here yet.
 A tool's `manifest.json` says whose it is:
 
 ```json
-{ "name": "Shopping list", "owner": "<device public key, 64 hex>", "nonce": "<32 hex>" }
+{ "name": "Shopping list", "author": "<device public key, 64 hex>", "nonce": "<32 hex>" }
 ```
 
-- The app writes `owner` and `nonce` when somebody makes a tool out of a
-  bundle that has none. `owner` is that device's key.
+- The app writes `author` and `nonce` when somebody makes a tool out of a
+  bundle that has none. `author` is that device's key.
 - A new version of a tool can't change them. A clone gets new ones.
-- **The tool's network is the hash of `owner` and `nonce`.** It doesn't depend
+- **The tool's network is the hash of `author` and `nonce`.** It doesn't depend
   on the rules, so changing the rules doesn't move anybody anywhere.
 - A bundle with neither is nobody's yet: it compiles and can be tried out, and
   becomes somebody's when installed.
@@ -26,10 +26,10 @@ Every tool's network has one topic the tool doesn't declare, `$versions`
 (no topic type of a tool can have that name). Its rules are the app's own, the
 same for every tool:
 
-- Only the owner writes there.
+- Only the author writes there.
 - The only operation is `version`: `{ "bundle": <hash of the zip>, "rules": <hash of the files under topics/> }`.
 
-The owner's device writes the first one when the tool is made. One author's
+The author's device writes the first one when the tool is made. One author's
 log has one order, so there is always one newest version.
 
 ## Operations
@@ -66,8 +66,8 @@ topics/<type>/...                    today's rules
 history/<rules hash>/topics/<type>/...   each earlier set of rules
 ```
 
-- The app fills `history/` when the owner publishes a version; whoever writes
-  the tool never touches it.
+- The app fills `history/` when the author publishes a version; nobody
+  writing a tool's code ever touches it.
 - A folder under `history/` must hash to its name, or the bundle doesn't
   compile.
 - A version can add and remove topic types. It can't turn a public one
@@ -89,9 +89,9 @@ The link is the hash of the bundle in the mailbox, as before.
 
 1. Fetch the bundle and compile it.
 2. Join its network and sync `$versions`.
-3. Install only if a version from the owner pins exactly this bundle.
+3. Install only if a version from the author pins exactly this bundle.
    Otherwise it is refused: anybody can write a manifest that names somebody
-   else as the owner, and only the owner can publish the version that makes
+   else as the author, and only the author can publish the version that makes
    it true.
 
 Looking at a tool and not installing it leaves nothing behind.
@@ -99,10 +99,10 @@ Looking at a tool and not installing it leaves nothing behind.
 ## Updates
 
 While a tool is open (or a push woke the device), its `$versions` topic is
-watched. When the owner's newest version isn't the bundle the device has:
+watched. When the author's newest version isn't the bundle the device has:
 
 1. Fetch the bundle that version names.
-2. Check it: same owner and nonce, its rules are the ones the version states,
+2. Check it: same author and nonce, its rules are the ones the version states,
    and it carries every set of rules there has been before it.
 3. Swap it in the next time the tool opens. If it is open now, the person is
    offered to reload.
@@ -110,16 +110,16 @@ watched. When the owner's newest version isn't the bundle the device has:
 A version that fails the check is refused and remembered; the device stays on
 what it has, and takes the next sound one.
 
-The owner publishes with `publish_version(tool_id, zip)`. There is no screen
+The author publishes with `publish_version(tool_id, zip)`. There is no screen
 for it yet.
 
 ## Left out on purpose
 
 - **Keeping the newest bundle fetchable.** The mailbox keeps a blob for about
-  a week. Somebody who installs or updates later than that, with the owner
+  a week. Somebody who installs or updates later than that, with the author
   offline, can't fetch it.
 - **Blocking and spam.** Comes with p2panda's own blocking.
-- **A lost owner key.** The tool can't have new versions; it can be cloned
+- **A lost author key.** The tool can't have new versions; it can be cloned
   once cloning exists.
-- **Tools made before this.** They have no owner and their operations name no
+- **Tools made before this.** They have no author and their operations name no
   version. There is no path from them: development data has to be wiped.

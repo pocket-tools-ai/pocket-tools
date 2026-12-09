@@ -1,4 +1,4 @@
-//! A tool's versions: only its owner publishes them, every operation is
+//! A tool's versions: only its author publishes them, every operation is
 //! judged by the rules of the version it names, and nothing builds on what
 //! was written after a later change of the rules.
 
@@ -8,7 +8,7 @@ use serde_json::json;
 use tool::{Identity, Tool, ToolBundle};
 use tool_node::{Database, NodeError, Op, Rejection, ToolStore, TopicId};
 
-const OWNER: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
+const AUTHOR: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
 const ANNA: &str = "00000000000000000000000000000000000000000000000000000000000000bb";
 
 fn list_files(validate: &str, title: &str) -> BTreeMap<String, Vec<u8>> {
@@ -34,16 +34,16 @@ fn list_files(validate: &str, title: &str) -> BTreeMap<String, Vec<u8>> {
 const ANY_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
 const SHORT_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0 && op.payload.text.length < 5; }";
 
-/// The list as its owner first made it: any text goes.
+/// The list as its author first made it: any text goes.
 fn first() -> Arc<Tool> {
     let identity = Identity {
-        owner: OWNER.to_string(),
+        author: AUTHOR.to_string(),
         nonce: "00".repeat(16),
     };
     Arc::new(
         ToolBundle::new(list_files(ANY_TEXT, "<h1>Hola</h1>"))
             .unwrap()
-            .owned_as(&identity)
+            .with_identity(&identity)
             .unwrap()
             .compile()
             .unwrap(),
@@ -93,11 +93,11 @@ fn version(hash: &str, author: &str, seq: u64, tool: &Tool, deps: &[&str]) -> Op
     }
 }
 
-/// Publishes `tool` as the owner's version number `seq`, called `hash`.
+/// Publishes `tool` as the author's version number `seq`, called `hash`.
 fn release(store: &ToolStore, hash: &str, seq: u64, tool: &Tool, deps: &[&str]) {
     let versions = store.versions_topic().unwrap();
     store
-        .receive(&versions.id, seq, &version(hash, OWNER, seq, tool, deps))
+        .receive(&versions.id, seq, &version(hash, AUTHOR, seq, tool, deps))
         .unwrap();
 }
 
@@ -131,24 +131,24 @@ fn hashes(store: &ToolStore, topic: &TopicId) -> Vec<String> {
 }
 
 #[test]
-fn only_the_owner_publishes_versions() {
+fn only_the_author_publishes_versions() {
     let store = store(first());
     let versions = store.versions_topic().unwrap().id;
     // Someone else's version, and things that are not versions.
     store
         .receive(&versions, 0, &version("x1", ANNA, 0, &first(), &[]))
         .unwrap();
-    let mut not_a_version = version("o1", OWNER, 0, &first(), &[]);
+    let mut not_a_version = version("o1", AUTHOR, 0, &first(), &[]);
     not_a_version.op_type = "add-item".to_string();
     store.receive(&versions, 0, &not_a_version).unwrap();
     assert!(store.versions().unwrap().is_empty());
-    let mut malformed = version("o2", OWNER, 1, &first(), &[]);
+    let mut malformed = version("o2", AUTHOR, 1, &first(), &[]);
     malformed.payload = json!({ "bundle": "short", "rules": "short" });
     store.receive(&versions, 1, &malformed).unwrap();
     assert!(store.versions().unwrap().is_empty());
     assert!(store.writing_version().unwrap().is_none());
 
-    // Nobody but the owner can even prepare one.
+    // Nobody but the author can even prepare one.
     let mine = tool_node::Version {
         hash: String::new(),
         bundle: "b".repeat(64),
@@ -159,7 +159,7 @@ fn only_the_owner_publishes_versions() {
         store.prepare_version(ANNA, &mine),
         Err(NodeError::Rejected(Rejection::Version(_)))
     ));
-    assert!(store.prepare_version(OWNER, &mine).is_ok());
+    assert!(store.prepare_version(AUTHOR, &mine).is_ok());
 }
 
 #[test]
@@ -176,7 +176,7 @@ fn the_versions_topic_is_not_one_of_the_tools() {
     assert_eq!(listed, vec!["items"]);
     let versions = store.versions_topic().unwrap().id;
     // A tool can't write a version as if it were one of its operations.
-    let forged = store.prepare(&versions, OWNER, "version", &json!({}));
+    let forged = store.prepare(&versions, AUTHOR, "version", &json!({}));
     assert!(matches!(forged, Err(NodeError::UnknownTopic(_))));
     assert!(store.topic("$versions", "").is_err());
 }

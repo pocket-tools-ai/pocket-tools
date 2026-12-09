@@ -55,7 +55,7 @@ impl ToolStore {
         Ok(store)
     }
 
-    /// The topic where the tool's owner publishes its versions, if the tool
+    /// The topic where the tool's author publishes its versions, if the tool
     /// is someone's.
     pub fn versions_topic(&self) -> Option<Topic> {
         self.tool
@@ -63,14 +63,14 @@ impl ToolStore {
             .map(|_| versions::versions_topic(&self.tool))
     }
 
-    /// Every version the owner published that this device has, oldest first.
+    /// Every version the author published that this device has, oldest first.
     pub fn versions(&self) -> Result<Vec<Version>, NodeError> {
         Ok(versions::read(&self.database(), &self.tool)?)
     }
 
     /// The version this device writes under: the newest one whose rules are
-    /// the ones of the bundle it runs. None until the owner's versions
-    /// arrive, or if the owner never published these rules.
+    /// the ones of the bundle it runs. None until the author's versions
+    /// arrive, or if the author never published these rules.
     pub fn writing_version(&self) -> Result<Option<Version>, NodeError> {
         Ok(writing_version(&self.database(), &self.tool)?)
     }

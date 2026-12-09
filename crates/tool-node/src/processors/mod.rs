@@ -22,7 +22,7 @@ pub struct Envelope {
     pub op_type: String,
     pub payload: Value,
     /// The version of the tool its author wrote it under: the hash of the
-    /// owner's version operation, whose rules judge it. Empty only on the
+    /// tool author's version operation, whose rules judge it. Empty only on the
     /// version operations themselves, which the app's own rules judge.
     #[serde(default)]
     pub rules_hash: String,

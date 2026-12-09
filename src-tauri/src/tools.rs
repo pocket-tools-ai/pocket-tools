@@ -202,7 +202,7 @@ impl Tools {
             .find(|record| record.tool_id == tool_id)
     }
 
-    /// This device's key: who it is in every tool, and the owner of the
+    /// This device's key: who it is in every tool, and the author of the
     /// tools it makes.
     fn me(&self) -> Result<String, ToolsError> {
         Ok(self.files.credentials()?.verifying_key().to_hex())

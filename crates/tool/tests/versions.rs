@@ -35,15 +35,15 @@ fn compile(files: BTreeMap<String, Vec<u8>>) -> Tool {
 
 fn identity() -> Identity {
     Identity {
-        owner: "ab".repeat(32),
+        author: "ab".repeat(32),
         nonce: "cd".repeat(16),
     }
 }
 
-fn owned(files: BTreeMap<String, Vec<u8>>) -> Tool {
+fn authored(files: BTreeMap<String, Vec<u8>>) -> Tool {
     ToolBundle::new(files)
         .unwrap()
-        .owned_as(&identity())
+        .with_identity(&identity())
         .unwrap()
         .compile()
         .unwrap()
@@ -64,15 +64,15 @@ fn add_item(text: &str, rules: &str) -> Op {
 
 #[test]
 fn a_tools_network_is_its_identitys_whatever_its_files() {
-    let first = owned(list_files(ANY_TEXT));
-    let stricter = owned(list_files(SHORT_TEXT));
+    let first = authored(list_files(ANY_TEXT));
+    let stricter = authored(list_files(SHORT_TEXT));
     assert_eq!(first.identity(), Some(identity()));
     assert_eq!(first.network_id(), identity().network_id());
     assert_eq!(first.network_id(), stricter.network_id());
     assert_eq!(first.versions_topic_id(), stricter.versions_topic_id());
     assert_ne!(first.rules_hash(), stricter.rules_hash());
     let someone_elses = Identity {
-        owner: "ef".repeat(32),
+        author: "ef".repeat(32),
         ..identity()
     };
     assert_ne!(someone_elses.network_id(), identity().network_id());
@@ -86,15 +86,15 @@ fn a_tools_network_is_its_identitys_whatever_its_files() {
 }
 
 #[test]
-fn an_identity_is_an_owner_and_a_nonce_or_nothing() {
+fn an_identity_is_an_author_and_a_nonce_or_nothing() {
     for manifest in [
-        r#"{ "name": "Llista", "icon": "icon.svg", "owner": "abab" , "nonce": "cd" }"#.to_string(),
+        r#"{ "name": "Llista", "icon": "icon.svg", "author": "abab" , "nonce": "cd" }"#.to_string(),
         format!(
-            r#"{{ "name": "Llista", "icon": "icon.svg", "owner": "{}" }}"#,
+            r#"{{ "name": "Llista", "icon": "icon.svg", "author": "{}" }}"#,
             "ab".repeat(32)
         ),
         format!(
-            r#"{{ "name": "Llista", "icon": "icon.svg", "owner": "{}", "nonce": "{}" }}"#,
+            r#"{{ "name": "Llista", "icon": "icon.svg", "author": "{}", "nonce": "{}" }}"#,
             "AB".repeat(32),
             "cd".repeat(16)
         ),
@@ -111,7 +111,7 @@ fn an_identity_is_an_owner_and_a_nonce_or_nothing() {
 
 #[test]
 fn the_next_version_keeps_the_identity_and_the_rules_before_it() {
-    let first = owned(list_files(ANY_TEXT));
+    let first = authored(list_files(ANY_TEXT));
     let first_rules = first.rules_hash().to_hex().to_string();
 
     // A new look: same rules, nothing to keep.
@@ -180,7 +180,7 @@ fn the_next_version_keeps_the_identity_and_the_rules_before_it() {
 
 #[test]
 fn the_past_is_not_an_edits_to_write() {
-    let first = owned(list_files(ANY_TEXT));
+    let first = authored(list_files(ANY_TEXT));
     let mut edited = list_files(SHORT_TEXT);
     // An edit that brings its own past, and someone else's name on it.
     edited.insert(
@@ -190,7 +190,7 @@ fn the_past_is_not_an_edits_to_write() {
     edited.insert(
         "manifest.json".to_string(),
         format!(
-            r#"{{ "name": "Llista", "icon": "icon.svg", "owner": "{}", "nonce": "{}" }}"#,
+            r#"{{ "name": "Llista", "icon": "icon.svg", "author": "{}", "nonce": "{}" }}"#,
             "ef".repeat(32),
             "00".repeat(16)
         )
@@ -212,7 +212,7 @@ fn the_past_is_not_an_edits_to_write() {
 
 #[test]
 fn earlier_rules_must_hash_to_their_folders_name() {
-    let first = owned(list_files(ANY_TEXT));
+    let first = authored(list_files(ANY_TEXT));
     let next = ToolBundle::new(list_files(SHORT_TEXT))
         .unwrap()
         .as_version_after(&first)
@@ -240,7 +240,7 @@ fn earlier_rules_must_hash_to_their_folders_name() {
 
 #[test]
 fn a_topic_type_stays_public_or_private() {
-    let first = owned(list_files(ANY_TEXT));
+    let first = authored(list_files(ANY_TEXT));
     let mut made_private = list_files(SHORT_TEXT);
     made_private.insert(
         "topics/items/topic.json".to_string(),

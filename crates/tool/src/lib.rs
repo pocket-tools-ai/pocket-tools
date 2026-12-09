@@ -45,19 +45,19 @@ pub struct Manifest {
     pub icon: String,
     /// Who owns the tool: the public key, in hex, of the device that made
     /// it. With `nonce` it is the tool's identity, the same in every version:
-    /// only the owner publishes versions. A bundle without them is not yet
+    /// only the author publishes versions. A bundle without them is not yet
     /// anyone's tool.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owner: Option<String>,
-    /// Tells apart two tools the same owner makes from the same files.
+    pub author: Option<String>,
+    /// Tells apart two tools the same author makes from the same files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nonce: Option<String>,
 }
 
-/// Names a tool everywhere, whatever its version: its owner and a nonce.
+/// Names a tool everywhere, whatever its version: its author and a nonce.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Identity {
-    pub owner: String,
+    pub author: String,
     pub nonce: String,
 }
 
@@ -65,7 +65,7 @@ impl Identity {
     /// The network the tool's data lives in, the same for every version.
     pub fn network_id(&self) -> blake3::Hash {
         let mut hasher = blake3::Hasher::new();
-        for part in ["tool network", &self.owner, &self.nonce] {
+        for part in ["tool network", &self.author, &self.nonce] {
             hasher.update(&(part.len() as u64).to_le_bytes());
             hasher.update(part.as_bytes());
         }
@@ -157,7 +157,7 @@ impl Tool {
         Ok(topic_id(&self.network_id.to_hex(), topic_type, key))
     }
 
-    /// The topic where the tool's owner publishes its versions.
+    /// The topic where the tool's author publishes its versions.
     pub fn versions_topic_id(&self) -> TopicId {
         topic_id(&self.network_id.to_hex(), VERSIONS_TOPIC_TYPE, "")
     }
@@ -179,7 +179,7 @@ impl Tool {
     /// Who owns the tool and tells it apart, if it is someone's yet.
     pub fn identity(&self) -> Option<Identity> {
         Some(Identity {
-            owner: self.manifest.owner.clone()?,
+            author: self.manifest.author.clone()?,
             nonce: self.manifest.nonce.clone()?,
         })
     }

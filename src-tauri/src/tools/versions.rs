@@ -1,6 +1,6 @@
-//! Tools as their owners version them. Making a tool makes this device its
-//! owner and publishes its first version; installing someone's tool checks
-//! that its owner published exactly that bundle; an owner publishes newer
+//! Tools as their authors version them. Making a tool makes this device its
+//! author and publishes its first version; installing someone's tool checks
+//! that its author published exactly that bundle; an author publishes newer
 //! versions, and every device that has the tool moves to them on its own,
 //! after checking each one.
 //!
@@ -18,7 +18,7 @@ use tool_node::{ToolNode, Version};
 use super::{Tools, ToolsError, locked, off_the_runtime, write};
 use crate::{app_node::ToolRecord, links::MAX_ZIP_BYTES};
 
-/// How long installing waits for the owner's versions to arrive.
+/// How long installing waits for the author's versions to arrive.
 const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 /// What a fetched zip may unpack to, so a version can't fill the device.
 const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
@@ -56,8 +56,8 @@ fn hex(hash: blake3::Hash) -> String {
 impl Tools {
     /// Checks a tool's zip before it is installed. One that is nobody's yet
     /// will become this device's own. One that is someone's must be a
-    /// version its owner published: this device joins the tool's network and
-    /// waits for the owner's versions to say so. Gives the id of the tool if
+    /// version its author published: this device joins the tool's network and
+    /// waits for the author's versions to say so. Gives the id of the tool if
     /// it is installed already.
     pub async fn check(&self, zip: Vec<u8>) -> Result<Result<PendingInstall, String>, ToolsError> {
         let tool =
@@ -85,7 +85,7 @@ impl Tools {
             let _changing = self.changing.lock().await;
             self.forget(&network).await?;
             return Err(ToolsError::Refused(
-                "this tool could not be checked: its owner's versions have not arrived, or this is not one of them"
+                "this tool could not be checked: its author's versions have not arrived, or this is not one of them"
                     .to_string(),
             ));
         }
@@ -114,10 +114,10 @@ impl Tools {
             pending.tool
         } else {
             let identity = Identity {
-                owner: self.me()?,
+                author: self.me()?,
                 nonce: uuid::Uuid::new_v4().simple().to_string(),
             };
-            let bundle = pending.tool.bundle().owned_as(&identity)?;
+            let bundle = pending.tool.bundle().with_identity(&identity)?;
             off_the_runtime(move || Ok(bundle.compile()?)).await?
         };
         let network_id = hex(tool.network_id());
@@ -183,7 +183,7 @@ impl Tools {
         Ok(hash)
     }
 
-    /// Publishes these files as the tool's newest version, as its owner, and
+    /// Publishes these files as the tool's newest version, as its author, and
     /// moves to it; gives the version's hash. The files keep the tool's
     /// identity and carry the rules of every version before.
     pub async fn publish_version(
@@ -196,10 +196,10 @@ impl Tools {
             .record(tool_id)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
         let current = self.get(tool_id).await?;
-        let owner = current.identity().map(|identity| identity.owner);
-        if owner != Some(self.me()?) {
+        let author = current.identity().map(|identity| identity.author);
+        if author != Some(self.me()?) {
             return Err(ToolsError::Refused(
-                "only the tool's owner publishes its versions".to_string(),
+                "only the tool's author publishes its versions".to_string(),
             ));
         }
         let next = files.as_version_after(&current)?;
@@ -244,7 +244,7 @@ impl Tools {
         Ok(())
     }
 
-    /// Looks at the versions the owner published and, if the newest is not
+    /// Looks at the versions the author published and, if the newest is not
     /// the one this device runs, fetches it and checks it: it must be the
     /// zip the version names, the same tool, with the rules the version
     /// names, and carry the rules of every version before it. A tool that is
@@ -282,7 +282,7 @@ impl Tools {
         let tool = match self.fetch(&newest.bundle).await {
             Ok(tool) => tool,
             // The mailbox may not have it, for now or for good: not the
-            // owner's doing, so nothing is held against the version.
+            // author's doing, so nothing is held against the version.
             Err(error) => return Ok(UpdateOutcome::Later(error.to_string())),
         };
         if let Err(reason) = sound_version(&tool, &current, newest, &versions) {
@@ -331,7 +331,7 @@ impl Tools {
         self.move_record(record, ready.bundle_hash).await
     }
 
-    /// Looks for a newer version each time one of the owner's arrives, for as
+    /// Looks for a newer version each time one of the author's arrives, for as
     /// long as the tool is open.
     pub(super) fn watch_versions(&self, tool_id: &str, node: &ToolNode) {
         let tools = self.clone();
@@ -356,7 +356,7 @@ impl Tools {
     }
 }
 
-/// Whether the owner published the bundle with this hash, once their
+/// Whether the author published the bundle with this hash, once their
 /// versions have arrived.
 async fn until_published(node: &ToolNode, bundle_hash: &str) -> bool {
     tokio::time::timeout(VERSIONS_TIMEOUT, async {

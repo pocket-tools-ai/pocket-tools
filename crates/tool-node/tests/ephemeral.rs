@@ -7,15 +7,15 @@ use serde_json::{Value, json};
 use tokio::sync::broadcast::error::TryRecvError;
 use tool_node::{Credentials, EphemeralMessage, NodeError, ToolNode, ToolNodeError, TopicId};
 
-/// The list on its owner's device.
+/// The list on its author's device.
 async fn open(dir: &Path) -> (ToolNode, Credentials) {
-    let owner = Credentials::generate();
-    (open_list(dir, &owner, &owner).await, owner)
+    let author = Credentials::generate();
+    (open_list(dir, &author, &author).await, author)
 }
 
-/// The list on someone else's device, once the owner's version reached it.
-async fn open_of(dir: &Path, owner: &Credentials) -> ToolNode {
-    let node = open_list(dir, &Credentials::generate(), owner).await;
+/// The list on someone else's device, once the author's version reached it.
+async fn open_of(dir: &Path, author: &Credentials) -> ToolNode {
+    let node = open_list(dir, &Credentials::generate(), author).await;
     until_writable(&node).await;
     node
 }

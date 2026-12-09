@@ -177,7 +177,7 @@ impl ToolNode {
             pool,
             ephemeral: ephemeral::Ephemeral::default(),
         };
-        // The owner's versions first: everything else is judged by them.
+        // The author's versions first: everything else is judged by them.
         if let Some(versions) = network.store.versions_topic() {
             network.subscribe(&versions).await?;
         }
@@ -281,7 +281,7 @@ impl ToolNode {
         self.publish_envelope(topic_id, envelope).await
     }
 
-    /// Publishes a version of the tool, as its owner: the bundle with this
+    /// Publishes a version of the tool, as its author: the bundle with this
     /// hash, whose rules files have this hash. Resolves with the version's
     /// hash, which operations written under it will carry.
     pub async fn publish_version(
@@ -299,7 +299,7 @@ impl ToolNode {
         let topic = self
             .store
             .versions_topic()
-            .ok_or(NodeError::Rejected(VersionRejection::NoOwner.into()))?;
+            .ok_or(NodeError::Rejected(VersionRejection::NoAuthor.into()))?;
         let envelope = Envelope {
             deps,
             op_type: VERSION_OP_TYPE.to_string(),

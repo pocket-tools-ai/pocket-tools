@@ -9,7 +9,7 @@ use tool_node::{
     Credentials, MailboxOperation, NodeError, Op, Rejection, ToolNode, ToolNodeError, TopicId,
 };
 
-/// The list on its owner's device.
+/// The list on its author's device.
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
     open_list(dir, credentials, credentials).await
 }

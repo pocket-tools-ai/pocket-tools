@@ -70,7 +70,7 @@ impl ToolStore {
         Ok(true)
     }
 
-    /// A version the owner published: judged by the app's own rules, the
+    /// A version the author published: judged by the app's own rules, the
     /// same whatever the tool's.
     fn process_version(&self, database: &Database, received: &StoredOp) -> Result<bool, NodeError> {
         match processors::dependencies::process(database, received)? {

@@ -72,9 +72,9 @@ fn is_hex(text: &str, len: usize) -> bool {
 }
 
 fn has_sound_identity(manifest: &Manifest) -> bool {
-    match (&manifest.owner, &manifest.nonce) {
+    match (&manifest.author, &manifest.nonce) {
         (None, None) => true,
-        (Some(owner), Some(nonce)) => is_hex(owner, 64) && is_hex(nonce, 32),
+        (Some(author), Some(nonce)) => is_hex(author, 64) && is_hex(nonce, 32),
         _ => false,
     }
 }

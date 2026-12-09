@@ -1,10 +1,10 @@
-//! A tool's versions: what its owner publishes in the topic every tool has
+//! A tool's versions: what its author publishes in the topic every tool has
 //! for them. Each pins a bundle by its hash and states the hash of that
 //! bundle's rules files. Every other operation names the version it was
 //! written under, and is judged by that version's rules.
 //!
 //! The rules of this topic are the app's own, the same for every tool and
-//! every version of it: only the owner writes here.
+//! every version of it: only the author writes here.
 
 use serde::{Deserialize, Serialize};
 use tool::{Tool, VERSIONS_TOPIC_TYPE};
@@ -14,7 +14,7 @@ use crate::{Database, DatabaseError, Op, Topic};
 /// The one operation type of the versions topic.
 pub const VERSION_OP_TYPE: &str = "version";
 
-/// A version of the tool, as its owner published it.
+/// A version of the tool, as its author published it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Version {
@@ -35,9 +35,9 @@ pub struct Version {
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum VersionRejection {
     #[error("this tool is nobody's yet, so nobody can publish versions of it")]
-    NoOwner,
-    #[error("only the tool's owner publishes its versions")]
-    NotTheOwner,
+    NoAuthor,
+    #[error("only the tool's author publishes its versions")]
+    NotTheAuthor,
     #[error("the versions topic only takes versions")]
     NotAVersion,
     #[error("it does not name a bundle and its rules by their hashes")]
@@ -62,9 +62,9 @@ pub fn versions_topic(tool: &Tool) -> Topic {
 
 /// The app's rules for the versions topic.
 pub fn check(tool: &Tool, op: &Op) -> Result<(), VersionRejection> {
-    let owner = tool.identity().ok_or(VersionRejection::NoOwner)?.owner;
-    if op.author != owner {
-        return Err(VersionRejection::NotTheOwner);
+    let author = tool.identity().ok_or(VersionRejection::NoAuthor)?.author;
+    if op.author != author {
+        return Err(VersionRejection::NotTheAuthor);
     }
     if op.op_type != VERSION_OP_TYPE {
         return Err(VersionRejection::NotAVersion);
@@ -77,14 +77,14 @@ pub fn check(tool: &Tool, op: &Op) -> Result<(), VersionRejection> {
     Ok(())
 }
 
-/// Every version the owner published that this device has, oldest first. One
+/// Every version the author published that this device has, oldest first. One
 /// author's log has one order, so there is always one newest version.
 pub fn read(database: &Database, tool: &Tool) -> Result<Vec<Version>, DatabaseError> {
     let Some(identity) = tool.identity() else {
         return Ok(Vec::new());
     };
     let mut versions: Vec<Version> = Vec::new();
-    for (_, op) in database.log_from(&tool.versions_topic_id(), &identity.owner, 0)? {
+    for (_, op) in database.log_from(&tool.versions_topic_id(), &identity.author, 0)? {
         let Ok(mut version) = serde_json::from_value::<Version>(op.payload) else {
             continue;
         };
