@@ -3,8 +3,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::{
-    GROUP_OP_TYPES, OpRules, OpType, Problem, ProblemKind, Tool, ToolError, ToolIdentity,
-    TopicType,
+    GROUP_OP_TYPES, OpRules, OpType, Problem, ProblemKind, Tool, ToolError, TopicType,
     layout::{
         self, EPHEMERAL_DIR, NOTIFY_FILE, OpTypeFiles, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR,
         TopicTypeFiles, VALIDATE_FILE,
@@ -57,15 +56,24 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
             ProblemKind::RulesCameBack,
         ));
     }
+    // The rules it began with are still in it: today's, or among the
+    // earlier ones it carries.
+    let origin = layout::origin(&files, &mut problems);
+    if let Some(origin) = &origin
+        && origin.rules != rules_hash.to_hex().as_str()
+        && !history.contains_key(&origin.rules)
+    {
+        problems.push(Problem::new(
+            layout::ORIGIN_PATH,
+            ProblemKind::OriginalRulesMissing,
+        ));
+    }
     let Some(manifest) = manifest.filter(|_| problems.is_empty()) else {
         return Err(ToolError(problems));
     };
-    let identity = match identity(&manifest, &files) {
-        Ok(identity) => identity,
-        Err(problem) => return Err(ToolError(vec![problem])),
-    };
-    let network_id = match &identity {
-        Some(identity) => identity.network_id(),
+    // The tool is named after its origin, whatever version this is.
+    let network_id = match files.get(layout::ORIGIN_PATH) {
+        Some(origin) => blake3::hash(origin),
         None => rules_hash,
     };
     let tool = Tool {
@@ -73,7 +81,7 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
         topic_types,
         history,
         rules_hash,
-        identity,
+        origin,
         network_id,
         files,
     };
@@ -83,30 +91,6 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
         return Err(ToolError(problems));
     }
     Ok(tool)
-}
-
-/// Whose tool these files are and which one. The bundle a tool began as is
-/// named by its own hash; a later version says which bundle that was.
-fn identity(
-    manifest: &crate::Manifest,
-    files: &BTreeMap<String, Vec<u8>>,
-) -> Result<Option<ToolIdentity>, Problem> {
-    let Some(author) = manifest.author.clone() else {
-        return Ok(None);
-    };
-    let original_bundle_hash = match &manifest.original_bundle_hash {
-        Some(original) => original.clone(),
-        None => crate::bundle::hash(files).map_err(|error| {
-            Problem::new(
-                layout::MANIFEST_PATH,
-                ProblemKind::FailedToLoad(format!("could not be zipped: {error}")),
-            )
-        })?,
-    };
-    Ok(Some(ToolIdentity {
-        author,
-        original_bundle_hash,
-    }))
 }
 
 /// The topic types these files make. `prefix` goes in front of the file each

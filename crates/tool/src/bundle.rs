@@ -62,58 +62,33 @@ impl ToolBundle {
     }
 
     /// The same files as a tool `author` makes now: what turns a bundle that
-    /// is nobody's yet into the one a tool begins as. `nonce` tells it apart
-    /// from another the same author makes from the same files.
-    pub fn made_by(self, author: &str, nonce: &str) -> Result<Self, BundleError> {
-        self.with_manifest_identity(author, Some(nonce), None)
-    }
-
-    /// Writes whose tool this is in the manifest, in place of what it said.
-    fn with_manifest_identity(
-        mut self,
-        author: &str,
-        nonce: Option<&str>,
-        original_bundle_hash: Option<&str>,
-    ) -> Result<Self, BundleError> {
-        let invalid = |error: serde_json::Error| BundleError::InvalidManifest(error.to_string());
-        let manifest = self.existing(layout::MANIFEST_PATH)?;
-        let mut manifest: serde_json::Value = serde_json::from_slice(manifest).map_err(invalid)?;
-        let fields = manifest
-            .as_object_mut()
-            .ok_or_else(|| BundleError::InvalidManifest("it is not an object".to_string()))?;
-        fields.insert("author".to_string(), author.into());
-        for (name, value) in [
-            ("nonce", nonce),
-            ("originalBundleHash", original_bundle_hash),
-        ] {
-            match value {
-                Some(value) => fields.insert(name.to_string(), value.into()),
-                None => fields.remove(name),
-            };
-        }
+    /// is nobody's yet into the one a tool begins as, by writing its origin.
+    /// `nonce` tells it apart from another the same author makes with the
+    /// same rules.
+    pub fn made_by(mut self, author: &str, nonce: &str) -> Self {
+        let rules = layout::rules_hash(&self.files).to_hex().to_string();
+        let origin = serde_json::json!({ "author": author, "nonce": nonce, "rules": rules });
         self.files.insert(
-            layout::MANIFEST_PATH.to_string(),
-            serde_json::to_vec_pretty(&manifest).map_err(invalid)?,
+            layout::ORIGIN_PATH.to_string(),
+            format!("{origin:#}\n").into_bytes(),
         );
-        Ok(self)
+        self
     }
 
     /// These files as the version of the tool that comes after `previous`:
-    /// the same author and original bundle, whatever these files said, and
-    /// every earlier rule set kept under `history/`,
-    /// `previous`'s own too if these files change the rules. Whatever these
-    /// files had under `history/` is replaced: the past is not theirs to
-    /// write.
+    /// the same origin, byte for byte, whatever these files said, and every
+    /// earlier rule set kept under `history/`, `previous`'s own too if these
+    /// files change the rules. Whatever these files had under `history/` is
+    /// replaced: the past is not theirs to write.
     pub fn as_version_after(mut self, previous: &Tool) -> Result<Self, BundleError> {
         self.files
             .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
-        if let Some(identity) = previous.identity() {
-            self = self.with_manifest_identity(
-                &identity.author,
-                None,
-                Some(&identity.original_bundle_hash),
-            )?;
-        }
+        match previous.files().get(layout::ORIGIN_PATH) {
+            Some(origin) => self
+                .files
+                .insert(layout::ORIGIN_PATH.to_string(), origin.clone()),
+            None => self.files.remove(layout::ORIGIN_PATH),
+        };
         let rules = layout::rules_hash(&self.files).to_hex().to_string();
         let previous_rules = previous.rules_hash().to_hex().to_string();
         for (path, contents) in previous.files() {

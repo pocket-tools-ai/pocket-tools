@@ -63,7 +63,7 @@ impl Tools {
         let tool =
             off_the_runtime(move || Ok(ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?.compile()?))
                 .await?;
-        if tool.identity().is_none() {
+        if tool.origin().is_none() {
             return Ok(Ok(PendingInstall { tool }));
         }
         let network = hex(tool.network_id());
@@ -98,23 +98,23 @@ impl Tools {
     /// from its network goes, unless a tool on this device lives there.
     pub async fn discard(&self, pending: PendingInstall) -> Result<(), ToolsError> {
         let _changing = self.changing.lock().await;
-        if pending.tool.identity().is_none() {
+        if pending.tool.origin().is_none() {
             return Ok(());
         }
         Ok(self.forget(&hex(pending.tool.network_id())).await?)
     }
 
     /// Installs a checked tool; gives its id. One that was nobody's becomes
-    /// this device's: its manifest says so, the tool is named after that
-    /// bundle from then on, and it is published as its first version.
+    /// this device's: it gets its origin, which the tool is named after
+    /// from then on, and it is published as its first version.
     pub async fn install(&self, pending: PendingInstall) -> Result<String, ToolsError> {
         let _changing = self.changing.lock().await;
-        let joining = pending.tool.identity().is_some();
+        let joining = pending.tool.origin().is_some();
         let tool = if joining {
             pending.tool
         } else {
             let nonce = uuid::Uuid::new_v4().simple().to_string();
-            let bundle = pending.tool.bundle().made_by(&self.me()?, &nonce)?;
+            let bundle = pending.tool.bundle().made_by(&self.me()?, &nonce);
             off_the_runtime(move || Ok(bundle.compile()?)).await?
         };
         let network_id = hex(tool.network_id());
@@ -182,7 +182,7 @@ impl Tools {
 
     /// Publishes these files as the tool's newest version, as its author, and
     /// moves to it; gives the version's hash. The files keep the tool's
-    /// identity and carry the rules of every version before.
+    /// origin and carry the rules of every version before.
     pub async fn publish_version(
         &self,
         tool_id: &str,
@@ -193,7 +193,7 @@ impl Tools {
             .record(tool_id)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
         let current = self.get(tool_id).await?;
-        let author = current.identity().map(|identity| identity.author);
+        let author = current.origin().map(|origin| origin.author.clone());
         if author != Some(self.me()?) {
             return Err(ToolsError::Refused(
                 "only the tool's author publishes its versions".to_string(),
@@ -380,7 +380,7 @@ fn sound_version(
     newest: &Version,
     versions: &[Version],
 ) -> Result<(), String> {
-    if tool.identity() != current.identity() {
+    if tool.origin() != current.origin() {
         return Err("its bundle is another tool's".to_string());
     }
     if hex(tool.rules_hash()) != newest.rules {
@@ -396,3 +396,6 @@ fn sound_version(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

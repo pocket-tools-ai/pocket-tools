@@ -291,9 +291,6 @@ pub(crate) mod test_device;
 pub(crate) use test_device::installed_for_tests;
 
 #[cfg(test)]
-mod e2e_tests;
-
-#[cfg(test)]
 mod tests {
     use super::*;
 

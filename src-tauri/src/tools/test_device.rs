@@ -1,5 +1,7 @@
-//! Devices for tests: each with its own folder, personal space, registry,
-//! blobs and tools, all reaching one mailbox server running in the test.
+//! Devices for tests: each with its own folder, personal space, blobs and
+//! tools, all reaching one mailbox server running in the test. And what
+//! tests do with them: write to a tool, wait for what was written, hand in
+//! the edited bundle a coding agent would.
 
 use std::{
     collections::BTreeMap,
@@ -7,10 +9,16 @@ use std::{
     time::Duration,
 };
 
+use serde_json::{Value, json};
 use tool::{Tool, ToolBundle};
 
 use super::{Tools, ToolsParts, write};
-use crate::{app_node::AppNode, blobs::Blobs, filesystem::FileSystem, sharing::Sharing};
+use crate::{
+    app_node::{AppNode, ToolRecord},
+    blobs::Blobs,
+    filesystem::FileSystem,
+    sharing::Sharing,
+};
 
 /// The files of a small shopping list: `add-item` needs some text, and
 /// `remove-item` must name an item that exists.
@@ -163,4 +171,138 @@ impl Device {
         }
         self.node.close().await;
     }
+}
+
+/// How long a test waits for something to reach another device.
+pub const PATIENCE: Duration = Duration::from_secs(60);
+
+pub async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> T {
+    tokio::time::timeout(PATIENCE, async {
+        loop {
+            if let Some(done) = check().await {
+                return done;
+            }
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    })
+    .await
+    .unwrap_or_else(|_| panic!("timed out waiting until {what}"))
+}
+
+pub fn record(device: &Device, tool_id: &str) -> ToolRecord {
+    device.tools.record(tool_id).expect("the tool is installed")
+}
+
+/// Every `add-item` the tool's interface reads, as `(author, text)`, sorted.
+/// Leaves the tool open.
+pub async fn items(device: &Device, tool_id: &str) -> Vec<(String, String)> {
+    let node = device.tools.open(tool_id).await.unwrap();
+    let topic = node.topic("items", "").await.unwrap();
+    let mut items: Vec<(String, String)> = node
+        .store()
+        .logs(&topic.id)
+        .unwrap()
+        .into_iter()
+        .flat_map(|log| log.ops)
+        .filter(|op| op.op_type == "add-item")
+        .map(|op| {
+            (
+                op.author,
+                op.payload["text"].as_str().unwrap_or_default().to_string(),
+            )
+        })
+        .collect();
+    items.sort();
+    items
+}
+
+/// Writes an item, once the author's version has reached the device. Leaves
+/// the tool open.
+pub async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<String, String> {
+    let node = device.tools.open(tool_id).await.unwrap();
+    let topic = node.topic("items", "").await.unwrap();
+    until("the tool can be written to", async || {
+        node.store().writing_version().unwrap().map(|_| ())
+    })
+    .await;
+    node.publish(&topic.id, "add-item", payload)
+        .await
+        .map_err(|error| error.to_string())
+}
+
+pub async fn add_item(device: &Device, tool_id: &str, text: &str) {
+    add(device, tool_id, json!({ "text": text })).await.unwrap();
+}
+
+pub fn sorted(expected: &[(&str, &str)]) -> Vec<(String, String)> {
+    let mut expected: Vec<(String, String)> = expected
+        .iter()
+        .map(|(author, text)| (author.to_string(), text.to_string()))
+        .collect();
+    expected.sort();
+    expected
+}
+
+/// Waits until the tool's interface reads exactly these items on the device.
+/// Leaves the tool open.
+pub async fn until_items(device: &Device, tool_id: &str, expected: &[(&str, &str)]) {
+    let expected = sorted(expected);
+    until("the list has what was written", async || {
+        (items(device, tool_id).await == expected).then_some(())
+    })
+    .await;
+}
+
+pub fn bundle(files: BTreeMap<String, Vec<u8>>) -> ToolBundle {
+    ToolBundle::new(files).unwrap()
+}
+
+/// What a coding agent would hand back after "make the title say Llista".
+pub fn restyled(name: &str) -> BTreeMap<String, Vec<u8>> {
+    let mut files = shopping_list(name);
+    files.insert("index.html".to_string(), b"<h1>Llista</h1>".to_vec());
+    files
+}
+
+/// What a coding agent would hand back after "items need a quantity".
+pub fn with_quantities(name: &str) -> BTreeMap<String, Vec<u8>> {
+    let mut files = shopping_list(name);
+    files.insert(
+        "topics/items/ops/add-item/schema.json".to_string(),
+        br#"{ "type": "object", "required": ["text", "quantity"] }"#.to_vec(),
+    );
+    files.insert(
+        "topics/items/ops/add-item/validate.js".to_string(),
+        b"export function validate(op) { return op.payload.text.trim().length > 0 && op.payload.quantity > 0; }"
+            .to_vec(),
+    );
+    files
+}
+
+pub async fn file_of(device: &Device, tool_id: &str, path: &str) -> String {
+    let tool = device.tools.get(tool_id).await.unwrap();
+    String::from_utf8(tool.files()[path].clone()).unwrap()
+}
+
+/// Opens the tool, as someone using it would, until a newer version is ready
+/// for it, then closes it: it moves to the version. Gives the hash of the
+/// bundle it now runs.
+pub async fn reopen_on_newer_version(device: &Device, tool_id: &str) -> String {
+    let before = record(device, tool_id).bundle_hash;
+    device.tools.open(tool_id).await.unwrap();
+    until("a newer version is ready", async || {
+        device
+            .announced
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|announced| announced == tool_id)
+            .then_some(())
+    })
+    .await;
+    device.tools.close(tool_id).await;
+    let after = record(device, tool_id).bundle_hash;
+    assert_ne!(after, before, "the tool moved to the newer version");
+    device.announced.lock().unwrap().clear();
+    after
 }

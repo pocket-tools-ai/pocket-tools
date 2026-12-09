@@ -6,33 +6,28 @@ requests and cloning are built on; none of those are here yet.
 
 ## What a tool is
 
-A tool is named after **its author and the bundle it began as**. Its network
-is the hash of those two, so it doesn't depend on the rules: changing them
-doesn't move anybody anywhere.
-
-The bundle a tool begins as says who made it:
+A tool is named after its **origin**: a small file, `origin.json`, that the
+app writes when the tool is made and that every version's bundle carries
+byte for byte from then on.
 
 ```json
-{ "name": "Shopping list", "author": "<device public key, 64 hex>", "nonce": "<32 hex>" }
+{ "author": "<device public key, 64 hex>", "nonce": "<32 hex>", "rules": "<hash of the rules files it began with>" }
 ```
 
-Every later version says which bundle that was, since the first one can't
-state its own hash:
-
-```json
-{ "name": "Shopping list", "author": "<the same key>", "originalBundleHash": "<hash of the first bundle's zip>" }
-```
-
-- The app writes `author` and `nonce` when somebody makes a tool out of a
-  bundle that has neither. `author` is that device's key; `nonce` only tells
-  apart two tools the same author makes from the same files.
-- The app writes `author` and `originalBundleHash` on every version the
-  author publishes, whatever the edited files said.
-- A bundle with none of them is nobody's yet: it compiles and can be tried
+- **The tool's network is the hash of that file.** Any version's bundle is
+  enough to work it out, the same way.
+- `author` is the device that made the tool. Only the author publishes its
+  versions.
+- `nonce` tells apart two tools the same author makes with the same rules.
+- `rules` is what the tool began with. The first version must have those
+  rules, so a tool's network can only begin one way. A bundle must still
+  hold them, as today's or under `history/`.
+- `manifest.json` is free to change: name and icon belong to each version.
+- A bundle without an origin is nobody's yet: it compiles and can be tried
   out, and becomes somebody's when installed.
-- **No other tool can begin in a tool's network, not even one by the same
-  author.** A different first bundle has a different hash, so it lands in a
-  different network.
+- Somebody who puts another author in the origin has made another file, so
+  another tool in a network of its own. Nobody can pass a bundle off as a
+  version of someone else's tool.
 
 ## Versions
 
@@ -44,9 +39,8 @@ same for every tool:
 - The only operation is `version`: `{ "bundle": <hash of the zip>, "rules": <hash of the files under topics/> }`.
 
 The author's device writes the first one when the tool is made. **The first
-version must pin the bundle the tool is named after**: every device checks
-it against the network it is in, and refuses any other, with whatever comes
-after it.
+version must have the rules the origin names**; every device checks it and
+refuses any other, with whatever comes after it.
 
 ## Operations
 
@@ -83,7 +77,8 @@ compile. Undoing a rule change takes rules that differ in something.
 ## Earlier rules travel in the bundle
 
 ```
-manifest.json
+manifest.json                        name and icon, free to change
+origin.json                          the tool's origin, never changes
 index.html
 topics/<type>/...                    today's rules
 history/<rules hash>/topics/<type>/...   each earlier set of rules
@@ -112,10 +107,10 @@ The link is the hash of the bundle in the mailbox, as before.
 
 1. Fetch the bundle and compile it.
 2. Join its network and sync `$versions`.
-3. Install only if a version from the author pins exactly this bundle.
-   Otherwise it is refused: anybody can write a manifest that names somebody
-   else as the author, and only the author can publish the version that makes
-   it true.
+3. Install only if a version from the author the origin names pins exactly
+   this bundle. Otherwise it is refused: anybody can put any look around
+   someone's origin, and only the author can publish the version that makes
+   it theirs.
 
 Looking at a tool and not installing it leaves nothing behind.
 
@@ -125,8 +120,7 @@ While a tool is open (or a push woke the device), its `$versions` topic is
 watched. When the author's newest version isn't the bundle the device has:
 
 1. Fetch the bundle that version names.
-2. Check it: same author and original bundle, its rules are the ones the
-   version states, and it carries every set of rules there has been before
+2. Check it: same origin, its rules are the ones the version states, and it carries every set of rules there has been before
    it.
 3. Swap it in the next time the tool opens. If it is open now, the person is
    offered to reload.
@@ -145,13 +139,11 @@ for it yet.
 - **Blocking and spam.** Comes with p2panda's own blocking.
 - **A lost author key.** The tool can't have new versions; it can be cloned
   once cloning exists.
-- **An author who signs two conflicting versions.** Two different first
-  versions can't both stand, but an author who bypasses the app can still
-  sign two different second ones. A device keeps the one it saw first and
+- **An author who signs two conflicting versions.** Two first versions must
+  both have the rules the origin names, so they can only differ in look and
+  data flows either way. But an author who bypasses the app can still sign
+  two later ones with different rules. A device keeps the one it saw first and
   drops the other without telling anybody. Noticing it and freezing the tool
   is its own piece of work.
-- **The zip has to stay the same.** A bundle's hash is the hash of its zip,
-  which the app rebuilds from the files. The tool's name now depends on it,
-  so the way the app zips can't change without a plan.
 - **Tools made before this.** They have no author and their operations name no
   version. There is no path from them: development data has to be wiped.

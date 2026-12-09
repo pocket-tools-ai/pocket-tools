@@ -24,29 +24,18 @@ fn authored_by(author: &str, files: BTreeMap<String, Vec<u8>>) -> Tool {
     ToolBundle::new(files)
         .unwrap()
         .made_by(author, &"00".repeat(16))
-        .unwrap()
         .compile()
         .unwrap()
-}
-
-/// The bundle the author's version number `seq` pins when it publishes
-/// `tool`: the first is always the bundle the tool began as.
-pub fn pinned_bundle(tool: &Tool, seq: u64) -> String {
-    if seq == 0 {
-        tool.identity().unwrap().original_bundle_hash
-    } else {
-        tool.bundle().hash().unwrap()
-    }
 }
 
 /// The author's version operation that pins `tool`'s rules, as it arrives.
 pub fn version_op(tool: &Tool, hash: &str, seq: u64, deps: &[&str]) -> tool_node::Op {
     tool_node::Op {
         hash: hash.to_string(),
-        author: tool.identity().unwrap().author,
+        author: tool.origin().unwrap().author.clone(),
         timestamp: seq,
         op_type: "version".to_string(),
-        payload: json!({ "bundle": pinned_bundle(tool, seq), "rules": tool.rules_hash().to_hex().as_str() }),
+        payload: json!({ "bundle": tool.bundle().hash().unwrap(), "rules": tool.rules_hash().to_hex().as_str() }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
         rules: String::new(),
     }
@@ -124,7 +113,7 @@ pub async fn open_list(
     let author = author.verifying_key().to_hex();
     let tool = list_tool_of(&author, "");
     let rules = tool.rules_hash().to_hex().to_string();
-    let bundle = pinned_bundle(&tool, 0);
+    let bundle = tool.bundle().hash().unwrap();
     let node = tool_node::ToolNode::open(tool, credentials.clone(), dir)
         .await
         .unwrap();

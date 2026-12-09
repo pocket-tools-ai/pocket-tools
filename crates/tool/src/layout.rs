@@ -6,6 +6,8 @@ use serde_json::Value;
 use crate::{Manifest, Problem, ProblemKind};
 
 pub const MANIFEST_PATH: &str = "manifest.json";
+/// What the tool is from the day it is made; see `Origin`.
+pub const ORIGIN_PATH: &str = "origin.json";
 pub const TOPICS_DIR: &str = "topics/";
 /// Earlier rules of the tool, each in `history/<hash of its files>/topics/…`.
 pub const HISTORY_DIR: &str = "history/";
@@ -56,11 +58,6 @@ pub(crate) fn sort(
             ProblemKind::MissingIcon(manifest.icon.clone()),
         ));
     }
-    if let Some(manifest) = &manifest
-        && !has_sound_identity(manifest)
-    {
-        problems.push(Problem::new(MANIFEST_PATH, ProblemKind::InvalidIdentity));
-    }
     (manifest, sort_topics(files, "", problems))
 }
 
@@ -71,18 +68,31 @@ fn is_hex(text: &str, len: usize) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// Nobody's yet, the bundle a tool began as (an author and a nonce), or a
-/// later version of it (its author and the hash of that first bundle).
-fn has_sound_identity(manifest: &Manifest) -> bool {
-    match (
-        &manifest.author,
-        &manifest.nonce,
-        &manifest.original_bundle_hash,
-    ) {
-        (None, None, None) => true,
-        (Some(author), Some(nonce), None) => is_hex(author, 64) && is_hex(nonce, 32),
-        (Some(author), None, Some(original)) => is_hex(author, 64) && is_hex(original, 64),
-        _ => false,
+/// The tool's origin, if its files have one: who made it, a nonce and the
+/// rules it began with, all as lowercase hex.
+pub(crate) fn origin(
+    files: &BTreeMap<String, Vec<u8>>,
+    problems: &mut Vec<Problem>,
+) -> Option<crate::Origin> {
+    if !files.contains_key(ORIGIN_PATH) {
+        return None;
+    }
+    match parse_json::<crate::Origin>(files, ORIGIN_PATH) {
+        Ok(origin)
+            if is_hex(&origin.author, 64)
+                && is_hex(&origin.nonce, 32)
+                && is_hex(&origin.rules, 64) =>
+        {
+            Some(origin)
+        }
+        Ok(_) => {
+            problems.push(Problem::new(ORIGIN_PATH, ProblemKind::InvalidOrigin));
+            None
+        }
+        Err(kind) => {
+            problems.push(Problem::new(ORIGIN_PATH, kind));
+            None
+        }
     }
 }
 

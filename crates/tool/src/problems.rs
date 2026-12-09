@@ -43,9 +43,11 @@ pub enum ProblemKind {
     #[error("could not be loaded: it {0}")]
     FailedToLoad(String),
     #[error(
-        "does not say whose tool this is in a way that holds: nothing, or an author with either a nonce (the bundle the tool began as) or an originalBundleHash (a later version), as lowercase hex"
+        "is not a tool's origin: the author's key, a nonce and the hash of the rules it began with, as lowercase hex"
     )]
-    InvalidIdentity,
+    InvalidOrigin,
+    #[error("names rules the tool began with that are neither today's nor under history/")]
+    OriginalRulesMissing,
     #[error("holds rules that do not hash to its name")]
     HistoryMismatch,
     #[error(

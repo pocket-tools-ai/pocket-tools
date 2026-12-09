@@ -1,151 +1,19 @@
-//! End to end, between devices that only meet through a mailbox: making a
-//! tool, sharing it by link, and its author publishing newer versions, with
-//! a new look or with new rules. A new version stands in for what a coding
-//! agent would hand over: a whole edited bundle.
+//! Between devices that only meet through a mailbox: making a tool, sharing
+//! it by link, and its author publishing newer versions, with a new look or
+//! with new rules. A new version stands in for what a coding agent would
+//! hand over: a whole edited bundle.
 
-use std::{collections::BTreeMap, time::Duration};
+use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
-use tool::ToolBundle;
 
-use super::{
+use crate::tools::{
     ToolsError, UpdateOutcome,
-    test_device::{Device, mailbox, shopping_list},
+    test_device::{
+        Device, add, add_item, bundle, file_of, items, mailbox, record, reopen_on_newer_version,
+        restyled, shopping_list, until, until_items, with_quantities,
+    },
 };
-use crate::app_node::ToolRecord;
-
-const PATIENCE: Duration = Duration::from_secs(60);
-
-async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> T {
-    tokio::time::timeout(PATIENCE, async {
-        loop {
-            if let Some(done) = check().await {
-                return done;
-            }
-            tokio::time::sleep(Duration::from_millis(200)).await;
-        }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("timed out waiting until {what}"))
-}
-
-fn record(device: &Device, tool_id: &str) -> ToolRecord {
-    device.tools.record(tool_id).expect("the tool is installed")
-}
-
-/// Every `add-item` the tool's interface reads, as `(author, text)`, sorted.
-/// Leaves the tool open.
-async fn items(device: &Device, tool_id: &str) -> Vec<(String, String)> {
-    let node = device.tools.open(tool_id).await.unwrap();
-    let topic = node.topic("items", "").await.unwrap();
-    let mut items: Vec<(String, String)> = node
-        .store()
-        .logs(&topic.id)
-        .unwrap()
-        .into_iter()
-        .flat_map(|log| log.ops)
-        .filter(|op| op.op_type == "add-item")
-        .map(|op| {
-            (
-                op.author,
-                op.payload["text"].as_str().unwrap_or_default().to_string(),
-            )
-        })
-        .collect();
-    items.sort();
-    items
-}
-
-/// Writes an item, once the author's version has reached the device. Leaves
-/// the tool open.
-async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<String, String> {
-    let node = device.tools.open(tool_id).await.unwrap();
-    let topic = node.topic("items", "").await.unwrap();
-    until("the tool can be written to", async || {
-        node.store().writing_version().unwrap().map(|_| ())
-    })
-    .await;
-    node.publish(&topic.id, "add-item", payload)
-        .await
-        .map_err(|error| error.to_string())
-}
-
-async fn add_item(device: &Device, tool_id: &str, text: &str) {
-    add(device, tool_id, json!({ "text": text })).await.unwrap();
-}
-
-fn sorted(expected: &[(&str, &str)]) -> Vec<(String, String)> {
-    let mut expected: Vec<(String, String)> = expected
-        .iter()
-        .map(|(author, text)| (author.to_string(), text.to_string()))
-        .collect();
-    expected.sort();
-    expected
-}
-
-/// Waits until the tool's interface reads exactly these items on the device.
-/// Leaves the tool open.
-async fn until_items(device: &Device, tool_id: &str, expected: &[(&str, &str)]) {
-    let expected = sorted(expected);
-    until("the list has what was written", async || {
-        (items(device, tool_id).await == expected).then_some(())
-    })
-    .await;
-}
-
-fn bundle(files: BTreeMap<String, Vec<u8>>) -> ToolBundle {
-    ToolBundle::new(files).unwrap()
-}
-
-/// What a coding agent would hand back after "make the title say Llista".
-fn restyled(name: &str) -> BTreeMap<String, Vec<u8>> {
-    let mut files = shopping_list(name);
-    files.insert("index.html".to_string(), b"<h1>Llista</h1>".to_vec());
-    files
-}
-
-/// What a coding agent would hand back after "items need a quantity".
-fn with_quantities(name: &str) -> BTreeMap<String, Vec<u8>> {
-    let mut files = shopping_list(name);
-    files.insert(
-        "topics/items/ops/add-item/schema.json".to_string(),
-        br#"{ "type": "object", "required": ["text", "quantity"] }"#.to_vec(),
-    );
-    files.insert(
-        "topics/items/ops/add-item/validate.js".to_string(),
-        b"export function validate(op) { return op.payload.text.trim().length > 0 && op.payload.quantity > 0; }"
-            .to_vec(),
-    );
-    files
-}
-
-async fn file_of(device: &Device, tool_id: &str, path: &str) -> String {
-    let tool = device.tools.get(tool_id).await.unwrap();
-    String::from_utf8(tool.files()[path].clone()).unwrap()
-}
-
-/// Opens the tool, as someone using it would, until a newer version is ready
-/// for it, then closes it: it moves to the version. Gives the hash of the
-/// bundle it now runs.
-async fn reopen_on_newer_version(device: &Device, tool_id: &str) -> String {
-    let before = record(device, tool_id).bundle_hash;
-    device.tools.open(tool_id).await.unwrap();
-    until("a newer version is ready", async || {
-        device
-            .announced
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|announced| announced == tool_id)
-            .then_some(())
-    })
-    .await;
-    device.tools.close(tool_id).await;
-    let after = record(device, tool_id).bundle_hash;
-    assert_ne!(after, before, "the tool moved to the newer version");
-    device.announced.lock().unwrap().clear();
-    after
-}
 
 #[tokio::test(flavor = "multi_thread")]
 async fn making_a_tool_makes_this_device_its_author() {
@@ -153,12 +21,14 @@ async fn making_a_tool_makes_this_device_its_author() {
     let marta = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let tool = marta.tools.get(&compra).await.unwrap();
-    let identity = tool.identity().unwrap();
-    assert_eq!(identity.author, marta.author());
-    // The tool is named after the bundle it began as: this one.
+    // Its origin says who made it and the rules it began with, and the
+    // tool is named after it.
+    let origin = tool.origin().unwrap();
+    assert_eq!(origin.author, marta.author());
+    assert_eq!(origin.rules, tool.rules_hash().to_hex().to_string());
     assert_eq!(
-        identity.original_bundle_hash,
-        record(&marta, &compra).bundle_hash
+        tool.network_id(),
+        blake3::hash(&tool.files()["origin.json"])
     );
     assert_eq!(
         record(&marta, &compra).network_id,
@@ -205,9 +75,10 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
         .get(&joans)
         .await
         .unwrap()
-        .identity()
+        .origin()
         .unwrap()
-        .author;
+        .author
+        .clone();
     assert_eq!(author, marta.author());
 
     // Installing it again finds it installed.
@@ -252,7 +123,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     );
     // Marta's edit said nothing of whose tool it is: it is still hers.
     let tool = marta.tools.get(&compra).await.unwrap();
-    assert_eq!(tool.identity().unwrap().author, marta.author());
+    assert_eq!(tool.origin().unwrap().author, marta.author());
 
     // Joan gets it the next time the tool is open, and moves to it on
     // closing it.
@@ -462,20 +333,53 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let joan = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
-    add_item(&joan, &joans, "pa").await;
+    marta
+        .tools
+        .publish_version(&compra, bundle(with_quantities("Compra")))
+        .await
+        .unwrap();
+    reopen_on_newer_version(&joan, &joans).await;
+    add(&joan, &joans, json!({ "text": "pa", "quantity": 2 }))
+        .await
+        .unwrap();
+    joan.tools.close(&joans).await;
     let before = record(&joan, &joans);
     let current = marta.tools.get(&compra).await.unwrap();
+    let quantity_rules = current.rules_hash().to_hex().to_string();
 
-    // A dishonest author publishes new rules without the ones before them:
-    // what was written so far would lose the rules it is judged by.
-    let honest = bundle(with_quantities("Compra"))
-        .as_version_after(&current)
-        .unwrap();
+    // A bundle that forgets the rules the tool began with does not even
+    // make a tool.
+    let amnesiac = bundle(
+        current
+            .files()
+            .iter()
+            .filter(|(path, _)| !path.starts_with("history/"))
+            .map(|(path, contents)| (path.clone(), contents.clone()))
+            .collect(),
+    );
+    assert!(amnesiac.compile().is_err());
+
+    // A dishonest author publishes new rules again, without the ones before
+    // them: what was written under those would lose the rules it is judged
+    // by.
+    let mut whole_numbers = with_quantities("Compra");
+    whole_numbers.insert(
+        "topics/items/ops/add-item/validate.js".to_string(),
+        b"export function validate(op) { return Number.isInteger(op.payload.quantity); }".to_vec(),
+    );
+    let honest = bundle(whole_numbers).as_version_after(&current).unwrap();
+    let forgotten = format!("history/{quantity_rules}/");
+    assert!(
+        honest
+            .files()
+            .keys()
+            .any(|path| path.starts_with(&forgotten))
+    );
     let forgetful = bundle(
         honest
             .files()
             .iter()
-            .filter(|(path, _)| !path.starts_with("history/"))
+            .filter(|(path, _)| !path.starts_with(&forgotten))
             .map(|(path, contents)| (path.clone(), contents.clone()))
             .collect(),
     );
@@ -494,7 +398,8 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let node = marta.tools.open(&compra).await.unwrap();
     node.publish_version(&hash, &rules).await.unwrap();
 
-    until_refused(&joan, &joans, 2).await;
+    joan.tools.open(&joans).await.unwrap();
+    until_refused(&joan, &joans, 3).await;
     joan.tools.close(&joans).await;
     assert_eq!(
         record(&joan, &joans),
@@ -557,7 +462,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_version_that_names_another_original_bundle_is_refused() {
+async fn a_version_with_another_origin_is_refused() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let joan = Device::new(&url).await;
@@ -567,22 +472,18 @@ async fn a_version_that_names_another_original_bundle_is_refused() {
     let current = marta.tools.get(&compra).await.unwrap();
     let rules = current.rules_hash().to_hex().to_string();
 
-    // A version whose bundle says the tool began as something else: it is
-    // another tool's bundle, published in this one's network.
+    // A version whose bundle has another origin: it is another tool's
+    // bundle, published in this one's network.
     let mut files = bundle(restyled("Compra"))
         .as_version_after(&current)
         .unwrap()
         .files()
         .clone();
-    let mut manifest: Value = serde_json::from_slice(&files["manifest.json"]).unwrap();
-    assert_eq!(
-        manifest["originalBundleHash"],
-        json!(record(&marta, &compra).bundle_hash)
-    );
-    manifest["originalBundleHash"] = json!("12".repeat(32));
+    let mut origin: Value = serde_json::from_slice(&files["origin.json"]).unwrap();
+    origin["nonce"] = json!("12".repeat(16));
     files.insert(
-        "manifest.json".to_string(),
-        serde_json::to_vec(&manifest).unwrap(),
+        "origin.json".to_string(),
+        serde_json::to_vec(&origin).unwrap(),
     );
     let hash = marta
         .sharing
@@ -636,11 +537,23 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
         bundle(files)
     };
 
-    // Someone passes around Marta's tool with another interface inside, as
-    // if it were the bundle the tool began as. It is another tool, in a
-    // network of its own where Marta published nothing.
-    let another_beginning = asks_for_the_password(real.files().clone());
-    let its_network = another_beginning
+    // Someone passes around Marta's tool with another interface inside. It
+    // is in her tool's network, where no version of hers pins it.
+    let another_look = asks_for_the_password(real.files().clone());
+    let claimed = another_look.clone().compile().unwrap();
+    assert_eq!(claimed.network_id().to_hex().to_string(), network);
+
+    // Or with their own name on it as the author: that is another tool, in
+    // a network of its own, which they never published either.
+    let mut files = real.files().clone();
+    let mut origin: Value = serde_json::from_slice(&files["origin.json"]).unwrap();
+    origin["author"] = json!(pere.author());
+    files.insert(
+        "origin.json".to_string(),
+        serde_json::to_vec(&origin).unwrap(),
+    );
+    let another_author = asks_for_the_password(files);
+    let its_network = another_author
         .clone()
         .compile()
         .unwrap()
@@ -649,21 +562,9 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
         .to_string();
     assert_ne!(its_network, network);
 
-    // Or as if it were a later version of Marta's tool: it is in Marta's
-    // network, where no version of hers pins it.
-    let a_later_version = asks_for_the_password(
-        bundle(real.files().clone())
-            .as_version_after(&real)
-            .unwrap()
-            .files()
-            .clone(),
-    );
-    let claimed = a_later_version.clone().compile().unwrap();
-    assert_eq!(claimed.network_id().to_hex().to_string(), network);
-
     let (first, second) = tokio::join!(
-        pere.tools.check(another_beginning.to_zip().unwrap()),
-        pere.tools.check(a_later_version.to_zip().unwrap()),
+        pere.tools.check(another_look.to_zip().unwrap()),
+        pere.tools.check(another_author.to_zip().unwrap()),
     );
     assert!(matches!(first, Err(ToolsError::Refused(_))));
     assert!(matches!(second, Err(ToolsError::Refused(_))));

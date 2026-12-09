@@ -22,8 +22,6 @@ pub enum BundleError {
         "the text to replace appears {count} times in {path}: include more of what surrounds it"
     )]
     AmbiguousReplace { path: String, count: usize },
-    #[error("manifest.json is not a manifest: {0}")]
-    InvalidManifest(String),
     #[error("the zip unpacks to more than {0} bytes")]
     TooLarge(u64),
     #[error("the zip is not readable: {0}")]

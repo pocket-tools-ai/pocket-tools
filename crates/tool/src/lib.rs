@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
-pub use layout::HISTORY_DIR;
+pub use layout::{HISTORY_DIR, ORIGIN_PATH};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
 pub use op::Op;
 pub use playground::Playground;
@@ -43,41 +43,23 @@ pub const GROUP_OP_TYPES: [&str; 5] = [
 pub struct Manifest {
     pub name: String,
     pub icon: String,
+}
+
+/// What a tool is from the day it is made, and never changes: the contents
+/// of its `origin.json`, which every version's bundle carries as it was
+/// first written. The tool is named after it: the hash of that file is the
+/// network its data lives in. A bundle without one is nobody's tool yet.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Origin {
     /// Who made the tool: the public key, in hex, of the device that did.
-    /// Only the author publishes its versions. A bundle without one is not
-    /// yet anyone's tool.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub author: Option<String>,
-    /// Only in the bundle the tool began as: tells apart two tools the same
-    /// author makes from the same files.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub nonce: Option<String>,
-    /// Only in later versions: the hash of the bundle the tool began as,
-    /// which can't say its own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub original_bundle_hash: Option<String>,
-}
-
-/// Names a tool everywhere, whatever its version: its author and the bundle
-/// it began as. Two different tools can't share one, since they would have
-/// begun as the same bundle.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct ToolIdentity {
+    /// Only the author publishes its versions.
     pub author: String,
-    /// The hash of the zip of the tool's first version.
-    pub original_bundle_hash: String,
-}
-
-impl ToolIdentity {
-    /// The network the tool's data lives in, the same for every version.
-    pub fn network_id(&self) -> blake3::Hash {
-        let mut hasher = blake3::Hasher::new();
-        for part in ["tool network", &self.author, &self.original_bundle_hash] {
-            hasher.update(&(part.len() as u64).to_le_bytes());
-            hasher.update(part.as_bytes());
-        }
-        hasher.finalize()
-    }
+    /// Tells apart two tools the same author makes with the same rules.
+    pub nonce: String,
+    /// The hash of the rules files the tool began with: its first version
+    /// has them, so a tool's network can only begin one way.
+    pub rules: String,
 }
 
 /// The topic every tool has for its own versions, which no tool can declare:
@@ -116,7 +98,7 @@ pub struct Tool {
     /// their files: what was written under them is still judged by them.
     history: BTreeMap<String, BTreeMap<String, TopicType>>,
     rules_hash: blake3::Hash,
-    identity: Option<ToolIdentity>,
+    origin: Option<Origin>,
     network_id: blake3::Hash,
     files: BTreeMap<String, Vec<u8>>,
 }
@@ -184,9 +166,9 @@ impl Tool {
             .map(|topic_type| topic_type.private)
     }
 
-    /// Whose tool this is and which one, if it is someone's yet.
-    pub fn identity(&self) -> Option<ToolIdentity> {
-        self.identity.clone()
+    /// What the tool is from the day it was made, if it is someone's yet.
+    pub fn origin(&self) -> Option<&Origin> {
+        self.origin.as_ref()
     }
 
     /// The hash of today's rules files.
@@ -272,7 +254,7 @@ impl Tool {
         &self.files
     }
 
-    /// The network the tool's data lives in: its identity's, the same for
+    /// The network the tool's data lives in: its origin's, the same for
     /// every version. A bundle that is nobody's tool yet stands alone in the
     /// network of its rules.
     pub fn network_id(&self) -> blake3::Hash {
