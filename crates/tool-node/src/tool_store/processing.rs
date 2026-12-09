@@ -28,7 +28,7 @@ impl ToolStore {
     /// Whether the operation became final: accepted or refused. False while
     /// it still waits for what it depends on.
     fn process(&self, database: &Database, hash: &str) -> Result<bool, NodeError> {
-        let Some(mut received) = database.op(hash)? else {
+        let Some(received) = database.op(hash)? else {
             return Ok(false);
         };
         let Some(topic_type) = database.topic_type(&received.topic)? else {
@@ -37,18 +37,15 @@ impl ToolStore {
         if topic_type == VERSIONS_TOPIC_TYPE {
             return self.process_version(database, &received);
         }
-        // First of all, the rules it is judged under: those of the version
-        // it names, which may not have arrived yet.
-        if received.op.rules.is_empty() {
-            match processors::rules::attach(database, &self.tool, &received)? {
+        // First of all, the rules it is judged under: the ones it names,
+        // which the author may not have published yet as far as this device
+        // knows.
+        if database.era(hash)?.is_none() {
+            match processors::rules::find(database, &self.tool, &received)? {
                 processors::rules::Verdict::Waiting => return Ok(false),
                 processors::rules::Verdict::Rejected(_) => return Ok(true),
-                processors::rules::Verdict::Attached => {}
+                processors::rules::Verdict::Found => {}
             }
-            let Some(attached) = database.op(hash)? else {
-                return Ok(false);
-            };
-            received = attached;
         }
         // One that passed the schema step already passed the ones before it.
         if received.status == Status::Received {
@@ -79,7 +76,7 @@ impl ToolStore {
             Verdict::Rejected(_) => return Ok(true),
             Verdict::Ready => {}
         }
-        let status = match versions::check(&self.tool, received.seq, &received.op) {
+        let status = match versions::check(database, &self.tool, received.seq, &received.op)? {
             Ok(()) => Status::Valid,
             Err(_) => Status::Rejected,
         };

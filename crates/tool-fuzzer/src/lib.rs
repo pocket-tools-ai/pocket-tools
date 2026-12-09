@@ -154,7 +154,6 @@ fn fuzz_topic(
             payload,
             deps: Vec::new(),
             rules: String::new(),
-            rules_hash: String::new(),
         };
         let known = references.entry(op_rules.op_type).or_default();
         if rng.random_bool(LOOK_FOR_REFERENCES) {

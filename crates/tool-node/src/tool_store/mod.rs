@@ -127,10 +127,10 @@ impl ToolStore {
     }
 
     /// Checks what `author` is about to publish against the tool's rules,
-    /// before it is signed, and returns the version it is written under and
-    /// the operations it should depend on: the topic's current heads, among
-    /// what this version may build on. Whatever the payload refers to is
-    /// valid on this device, so it is reachable from them.
+    /// before it is signed, and returns the rules it is written under and
+    /// the operations it should depend on: the topic's current heads.
+    /// Whatever the payload refers to is valid on this device, so it is
+    /// reachable from them.
     pub fn prepare(
         &self,
         topic: &TopicId,
@@ -146,7 +146,7 @@ impl ToolStore {
             return Err(NodeError::UnknownTopic(topic.to_string()));
         }
         let version = writing_version(&database, &self.tool)?.ok_or(NodeError::NoVersion)?;
-        let deps = database.heads(topic, version.era)?;
+        let deps = database.heads(topic)?;
         self.tool
             .validate_schema(&topic_type, op_type, payload)
             .map_err(Rejection::from)?;
@@ -158,7 +158,6 @@ impl ToolStore {
             payload: payload.clone(),
             deps: deps.clone(),
             rules: version.rules.clone(),
-            rules_hash: version.hash.clone(),
         };
         let causal_past = processors::CausalPast {
             database: &database,
@@ -169,7 +168,7 @@ impl ToolStore {
             .map_err(Rejection::from)?;
         Ok(Prepared {
             deps,
-            rules_hash: version.hash,
+            rules: version.rules,
         })
     }
 
@@ -188,13 +187,12 @@ impl ToolStore {
             payload: serde_json::to_value(version).map_err(crate::DatabaseError::from)?,
             deps: Vec::new(),
             rules: String::new(),
-            rules_hash: String::new(),
         };
         let database = self.database();
         let topic = self.tool.versions_topic_id();
         let seq = database.log_len(&topic, author)?;
-        versions::check(&self.tool, seq, &draft).map_err(Rejection::from)?;
-        Ok(database.heads(&topic, u64::MAX)?)
+        versions::check(&database, &self.tool, seq, &draft)?.map_err(Rejection::from)?;
+        Ok(database.heads(&topic)?)
     }
 
     pub fn tool(&self) -> &Tool {
@@ -221,14 +219,9 @@ impl ToolStore {
     ) -> Result<Vec<Log>, NodeError> {
         let database = self.database();
         let mut logs = Vec::new();
-        // An interface only reads what its own rules, or earlier ones, made:
-        // nothing, until the version it runs is known.
-        let Some(era) = reading_era(&database, &self.tool, topic)? else {
-            return Ok(Vec::new());
-        };
         for author in database.authors(topic)? {
             let from = next_seqs.get(&author).copied().unwrap_or(0);
-            let added = database.log_from_up_to(topic, &author, from, era)?;
+            let added = database.log_from(topic, &author, from)?;
             let Some((newest_seq, _)) = added.last() else {
                 continue;
             };
@@ -268,8 +261,8 @@ impl ToolStore {
 /// What an operation about to be published is written under and builds on.
 pub struct Prepared {
     pub deps: Vec<String>,
-    /// The version it is written under: the hash of the version operation.
-    pub rules_hash: String,
+    /// The hash of the rules files it is written under.
+    pub rules: String,
 }
 
 fn writing_version(database: &Database, tool: &Tool) -> Result<Option<Version>, NodeError> {
@@ -278,19 +271,6 @@ fn writing_version(database: &Database, tool: &Tool) -> Result<Option<Version>, 
         .into_iter()
         .rev()
         .find(|version| version.rules == rules.as_str()))
-}
-
-/// Up to how many rule changes this device's interface reads a topic. The
-/// versions themselves are read whole.
-fn reading_era(
-    database: &Database,
-    tool: &Tool,
-    topic: &TopicId,
-) -> Result<Option<u64>, NodeError> {
-    if *topic == tool.versions_topic_id() {
-        return Ok(Some(u64::MAX));
-    }
-    Ok(writing_version(database, tool)?.map(|version| version.era))
 }
 
 fn now_micros() -> u64 {

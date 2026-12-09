@@ -13,13 +13,10 @@ pub struct Op {
     // the heads stay free to be encoded differently or trimmed.
     #[serde(skip)]
     pub deps: Vec<String>,
-    /// The hash of the rules files this operation was judged under, which is
-    /// how a tool tells data written under earlier rules from today's: the
-    /// earlier ones are the folder names in its own `history/`. Empty until
-    /// the version it names is known.
+    /// The hash of the rules files it was written under, as its author says
+    /// and as it is judged. It is how a tool tells data written under earlier
+    /// rules from today's: the earlier ones are the folder names in its own
+    /// `history/`. Empty only on a tool's versions, which the app's own rules
+    /// judge.
     pub rules: String,
-    /// The version of the tool its author wrote it under: the hash of the
-    /// tool author's version operation, as its envelope carries it.
-    #[serde(skip)]
-    pub rules_hash: String,
 }

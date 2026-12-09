@@ -52,6 +52,8 @@ pub enum ProblemKind {
         "is not a file a tool can contain under history/: only earlier rules, as history/<hash>/topics/…"
     )]
     UnexpectedHistoryFile,
+    #[error("holds today's rules: rules that were replaced can't come back as they were")]
+    RulesCameBack,
     #[error("was {0} in earlier rules: a topic type can't change between public and private")]
     PrivacyChanged(&'static str),
     #[error("{0}")]

@@ -276,7 +276,7 @@ impl ToolNode {
             deps: prepared.deps,
             op_type: op_type.to_string(),
             payload,
-            rules_hash: prepared.rules_hash,
+            rules: prepared.rules,
         };
         self.publish_envelope(topic_id, envelope).await
     }
@@ -305,7 +305,7 @@ impl ToolNode {
             op_type: VERSION_OP_TYPE.to_string(),
             payload: serde_json::to_value(&version)
                 .map_err(|error| ToolNodeError::Publish(error.to_string()))?,
-            rules_hash: String::new(),
+            rules: String::new(),
         };
         self.publish_envelope(&topic.id, envelope).await
     }
@@ -417,8 +417,7 @@ async fn take_in(
             op_type: envelope.op_type,
             payload: envelope.payload,
             deps: envelope.deps,
-            rules: String::new(),
-            rules_hash: envelope.rules_hash,
+            rules: envelope.rules,
         };
         if let Err(error) = store.receive(&topic_id, u64::from(header.seq_num), &op) {
             eprintln!("Could not take in {} of {topic_id}: {error}", op.hash);

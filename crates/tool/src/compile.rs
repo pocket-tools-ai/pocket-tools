@@ -47,10 +47,18 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
             }
         }
     }
+    let rules_hash = layout::rules_hash(&files);
+    // Each set of rules has one place in the tool's past, which is how an
+    // operation's rules say when it was written.
+    if history.contains_key(rules_hash.to_hex().as_str()) {
+        problems.push(Problem::new(
+            format!("{}{}", layout::HISTORY_DIR, rules_hash.to_hex()),
+            ProblemKind::RulesCameBack,
+        ));
+    }
     let Some(manifest) = manifest.filter(|_| problems.is_empty()) else {
         return Err(ToolError(problems));
     };
-    let rules_hash = layout::rules_hash(&files);
     let identity = match identity(&manifest, &files) {
         Ok(identity) => identity,
         Err(problem) => return Err(ToolError(vec![problem])),

@@ -50,28 +50,35 @@ after it.
 
 ## Operations
 
-Every operation says which version it was written under: its envelope carries
-`rules_hash`, the hash of that version operation.
+Every operation says which rules it was written under: its envelope carries
+`rules`, the hash of the rules files of the bundle its author's device ran.
 
 A device judges a received operation in this order:
 
-1. **Find its rules.** Look up the version it names, then that version's
-   `rules` in this device's bundle: today's `topics/`, or an earlier set in
-   `history/<rules hash>/topics/`.
-   - The version hasn't arrived, or its rules aren't in this device's bundle
-     (the operation is newer than the bundle): it waits.
-   - It names no version, or names something that isn't a version: rejected.
+1. **Find its rules.** The author must have published a version with those
+   rules, and this device's bundle must carry them: as today's `topics/`, or
+   as an earlier set in `history/<rules hash>/topics/`.
+   - No version with them has arrived, or they aren't in this device's
+     bundle (the operation is newer than the bundle): it waits.
+   - It names no rules: rejected.
 2. Dependencies, as before.
 3. **It can't build on what later rules accepted.** Neither what it depends
    on nor its author's previous operation may have been written after more
-   rule changes than itself.
+   rule changes than itself. Otherwise anybody could get around tightened
+   rules by writing under the old ones.
 4. Schema and `validate.js`, **of the rules it was written under**.
 
 So new rules are never applied to what was written before them, and a device
 that hasn't got the newest version keeps writing operations everybody accepts.
 
-A device writes under the newest version whose rules are its bundle's. Until
-it has one, it can't write.
+A device writes under its bundle's rules. Until a version with them has
+arrived, it can't write.
+
+**Rules never come back once replaced.** Each set of rules has one place in
+the tool's past, which is how the rules an operation names also say when it
+was written. A version that returns to rules the tool had before is refused
+by every device, and a bundle whose `history/` holds its own rules doesn't
+compile. Undoing a rule change takes rules that differ in something.
 
 ## Earlier rules travel in the bundle
 
@@ -97,7 +104,7 @@ history/<rules hash>/topics/<type>/...   each earlier set of rules
   it wants.
 - There is no version number, no upgrade step, and nothing rewrites data.
 - An older bundle is never shown operations written after a rule change it
-  doesn't have. Operations it can't judge are not there for it.
+  doesn't have: it can't judge them, so they are not there for it.
 
 ## Installing
 

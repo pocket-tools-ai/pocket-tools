@@ -65,7 +65,6 @@ fn add_item(text: &str, rules: &str) -> Op {
         payload: json!({ "text": text }),
         deps: Vec::new(),
         rules: rules.to_string(),
-        rules_hash: String::new(),
     }
 }
 
@@ -201,17 +200,16 @@ fn the_next_version_keeps_the_identity_and_the_rules_before_it() {
             .is_err()
     );
 
-    // Back to the first rules: they are today's again, and the others stay.
-    let fourth = ToolBundle::new(list_files(ANY_TEXT))
+    // Back to the first rules, as they were: each set of rules has one
+    // place in the tool's past, so they can't be today's again.
+    let came_back = ToolBundle::new(list_files(ANY_TEXT))
         .unwrap()
         .as_version_after(&third)
         .unwrap()
-        .compile()
-        .unwrap();
-    assert_eq!(fourth.rules_hash(), first.rules_hash());
-    assert_eq!(
-        fourth.earlier_rules().collect::<Vec<_>>(),
-        vec![third_rules.as_str()]
+        .compile();
+    assert!(
+        matches!(&came_back, Err(ToolError(problems)) if problems[0].kind == ProblemKind::RulesCameBack),
+        "{came_back:?}"
     );
 }
 

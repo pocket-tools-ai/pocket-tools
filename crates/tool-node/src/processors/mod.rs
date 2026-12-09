@@ -21,8 +21,7 @@ pub struct Envelope {
     #[serde(rename = "type")]
     pub op_type: String,
     pub payload: Value,
-    /// The version of the tool its author wrote it under: the hash of the
-    /// tool author's version operation, whose rules judge it. Empty only on the
-    /// version operations themselves, which the app's own rules judge.
-    pub rules_hash: String,
+    /// The hash of the rules files its author wrote it under, which judge
+    /// it. Empty only on a tool's versions, which the app's own rules judge.
+    pub rules: String,
 }

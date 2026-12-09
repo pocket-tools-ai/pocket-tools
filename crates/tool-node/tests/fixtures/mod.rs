@@ -9,9 +9,16 @@ use tool_node::ToolStore;
 
 /// Who owns the tools of these fixtures, when nobody in particular does.
 pub const AUTHOR: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
-/// The hash of the version `released` publishes, which every fixture
-/// operation is written under.
+/// The hash of the version `released` publishes.
 pub const VERSION: &str = "version-1";
+
+/// The hash of the shopping list's rules, which its fixture operations are
+/// written under.
+pub fn list_rules() -> String {
+    static RULES: std::sync::LazyLock<String> =
+        std::sync::LazyLock::new(|| list_tool("").rules_hash().to_hex().to_string());
+    RULES.clone()
+}
 
 fn authored_by(author: &str, files: BTreeMap<String, Vec<u8>>) -> Tool {
     ToolBundle::new(files)
@@ -42,7 +49,6 @@ pub fn version_op(tool: &Tool, hash: &str, seq: u64, deps: &[&str]) -> tool_node
         payload: json!({ "bundle": pinned_bundle(tool, seq), "rules": tool.rules_hash().to_hex().as_str() }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
         rules: String::new(),
-        rules_hash: String::new(),
     }
 }
 
@@ -104,7 +110,6 @@ pub fn op(op_type: &str, payload: serde_json::Value) -> tool_node::Op {
         payload,
         deps: Vec::new(),
         rules: String::new(),
-        rules_hash: String::new(),
     }
 }
 
@@ -212,7 +217,6 @@ pub fn published(
         op_type: op_type.to_string(),
         payload,
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
-        rules: String::new(),
-        rules_hash: VERSION.to_string(),
+        rules: list_rules(),
     }
 }

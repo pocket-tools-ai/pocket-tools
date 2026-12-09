@@ -40,8 +40,8 @@ struct Body {
     #[serde(rename = "type")]
     message_type: String,
     payload: Value,
-    /// The version of the tool it was sent under, like an operation's.
-    rules_hash: String,
+    /// The hash of the rules it was sent under, like an operation's.
+    rules: String,
 }
 
 pub(crate) struct Ephemeral {
@@ -154,7 +154,7 @@ impl ToolNode {
         let body = serde_json::to_vec(&Body {
             message_type: message_type.to_string(),
             payload,
-            rules_hash: version.hash,
+            rules: version.rules,
         })
         .map_err(|error| NodeError::EphemeralRefused(error.to_string()))?;
         if body.len() > MAX_EPHEMERAL_BYTES {
@@ -204,17 +204,14 @@ fn accept(
         return None;
     }
     let body: Body = serde_json::from_slice(bytes).ok()?;
+    // Under rules the tool's author published, and this device carries.
     let versions = store.versions().ok()?;
-    let sent_under = versions
+    versions
         .iter()
-        .find(|version| version.hash == body.rules_hash)?;
-    // What later rules made is not for this interface to read.
-    if sent_under.era > store.writing_version().ok()??.era {
-        return None;
-    }
+        .find(|version| version.rules == body.rules)?;
     validate_message(
         store,
-        &sent_under.rules,
+        &body.rules,
         &topic.topic_type,
         &body.message_type,
         &body.payload,

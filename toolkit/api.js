@@ -76,7 +76,7 @@ export const blobUrl = blobHash => `./__blobs/${blobHash}`;
  *
  * `rules` is how to tell data written before the tool's rules changed from
  * today's. Nothing already written is ever rewritten: each operation stays
- * as its author signed it, valid by the rules of the version it was written
+ * as its author signed it, valid by the rules it was written
  * under, and `rules` is the hash of those rules. The earlier ones are the
  * folder names in this tool's own `history/`, which the app fills in each
  * time a version changes the rules: `if (op.rules === '<that hash>')` it has

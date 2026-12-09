@@ -1,7 +1,7 @@
 //! A tool's versions: only its author publishes them, they begin with the
 //! bundle the tool is named after, every operation is
-//! judged by the rules of the version it names, and nothing builds on what
-//! was written after a later change of the rules.
+//! judged by the rules it names once a version has them, and nothing builds
+//! on what was written after a later change of the rules.
 
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -68,9 +68,9 @@ fn stricter() -> Arc<Tool> {
     after(&first(), SHORT_TEXT, "<h1>Hola</h1>")
 }
 
-/// Back to the first rules, after the stricter ones.
-fn relaxed_again() -> Arc<Tool> {
-    after(&stricter(), ANY_TEXT, "<h1>Hola</h1>")
+/// The hash of a version's rules, which operations written under it name.
+fn rules(tool: &Tool) -> String {
+    tool.rules_hash().to_hex().to_string()
 }
 
 fn store(tool: Arc<Tool>) -> ToolStore {
@@ -96,7 +96,6 @@ fn version(hash: &str, author: &str, seq: u64, tool: &Tool, deps: &[&str]) -> Op
         payload: json!({ "bundle": pinned_bundle(tool, seq), "rules": tool.rules_hash().to_hex().as_str() }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
         rules: String::new(),
-        rules_hash: String::new(),
     }
 }
 
@@ -116,8 +115,7 @@ fn add_item(hash: &str, seq: u64, text: &str, under: &str, deps: &[&str]) -> Op 
         op_type: "add-item".to_string(),
         payload: json!({ "text": text }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
-        rules: String::new(),
-        rules_hash: under.to_string(),
+        rules: under.to_string(),
     }
 }
 
@@ -259,15 +257,15 @@ fn the_versions_topic_is_not_one_of_the_tools() {
 }
 
 #[test]
-fn nothing_is_written_or_read_until_the_version_arrives() {
+fn nothing_is_written_or_read_until_a_version_has_its_rules() {
     let store = store(first());
     let topic = items(&store);
     let unready = store.prepare(&topic, ANNA, "add-item", &json!({ "text": "pa" }));
     assert!(matches!(unready, Err(NodeError::NoVersion)));
 
-    // An operation that arrives before the version it names waits for it.
+    // An operation that arrives before a version with its rules waits.
     store
-        .receive(&topic, 0, &add_item("a1", 0, "pa", "v1", &[]))
+        .receive(&topic, 0, &add_item("a1", 0, "pa", &rules(&first()), &[]))
         .unwrap();
     assert!(hashes(&store, &topic).is_empty());
     release(&store, "v1", 0, &first(), &[]);
@@ -276,35 +274,35 @@ fn nothing_is_written_or_read_until_the_version_arrives() {
     let prepared = store
         .prepare(&topic, ANNA, "add-item", &json!({ "text": "ous" }))
         .unwrap();
-    assert_eq!(prepared.rules_hash, "v1");
+    assert_eq!(prepared.rules, rules(&first()));
     assert_eq!(prepared.deps, vec!["a1".to_string()]);
 }
 
 #[test]
-fn an_operation_must_name_a_version() {
+fn an_operation_must_name_rules_the_author_published() {
     let store = store(first());
     release(&store, "v1", 0, &first(), &[]);
     let topic = items(&store);
+    let ours = rules(&first());
     store
-        .receive(&topic, 0, &add_item("a1", 0, "pa", "v1", &[]))
+        .receive(&topic, 0, &add_item("a1", 0, "pa", &ours, &[]))
         .unwrap();
-    // No version at all, and something that is not a version.
+    // No rules at all: refused for good, and what builds on it too.
     let mut unnamed = add_item("b1", 0, "pa", "", &[]);
     unnamed.author = "someone".to_string();
     store.receive(&topic, 0, &unnamed).unwrap();
-    let mut misnamed = add_item("c1", 0, "pa", "a1", &[]);
+    let mut later = add_item("b2", 1, "pa", &ours, &["b1"]);
+    later.author = "someone".to_string();
+    store.receive(&topic, 1, &later).unwrap();
+    // Rules no version has: it waits, in case one comes.
+    let mut misnamed = add_item("c1", 0, "pa", &rules(&stricter()), &[]);
     misnamed.author = "someone else".to_string();
     store.receive(&topic, 0, &misnamed).unwrap();
-    assert_eq!(hashes(&store, &topic), vec!["a1"]);
-    // Refused for good, not waiting: what builds on them is refused too.
-    let mut later = add_item("c2", 1, "pa", "v1", &["c1"]);
-    later.author = "someone else".to_string();
-    store.receive(&topic, 1, &later).unwrap();
     assert_eq!(hashes(&store, &topic), vec!["a1"]);
 }
 
 #[test]
-fn each_operation_is_judged_by_the_rules_of_its_version() {
+fn each_operation_is_judged_by_the_rules_it_names() {
     let store = store(stricter());
     release(&store, "v1", 0, &first(), &[]);
     release(&store, "v2", 1, &stricter(), &["v1"]);
@@ -312,22 +310,26 @@ fn each_operation_is_judged_by_the_rules_of_its_version() {
     let long = "un text ben llarg";
     // Written under the first rules, which took any text: still valid.
     store
-        .receive(&topic, 0, &add_item("a1", 0, long, "v1", &[]))
+        .receive(&topic, 0, &add_item("a1", 0, long, &rules(&first()), &[]))
         .unwrap();
     assert_eq!(hashes(&store, &topic), vec!["a1"]);
     // The same under today's rules is refused.
     store
-        .receive(&topic, 1, &add_item("a2", 1, long, "v2", &["a1"]))
+        .receive(
+            &topic,
+            1,
+            &add_item("a2", 1, long, &rules(&stricter()), &["a1"]),
+        )
         .unwrap();
     assert_eq!(hashes(&store, &topic), vec!["a1"]);
     // A tool tells them apart by the rules each was written under.
     let read = store.logs(&topic).unwrap().remove(0).ops.remove(0);
-    assert_eq!(read.rules, first().rules_hash().to_hex().to_string());
+    assert_eq!(read.rules, rules(&first()));
     assert_eq!(
         stricter().earlier_rules().collect::<Vec<_>>(),
         vec![read.rules.as_str()]
     );
-    // What this device writes is under the newest version with its rules.
+    // What this device writes is under its own bundle's rules.
     let refused = store.prepare(&topic, ANNA, "add-item", &json!({ "text": long }));
     assert!(matches!(
         refused,
@@ -336,7 +338,7 @@ fn each_operation_is_judged_by_the_rules_of_its_version() {
     let prepared = store
         .prepare(&topic, ANNA, "add-item", &json!({ "text": "pa" }))
         .unwrap();
-    assert_eq!(prepared.rules_hash, "v2");
+    assert_eq!(prepared.rules, rules(&stricter()));
 }
 
 #[test]
@@ -345,15 +347,19 @@ fn a_new_look_changes_nothing_about_the_data() {
     release(&store, "v1", 0, &first(), &[]);
     release(&store, "v2", 1, &restyled(), &["v1"]);
     let topic = items(&store);
-    // This device still has the first look: what the new one writes is
-    // judged by the same rules, and read.
+    // This device still has the first look: what the new one writes names
+    // the same rules, and is read.
+    assert_eq!(rules(&restyled()), rules(&first()));
     store
-        .receive(&topic, 0, &add_item("a1", 0, "pa", "v2", &[]))
+        .receive(
+            &topic,
+            0,
+            &add_item("a1", 0, "pa", &rules(&restyled()), &[]),
+        )
         .unwrap();
     assert_eq!(hashes(&store, &topic), vec!["a1"]);
     let versions = store.versions().unwrap();
     assert_eq!((versions[0].era, versions[1].era), (0, 0));
-    assert_eq!(store.writing_version().unwrap().unwrap().hash, "v2");
 }
 
 #[test]
@@ -366,14 +372,18 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
         release(&store, "v2", 1, &stricter(), &["v1"]);
         let topic = items(&store);
         store
-            .receive(&topic, 0, &add_item("a1", 0, "pa", "v1", &[]))
+            .receive(&topic, 0, &add_item("a1", 0, "pa", &rules(&first()), &[]))
             .unwrap();
         // Written under rules this device's bundle does not carry.
         store
-            .receive(&topic, 1, &add_item("a2", 1, "ous", "v2", &["a1"]))
+            .receive(
+                &topic,
+                1,
+                &add_item("a2", 1, "ous", &rules(&stricter()), &["a1"]),
+            )
             .unwrap();
         assert_eq!(hashes(&store, &topic), vec!["a1"]);
-        // It keeps writing under its own version, building on what it reads.
+        // It keeps writing under its own rules, building on what it reads.
         let prepared = store
             .prepare(
                 &topic,
@@ -382,7 +392,7 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
                 &json!({ "text": "un text llarg" }),
             )
             .unwrap();
-        assert_eq!(prepared.rules_hash, "v1");
+        assert_eq!(prepared.rules, rules(&first()));
         assert_eq!(prepared.deps, vec!["a1".to_string()]);
         topic
     };
@@ -397,56 +407,70 @@ fn nothing_builds_on_what_later_rules_made() {
     release(&store, "v1", 0, &first(), &[]);
     release(&store, "v2", 1, &stricter(), &["v1"]);
     let topic = items(&store);
+    let (old, new) = (rules(&first()), rules(&stricter()));
     store
-        .receive(&topic, 0, &add_item("a1", 0, "pa", "v2", &[]))
+        .receive(&topic, 0, &add_item("a1", 0, "pa", &new, &[]))
         .unwrap();
-    // Under the first rules, on top of something the later ones accepted.
-    let mut builds_on_later = add_item("b1", 0, "ous", "v1", &["a1"]);
+    // Under the first rules, on top of something the later ones accepted:
+    // tightened rules can't be got around by writing under the old ones.
+    let mut builds_on_later = add_item("b1", 0, "ous", &old, &["a1"]);
     builds_on_later.author = "bernat".to_string();
     store.receive(&topic, 0, &builds_on_later).unwrap();
     assert_eq!(hashes(&store, &topic), vec!["a1"]);
     // Nor does its own author go back to the first rules after it.
     store
-        .receive(&topic, 1, &add_item("a2", 1, "ous", "v1", &[]))
+        .receive(&topic, 1, &add_item("a2", 1, "ous", &old, &[]))
         .unwrap();
     assert_eq!(hashes(&store, &topic), vec!["a1"]);
     // Side by side with it is fine: someone still on the old version.
-    let mut beside = add_item("c1", 0, "un text ben llarg", "v1", &[]);
+    let mut beside = add_item("c1", 0, "un text ben llarg", &old, &[]);
     beside.author = "carme".to_string();
     store.receive(&topic, 0, &beside).unwrap();
     assert_eq!(hashes(&store, &topic), vec!["a1", "c1"]);
 }
 
 #[test]
-fn an_interface_reads_only_up_to_its_own_rules() {
-    // A bundle that knows the stricter rules as its past, on a device that
-    // has not seen the version that goes back to the first ones.
-    let store = store(relaxed_again());
+fn rules_that_were_replaced_do_not_come_back() {
+    let store = store(stricter());
     release(&store, "v1", 0, &first(), &[]);
     release(&store, "v2", 1, &stricter(), &["v1"]);
-    let topic = items(&store);
-    store
-        .receive(&topic, 0, &add_item("a1", 0, "pa", "v1", &[]))
-        .unwrap();
-    store
-        .receive(&topic, 1, &add_item("a2", 1, "ous", "v2", &["a1"]))
-        .unwrap();
-    // Its rules are the first version's: it reads and builds on that much.
-    assert_eq!(store.writing_version().unwrap().unwrap().hash, "v1");
-    assert_eq!(hashes(&store, &topic), vec!["a1"]);
-    let prepared = store
-        .prepare(&topic, "dolors", "add-item", &json!({ "text": "sal" }))
-        .unwrap();
-    assert_eq!(prepared.deps, vec!["a1".to_string()]);
+    let versions = store.versions_topic().unwrap().id;
 
-    release(&store, "v3", 2, &relaxed_again(), &["v2"]);
-    assert_eq!(store.versions().unwrap()[2].era, 2);
-    assert_eq!(hashes(&store, &topic), vec!["a1", "a2"]);
-    let prepared = store
-        .prepare(&topic, "dolors", "add-item", &json!({ "text": "sal" }))
-        .unwrap();
-    assert_eq!(prepared.rules_hash, "v3");
-    assert_eq!(prepared.deps, vec!["a2".to_string()]);
+    // The first rules again, as they were: each set of rules has one place
+    // in the tool's past, which is how an operation's rules say when it was
+    // written. Not even a bundle can be made of it.
+    let came_back = ToolBundle::new(list_files(ANY_TEXT, "<h1>Hola</h1>"))
+        .unwrap()
+        .as_version_after(&stricter())
+        .unwrap()
+        .compile();
+    assert!(came_back.is_err());
+    let mut again = version("v3", AUTHOR, 2, &first(), &["v2"]);
+    again.payload = json!({ "bundle": "c".repeat(64), "rules": rules(&first()) });
+    store.receive(&versions, 2, &again).unwrap();
+    assert_eq!(store.versions().unwrap().len(), 2);
+
+    // The author's own device does not publish it either.
+    let fresh = self::store(stricter());
+    release(&fresh, "v1", 0, &first(), &[]);
+    release(&fresh, "v2", 1, &stricter(), &["v1"]);
+    let mut mine = tool_node::Version {
+        hash: String::new(),
+        bundle: "c".repeat(64),
+        rules: rules(&first()),
+        era: 0,
+    };
+    assert!(matches!(
+        fresh.prepare_version(AUTHOR, &mine),
+        Err(NodeError::Rejected(Rejection::Version(_)))
+    ));
+    // The rules it has now, with another look, are no change of rules.
+    mine.rules = rules(&stricter());
+    assert!(fresh.prepare_version(AUTHOR, &mine).is_ok());
+    release(&fresh, "v3", 2, &stricter(), &["v2"]);
+    let published = fresh.versions().unwrap();
+    assert_eq!(published.len(), 3);
+    assert_eq!((published[1].era, published[2].era), (1, 1));
 }
 
 #[test]

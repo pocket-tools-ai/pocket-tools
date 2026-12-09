@@ -126,9 +126,6 @@ impl ToolBundle {
                 );
             }
         }
-        // Rules the tool comes back to are today's again, not the past.
-        let today = format!("{}{rules}/", layout::HISTORY_DIR);
-        self.files.retain(|path, _| !path.starts_with(&today));
         Ok(self)
     }
 

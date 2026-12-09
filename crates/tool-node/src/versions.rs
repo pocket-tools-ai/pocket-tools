@@ -1,7 +1,7 @@
 //! A tool's versions: what its author publishes in the topic every tool has
 //! for them. Each pins a bundle by its hash and states the hash of that
-//! bundle's rules files. Every other operation names the version it was
-//! written under, and is judged by that version's rules.
+//! bundle's rules files. Every other operation names the rules it was
+//! written under, and is judged by them once a version has them.
 //!
 //! The rules of this topic are the app's own, the same for every tool and
 //! every version of it: only the author writes here.
@@ -18,8 +18,7 @@ pub const VERSION_OP_TYPE: &str = "version";
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Version {
-    /// The hash of the operation that published it: what other operations
-    /// carry as their `rules_hash`.
+    /// The hash of the operation that published it.
     #[serde(skip)]
     pub hash: String,
     /// The hash of the bundle's zip.
@@ -44,6 +43,10 @@ pub enum VersionRejection {
     Malformed,
     #[error("a tool's first version is the bundle it began as, and this is another")]
     NotTheOriginal,
+    #[error(
+        "these rules were the tool's before and were replaced: they can't come back as they were"
+    )]
+    RulesCameBack,
 }
 
 fn is_hash(text: &str) -> bool {
@@ -66,24 +69,44 @@ pub fn versions_topic(tool: &Tool) -> Topic {
 /// author's log. A tool's network is named after the bundle it began as, and
 /// its versions begin with that bundle: the first one must pin it, and none
 /// stands without the one before it. So not even the author can begin
-/// another tool in the network of this one.
-pub fn check(tool: &Tool, seq: u64, op: &Op) -> Result<(), VersionRejection> {
-    let identity = tool.identity().ok_or(VersionRejection::NoAuthor)?;
+/// another tool in the network of this one. And rules never come back once
+/// replaced: each set has one place in the tool's past, which is how the
+/// rules an operation names say when it was written.
+pub fn check(
+    database: &Database,
+    tool: &Tool,
+    seq: u64,
+    op: &Op,
+) -> Result<Result<(), VersionRejection>, DatabaseError> {
+    let Some(identity) = tool.identity() else {
+        return Ok(Err(VersionRejection::NoAuthor));
+    };
     if op.author != identity.author {
-        return Err(VersionRejection::NotTheAuthor);
+        return Ok(Err(VersionRejection::NotTheAuthor));
     }
     if op.op_type != VERSION_OP_TYPE {
-        return Err(VersionRejection::NotAVersion);
+        return Ok(Err(VersionRejection::NotAVersion));
     }
-    let version: Version =
-        serde_json::from_value(op.payload.clone()).map_err(|_| VersionRejection::Malformed)?;
+    let Ok(version) = serde_json::from_value::<Version>(op.payload.clone()) else {
+        return Ok(Err(VersionRejection::Malformed));
+    };
     if !is_hash(&version.bundle) || !is_hash(&version.rules) {
-        return Err(VersionRejection::Malformed);
+        return Ok(Err(VersionRejection::Malformed));
     }
     if seq == 0 && version.bundle != identity.original_bundle_hash {
-        return Err(VersionRejection::NotTheOriginal);
+        return Ok(Err(VersionRejection::NotTheOriginal));
     }
-    Ok(())
+    let before: Vec<String> = database
+        .log_from(&tool.versions_topic_id(), &identity.author, 0)?
+        .into_iter()
+        .take_while(|(earlier, _)| *earlier < seq)
+        .filter_map(|(_, op)| op.payload["rules"].as_str().map(str::to_string))
+        .collect();
+    let replaced = &before[..before.len().saturating_sub(1)];
+    if before.last() != Some(&version.rules) && replaced.contains(&version.rules) {
+        return Ok(Err(VersionRejection::RulesCameBack));
+    }
+    Ok(Ok(()))
 }
 
 /// Every version the author published that this device has, oldest first. One
