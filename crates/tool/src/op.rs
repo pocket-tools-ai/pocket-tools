@@ -17,7 +17,6 @@ pub struct Op {
     /// how a tool tells data written under earlier rules from today's: the
     /// earlier ones are the folder names in its own `history/`. Empty until
     /// the version it names is known.
-    #[serde(default)]
     pub rules: String,
     /// The version of the tool its author wrote it under: the hash of the
     /// tool author's version operation, as its envelope carries it.

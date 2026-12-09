@@ -41,7 +41,6 @@ struct Body {
     message_type: String,
     payload: Value,
     /// The version of the tool it was sent under, like an operation's.
-    #[serde(default)]
     rules_hash: String,
 }
 
