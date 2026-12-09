@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::{
-    GROUP_OP_TYPES, Identity, OpRules, OpType, Problem, ProblemKind, Tool, ToolError, TopicType,
+    GROUP_OP_TYPES, OpRules, OpType, Problem, ProblemKind, Tool, ToolError, ToolIdentity,
+    TopicType,
     layout::{
         self, EPHEMERAL_DIR, NOTIFY_FILE, OpTypeFiles, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR,
         TopicTypeFiles, VALIDATE_FILE,
@@ -89,7 +90,7 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
 fn identity(
     manifest: &crate::Manifest,
     files: &BTreeMap<String, Vec<u8>>,
-) -> Result<Option<Identity>, Problem> {
+) -> Result<Option<ToolIdentity>, Problem> {
     let Some(author) = manifest.author.clone() else {
         return Ok(None);
     };
@@ -102,7 +103,7 @@ fn identity(
             )
         })?,
     };
-    Ok(Some(Identity {
+    Ok(Some(ToolIdentity {
         author,
         original_bundle_hash,
     }))

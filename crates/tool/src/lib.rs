@@ -62,13 +62,13 @@ pub struct Manifest {
 /// it began as. Two different tools can't share one, since they would have
 /// begun as the same bundle.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Identity {
+pub struct ToolIdentity {
     pub author: String,
     /// The hash of the zip of the tool's first version.
     pub original_bundle_hash: String,
 }
 
-impl Identity {
+impl ToolIdentity {
     /// The network the tool's data lives in, the same for every version.
     pub fn network_id(&self) -> blake3::Hash {
         let mut hasher = blake3::Hasher::new();
@@ -116,7 +116,7 @@ pub struct Tool {
     /// their files: what was written under them is still judged by them.
     history: BTreeMap<String, BTreeMap<String, TopicType>>,
     rules_hash: blake3::Hash,
-    identity: Option<Identity>,
+    identity: Option<ToolIdentity>,
     network_id: blake3::Hash,
     files: BTreeMap<String, Vec<u8>>,
 }
@@ -185,7 +185,7 @@ impl Tool {
     }
 
     /// Whose tool this is and which one, if it is someone's yet.
-    pub fn identity(&self) -> Option<Identity> {
+    pub fn identity(&self) -> Option<ToolIdentity> {
         self.identity.clone()
     }
 

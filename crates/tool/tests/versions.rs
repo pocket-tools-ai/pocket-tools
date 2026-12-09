@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::json;
-use tool::{Identity, NoContext, Op, ProblemKind, Tool, ToolBundle, ToolError};
+use tool::{NoContext, Op, ProblemKind, Tool, ToolBundle, ToolError, ToolIdentity};
 
 fn list_files(validate: &str) -> BTreeMap<String, Vec<u8>> {
     [
@@ -71,7 +71,7 @@ fn add_item(text: &str, rules: &str) -> Op {
 #[test]
 fn a_tool_is_named_after_its_author_and_the_bundle_it_began_as() {
     let first = authored(list_files(ANY_TEXT));
-    let identity = Identity {
+    let identity = ToolIdentity {
         author: author(),
         original_bundle_hash: first.bundle().hash().unwrap(),
     };
@@ -105,7 +105,7 @@ fn a_tool_is_named_after_its_author_and_the_bundle_it_began_as() {
     for other in [&other_files, &other_nonce, &someone_elses] {
         assert_ne!(other.network_id(), first.network_id());
     }
-    let claimed_by_someone_else = Identity {
+    let claimed_by_someone_else = ToolIdentity {
         author: "ef".repeat(32),
         ..identity
     };
