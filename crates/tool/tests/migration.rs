@@ -99,37 +99,48 @@ fn migrate_may_drop_an_operation() {
 }
 
 #[test]
-fn migrate_can_only_write_to_public_topics_of_the_new_version() {
-    for target in ["secrets", "nowhere"] {
+fn an_operation_stays_in_its_topic() {
+    for target in [
+        "{ type: 'secrets', key: '' }",
+        "{ type: 'nowhere', key: '' }",
+        "{ type: 'items', key: 'elsewhere' }",
+    ] {
         let tool = tool_with(&format!(
-            "export function migrate(op) {{ return {{ type: 'add-item', payload: {{}}, topic: {{ type: '{target}', key: '' }} }}; }}"
+            "export function migrate(op) {{ return {{ type: 'add-item', payload: {{}}, topic: {target} }}; }}"
         ));
-        assert!(matches!(
-            tool.migrate_ops(&[input("h1", "pere", None)]),
-            Err(MigrationError::NotAPublicTopic(_))
-        ));
+        assert!(
+            tool.migrate_ops(&[input("h1", "pere", None)])
+                .unwrap()
+                .is_empty(),
+            "{target}"
+        );
     }
 }
 
 #[test]
-fn a_runaway_migrate_fails_the_whole_migration() {
-    let looping = tool_with("export function migrate() { while (true) {} }");
-    assert!(matches!(
-        looping.migrate_ops(&[input("h1", "pere", None)]),
-        Err(MigrationError::Failed(..))
-    ));
-    let flooding = tool_with(
-        "export function migrate() { return Array.from({ length: 17 }, () => ({ type: 'add-item', payload: {} })); }",
-    );
-    assert!(matches!(
-        flooding.migrate_ops(&[input("h1", "pere", None)]),
-        Err(MigrationError::TooManyFromOne(_))
-    ));
-    let not_an_op = tool_with("export function migrate() { return 3; }");
-    assert!(matches!(
-        not_an_op.migrate_ops(&[input("h1", "pere", None)]),
-        Err(MigrationError::NotAnOperation(..))
-    ));
+fn what_migrate_chokes_on_is_left_behind_on_every_peer() {
+    for script in [
+        "export function migrate(op) { if (op.hash === 'h1') while (true) {} return { type: op.type, payload: op.payload }; }",
+        "export function migrate(op) { if (op.hash === 'h1') return Array.from({ length: 17 }, () => ({ type: 'add-item', payload: {} })); return { type: op.type, payload: op.payload }; }",
+        "export function migrate(op) { if (op.hash === 'h1') return 3; return { type: op.type, payload: op.payload }; }",
+        "export function migrate(op) { if (op.hash === 'h1') throw new Error('no'); return { type: op.type, payload: op.payload }; }",
+    ] {
+        let tool = tool_with(script);
+        let migrated = tool
+            .migrate_ops(&[input("h1", "pere", None), input("h2", "anna", None)])
+            .unwrap();
+        let from: Vec<&str> = migrated.iter().map(|op| op.origin.hash.as_str()).collect();
+        assert_eq!(from, vec!["h2"], "{script}");
+    }
+}
+
+#[test]
+fn a_migration_reads_only_so_much() {
+    let tool = tool_with("export function migrate() { return null; }");
+    let inputs: Vec<MigrationInput> = (0..=tool::MAX_MIGRATED_OPS)
+        .map(|i| input(&i.to_string(), "pere", None))
+        .collect();
+    assert_eq!(tool.migrate_ops(&inputs), Err(MigrationError::TooMany));
 }
 
 #[test]

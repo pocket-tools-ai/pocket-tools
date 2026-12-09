@@ -32,5 +32,6 @@
 	"tool_change_request_accept_rules": "Vols acceptar aquest canvi? Toca les regles, així que les dades de tothom passaran a la versió nova: «{summary}»",
 	"tool_change_request_accepted": "Tothom tindrà el canvi",
 	"tool_change_request_failed": "No s'ha pogut acceptar el canvi",
-	"tool_untrusted": "No s'ha pogut verificar una actualització d'aquesta eina. Continues amb la versió que tenies."
+	"tool_untrusted": "No s'ha pogut verificar una actualització d'aquesta eina. Continues amb la versió que tenies.",
+	"tool_change_request_outdated": "Es va fer sobre una versió anterior: si l'acceptes, substituirà el que hagi canviat des de llavors."
 }

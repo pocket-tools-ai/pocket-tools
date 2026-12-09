@@ -42,6 +42,9 @@ impl Tools {
     /// Starts the network of the tool's data; it runs until the tool is
     /// closed.
     pub async fn open(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
+        // Not while the tool's files, network or record are changing: what
+        // it writes meanwhile would land in a network being left behind.
+        let _changing = self.changing.lock().await;
         let tool = self.get(tool_id).await?;
         self.open_as(tool_id, tool).await
     }

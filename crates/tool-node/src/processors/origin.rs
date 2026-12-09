@@ -13,7 +13,7 @@ pub fn process(
     topic: &TopicId,
     received: &StoredOp,
 ) -> Result<Result<(), OriginRejection>, DatabaseError> {
-    let outcome = gate.check(topic, &received.op);
+    let outcome = gate.check(database, topic, &received.op);
     if outcome.is_err() {
         database.set_status(&received.op.hash, Status::Rejected)?;
     }

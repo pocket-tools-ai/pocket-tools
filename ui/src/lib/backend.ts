@@ -44,6 +44,8 @@ export interface ChangeRequest {
 	summary: string;
 	timestamp: number;
 	changesRules: boolean;
+	/** Made on an older version than the newest. */
+	outdated: boolean;
 }
 
 /** An installed tool as its manifest shows it; `iconUrl` is missing when

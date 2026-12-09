@@ -96,8 +96,9 @@ impl ToolStore {
         }
     }
 
-    /// The valid operations `author` signed in the snapshot's topics that the
-    /// snapshot does not reach: written after it, or left out of it.
+    /// The valid operations `author` signed in this network's public topics
+    /// that the snapshot does not reach: written after it, left out of it, or
+    /// in a topic it leaves out altogether.
     pub fn outside_snapshot(
         &self,
         snapshot: &[SnapshotTopic],
@@ -105,17 +106,26 @@ impl ToolStore {
     ) -> Result<Vec<(TopicRef, Op)>, NodeError> {
         let database = self.database();
         let mut outside = Vec::new();
-        for entry in snapshot {
-            let topic_id = self
-                .tool
-                .topic_id(&entry.topic.topic_type, &entry.topic.key)?;
-            let inside: HashSet<String> = match reachable(&database, &entry.heads)? {
+        for topic in database.topics()? {
+            if self.is_private(&topic.topic_type) {
+                continue;
+            }
+            let topic_ref = TopicRef {
+                topic_type: topic.topic_type.clone(),
+                key: topic.key.clone(),
+            };
+            let heads = snapshot
+                .iter()
+                .find(|entry| entry.topic == topic_ref)
+                .map(|entry| entry.heads.as_slice())
+                .unwrap_or_default();
+            let inside: HashSet<String> = match reachable(&database, heads)? {
                 Ok(ops) => ops.into_keys().collect(),
                 Err(_) => HashSet::new(),
             };
-            for op in database.valid_ops(&topic_id)? {
+            for op in database.valid_ops(&topic.id)? {
                 if op.author == author && !inside.contains(&op.hash) {
-                    outside.push((entry.topic.clone(), op));
+                    outside.push((topic_ref.clone(), op));
                 }
             }
         }

@@ -213,13 +213,23 @@ What the implementation settled, beyond the design above.
 - **Migrated ops stay owner-signed** (open question 4). Every device re-runs
   the migration before it accepts any op that carries an origin. It keeps
   what it worked out in `migration.json` next to the new network's databases.
-  An op with an origin is refused unless the owner signed it and it is exactly
-  one of those expected ops, so the owner can't put words in anyone's mouth.
+  An op with an origin is refused unless the owner signed it, it is exactly
+  one of those expected ops, and the topic doesn't already hold it as many
+  times as the migration makes it. That stops the owner inventing or
+  replaying ops. It does **not** stop the owner reshaping what someone
+  wrote: `migrate.js` is the owner's code. So a carried-over op stays in the
+  topic it was written in, its `origin` is visible to rules (also through
+  `ctx.get`) and to the tool, and a tool that cares can show it as "carried
+  over".
   Someone installing after a migration checks it too, and syncs the older
   network up to the snapshot to do so (the check is recursive over the chain
   of rule changes).
 - **Old hashes still resolve.** `ctx.get` also finds a migrated op by its
   `origin.hash`, so references written in the old network still resolve.
+- **One op that `migrate.js` fails on is left behind** on every peer, so
+  nobody can block a migration by writing such an op. Rules see a migrated
+  op's original author everywhere they look: in `validate`, and through
+  `ctx.get` and `ctx.getLog`.
 - **Leftovers and clone data use the same channel:** `carriedOver()` in the
   toolkit.
 - **A rules change without a migration is refused** by every device, as is a
@@ -238,11 +248,20 @@ What the implementation settled, beyond the design above.
 | Version zip ≠ the rules it claims | Recompute `rules_id` after fetching; mismatch means untrusted |
 | Someone else publishes versions or descriptions | Registry validate checks the author against the key's owner; `ToolState::read` checks again |
 | Strangers' summaries and names in the UI | Escaped before they reach Framework7's HTML |
-| Coming back to rules used earlier | Migration checks are merged, not replaced, so peers who sync the earlier data later still accept it |
+| Coming back to rules used earlier | The owner's app refuses it (clone instead), and every device refuses such a version |
+| A peer chains ops across topics to block snapshots | The dependencies processor refuses deps outside the op's own topic |
+| Owner replays a migrated op | The gate accepts each expected op only as many times as the migration makes it |
+| Someone fills the new network before the migration lands | Migrated ops build only on the owner's own previous migrated op, as in the trial |
+| Owner reopens the tool mid-migration; an update swaps an open tool | Opening a tool waits for any change to it to finish |
+| A mailbox serves a wrong zip | Retried later; not marked untrusted, since it's not the owner's fault |
+| A migration is heavy or chokes on one op | It runs off the async threads, reads at most 20k ops, and an op that fails is dropped the same way on every peer |
+| Accepting a change request made on an older version | Flagged in the UI: it replaces whatever changed since |
 | Malicious bundle paths or sizes | Plain relative paths only; 16 MB zips, 64 MB unpacked |
 
 ### Known limits
 
+- The owner can reshape what someone wrote during a migration (see above).
+- Migrated ops are accepted in any order, as long as each one counts.
 - Anyone can spam a public tool topic with change requests. Every follower
   stores them, and there is no rate limit yet.
 - The owner can still leave out ops they never synced (accepted). They can

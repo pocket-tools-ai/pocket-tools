@@ -33,7 +33,7 @@ const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 /// Next to a network's databases: this device's own operations a migration
 /// left behind, or a clone's original's operations, which the tool may carry
 /// over through `carriedOver`.
-const CARRIED_OVER_FILE: &str = "carried-over.json";
+pub(super) const CARRIED_OVER_FILE: &str = "carried-over.json";
 
 /// An operation the tool may carry over into its own network: its own that
 /// a migration left behind, or the original's data in a clone.
@@ -116,6 +116,9 @@ pub struct ChangeRequestView {
     pub timestamp: u64,
     /// Whether accepting it changes the rules, and so moves the data.
     pub changes_rules: bool,
+    /// Built on an older version than the newest: accepting it replaces
+    /// whatever changed since.
+    pub outdated: bool,
 }
 
 impl Tools {
@@ -179,9 +182,22 @@ impl Tools {
         {
             return Ok(Err(installed.tool_id));
         }
-        let state = self.registry.wait_for_version(key, LINK_TIMEOUT).await?;
-        let version = state.latest_version().expect("waited for one").clone();
-        let tool = self.fetch_version(key, &version).await?;
+        let started = tokio::time::Instant::now();
+        let mut state = self.registry.wait_for_version(key, LINK_TIMEOUT).await?;
+        // Newer versions may still be arriving, and only the newest one's zip
+        // needs to be in the mailbox: fetch again from what arrived meanwhile.
+        let (version, tool) = loop {
+            let version = state.latest_version().expect("waited for one").clone();
+            match self.fetch_version(key, &version).await {
+                Ok(tool) => break (version, tool),
+                Err(ToolsError::Sharing(error)) if started.elapsed() < LINK_TIMEOUT => {
+                    log::info!("Fetching {key} again: {error}");
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    state = self.registry.state(key).await?;
+                }
+                Err(error) => return Err(error),
+            }
+        };
         let verified = match &version.migration {
             Some(_) => Some(self.verify_migration(&state, &version, &tool, true).await?),
             None => None,
@@ -242,7 +258,7 @@ impl Tools {
 
     /// Describes a new tool of this device's and publishes `tool` as its
     /// first version; gives the version's hash.
-    async fn publish_first_version(
+    pub(super) async fn publish_first_version(
         &self,
         key: &ToolKey,
         tool: &Tool,
@@ -335,8 +351,9 @@ impl Tools {
         let zip = self.sharing.fetch(bundle).await?;
         // Whoever the zip came from, it must be the one named.
         if blake3::hash(&zip).to_hex().as_str() != bundle {
-            return Err(ToolsError::Untrusted(
-                "its zip is not the one named".to_string(),
+            // The mailbox's fault, not the owner's: try again later.
+            return Err(ToolsError::NotYet(
+                "the zip that arrived is not the one named".to_string(),
             ));
         }
         let key = key.to_string();
@@ -415,6 +432,7 @@ impl Tools {
         }
         let current = self.get(tool_id).await?;
         let state = self.registry.state(&key).await?;
+        let latest = state.latest_version().map(|version| version.hash.clone());
         Ok(state
             .open_change_requests()
             .into_iter()
@@ -424,6 +442,7 @@ impl Tools {
                 summary: request.summary.clone(),
                 timestamp: request.timestamp,
                 changes_rules: request.rules != current.rules_id().to_hex().as_str(),
+                outdated: latest.as_deref() != Some(request.based_on.as_str()),
             })
             .collect())
     }
@@ -474,6 +493,13 @@ impl Tools {
         let migration = if tool.rules_id() == current.rules_id() {
             None
         } else {
+            let state = self.registry.state(key).await?;
+            let rules = tool.rules_id().to_hex().to_string();
+            if state.versions.iter().any(|earlier| earlier.rules == rules) {
+                return Err(ToolsError::Refused(
+                    "an earlier version had these rules, and its data is still there: clone the tool instead".to_string(),
+                ));
+            }
             Some(self.migrate(record, &current, &tool).await?)
         };
         let bundle = self.upload(&tool, record.shared).await?;
@@ -514,25 +540,35 @@ impl Tools {
     ) -> Result<Migration, ToolsError> {
         let holder = format!("migration:{}", record.tool_id);
         let old = self.open_as(&holder, current.clone()).await?;
-        let read = (|| {
-            let snapshot = old.store().snapshot()?;
-            let inputs = match old.store().snapshot_ops(&snapshot)? {
-                SnapshotRead::Ops(inputs) => inputs,
-                SnapshotRead::Missing(_) => unreachable!("this device's own heads are all here"),
-            };
-            Ok::<_, ToolsError>((snapshot, inputs))
-        })();
+        let store = old.store().clone();
+        let read = off_the_runtime(move || {
+            let snapshot = store.snapshot()?;
+            match store.snapshot_ops(&snapshot)? {
+                SnapshotRead::Ops(inputs) => Ok((snapshot, inputs)),
+                // Only an operation built on another topic could do this,
+                // which the processors refuse.
+                SnapshotRead::Missing(missing) => Err(ToolsError::Refused(format!(
+                    "this device's data reaches operations it doesn't have: {missing:?}"
+                ))),
+            }
+        })
+        .await;
         self.close(&holder).await;
         let (snapshot, inputs) = read?;
-        let migrated = match tool.migrate {
-            Some(_) => tool
-                .migrate_ops(&inputs)
-                .map_err(|error| ToolsError::Refused(error.to_string()))?,
-            None => Vec::new(),
-        };
         let owner = self.registry.author();
-        let check = ToolStore::try_migration(tool.clone(), &owner, &migrated)
-            .map_err(|error| ToolsError::Refused(error.to_string()))?;
+        let new_tool = tool.clone();
+        let (migrated, check) = off_the_runtime(move || {
+            let migrated = match new_tool.migrate {
+                Some(_) => new_tool
+                    .migrate_ops(&inputs)
+                    .map_err(|error| ToolsError::Refused(error.to_string()))?,
+                None => Vec::new(),
+            };
+            let check = ToolStore::try_migration(new_tool, &owner, &migrated)
+                .map_err(|error| ToolsError::Refused(error.to_string()))?;
+            Ok((migrated, check))
+        })
+        .await?;
         let network_id = tool.network_id().to_hex().to_string();
         self.prepare_network(
             &network_id,
@@ -585,10 +621,7 @@ impl Tools {
         }
         check.save(&dir)?;
         if !verified.left_behind.is_empty() {
-            fs::write(
-                dir.join(CARRIED_OVER_FILE),
-                serde_json::to_vec(&verified.left_behind)?,
-            )?;
+            add_carried_over(&dir, &verified.left_behind)?;
         }
         Ok(())
     }
@@ -615,6 +648,11 @@ impl Tools {
         if migration.from_rules == version.rules {
             return Err(ToolsError::Untrusted(
                 "it migrates to the same rules".to_string(),
+            ));
+        }
+        if used_before(state, version) {
+            return Err(ToolsError::Untrusted(
+                "it migrates into rules an earlier version had, whose network has data".to_string(),
             ));
         }
         let previous = state.migrated_from(version).ok_or_else(|| {
@@ -656,12 +694,14 @@ impl Tools {
                 "the owner left some of their own operations out of the migration".to_string(),
             ));
         }
-        let migrated = match tool.migrate {
-            Some(_) => tool
+        let new_tool = tool.clone();
+        let migrated = off_the_runtime(move || match new_tool.migrate {
+            Some(_) => new_tool
                 .migrate_ops(&inputs)
-                .map_err(|error| ToolsError::Untrusted(error.to_string()))?,
-            None => Vec::new(),
-        };
+                .map_err(|error| ToolsError::Untrusted(error.to_string())),
+            None => Ok(Vec::new()),
+        })
+        .await?;
         if migration_checksum(&migrated) != migration.checksum {
             return Err(ToolsError::Untrusted(
                 "its migration does not make what it says".to_string(),
@@ -712,7 +752,41 @@ impl Tools {
             )),
         }
     }
+}
 
+/// Adds to what the network's tool may carry over, each operation once.
+pub(super) fn add_carried_over(
+    dir: &std::path::Path,
+    adding: &[CarriedOverOp],
+) -> Result<(), ToolsError> {
+    let path = dir.join(CARRIED_OVER_FILE);
+    let mut carried: Vec<CarriedOverOp> = match fs::read(&path) {
+        Ok(json) => serde_json::from_slice(&json)?,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+        Err(error) => return Err(error.into()),
+    };
+    for op in adding {
+        if !carried.iter().any(|known| known.op.hash == op.op.hash) {
+            carried.push(op.clone());
+        }
+    }
+    let partial = path.with_extension("partial");
+    fs::write(&partial, serde_json::to_vec(&carried)?)?;
+    fs::rename(partial, path)?;
+    Ok(())
+}
+
+/// Whether an earlier version had the same rules as `version`: its network,
+/// the same one, already holds that version's data.
+fn used_before(state: &ToolState, version: &Version) -> bool {
+    state
+        .versions
+        .iter()
+        .take_while(|earlier| earlier.hash != version.hash)
+        .any(|earlier| earlier.rules == version.rules)
+}
+
+impl Tools {
     /// Moves the tool to its owner's newest version, if this device is not on
     /// it: a new look straight away, new rules once their migration checks
     /// out. Waits while the tool is open.
@@ -767,7 +841,9 @@ impl Tools {
     ) -> Result<(), ToolsError> {
         let tool = self.fetch_version(key, latest).await?;
         let current = self.get(&record.tool_id).await?;
-        if tool.rules_id() != current.rules_id() {
+        // A migration into the rules this device is on would pour data into
+        // a network that has some: checked, and refused, like any other.
+        if tool.rules_id() != current.rules_id() || latest.migration.is_some() {
             if latest.migration.is_none() {
                 return Err(ToolsError::Untrusted(
                     "it changes the rules without carrying the data over".to_string(),

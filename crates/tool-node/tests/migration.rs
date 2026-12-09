@@ -296,3 +296,101 @@ fn a_snapshot_can_not_name_operations_of_another_topic() {
         Err(NodeError::BadSnapshot)
     ));
 }
+
+#[test]
+fn each_carried_over_operation_is_accepted_as_often_as_the_migration_makes_it() {
+    let from_anna = origin(ANNA, "a1");
+    let tool = notes_tool();
+    let check = MigrationCheck::new(OWNER, &tool, &[migrated("hola", &from_anna)]).unwrap();
+    let store = store(MigrationGate::from(check));
+    let topic = store.topic("notes", "").unwrap();
+    store
+        .receive(
+            &topic.id,
+            0,
+            &note("m1", OWNER, "hola", &[], Some(from_anna.clone())),
+        )
+        .unwrap();
+    // The same again, replayed by the owner.
+    store
+        .receive(
+            &topic.id,
+            1,
+            &note("m2", OWNER, "hola", &["m1"], Some(from_anna.clone())),
+        )
+        .unwrap();
+    assert_eq!(status(&store, &topic.id, OWNER), 1);
+    let replay = store.prepare(
+        &topic.id,
+        OWNER,
+        "note",
+        &json!({ "text": "hola", "by": ANNA }),
+        Some(&from_anna),
+    );
+    assert!(matches!(
+        replay,
+        Err(NodeError::Rejected(Rejection::Origin(_)))
+    ));
+}
+
+#[test]
+fn what_is_carried_over_builds_only_on_what_the_owner_carried_over() {
+    let from_anna = origin(ANNA, "a1");
+    let from_pere = origin(PERE, "p1");
+    let tool = notes_tool();
+    let check = MigrationCheck::new(
+        OWNER,
+        &tool,
+        &[migrated("hola", &from_anna), migrated("adeu", &from_pere)],
+    )
+    .unwrap();
+    let store = store(MigrationGate::from(check));
+    let topic = store.topic("notes", "").unwrap();
+    // Someone wrote into the new network first.
+    store
+        .receive(&topic.id, 0, &note("x1", PERE, "abans", &[], None))
+        .unwrap();
+    store
+        .receive(
+            &topic.id,
+            0,
+            &note("m1", OWNER, "hola", &[], Some(from_anna)),
+        )
+        .unwrap();
+    let deps = store
+        .prepare(
+            &topic.id,
+            OWNER,
+            "note",
+            &json!({ "text": "adeu", "by": PERE }),
+            Some(&from_pere),
+        )
+        .unwrap();
+    assert_eq!(deps, vec!["m1".to_string()]);
+}
+
+#[test]
+fn rules_see_who_wrote_what_was_carried_over_wherever_they_look_it_up() {
+    let from_anna = origin(ANNA, "old-note");
+    let tool = notes_tool();
+    let check = MigrationCheck::new(OWNER, &tool, &[migrated("hola", &from_anna)]).unwrap();
+    let store = store(MigrationGate::from(check));
+    let topic = store.topic("notes", "").unwrap();
+    store
+        .receive(
+            &topic.id,
+            0,
+            &note("m1", OWNER, "hola", &[], Some(from_anna)),
+        )
+        .unwrap();
+    // ctx.get and validate answer with the original author.
+    let op = store
+        .logs(&topic.id)
+        .unwrap()
+        .into_iter()
+        .flat_map(|log| log.ops)
+        .next()
+        .unwrap();
+    assert_eq!(op.for_rules()["author"], ANNA);
+    assert_eq!(op.for_rules()["origin"]["author"], ANNA);
+}

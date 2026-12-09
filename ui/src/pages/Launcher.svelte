@@ -132,9 +132,12 @@
 
 	function confirmAccept(tool: Tool, request: ChangeRequest) {
 		const summary = escapeHtml(request.summary);
-		const question = request.changesRules
+		const accept = request.changesRules
 			? m.tool_change_request_accept_rules({ summary })
 			: m.tool_change_request_accept({ summary });
+		const question = request.outdated
+			? `${accept}<br><br>${m.tool_change_request_outdated()}`
+			: accept;
 		f7.dialog.confirm(question, escapeHtml(tool.name), async () => {
 			const accepting = f7.dialog.preloader(m.tool_editing());
 			try {

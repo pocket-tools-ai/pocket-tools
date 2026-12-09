@@ -139,7 +139,13 @@ impl ToolStore {
             .topic(topic)?
             .ok_or_else(|| NodeError::UnknownTopic(topic.to_string()))?;
         let topic_type = subscribed.topic_type;
-        let deps = database.heads(topic)?;
+        // What a migration carries over builds only on what the owner carried
+        // over before it, as when it was tried: anyone writing into the new
+        // network first can't change what it is judged against.
+        let deps = match origin {
+            Some(_) => database.latest_by(topic, author)?.into_iter().collect(),
+            None => database.heads(topic)?,
+        };
         self.tool
             .validate_schema(&topic_type, op_type, payload)
             .map_err(Rejection::from)?;
@@ -153,7 +159,7 @@ impl ToolStore {
             origin: origin.cloned(),
         };
         self.migration
-            .check(topic, &draft)
+            .check(&database, topic, &draft)
             .map_err(Rejection::from)?;
         let causal_past = processors::CausalPast {
             database: &database,

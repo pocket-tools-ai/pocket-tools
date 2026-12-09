@@ -6,7 +6,7 @@
 //! device writes what it worked out next to the network's databases before
 //! the network first opens, and every later start reads it back.
 
-use std::{collections::HashSet, fs, io, path::Path};
+use std::{collections::HashMap, fs, io, path::Path};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -41,6 +41,8 @@ pub enum OriginRejection {
     NotTheOwner,
     #[error("it is not one of the operations the migration makes")]
     NotMigrated,
+    #[error("the migration makes it fewer times than it arrived")]
+    AlreadyCarriedOver,
 }
 
 impl MigrationCheck {
@@ -84,26 +86,63 @@ impl MigrationCheck {
     }
 }
 
-/// A migration check, ready to answer quickly.
+/// A migration check, ready to answer quickly: how many times the
+/// migration makes each operation.
 #[derive(Clone, Debug, Default)]
 pub struct MigrationGate {
     owner: Option<String>,
-    expected: HashSet<ExpectedOp>,
+    expected: HashMap<ExpectedOp, usize>,
 }
 
 impl From<MigrationCheck> for MigrationGate {
     fn from(check: MigrationCheck) -> Self {
+        let mut expected = HashMap::new();
+        for op in check.expected {
+            *expected.entry(op).or_default() += 1;
+        }
         MigrationGate {
             owner: Some(check.owner),
-            expected: check.expected.into_iter().collect(),
+            expected,
         }
     }
 }
 
 impl MigrationGate {
-    /// Whether an operation may say where it was carried over from. Those
-    /// that don't are none of its business.
-    pub fn check(&self, topic: &TopicId, op: &Op) -> Result<(), OriginRejection> {
+    /// Whether an operation may say where it was carried over from, given
+    /// what the topic already holds: each one the migration makes is accepted
+    /// as many times as it makes it, so none can be replayed. Those that
+    /// don't say are none of its business.
+    pub fn check(
+        &self,
+        database: &crate::Database,
+        topic: &TopicId,
+        op: &Op,
+    ) -> Result<(), OriginRejection> {
+        self.check_alone(topic, op)?;
+        let Some(origin) = &op.origin else {
+            return Ok(());
+        };
+        let payload = canonical(&op.payload);
+        let earlier = database
+            .carried_over_from(topic, origin, &op.hash)
+            .map_err(|_| OriginRejection::NotMigrated)?
+            .into_iter()
+            .filter(|(op_type, earlier)| op_type == &op.op_type && canonical(earlier) == payload)
+            .count();
+        let arrived = ExpectedOp {
+            topic: *topic,
+            op_type: op.op_type.clone(),
+            payload,
+            origin: origin.clone(),
+        };
+        if earlier < self.expected.get(&arrived).copied().unwrap_or(0) {
+            Ok(())
+        } else {
+            Err(OriginRejection::AlreadyCarriedOver)
+        }
+    }
+
+    fn check_alone(&self, topic: &TopicId, op: &Op) -> Result<(), OriginRejection> {
         let Some(origin) = &op.origin else {
             return Ok(());
         };
@@ -117,7 +156,7 @@ impl MigrationGate {
             payload: canonical(&op.payload),
             origin: origin.clone(),
         };
-        if self.expected.contains(&arrived) {
+        if self.expected.contains_key(&arrived) {
             Ok(())
         } else {
             Err(OriginRejection::NotMigrated)

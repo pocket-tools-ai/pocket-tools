@@ -28,6 +28,15 @@ pub struct Origin {
 }
 
 impl Op {
+    /// The operation as rules see it, in `validate` and through `ctx.get`:
+    /// a migrated one as written by its original author, its `origin` saying
+    /// it was carried over.
+    pub fn for_rules(&self) -> serde_json::Value {
+        let mut value = serde_json::json!(self);
+        value["author"] = serde_json::Value::String(self.effective_author().to_string());
+        value
+    }
+
     /// Who the rules should take as the author: the original one for an
     /// operation carried over by a migration.
     pub fn effective_author(&self) -> &str {

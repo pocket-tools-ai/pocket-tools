@@ -6,6 +6,8 @@ pub enum Rejection {
     PredecessorRejected,
     #[error("it depends on {0}, which was rejected")]
     DependencyRejected(String),
+    #[error("it depends on {0}, which is in another topic")]
+    DependencyElsewhere(String),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -36,7 +38,18 @@ pub fn process(database: &Database, received: &StoredOp) -> Result<Verdict, Data
     }
 
     for dependency in &received.op.deps {
-        match database.op(dependency)?.map(|stored| stored.status) {
+        let stored = database.op(dependency)?;
+        // An operation builds on the heads of its own topic. One elsewhere
+        // would drag another topic into this one's causal past, and into
+        // every snapshot of it.
+        if stored
+            .as_ref()
+            .is_some_and(|stored| stored.topic != received.topic)
+        {
+            let rejection = Rejection::DependencyElsewhere(dependency.clone());
+            return reject(database, received, rejection);
+        }
+        match stored.map(|stored| stored.status) {
             Some(Status::Rejected) => {
                 let rejection = Rejection::DependencyRejected(dependency.clone());
                 return reject(database, received, rejection);

@@ -18,8 +18,8 @@ use std::collections::BTreeMap;
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
 pub use migration::{
-    MIGRATE_FILE, MIGRATE_LIMITS, MigratedOp, MigrationError, MigrationInput, TopicRef,
-    migration_checksum,
+    Dropped, MAX_MIGRATED_OPS, MIGRATE_FILE, MIGRATE_LIMITS, MigratedOp, MigrationError,
+    MigrationInput, TopicRef, migration_checksum,
 };
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
 pub use op::{Op, Origin};

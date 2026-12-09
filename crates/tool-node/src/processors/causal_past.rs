@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 use tool::TopicContext;
 
 use crate::{Database, StoredOp};
@@ -38,7 +38,7 @@ impl CausalPast<'_> {
 
 impl TopicContext for CausalPast<'_> {
     fn get(&self, hash: &str) -> Option<Value> {
-        self.reachable(hash).map(|stored| json!(stored.op))
+        self.reachable(hash).map(|stored| stored.op.for_rules())
     }
 
     fn get_log(&self, hash: &str, max_ops: usize) -> Vec<Value> {
@@ -51,7 +51,7 @@ impl TopicContext for CausalPast<'_> {
             .unwrap_or_default()
             .into_iter()
             .filter(|(seq, _)| *seq <= newest.seq)
-            .map(|(_, op)| json!(op))
+            .map(|(_, op)| op.for_rules())
             .collect()
     }
 

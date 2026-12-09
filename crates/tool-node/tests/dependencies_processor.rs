@@ -115,3 +115,33 @@ fn a_rejected_dependency_wins_over_one_still_missing() {
         Verdict::Rejected(Rejection::DependencyRejected(_))
     ));
 }
+
+#[test]
+fn an_op_that_builds_on_another_topic_is_rejected() {
+    let database = database();
+    let elsewhere = TopicId::from([2; 32]);
+    database
+        .insert_topic(&Topic {
+            id: elsewhere,
+            topic_type: "words".to_string(),
+            key: "elsewhere".to_string(),
+        })
+        .unwrap();
+    let foreign = Op {
+        hash: "f1".to_string(),
+        author: "pere".to_string(),
+        timestamp: 0,
+        op_type: "add-word".to_string(),
+        payload: json!({}),
+        deps: Vec::new(),
+        origin: None,
+    };
+    database.insert_received(&elsewhere, 0, &foreign).unwrap();
+    database.set_status("f1", Status::Valid).unwrap();
+    let received = receive(&database, "a1", "anna", 0, &["f1"]);
+    assert_eq!(
+        process(&database, &received).unwrap(),
+        Verdict::Rejected(Rejection::DependencyElsewhere("f1".to_string()))
+    );
+    assert_eq!(status(&database, "a1"), Status::Rejected);
+}

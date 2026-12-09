@@ -1,4 +1,4 @@
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 
 use crate::{
     Op, OpRules, OpType, OpTypeLookup, Tool, UnknownOpType,
@@ -83,8 +83,7 @@ impl Tool {
         }
         // A migrated operation is judged as written by whoever wrote it in the
         // older network; that it was carried over honestly is checked apart.
-        let mut judged = json!(op);
-        judged["author"] = Value::String(op.effective_author().to_string());
+        let judged = op.for_rules();
         let verdict = validate
             .call("validate", &judged, &ctx_values, context, VALIDATE_LIMITS)
             .map_err(RulesRejection::Failed)?;

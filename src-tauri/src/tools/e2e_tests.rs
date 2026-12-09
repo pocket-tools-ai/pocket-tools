@@ -564,3 +564,27 @@ async fn uninstalling_takes_the_tool_and_its_data_away() {
     );
     marta.close().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_owner_can_not_go_back_to_rules_whose_network_has_data() {
+    let (_mailbox, url) = mailbox().await;
+    let marta = Device::new(&url).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    add_item(&marta, &compra, "pomes").await;
+    marta.tools.close(&compra).await;
+    let outcome = marta
+        .tools
+        .edit(&compra, bundle(with_quantities("Compra")), "")
+        .await
+        .unwrap();
+    assert!(matches!(outcome, EditOutcome::Published { .. }));
+    let back = marta
+        .tools
+        .edit(&compra, bundle(shopping_list("Compra")), "")
+        .await;
+    assert!(
+        matches!(back, Err(super::ToolsError::Refused(_))),
+        "{back:?}"
+    );
+    marta.close().await;
+}

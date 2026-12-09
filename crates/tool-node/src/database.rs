@@ -121,6 +121,51 @@ impl Database {
         rows.map(|row| row?.into_op()).collect()
     }
 
+    /// The valid operations of the topic carried over from `origin`, other
+    /// than `except`, as `(type, payload)`.
+    pub fn carried_over_from(
+        &self,
+        topic: &TopicId,
+        origin: &Origin,
+        except: &str,
+    ) -> Result<Vec<(String, serde_json::Value)>, DatabaseError> {
+        let mut query = self.connection.prepare(
+            "SELECT op_type, payload FROM operations
+             WHERE topic = ?1 AND origin = ?2 AND status = ?3 AND hash != ?4",
+        )?;
+        let rows = query.query_map(
+            params![
+                topic.to_string(),
+                serde_json::to_string(origin)?,
+                Status::Valid.as_column(),
+                except
+            ],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        )?;
+        rows.map(|row| {
+            let (op_type, payload) = row?;
+            Ok((op_type, serde_json::from_str(&payload)?))
+        })
+        .collect()
+    }
+
+    /// The newest valid operation `author` signed in the topic.
+    pub fn latest_by(
+        &self,
+        topic: &TopicId,
+        author: &str,
+    ) -> Result<Option<String>, DatabaseError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT hash FROM operations WHERE topic = ?1 AND author = ?2 AND status = ?3
+                 ORDER BY seq DESC LIMIT 1",
+                params![topic.to_string(), author, Status::Valid.as_column()],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
+
     pub fn topic_type(&self, topic: &TopicId) -> Result<Option<String>, DatabaseError> {
         Ok(self
             .connection
@@ -336,6 +381,9 @@ fn add_origin_column(connection: &Connection) -> Result<(), DatabaseError> {
     if !has_origin {
         connection.execute_batch("ALTER TABLE operations ADD COLUMN origin TEXT")?;
     }
+    connection.execute_batch(
+        "CREATE INDEX IF NOT EXISTS operations_by_origin ON operations (topic, origin)",
+    )?;
     Ok(())
 }
 
