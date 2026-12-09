@@ -122,6 +122,11 @@ Long-press → **Clone** creates a new tool topic with you as owner: a
 edited, shared and installed like any other. Whether the clone carries over
 the original's data is up to the tool itself.
 
+As built: the clone is made from the version this device runs, which may be
+the one it kept after refusing an update. It starts with an empty network,
+and the original's data, as this device has it, is offered to it through
+`carriedOver()`. Tools you clone are never uploaded until you share them.
+
 `clonedFrom` is only a pointer back to the original. A clone can't send
 change requests upstream to it, and none are planned.
 

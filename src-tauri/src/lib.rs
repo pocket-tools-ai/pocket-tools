@@ -157,6 +157,7 @@ pub fn run() {
             commands::tools::tool_status,
             commands::tools::change_requests,
             commands::tools::accept_change_request,
+            commands::tools::clone_tool,
             commands::tools::take_opened_files,
             commands::data::open_tool,
             commands::data::close_tool,

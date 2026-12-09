@@ -33,5 +33,11 @@
 	"tool_change_request_accepted": "Everyone will get the change",
 	"tool_change_request_failed": "The change could not be accepted",
 	"tool_untrusted": "An update to this tool could not be verified. You're still on the version you had.",
-	"tool_change_request_outdated": "It was made on an older version: accepting it replaces whatever changed since."
+	"tool_change_request_outdated": "It was made on an older version: accepting it replaces whatever changed since.",
+	"tool_clone": "Clone",
+	"tool_clone_name": "What should the clone be called? It will be your own tool, starting empty.",
+	"tool_clone_default": "{name} (copy)",
+	"tool_cloning": "Cloning the tool…",
+	"tool_cloned": "Your clone is in your tools",
+	"tool_clone_failed": "The tool could not be cloned"
 }

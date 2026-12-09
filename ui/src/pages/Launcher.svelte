@@ -35,6 +35,7 @@
 		buttons.push(
 			{ text: m.tool_share(), onClick: () => share(tool) },
 			{ text: m.tool_edit(), onClick: () => edit(tool, status) },
+			{ text: m.tool_clone(), onClick: () => cloneTool(tool) },
 		);
 		if (status?.owner && status.openChangeRequests > 0)
 			buttons.push({
@@ -110,6 +111,28 @@
 					? m.tool_edit_requested_applied()
 					: m.tool_edit_requested_waiting();
 		f7.dialog.alert(told, escapeHtml(tool.name));
+	}
+
+	/** A new tool of this device's from this one, under a name of its own. */
+	function cloneTool(tool: Tool) {
+		f7.dialog.prompt(
+			m.tool_clone_name(),
+			m.tool_clone(),
+			async name => {
+				if (!name.trim()) return;
+				const cloning = f7.dialog.preloader(m.tool_cloning());
+				try {
+					await backend.cloneTool(tool.id, name);
+					f7.toast.show({ text: m.tool_cloned(), closeTimeout: 2000 });
+				} catch (error) {
+					f7.dialog.alert(escapeHtml(String(error)), m.tool_clone_failed());
+				} finally {
+					cloning.close();
+				}
+			},
+			undefined,
+			m.tool_clone_default({ name: tool.name }),
+		);
 	}
 
 	async function offerChangeRequests(tool: Tool) {

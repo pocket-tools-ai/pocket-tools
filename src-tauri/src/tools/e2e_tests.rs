@@ -588,3 +588,154 @@ async fn the_owner_can_not_go_back_to_rules_whose_network_has_data() {
     );
     marta.close().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clone_is_a_new_tool_of_ones_own_that_points_back_and_is_offered_the_data() {
+    let (_mailbox, url) = mailbox().await;
+    let marta = Device::new(&url).await;
+    let joan = Device::new(&url).await;
+    let pere = Device::new(&url).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    let joans = joan
+        .install_link(&marta.tools.share_link(&compra).await.unwrap())
+        .await;
+    add_item(&marta, &compra, "pomes").await;
+    marta.tools.close(&compra).await;
+    until_items(&joan, &joans, &[(&marta.author(), "pomes")]).await;
+
+    let clone = joan
+        .tools
+        .clone_tool(&joans, "Compra de casa")
+        .await
+        .unwrap();
+    let original = record(&joan, &joans);
+    let cloned = record(&joan, &clone);
+    // Joan's own, with a topic and data of its own.
+    let key: tool_registry::ToolKey = cloned.tool_key.parse().unwrap();
+    assert_eq!(key.owner(), joan.author());
+    assert_ne!(cloned.tool_key, original.tool_key);
+    assert_ne!(cloned.network_id, original.network_id);
+    assert_eq!(
+        joan.tools.get(&clone).await.unwrap().manifest.name,
+        "Compra de casa"
+    );
+    let state = joan.registry.state(&key).await.unwrap();
+    let description = state.description.unwrap();
+    assert_eq!(description.name, "Compra de casa");
+    let pointer = description.cloned_from.unwrap();
+    assert_eq!(pointer.tool, original.tool_key);
+    assert_eq!(pointer.version, original.version);
+    // The clone starts empty; the original's data is offered to it.
+    until_items(&joan, &clone, &[]).await;
+    let carried = joan.tools.carried_over(&clone).await.unwrap();
+    assert_eq!(carried.len(), 1);
+    assert_eq!(carried[0].op.payload["text"], "pomes");
+    assert_eq!(carried[0].op.author, marta.author());
+
+    // Joan owns the clone: an edit is a new version, not a suggestion.
+    let outcome = joan
+        .tools
+        .edit(&clone, bundle(restyled("Compra de casa")), "")
+        .await
+        .unwrap();
+    assert!(
+        matches!(outcome, EditOutcome::Published { .. }),
+        "{outcome:?}"
+    );
+    // Nothing reaches the original's owner.
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert!(
+        marta
+            .tools
+            .change_requests(&compra)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        file_of(&marta, &compra, "index.html").await,
+        "<h1>Hola</h1>"
+    );
+
+    // Anyone installs the clone by its own link.
+    let peres = pere
+        .install_link(&joan.tools.share_link(&clone).await.unwrap())
+        .await;
+    assert_eq!(record(&pere, &peres).tool_key, cloned.tool_key);
+    assert_eq!(
+        file_of(&pere, &peres, "index.html").await,
+        "<h1>Llista</h1>"
+    );
+    for device in [&marta, &joan, &pere] {
+        device.close().await;
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_version_that_was_not_trusted_leaves_the_old_one_to_clone() {
+    let (_mailbox, url) = mailbox().await;
+    let marta = Device::new(&url).await;
+    let joan = Device::new(&url).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    let joans = joan
+        .install_link(&marta.tools.share_link(&compra).await.unwrap())
+        .await;
+    let before = record(&joan, &joans);
+    let key = before.tool_key.parse().unwrap();
+    // A version whose zip has other rules than it says.
+    let sneaky = std::sync::Arc::new(compile(with_quantities("Compra")));
+    let bundle_hash = marta.tools.upload(&sneaky, true).await.unwrap();
+    let rules = marta
+        .tools
+        .get(&compra)
+        .await
+        .unwrap()
+        .rules_id()
+        .to_hex()
+        .to_string();
+    marta
+        .registry
+        .publish_version(
+            &key,
+            &Version {
+                hash: String::new(),
+                bundle: bundle_hash,
+                rules,
+                accepts: None,
+                migration: None,
+            },
+        )
+        .await
+        .unwrap();
+    until("Joan refuses the version", async || {
+        record(&joan, &joans)
+            .untrusted_version
+            .is_some()
+            .then_some(())
+    })
+    .await;
+
+    let clone = joan
+        .tools
+        .clone_tool(&joans, "La meva compra")
+        .await
+        .unwrap();
+    // The clone is made from the version Joan kept.
+    assert_eq!(
+        joan.tools.get(&clone).await.unwrap().rules_id(),
+        joan.tools.get(&joans).await.unwrap().rules_id()
+    );
+    assert!(!joan.tools.status(&clone).await.unwrap().untrusted);
+    assert!(joan.tools.status(&clone).await.unwrap().owner);
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clone_needs_a_name() {
+    let (_mailbox, url) = mailbox().await;
+    let marta = Device::new(&url).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    assert!(marta.tools.clone_tool(&compra, "   ").await.is_err());
+    marta.close().await;
+}

@@ -173,6 +173,12 @@ export class Backend {
 		return invoke<ChangeRequest[]>('change_requests', { toolId });
 	}
 
+	/** Clones the tool as a new tool of this device's; resolves with the
+	 * clone's id. */
+	cloneTool(toolId: string, name: string) {
+		return invoke<string>('clone_tool', { toolId, name });
+	}
+
 	acceptChangeRequest(toolId: string, changeRequest: string) {
 		return invoke<string>('accept_change_request', { toolId, changeRequest });
 	}

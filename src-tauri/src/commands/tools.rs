@@ -151,6 +151,17 @@ pub async fn accept_change_request(
     Ok(tools.accept(&tool_id, &change_request).await?)
 }
 
+/// Clones the tool as a new tool of this device's, called `name`; gives the
+/// clone's id.
+#[tauri::command]
+pub async fn clone_tool(
+    tools: State<'_, Tools>,
+    tool_id: String,
+    name: String,
+) -> Result<String, CommandError> {
+    Ok(tools.clone_tool(&tool_id, &name).await?)
+}
+
 /// The tool files the system opened with the app since the last call.
 #[tauri::command]
 pub fn take_opened_files(opened: State<'_, OpenedFiles>) -> Vec<String> {
