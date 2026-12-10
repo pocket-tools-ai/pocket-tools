@@ -1,8 +1,13 @@
 <script lang="ts">
-	import { backend } from './backend';
+	import type { ToolApi } from './backend';
 
-	let { toolId, reloadCount = 0 }: { toolId: string; reloadCount?: number } =
-		$props();
+	/** Shows the tool at `src`, and answers its calls with `api`. A change
+	 * of `reloadCount` loads it again. */
+	let {
+		api,
+		src,
+		reloadCount = 0,
+	}: { api: ToolApi; src: string; reloadCount?: number } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
 	const stopUpdates = new Map<number, () => void>();
@@ -25,7 +30,7 @@
 
 	async function answerCall({ id, method, args }: ToolMessage) {
 		try {
-			const value = await backend.toolApi(toolId).call(method, args);
+			const value = await api.call(method, args);
 			answer({ kind: 'result', id, value });
 		} catch (error) {
 			answer({ kind: 'result', id, error: String(error) });
@@ -40,7 +45,6 @@
 		if (message.kind === 'call') answerCall(message);
 		if (message.kind === 'subscribe') {
 			const { subscription, topicId, what } = message;
-			const api = backend.toolApi(toolId);
 			const update = (value: unknown) =>
 				answer({ kind: 'update', subscription, value });
 			const stop =
@@ -59,9 +63,9 @@
 
 	$effect(() => {
 		window.addEventListener('message', onMessage);
-		const stopEphemeral = backend
-			.toolApi(toolId)
-			.onEphemeral(message => answer({ kind: 'ephemeral', message }));
+		const stopEphemeral = api.onEphemeral(message =>
+			answer({ kind: 'ephemeral', message }),
+		);
 		return () => {
 			window.removeEventListener('message', onMessage);
 			stopEphemeral();
@@ -77,7 +81,7 @@
 		title="tool"
 		data-testid="tool-frame"
 		sandbox="allow-scripts allow-forms"
-		src={backend.toolUrl(toolId, 'index.html')}
+		{src}
 	></iframe>
 {/key}
 

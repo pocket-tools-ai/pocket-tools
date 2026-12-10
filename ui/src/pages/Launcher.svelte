@@ -78,9 +78,47 @@
 		});
 	}
 
-	/** Applies an edited zip: the author's is the tool's newest version;
-	 * anyone else's goes to the author. */
-	async function edit(tool: Tool, status: ToolStatus | undefined) {
+	/** `fresh` for a tool that begins in the editor, from nothing. */
+	function showEditor(editorId: string, name: string, fresh = false) {
+		const query = new URLSearchParams({ name, ...(fresh && { fresh: '' }) });
+		f7.views.main.router.navigate(`/editor/${editorId}/?${query}`);
+	}
+
+	/** Opens the tool in the tool editor, to change it by talking. */
+	async function openEditor(tool: Tool) {
+		const opening = f7.dialog.preloader(m.editor_opening());
+		try {
+			const editorId = await backend.openEditor(tool.id);
+			showEditor(editorId, tool.name);
+		} catch (error) {
+			f7.dialog.alert(escapeHtml(String(error)), m.editor_open_failed());
+		} finally {
+			opening.close();
+		}
+	}
+
+	/** A tool that begins in the tool editor, from nothing but a name. */
+	function createByTalking() {
+		f7.dialog.prompt(
+			m.launcher_create_name(),
+			m.launcher_make(),
+			async typed => {
+				const name = typed.trim();
+				if (!name) return;
+				try {
+					const editorId = await backend.createInEditor(name);
+					showEditor(editorId, name, true);
+				} catch (error) {
+					f7.dialog.alert(escapeHtml(String(error)), m.editor_open_failed());
+				}
+			},
+		);
+	}
+
+	/** Applies an edited zip, as a coding agent elsewhere hands it back: the
+	 * author's is the tool's newest version; anyone else's goes to the
+	 * author. */
+	async function editFromFile(tool: Tool, status: ToolStatus | undefined) {
 		const zip = await pickToolFile();
 		if (!zip) return;
 		status ??= await backend.toolStatus(tool.id).catch(() => undefined);
@@ -224,8 +262,27 @@
 		}
 	}
 
-	/** Tools are made by an AI agent that follows the guide on the website;
-	 * the link it ends with opens here on its own. */
+	/** A tool is made here, by talking, or by an AI agent elsewhere. */
+	function offerToMakeATool() {
+		f7.dialog
+			.create({
+				title: m.launcher_make(),
+				verticalButtons: true,
+				buttons: [
+					{
+						text: m.launcher_create_talk(),
+						strong: true,
+						onClick: createByTalking,
+					},
+					{ text: m.launcher_create_agent(), onClick: explainMakingATool },
+					{ text: m.cancel() },
+				],
+			})
+			.open();
+	}
+
+	/** An AI agent elsewhere follows the guide on the website; the link it
+	 * ends with opens here on its own. */
 	function explainMakingATool() {
 		offerToCopy({
 			title: m.launcher_make(),
@@ -269,7 +326,7 @@
 		<NavRight>
 			<Link
 				iconOnly
-				onclick={explainMakingATool}
+				onclick={offerToMakeATool}
 				data-testid="launcher-make"
 				aria-label={m.launcher_make()}
 			>
@@ -335,9 +392,20 @@
 					class="list-button item-link popover-close"
 					href="#edit"
 					data-testid="tool-menu-edit"
-					onclick={() => toolOfTheMenu && edit(toolOfTheMenu, statusOfTheMenu)}
+					onclick={() => toolOfTheMenu && openEditor(toolOfTheMenu)}
 				>
 					{m.tool_edit()}
+				</a>
+			</li>
+			<li>
+				<a
+					class="list-button item-link popover-close"
+					href="#edit-file"
+					data-testid="tool-menu-edit-file"
+					onclick={() =>
+						toolOfTheMenu && editFromFile(toolOfTheMenu, statusOfTheMenu)}
+				>
+					{m.tool_edit_file()}
 				</a>
 			</li>
 			<li>

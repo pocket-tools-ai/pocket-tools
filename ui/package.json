@@ -6,8 +6,9 @@
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build",
-		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && prettier --check 'src/**/*.{ts,svelte}'",
-		"format": "prettier --write 'src/**/*.{ts,svelte}'"
+		"check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && prettier --check '{src,tests}/**/*.{ts,svelte,mjs}' && pnpm test",
+		"test": "node --import ./tests/resolve-ts.mjs --test 'tests/**/*.test.ts'",
+		"format": "prettier --write '{src,tests}/**/*.{ts,svelte,mjs}'"
 	},
 	"dependencies": {
 		"@mdi/js": "^7.4.47",

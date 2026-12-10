@@ -1,9 +1,11 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { signal } from 'signalium';
 
+import { DraftToolApi } from './draft-tool-api';
 import { m } from './paraglide/messages.js';
 import { subscribe } from './subscriptions';
 import { TauriToolApi } from './tauri-tool-api';
+import type { VoiceSession } from './voice/voice';
 
 const TOOL_SCHEME = 'tool';
 const BLOBS_SCHEME = 'blobs';
@@ -105,6 +107,23 @@ export interface ChangeRequest {
 	acceptable: boolean;
 }
 
+/** What came of a change asked for in the tool editor. */
+export interface ChangeTold {
+	/** What the coding model says it did, for the person. */
+	said: string;
+	/** Whether the tool on show is other than before. */
+	changed: boolean;
+	/** How many things written in the editor the changed rules refuse, and
+	 * so are gone from it. */
+	dropped: number;
+}
+
+/** What became of a tool editor's draft when the person was done. */
+export type Finished =
+	| { kind: 'created'; toolId: string }
+	| { kind: 'published' }
+	| { kind: 'requested'; applied: boolean };
+
 export class Backend {
 	tools = signal<Tool[]>([]);
 	private toolApis = new Map<string, ToolApi>();
@@ -169,6 +188,58 @@ export class Backend {
 			zip: [...zip],
 			summary,
 		});
+	}
+
+	/** Starts editing the tool, on a draft of its files and a copy of its
+	 * data; resolves with the editor's id. */
+	openEditor(toolId: string) {
+		return invoke<string>('open_editor', { toolId });
+	}
+
+	/** Starts editing a blank tool, which becomes a tool when the person is
+	 * done; resolves with the editor's id. */
+	createInEditor(name: string) {
+		return invoke<string>('create_in_editor', { name });
+	}
+
+	/** Has the coding agent change the editor's draft. Rejects with
+	 * `stopped` if `stopRequest` cut it short. */
+	requestChange(editorId: string, request: string) {
+		return invoke<ChangeTold>('request_change', { editorId, request });
+	}
+
+	/** Has the coding agent answer a question about the draft. */
+	askQuestion(editorId: string, question: string) {
+		return invoke<string>('ask_question', { editorId, question });
+	}
+
+	stopRequest(editorId: string) {
+		return invoke<void>('stop_request', { editorId });
+	}
+
+	/** The draft becomes an edit of its tool, or a new tool. Resolves with
+	 * what became of it, or nothing if nothing was changed. */
+	finishEditing(editorId: string) {
+		return invoke<Finished | null>('finish_editing', { editorId });
+	}
+
+	discardEditing(editorId: string) {
+		return invoke<void>('discard_editing', { editorId });
+	}
+
+	/** A session with the voice model, to talk to it directly. */
+	voiceSession() {
+		return invoke<VoiceSession>('voice_session');
+	}
+
+	/** Where the draft of a tool editor is shown from. */
+	draftUrl(editorId: string, path: string) {
+		return this.toolUrl(`${editorId}.draft`, path);
+	}
+
+	/** What answers the draft's calls: the editor's stand-in backend. */
+	draftApi(editorId: string): ToolApi {
+		return new DraftToolApi(editorId);
 	}
 
 	toolStatus(toolId: string) {
