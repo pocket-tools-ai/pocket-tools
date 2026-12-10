@@ -53,7 +53,10 @@
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>
 	<div class="full-screen">
 		{#if networkOpen}
-			<ToolFrame {toolId} />
+			<ToolFrame
+				api={backend.toolApi(toolId)}
+				src={backend.toolUrl(toolId, 'index.html')}
+			/>
 		{/if}
 	</div>
 	<!-- The tool fills the screen and swallows every touch, so the app keeps
