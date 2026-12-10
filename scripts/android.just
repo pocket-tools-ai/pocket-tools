@@ -1,16 +1,18 @@
 set working-directory := '..'
 
 # --host makes Tauri serve the dev URL on the LAN IP so the phone reaches Vite
-# and its hot reload. The mailbox of `just dev` listens on this computer only:
-# adb reverse lets the phone reach it at the same address.
+# and its hot reload. The mailbox and the agent gateway of `just dev` listen on
+# this computer only: adb reverse lets the phone reach them at the same address.
 #
 # run the app on a connected phone, reloading as the code changes
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
-    if [ -n "${MAILBOX_PORT:-}" ]; then
-        nix develop git+file:.#androidDev --command adb reverse "tcp:$MAILBOX_PORT" "tcp:$MAILBOX_PORT"
-    fi
+    for port in "${MAILBOX_PORT:-}" "${AGENT_GATEWAY_PORT:-}"; do
+        if [ -n "$port" ]; then
+            nix develop git+file:.#androidDev --command adb reverse "tcp:$port" "tcp:$port"
+        fi
+    done
     nix develop git+file:.#androidDev --command pnpm tauri android dev --host
 
 # create the android project in src-tauri/gen/android, once

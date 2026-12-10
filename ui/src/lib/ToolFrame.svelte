@@ -1,13 +1,8 @@
 <script lang="ts">
 	import type { ToolApi } from './backend';
 
-	/** Shows the tool at `src`, and answers its calls with `api`. A change
-	 * of `reloadCount` loads it again. */
-	let {
-		api,
-		src,
-		reloadCount = 0,
-	}: { api: ToolApi; src: string; reloadCount?: number } = $props();
+	/** Shows the tool at `src`, and answers its calls with `api`. */
+	let { api, src }: { api: ToolApi; src: string } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
 	const stopUpdates = new Map<number, () => void>();
@@ -74,16 +69,14 @@
 	});
 </script>
 
-{#key reloadCount}
-	<!-- No allow-same-origin: the tool must not reach the shell or its storage. -->
-	<iframe
-		bind:this={frame}
-		title="tool"
-		data-testid="tool-frame"
-		sandbox="allow-scripts allow-forms"
-		{src}
-	></iframe>
-{/key}
+<!-- No allow-same-origin: the tool must not reach the shell or its storage. -->
+<iframe
+	bind:this={frame}
+	title="tool"
+	data-testid="tool-frame"
+	sandbox="allow-scripts allow-forms"
+	{src}
+></iframe>
 
 <style>
 	iframe {

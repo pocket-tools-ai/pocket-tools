@@ -80,7 +80,7 @@
 
 	/** `fresh` for a tool that begins in the editor, from nothing. */
 	function showEditor(editorId: string, name: string, fresh = false) {
-		const query = new URLSearchParams({ name, ...(fresh && { fresh: '' }) });
+		const query = `name=${encodeURIComponent(name)}${fresh ? '&fresh=1' : ''}`;
 		f7.views.main.router.navigate(`/editor/${editorId}/?${query}`);
 	}
 

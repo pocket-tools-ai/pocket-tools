@@ -141,6 +141,26 @@ async fn a_coding_call_is_made_with_the_gateways_key_and_model() {
 }
 
 #[tokio::test]
+async fn only_tools_the_phone_runs_itself_reach_the_coding_model() {
+    let provider = Provider::answering(vec![said(json!([]))]);
+    let gateway = gateway_coding_with(&provider).await;
+    let own = json!({ "name": "list_files", "description": "Lists files", "input_schema": { "type": "object" } });
+    let call = |tools: Value| {
+        let body = json!({ "messages": [{ "role": "user", "content": "Hola" }], "tools": tools });
+        let url = format!("{gateway}/coding/messages");
+        async move { post_json(&url, &body).await.0 }
+    };
+
+    // One the provider would run, and bill for, is not passed on.
+    let searching = json!({ "type": "web_search_20250305", "name": "web_search" });
+    assert_eq!(call(json!([own, searching])).await, StatusCode::BAD_REQUEST);
+    assert!(provider.calls().is_empty());
+
+    assert_eq!(call(json!([own])).await, StatusCode::OK);
+    assert_eq!(provider.calls()[0].body["tools"], json!([own]));
+}
+
+#[tokio::test]
 async fn the_agents_model_talks_to_the_coding_model_through_the_gateway() {
     let thinking = json!({ "type": "thinking", "thinking": "…", "signature": "abc" });
     let provider = Provider::answering(vec![

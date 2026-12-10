@@ -7,7 +7,7 @@ See [the tool editor](../../docs/tool-editor.md).
 
 | Route | Does |
 | --- | --- |
-| `POST /coding/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model and answers what it answered, errors too. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`; it sets `model` and `cache_control` itself and caps `max_tokens`. `503` without a key |
+| `POST /coding/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model and answers what it answered, errors too. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`; it sets `model` and `cache_control` itself, caps `max_tokens`, and refuses tools the provider would run itself. `503` without a key |
 | `POST /voice/session` | Mints a [Live API token](https://ai.google.dev/gemini-api/docs/live-api/ephemeral-tokens) that starts one session within a minute, good for half an hour, tied to the voice model. Answers `{ provider, url, token, model }`: the phone opens `url` with the token and talks to the model directly. `503` without a key |
 | `GET /health` | `{ "status": "ok" }` |
 

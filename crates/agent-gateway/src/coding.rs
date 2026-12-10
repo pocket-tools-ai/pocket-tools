@@ -12,6 +12,16 @@ use crate::{ApiError, AppState};
 /// model, with what key) or nobody's (streaming, server-side tools).
 const RELAYED: [&str; 4] = ["system", "messages", "tools", "tool_choice"];
 
+/// Whether every tool offered is one the phone runs itself: a name, a
+/// description and a schema. The provider's own tools, which it runs and
+/// bills for (searching the web, running code), have a `type`.
+fn own_tools(tools: &Value) -> bool {
+    let own = |tool: &Value| {
+        tool.get("input_schema").is_some() && tool.get("type").is_none_or(|kind| kind == "custom")
+    };
+    tools.as_array().is_some_and(|tools| tools.iter().all(own))
+}
+
 /// Relays one call to the coding model's Messages API, and its answer back
 /// as it came, errors too. If the phone goes away, so does the call.
 pub(crate) async fn messages(
@@ -31,6 +41,12 @@ pub(crate) async fn messages(
             "a call is a JSON object".to_string(),
         ));
     };
+    if !asked.get("tools").is_none_or(own_tools) {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "only tools the phone runs itself can be offered to the model".to_string(),
+        ));
+    }
     let mut call = Map::new();
     for field in RELAYED {
         if let Some(value) = asked.get(field) {
