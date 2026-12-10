@@ -14,3 +14,5 @@ procs:
     shell: just dev mailbox
   tools-server:
     shell: just dev tools-server
+  gateway:
+    shell: just dev gateway

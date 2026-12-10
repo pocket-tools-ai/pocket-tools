@@ -1,3 +1,5 @@
+pub mod report;
+
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rand::{RngExt, SeedableRng, seq::IndexedRandom};

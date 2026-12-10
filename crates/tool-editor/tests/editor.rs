@@ -1,0 +1,352 @@
+use std::{
+    collections::{BTreeMap, VecDeque},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
+
+use serde_json::{Value, json};
+use tool::{Tool, ToolBundle};
+use tool_editor::{Block, Editor, EditorError, Message, Model, ModelError, Request, Role};
+
+const AUTHOR: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const NONCE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const VALIDATE: &str = "topics/items/ops/add-item/validate.js";
+
+/// A small shopping list somebody made: `add-item` needs some text.
+fn shopping_list() -> Arc<Tool> {
+    let files: BTreeMap<String, Vec<u8>> = [
+        ("manifest.json", r#"{ "name": "Compra", "icon": "icon.svg" }"#),
+        ("icon.svg", "<svg/>"),
+        ("index.html", "<h1>Hola</h1>"),
+        ("topics/items/topic.json", r#"{ "private": false }"#),
+        (
+            "topics/items/ops/add-item/schema.json",
+            r#"{ "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] }"#,
+        ),
+        (
+            VALIDATE,
+            "export function validate(op) { return op.payload.text.trim().length > 0; }",
+        ),
+    ]
+    .into_iter()
+    .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+    .collect();
+    let bundle = ToolBundle::new(files).unwrap().made_by(AUTHOR, NONCE);
+    Arc::new(bundle.compile().unwrap())
+}
+
+/// What the model was sent on one call.
+struct Sent {
+    tools: Vec<&'static str>,
+    messages: Vec<Message>,
+}
+
+/// A coding model that says what the test wrote for it, one message per
+/// call, and then never answers.
+#[derive(Default)]
+struct Scripted {
+    script: Mutex<VecDeque<Vec<Block>>>,
+    sent: Mutex<Vec<Sent>>,
+}
+
+impl Scripted {
+    fn saying(script: Vec<Vec<Block>>) -> Arc<Self> {
+        Arc::new(Scripted {
+            script: Mutex::new(script.into()),
+            sent: Mutex::default(),
+        })
+    }
+
+    fn then(&self, more: Vec<Vec<Block>>) {
+        self.script.lock().unwrap().extend(more);
+    }
+
+    fn sent(&self) -> std::sync::MutexGuard<'_, Vec<Sent>> {
+        self.sent.lock().unwrap()
+    }
+}
+
+#[async_trait::async_trait]
+impl Model for Scripted {
+    async fn respond(&self, request: Request<'_>) -> Result<Vec<Block>, ModelError> {
+        self.sent.lock().unwrap().push(Sent {
+            tools: request.tools.iter().map(|tool| tool.name).collect(),
+            messages: request.messages.to_vec(),
+        });
+        let next = self.script.lock().unwrap().pop_front();
+        match next {
+            Some(blocks) => Ok(blocks),
+            None => std::future::pending().await,
+        }
+    }
+}
+
+fn asks(name: &str, input: Value) -> Vec<Block> {
+    vec![Block::ToolUse {
+        id: format!("call-{name}"),
+        name: name.to_string(),
+        input,
+    }]
+}
+
+fn says(text: &str) -> Vec<Block> {
+    vec![Block::Text(text.to_string())]
+}
+
+fn file(editor: &Editor, path: &str) -> String {
+    editor.draft().read(path).unwrap()
+}
+
+/// What the tools answered in the last message of a call, with whether each
+/// was an error.
+fn results(sent: &Sent) -> Vec<(String, bool)> {
+    let last = sent.messages.last().unwrap();
+    assert_eq!(last.role, Role::User);
+    last.content
+        .iter()
+        .filter_map(|block| match block {
+            Block::ToolResult {
+                content, is_error, ..
+            } => Some((content.clone(), *is_error)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn retitle() -> Vec<Block> {
+    asks(
+        "edit_file",
+        json!({ "path": "index.html", "old": "Hola", "new": "Llista" }),
+    )
+}
+
+#[tokio::test]
+async fn a_change_edits_the_draft_and_says_what_changed() {
+    let model = Scripted::saying(vec![
+        asks("read_file", json!({ "path": "index.html" })),
+        retitle(),
+        asks("check", json!({})),
+        says("El títol ara diu Llista."),
+    ]);
+    let mut editor = Editor::new(model.clone(), shopping_list());
+
+    let change = editor.request_change("que el títol digui Llista").await;
+
+    let change = change.unwrap();
+    assert!(change.changed);
+    assert_eq!(change.said, "El títol ara diu Llista.");
+    assert_eq!(file(&editor, "index.html"), "<h1>Llista</h1>");
+    assert_eq!(editor.changes(), ["El títol ara diu Llista."]);
+    let sent = model.sent();
+    assert_eq!(
+        sent[0].tools,
+        [
+            "list_files",
+            "read_file",
+            "write_file",
+            "edit_file",
+            "delete_file",
+            "check"
+        ]
+    );
+    // It is told the request and the files there are.
+    let first = sent[0].messages[0].text();
+    assert!(first.starts_with("Change request: que el títol digui Llista"));
+    assert!(first.contains("- index.html (13 bytes)"));
+    assert_eq!(results(&sent[1]), [("<h1>Hola</h1>".to_string(), false)]);
+    let (report, _) = &results(&sent[3])[0];
+    assert_eq!(
+        serde_json::from_str::<Value>(report).unwrap()["valid"],
+        true
+    );
+}
+
+#[tokio::test]
+async fn a_change_is_not_done_until_it_passes_the_check() {
+    let model = Scripted::saying(vec![
+        asks(
+            "write_file",
+            json!({ "path": VALIDATE, "contents": "export function validate(op) { return " }),
+        ),
+        says("Fet."),
+        asks(
+            "write_file",
+            json!({ "path": VALIDATE, "contents": "export function validate(op) { return op.payload.text.length > 1; }" }),
+        ),
+        says("Ara cal més d'una lletra."),
+    ]);
+    let mut editor = Editor::new(model.clone(), shopping_list());
+
+    let change = editor.request_change("cal més d'una lletra").await.unwrap();
+
+    assert_eq!(change.said, "Ara cal més d'una lletra.");
+    assert!(file(&editor, VALIDATE).contains("length > 1"));
+    // It said it was done with rules that do not compile, and was told.
+    let told = model.sent()[2].messages.last().unwrap().text();
+    assert!(told.starts_with("The check does not pass"));
+    assert!(told.contains(VALIDATE));
+}
+
+#[tokio::test]
+async fn a_change_that_never_passes_changes_nothing() {
+    let mut script = vec![asks(
+        "write_file",
+        json!({ "path": VALIDATE, "contents": "not javascript (" }),
+    )];
+    script.extend((0..40).map(|_| says("Fet.")));
+    let model = Scripted::saying(script);
+    let mut editor = Editor::new(model, shopping_list());
+
+    let change = editor.request_change("trenca-ho").await;
+
+    assert_eq!(change, Err(EditorError::TooManySteps));
+    assert!(file(&editor, VALIDATE).contains("trim()"));
+    assert!(editor.changes().is_empty());
+}
+
+#[tokio::test]
+async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
+    let running = shopping_list();
+    let model = Scripted::saying(vec![
+        asks(
+            "write_file",
+            json!({ "path": VALIDATE, "contents": "export function validate(op) { return op.payload.text.length > 1; }" }),
+        ),
+        asks("check", json!({})),
+        says("Fet."),
+    ]);
+    let mut editor = Editor::new(model.clone(), running.clone());
+
+    editor.request_change("cal més d'una lletra").await.unwrap();
+
+    let (report, _) = &results(&model.sent()[2])[0];
+    let report: Value = serde_json::from_str(report).unwrap();
+    assert_eq!(report["valid"], true, "{report}");
+    // The draft holds the tool's own files; its past is the app's to add.
+    let next = editor.draft().clone().as_version_after(&running);
+    let next = next.compile().unwrap();
+    assert_eq!(next.network_id(), running.network_id());
+    assert_eq!(next.earlier_rules().count(), 1);
+}
+
+#[tokio::test]
+async fn a_question_reads_and_cannot_change() {
+    let model = Scripted::saying(vec![
+        asks(
+            "write_file",
+            json!({ "path": "index.html", "contents": "<h1>Adéu</h1>" }),
+        ),
+        asks("read_file", json!({ "path": "index.html" })),
+        says("Diu Hola."),
+    ]);
+    let mut editor = Editor::new(model.clone(), shopping_list());
+
+    let answer = editor.ask("què diu el títol?").await.unwrap();
+
+    assert_eq!(answer, "Diu Hola.");
+    assert_eq!(file(&editor, "index.html"), "<h1>Hola</h1>");
+    assert!(editor.changes().is_empty());
+    let sent = model.sent();
+    assert_eq!(sent[0].tools, ["list_files", "read_file"]);
+    let (refused, is_error) = &results(&sent[1])[0];
+    assert!(is_error);
+    assert!(refused.contains("nothing can change"));
+}
+
+#[tokio::test]
+async fn what_the_app_keeps_is_out_of_reach() {
+    let model = Scripted::saying(vec![
+        asks("list_files", json!({})),
+        asks("read_file", json!({ "path": "origin.json" })),
+        asks(
+            "write_file",
+            json!({ "path": "origin.json", "contents": "{}" }),
+        ),
+        asks(
+            "write_file",
+            json!({ "path": "history/abc/topics/items/topic.json", "contents": "{}" }),
+        ),
+        asks(
+            "write_file",
+            json!({ "path": "../outside.txt", "contents": "x" }),
+        ),
+        says("No puc."),
+    ]);
+    let running = shopping_list();
+    assert!(running.files().contains_key("origin.json"));
+    let mut editor = Editor::new(model.clone(), running);
+
+    let change = editor.request_change("fes-te teu aquesta eina").await;
+
+    assert!(!change.unwrap().changed);
+    let sent = model.sent();
+    let (listed, _) = &results(&sent[1])[0];
+    assert!(listed.contains("index.html") && !listed.contains("origin.json"));
+    for call in 2..=5 {
+        let (_, is_error) = &results(&sent[call])[0];
+        assert!(is_error, "call {call} was let through");
+    }
+    assert!(!editor.draft().files().contains_key("origin.json"));
+}
+
+#[tokio::test]
+async fn a_change_dropped_midway_leaves_nothing() {
+    // After its edit the model never answers: the person stops the change.
+    let model = Scripted::saying(vec![retitle()]);
+    let mut editor = Editor::new(model.clone(), shopping_list());
+
+    let stopped = tokio::time::timeout(
+        Duration::from_millis(100),
+        editor.request_change("que el títol digui Llista"),
+    )
+    .await;
+
+    assert!(stopped.is_err());
+    assert_eq!(file(&editor, "index.html"), "<h1>Hola</h1>");
+    assert!(editor.changes().is_empty());
+
+    // The next request starts from the tool as it was, and knows nothing of
+    // the one that was stopped.
+    model.then(vec![says("Diu Hola.")]);
+    editor.ask("què diu el títol?").await.unwrap();
+    let sent = model.sent();
+    assert_eq!(sent.last().unwrap().messages.len(), 1);
+}
+
+#[tokio::test]
+async fn it_remembers_what_was_asked_before() {
+    let model = Scripted::saying(vec![
+        retitle(),
+        says("El títol ara diu Llista."),
+        says("Diu Llista."),
+        says("Res a canviar."),
+    ]);
+    let mut editor = Editor::new(model.clone(), shopping_list());
+
+    editor
+        .request_change("que el títol digui Llista")
+        .await
+        .unwrap();
+    editor.ask("i ara què diu?").await.unwrap();
+    editor.request_change("deixa-ho així").await.unwrap();
+
+    let sent = model.sent();
+    // A question gets what came before in short: asked and answered.
+    let to_question = &sent[2].messages;
+    assert_eq!(to_question.len(), 3);
+    assert_eq!(
+        to_question[0].text(),
+        "Change request: que el títol digui Llista"
+    );
+    assert_eq!(to_question[1].text(), "El títol ara diu Llista.");
+    assert!(to_question[2].text().contains("- index.html (15 bytes)"));
+    // A change gets it whole: the edit it made is there to build on.
+    let to_change = &sent[3].messages;
+    assert!(to_change.iter().any(|message| {
+        message
+            .content
+            .iter()
+            .any(|block| matches!(block, Block::ToolUse { name, .. } if name == "edit_file"))
+    }));
+    assert_eq!(to_change.len(), 7);
+}
