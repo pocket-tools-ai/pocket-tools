@@ -94,6 +94,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-gateway"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "chrono",
+ "clap",
+ "governor",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tool-editor",
+ "tower-http",
+ "tower_governor",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2606,26 +2626,6 @@ dependencies = [
  "memchr",
  "pin-project-lite",
  "slab",
-]
-
-[[package]]
-name = "gateway"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "chrono",
- "clap",
- "governor",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "tokio",
- "tool-editor",
- "tower-http",
- "tower_governor",
- "tracing",
- "tracing-subscriber",
 ]
 
 [[package]]

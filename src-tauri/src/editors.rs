@@ -20,7 +20,7 @@ use crate::tools::{EditOutcome, Tools, ToolsError};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
-    #[error("this build has no gateway to reach the tool editor's models through")]
+    #[error("this build has no agent gateway to reach the tool editor's models through")]
     NoGateway,
     #[error("the tool is not open in the tool editor")]
     NotEditing,
@@ -54,7 +54,7 @@ struct Session {
     stop: Notify,
 }
 
-/// How long the gateway may take to mint a voice session.
+/// How long the agent gateway may take to mint a voice session.
 const VOICE_PATIENCE: Duration = Duration::from_secs(15);
 
 /// Every tool being edited on this device.
@@ -66,7 +66,7 @@ pub struct Editors {
 }
 
 impl Editors {
-    /// `gateway_url` is where the gateway that holds the models' keys answers.
+    /// `gateway_url` is where the agent gateway that holds the models' keys answers.
     pub fn new(gateway_url: Option<String>) -> Self {
         let model = gateway_url
             .as_deref()

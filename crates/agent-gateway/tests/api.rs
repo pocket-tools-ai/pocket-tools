@@ -11,7 +11,7 @@ use axum::{
     http::{HeaderMap, StatusCode},
     routing::post,
 };
-use gateway::{Config, RateLimit, router};
+use agent_gateway::{Config, RateLimit, router};
 use serde_json::{Value, json};
 use tool_editor::{Block, GatewayModel, Message, Model, ModelError, Request};
 

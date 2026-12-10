@@ -1,11 +1,11 @@
 use std::net::SocketAddr;
 
 use clap::Parser;
-use gateway::{Config, router};
+use agent_gateway::{Config, router};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Parser, Debug)]
-#[command(name = "gateway")]
+#[command(name = "agent-gateway")]
 #[command(
     about = "Holds the keys of the tool editor's models: relays the coding model's calls and mints voice session tokens"
 )]
@@ -44,7 +44,7 @@ async fn main() -> anyhow::Result<()> {
     tracing_subscriber::registry()
         .with(
             tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| "gateway=info,tower_http=info".into()),
+                .unwrap_or_else(|_| "agent_gateway=info,tower_http=info".into()),
         )
         .with(tracing_subscriber::fmt::layer())
         .init();
@@ -73,7 +73,7 @@ async fn main() -> anyhow::Result<()> {
     }
     let app = router(config);
     let listener = tokio::net::TcpListener::bind(args.addr).await?;
-    tracing::info!(addr = %args.addr, "gateway listening");
+    tracing::info!(addr = %args.addr, "agent gateway listening");
     axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),

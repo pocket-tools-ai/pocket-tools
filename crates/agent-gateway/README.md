@@ -1,4 +1,4 @@
-# Gateway
+# Agent gateway
 
 Holds the keys of the models the tool editor uses, so that phones hold none.
 See [the tool editor](../../docs/tool-editor.md).
@@ -14,18 +14,18 @@ See [the tool editor](../../docs/tool-editor.md).
 Each client IP is rate-limited per route: 30 coding calls a minute after a
 burst of 60, 5 voice sessions a minute.
 
-**There are no accounts yet**: whoever reaches the gateway spends its keys.
+**There are no accounts yet**: whoever reaches the agent gateway spends its keys.
 Until there is sign-in, run it only where strangers can't reach it.
 
 ## Running it
 
 ```bash
-ANTHROPIC_API_KEY=… GEMINI_API_KEY=… cargo run -p gateway -- --addr 127.0.0.1:3002
+ANTHROPIC_API_KEY=… GEMINI_API_KEY=… cargo run -p agent-gateway -- --addr 127.0.0.1:3002
 ```
 
 `ENV=local just dev` runs it next to the local mailbox and tools server, with
 the keys in `.env.local` (see `.env.local.example`), and starts the app with
-`GATEWAY_URL` pointing at it. A key left out turns that half off.
+`AGENT_GATEWAY_URL` pointing at it. A key left out turns that half off.
 
 | Option | Default |
 | --- | --- |
