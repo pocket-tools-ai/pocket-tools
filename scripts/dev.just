@@ -2,7 +2,7 @@ set working-directory := '..'
 
 import 'mailbox.just'
 
-# start an app instance, a local mailbox server and a local tools server (a second instance from mprocs)
+# start an app instance, a local mailbox server, a local tools server and a local gateway (a second instance from mprocs)
 [default]
 dev:
     #!/usr/bin/env bash
@@ -14,6 +14,9 @@ dev:
     export TOOLS_SERVER_PORT=$(pnpm --silent exec get-port)
     export TOOLS_SERVER_URL="http://127.0.0.1:$TOOLS_SERVER_PORT"
     echo "TOOLS_SERVER_URL=$TOOLS_SERVER_URL"
+    export GATEWAY_PORT=$(pnpm --silent exec get-port)
+    export GATEWAY_URL="http://127.0.0.1:$GATEWAY_PORT"
+    echo "GATEWAY_URL=$GATEWAY_URL"
     pnpm exec mprocs
 
 # start a tauri instance with its own Vite dev server on a free port, so several
@@ -34,6 +37,10 @@ mailbox:
 tools-server:
     mkdir -p .dbs/dev
     cargo run -p tools-server -- --addr 127.0.0.1:${TOOLS_SERVER_PORT:-3001} --mailbox-url ${MAILBOX_URL:-http://127.0.0.1:3000}
+
+# the gateway alone, on GATEWAY_PORT (3002 if unset): the tool editor's models, with the keys in .env.local (ENV=local)
+gateway:
+    cargo run -p gateway -- --addr 127.0.0.1:${GATEWAY_PORT:-3002}
 
 # remove every instance's data and the mailbox's
 clean:

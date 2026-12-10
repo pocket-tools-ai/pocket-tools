@@ -1,0 +1,72 @@
+use axum::{
+    Json,
+    extract::State,
+    http::{StatusCode, header},
+    response::{IntoResponse, Response},
+};
+use serde_json::{Map, Value, json};
+
+use crate::{ApiError, AppState};
+
+/// What a phone may say in a call. The rest is the gateway's to say (which
+/// model, with what key) or nobody's (streaming, server-side tools).
+const RELAYED: [&str; 4] = ["system", "messages", "tools", "tool_choice"];
+
+/// Relays one call to the coding model's Messages API, and its answer back
+/// as it came, errors too. If the phone goes away, so does the call.
+pub(crate) async fn messages(
+    State(state): State<AppState>,
+    Json(asked): Json<Value>,
+) -> Result<Response, ApiError> {
+    let coding = &state.config.coding;
+    let Some(api_key) = &coding.api_key else {
+        return Err(ApiError(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "the coding model is not set up on this gateway".to_string(),
+        ));
+    };
+    let Value::Object(asked) = asked else {
+        return Err(ApiError(
+            StatusCode::BAD_REQUEST,
+            "a call is a JSON object".to_string(),
+        ));
+    };
+    let mut call = Map::new();
+    for field in RELAYED {
+        if let Some(value) = asked.get(field) {
+            call.insert(field.to_string(), value.clone());
+        }
+    }
+    let max_tokens = asked
+        .get("max_tokens")
+        .and_then(Value::as_u64)
+        .map_or(coding.max_tokens, |asked| asked.min(coding.max_tokens));
+    call.insert("max_tokens".to_string(), max_tokens.into());
+    call.insert("model".to_string(), coding.model.clone().into());
+    // Each call repeats the conversation so far: it is read from the cache.
+    call.insert("cache_control".to_string(), json!({ "type": "ephemeral" }));
+
+    let unreachable = |error: reqwest::Error| {
+        tracing::warn!("the coding model could not be reached: {error}");
+        ApiError(
+            StatusCode::BAD_GATEWAY,
+            "the coding model could not be reached".to_string(),
+        )
+    };
+    let answer = state
+        .http
+        .post(format!("{}/v1/messages", coding.api_url))
+        .header("x-api-key", api_key)
+        .header("anthropic-version", &coding.api_version)
+        .timeout(coding.patience)
+        .json(&call)
+        .send()
+        .await
+        .map_err(unreachable)?;
+    let status = StatusCode::from_u16(answer.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+    let body = answer.bytes().await.map_err(unreachable)?;
+    if !status.is_success() {
+        tracing::warn!(%status, "the coding model refused a call");
+    }
+    Ok((status, [(header::CONTENT_TYPE, "application/json")], body).into_response())
+}

@@ -194,6 +194,14 @@ impl ToolBundle {
         Ok(())
     }
 
+    /// Writes the file, whether it is new or replaces one.
+    pub fn write(&mut self, path: &str, contents: &str) -> Result<(), BundleError> {
+        inside(path)?;
+        self.files
+            .insert(path.to_string(), contents.as_bytes().to_vec());
+        Ok(())
+    }
+
     /// Replaces the one place where `old` appears, so an edit can never land
     /// somewhere its author did not look at.
     pub fn edit(&mut self, path: &str, old: &str, new: &str) -> Result<(), BundleError> {
