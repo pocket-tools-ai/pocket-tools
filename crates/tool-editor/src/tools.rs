@@ -120,7 +120,7 @@ fn text<'a>(input: &'a Value, name: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("`{name}` is missing: it must be text"))
 }
 
-fn own_path<'a>(input: &'a Value) -> Result<&'a str, String> {
+fn own_path(input: &Value) -> Result<&str, String> {
     let path = text(input, "path")?;
     if kept_by_the_app(path) {
         return Err(format!(
