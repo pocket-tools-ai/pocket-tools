@@ -24,12 +24,12 @@ pub fn mailbox_url() -> Option<String> {
         .or_else(|| option_env!("MAILBOX_URL").map(str::to_string))
 }
 
-/// Where the gateway that holds the tool editor's models answers. Set by
+/// Where the agent gateway that holds the tool editor's models answers. Set by
 /// `just dev` to the local one, until there is a deployed one.
-pub fn gateway_url() -> Option<String> {
-    std::env::var("GATEWAY_URL")
+pub fn agent_gateway_url() -> Option<String> {
+    std::env::var("AGENT_GATEWAY_URL")
         .ok()
-        .or_else(|| option_env!("GATEWAY_URL").map(str::to_string))
+        .or_else(|| option_env!("AGENT_GATEWAY_URL").map(str::to_string))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -117,7 +117,7 @@ pub fn run() {
                     let _ = updates.emit(tools::UPDATE_READY_EVENT, tool_id);
                 }),
             }));
-            app.manage(editors::Editors::new(gateway_url()));
+            app.manage(editors::Editors::new(agent_gateway_url()));
             app.manage(node);
             app.manage(blobs);
             app.manage(sharing);

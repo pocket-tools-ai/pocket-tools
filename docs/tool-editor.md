@@ -86,11 +86,11 @@ Its tools:
 - A request gets at most 40 turns of the model.
 
 The model is behind a trait (`Model`): one function from a conversation to
-the model's next message. Tests script it. The app's talks to the gateway.
+the model's next message. Tests script it. The app's talks to the agent gateway.
 
-## The gateway
+## The agent gateway
 
-`crates/gateway`, a small server that holds the keys. Phones hold none.
+`crates/agent-gateway`, a small server that holds the keys. Phones hold none.
 
 | Route | Does |
 | --- | --- |
@@ -124,7 +124,7 @@ tool it cannot see.
 
 ## Left out on purpose
 
-- **Who may use the gateway.** There are no accounts yet, so anyone who
+- **Who may use the agent gateway.** There are no accounts yet, so anyone who
   knows its address can spend its keys, slowed only by the rate limit. It
   must not be deployed in the open before sign-in exists.
 - **Trying new rules by hand before publishing them.** Needs the draft to
@@ -133,7 +133,7 @@ tool it cannot see.
   clone is the way to one's own for now.
 - **Undo.** A finished change stays in the draft; the only way back is
   asking for it, or discarding everything.
-- **Deploying the gateway.** It runs next to the local servers in
+- **Deploying the agent gateway.** It runs next to the local servers in
   development; it has no droplet recipe yet.
 - **How good the voice is in Catalan.** Nobody measured it. Catalan is on
   Gemini Live's list of languages, and that is all that is known.

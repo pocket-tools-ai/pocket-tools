@@ -1,4 +1,4 @@
-//! The gateway holds the keys of the models the tool editor uses, so that
+//! The agent gateway holds the keys of the models the tool editor uses, so that
 //! phones hold none. It relays the coding model's calls, and mints the
 //! short-lived tokens phones talk to the voice model with, directly.
 //! Which models those are is the gateway's to say.

@@ -1,4 +1,4 @@
-//! The coding model behind the gateway: the gateway holds the key and picks
+//! The coding model behind the agent gateway: the gateway holds the key and picks
 //! the model; this speaks the Messages API to it.
 
 use std::time::Duration;
@@ -19,8 +19,8 @@ pub struct GatewayModel {
 }
 
 impl GatewayModel {
-    /// `gateway_url` is where the gateway answers, such as
-    /// `https://gateway.einesdebutxaca.cat`.
+    /// `gateway_url` is where the agent gateway answers, such as
+    /// `https://agents.einesdebutxaca.cat`.
     pub fn new(gateway_url: &str) -> Self {
         GatewayModel {
             http: reqwest::Client::new(),
