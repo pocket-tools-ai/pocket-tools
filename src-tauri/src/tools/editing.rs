@@ -155,6 +155,8 @@ impl Tools {
     /// too: what the tool editor works on a copy of. It never leaves the
     /// device.
     pub async fn data(&self, tool_id: &str) -> Result<Vec<TopicData>, ToolsError> {
+        // Not while the tool is removed or moves to another version.
+        let _changing = self.changing.lock().await;
         let tool = self.get(tool_id).await?;
         let read = self.with_node(tool, async |node| {
             let mut data = Vec::new();

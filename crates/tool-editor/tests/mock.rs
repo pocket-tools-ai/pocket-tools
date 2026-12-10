@@ -99,7 +99,7 @@ fn what_is_written_is_judged_by_the_drafts_rules_and_kept_apart() {
 #[test]
 fn it_starts_with_a_copy_of_what_the_tool_has() {
     let running = tool(SOME_TEXT);
-    let rules = running.rules_hash().to_hex().to_string();
+    let rules = running.rules_hash().to_string();
     let mut backend = MockBackend::new(ME.to_string(), running);
     let topic = MockTopic {
         id: "the-real-id".to_string(),
@@ -119,7 +119,7 @@ fn it_starts_with_a_copy_of_what_the_tool_has() {
 #[test]
 fn new_rules_drop_what_was_written_here_and_no_longer_fits_but_never_the_copy() {
     let running = tool(SOME_TEXT);
-    let rules = running.rules_hash().to_hex().to_string();
+    let rules = running.rules_hash().to_string();
     let mut backend = MockBackend::new(ME.to_string(), running.clone());
     let topic = MockTopic {
         id: "the-real-id".to_string(),
@@ -144,7 +144,7 @@ fn new_rules_drop_what_was_written_here_and_no_longer_fits_but_never_the_copy() 
         log.ops[0].rules.clone()
     };
     assert_eq!(rules_of("anna"), rules);
-    assert_eq!(rules_of(ME), stricter.rules_hash().to_hex().to_string());
+    assert_eq!(rules_of(ME), stricter.rules_hash().to_string());
     assert!(add(&mut backend, "the-real-id", "pa").is_err());
 
     // A change of the look alone drops nothing.
