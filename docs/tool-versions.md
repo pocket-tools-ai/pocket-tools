@@ -1,8 +1,8 @@
 # Tool versions
 
 A tool keeps being the same tool, with the same data, while its author changes
-how it looks and what its rules are. This is the ground the edit menu, change
-requests and cloning are built on; none of those are here yet.
+how it looks and what its rules are. Anyone who has it can edit it, and the
+edit goes back to the author. Cloning is not here yet.
 
 ## What a tool is
 
@@ -128,11 +128,60 @@ watched. When the author's newest version isn't the bundle the device has:
 A version that fails the check is refused and remembered; the device stays on
 what it has, and takes the next sound one.
 
-The author publishes with `publish_version(tool_id, zip)`. There is no screen
-for it yet.
+## Editing
+
+Long-press a tool in the launcher → **Edit**, and pick the whole edited
+`.tool` file a coding agent handed back. There is no agent inside the app
+yet.
+
+- **The author's edit** is published as the tool's newest version. Everyone
+  who has the tool moves to it.
+- **Anyone else's edit** goes to the author as a change request, with a
+  sentence saying what changed.
+  - If it only changes the look (same rules), it also runs on their own
+    device straight away, on the same data. It stays until the author's next
+    version arrives, which replaces it. What they share is still the author's
+    version: an edit of one's own is not something anyone can install.
+  - If it changes the rules everyone shares, they stay on the version they
+    have until the author accepts it.
+- An edit of a tool that is open waits for it to close; the person is offered
+  to reload, as with any newer version.
+- The app puts the tool's origin and `history/` into every edit, whatever the
+  edited files said.
+
+### Change requests
+
+They live in `$versions`, next to the versions:
+
+- `change-request`, from anyone but the author:
+  `{ "bundle": <hash of the edited zip>, "rules": <hash of its rules files>, "basedOn": <hash of the version it was made on>, "summary": <up to 500 characters> }`.
+  It must build on the version it names. The edited zip goes to the mailbox
+  for the author to fetch.
+- A `version` may say `"accepts": <hash of a change request>`. It must build
+  on that request. A request is open until a version accepts it.
+- The author publishes versions and doesn't ask; nobody else publishes
+  versions.
+
+The author sees open requests in the launcher's menu and accepts one, which
+publishes it as the newest version. Before that the app fetches the zip and
+checks it is the one the request names, with the rules it names.
+
+**A request made on the newest version can always be accepted. One made on an
+older version only if the rules haven't changed since**: otherwise accepting
+it would quietly undo those rule changes. An older request that only differs
+in look can be accepted, and the author is told it replaces whatever changed
+since.
+
+Requests reach the author while the tool's network runs: while the tool is
+open, or its menu is.
 
 ## Left out on purpose
 
+- **Previewing a change request.** The author accepts on the summary alone,
+  which a stranger wrote. Until there is a preview, the app says so and tells
+  the author to accept only from people they trust.
+- **Declining a change request**, and any limit on how many strangers can
+  send to a tool anyone can install.
 - **Keeping the newest bundle fetchable.** The mailbox keeps a blob for about
   a week. Somebody who installs or updates later than that, with the author
   offline, can't fetch it.

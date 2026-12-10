@@ -1,3 +1,4 @@
+mod editing;
 mod networks;
 mod versions;
 
@@ -10,6 +11,8 @@ use std::{
 };
 
 use tool::{BundleError, Tool, ToolBundle, ToolError};
+
+pub use editing::{ChangeRequestInfo, EditOutcome, ToolStatus};
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
@@ -154,10 +157,18 @@ impl Tools {
             personal.wait_for(|personal| personal.tools.iter().all(|tool| tool.tool_id != tool_id)),
         )
         .await;
-        Ok(self.blobs.forget(&removed.bundle_hash).await?)
+        // The zip it ran, and the author's one if that was an edit of it.
+        for zip in [Some(&removed.bundle_hash), removed.edited_from.as_ref()]
+            .into_iter()
+            .flatten()
+        {
+            self.blobs.forget(zip).await?;
+        }
+        Ok(())
     }
 
     /// The zip the tool runs.
+    #[cfg(test)]
     pub async fn zip(&self, tool_id: &str) -> Result<Vec<u8>, ToolsError> {
         let record = self
             .record(tool_id)

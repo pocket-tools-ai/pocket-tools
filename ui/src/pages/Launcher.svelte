@@ -12,7 +12,12 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import type { Tool } from '../lib/backend';
+	import type {
+		ChangeRequest,
+		EditOutcome,
+		Tool,
+		ToolStatus,
+	} from '../lib/backend';
 	import { offerToCopy } from '../lib/copyable-dialog';
 	import { escapeHtml } from '../lib/html';
 	import { installFrom } from '../lib/links';
@@ -25,10 +30,141 @@
 	const tools = useSignal(() => backend.tools.value);
 
 	let toolOfTheMenu = $state<Tool>();
+	let statusOfTheMenu = $state<ToolStatus>();
 
 	function offerToolActions(tool: Tool, tile: EventTarget | null) {
 		toolOfTheMenu = tool;
+		statusOfTheMenu = undefined;
 		f7.popover.open('.tool-menu', tile as HTMLElement);
+		// The menu shares, edits and deletes meanwhile, and without it.
+		backend
+			.toolStatus(tool.id)
+			.then(status => {
+				if (toolOfTheMenu === tool) statusOfTheMenu = status;
+			})
+			.catch(() => {});
+	}
+
+	/** An edited zip of the tool, as a coding agent hands it back. */
+	function pickToolFile(): Promise<Uint8Array | undefined> {
+		return new Promise(resolve => {
+			const input = document.createElement('input');
+			input.type = 'file';
+			input.accept = '.tool,.zip';
+			input.dataset.testid = 'tool-edit-file';
+			input.style.display = 'none';
+			input.addEventListener('change', async () => {
+				const file = input.files?.[0];
+				input.remove();
+				resolve(file ? new Uint8Array(await file.arrayBuffer()) : undefined);
+			});
+			input.addEventListener('cancel', () => {
+				input.remove();
+				resolve(undefined);
+			});
+			document.body.append(input);
+			input.click();
+		});
+	}
+
+	function askSummary(): Promise<string | undefined> {
+		return new Promise(resolve => {
+			let summary: string | undefined;
+			f7.dialog
+				.prompt(m.tool_edit_summary(), m.tool_edit(), typed => {
+					summary = typed;
+				})
+				.once('closed', () => resolve(summary));
+		});
+	}
+
+	/** Applies an edited zip: the author's is the tool's newest version;
+	 * anyone else's goes to the author. */
+	async function edit(tool: Tool, status: ToolStatus | undefined) {
+		const zip = await pickToolFile();
+		if (!zip) return;
+		status ??= await backend.toolStatus(tool.id).catch(() => undefined);
+		let summary = '';
+		if (!status?.author) {
+			const typed = await askSummary();
+			if (typed === undefined) return;
+			summary = typed;
+		}
+		const editing = f7.dialog.preloader(m.tool_editing());
+		let outcome: EditOutcome;
+		try {
+			outcome = await backend.editTool(tool.id, zip, summary);
+		} catch (error) {
+			f7.dialog.alert(escapeHtml(String(error)), m.tool_edit_failed());
+			return;
+		} finally {
+			editing.close();
+		}
+		const told =
+			outcome.kind === 'published'
+				? m.tool_edit_published()
+				: outcome.applied
+					? m.tool_edit_requested_applied()
+					: m.tool_edit_requested_waiting();
+		f7.dialog.alert(told, escapeHtml(tool.name));
+	}
+
+	/** What people asked the author to change, each to accept or leave. */
+	async function offerChangeRequests(tool: Tool) {
+		const requests = await backend.changeRequests(tool.id);
+		f7.actions
+			.create({
+				buttons: [
+					[
+						{ text: escapeHtml(tool.name), label: true },
+						// A stranger's words: never as markup.
+						...requests.map(request => ({
+							text: escapeHtml(request.summary || m.tool_edit()),
+							onClick: () => confirmAccept(tool, request),
+						})),
+					],
+					[{ text: m.cancel() }],
+				],
+			})
+			.open();
+	}
+
+	function confirmAccept(tool: Tool, request: ChangeRequest) {
+		const summary = `<p><em>${escapeHtml(request.summary)}</em></p>`;
+		if (!request.acceptable) {
+			f7.dialog.alert(
+				summary + m.tool_change_request_unacceptable(),
+				escapeHtml(tool.name),
+			);
+			return;
+		}
+		const accept = request.changesRules
+			? m.tool_change_request_accept_rules()
+			: m.tool_change_request_accept();
+		const outdated = request.outdated
+			? `<br><br>${m.tool_change_request_outdated()}`
+			: '';
+		f7.dialog.confirm(
+			summary + accept + outdated,
+			escapeHtml(tool.name),
+			async () => {
+				const accepting = f7.dialog.preloader(m.tool_editing());
+				try {
+					await backend.acceptChangeRequest(tool.id, request.hash);
+					f7.toast.show({
+						text: m.tool_change_request_accepted(),
+						closeTimeout: 2000,
+					});
+				} catch (error) {
+					f7.dialog.alert(
+						escapeHtml(String(error)),
+						m.tool_change_request_failed(),
+					);
+				} finally {
+					accepting.close();
+				}
+			},
+		);
 	}
 
 	/** Hands the tool to the mailbox, then offers its link: on a desktop to
@@ -151,6 +287,16 @@
 
 	<Popover class="tool-menu">
 		<List>
+			{#if statusOfTheMenu?.updateRefused}
+				<li class="tool-menu-note" data-testid="tool-menu-update-refused">
+					{m.tool_update_refused()}
+				</li>
+			{/if}
+			{#if statusOfTheMenu?.localEdit}
+				<li class="tool-menu-note" data-testid="tool-menu-local-edit">
+					{m.tool_local_edit()}
+				</li>
+			{/if}
 			<!-- framework7-svelte's ListButton calls its onclick twice per tap. -->
 			<li>
 				<a
@@ -162,6 +308,30 @@
 					{m.tool_share()}
 				</a>
 			</li>
+			<li>
+				<a
+					class="list-button item-link popover-close"
+					href="#edit"
+					data-testid="tool-menu-edit"
+					onclick={() => toolOfTheMenu && edit(toolOfTheMenu, statusOfTheMenu)}
+				>
+					{m.tool_edit()}
+				</a>
+			</li>
+			{#if statusOfTheMenu?.author && statusOfTheMenu.openChangeRequests > 0}
+				<li>
+					<a
+						class="list-button item-link popover-close"
+						href="#change-requests"
+						data-testid="tool-menu-change-requests"
+						onclick={() => toolOfTheMenu && offerChangeRequests(toolOfTheMenu)}
+					>
+						{m.tool_change_requests({
+							count: statusOfTheMenu.openChangeRequests,
+						})}
+					</a>
+				</li>
+			{/if}
 			<li>
 				<a
 					class="list-button item-link popover-close text-color-red"
@@ -249,6 +419,12 @@
 		color: var(--f7-theme-color);
 		font-weight: 600;
 		pointer-events: none;
+	}
+
+	.tool-menu-note {
+		padding: 12px 16px 4px;
+		font-size: 12px;
+		opacity: 0.6;
 	}
 
 	.tile span {

@@ -1,7 +1,8 @@
 //! A tool's versions: only its author publishes them, they begin with the
 //! rules the tool's origin names, every operation is
 //! judged by the rules it names once a version has them, and nothing builds
-//! on what was written after a later change of the rules.
+//! on what was written after a later change of the rules. Anyone else asks
+//! for changes there, which a version may accept.
 
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -147,6 +148,7 @@ fn only_the_author_publishes_versions() {
         hash: String::new(),
         bundle: "b".repeat(64),
         rules: first().rules_hash().to_string(),
+        accepts: None,
     };
     assert!(matches!(
         fresh.prepare_version(ANNA, &mine),
@@ -209,6 +211,7 @@ fn a_tools_versions_begin_with_the_rules_its_origin_names() {
         hash: String::new(),
         bundle: "b".repeat(64),
         rules: rules(&stricter()),
+        accepts: None,
     };
     assert!(matches!(
         fresh.prepare_version(AUTHOR, &mine),
@@ -438,6 +441,7 @@ fn rules_that_were_replaced_do_not_come_back() {
         hash: String::new(),
         bundle: "c".repeat(64),
         rules: rules(&first()),
+        accepts: None,
     };
     assert!(matches!(
         fresh.prepare_version(AUTHOR, &mine),
@@ -450,6 +454,129 @@ fn rules_that_were_replaced_do_not_come_back() {
     let published = fresh.versions().unwrap();
     assert_eq!(published.len(), 3);
     assert_eq!(published[1].rules, published[2].rules);
+}
+
+fn change_request(hash: &str, author: &str, seq: u64, based_on: &str, deps: &[&str]) -> Op {
+    Op {
+        hash: hash.to_string(),
+        author: author.to_string(),
+        timestamp: 100 + seq,
+        op_type: "change-request".to_string(),
+        payload: json!({
+            "bundle": "c".repeat(64),
+            "rules": rules(&first()),
+            "basedOn": based_on,
+            "summary": "Botons més grans",
+        }),
+        deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        rules: String::new(),
+    }
+}
+
+#[test]
+fn anyone_but_the_author_asks_for_changes() {
+    let store = store(first());
+    release(&store, "v1", 0, &first(), &[]);
+    let versions = store.versions_topic().unwrap().id;
+    let receive = |seq: u64, op: &Op| store.receive(&versions, seq, op).unwrap();
+    let open = || -> Vec<String> {
+        let requests = store.change_requests().unwrap();
+        requests.into_iter().map(|request| request.hash).collect()
+    };
+
+    receive(0, &change_request("r1", ANNA, 0, "v1", &["v1"]));
+    let requests = store.change_requests().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].author, ANNA);
+    assert_eq!(requests[0].based_on, "v1");
+    assert_eq!(requests[0].summary, "Botons més grans");
+
+    // Not made on a version it builds on, or with too much to say.
+    receive(0, &change_request("x1", "bernat", 0, "r1", &["r1"]));
+    receive(0, &change_request("x2", "carme", 0, "v1", &[]));
+    let mut wordy = change_request("x3", "dolors", 0, "v1", &["v1"]);
+    wordy.payload["summary"] = json!("a".repeat(501));
+    receive(0, &wordy);
+    let mut unhashed = change_request("x4", "enric", 0, "v1", &["v1"]);
+    unhashed.payload["bundle"] = json!("short");
+    receive(0, &unhashed);
+    assert_eq!(open(), vec!["r1"]);
+
+    // Asking is not publishing: the tool's versions are still the author's.
+    assert_eq!(store.versions().unwrap().len(), 1);
+
+    // A version that takes a request in closes it.
+    let mut accepting = version("v2", AUTHOR, 1, &restyled(), &["v1", "r1"]);
+    accepting.payload["accepts"] = json!("r1");
+    receive(1, &accepting);
+    let published = store.versions().unwrap();
+    assert_eq!(published.len(), 2);
+    assert_eq!(published[1].accepts.as_deref(), Some("r1"));
+    assert!(open().is_empty());
+
+    // Before anything is signed, too.
+    let mut mine = tool_node::ChangeRequest {
+        hash: String::new(),
+        author: String::new(),
+        timestamp: 0,
+        bundle: "c".repeat(64),
+        rules: rules(&first()),
+        based_on: "v2".to_string(),
+        summary: "Lletra més clara".to_string(),
+    };
+    let deps = store.prepare_change_request("ferran", &mine).unwrap();
+    assert!(deps.contains(&"v2".to_string()));
+    mine.based_on = "r1".to_string();
+    assert!(matches!(
+        store.prepare_change_request("ferran", &mine),
+        Err(NodeError::Rejected(Rejection::Version(_)))
+    ));
+}
+
+#[test]
+fn the_author_publishes_versions_and_does_not_ask() {
+    let store = store(first());
+    release(&store, "v1", 0, &first(), &[]);
+    let versions = store.versions_topic().unwrap().id;
+    store
+        .receive(&versions, 0, &change_request("r1", ANNA, 0, "v1", &["v1"]))
+        .unwrap();
+
+    // A version can only accept a change request it builds on.
+    let mut nothing = tool_node::Version {
+        hash: String::new(),
+        bundle: restyled().bundle().hash().unwrap(),
+        rules: rules(&restyled()),
+        accepts: Some("v1".to_string()),
+    };
+    assert!(matches!(
+        store.prepare_version(AUTHOR, &nothing),
+        Err(NodeError::Rejected(Rejection::Version(_)))
+    ));
+    nothing.accepts = Some("r1".to_string());
+    let deps = store.prepare_version(AUTHOR, &nothing).unwrap();
+    assert!(deps.contains(&"r1".to_string()));
+
+    // The author's own request is refused, and so is a version of theirs
+    // that accepts what is not a request.
+    let own = tool_node::ChangeRequest {
+        hash: String::new(),
+        author: String::new(),
+        timestamp: 0,
+        bundle: "c".repeat(64),
+        rules: rules(&first()),
+        based_on: "v1".to_string(),
+        summary: String::new(),
+    };
+    assert!(matches!(
+        store.prepare_change_request(AUTHOR, &own),
+        Err(NodeError::Rejected(Rejection::Version(_)))
+    ));
+    let mut accepts_a_version = version("v2", AUTHOR, 1, &restyled(), &["v1", "r1"]);
+    accepts_a_version.payload["accepts"] = json!("v1");
+    store.receive(&versions, 1, &accepts_a_version).unwrap();
+    assert_eq!(store.versions().unwrap().len(), 1);
+    assert_eq!(store.change_requests().unwrap().len(), 1);
 }
 
 #[test]

@@ -8,7 +8,7 @@ use crate::{
     opened_files::{self, OpenedFiles},
     pending_installs::PendingInstalls,
     sharing::Sharing,
-    tools::Tools,
+    tools::{ChangeRequestInfo, EditOutcome, ToolStatus, Tools},
 };
 
 /// What an edited tool may unpack to.
@@ -133,19 +133,53 @@ pub async fn share_tool(tools: State<'_, Tools>, tool_id: String) -> Result<Stri
     Ok(links::share_link(&hash))
 }
 
-/// Publishes an edited zip of the tool as its newest version, as its author:
-/// everyone who has the tool moves to it. Gives the version's hash.
+/// Edits the tool with an edited zip of it, as a coding agent hands it
+/// back. The author's edit is the tool's newest version, for everyone;
+/// anyone else's goes to the author, with `summary` saying what changed, and
+/// runs here meanwhile if it only changes the look.
 #[tauri::command]
-pub async fn publish_version(
+pub async fn edit_tool(
     tools: State<'_, Tools>,
     tool_id: String,
     zip: Vec<u8>,
-) -> Result<String, CommandError> {
+    summary: String,
+) -> Result<EditOutcome, CommandError> {
     if zip.len() as u64 > links::MAX_ZIP_BYTES {
         return Err(format!("the tool is larger than {} bytes", links::MAX_ZIP_BYTES).into());
     }
     let files = tool::ToolBundle::from_zip(&zip, tool_node::MAX_UNPACKED_BYTES)?;
-    Ok(tools.publish_version(&tool_id, files).await?)
+    Ok(tools.edit(&tool_id, files, &summary).await?)
+}
+
+/// Where this device stands with the tool.
+#[tauri::command]
+pub async fn tool_status(
+    tools: State<'_, Tools>,
+    tool_id: String,
+) -> Result<ToolStatus, CommandError> {
+    Ok(tools.status(&tool_id).await?)
+}
+
+/// The changes people asked the tool's author for that no version took in.
+#[tauri::command]
+pub async fn change_requests(
+    tools: State<'_, Tools>,
+    tool_id: String,
+) -> Result<Vec<ChangeRequestInfo>, CommandError> {
+    Ok(tools.change_requests(&tool_id).await?)
+}
+
+/// Takes a change request in, as the tool's author: everyone who has the
+/// tool moves to it. Gives the new version's hash.
+#[tauri::command]
+pub async fn accept_change_request(
+    tools: State<'_, Tools>,
+    tool_id: String,
+    change_request: String,
+) -> Result<String, CommandError> {
+    Ok(tools
+        .accept_change_request(&tool_id, &change_request)
+        .await?)
 }
 
 /// The tool files the system opened with the app since the last call.

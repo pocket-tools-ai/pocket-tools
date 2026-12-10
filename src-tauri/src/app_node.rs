@@ -45,6 +45,10 @@ pub struct ToolRecord {
     /// versions go to the mailbox for others to fetch. A tool never shared
     /// stays on the device.
     pub shared: bool,
+    /// When the tool runs this person's own edit of its look, the zip of the
+    /// author's version the edit was made on: what is shared, and what the
+    /// author's newer versions are told from.
+    pub edited_from: Option<String>,
 }
 
 /// What can be published in the personal space.
@@ -216,6 +220,7 @@ mod tests {
             bundle_hash: "a".repeat(64),
             network_id: "b".repeat(64),
             shared: false,
+            edited_from: None,
         };
 
         let node = AppNode::open(credentials.clone(), dir.path())

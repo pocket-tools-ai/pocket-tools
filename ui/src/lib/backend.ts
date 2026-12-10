@@ -74,6 +74,37 @@ export interface ToolApi {
 	onEphemeral(onMessage: (message: EphemeralMessage) => void): () => void;
 }
 
+/** What became of an edit: the author's is the tool's newest version;
+ * anyone else's goes to the author, and runs here meanwhile if it only
+ * changes the look. */
+export type EditOutcome =
+	| { kind: 'published'; version: string }
+	| { kind: 'requested'; changeRequest: string; applied: boolean };
+
+/** Where this device stands with a tool. */
+export interface ToolStatus {
+	/** This device made the tool. */
+	author: boolean;
+	openChangeRequests: number;
+	/** It runs this person's own edit of the look. */
+	localEdit: boolean;
+	/** The author's newest version was refused, so this one stays. */
+	updateRefused: boolean;
+}
+
+/** A change someone asked the tool's author for. */
+export interface ChangeRequest {
+	hash: string;
+	author: string;
+	summary: string;
+	timestamp: number;
+	changesRules: boolean;
+	/** Made on an older version than the newest. */
+	outdated: boolean;
+	/** Whether the author may accept it. */
+	acceptable: boolean;
+}
+
 export class Backend {
 	tools = signal<Tool[]>([]);
 	private toolApis = new Map<string, ToolApi>();
@@ -127,6 +158,32 @@ export class Backend {
 	 * for a week. */
 	shareTool(toolId: string) {
 		return invoke<string>('share_tool', { toolId });
+	}
+
+	/** Edits the tool with an edited zip of it, as a coding agent hands it
+	 * back. `summary` tells the tool's author what changed, when it is not
+	 * the author who edits. */
+	editTool(toolId: string, zip: Uint8Array, summary: string) {
+		return invoke<EditOutcome>('edit_tool', {
+			toolId,
+			zip: [...zip],
+			summary,
+		});
+	}
+
+	toolStatus(toolId: string) {
+		return invoke<ToolStatus>('tool_status', { toolId });
+	}
+
+	/** The changes people asked the tool's author for that no version took
+	 * in yet. Empty for anyone but the author. */
+	changeRequests(toolId: string) {
+		return invoke<ChangeRequest[]>('change_requests', { toolId });
+	}
+
+	/** Takes a change in, as the tool's author: everyone gets it. */
+	acceptChangeRequest(toolId: string, changeRequest: string) {
+		return invoke<string>('accept_change_request', { toolId, changeRequest });
 	}
 
 	/** The tool files the system opened with the app since the last call. */

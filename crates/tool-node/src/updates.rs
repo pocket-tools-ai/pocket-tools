@@ -114,8 +114,14 @@ impl ToolNode {
 
     /// Publishes `next` as the tool's newest version, as its author: keeps
     /// its zip, hands it to where others fetch it if the tool is `shared`,
-    /// and publishes the version that pins it. Gives the hash of the zip.
-    pub async fn publish_bundle(&self, next: &Tool, shared: bool) -> Result<String, ToolNodeError> {
+    /// and publishes the version that pins it, saying which change request
+    /// it takes in if it does. Gives the hash of the zip.
+    pub async fn publish_bundle(
+        &self,
+        next: &Tool,
+        shared: bool,
+        accepts: Option<&str>,
+    ) -> Result<String, ToolNodeError> {
         let zip = next
             .bundle()
             .to_zip()
@@ -128,6 +134,7 @@ impl ToolNode {
                 hash: String::new(),
                 bundle: blake3::hash(&zip).to_hex().to_string(),
                 rules: rules.clone(),
+                accepts: accepts.map(str::to_string),
             },
         )?;
         let bundle = self
@@ -141,7 +148,8 @@ impl ToolNode {
                 .await
                 .map_err(ToolNodeError::Bundles)?;
         }
-        self.publish_version(&bundle, &rules).await?;
+        self.publish_version_accepting(&bundle, &rules, accepts)
+            .await?;
         Ok(bundle)
     }
 

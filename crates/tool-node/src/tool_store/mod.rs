@@ -14,7 +14,7 @@ use tool::{Tool, TopicId, VERSIONS_TOPIC_TYPE};
 
 use crate::{
     Database, NodeError, Op, Rejection, Topic, processors,
-    versions::{self, VERSION_OP_TYPE, Version},
+    versions::{self, CHANGE_REQUEST_OP_TYPE, ChangeRequest, VERSION_OP_TYPE, Version},
 };
 
 /// Everything one author published in a topic that the rules accepted,
@@ -176,27 +176,67 @@ impl ToolStore {
         })
     }
 
+    /// The change requests no version has accepted, oldest first.
+    pub fn change_requests(&self) -> Result<Vec<ChangeRequest>, NodeError> {
+        Ok(versions::change_requests(&self.database(), &self.tool)?)
+    }
+
     /// Checks a version `author` is about to publish, before it is signed,
-    /// and returns the versions it follows.
+    /// and returns what it builds on: everything in the versions topic so
+    /// far, the change request it accepts among it.
     pub fn prepare_version(
         &self,
         author: &str,
         version: &Version,
     ) -> Result<Vec<String>, NodeError> {
+        let payload = serde_json::to_value(version).map_err(crate::DatabaseError::from)?;
+        self.prepare_in_versions(author, VERSION_OP_TYPE, payload, version.accepts.as_deref())
+    }
+
+    /// Checks a change request `author` is about to publish, before it is
+    /// signed, and returns what it builds on: everything in the versions
+    /// topic so far, the version it was made on among it.
+    pub fn prepare_change_request(
+        &self,
+        author: &str,
+        request: &ChangeRequest,
+    ) -> Result<Vec<String>, NodeError> {
+        let payload = serde_json::to_value(request).map_err(crate::DatabaseError::from)?;
+        self.prepare_in_versions(
+            author,
+            CHANGE_REQUEST_OP_TYPE,
+            payload,
+            Some(&request.based_on),
+        )
+    }
+
+    fn prepare_in_versions(
+        &self,
+        author: &str,
+        op_type: &str,
+        payload: Value,
+        refers_to: Option<&str>,
+    ) -> Result<Vec<String>, NodeError> {
+        let database = self.database();
+        let topic = self.tool.versions_topic_id();
+        let mut deps = database.heads(&topic)?;
+        if let Some(referred) = refers_to
+            && !deps.iter().any(|dep| dep == referred)
+        {
+            deps.push(referred.to_string());
+        }
         let draft = Op {
             hash: String::new(),
             author: author.to_string(),
             timestamp: now_micros(),
-            op_type: VERSION_OP_TYPE.to_string(),
-            payload: serde_json::to_value(version).map_err(crate::DatabaseError::from)?,
-            deps: Vec::new(),
+            op_type: op_type.to_string(),
+            payload,
+            deps: deps.clone(),
             rules: String::new(),
         };
-        let database = self.database();
-        let topic = self.tool.versions_topic_id();
         let seq = database.log_len(&topic, author)?;
         versions::check(&database, &self.tool, seq, &draft)?.map_err(Rejection::from)?;
-        Ok(database.heads(&topic)?)
+        Ok(deps)
     }
 
     pub fn tool(&self) -> &Tool {

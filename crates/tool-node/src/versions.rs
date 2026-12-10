@@ -3,16 +3,26 @@
 //! bundle's rules files. Every other operation names the rules it was
 //! written under, and is judged by them once a version has them.
 //!
+//! Anyone else who has the tool can ask for a change there: a change request
+//! names the whole edited bundle, the version it was made on and, in a
+//! sentence, what changed. It stays open until a version accepts it.
+//!
 //! The rules of this topic are the app's own, the same for every tool and
-//! every version of it: only the author writes here.
+//! every version of it: only the author publishes versions, and only others
+//! ask for changes.
 
 use serde::{Deserialize, Serialize};
 use tool::{Tool, VERSIONS_TOPIC_TYPE, is_hash};
 
 use crate::{Database, DatabaseError, Op, Topic};
 
-/// The one operation type of the versions topic.
+/// What the tool's author publishes in the versions topic.
 pub const VERSION_OP_TYPE: &str = "version";
+/// What anyone else publishes there.
+pub const CHANGE_REQUEST_OP_TYPE: &str = "change-request";
+/// How long a change request's summary may be, in characters: it is a
+/// stranger's text on the author's screen.
+pub const MAX_SUMMARY_CHARS: usize = 500;
 
 /// A version of the tool, as its author published it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -25,6 +35,32 @@ pub struct Version {
     pub bundle: String,
     /// The hash of the bundle's rules files.
     pub rules: String,
+    /// The change request this version takes in, if it does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accepts: Option<String>,
+}
+
+/// A change someone asks the tool's author for.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ChangeRequest {
+    /// The hash of the operation that asks for it.
+    #[serde(skip)]
+    pub hash: String,
+    /// Who asks.
+    #[serde(skip)]
+    pub author: String,
+    #[serde(skip)]
+    pub timestamp: u64,
+    /// The hash of the whole edited bundle's zip.
+    pub bundle: String,
+    /// The hash of that bundle's rules files, as whoever asks says: the
+    /// author checks it against the bundle before accepting.
+    pub rules: String,
+    /// The version it was made on: the hash of its operation.
+    pub based_on: String,
+    /// What changed, in a sentence.
+    pub summary: String,
 }
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
@@ -33,8 +69,16 @@ pub enum VersionRejection {
     NoAuthor,
     #[error("only the tool's author publishes its versions")]
     NotTheAuthor,
-    #[error("the versions topic only takes versions")]
+    #[error("the versions topic only takes versions and change requests")]
     NotAVersion,
+    #[error("the tool's author publishes versions, and does not ask for changes")]
+    AuthorAsks,
+    #[error("it is not made on a version of the tool that it builds on")]
+    NotBasedOnAVersion,
+    #[error("its summary is longer than {MAX_SUMMARY_CHARS} characters")]
+    SummaryTooLong,
+    #[error("it accepts something that is not a change request it builds on")]
+    AcceptsNothing,
     #[error("it does not name a bundle and its rules by their hashes")]
     Malformed,
     #[error("a tool's first version has the rules its origin names, and these are others")]
@@ -69,11 +113,14 @@ pub fn check(
     let Some(origin) = tool.origin() else {
         return Ok(Err(VersionRejection::NoAuthor));
     };
-    if op.author != origin.author {
-        return Ok(Err(VersionRejection::NotTheAuthor));
+    if op.op_type == CHANGE_REQUEST_OP_TYPE {
+        return check_change_request(database, tool, &origin.author, op);
     }
     if op.op_type != VERSION_OP_TYPE {
         return Ok(Err(VersionRejection::NotAVersion));
+    }
+    if op.author != origin.author {
+        return Ok(Err(VersionRejection::NotTheAuthor));
     }
     let Ok(version) = serde_json::from_value::<Version>(op.payload.clone()) else {
         return Ok(Err(VersionRejection::Malformed));
@@ -94,7 +141,87 @@ pub fn check(
     if before.last() != Some(&version.rules) && replaced.contains(&version.rules) {
         return Ok(Err(VersionRejection::RulesCameBack));
     }
+    if let Some(accepted) = &version.accepts {
+        let is_a_request = op.deps.contains(accepted)
+            && in_versions_topic(database, tool, accepted)?
+                .is_some_and(|accepted| accepted.op_type == CHANGE_REQUEST_OP_TYPE);
+        if !is_a_request {
+            return Ok(Err(VersionRejection::AcceptsNothing));
+        }
+    }
     Ok(Ok(()))
+}
+
+/// The valid operation with this hash, if it is in the tool's versions
+/// topic.
+fn in_versions_topic(
+    database: &Database,
+    tool: &Tool,
+    hash: &str,
+) -> Result<Option<Op>, DatabaseError> {
+    Ok(database
+        .valid_op(hash)?
+        .filter(|stored| stored.topic == tool.versions_topic_id())
+        .map(|stored| stored.op))
+}
+
+/// Anyone but the author may ask for a change, made on a version the
+/// request builds on, so it has arrived wherever the request is read.
+fn check_change_request(
+    database: &Database,
+    tool: &Tool,
+    tool_author: &str,
+    op: &Op,
+) -> Result<Result<(), VersionRejection>, DatabaseError> {
+    if op.author == tool_author {
+        return Ok(Err(VersionRejection::AuthorAsks));
+    }
+    let Ok(request) = serde_json::from_value::<ChangeRequest>(op.payload.clone()) else {
+        return Ok(Err(VersionRejection::Malformed));
+    };
+    if !is_hash(&request.bundle) || !is_hash(&request.rules) {
+        return Ok(Err(VersionRejection::Malformed));
+    }
+    if request.summary.chars().count() > MAX_SUMMARY_CHARS {
+        return Ok(Err(VersionRejection::SummaryTooLong));
+    }
+    let on_a_version = op.deps.contains(&request.based_on)
+        && in_versions_topic(database, tool, &request.based_on)?.is_some_and(|version| {
+            version.op_type == VERSION_OP_TYPE && version.author == tool_author
+        });
+    if !on_a_version {
+        return Ok(Err(VersionRejection::NotBasedOnAVersion));
+    }
+    Ok(Ok(()))
+}
+
+/// The change requests no version has accepted, oldest first.
+pub fn change_requests(
+    database: &Database,
+    tool: &Tool,
+) -> Result<Vec<ChangeRequest>, DatabaseError> {
+    let accepted: Vec<String> = read(database, tool)?
+        .into_iter()
+        .filter_map(|version| version.accepts)
+        .collect();
+    let topic = tool.versions_topic_id();
+    let mut requests = Vec::new();
+    for author in database.authors(&topic)? {
+        for (_, op) in database.log_from(&topic, &author, 0)? {
+            if op.op_type != CHANGE_REQUEST_OP_TYPE || accepted.contains(&op.hash) {
+                continue;
+            }
+            let Ok(mut request) = serde_json::from_value::<ChangeRequest>(op.payload) else {
+                continue;
+            };
+            request.hash = op.hash;
+            request.author = op.author;
+            request.timestamp = op.timestamp;
+            requests.push(request);
+        }
+    }
+    requests.sort_by(|a, b| (a.timestamp, &a.hash).cmp(&(b.timestamp, &b.hash)));
+    Ok(requests)
 }
 
 /// Every version the author published that this device has, oldest first. One

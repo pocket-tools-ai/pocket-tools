@@ -24,7 +24,10 @@ pub use tool_store::{Log, Prepared, ToolStore};
 pub use topic::Topic;
 use updates::WRITABLE_PATIENCE;
 pub use updates::{Bundles, MAX_UNPACKED_BYTES, Update, published_by_its_author};
-pub use versions::{VERSION_OP_TYPE, Version, VersionRejection};
+pub use versions::{
+    CHANGE_REQUEST_OP_TYPE, ChangeRequest, MAX_SUMMARY_CHARS, VERSION_OP_TYPE, Version,
+    VersionRejection,
+};
 
 use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
 
@@ -305,20 +308,68 @@ impl ToolNode {
         bundle: &str,
         rules: &str,
     ) -> Result<String, ToolNodeError> {
+        self.publish_version_accepting(bundle, rules, None).await
+    }
+
+    /// The same, saying which change request the version takes in.
+    pub async fn publish_version_accepting(
+        &self,
+        bundle: &str,
+        rules: &str,
+        accepts: Option<&str>,
+    ) -> Result<String, ToolNodeError> {
         let version = Version {
             hash: String::new(),
             bundle: bundle.to_string(),
             rules: rules.to_string(),
+            accepts: accepts.map(str::to_string),
         };
         let deps = self.store.prepare_version(&self.author(), &version)?;
+        self.publish_in_versions(VERSION_OP_TYPE, &version, deps)
+            .await
+    }
+
+    /// Asks the tool's author for a change: the whole edited bundle with
+    /// this hash, whose rules files have this hash, made on the version
+    /// `based_on`. `summary` says what changed. Resolves with the request's
+    /// hash.
+    pub async fn publish_change_request(
+        &self,
+        bundle: &str,
+        rules: &str,
+        based_on: &str,
+        summary: &str,
+    ) -> Result<String, ToolNodeError> {
+        let request = ChangeRequest {
+            hash: String::new(),
+            author: String::new(),
+            timestamp: 0,
+            bundle: bundle.to_string(),
+            rules: rules.to_string(),
+            based_on: based_on.to_string(),
+            summary: summary.to_string(),
+        };
+        let deps = self
+            .store
+            .prepare_change_request(&self.author(), &request)?;
+        self.publish_in_versions(CHANGE_REQUEST_OP_TYPE, &request, deps)
+            .await
+    }
+
+    async fn publish_in_versions(
+        &self,
+        op_type: &str,
+        payload: &impl serde::Serialize,
+        deps: Vec<String>,
+    ) -> Result<String, ToolNodeError> {
         let topic = self
             .store
             .versions_topic()
             .ok_or(NodeError::Rejected(VersionRejection::NoAuthor.into()))?;
         let envelope = Envelope {
             deps,
-            op_type: VERSION_OP_TYPE.to_string(),
-            payload: serde_json::to_value(&version)
+            op_type: op_type.to_string(),
+            payload: serde_json::to_value(payload)
                 .map_err(|error| ToolNodeError::Publish(error.to_string()))?,
             rules: String::new(),
         };

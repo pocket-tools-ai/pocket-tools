@@ -23,6 +23,8 @@ const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 pub(super) struct ReadyUpdate {
     tool: Arc<Tool>,
     bundle_hash: String,
+    /// The author's zip it is an edit of, if it is this person's own edit.
+    edited_from: Option<String>,
 }
 
 /// The zips of tools' versions: kept in this device's blobs, and exchanged
@@ -49,7 +51,7 @@ impl tool_node::Bundles for AppBundles {
     }
 }
 
-fn hex(hash: blake3::Hash) -> String {
+pub(super) fn hex(hash: blake3::Hash) -> String {
     hash.to_hex().to_string()
 }
 
@@ -120,7 +122,7 @@ impl Tools {
         let bundle_hash = if joining {
             self.blobs.put(&tool.bundle().to_zip()?).await?
         } else {
-            self.publish(&tool, &tool, false).await?
+            self.publish(&tool, &tool, false, None).await?
         };
         let tool_id = write(&self.files, &tool)?;
         locked(&self.compiled).insert(tool_id.clone(), tool);
@@ -130,32 +132,40 @@ impl Tools {
             network_id,
             // Installed from someone, it is shared already.
             shared: joining,
+            edited_from: None,
         })
         .await?;
         Ok(tool_id)
     }
 
     /// Publishes `next` as the newest version of the tool this device runs
-    /// as `running`, in its network; gives the hash of its zip.
+    /// as `running`, in its network, saying which change request it takes
+    /// in if it does; gives the hash of its zip.
     async fn publish(
         &self,
         running: &Arc<Tool>,
         next: &Arc<Tool>,
         shared: bool,
+        accepts: Option<&str>,
     ) -> Result<String, ToolsError> {
         let published = self
             .with_node(running.clone(), async |node| {
-                node.publish_bundle(next, shared).await
+                node.publish_bundle(next, shared, accepts).await
             })
             .await?;
         Ok(published?)
     }
 
-    /// Hands the zip the tool runs to the mailbox; gives the hash a link
-    /// names it by. From then on its newer versions go there too, for those
-    /// who have it to fetch.
+    /// Hands the tool's zip to the mailbox; gives the hash a link names it
+    /// by. From then on its newer versions go there too, for those who have
+    /// it to fetch. It is the author's version that is shared: this person's
+    /// own edit of its look is not something anyone can install.
     pub async fn share(&self, tool_id: &str) -> Result<String, ToolsError> {
-        let zip = self.zip(tool_id).await?;
+        let record = self
+            .record(tool_id)
+            .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
+        let official = record.edited_from.as_ref().unwrap_or(&record.bundle_hash);
+        let zip = self.blobs.read(official).await.ok_or(ToolsError::NoZip)?;
         let hash = self.sharing.share(zip).await?;
         let _changing = self.changing.lock().await;
         if let Some(record) = self.record(tool_id)
@@ -172,13 +182,15 @@ impl Tools {
 
     /// Publishes these files as the tool's newest version, as its author, and
     /// moves to it; gives the hash of its zip. The files keep the tool's
-    /// origin and carry the rules of every version before.
-    pub async fn publish_version(
+    /// origin and carry the rules of every version before. `accepts` names
+    /// the change request these files come from, if they do. Whoever calls
+    /// holds the tool's changes.
+    pub(super) async fn publish_next(
         &self,
         tool_id: &str,
         files: ToolBundle,
+        accepts: Option<&str>,
     ) -> Result<String, ToolsError> {
-        let _changing = self.changing.lock().await;
         let record = self
             .record(tool_id)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
@@ -189,59 +201,98 @@ impl Tools {
                 "only the tool's author publishes its versions".to_string(),
             ));
         }
-        let next = files.as_version_after(&current);
-        let next = Arc::new(off_the_runtime(move || Ok(next.compile()?)).await?);
-        let zip = next.bundle().to_zip()?;
-        if zip.len() as u64 > MAX_ZIP_BYTES {
-            return Err(ToolsError::Refused(format!(
-                "the tool is larger than {MAX_ZIP_BYTES} bytes"
-            )));
-        }
+        let (next, zip) = next_version(files, &current).await?;
         if hex(blake3::hash(&zip)) == record.bundle_hash {
             return Err(ToolsError::Refused("nothing changed".to_string()));
         }
         // Those who have the tool fetch it from the mailbox.
         let shared = record.shared && self.mailbox_url.is_some();
-        let bundle_hash = self.publish(&current, &next, shared).await?;
-        self.release(tool_id).await;
-        self.replace_files(tool_id, next)?;
-        self.move_record(record, bundle_hash.clone()).await?;
+        let bundle_hash = self.publish(&current, &next, shared, accepts).await?;
+        self.move_to(record, next, bundle_hash.clone(), None)
+            .await?;
         Ok(bundle_hash)
     }
 
-    /// Records that the tool runs another zip, and lets go of the one it
-    /// ran: no two tools run the same zip.
-    async fn move_record(&self, record: ToolRecord, bundle_hash: String) -> Result<(), ToolsError> {
-        let previous = record.bundle_hash.clone();
-        if previous == bundle_hash {
+    /// Makes the tool run another zip, which this device keeps already: now
+    /// if the tool is closed, once it closes if it is open, and then the
+    /// person is offered to reload it. `edited_from` is the author's zip it
+    /// is this person's own edit of, if it is one. Whoever calls holds the
+    /// tool's changes.
+    pub(super) async fn move_to(
+        &self,
+        record: ToolRecord,
+        tool: Arc<Tool>,
+        bundle_hash: String,
+        edited_from: Option<String>,
+    ) -> Result<(), ToolsError> {
+        let tool_id = record.tool_id.clone();
+        if self.is_open(&tool_id).await {
+            let ready = ReadyUpdate {
+                tool,
+                bundle_hash,
+                edited_from,
+            };
+            locked(&self.ready_updates).insert(tool_id.clone(), ready);
+            (self.announce_update)(&tool_id);
             return Ok(());
         }
+        self.replace_files(&tool_id, tool)?;
+        self.move_record(record, bundle_hash, edited_from).await
+    }
+
+    /// Records the zip the tool runs now, and lets go of the ones it ran or
+    /// was an edit of, unless it still does: no two tools share a zip.
+    async fn move_record(
+        &self,
+        record: ToolRecord,
+        bundle_hash: String,
+        edited_from: Option<String>,
+    ) -> Result<(), ToolsError> {
+        let before = [Some(record.bundle_hash.clone()), record.edited_from.clone()];
+        let now = [Some(bundle_hash.clone()), edited_from.clone()];
         self.save_record(ToolRecord {
             bundle_hash,
+            edited_from,
             ..record
         })
         .await?;
-        Ok(self.blobs.forget(&previous).await?)
+        for previous in before
+            .into_iter()
+            .filter(|zip| !now.contains(zip))
+            .flatten()
+        {
+            self.blobs.forget(&previous).await?;
+        }
+        Ok(())
     }
 
     /// Has the tool's node look for newer versions while the tool is open.
     /// One that is ready waits here for the tool to close, and the person is
-    /// told.
+    /// told. This person's own edit of the look gives way to the author's
+    /// next version, which is told from the one the edit was made on.
     pub(super) async fn watch_updates(&self, tool_id: &str, node: &Arc<ToolNode>) {
         let Some(record) = self.record(tool_id) else {
             return;
         };
+        let running = record.bundle_hash;
+        let official = record.edited_from.unwrap_or_else(|| running.clone());
         let ready_updates = self.ready_updates.clone();
         let announce = self.announce_update.clone();
         let id = tool_id.to_string();
-        node.watch_updates(record.bundle_hash, move |update| match update {
+        node.watch_updates(official, move |update| match update {
             Update::Ready { tool, bundle } => {
+                // The author took this person's edit in as it was: the
+                // tool already looks like it, so there is nothing to tell.
+                let nothing_to_see = bundle == running;
                 let ready = ReadyUpdate {
                     tool,
                     bundle_hash: bundle,
+                    edited_from: None,
                 };
                 locked(&ready_updates).insert(id.clone(), ready);
-                announce(&id);
+                if !nothing_to_see {
+                    announce(&id);
+                }
             }
             Update::Refused(reason) => {
                 log::warn!("The newest version of {id} is refused: {reason}");
@@ -263,8 +314,26 @@ impl Tools {
         // Kept from now on: the tool runs it.
         self.blobs.put(&ready.tool.bundle().to_zip()?).await?;
         self.replace_files(tool_id, ready.tool)?;
-        self.move_record(record, ready.bundle_hash).await
+        self.move_record(record, ready.bundle_hash, ready.edited_from)
+            .await
     }
+}
+
+/// These files as the version after `current`, compiled, with the zip that
+/// names it.
+pub(super) async fn next_version(
+    files: ToolBundle,
+    current: &Arc<Tool>,
+) -> Result<(Arc<Tool>, Vec<u8>), ToolsError> {
+    let next = files.as_version_after(current);
+    let next = Arc::new(off_the_runtime(move || Ok(next.compile()?)).await?);
+    let zip = next.bundle().to_zip()?;
+    if zip.len() as u64 > MAX_ZIP_BYTES {
+        return Err(ToolsError::Refused(format!(
+            "the tool is larger than {MAX_ZIP_BYTES} bytes"
+        )));
+    }
+    Ok((next, zip))
 }
 
 #[cfg(test)]

@@ -115,6 +115,11 @@ impl Tools {
         Ok(open.node.clone())
     }
 
+    /// Whether the tool is open now.
+    pub async fn is_open(&self, tool_id: &str) -> bool {
+        self.networks.lock().await.of(tool_id).is_some()
+    }
+
     pub async fn node(&self, tool_id: &str) -> Result<Arc<ToolNode>, CommandError> {
         let networks = self.networks.lock().await;
         let open = networks.of(tool_id).map(|(_, open)| open.node.clone());
