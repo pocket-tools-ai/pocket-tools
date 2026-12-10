@@ -42,7 +42,7 @@ fn tool(validate: &str) -> Arc<Tool> {
     Arc::new(ToolBundle::new(files(validate)).unwrap().compile().unwrap())
 }
 
-fn texts(backend: &mut MockBackend, topic: &str) -> Vec<String> {
+fn texts(backend: &MockBackend, topic: &str) -> Vec<String> {
     let logs = backend.logs(topic).unwrap();
     let mut ops: Vec<Op> = logs.into_iter().flat_map(|log| log.ops).collect();
     ops.sort_by_key(|op| op.timestamp);
@@ -86,7 +86,7 @@ fn what_is_written_is_judged_by_the_drafts_rules_and_kept_apart() {
 
     assert!(refused.contains("validate returned false"), "{refused}");
     assert!(misshapen.unwrap_err().contains("schema"));
-    assert_eq!(texts(&mut backend, items), ["pomes"]);
+    assert_eq!(texts(&backend, items), ["pomes"]);
     let logs = backend.logs(items).unwrap();
     assert_eq!(logs[0].author, ME);
     assert_eq!(backend.call("me", &[]).unwrap(), ME);
@@ -113,7 +113,7 @@ fn it_starts_with_a_copy_of_what_the_tool_has() {
     assert_eq!(items, "the-real-id");
     add(&mut backend, "the-real-id", "pomes").unwrap();
 
-    assert_eq!(texts(&mut backend, "the-real-id"), ["llet", "pomes"]);
+    assert_eq!(texts(&backend, "the-real-id"), ["llet", "pomes"]);
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn new_rules_drop_what_was_written_here_and_no_longer_fits_but_never_the_copy() 
     let dropped = backend.use_tool(stricter.clone());
 
     assert_eq!(dropped, 1);
-    assert_eq!(texts(&mut backend, "the-real-id"), ["llet", "pomes"]);
+    assert_eq!(texts(&backend, "the-real-id"), ["llet", "pomes"]);
     // What stayed is as if written under the new rules; the copy is as it was.
     let logs = backend.logs("the-real-id").unwrap();
     let rules_of = |author: &str| {
@@ -164,7 +164,7 @@ fn a_new_tools_topics_keep_their_ids_while_its_rules_change() {
 
     // Nobody's tool is named after its rules, which just changed.
     assert_eq!(backend.call("topic", &[json!("items")]).unwrap(), items);
-    assert_eq!(texts(&mut backend, items.as_str().unwrap()), ["pomes"]);
+    assert_eq!(texts(&backend, items.as_str().unwrap()), ["pomes"]);
 }
 
 #[test]

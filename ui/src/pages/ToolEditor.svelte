@@ -222,11 +222,11 @@
 		<!-- The tool as it would be, like a phone inside the phone. -->
 		<div class="stage">
 			<div class="tool" class:changing={running === 'change'}>
-				<ToolFrame
-					{api}
-					src={backend.draftUrl(editorId, 'index.html')}
-					{reloadCount}
-				/>
+				<!-- Anew after each change: what the one before subscribed to and
+				     waited for ends with it. -->
+				{#key reloadCount}
+					<ToolFrame {api} src={backend.draftUrl(editorId, 'index.html')} />
+				{/key}
 				{#if running === 'change'}
 					<div class="veil" data-testid="editor-changing">
 						<Preloader />

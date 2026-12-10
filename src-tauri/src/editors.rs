@@ -238,10 +238,10 @@ impl Editors {
         };
         let mut dropped = 0;
         if change.changed {
+            *locked(&session.shown) = Arc::new(editor.draft().clone());
             // It passed the check as this version, so it compiles.
             let next = compiled(editor.next_version()).await?;
             dropped = locked(&session.backend).use_tool(next);
-            *locked(&session.shown) = Arc::new(editor.draft().clone());
         }
         Ok(ChangeTold {
             said: change.said,
@@ -289,7 +289,8 @@ impl Editors {
     ) -> Result<Option<Finished>, EditorsError> {
         let session = self.session(editor_id)?;
         let editor = session.editor.try_lock().map_err(|_| EditorsError::Busy)?;
-        if editor.changes().is_empty() {
+        // Nothing to hand in, also when changes undid each other.
+        if !editor.is_changed() {
             self.discard(editor_id);
             return Ok(None);
         }

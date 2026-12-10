@@ -108,11 +108,21 @@ impl MockBackend {
         hex(blake3::hash(unique.as_bytes()))
     }
 
+    fn position(&self, topic_id: &str) -> Result<usize, String> {
+        let position = self
+            .topics
+            .iter()
+            .position(|held| held.topic.id == topic_id);
+        position.ok_or_else(|| format!("{topic_id} is not a topic this device is subscribed to"))
+    }
+
+    fn found(&self, topic_id: &str) -> Result<&Held, String> {
+        Ok(&self.topics[self.position(topic_id)?])
+    }
+
     fn held(&mut self, topic_id: &str) -> Result<&mut Held, String> {
-        self.topics
-            .iter_mut()
-            .find(|held| held.topic.id == topic_id)
-            .ok_or_else(|| format!("{topic_id} is not a topic this device is subscribed to"))
+        let position = self.position(topic_id)?;
+        Ok(&mut self.topics[position])
     }
 
     fn is_private(&self, topic_type: &str) -> Result<bool, String> {
@@ -218,9 +228,9 @@ impl MockBackend {
     }
 
     /// The topic's operations, one log per author, each oldest first.
-    pub fn logs(&mut self, topic_id: &str) -> Result<Vec<MockLog>, String> {
+    pub fn logs(&self, topic_id: &str) -> Result<Vec<MockLog>, String> {
         let mut logs: Vec<MockLog> = Vec::new();
-        for op in &self.held(topic_id)?.ops {
+        for op in &self.found(topic_id)?.ops {
             match logs.iter_mut().find(|log| log.author == op.author) {
                 Some(log) => log.ops.push(op.clone()),
                 None => logs.push(MockLog {
@@ -235,14 +245,14 @@ impl MockBackend {
     /// Checks a short-lived message as the app would. There is nobody else
     /// here to receive it.
     pub fn send_ephemeral(
-        &mut self,
+        &self,
         topic_id: &str,
         message_type: &str,
         payload: &Value,
     ) -> Result<(), String> {
-        let tool = self.tool.clone();
-        let topic_type = &self.held(topic_id)?.topic.topic_type;
-        tool.validate_ephemeral(topic_type, message_type, payload)
+        let topic_type = &self.found(topic_id)?.topic.topic_type;
+        self.tool
+            .validate_ephemeral(topic_type, message_type, payload)
             .map_err(|refusal| refusal.to_string())?;
         if payload.to_string().len() > MAX_EPHEMERAL_BYTES {
             return Err(format!(
@@ -276,7 +286,7 @@ impl MockBackend {
         if !self.is_private(topic_type)? {
             return Err(format!("topics of type {topic_type} are not private"));
         }
-        if let Ok(held) = self.held(topic_id) {
+        if let Ok(held) = self.found(topic_id) {
             return Ok(held.topic.clone());
         }
         let topic = MockTopic {
@@ -288,8 +298,8 @@ impl MockBackend {
         Ok(topic)
     }
 
-    pub fn members(&mut self, topic_id: &str) -> Result<Vec<MockMember>, String> {
-        Ok(self.held(topic_id)?.members.clone())
+    pub fn members(&self, topic_id: &str) -> Result<Vec<MockMember>, String> {
+        Ok(self.found(topic_id)?.members.clone())
     }
 
     fn managed(&mut self, topic_id: &str) -> Result<&mut Held, String> {

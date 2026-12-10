@@ -137,6 +137,7 @@ async fn a_change_edits_the_draft_and_says_what_changed() {
     assert_eq!(change.said, "El títol ara diu Llista.");
     assert_eq!(file(&editor, "index.html"), "<h1>Llista</h1>");
     assert_eq!(editor.changes(), ["El títol ara diu Llista."]);
+    assert!(editor.is_changed());
     let sent = model.sent();
     assert_eq!(
         sent[0].tools,
@@ -202,6 +203,7 @@ async fn a_change_that_never_passes_changes_nothing() {
     assert_eq!(change, Err(EditorError::TooManySteps));
     assert!(file(&editor, VALIDATE).contains("trim()"));
     assert!(editor.changes().is_empty());
+    assert!(!editor.is_changed());
 }
 
 #[tokio::test]

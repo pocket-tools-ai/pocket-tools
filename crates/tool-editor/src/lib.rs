@@ -103,6 +103,15 @@ impl Editor {
         &self.draft
     }
 
+    /// Whether the draft is other than the tool it began as.
+    pub fn is_changed(&self) -> bool {
+        let began = self.running.files().iter();
+        let mut began = began.filter(|(path, _)| !tools::kept_by_the_app(path));
+        let same = self.draft.files().len() == began.clone().count()
+            && began.all(|(path, contents)| self.draft.files().get(path) == Some(contents));
+        !same
+    }
+
     /// The draft as the version of the tool it would become: with the
     /// tool's origin and the rules of every version before.
     pub fn next_version(&self) -> ToolBundle {
