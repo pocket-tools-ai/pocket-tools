@@ -5,13 +5,13 @@ use std::{
     time::Duration,
 };
 
+use agent_gateway::{Config, RateLimit, router};
 use axum::{
     Json, Router,
     extract::State,
     http::{HeaderMap, StatusCode},
     routing::post,
 };
-use agent_gateway::{Config, RateLimit, router};
 use serde_json::{Value, json};
 use tool_editor::{Block, GatewayModel, Message, Model, ModelError, Request};
 

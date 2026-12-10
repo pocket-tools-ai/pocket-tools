@@ -8,7 +8,9 @@
 //! reads and never edits. Either can be dropped at any point: nothing of it
 //! stays.
 
+mod blank;
 mod gateway;
+mod mock;
 mod model;
 mod tools;
 
@@ -16,7 +18,9 @@ use std::sync::Arc;
 
 use tool::{Tool, ToolBundle};
 
+pub use blank::blank;
 pub use gateway::GatewayModel;
+pub use mock::{MockBackend, MockLog, MockMember, MockTopic};
 pub use model::{Block, Message, Model, ModelError, Request, Role, ToolSpec};
 use tools::{Draft, Mode};
 
@@ -97,6 +101,12 @@ impl Editor {
     /// becomes a version.
     pub fn draft(&self) -> &ToolBundle {
         &self.draft
+    }
+
+    /// The draft as the version of the tool it would become: with the
+    /// tool's origin and the rules of every version before.
+    pub fn next_version(&self) -> ToolBundle {
+        self.draft.clone().as_version_after(&self.running)
     }
 
     /// What each finished change came back saying, oldest first.

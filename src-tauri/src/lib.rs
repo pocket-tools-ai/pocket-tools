@@ -117,7 +117,13 @@ pub fn run() {
                     let _ = updates.emit(tools::UPDATE_READY_EVENT, tool_id);
                 }),
             }));
-            app.manage(editors::Editors::new(agent_gateway_url()));
+            let drafts = app.handle().clone();
+            app.manage(editors::Editors::new(
+                agent_gateway_url(),
+                Arc::new(move |editor_id, topic| {
+                    commands::editor::emit_data_changed(&drafts, editor_id, topic)
+                }),
+            ));
             app.manage(node);
             app.manage(blobs);
             app.manage(sharing);
@@ -170,11 +176,15 @@ pub fn run() {
             commands::tools::clone_tool,
             commands::tools::take_opened_files,
             commands::editor::open_editor,
+            commands::editor::create_in_editor,
             commands::editor::request_change,
             commands::editor::ask_question,
             commands::editor::stop_request,
             commands::editor::finish_editing,
             commands::editor::discard_editing,
+            commands::editor::editor_call,
+            commands::editor::editor_logs,
+            commands::editor::editor_members,
             commands::editor::voice_session,
             commands::data::open_tool,
             commands::data::close_tool,
