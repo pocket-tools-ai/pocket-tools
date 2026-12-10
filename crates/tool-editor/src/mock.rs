@@ -140,7 +140,7 @@ impl MockBackend {
         if same_rules {
             return 0;
         }
-        let rules = hex(self.tool.rules_hash());
+        let rules = self.tool.rules_hash().to_string();
         let mut dropped = 0;
         for held in &mut self.topics {
             let written = held.ops.split_off(held.copied);
@@ -163,7 +163,7 @@ impl MockBackend {
 
     /// The topic of this type and key. It keeps its id while the editor is
     /// open, whatever the draft's rules become.
-    pub fn topic(&mut self, topic_type: &str, key: &str) -> Result<MockTopic, String> {
+    fn topic(&mut self, topic_type: &str, key: &str) -> Result<MockTopic, String> {
         if self.is_private(topic_type)? {
             return Err(format!(
                 "topics of type {topic_type} are private: create one or join one"
@@ -186,13 +186,13 @@ impl MockBackend {
         Ok(topic)
     }
 
-    pub fn topics(&self) -> Vec<MockTopic> {
+    fn topics(&self) -> Vec<MockTopic> {
         self.topics.iter().map(|held| held.topic.clone()).collect()
     }
 
     /// Writes an operation as the person editing, if the draft's rules
     /// accept it; gives its hash.
-    pub fn create_operation(
+    fn create_operation(
         &mut self,
         topic_id: &str,
         op_type: &str,
@@ -218,7 +218,7 @@ impl MockBackend {
             op_type: op_type.to_string(),
             payload,
             deps: Vec::new(),
-            rules: hex(tool.rules_hash()),
+            rules: tool.rules_hash().to_string(),
         };
         playground(&tool, &topic_type, &held.ops)
             .validate(&op)
@@ -244,7 +244,7 @@ impl MockBackend {
 
     /// Checks a short-lived message as the app would. There is nobody else
     /// here to receive it.
-    pub fn send_ephemeral(
+    fn send_ephemeral(
         &self,
         topic_id: &str,
         message_type: &str,
@@ -252,7 +252,7 @@ impl MockBackend {
     ) -> Result<(), String> {
         let topic_type = &self.found(topic_id)?.topic.topic_type;
         self.tool
-            .validate_ephemeral(topic_type, message_type, payload)
+            .validate_ephemeral(self.tool.rules_hash(), topic_type, message_type, payload)
             .map_err(|refusal| refusal.to_string())?;
         if payload.to_string().len() > MAX_EPHEMERAL_BYTES {
             return Err(format!(
@@ -263,7 +263,7 @@ impl MockBackend {
     }
 
     /// Starts a private topic with the person editing as its first member.
-    pub fn create_space(&mut self, topic_type: &str) -> Result<MockTopic, String> {
+    fn create_space(&mut self, topic_type: &str) -> Result<MockTopic, String> {
         if !self.is_private(topic_type)? {
             return Err(format!("topics of type {topic_type} are not private"));
         }
@@ -282,7 +282,7 @@ impl MockBackend {
 
     /// Subscribes to a private topic someone else would have started. Here
     /// nobody is in it to add this device, so it stays empty.
-    pub fn join_space(&mut self, topic_type: &str, topic_id: &str) -> Result<MockTopic, String> {
+    fn join_space(&mut self, topic_type: &str, topic_id: &str) -> Result<MockTopic, String> {
         if !self.is_private(topic_type)? {
             return Err(format!("topics of type {topic_type} are not private"));
         }
@@ -313,7 +313,7 @@ impl MockBackend {
     }
 
     /// Adds whoever the key bundle stands for; gives their member id.
-    pub fn add_member(
+    fn add_member(
         &mut self,
         topic_id: &str,
         key_bundle: &str,
@@ -335,7 +335,7 @@ impl MockBackend {
         Ok(member)
     }
 
-    pub fn remove_member(&mut self, topic_id: &str, member: &str) -> Result<(), String> {
+    fn remove_member(&mut self, topic_id: &str, member: &str) -> Result<(), String> {
         let held = self.managed(topic_id)?;
         held.members.retain(|other| other.member != member);
         Ok(())
