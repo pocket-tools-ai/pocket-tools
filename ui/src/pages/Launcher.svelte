@@ -109,6 +109,28 @@
 		f7.dialog.alert(told, escapeHtml(tool.name));
 	}
 
+	/** A new tool of this device's from this one, under a name of its own. */
+	function cloneTool(tool: Tool) {
+		f7.dialog.prompt(
+			m.tool_clone_name(),
+			m.tool_clone(),
+			async name => {
+				if (!name.trim()) return;
+				const cloning = f7.dialog.preloader(m.tool_cloning());
+				try {
+					await backend.cloneTool(tool.id, name);
+					f7.toast.show({ text: m.tool_cloned(), closeTimeout: 2000 });
+				} catch (error) {
+					f7.dialog.alert(escapeHtml(String(error)), m.tool_clone_failed());
+				} finally {
+					cloning.close();
+				}
+			},
+			undefined,
+			m.tool_clone_default({ name: tool.name }),
+		);
+	}
+
 	/** What people asked the author to change, each to accept or leave. */
 	async function offerChangeRequests(tool: Tool) {
 		const requests = await backend.changeRequests(tool.id);
@@ -316,6 +338,16 @@
 					onclick={() => toolOfTheMenu && edit(toolOfTheMenu, statusOfTheMenu)}
 				>
 					{m.tool_edit()}
+				</a>
+			</li>
+			<li>
+				<a
+					class="list-button item-link popover-close"
+					href="#clone"
+					data-testid="tool-menu-clone"
+					onclick={() => toolOfTheMenu && cloneTool(toolOfTheMenu)}
+				>
+					{m.tool_clone()}
 				</a>
 			</li>
 			{#if statusOfTheMenu?.author && statusOfTheMenu.openChangeRequests > 0}

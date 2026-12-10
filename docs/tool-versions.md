@@ -2,7 +2,7 @@
 
 A tool keeps being the same tool, with the same data, while its author changes
 how it looks and what its rules are. Anyone who has it can edit it, and the
-edit goes back to the author. Cloning is not here yet.
+edit goes back to the author. Or they clone it, and the clone is theirs.
 
 ## What a tool is
 
@@ -22,6 +22,8 @@ byte for byte from then on.
 - `rules` is what the tool began with. The first version must have those
   rules, so a tool's network can only begin one way. A bundle must still
   hold them, as today's or under `history/`.
+- A clone's origin also says `"clonedFrom": "<the original's network>"`. It
+  is only a pointer back: nobody checks it.
 - `manifest.json` is free to change: name and icon belong to each version.
 - A bundle without an origin is nobody's yet: it compiles and can be tried
   out, and becomes somebody's when installed.
@@ -175,6 +177,27 @@ since.
 Requests reach the author while the tool's network runs: while the tool is
 open, or its menu is.
 
+## Cloning
+
+Long-press a tool in the launcher → **Clone**, and give it a name.
+
+- The clone is made from the version this device runs, whatever that is: the
+  author's, this person's own edit of its look, or the one kept after an
+  update was refused.
+- It gets a new origin: this device as its author, a new nonce, the rules it
+  has now as the ones it begins with, and `clonedFrom`. So it is a tool of
+  its own, in a network of its own, with its own versions. It carries none of
+  the original's `history/`.
+- Nothing goes back to the original, and there are no change requests from a
+  clone to the tool it came from.
+- **Its data starts empty.** What the original had on this device when it was
+  cloned, in its public topics, is offered to the clone through
+  `carriedOver()` in the toolkit: `[{ topic: { type, key }, op }]`, oldest
+  first, at most 20,000. The clone's own code writes again whatever it wants
+  of it, signed by this person and judged by the clone's rules. What was
+  written in private topics is not offered.
+- It is not shared until this person shares it.
+
 ## Left out on purpose
 
 - **Previewing a change request.** The author accepts on the summary alone,
@@ -186,8 +209,10 @@ open, or its menu is.
   a week. Somebody who installs or updates later than that, with the author
   offline, can't fetch it.
 - **Blocking and spam.** Comes with p2panda's own blocking.
-- **A lost author key.** The tool can't have new versions; it can be cloned
-  once cloning exists.
+- **A lost author key.** The tool can't have new versions; it can be cloned.
+- **Who wrote what in a clone.** Whatever a clone writes again from the
+  original is signed by whoever cloned it, so a clone's tool has to keep the
+  original author in the payload if it matters.
 - **An author who signs two conflicting versions.** Two first versions must
   both have the rules the origin names, so they can only differ in look and
   data flows either way. But an author who bypasses the app can still sign

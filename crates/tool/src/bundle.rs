@@ -46,9 +46,26 @@ impl ToolBundle {
     /// is nobody's yet into the one a tool begins as, by writing its origin.
     /// `nonce` tells it apart from another the same author makes with the
     /// same rules.
-    pub fn made_by(mut self, author: &str, nonce: &str) -> Self {
+    pub fn made_by(self, author: &str, nonce: &str) -> Self {
+        self.with_origin(author, nonce, None)
+    }
+
+    /// These files as a tool of `author`'s own, cloned from `original`: a
+    /// new origin that points back at it, and none of its past, since a
+    /// clone's data starts empty.
+    pub fn cloned_by(mut self, original: &Tool, author: &str, nonce: &str) -> Self {
+        self.files
+            .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
+        let cloned_from = original.network_id().to_hex().to_string();
+        self.with_origin(author, nonce, Some(&cloned_from))
+    }
+
+    fn with_origin(mut self, author: &str, nonce: &str, cloned_from: Option<&str>) -> Self {
         let rules = layout::rules_hash(&self.files).to_hex().to_string();
-        let origin = serde_json::json!({ "author": author, "nonce": nonce, "rules": rules });
+        let mut origin = serde_json::json!({ "author": author, "nonce": nonce, "rules": rules });
+        if let Some(cloned_from) = cloned_from {
+            origin["clonedFrom"] = cloned_from.into();
+        }
         self.files.insert(
             layout::ORIGIN_PATH.to_string(),
             format!("{origin:#}\n").into_bytes(),

@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
-pub use layout::{HISTORY_DIR, ORIGIN_PATH, is_hash};
+pub use layout::{HISTORY_DIR, MANIFEST_PATH, ORIGIN_PATH, is_hash};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
 pub use op::Op;
 pub use playground::Playground;
@@ -60,6 +60,10 @@ pub struct Origin {
     /// The hash of the rules files the tool began with: its first version
     /// has them, so a tool's network can only begin one way.
     pub rules: String,
+    /// The network of the tool this one was cloned from, if it was: only a
+    /// pointer back, which nobody checks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloned_from: Option<String>,
 }
 
 /// The topic every tool has for its own versions, which no tool can declare:

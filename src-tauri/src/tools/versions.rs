@@ -141,7 +141,7 @@ impl Tools {
     /// Publishes `next` as the newest version of the tool this device runs
     /// as `running`, in its network, saying which change request it takes
     /// in if it does; gives the hash of its zip.
-    async fn publish(
+    pub(super) async fn publish(
         &self,
         running: &Arc<Tool>,
         next: &Arc<Tool>,

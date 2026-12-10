@@ -59,6 +59,17 @@ export const createOperation = (topicId, opType, payload) =>
 	call('createOperation', topicId, opType, payload);
 
 /**
+ * In a tool that was cloned from another, resolves with what the original
+ * had when it was cloned: `[{ topic: { type, key }, op }]`, the operations
+ * of its public topics, oldest first. They are not this tool's data. Write
+ * again whichever it wants with `createOperation`, which signs them anew
+ * and checks them against this tool's rules; references between them are
+ * the original's hashes, so map them to the new ones as you go. Empty in a
+ * tool that is not a clone.
+ */
+export const carriedOver = () => call('carriedOver');
+
+/**
  * Resolves with the id of the person using the tool: the `author` of the
  * operations they write, and their `member` id in private topics. The app
  * keeps no names or photos; a tool that shows them keeps its own.

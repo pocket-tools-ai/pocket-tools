@@ -84,7 +84,10 @@ pub(crate) fn origin(
     }
     match parse_json::<crate::Origin>(files, ORIGIN_PATH) {
         Ok(origin)
-            if is_hash(&origin.author) && is_hex(&origin.nonce, 32) && is_hash(&origin.rules) =>
+            if is_hash(&origin.author)
+                && is_hex(&origin.nonce, 32)
+                && is_hash(&origin.rules)
+                && origin.cloned_from.as_deref().is_none_or(is_hash) =>
         {
             Some(origin)
         }

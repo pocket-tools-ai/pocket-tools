@@ -138,6 +138,16 @@ pub async fn author(tools: State<'_, Tools>, tool_id: String) -> Result<String, 
     Ok(tools.node(&tool_id).await?.author())
 }
 
+/// What the tool is offered of the one it was cloned from, for it to write
+/// again what it wants: nothing, unless it is a clone.
+#[tauri::command]
+pub async fn carried_over(
+    tools: State<'_, Tools>,
+    tool_id: String,
+) -> Result<Vec<tool_node::CarriedOver>, CommandError> {
+    Ok(tools.carried_over(&tool_id)?)
+}
+
 #[tauri::command]
 pub async fn key_bundle(tools: State<'_, Tools>, tool_id: String) -> Result<String, CommandError> {
     Ok(tools.node(&tool_id).await?.key_bundle().await?)
