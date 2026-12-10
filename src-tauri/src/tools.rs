@@ -180,7 +180,7 @@ impl Tools {
             .ok_or(ToolsError::NoZip)
     }
 
-    fn recorded(&self) -> Vec<ToolRecord> {
+    pub(crate) fn recorded(&self) -> Vec<ToolRecord> {
         self.node.personal().borrow().tools.clone()
     }
 
@@ -192,7 +192,7 @@ impl Tools {
 
     /// This device's key: who it is in every tool, and the author of the
     /// tools it makes.
-    fn me(&self) -> Result<String, ToolsError> {
+    pub(crate) fn me(&self) -> Result<String, ToolsError> {
         Ok(self.files.credentials()?.verifying_key().to_hex())
     }
 

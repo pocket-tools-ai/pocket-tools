@@ -7,7 +7,9 @@
 
 use serde::Serialize;
 use tool::ToolBundle;
-use tool_node::{ChangeRequest, MAX_UNPACKED_BYTES, Update, Version};
+use tool_node::{
+    ChangeRequest, MAX_UNPACKED_BYTES, NodeError, Op, SpaceMember, Topic, Update, Version,
+};
 
 use super::{
     Tools, ToolsError, off_the_runtime,
@@ -63,6 +65,15 @@ pub struct ChangeRequestInfo {
     pub outdated: bool,
     /// Whether the author may accept it; see `acceptable`.
     pub acceptable: bool,
+}
+
+/// What the tool has in one topic on this device.
+pub struct TopicData {
+    pub topic: Topic,
+    /// Every valid operation, oldest first by their authors' clocks.
+    pub ops: Vec<Op>,
+    /// Who is in it, if it is private and this device is.
+    pub members: Vec<SpaceMember>,
 }
 
 /// An edit made on the newest version can always be accepted. One made on an
@@ -138,6 +149,33 @@ impl Tools {
             change_request,
             applied,
         })
+    }
+
+    /// Everything the tool has on this device, topic by topic, private ones
+    /// too: what the tool editor works on a copy of. It never leaves the
+    /// device.
+    pub async fn data(&self, tool_id: &str) -> Result<Vec<TopicData>, ToolsError> {
+        let tool = self.get(tool_id).await?;
+        let read = self.with_node(tool, async |node| {
+            let mut data = Vec::new();
+            for topic in node.store().topics()? {
+                let logs = node.store().logs(&topic.id)?;
+                let mut ops: Vec<Op> = logs.into_iter().flat_map(|log| log.ops).collect();
+                // Stable, so each author's operations keep their order.
+                ops.sort_by_key(|op| op.timestamp);
+                let members = match node.members(&topic.id).await {
+                    Ok(members) => members.borrow().clone(),
+                    Err(_) => Vec::new(),
+                };
+                data.push(TopicData {
+                    topic,
+                    ops,
+                    members,
+                });
+            }
+            Ok::<_, NodeError>(data)
+        });
+        Ok(read.await??)
     }
 
     /// Where this device stands with the tool, as far as it has seen: what

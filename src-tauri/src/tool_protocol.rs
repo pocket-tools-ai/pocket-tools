@@ -13,8 +13,8 @@ const TOOL_API_PATH: &str = "__api.js";
 const TOOL_API: &str = include_str!("../../toolkit/api.js");
 /// A tool shows a blob through its own folder, since it can load nothing else.
 const TOOL_BLOBS_PREFIX: &str = "__blobs/";
-/// After a tool's id, its draft in the tool editor instead of its own files:
-/// `tool://localhost/<tool id>.draft/<file path>`.
+/// After the id of a tool editor, where a tool's id would be: the files of
+/// its draft.
 const DRAFT_SUFFIX: &str = ".draft";
 
 // Android and Windows serve custom schemes as http://<scheme>.localhost.
@@ -49,43 +49,41 @@ fn file_response(path: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
 }
 
 /// Answers `tool://localhost/<tool id>/<file path>` from the tool's files,
-/// or from its draft in the tool editor.
+/// and `tool://localhost/<editor id>.draft/<file path>` from the draft of a
+/// tool editor.
 pub async fn respond(
     blobs: &Blobs,
     files: &FileSystem,
     editors: &Editors,
     uri_path: &str,
 ) -> Response<Vec<u8>> {
-    let Some((tool_id, file_path)) = uri_path.trim_start_matches('/').split_once('/') else {
+    let Some((id, file_path)) = uri_path.trim_start_matches('/').split_once('/') else {
         return status(StatusCode::NOT_FOUND);
     };
-    let (tool_id, draft) = match tool_id.strip_suffix(DRAFT_SUFFIX) {
-        Some(tool_id) => (tool_id, true),
-        None => (tool_id, false),
+    let draft_of = id.strip_suffix(DRAFT_SUFFIX);
+    let dir = match draft_of {
+        Some(_) => None,
+        None => match tool_dir(files, id) {
+            Ok(dir) if dir.is_dir() => Some(dir),
+            _ => return status(StatusCode::NOT_FOUND),
+        },
     };
-    let Ok(dir) = tool_dir(files, tool_id) else {
-        return status(StatusCode::NOT_FOUND);
-    };
-    if !dir.is_dir() {
-        return status(StatusCode::NOT_FOUND);
-    }
     if file_path == TOOL_API_PATH {
         return file_response(file_path, TOOL_API.as_bytes().to_vec());
     }
     if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
         return blob_response(blobs, hash).await;
     }
-    if draft {
-        return match editors.draft_file(tool_id, file_path) {
-            Some(contents) => file_response(file_path, contents),
-            None => status(StatusCode::NOT_FOUND),
-        };
-    }
-    // Straight from its folder: showing a tool needs its files, not its rules
-    // compiled.
-    match ToolBundle::read_file_in(&dir, file_path) {
-        Ok(contents) => file_response(file_path, contents),
-        Err(_) => status(StatusCode::NOT_FOUND),
+    let contents = match (draft_of, dir) {
+        (Some(editor_id), _) => editors.draft_file(editor_id, file_path),
+        // Straight from its folder: showing a tool needs its files, not its
+        // rules compiled.
+        (None, Some(dir)) => ToolBundle::read_file_in(&dir, file_path).ok(),
+        (None, None) => None,
+    };
+    match contents {
+        Some(contents) => file_response(file_path, contents),
+        None => status(StatusCode::NOT_FOUND),
     }
 }
 
@@ -105,9 +103,13 @@ mod tests {
     use super::*;
     use crate::{blobs, filesystem::FileSystem, tools::installed_for_tests};
 
+    fn no_editors() -> Editors {
+        Editors::new(None, std::sync::Arc::new(|_, _| {}))
+    }
+
     async fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
         let (_folder, blobs) = blobs::temporary().await;
-        super::respond(&blobs, files, &Editors::new(None), uri_path).await
+        super::respond(&blobs, files, &no_editors(), uri_path).await
     }
 
     fn files_with_tool() -> (tempfile::TempDir, FileSystem, String) {
@@ -166,7 +168,7 @@ mod tests {
         let to_shell = respond_with_blob(&blobs, &format!("/{hash}")).await;
         assert_eq!(to_shell.body().as_slice(), b"a picture");
 
-        let editors = Editors::new(None);
+        let editors = no_editors();
         let to_tool = super::respond(
             &blobs,
             &files,

@@ -1,7 +1,7 @@
 use std::net::SocketAddr;
 
-use clap::Parser;
 use agent_gateway::{Config, router};
+use clap::Parser;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Parser, Debug)]
