@@ -73,7 +73,7 @@ fn a_tool_is_named_after_its_origin() {
     let origin = Origin {
         author: author(),
         nonce: nonce(),
-        rules: first.rules_hash().to_hex().to_string(),
+        rules: first.rules_hash().to_string(),
     };
     assert_eq!(first.origin(), Some(&origin));
     // The manifest is left as it was: it is free to change.
@@ -131,7 +131,7 @@ fn a_tool_is_named_after_its_origin() {
 #[test]
 fn an_origin_is_whole_and_holds_for_the_bundle() {
     let first = authored(list_files(ANY_TEXT));
-    let rules = first.rules_hash().to_hex().to_string();
+    let rules = first.rules_hash().to_string();
     let (author, nonce) = (author(), nonce());
     let refused = |origin: String, files: BTreeMap<String, Vec<u8>>| {
         let mut files = files;
@@ -178,7 +178,7 @@ fn an_origin_is_whole_and_holds_for_the_bundle() {
 #[test]
 fn the_next_version_keeps_the_origin_and_the_rules_before_it() {
     let first = authored(list_files(ANY_TEXT));
-    let first_rules = first.rules_hash().to_hex().to_string();
+    let first_rules = first.rules_hash().to_string();
 
     // A new look: same rules, nothing to keep.
     let mut restyled = list_files(ANY_TEXT);
@@ -203,14 +203,14 @@ fn the_next_version_keeps_the_origin_and_the_rules_before_it() {
         third.earlier_rules().collect::<Vec<_>>(),
         vec![first_rules.as_str()]
     );
-    assert!(third.carries_rules_of(&first));
-    assert!(!first.carries_rules_of(&third));
+    assert!(third.rules(first.rules_hash()).is_some());
+    assert!(first.rules(third.rules_hash()).is_none());
     assert!(third.files().contains_key(&format!(
         "history/{first_rules}/topics/items/ops/add-item/validate.js"
     )));
 
     // Each operation is judged by the rules it was written under.
-    let third_rules = third.rules_hash().to_hex().to_string();
+    let third_rules = third.rules_hash().to_string();
     let long = "massa llarg";
     assert!(
         third
@@ -265,7 +265,7 @@ fn the_past_is_not_an_edits_to_write() {
         .compile()
         .unwrap();
     assert_eq!(next.origin(), first.origin());
-    let first_rules = first.rules_hash().to_hex().to_string();
+    let first_rules = first.rules_hash().to_string();
     assert_eq!(
         next.earlier_rules().collect::<Vec<_>>(),
         vec![first_rules.as_str()]
@@ -279,7 +279,7 @@ fn earlier_rules_must_hash_to_their_folders_name() {
         .unwrap()
         .as_version_after(&first);
     let mut files = next.files().clone();
-    let first_rules = first.rules_hash().to_hex().to_string();
+    let first_rules = first.rules_hash().to_string();
     files.insert(
         format!("history/{first_rules}/topics/items/ops/add-item/validate.js"),
         b"export function validate() { return true; }".to_vec(),

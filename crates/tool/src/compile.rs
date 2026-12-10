@@ -47,12 +47,13 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
             }
         }
     }
-    let rules_hash = layout::rules_hash(&files);
+    let rules = layout::rules_hash(&files);
+    let rules_hash = rules.to_hex().to_string();
     // Each set of rules has one place in the tool's past, which is how an
     // operation's rules say when it was written.
-    if history.contains_key(rules_hash.to_hex().as_str()) {
+    if history.contains_key(&rules_hash) {
         problems.push(Problem::new(
-            format!("{}{}", layout::HISTORY_DIR, rules_hash.to_hex()),
+            format!("{}{rules_hash}", layout::HISTORY_DIR),
             ProblemKind::RulesCameBack,
         ));
     }
@@ -60,7 +61,7 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
     // earlier ones it carries.
     let origin = layout::origin(&files, &mut problems);
     if let Some(origin) = &origin
-        && origin.rules != rules_hash.to_hex().as_str()
+        && origin.rules != rules_hash
         && !history.contains_key(&origin.rules)
     {
         problems.push(Problem::new(
@@ -74,7 +75,7 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
     // The tool is named after its origin, whatever version this is.
     let network_id = match files.get(layout::ORIGIN_PATH) {
         Some(origin) => blake3::hash(origin),
-        None => rules_hash,
+        None => rules,
     };
     let tool = Tool {
         manifest,

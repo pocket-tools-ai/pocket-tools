@@ -90,7 +90,7 @@ fn validate_message(
 ) -> Result<(), NodeError> {
     store
         .tool()
-        .validate_ephemeral_under(rules, topic_type, message_type, payload)
+        .validate_ephemeral(rules, topic_type, message_type, payload)
         .map_err(|rejection| match rejection {
             SchemaRejection::UnknownOpType(unknown) => NodeError::from(unknown),
             SchemaRejection::Schema(error) => NodeError::EphemeralRefused(error.to_string()),
@@ -141,8 +141,11 @@ impl ToolNode {
             .store
             .topic_type(topic_id)?
             .ok_or_else(|| NodeError::UnknownTopic(topic_id.to_string()))?;
-        let version = self.store.writing_version()?.ok_or(NodeError::NoVersion)?;
-        validate_message(&self.store, "", &topic_type, message_type, &payload)?;
+        if !self.store.can_write()? {
+            return Err(NodeError::NoVersion.into());
+        }
+        let rules = self.store.tool().rules_hash().to_string();
+        validate_message(&self.store, &rules, &topic_type, message_type, &payload)?;
         if let Some(Subscription::Space(space)) = self.subscriptions.lock().await.get(topic_id)
             && !may_write(space, &self.author())
         {
@@ -154,7 +157,7 @@ impl ToolNode {
         let body = serde_json::to_vec(&Body {
             message_type: message_type.to_string(),
             payload,
-            rules: version.rules,
+            rules,
         })
         .map_err(|error| NodeError::EphemeralRefused(error.to_string()))?;
         if body.len() > MAX_EPHEMERAL_BYTES {

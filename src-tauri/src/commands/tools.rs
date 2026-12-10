@@ -84,16 +84,15 @@ pub async fn check_tool(
         Some(file) => opened_files::read(&app, file)?,
         None => sharing.fetch(&links::hash_in(&url)?).await?,
     };
-    let checked = match tools.check(zip).await? {
-        Ok(checked) => checked,
+    let tool = match tools.check(zip).await? {
+        Ok(tool) => tool,
         Err(tool_id) => return Ok(Checked::AlreadyInstalled { tool_id }),
     };
-    let tool = &checked.tool;
     let name = tool.manifest.name.clone();
     let icon = tool.files()[&tool.manifest.icon].clone();
     let icon_type = image_type(&tool.manifest.icon);
     Ok(Checked::Pending {
-        pending_id: pending.keep(checked),
+        pending_id: pending.keep(tool),
         name,
         icon,
         icon_type,

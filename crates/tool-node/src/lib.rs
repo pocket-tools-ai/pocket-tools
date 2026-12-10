@@ -298,8 +298,8 @@ impl ToolNode {
     }
 
     /// Publishes a version of the tool, as its author: the bundle with this
-    /// hash, whose rules files have this hash. Resolves with the version's
-    /// hash, which operations written under it will carry.
+    /// hash, whose rules files have this hash. Resolves with the hash of the
+    /// operation that says so.
     pub async fn publish_version(
         &self,
         bundle: &str,

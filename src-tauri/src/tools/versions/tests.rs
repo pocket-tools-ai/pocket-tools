@@ -27,7 +27,7 @@ async fn making_a_tool_makes_this_device_its_author() {
     // tool is named after it.
     let origin = tool.origin().unwrap();
     assert_eq!(origin.author, marta.author());
-    assert_eq!(origin.rules, tool.rules_hash().to_hex().to_string());
+    assert_eq!(origin.rules, tool.rules_hash().to_string());
     assert_eq!(
         tool.network_id(),
         blake3::hash(&tool.files()["origin.json"])
@@ -42,7 +42,7 @@ async fn making_a_tool_makes_this_device_its_author() {
     let versions = node.store().versions().unwrap();
     assert_eq!(versions.len(), 1);
     assert_eq!(versions[0].bundle, record(&marta, &compra).bundle_hash);
-    assert_eq!(versions[0].rules, tool.rules_hash().to_hex().to_string());
+    assert_eq!(versions[0].rules, tool.rules_hash().to_string());
     add_item(&marta, &compra, "pomes").await;
 
     // The same files again make another tool, with its own data.
@@ -170,7 +170,6 @@ async fn new_rules_leave_what_was_written_as_it_was() {
         .await
         .unwrap()
         .rules_hash()
-        .to_hex()
         .to_string();
 
     // Marta's tool now wants a quantity on every item. Joan has the tool
@@ -345,7 +344,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     joan.tools.close(&joans).await;
     let before = record(&joan, &joans);
     let current = marta.tools.get(&compra).await.unwrap();
-    let quantity_rules = current.rules_hash().to_hex().to_string();
+    let quantity_rules = current.rules_hash().to_string();
 
     // A bundle that forgets the rules the tool began with does not even
     // make a tool.
@@ -388,7 +387,6 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
         .compile()
         .unwrap()
         .rules_hash()
-        .to_hex()
         .to_string();
     let hash = marta
         .sharing
@@ -421,7 +419,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     let joans = joan.install_link(&marta.share(&compra).await).await;
     let before = record(&joan, &joans);
     let current = marta.tools.get(&compra).await.unwrap();
-    let old_rules = current.rules_hash().to_hex().to_string();
+    let old_rules = current.rules_hash().to_string();
 
     // New rules, published as if they were the old ones.
     let relabelled = bundle(with_quantities("Compra")).as_version_after(&current);
@@ -468,7 +466,7 @@ async fn a_version_with_another_origin_is_refused() {
     let joans = joan.install_link(&marta.share(&compra).await).await;
     let before = record(&joan, &joans);
     let current = marta.tools.get(&compra).await.unwrap();
-    let rules = current.rules_hash().to_hex().to_string();
+    let rules = current.rules_hash().to_string();
 
     // A version whose bundle has another origin: it is another tool's
     // bundle, published in this one's network.
@@ -616,7 +614,7 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
 
     // Checked, and then the person does not install it.
     let checked = pere.tools.check(zip).await.unwrap().unwrap();
-    assert_eq!(checked.tool.manifest.name, "Compra");
+    assert_eq!(checked.manifest.name, "Compra");
     assert!(networks_on(&pere).is_empty(), "{:?}", networks_on(&pere));
     assert!(pere.tools.recorded().is_empty());
     marta.close().await;

@@ -71,7 +71,7 @@ impl ToolBundle {
             None => self.files.remove(layout::ORIGIN_PATH),
         };
         let rules = layout::rules_hash(&self.files).to_hex().to_string();
-        let previous_rules = previous.rules_hash().to_hex().to_string();
+        let previous_rules = previous.rules_hash().to_string();
         for (path, contents) in previous.files() {
             if path.starts_with(layout::HISTORY_DIR) {
                 self.files.insert(path.clone(), contents.clone());

@@ -155,24 +155,6 @@ impl Database {
             .optional()?)
     }
 
-    /// The topic this device is subscribed to with that id.
-    pub fn topic(&self, topic: &TopicId) -> Result<Option<Topic>, DatabaseError> {
-        Ok(self
-            .connection
-            .query_row(
-                "SELECT topic_type, key FROM topics WHERE topic = ?1",
-                [topic.to_string()],
-                |row| {
-                    Ok(Topic {
-                        id: *topic,
-                        topic_type: row.get(0)?,
-                        key: row.get(1)?,
-                    })
-                },
-            )
-            .optional()?)
-    }
-
     pub fn set_status(&self, hash: &str, status: Status) -> Result<(), DatabaseError> {
         self.connection.execute(
             "UPDATE operations SET status = ?1 WHERE hash = ?2",

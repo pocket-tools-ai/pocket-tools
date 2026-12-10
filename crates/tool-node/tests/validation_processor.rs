@@ -9,7 +9,7 @@ struct PastWithOneWord;
 
 impl TopicContext for PastWithOneWord {
     fn get(&self, hash: &str) -> Option<Value> {
-        (hash == "word-hash").then(|| json!(op("add-word", json!({ "word": "poma" }))))
+        (hash == "word-hash").then(|| json!({ "type": "add-word", "payload": { "word": "poma" } }))
     }
 
     fn get_log(&self, _hash: &str, _max_ops: usize) -> Vec<Value> {
@@ -23,7 +23,7 @@ fn validate_must_return_true() {
     assert_eq!(
         tool.validate_rules(
             "words",
-            &op("add-word", json!({ "word": "poma" })),
+            &op(&tool, "add-word", json!({ "word": "poma" })),
             &NoContext
         ),
         Ok(())
@@ -31,7 +31,7 @@ fn validate_must_return_true() {
     assert_eq!(
         tool.validate_rules(
             "words",
-            &op("add-word", json!({ "word": "  " })),
+            &op(&tool, "add-word", json!({ "word": "  " })),
             &NoContext
         ),
         Err(Rejection::NotTrue(serde_json::Value::Bool(false)))
@@ -41,13 +41,13 @@ fn validate_must_return_true() {
 #[test]
 fn validate_sees_the_causal_past_and_nothing_else() {
     let tool = word_list(false, &[]);
-    let known = op("mark-learned", json!({ "word": "word-hash" }));
+    let known = op(&tool, "mark-learned", json!({ "word": "word-hash" }));
     assert_eq!(
         tool.validate_rules("words", &known, &PastWithOneWord),
         Ok(())
     );
 
-    let elsewhere = op("mark-learned", json!({ "word": "somewhere-else" }));
+    let elsewhere = op(&tool, "mark-learned", json!({ "word": "somewhere-else" }));
     assert!(matches!(
         tool.validate_rules("words", &elsewhere, &PastWithOneWord),
         Err(Rejection::Failed(SandboxError::Threw(_)))
@@ -64,7 +64,7 @@ fn a_validate_that_never_ends_rejects_the_op() {
     assert_eq!(
         tool.validate_rules(
             "words",
-            &op("add-word", json!({ "word": "poma" })),
+            &op(&tool, "add-word", json!({ "word": "poma" })),
             &NoContext
         ),
         Err(Rejection::Failed(SandboxError::OutOfSteps))
@@ -75,7 +75,7 @@ fn a_validate_that_never_ends_rejects_the_op() {
 fn group_ops_are_not_the_tools_to_judge() {
     let tool = word_list(true, &[]);
     assert_eq!(
-        tool.validate_rules("words", &op("add-member", json!({})), &NoContext),
+        tool.validate_rules("words", &op(&tool, "add-member", json!({})), &NoContext),
         Ok(())
     );
 }

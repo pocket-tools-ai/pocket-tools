@@ -1,14 +1,14 @@
 use std::{collections::HashMap, sync::Mutex};
 
-use crate::tools::PendingInstall;
+use tool::Tool;
 
 /// Tools from links and files, checked, waiting for the person to agree to
 /// install them, or not.
 #[derive(Default)]
-pub struct PendingInstalls(Mutex<HashMap<String, PendingInstall>>);
+pub struct PendingInstalls(Mutex<HashMap<String, Tool>>);
 
 impl PendingInstalls {
-    pub fn keep(&self, tool: PendingInstall) -> String {
+    pub fn keep(&self, tool: Tool) -> String {
         let id = uuid::Uuid::new_v4().to_string();
         self.0
             .lock()
@@ -17,7 +17,7 @@ impl PendingInstalls {
         id
     }
 
-    pub fn take(&self, pending_id: &str) -> Option<PendingInstall> {
+    pub fn take(&self, pending_id: &str) -> Option<Tool> {
         self.0.lock().expect("never poisoned").remove(pending_id)
     }
 }

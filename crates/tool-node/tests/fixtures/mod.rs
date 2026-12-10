@@ -16,7 +16,7 @@ pub const VERSION: &str = "version-1";
 /// written under.
 pub fn list_rules() -> String {
     static RULES: std::sync::LazyLock<String> =
-        std::sync::LazyLock::new(|| list_tool("").rules_hash().to_hex().to_string());
+        std::sync::LazyLock::new(|| list_tool("").rules_hash().to_string());
     RULES.clone()
 }
 
@@ -35,7 +35,7 @@ pub fn version_op(tool: &Tool, hash: &str, seq: u64, deps: &[&str]) -> tool_node
         author: tool.origin().unwrap().author.clone(),
         timestamp: seq,
         op_type: "version".to_string(),
-        payload: json!({ "bundle": tool.bundle().hash().unwrap(), "rules": tool.rules_hash().to_hex().as_str() }),
+        payload: json!({ "bundle": tool.bundle().hash().unwrap(), "rules": tool.rules_hash() }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
         rules: String::new(),
     }
@@ -90,7 +90,8 @@ pub fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
     authored_by(AUTHOR, files)
 }
 
-pub fn op(op_type: &str, payload: serde_json::Value) -> tool_node::Op {
+/// An operation written under `tool`'s rules.
+pub fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> tool_node::Op {
     tool_node::Op {
         hash: "op-hash".to_string(),
         author: "marta".to_string(),
@@ -98,7 +99,7 @@ pub fn op(op_type: &str, payload: serde_json::Value) -> tool_node::Op {
         op_type: op_type.to_string(),
         payload,
         deps: Vec::new(),
-        rules: String::new(),
+        rules: tool.rules_hash().to_string(),
     }
 }
 
@@ -112,7 +113,7 @@ pub async fn open_list(
 ) -> tool_node::ToolNode {
     let author = author.verifying_key().to_hex();
     let tool = list_tool_of(&author, "");
-    let rules = tool.rules_hash().to_hex().to_string();
+    let rules = tool.rules_hash().to_string();
     let bundle = tool.bundle().hash().unwrap();
     let node = tool_node::ToolNode::open(tool, credentials.clone(), bundles(), dir)
         .await
@@ -126,7 +127,7 @@ pub async fn open_list(
 /// Waits until the author's version has reached the device, so it can write.
 pub async fn until_writable(node: &tool_node::ToolNode) {
     tokio::time::timeout(std::time::Duration::from_secs(30), async {
-        while node.store().writing_version().unwrap().is_none() {
+        while !node.store().can_write().unwrap() {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
     })

@@ -7,7 +7,7 @@
 //! every version of it: only the author writes here.
 
 use serde::{Deserialize, Serialize};
-use tool::{Tool, VERSIONS_TOPIC_TYPE};
+use tool::{Tool, VERSIONS_TOPIC_TYPE, is_hash};
 
 use crate::{Database, DatabaseError, Op, Topic};
 
@@ -43,13 +43,6 @@ pub enum VersionRejection {
         "these rules were the tool's before and were replaced: they can't come back as they were"
     )]
     RulesCameBack,
-}
-
-pub(crate) fn is_hash(text: &str) -> bool {
-    text.len() == 64
-        && text
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
 /// The topic of the tool's versions.

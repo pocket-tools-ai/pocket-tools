@@ -10,7 +10,7 @@ pub fn process(
     topic_type: &str,
     received: &StoredOp,
 ) -> Result<Result<(), SchemaRejection>, DatabaseError> {
-    let outcome = tool.validate_schema_under(
+    let outcome = tool.validate_schema(
         &received.op.rules,
         topic_type,
         &received.op.op_type,

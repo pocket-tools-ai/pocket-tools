@@ -61,6 +61,11 @@ pub(crate) fn sort(
     (manifest, sort_topics(files, "", problems))
 }
 
+/// Whether the text is a hash as tools write them: 64 lowercase hex digits.
+pub fn is_hash(text: &str) -> bool {
+    is_hex(text, 64)
+}
+
 fn is_hex(text: &str, len: usize) -> bool {
     text.len() == len
         && text
@@ -79,9 +84,7 @@ pub(crate) fn origin(
     }
     match parse_json::<crate::Origin>(files, ORIGIN_PATH) {
         Ok(origin)
-            if is_hex(&origin.author, 64)
-                && is_hex(&origin.nonce, 32)
-                && is_hex(&origin.rules, 64) =>
+            if is_hash(&origin.author) && is_hex(&origin.nonce, 32) && is_hash(&origin.rules) =>
         {
             Some(origin)
         }
@@ -127,7 +130,7 @@ pub(crate) fn history(
             continue;
         };
         match inside.split_once('/') {
-            Some((hash, rest)) if is_hex(hash, 64) && rest.starts_with(TOPICS_DIR) => {
+            Some((hash, rest)) if is_hash(hash) && rest.starts_with(TOPICS_DIR) => {
                 history
                     .entry(hash.to_string())
                     .or_default()

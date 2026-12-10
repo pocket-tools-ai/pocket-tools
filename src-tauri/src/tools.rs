@@ -11,8 +11,6 @@ use std::{
 
 use tool::{BundleError, Tool, ToolBundle, ToolError};
 
-pub use versions::PendingInstall;
-
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
     blobs::Blobs,
@@ -130,33 +128,21 @@ impl Tools {
         Ok(tool)
     }
 
-    /// Removes the tool from this device. Its data goes with it, and so does
-    /// its zip with the last tool that runs it.
+    /// Removes the tool from this device, with its data and its zip: each
+    /// tool has a network and a zip of its own.
     pub async fn uninstall(&self, tool_id: &str) -> Result<(), ToolsError> {
         let _changing = self.changing.lock().await;
         self.release(tool_id).await;
         locked(&self.ready_updates).remove(tool_id);
-        let installed = self.recorded();
         // As recorded, so a tool whose files no longer compile can still go.
-        let removed = installed
-            .iter()
-            .find(|tool| tool.tool_id == tool_id)
-            .cloned()
+        let removed = self
+            .record(tool_id)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
-        let others: Vec<&ToolRecord> = installed
-            .iter()
-            .filter(|other| other.tool_id != tool_id)
-            .collect();
         fs::remove_dir_all(tool_dir(&self.files, tool_id)?)?;
         locked(&self.compiled).remove(tool_id);
-        if !others
-            .iter()
-            .any(|other| other.network_id == removed.network_id)
-        {
-            // Its databases are in use until its node has delivered and closed.
-            self.closed(&removed.network_id).await;
-            fs::remove_dir_all(self.files.network_dir(&removed.network_id)?)?;
-        }
+        // Its databases are in use until its node has delivered and closed.
+        self.closed(&removed.network_id).await;
+        fs::remove_dir_all(self.files.network_dir(&removed.network_id)?)?;
         self.node
             .publish(PersonalOp::ToolRemoved {
                 tool_id: tool_id.to_string(),
@@ -168,13 +154,7 @@ impl Tools {
             personal.wait_for(|personal| personal.tools.iter().all(|tool| tool.tool_id != tool_id)),
         )
         .await;
-        if !others
-            .iter()
-            .any(|other| other.bundle_hash == removed.bundle_hash)
-        {
-            self.blobs.forget(&removed.bundle_hash).await?;
-        }
-        Ok(())
+        Ok(self.blobs.forget(&removed.bundle_hash).await?)
     }
 
     /// The zip the tool runs.

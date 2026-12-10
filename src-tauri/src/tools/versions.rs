@@ -19,12 +19,6 @@ use crate::{app_node::ToolRecord, blobs::Blobs, links::MAX_ZIP_BYTES, sharing::S
 /// How long installing waits for the author's versions to arrive.
 const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// A tool from a link or a file, checked, waiting for the person to agree to
-/// install it.
-pub struct PendingInstall {
-    pub tool: Tool,
-}
-
 /// A newer version its node fetched and checked, for the tool to move to.
 pub(super) struct ReadyUpdate {
     tool: Arc<Tool>,
@@ -64,12 +58,12 @@ impl Tools {
     /// will become this device's own. One that is someone's must be a
     /// version its author published, which its network says. Gives the id
     /// of the tool if it is installed already.
-    pub async fn check(&self, zip: Vec<u8>) -> Result<Result<PendingInstall, String>, ToolsError> {
+    pub async fn check(&self, zip: Vec<u8>) -> Result<Result<Tool, String>, ToolsError> {
         let tool =
             off_the_runtime(move || Ok(ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?.compile()?))
                 .await?;
         if tool.origin().is_none() {
-            return Ok(Ok(PendingInstall { tool }));
+            return Ok(Ok(tool));
         }
         let network = hex(tool.network_id());
         if let Some(installed) = self
@@ -98,22 +92,20 @@ impl Tools {
                     .to_string(),
             ));
         }
-        Ok(Ok(PendingInstall {
-            tool: Arc::unwrap_or_clone(tool),
-        }))
+        Ok(Ok(Arc::unwrap_or_clone(tool)))
     }
 
     /// Installs a checked tool; gives its id. One that was nobody's becomes
     /// this device's: it gets its origin, which the tool is named after
     /// from then on, and it is published as its first version.
-    pub async fn install(&self, pending: PendingInstall) -> Result<String, ToolsError> {
+    pub async fn install(&self, checked: Tool) -> Result<String, ToolsError> {
         let _changing = self.changing.lock().await;
-        let joining = pending.tool.origin().is_some();
+        let joining = checked.origin().is_some();
         let tool = if joining {
-            pending.tool
+            checked
         } else {
             let nonce = uuid::Uuid::new_v4().simple().to_string();
-            let bundle = pending.tool.bundle().made_by(&self.me()?, &nonce);
+            let bundle = checked.bundle().made_by(&self.me()?, &nonce);
             off_the_runtime(move || Ok(bundle.compile()?)).await?
         };
         let network_id = hex(tool.network_id());
@@ -217,23 +209,19 @@ impl Tools {
         Ok(bundle_hash)
     }
 
-    /// Records that the tool runs another zip, and lets go of the one it ran
-    /// if no other tool does.
+    /// Records that the tool runs another zip, and lets go of the one it
+    /// ran: no two tools run the same zip.
     async fn move_record(&self, record: ToolRecord, bundle_hash: String) -> Result<(), ToolsError> {
         let previous = record.bundle_hash.clone();
+        if previous == bundle_hash {
+            return Ok(());
+        }
         self.save_record(ToolRecord {
             bundle_hash,
             ..record
         })
         .await?;
-        if !self
-            .recorded()
-            .iter()
-            .any(|other| other.bundle_hash == previous)
-        {
-            self.blobs.forget(&previous).await?;
-        }
-        Ok(())
+        Ok(self.blobs.forget(&previous).await?)
     }
 
     /// Has the tool's node look for newer versions while the tool is open.

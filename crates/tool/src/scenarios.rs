@@ -115,7 +115,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             op_type: step.op_type.clone(),
             payload: step.payload.clone(),
             deps: Vec::new(),
-            rules: tool.rules_hash().to_hex().to_string(),
+            rules: tool.rules_hash().to_string(),
         };
         let outcome = playground.validate(&op);
         match (outcome, step.refused) {
@@ -136,7 +136,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
 
 fn has_own_rules(tool: &Tool, topic_type: &str, op_type: &str) -> bool {
     matches!(
-        tool.op_type(topic_type, op_type),
+        tool.op_type(tool.rules_hash(), topic_type, op_type),
         Ok(OpTypeLookup::DefinedByTool(OpType {
             rules: OpRules::DefinedByTool { .. },
             ..

@@ -85,10 +85,15 @@ fn reads_short_lived_message_types() {
     ))
     .unwrap();
     assert_eq!(
-        tool.ephemeral_schema("words", "typing").unwrap().json()["required"][0],
+        tool.ephemeral_schema(tool.rules_hash(), "words", "typing")
+            .unwrap()
+            .json()["required"][0],
         "word"
     );
-    assert!(tool.ephemeral_schema("words", "cursor").is_err());
+    assert!(
+        tool.ephemeral_schema(tool.rules_hash(), "words", "cursor")
+            .is_err()
+    );
 
     let with_script = read(with_file(
         word_list_files(),

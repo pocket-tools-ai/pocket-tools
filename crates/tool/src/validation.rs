@@ -42,24 +42,14 @@ impl Tool {
         op: &Op,
         context: &dyn TopicContext,
     ) -> Result<(), ValidationError> {
-        self.validate_schema_under(&op.rules, topic_type, &op.op_type, &op.payload)?;
+        self.validate_schema(&op.rules, topic_type, &op.op_type, &op.payload)?;
         self.validate_rules(topic_type, op, context)?;
         Ok(())
     }
 
-    /// Against the schema of today's rules.
-    pub fn validate_schema(
-        &self,
-        topic_type: &str,
-        op_type: &str,
-        payload: &Value,
-    ) -> Result<(), SchemaRejection> {
-        self.validate_schema_under("", topic_type, op_type, payload)
-    }
-
     /// Against the schema of the rules with this hash: an operation is judged
     /// by the rules it was written under, today's or earlier ones.
-    pub fn validate_schema_under(
+    pub fn validate_schema(
         &self,
         rules: &str,
         topic_type: &str,
@@ -69,7 +59,7 @@ impl Tool {
         let OpTypeLookup::DefinedByTool(OpType {
             rules: OpRules::DefinedByTool { schema, .. },
             ..
-        }) = self.op_type_under(rules, topic_type, op_type)?
+        }) = self.op_type(rules, topic_type, op_type)?
         else {
             return Ok(());
         };
@@ -87,7 +77,7 @@ impl Tool {
         let OpTypeLookup::DefinedByTool(OpType {
             rules: OpRules::DefinedByTool { validate, .. },
             ..
-        }) = self.op_type_under(&op.rules, topic_type, &op.op_type)?
+        }) = self.op_type(&op.rules, topic_type, &op.op_type)?
         else {
             return Ok(());
         };
@@ -107,24 +97,15 @@ impl Tool {
         }
     }
 
-    pub fn validate_ephemeral(
-        &self,
-        topic_type: &str,
-        message_type: &str,
-        payload: &Value,
-    ) -> Result<(), SchemaRejection> {
-        self.validate_ephemeral_under("", topic_type, message_type, payload)
-    }
-
     /// A short-lived message against the rules with this hash.
-    pub fn validate_ephemeral_under(
+    pub fn validate_ephemeral(
         &self,
         rules: &str,
         topic_type: &str,
         message_type: &str,
         payload: &Value,
     ) -> Result<(), SchemaRejection> {
-        self.ephemeral_schema_under(rules, topic_type, message_type)?
+        self.ephemeral_schema(rules, topic_type, message_type)?
             .check(payload)
             .map_err(SchemaRejection::Schema)
     }

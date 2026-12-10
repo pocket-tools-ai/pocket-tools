@@ -9,15 +9,26 @@ use tool::UnknownOpType;
 fn the_payload_must_fit_the_schema() {
     let tool = word_list(false, &[]);
     assert_eq!(
-        tool.validate_schema("words", "add-word", &json!({ "word": "poma" })),
+        tool.validate_schema(
+            tool.rules_hash(),
+            "words",
+            "add-word",
+            &json!({ "word": "poma" })
+        ),
         Ok(())
     );
     assert!(matches!(
-        tool.validate_schema("words", "add-word", &json!({ "word": 3 })),
+        tool.validate_schema(
+            tool.rules_hash(),
+            "words",
+            "add-word",
+            &json!({ "word": 3 })
+        ),
         Err(Rejection::Schema(_))
     ));
     assert!(matches!(
         tool.validate_schema(
+            tool.rules_hash(),
             "words",
             "add-word",
             &json!({ "word": "poma", "extra": true })
@@ -30,13 +41,13 @@ fn the_payload_must_fit_the_schema() {
 fn unknown_topic_and_op_types_are_rejected() {
     let tool = word_list(false, &[]);
     assert_eq!(
-        tool.validate_schema("songs", "add-word", &json!({})),
+        tool.validate_schema(tool.rules_hash(), "songs", "add-word", &json!({})),
         Err(Rejection::UnknownOpType(UnknownOpType::TopicType(
             "songs".to_string()
         )))
     );
     assert!(matches!(
-        tool.validate_schema("words", "delete-everything", &json!({})),
+        tool.validate_schema(tool.rules_hash(), "words", "delete-everything", &json!({})),
         Err(Rejection::UnknownOpType(UnknownOpType::OpType { .. }))
     ));
 }
@@ -45,13 +56,18 @@ fn unknown_topic_and_op_types_are_rejected() {
 fn group_ops_pass_in_private_topics_only() {
     let private = word_list(true, &[]);
     assert_eq!(
-        private.validate_schema("words", "add-member", &json!({ "anything": 1 })),
+        private.validate_schema(
+            private.rules_hash(),
+            "words",
+            "add-member",
+            &json!({ "anything": 1 })
+        ),
         Ok(())
     );
 
     let public = word_list(false, &[]);
     assert!(matches!(
-        public.validate_schema("words", "add-member", &json!({})),
+        public.validate_schema(public.rules_hash(), "words", "add-member", &json!({})),
         Err(Rejection::UnknownOpType(_))
     ));
 }

@@ -10,7 +10,6 @@
 //! right.
 
 use std::{
-    collections::HashSet,
     path::Path,
     sync::{Arc, Weak},
     time::Duration,
@@ -51,7 +50,8 @@ pub enum Update {
 }
 
 /// Why a device that runs `current` can't move to `tool`, the bundle the
-/// version `newest` pins, if it can't.
+/// version `newest` pins, if it can't. `versions` are all the author
+/// published up to it.
 fn sound(
     tool: &Tool,
     current: &Tool,
@@ -61,15 +61,14 @@ fn sound(
     if tool.origin() != current.origin() {
         return Err("its bundle is another tool's".to_string());
     }
-    if tool.rules_hash().to_hex().as_str() != newest.rules {
+    if tool.rules_hash() != newest.rules {
         return Err("its rules are not the ones it names".to_string());
     }
     // Everything written so far keeps the rules it is judged by.
-    let earlier: HashSet<&str> = versions
+    if versions
         .iter()
-        .map(|version| version.rules.as_str())
-        .collect();
-    if earlier.iter().any(|rules| tool.rules(rules).is_none()) || !tool.carries_rules_of(current) {
+        .any(|version| tool.rules(&version.rules).is_none())
+    {
         return Err("it does not carry the rules of the versions before it".to_string());
     }
     Ok(())
@@ -79,39 +78,38 @@ fn sound(
 pub(crate) const WRITABLE_PATIENCE: Duration = Duration::from_secs(5);
 
 impl ToolNode {
-    /// Waits, up to `patience`, until the author has published a version
-    /// with the rules of the bundle this device runs, so it can write.
-    pub async fn until_writable(&self, patience: Duration) {
-        // Nobody's tool has no versions to wait for.
-        if self.store().tool().origin().is_none() {
-            return;
-        }
-        let writable = async {
-            let mut versions = std::pin::pin!(self.store().watch_versions());
-            while versions.next().await.is_some() {
-                if matches!(self.store().writing_version(), Ok(Some(_))) {
-                    return;
-                }
-            }
-        };
-        let _ = tokio::time::timeout(patience, writable).await;
-    }
-
-    /// Whether the tool's author has published the bundle with this hash,
-    /// waiting up to `patience` for their versions to arrive.
-    pub async fn pins(&self, bundle: &str, patience: Duration) -> bool {
-        let pinned = async {
+    /// Whether the author has published a version that is `wanted`, waiting
+    /// up to `patience` for their versions to arrive.
+    async fn published(&self, patience: Duration, wanted: impl Fn(&Version) -> bool) -> bool {
+        let published = async {
             let mut versions = std::pin::pin!(self.store().watch_versions());
             while let Some(arrived) = versions.next().await {
-                if arrived.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
+                if arrived.is_ok_and(|versions| versions.iter().any(&wanted)) {
                     return true;
                 }
             }
             false
         };
-        tokio::time::timeout(patience, pinned)
+        let waited = tokio::time::timeout(patience, published).await;
+        waited.unwrap_or(false)
+    }
+
+    /// Waits, up to `patience`, until the author has published a version
+    /// with the rules of the bundle this device runs, so it can write.
+    pub async fn until_writable(&self, patience: Duration) {
+        let rules = self.store().tool().rules_hash();
+        // Nobody's tool has no versions to wait for.
+        if self.store().tool().origin().is_some() {
+            self.published(patience, |version| version.rules == rules)
+                .await;
+        }
+    }
+
+    /// Whether the tool's author has published the bundle with this hash,
+    /// waiting up to `patience` for their versions to arrive.
+    pub async fn pins(&self, bundle: &str, patience: Duration) -> bool {
+        self.published(patience, |version| version.bundle == bundle)
             .await
-            .unwrap_or(false)
     }
 
     /// Publishes `next` as the tool's newest version, as its author: keeps
@@ -122,7 +120,7 @@ impl ToolNode {
             .bundle()
             .to_zip()
             .map_err(|error| ToolNodeError::Bundles(error.to_string()))?;
-        let rules = next.rules_hash().to_hex().to_string();
+        let rules = next.rules_hash().to_string();
         // Checked before anything leaves the device.
         self.store().prepare_version(
             &self.author(),
@@ -160,10 +158,7 @@ impl ToolNode {
             return Ok(Update::UpToDate);
         }
         let refuse = |reason: String| {
-            self.refused
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .insert(newest.hash.clone());
+            self.refused().insert(newest.hash.clone());
             Ok(Update::Refused(reason))
         };
         if self.refuses(&newest.hash) {
@@ -212,10 +207,13 @@ impl ToolNode {
     /// Whether this device refused the version with this hash since the node
     /// was opened.
     pub fn refuses(&self, version: &str) -> bool {
+        self.refused().contains(version)
+    }
+
+    fn refused(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<String>> {
         self.refused
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
-            .contains(version)
     }
 
     /// Looks for a newer version than the zip this device runs each time one

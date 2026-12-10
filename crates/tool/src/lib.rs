@@ -16,7 +16,7 @@ use std::collections::BTreeMap;
 
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
-pub use layout::{HISTORY_DIR, ORIGIN_PATH};
+pub use layout::{HISTORY_DIR, ORIGIN_PATH, is_hash};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
 pub use op::Op;
 pub use playground::Playground;
@@ -97,7 +97,8 @@ pub struct Tool {
     /// The earlier rules the bundle carries in `history/`, by the hash of
     /// their files: what was written under them is still judged by them.
     history: BTreeMap<String, BTreeMap<String, TopicType>>,
-    rules_hash: blake3::Hash,
+    /// The hash of today's rules files, in hex.
+    rules_hash: String,
     origin: Option<Origin>,
     network_id: blake3::Hash,
     files: BTreeMap<String, Vec<u8>>,
@@ -171,15 +172,16 @@ impl Tool {
         self.origin.as_ref()
     }
 
-    /// The hash of today's rules files.
-    pub fn rules_hash(&self) -> blake3::Hash {
-        self.rules_hash
+    /// The hash of today's rules files, in hex: what the operations this
+    /// version writes say they were written under.
+    pub fn rules_hash(&self) -> &str {
+        &self.rules_hash
     }
 
-    /// The rules with this hash, in hex: today's, or earlier ones the bundle
-    /// carries. The empty hash stands for today's.
+    /// The rules with this hash: today's, or earlier ones the bundle
+    /// carries.
     pub fn rules(&self, rules: &str) -> Option<&BTreeMap<String, TopicType>> {
-        if rules.is_empty() || rules == self.rules_hash.to_hex().as_str() {
+        if rules == self.rules_hash {
             return Some(&self.topic_types);
         }
         self.history.get(rules)
@@ -190,16 +192,8 @@ impl Tool {
         self.history.keys().map(String::as_str)
     }
 
-    pub fn op_type(
-        &self,
-        topic_type: &str,
-        op_type: &str,
-    ) -> Result<OpTypeLookup<'_>, UnknownOpType> {
-        self.op_type_under("", topic_type, op_type)
-    }
-
     /// The operation type as the rules with this hash define it.
-    pub fn op_type_under(
+    pub fn op_type(
         &self,
         rules: &str,
         topic_type: &str,
@@ -222,15 +216,9 @@ impl Tool {
             })
     }
 
+    /// The schema of a kind of short-lived message, as the rules with this
+    /// hash define it.
     pub fn ephemeral_schema(
-        &self,
-        topic_type: &str,
-        message_type: &str,
-    ) -> Result<&Schema, UnknownOpType> {
-        self.ephemeral_schema_under("", topic_type, message_type)
-    }
-
-    pub fn ephemeral_schema_under(
         &self,
         rules: &str,
         topic_type: &str,
@@ -259,16 +247,6 @@ impl Tool {
     /// network of its rules.
     pub fn network_id(&self) -> blake3::Hash {
         self.network_id
-    }
-
-    /// Whether this version carries every rule set `earlier` does: nothing
-    /// written under the rules a device has would lose its rules by moving
-    /// to this version.
-    pub fn carries_rules_of(&self, earlier: &Tool) -> bool {
-        earlier
-            .earlier_rules()
-            .chain([earlier.rules_hash.to_hex().as_str()])
-            .all(|rules| self.rules(rules).is_some())
     }
 
     pub fn bundle(&self) -> ToolBundle {

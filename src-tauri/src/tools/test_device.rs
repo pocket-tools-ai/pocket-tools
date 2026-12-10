@@ -222,7 +222,7 @@ pub async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<Strin
     let node = device.tools.open(tool_id).await.unwrap();
     let topic = node.topic("items", "").await.unwrap();
     until("the tool can be written to", async || {
-        node.store().writing_version().unwrap().map(|_| ())
+        node.store().can_write().unwrap().then_some(())
     })
     .await;
     node.publish(&topic.id, "add-item", payload)

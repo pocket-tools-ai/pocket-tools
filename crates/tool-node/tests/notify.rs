@@ -8,7 +8,7 @@ use tool::{LargeIcon, NotifyError};
 #[test]
 fn shows_what_the_tool_returns() {
     let tool = word_list(false, &[]);
-    let word = op("add-word", json!({ "word": "poma" }));
+    let word = op(&tool, "add-word", json!({ "word": "poma" }));
     let notification = tool
         .notify("words", &word, &NoContext, "guillem")
         .unwrap()
@@ -24,7 +24,7 @@ fn shows_what_the_tool_returns() {
 #[test]
 fn can_stay_silent_for_your_own_ops() {
     let tool = word_list(false, &[]);
-    let word = op("add-word", json!({ "word": "poma" }));
+    let word = op(&tool, "add-word", json!({ "word": "poma" }));
     let shown = tool.notify("words", &word, &NoContext, "marta");
     assert_eq!(shown, Ok(None));
 }
@@ -32,7 +32,7 @@ fn can_stay_silent_for_your_own_ops() {
 #[test]
 fn an_op_type_without_notify_shows_nothing() {
     let tool = word_list(false, &[]);
-    let learned = op("mark-learned", json!({ "word": "x" }));
+    let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
     let shown = tool.notify("words", &learned, &NoContext, "guillem");
     assert_eq!(shown, Ok(None));
 }
@@ -40,7 +40,7 @@ fn an_op_type_without_notify_shows_nothing() {
 #[test]
 fn a_malformed_notification_is_an_error() {
     let tool = word_list(false, &[]);
-    let word = op("add-word", json!({ "word": "trencat" }));
+    let word = op(&tool, "add-word", json!({ "word": "trencat" }));
     let shown = tool.notify("words", &word, &NoContext, "guillem");
     assert!(matches!(shown, Err(NotifyError::NotANotification(_))));
 }
@@ -53,7 +53,12 @@ fn a_tool_can_notify_group_ops() {
     )];
     let tool = word_list(true, &joined);
     let notification = tool
-        .notify("words", &op("add-member", json!({})), &NoContext, "guillem")
+        .notify(
+            "words",
+            &op(&tool, "add-member", json!({})),
+            &NoContext,
+            "guillem",
+        )
         .unwrap()
         .unwrap();
     assert_eq!(notification.body, "Algú ha entrat");

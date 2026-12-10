@@ -34,7 +34,7 @@ pub fn find(
     let named = &received.op.rules;
     // Nothing that is not a hash will ever be a version's rules: refused
     // now, so it does not wait forever.
-    if !versions::is_hash(named) {
+    if !tool::is_hash(named) {
         database.set_status(&received.op.hash, Status::Rejected)?;
         return Ok(Verdict::Rejected(Rejection::NoRules));
     }

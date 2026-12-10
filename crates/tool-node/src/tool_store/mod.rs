@@ -68,11 +68,12 @@ impl ToolStore {
         Ok(versions::read(&self.database(), &self.tool)?)
     }
 
-    /// The version this device writes under: the newest one whose rules are
-    /// the ones of the bundle it runs. None until the author's versions
-    /// arrive, or if the author never published these rules.
-    pub fn writing_version(&self) -> Result<Option<Version>, NodeError> {
-        Ok(writing_version(&self.database(), &self.tool)?)
+    /// Whether this device can write: the author has published a version
+    /// with the rules of the bundle it runs, which is what it writes under.
+    /// Not until the author's versions arrive, and never if the author
+    /// didn't publish these rules.
+    pub fn can_write(&self) -> Result<bool, NodeError> {
+        can_write(&self.database(), &self.tool)
     }
 
     fn database(&self) -> MutexGuard<'_, Database> {
@@ -145,10 +146,13 @@ impl ToolStore {
         if topic_type == VERSIONS_TOPIC_TYPE {
             return Err(NodeError::UnknownTopic(topic.to_string()));
         }
-        let version = writing_version(&database, &self.tool)?.ok_or(NodeError::NoVersion)?;
+        if !can_write(&database, &self.tool)? {
+            return Err(NodeError::NoVersion);
+        }
+        let rules = self.tool.rules_hash();
         let deps = database.heads(topic)?;
         self.tool
-            .validate_schema(&topic_type, op_type, payload)
+            .validate_schema(rules, &topic_type, op_type, payload)
             .map_err(Rejection::from)?;
         let draft = Op {
             hash: String::new(),
@@ -157,7 +161,7 @@ impl ToolStore {
             op_type: op_type.to_string(),
             payload: payload.clone(),
             deps: deps.clone(),
-            rules: version.rules.clone(),
+            rules: rules.to_string(),
         };
         let causal_past = processors::CausalPast {
             database: &database,
@@ -168,7 +172,7 @@ impl ToolStore {
             .map_err(Rejection::from)?;
         Ok(Prepared {
             deps,
-            rules: version.rules,
+            rules: draft.rules,
         })
     }
 
@@ -265,12 +269,11 @@ pub struct Prepared {
     pub rules: String,
 }
 
-fn writing_version(database: &Database, tool: &Tool) -> Result<Option<Version>, NodeError> {
-    let rules = tool.rules_hash().to_hex();
-    Ok(versions::read(database, tool)?
-        .into_iter()
-        .rev()
-        .find(|version| version.rules == rules.as_str()))
+fn can_write(database: &Database, tool: &Tool) -> Result<bool, NodeError> {
+    let versions = versions::read(database, tool)?;
+    Ok(versions
+        .iter()
+        .any(|version| version.rules == tool.rules_hash()))
 }
 
 fn now_micros() -> u64 {

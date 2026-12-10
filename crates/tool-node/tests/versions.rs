@@ -68,7 +68,7 @@ fn stricter() -> Arc<Tool> {
 
 /// The hash of a version's rules, which operations written under it name.
 fn rules(tool: &Tool) -> String {
-    tool.rules_hash().to_hex().to_string()
+    tool.rules_hash().to_string()
 }
 
 fn store(tool: Arc<Tool>) -> ToolStore {
@@ -81,7 +81,7 @@ fn version(hash: &str, author: &str, seq: u64, tool: &Tool, deps: &[&str]) -> Op
         author: author.to_string(),
         timestamp: seq,
         op_type: "version".to_string(),
-        payload: json!({ "bundle": tool.bundle().hash().unwrap(), "rules": tool.rules_hash().to_hex().as_str() }),
+        payload: json!({ "bundle": tool.bundle().hash().unwrap(), "rules": tool.rules_hash() }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
         rules: String::new(),
     }
@@ -139,14 +139,14 @@ fn only_the_author_publishes_versions() {
     malformed.payload = json!({ "bundle": "short", "rules": "short" });
     store.receive(&versions, 1, &malformed).unwrap();
     assert!(store.versions().unwrap().is_empty());
-    assert!(store.writing_version().unwrap().is_none());
+    assert!(!store.can_write().unwrap());
 
     // Nobody but the author can even prepare one.
     let fresh = self::store(first());
     let mine = tool_node::Version {
         hash: String::new(),
         bundle: "b".repeat(64),
-        rules: first().rules_hash().to_hex().to_string(),
+        rules: first().rules_hash().to_string(),
     };
     assert!(matches!(
         fresh.prepare_version(ANNA, &mine),
@@ -175,7 +175,7 @@ fn a_tools_versions_begin_with_the_rules_its_origin_names() {
         .receive(&versions, 1, &with_rules("x1", 1, &first()))
         .unwrap();
     assert!(hijacked.versions().unwrap().is_empty());
-    assert!(hijacked.writing_version().unwrap().is_none());
+    assert!(!hijacked.can_write().unwrap());
 
     // A later version waits for the first one, then stands.
     let store = self::store(first());
