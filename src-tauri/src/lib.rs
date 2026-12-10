@@ -1,6 +1,7 @@
 mod app_node;
 mod blobs;
 mod commands;
+mod editors;
 mod filesystem;
 mod links;
 mod opened_files;
@@ -21,6 +22,14 @@ pub fn mailbox_url() -> Option<String> {
     std::env::var("MAILBOX_URL")
         .ok()
         .or_else(|| option_env!("MAILBOX_URL").map(str::to_string))
+}
+
+/// Where the gateway that holds the tool editor's models answers. Set by
+/// `just dev` to the local one, until there is a deployed one.
+pub fn gateway_url() -> Option<String> {
+    std::env::var("GATEWAY_URL")
+        .ok()
+        .or_else(|| option_env!("GATEWAY_URL").map(str::to_string))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -108,6 +117,7 @@ pub fn run() {
                     let _ = updates.emit(tools::UPDATE_READY_EVENT, tool_id);
                 }),
             }));
+            app.manage(editors::Editors::new(gateway_url()));
             app.manage(node);
             app.manage(blobs);
             app.manage(sharing);
@@ -122,6 +132,7 @@ pub fn run() {
                     let response = tool_protocol::respond(
                         &app.state::<blobs::Blobs>(),
                         &app.state::<FileSystem>(),
+                        &app.state::<editors::Editors>(),
                         request.uri().path(),
                     )
                     .await;
@@ -158,6 +169,13 @@ pub fn run() {
             commands::tools::accept_change_request,
             commands::tools::clone_tool,
             commands::tools::take_opened_files,
+            commands::editor::open_editor,
+            commands::editor::request_change,
+            commands::editor::ask_question,
+            commands::editor::stop_request,
+            commands::editor::finish_editing,
+            commands::editor::discard_editing,
+            commands::editor::voice_session,
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::open_topic,

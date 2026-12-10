@@ -2038,6 +2038,7 @@ name = "einesdebutxaca"
 version = "0.1.0"
 dependencies = [
  "async-stream",
+ "async-trait",
  "blake3",
  "dashchat-utils",
  "futures",
@@ -2066,6 +2067,7 @@ dependencies = [
  "tokio",
  "tokio-stream",
  "tool",
+ "tool-editor",
  "tool-node",
  "uuid",
 ]
