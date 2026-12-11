@@ -10,10 +10,13 @@
 	import { untrack } from 'svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
+	import PlanSheet from '../lib/PlanSheet.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { backend } from '../lib/backend';
 	import { escapeHtml } from '../lib/html';
 	import { m } from '../lib/paraglide/messages.js';
+	import { forgetSession, resumeSession } from '../lib/account';
+	import { findPlan } from '../lib/plan';
 	import {
 		type Voice,
 		startVoice,
@@ -50,11 +53,40 @@
 	let voiceState = $state<'off' | 'connecting' | 'listening' | 'muted'>('off');
 	let speaking = $state(false);
 
+	/** Whether the phone's store has a plan for the models. */
+	let hasPlan = false;
+	/** What is missing to use the models, while it is being offered. */
+	let offering = $state<'sign-in' | 'plan'>();
+
 	let voice: Voice | undefined;
 	let talkedBefore = false;
 	/** The draft was handed in or dropped. */
 	let settled = false;
 	let left = false;
+
+	/** The agent gateway refused a call, with this word: nobody is signed
+	 * in, or no plan pays. What is missing is offered, unless the plan is
+	 * there and its week's credits are used up. Says whether it was that. */
+	function refused(why: string): boolean {
+		if (why === 'signed-out') {
+			forgetSession();
+			offering = 'sign-in';
+		} else if (why === 'unpaid') {
+			if (hasPlan) caption = m.plan_used_up();
+			else offering = 'plan';
+		}
+		return why === 'signed-out' || why === 'unpaid';
+	}
+
+	async function offered(done: boolean) {
+		const was = offering;
+		offering = undefined;
+		if (!done) return;
+		caption = '';
+		// A plan bought before signing in is handed over now.
+		hasPlan = was === 'plan' || (await findPlan());
+		talk();
+	}
 
 	/** Both of the voice model's calls, and what is typed, end up here. */
 	async function ask(request: Request, asked: string): Promise<string> {
@@ -79,12 +111,14 @@
 					: told.said;
 			return caption;
 		} catch (error) {
-			const stopped = String(error) === 'stopped';
-			caption = stopped
-				? m.editor_stopped()
-				: m.editor_failed({ why: String(error) });
+			const why = String(error);
+			if (refused(why)) {
+				throw new Error('It needs signing in, or a plan. The person was told.');
+			}
+			const stopped = why === 'stopped';
+			caption = stopped ? m.editor_stopped() : m.editor_failed({ why });
 			throw new Error(
-				stopped ? 'The person stopped it. Nothing changed.' : String(error),
+				stopped ? 'The person stopped it. Nothing changed.' : why,
 			);
 		} finally {
 			running = undefined;
@@ -96,7 +130,8 @@
 		const asked = typed.trim();
 		if (!asked || running) return;
 		typed = '';
-		ask(request, asked).catch(() => {});
+		// What a plan was offered for is still there to send once it is bought.
+		ask(request, asked).catch(() => offering && (typed = asked));
 	}
 
 	const stop = () => backend.stopRequest(editorId);
@@ -118,13 +153,13 @@
 				},
 				onSaid: said => (caption = said),
 				onSpeaking: now => (speaking = now),
-				onClosed: () => {
+				onClosed: why => {
 					voice = undefined;
 					speaking = false;
 					if (left) return;
+					voiceState = 'off';
 					// A session only lasts so long: one that did is renewed.
-					if (Date.now() - startedAt > 60_000) talk();
-					else voiceState = 'off';
+					if (!refused(why) && Date.now() - startedAt > 60_000) talk();
 				},
 			});
 			if (left) return started.close();
@@ -135,6 +170,7 @@
 		} catch (error) {
 			console.warn('The tool editor has no voice', error);
 			voiceState = 'off';
+			if (error instanceof Error) refused(error.message);
 		}
 	}
 
@@ -145,11 +181,16 @@
 		voice?.setListening(voiceState === 'listening' && running !== 'change');
 	}
 
-	// The voice starts with the editor. Leaving it any way drops the draft,
-	// unless the person was done.
+	// The voice starts with the editor, once it is known who is signed in
+	// and whether the store has their plan. Leaving it any way drops the
+	// draft, unless the person was done.
 	$effect(() => {
 		const opened = editorId;
-		untrack(talk);
+		untrack(async () => {
+			await resumeSession();
+			hasPlan = await findPlan();
+			if (!left) talk();
+		});
 		return () => {
 			left = true;
 			voice?.close();
@@ -314,11 +355,15 @@
 				{/if}
 			</form>
 		</footer>
+		{#if offering}
+			<PlanSheet step={offering} onclose={offered} />
+		{/if}
 	</div>
 </Page>
 
 <style>
 	.editor {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		height: 100%;

@@ -19,9 +19,8 @@ import type { VoiceOptions } from '../src/lib/voice/voice.ts';
 
 const SESSION = {
 	provider: 'gemini-live',
-	url: 'wss://voice.example/live',
-	token: 'auth_tokens/one session',
-	model: 'the-voice-model',
+	url: 'wss://gateway.example/voice/live',
+	session: 'the-session',
 };
 
 /** Everything the module did to the phone and said to the model. */
@@ -127,18 +126,17 @@ test('sound goes back and forth as 16-bit samples in base64', () => {
 	assert.equal(downsample(untouched, 16000, 16000), untouched);
 });
 
-test('a session starts with the token, the instructions and the two calls', async () => {
+test('a session starts with who is signed in, the instructions and the two calls', async () => {
 	const phone = new Phone();
 	const { options } = editor();
 
 	const voice = await started(phone, options);
 
-	assert.equal(
-		phone.url,
-		'wss://voice.example/live?access_token=auth_tokens%2Fone%20session',
-	);
+	assert.equal(phone.url, 'wss://gateway.example/voice/live');
+	// The gateway hears whose talk it is first, and says which model talks.
+	assert.deepEqual(phone.sent.shift(), { session: 'the-session' });
 	const { setup } = phone.sent[0];
-	assert.equal(setup.model, 'models/the-voice-model');
+	assert.equal(setup.model, undefined);
 	assert.deepEqual(setup.generationConfig.responseModalities, ['AUDIO']);
 	assert.equal(setup.systemInstruction.parts[0].text, options.instructions);
 	const functions = setup.tools[0].functionDeclarations;
@@ -263,8 +261,24 @@ test('what the model says is played and shown, and hushed when talked over', asy
 test('a session that cannot start says why, and one that ends tells the editor', async () => {
 	const refused = new Phone();
 	const starting = startGeminiLive(SESSION, editor().options, refused.parts);
-	refused.socket.onclose?.({ code: 1008, reason: 'the token expired' });
-	await assert.rejects(starting, /the token expired/);
+	refused.socket.onclose?.({ code: 1011, reason: 'no model' });
+	await assert.rejects(starting, /no model/);
+
+	// Nobody signed in, or no plan pays for it: the editor knows each by
+	// one word.
+	for (const [code, word] of [
+		[4401, 'signed-out'],
+		[4402, 'unpaid'],
+	] as const) {
+		const turnedAway = new Phone();
+		const starting = startGeminiLive(
+			SESSION,
+			editor().options,
+			turnedAway.parts,
+		);
+		turnedAway.socket.onclose?.({ code, reason: 'no' });
+		await assert.rejects(starting, { message: word });
+	}
 
 	const mute = new Phone();
 	mute.denyMicrophone = true;
@@ -277,4 +291,10 @@ test('a session that cannot start says why, and one that ends tells the editor',
 	phone.socket.onclose?.({ code: 1000 });
 	assert.deepEqual(heard.closed, ['the voice session closed (1000)']);
 	assert.ok(phone.microphoneStopped);
+
+	const usedUp = new Phone();
+	const paying = editor();
+	await started(usedUp, paying.options);
+	usedUp.socket.onclose?.({ code: 4402, reason: 'the credits are used up' });
+	assert.deepEqual(paying.heard.closed, ['unpaid']);
 });

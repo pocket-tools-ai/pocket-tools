@@ -38,9 +38,9 @@ tools-server:
     mkdir -p .dbs/dev
     cargo run -p tools-server -- --addr 127.0.0.1:${TOOLS_SERVER_PORT:-3001} --mailbox-url ${MAILBOX_URL:-http://127.0.0.1:3000}
 
-# the agent gateway alone, on AGENT_GATEWAY_PORT (3002 if unset): the tool editor's models, with the keys in .env.local (ENV=local)
+# the agent gateway alone, on AGENT_GATEWAY_PORT (3002 if unset): the tool editor's models, with the keys in .env.local (ENV=local), charging nobody
 agent-gateway:
-    cargo run -p agent-gateway -- --addr 127.0.0.1:${AGENT_GATEWAY_PORT:-3002}
+    cargo run -p agent-gateway -- --free --addr 127.0.0.1:${AGENT_GATEWAY_PORT:-3002}
 
 # remove every instance's data and the mailbox's
 clean:

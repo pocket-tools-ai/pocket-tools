@@ -1,7 +1,8 @@
 //! The coding model behind the agent gateway: the gateway holds the key and picks
-//! the model; this speaks the Messages API to it.
+//! the model; this speaks the Messages API to it, and sends the session of
+//! whoever is signed in along.
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
 
@@ -13,18 +14,25 @@ const MAX_TOKENS: u32 = 16_000;
 /// The model thinks and writes files: slow, but not this slow.
 const PATIENCE: Duration = Duration::from_secs(300);
 
+/// The session of whoever is signed in right now, as the agent gateway gave
+/// it out: the gateway takes what a call costs from their plan's credits.
+/// None if nobody is.
+pub type Session = Arc<dyn Fn() -> Option<String> + Send + Sync>;
+
 pub struct GatewayModel {
     http: reqwest::Client,
     url: String,
+    session: Session,
 }
 
 impl GatewayModel {
     /// `gateway_url` is where the agent gateway answers, such as
     /// `https://agents.einesdebutxaca.cat`.
-    pub fn new(gateway_url: &str) -> Self {
+    pub fn new(gateway_url: &str, session: Session) -> Self {
         GatewayModel {
             http: reqwest::Client::new(),
             url: format!("{}/coding/messages", gateway_url.trim_end_matches('/')),
+            session,
         }
     }
 }
@@ -132,14 +140,21 @@ fn refusal(body: &str) -> String {
 impl Model for GatewayModel {
     async fn respond(&self, request: Request<'_>) -> Result<Vec<Block>, ModelError> {
         let unreachable = |error: reqwest::Error| ModelError::Unreachable(error.to_string());
-        let sent = self
-            .http
-            .post(&self.url)
-            .timeout(PATIENCE)
-            .json(&request_json(&request));
+        let call = request_json(&request);
+        let mut sent = self.http.post(&self.url).timeout(PATIENCE).json(&call);
+        if let Some(session) = (self.session)() {
+            sent = sent.bearer_auth(session);
+        }
         let response = sent.send().await.map_err(unreachable)?;
         let status = response.status();
         let body = response.text().await.map_err(unreachable)?;
+        match status {
+            // The agent gateway's own refusals: the model's provider never
+            // answers these through it for a call that is well made.
+            reqwest::StatusCode::UNAUTHORIZED => return Err(ModelError::SignedOut),
+            reqwest::StatusCode::PAYMENT_REQUIRED => return Err(ModelError::Unpaid),
+            _ => {}
+        }
         if !status.is_success() {
             return Err(ModelError::Refused {
                 status: status.as_u16(),

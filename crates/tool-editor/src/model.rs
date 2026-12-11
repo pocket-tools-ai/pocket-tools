@@ -98,6 +98,14 @@ pub struct Request<'a> {
 pub enum ModelError {
     #[error("the coding model could not be reached: {0}")]
     Unreachable(String),
+    /// Nobody is signed in, or their session ran out. The interface knows
+    /// it by this word.
+    #[error("signed-out")]
+    SignedOut,
+    /// No plan pays for the call, or its credits are used up. The interface
+    /// knows it by this word.
+    #[error("unpaid")]
+    Unpaid,
     #[error("the coding model refused ({status}): {message}")]
     Refused { status: u16, message: String },
     #[error("the coding model's answer was cut short")]

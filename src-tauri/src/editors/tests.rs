@@ -66,7 +66,10 @@ fn retitled(said: &str) -> Vec<Vec<Block>> {
 
 fn editors() -> (Arc<Scripted>, Editors) {
     let model = Arc::new(Scripted::default());
-    (model.clone(), Editors::with_model(model))
+    (
+        model.clone(),
+        Editors::new(Some(model), Arc::new(|_, _| {})),
+    )
 }
 
 fn draft(editors: &Editors, editor_id: &str, path: &str) -> String {

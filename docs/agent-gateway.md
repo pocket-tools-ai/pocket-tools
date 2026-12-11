@@ -1,0 +1,188 @@
+# The agent gateway: who pays for the models
+
+`crates/agent-gateway`, a small server that holds the keys of the models the
+[tool editor](tool-editor.md) uses. Phones hold none. It serves whoever is
+signed in and holds a plan with credits left, takes what each call cost,
+and keeps nothing about anybody.
+
+## What the person sees
+
+- Using tools costs nothing and asks for nothing. Signing in and paying
+  begin at the tool editor.
+- The first time, a sheet asks them to sign in: **Continue with Google**,
+  in the phone's own sheet. Then it offers the plan: what it costs a month,
+  **Subscribe**, and **I already have a plan**. Paying is the store's own
+  sheet, free trial included if the store has one for the plan.
+- A plan gives an amount of model use **each week**. When it is used up the
+  editor says so, and there is more the week after; what was not used does
+  not pile up.
+- On another phone, signing in is all it takes: the plan is the person's.
+- On a computer there is no store and, for now, no sign-in: the sheet says
+  so.
+
+## Who keeps what
+
+| Who | Keeps |
+| --- | --- |
+| Google | Who the person is. |
+| The store | Who paid, and with what. |
+| RevenueCat | For each account: its purchase and its **credits**. |
+| The phone | The session the gateway gave it when the person signed in. |
+| The agent gateway | The model keys, what the models cost, and the secret it signs sessions with. No database, no accounts. |
+
+RevenueCat is a service between an app and the two stores. It checks
+purchases, follows renewals, cancellations and refunds, and keeps a balance
+of credits per customer that a server can take from. It knows nothing about
+models, and the app never talks to it: there is no RevenueCat SDK for Tauri.
+
+## Signing in
+
+1. The phone shows Google's sheet (`tauri-plugin-google-auth`, Android's
+   Credential Manager) and gets a token Google signed for this app.
+2. `POST /session` hands it to the gateway, which checks it against the
+   keys Google publishes: the signature, that it is for this app, that it
+   has not run out.
+3. The gateway answers a **session**: the account and a date a month away,
+   signed with the gateway's secret. The **account** is a hash of the
+   person's number at Google, which is the same wherever they sign in.
+   Apple's tokens are taken the same way, against Apple's keys.
+4. Every call carries the session. The gateway believes it for its
+   signature; nothing is looked up, and nothing is stored.
+
+The sheet is asked for nothing but who the person is. Google's token may
+still carry their name and address: the gateway reads only the number, and
+keeps none of it.
+
+What having no storage costs: a session cannot be taken back before it runs
+out; nobody can be shut out at the gateway, only at RevenueCat, by taking
+their credits; and whoever signs in with Google on one phone and with Apple
+on another is two accounts.
+
+## Credits
+
+A credit is a hundredth of a cent of what the models cost us. What a plan
+gives is set in RevenueCat, not in code:
+
+- **Credits every week**, and **what is left runs out when the next week's
+  land**. That is the weekly cap, and it needs no counter of ours.
+- **A smaller amount when a free trial starts**, if the plan has one. The
+  stores allow one trial per store account.
+- A refund takes back its share.
+
+As an example only, with the store keeping 15%, a fifth kept for upkeep and
+VAT not counted: a $20 plan leaves $13.60 a month for models, about 31,400
+credits a week.
+
+## What the gateway does
+
+| Route | Does |
+| --- | --- |
+| `POST /session` | Signs someone in: `{ provider, token }` in, `{ session }` out, where the provider is `google` or `apple`. `401` for a token they did not sign for this app. |
+| `POST /purchases` | Takes the plan a phone bought, `{ platform, token, product }`, for whoever is signed in, and passes it to RevenueCat, which checks it with the store, follows it there from then on, and gives the account its credits. |
+| `POST /coding/messages` | Relays a Messages API call to the coding model. The gateway picks the model, caps `max_tokens`, turns prompt caching on, and drops every field it does not know. `401` without a session, `402` without credits. After the model answered, it counts the tokens of the answer and takes their price. |
+| `GET /voice/live` | A socket the phone talks to the voice model through. The phone says `{ "session": … }` first, then everything is the Live API's own, passed along both ways. The gateway opens the provider's socket with its key, says which model talks, and takes the price of the tokens the model reports as the talk goes on. It closes the socket with `4401` without a session, `4402` without credits or when they run out. |
+| `GET /health` | `{ "status": "ok" }` |
+
+Sessions travel as `Authorization: Bearer …`.
+
+- **Being let in** is one question to RevenueCat: what does this account
+  have left? The answer is believed for a minute, in memory.
+- **Taking credits** is one call to RevenueCat, which refuses it when there
+  are not enough. Then the gateway takes what is left: a person can go over
+  by one call at most.
+- **One coding call and one talk at a time per account.** A call is paid
+  for once it is made, so calls made side by side would all be let in on
+  the last credit. The editor never makes two; a second phone of the same
+  person at the same moment is refused with `429`.
+- **The gateway does not check purchases.** That is RevenueCat's to do with
+  the stores. The phone hands its store's plan over when it is bought, and
+  again whenever the editor opens, so that one that never arrived does.
+- **Prices** are the gateway's, in dollars for a million tokens of each
+  kind, as the providers list them. They change on the server, without a
+  new app.
+- **Voice goes through the gateway**, where the first design had the phone
+  talk to the provider directly. That is how the gateway sees what a talk
+  costs; the price is one more hop for the sound.
+- Each client IP is rate-limited per route, against floods.
+- Without its settings for who pays the gateway does not start, unless it
+  is told `--free`: nobody is charged and anybody may call, for
+  development.
+
+## On the phone
+
+- **Signing in** is `tauri-plugin-google-auth`, and **the store** is
+  `tauri-plugin-iap` (StoreKit 2 and Play Billing behind one interface):
+  the most used plugins there are for each, by the same author.
+  `ui/src/lib/account.ts` and `ui/src/lib/plan.ts` are all that talks to
+  them.
+- **The session** is kept by the app's own page, and handed to the app
+  when the editor opens.
+- **A call the gateway refuses** fails with `signed-out` or `unpaid`. The
+  editor then asks to sign in, offers the plan, or says the week's credits
+  are spent if the phone's store has the plan.
+- **Voice** opens the gateway's socket. The rest of the voice module is as
+  it was.
+
+## Left out on purpose
+
+- **Apple's button**, until there is an iPhone build. The gateway takes
+  Apple's tokens already, checked the way Google's are; what is missing is
+  the sheet on the phone, and the plugin that shows it.
+- **Signing in on a computer.** Google's sign-in there needs a secret the
+  app would have to carry.
+- **A meter** of how much of the week is left.
+- **More than one plan.** A second one is a product in the stores, a line
+  in RevenueCat and a second id in `plan.ts`.
+- **Signing out.**
+
+## Not known yet
+
+None of this has met Google's sign-in, the stores or RevenueCat. The tests
+stand in for all three, by their documentation.
+
+- Whether weekly credits on a monthly plan behave as RevenueCat's pages
+  suggest, and how soon after a purchase is handed over its credits are
+  there. If not at once, a first call right after buying is refused.
+- Which of RevenueCat's keys `POST /v1/receipts` takes from a server. The
+  gateway sends the public key of the store's app, as RevenueCat's own SDKs
+  do.
+- What RevenueCat answers when credits are taken from an account that has
+  too few. The gateway reads `422` as that.
+- Whether the Live API reports each turn's tokens once. The gateway takes
+  the price of every report it sees.
+- What the hop through the gateway does to the voice. Nobody measured it.
+- RevenueCat lets a project take credits 480 times a minute. Past that the
+  gateway would add up an account's calls and take them in one go.
+
+## Setting it up
+
+1. At Google Cloud, two OAuth clients for the app: an **Android** one,
+   with the package name and the signing key's SHA-1, which only lets
+   Google know the app; and a **Web application** one, whose client id is
+   the one used everywhere here.
+2. In each store, the plan as a subscription with the product id
+   `plan_monthly`.
+3. A RevenueCat project with the store apps, each store's server
+   notifications on, and one currency (`CRD` unless told otherwise) that the
+   plan's product gives weekly and that runs out at the next grant, with a
+   trial amount if there is a trial. Two of its settings matter: whether
+   testers' purchases get credits, and what happens when a purchase already
+   known is handed over by another account. By default the plan moves to
+   whoever handed it over last; **keeping it with the first** is what stops
+   a copied purchase from taking a plan away.
+4. The app is built with `GOOGLE_CLIENT_ID` and `AGENT_GATEWAY_URL`.
+5. The gateway's settings, each also an option of the same name:
+
+| Variable | Is |
+| --- | --- |
+| `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` | The models' keys. |
+| `GOOGLE_CLIENT_ID` | The web application client id: Google's sign-in tokens must be for it. |
+| `APPLE_BUNDLE_ID` | The app's bundle id in the App Store: Apple's must be for it. One of the two is enough. |
+| `SESSION_SECRET` | What sessions are signed with: long and random, and the same after a restart, or everybody signs in again. |
+| `REVENUECAT_SECRET_KEY`, `REVENUECAT_PROJECT` | A secret key of the project's v2 API, and the project's id. |
+| `REVENUECAT_GOOGLE_KEY`, `REVENUECAT_APPLE_KEY` | The public keys of the project's store apps. One is enough to start. |
+| `REVENUECAT_CURRENCY` | The currency's code, if not `CRD`. |
+
+`--coding-prices` and `--voice-prices` change what the models cost.
+
+RevenueCat is free under $2,500 of tracked revenue a month, then 1%.

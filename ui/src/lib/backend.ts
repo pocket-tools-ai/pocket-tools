@@ -3,6 +3,7 @@ import { signal } from 'signalium';
 
 import { DraftToolApi } from './draft-tool-api';
 import { m } from './paraglide/messages.js';
+import type { BoughtPlan } from './plan';
 import { subscribe } from './subscriptions';
 import { TauriToolApi } from './tauri-tool-api';
 import type { VoiceSession } from './voice/voice';
@@ -227,9 +228,33 @@ export class Backend {
 		return invoke<void>('discard_editing', { editorId });
 	}
 
-	/** A session with the voice model, to talk to it directly. */
+	/** What it takes to talk to the voice model through the agent gateway. */
 	voiceSession() {
 		return invoke<VoiceSession>('voice_session');
+	}
+
+	/** The app's client id at Google, or nothing in a build that signs
+	 * nobody in. */
+	googleClientId() {
+		return invoke<string | null>('google_client_id');
+	}
+
+	/** Signs someone in at the agent gateway with the token the phone's
+	 * sheet gave for them. Resolves with their session. */
+	signIn(provider: 'google', token: string) {
+		return invoke<string>('sign_in', { provider, token });
+	}
+
+	/** The session of whoever is signed in, or that nobody is: it goes with
+	 * every call to the tool editor's models. */
+	setSession(session: string | null) {
+		return invoke<void>('set_session', { session });
+	}
+
+	/** Hands the agent gateway the plan the phone's store sold, for
+	 * whoever is signed in. Rejects with `signed-out` if nobody is. */
+	handOverPlan(plan: BoughtPlan) {
+		return invoke<void>('hand_over_plan', { plan });
 	}
 
 	/** Where the draft of a tool editor is shown from. */

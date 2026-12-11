@@ -124,10 +124,3 @@ pub async fn editor_members(
 ) -> Result<Vec<MockMember>, CommandError> {
     Ok(editors.members(&editor_id, &topic)?)
 }
-
-/// A session with the voice model, for the interface to talk to directly:
-/// `{ provider, url, token, model }`, as the agent gateway hands it out.
-#[tauri::command]
-pub async fn voice_session(editors: State<'_, Editors>) -> Result<Value, CommandError> {
-    Ok(editors.voice_session().await?)
-}

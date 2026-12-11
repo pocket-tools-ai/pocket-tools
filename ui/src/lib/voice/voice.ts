@@ -23,7 +23,9 @@ export interface VoiceOptions {
 	/** What the model is saying, as text: all of its turn so far. */
 	onSaid(text: string): void;
 	onSpeaking(speaking: boolean): void;
-	/** The session ended without `close` being called. */
+	/** The session ended without `close` being called. `signed-out` if
+	 * nobody is signed in any more; `unpaid` if no plan pays for it, or the
+	 * plan's credits ran out. */
 	onClosed(why: string): void;
 }
 
@@ -33,12 +35,13 @@ export interface Voice {
 	close(): void;
 }
 
-/** A session with a voice model as the agent gateway hands it out. */
+/** What it takes to talk to a voice model: whose protocol it speaks, the
+ * agent gateway's socket the talk goes through, and the session of whoever
+ * is signed in. */
 export interface VoiceSession {
 	provider: string;
 	url: string;
-	token: string;
-	model: string;
+	session: string | null;
 }
 
 const providers: Record<
@@ -48,7 +51,8 @@ const providers: Record<
 	'gemini-live': startGeminiLive,
 };
 
-/** Starts talking: resolves once the model listens. */
+/** Starts talking: resolves once the model listens. Rejects with
+ * `signed-out` or `unpaid` as `onClosed` hears them. */
 export function startVoice(
 	session: VoiceSession,
 	options: VoiceOptions,

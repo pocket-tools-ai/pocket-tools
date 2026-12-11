@@ -11,7 +11,6 @@ thiserror = "2.0"
 tool-node = { path = "crates/tool-node" }
 tool = { path = "crates/tool" }
 tool-fuzzer = { path = "crates/tool-fuzzer" }
-tools-server = { path = "crates/tools-server" }
 tool-editor = { path = "crates/tool-editor" }
 
 # The Dash Chat fork of p2panda (upstream 0.8.1 plus Dash Chat's patches), at
@@ -19,10 +18,7 @@ tool-editor = { path = "crates/tool-editor" }
 # mailbox and push crates below build against the same p2panda and iroh.
 p2panda = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064" }
 p2panda-core = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064" }
-p2panda-net = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064" }
 p2panda-store = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064", features = ["sqlite"] }
-p2panda-spaces = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064" }
-p2panda-stream = { git = "https://github.com/dash-chat/p2panda", rev = "2adf7a6b154356daadad6fb2309231cb02e9d064" }
 iroh = { version = "1.5.0", default-features = false, features = ["tls-ring"] }
 # The version the Dash Chat mailbox crates use, so stores and hashes match.
 iroh-blobs = "0.104.1"
@@ -31,7 +27,6 @@ iroh-blobs = "0.104.1"
 mailbox-client = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
 mailboxes-manager = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
 sqlite-gate = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
-push-notifications-client = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
 
 [patch.crates-io]
 # swarm-discovery 0.6.4 + rebinding a receiver's socket when it fails, which

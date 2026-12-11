@@ -1,6 +1,7 @@
-// Gemini's Live API as the tool editor's voice: one WebSocket, the
-// microphone going up as 16 kHz PCM, the model's voice coming down as
-// 24 kHz PCM, and the editor's two calls declared as functions.
+// Gemini's Live API as the tool editor's voice: one WebSocket through the
+// agent gateway, the microphone going up as 16 kHz PCM, the model's voice
+// coming down as 24 kHz PCM, and the editor's two calls declared as
+// functions.
 // https://ai.google.dev/api/live
 import {
 	MICROPHONE_RATE,
@@ -13,6 +14,12 @@ import type { Voice, VoiceOptions, VoiceSession } from './voice';
 
 /** The rate the model talks at unless it says another. */
 const VOICE_RATE = 24000;
+/** What the agent gateway closes a talk with when nobody is signed in, and
+ * when no plan pays for it. */
+const WHY_REFUSED: Record<number, string> = {
+	4401: 'signed-out',
+	4402: 'unpaid',
+};
 
 /** As much of a WebSocket as this needs, so a test can stand in for it. */
 export interface LiveSocket {
@@ -120,18 +127,16 @@ function rateOf(mimeType: string | undefined) {
 	return rate > 0 ? rate : VOICE_RATE;
 }
 
-/** Starts a session with the token the agent gateway minted. Resolves once
- * the model listens to the microphone; rejects if the session or the
- * microphone can't be had. */
+/** Starts a session through the agent gateway. Resolves once the model
+ * listens to the microphone; rejects if the session or the microphone
+ * can't be had. */
 export function startGeminiLive(
 	session: VoiceSession,
 	options: VoiceOptions,
 	parts: LiveParts = thisPhone,
 ): Promise<Voice> {
 	return new Promise((resolve, reject) => {
-		const socket = parts.socket(
-			`${session.url}?access_token=${encodeURIComponent(session.token)}`,
-		);
+		const socket = parts.socket(session.url);
 		socket.binaryType = 'arraybuffer';
 		const speaker = parts.sound.speaker(options.onSpeaking);
 		let microphone: Microphone | undefined;
@@ -221,9 +226,11 @@ export function startGeminiLive(
 		}
 
 		socket.onopen = () => {
+			// The gateway is told whose talk it is first. Which model talks
+			// is the gateway's to say.
+			send({ session: session.session });
 			send({
 				setup: {
-					model: `models/${session.model}`,
 					generationConfig: { responseModalities: ['AUDIO'] },
 					systemInstruction: { parts: [{ text: options.instructions }] },
 					tools: [{ functionDeclarations: FUNCTIONS }],
@@ -264,7 +271,9 @@ export function startGeminiLive(
 			if (over) return;
 			end();
 			const why =
-				event.reason || `the voice session closed (${event.code ?? '?'})`;
+				WHY_REFUSED[event.code ?? 0] ||
+				event.reason ||
+				`the voice session closed (${event.code ?? '?'})`;
 			if (started) options.onClosed(why);
 			else reject(new Error(why));
 		};

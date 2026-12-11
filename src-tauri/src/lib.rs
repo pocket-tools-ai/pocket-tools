@@ -1,3 +1,4 @@
+mod agent_gateway;
 mod app_node;
 mod blobs;
 mod commands;
@@ -30,6 +31,14 @@ pub fn agent_gateway_url() -> Option<String> {
     std::env::var("AGENT_GATEWAY_URL")
         .ok()
         .or_else(|| option_env!("AGENT_GATEWAY_URL").map(str::to_string))
+}
+
+/// The app's client id at Google, the "web application" one, which its
+/// sign-in gives tokens for. Set when the app is built, or run.
+pub fn google_client_id() -> Option<String> {
+    std::env::var("GOOGLE_CLIENT_ID")
+        .ok()
+        .or_else(|| option_env!("GOOGLE_CLIENT_ID").map(str::to_string))
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -78,6 +87,10 @@ pub fn run() {
         .plugin(tauri_plugin_subscriptions::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_deep_link::init())
+        // Whoever uses the tool editor's models signs in with the phone's
+        // own sheet, and buys the plan that pays for them in its store.
+        .plugin(tauri_plugin_google_auth::init())
+        .plugin(tauri_plugin_iap::init())
         .setup(|app| {
             // On Linux and Windows the link scheme is registered at run time.
             #[cfg(any(target_os = "linux", windows))]
@@ -117,13 +130,15 @@ pub fn run() {
                     let _ = updates.emit(tools::UPDATE_READY_EVENT, tool_id);
                 }),
             }));
+            let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
             let drafts = app.handle().clone();
             app.manage(editors::Editors::new(
-                agent_gateway_url(),
+                gateway.model(),
                 Arc::new(move |editor_id, topic| {
                     commands::editor::emit_data_changed(&drafts, editor_id, topic)
                 }),
             ));
+            app.manage(gateway);
             app.manage(node);
             app.manage(blobs);
             app.manage(sharing);
@@ -185,7 +200,11 @@ pub fn run() {
             commands::editor::editor_call,
             commands::editor::editor_logs,
             commands::editor::editor_members,
-            commands::editor::voice_session,
+            commands::gateway::voice_session,
+            commands::gateway::google_client_id,
+            commands::gateway::sign_in,
+            commands::gateway::set_session,
+            commands::gateway::hand_over_plan,
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::open_topic,

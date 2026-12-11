@@ -11,6 +11,8 @@
 		"format": "prettier --write '{src,tests}/**/*.{ts,svelte,mjs}'"
 	},
 	"dependencies": {
+		"@choochmeque/tauri-plugin-google-auth-api": "~0.5.1",
+		"@choochmeque/tauri-plugin-iap-api": "~0.9.1",
 		"@mdi/js": "^7.4.47",
 		"@tauri-apps/api": "^2.12.4",
 		"@tauri-apps/plugin-deep-link": "^2.6.3",

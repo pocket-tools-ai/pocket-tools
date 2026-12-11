@@ -1,12 +1,12 @@
 use axum::{
     Json,
     extract::State,
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
 use serde_json::{Map, Value, json};
 
-use crate::{ApiError, AppState};
+use crate::{ApiError, AppState, session};
 
 /// What a phone may say in a call. The rest is the gateway's to say (which
 /// model, with what key) or nobody's (streaming, server-side tools).
@@ -23,9 +23,12 @@ fn own_tools(tools: &Value) -> bool {
 }
 
 /// Relays one call to the coding model's Messages API, and its answer back
-/// as it came, errors too. If the phone goes away, so does the call.
+/// as it came, errors too, for whoever is signed in and holds a plan with
+/// credits left; what the answer cost is taken from them. If the phone goes away, so does
+/// the call.
 pub(crate) async fn messages(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(asked): Json<Value>,
 ) -> Result<Response, ApiError> {
     let coding = &state.config.coding;
@@ -47,6 +50,7 @@ pub(crate) async fn messages(
             "only tools the phone runs itself can be offered to the model".to_string(),
         ));
     }
+    let payer = state.admit(session(&headers), "coding").await?;
     let mut call = Map::new();
     for field in RELAYED {
         if let Some(value) = asked.get(field) {
@@ -80,8 +84,22 @@ pub(crate) async fn messages(
         .await
         .map_err(unreachable)?;
     let status = StatusCode::from_u16(answer.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
+    // What the provider refuses the gateway for is not the phone's doing:
+    // from here these would mean it is signed out, or has no plan.
+    if matches!(status.as_u16(), 401..=403) {
+        tracing::error!(%status, "the coding model refused the gateway itself");
+        return Err(ApiError(
+            StatusCode::BAD_GATEWAY,
+            "the coding model is not set up right on this gateway".to_string(),
+        ));
+    }
     let body = answer.bytes().await.map_err(unreachable)?;
-    if !status.is_success() {
+    if status.is_success() {
+        if let Some(payer) = &payer {
+            let answer = serde_json::from_slice(&body).unwrap_or_default();
+            payer.charge(coding.prices.of(&answer)).await;
+        }
+    } else {
         tracing::warn!(%status, "the coding model refused a call");
     }
     Ok((status, [(header::CONTENT_TYPE, "application/json")], body).into_response())

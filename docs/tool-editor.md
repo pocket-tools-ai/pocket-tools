@@ -122,20 +122,17 @@ gateway.
 ## The agent gateway
 
 `crates/agent-gateway`, a small server that holds the keys. Phones hold none.
-
-| Route | Does |
-| --- | --- |
-| `POST /coding/messages` | Relays a Messages API call to the coding model. The gateway picks the model, caps `max_tokens`, turns prompt caching on, and drops every field it does not know. |
-| `POST /voice/session` | Mints a token good for starting one voice session in the next minute, tied to the voice model the gateway picks. Answers `{ provider, url, token, model }`. |
-| `GET /health` | `{ "status": "ok" }` |
+[Its own page](agent-gateway.md) says who it serves and how they pay.
 
 - **The coding model's calls go through the gateway**; the loop, the files,
   the check and the data stay on the phone.
-- **Audio does not go through the gateway.** The phone talks to the voice
-  provider directly with the token, which is what keeps the voice quick.
-- The gateway says which provider and where (`provider`, `url`), so the
-  voice model changes on the server, without a new app.
-- Each client IP is rate-limited per route.
+- **So does the talk with the voice model**, through a socket of the
+  gateway's that passes everything along both ways.
+- The gateway says which models those are, so they change on the server,
+  without a new app.
+- Each call carries the session of whoever is signed in. One the gateway
+  refuses fails with `signed-out` or `unpaid`, and the editor asks to sign
+  in or offers the plan.
 
 Models to begin with: Claude Sonnet 5.5 codes (`--coding-model`), Gemini Live
 talks (`--voice-model`).
@@ -144,10 +141,10 @@ talks (`--voice-model`).
 
 `ui/src/lib/voice`. The editor knows one interface: start, stop listening,
 close, and the two calls a voice model may make. `gemini-live.ts` is the one
-implementation: a WebSocket to the Live API, the microphone as 16 kHz PCM
-going up, 24 kHz PCM coming down, the two calls declared as functions.
-Another provider is another file and a line where the gateway's `provider`
-is looked up.
+implementation: a WebSocket through the agent gateway to the Live API, the
+microphone as 16 kHz PCM going up, 24 kHz PCM coming down, the two calls
+declared as functions. Another provider is another file, and a line where
+the session's `provider` is looked up.
 
 The voice model is told to speak the person's language, Catalan unless they
 speak another, to say a few words before it calls, and never to describe a
@@ -156,9 +153,6 @@ that ends is started again, and one that can't be had leaves the text box.
 
 ## Left out on purpose
 
-- **Who may use the agent gateway.** There are no accounts yet, so anyone
-  who knows its address can spend its keys, slowed only by the rate limit.
-  It must not be deployed in the open before sign-in exists.
 - **Other people in the stand-in backend.** Whatever a tool does when
   someone else writes at the same time, or sends a short-lived message, is
   not seen in the editor.

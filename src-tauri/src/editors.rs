@@ -9,23 +9,18 @@
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex, MutexGuard},
-    time::Duration,
 };
 
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::Notify;
 use tool::{Tool, ToolBundle};
-use tool_editor::{
-    Editor, EditorError, GatewayModel, MockBackend, MockLog, MockMember, MockTopic, Model, blank,
-};
+use tool_editor::{Editor, EditorError, MockBackend, MockLog, MockMember, MockTopic, Model, blank};
 
 use crate::tools::{EditOutcome, Tools, ToolsError};
 
 /// What a new tool's name may be.
 const MAX_NAME_CHARS: usize = 80;
-/// How long the agent gateway may take to mint a voice session.
-const VOICE_PATIENCE: Duration = Duration::from_secs(15);
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -37,8 +32,6 @@ pub enum EditorsError {
     Busy,
     #[error("stopped")]
     Stopped,
-    #[error("voice is not available: {0}")]
-    NoVoice(String),
     #[error("{0}")]
     Refused(String),
     #[error(transparent)]
@@ -91,9 +84,9 @@ struct Session {
 
 /// Every tool editor open on this device.
 pub struct Editors {
-    gateway_url: Option<String>,
+    /// The coding model, where the build has an agent gateway to reach it
+    /// through.
     model: Option<Arc<dyn Model>>,
-    http: reqwest::Client,
     data_changed: DataChanged,
     sessions: Mutex<HashMap<String, Arc<Session>>>,
 }
@@ -111,28 +104,10 @@ async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
 }
 
 impl Editors {
-    /// `gateway_url` is where the agent gateway that holds the models' keys
-    /// answers.
-    pub fn new(gateway_url: Option<String>, data_changed: DataChanged) -> Self {
-        let model = gateway_url
-            .as_deref()
-            .map(|url| Arc::new(GatewayModel::new(url)) as Arc<dyn Model>);
+    pub fn new(model: Option<Arc<dyn Model>>, data_changed: DataChanged) -> Self {
         Editors {
-            gateway_url,
             model,
-            http: reqwest::Client::new(),
             data_changed,
-            sessions: Mutex::default(),
-        }
-    }
-
-    #[cfg(test)]
-    pub fn with_model(model: Arc<dyn Model>) -> Self {
-        Editors {
-            gateway_url: None,
-            model: Some(model),
-            http: reqwest::Client::new(),
-            data_changed: Arc::new(|_, _| {}),
             sessions: Mutex::default(),
         }
     }
@@ -355,33 +330,6 @@ impl Editors {
         let session = self.session(editor_id)?;
         let members = locked(&session.backend).members(topic);
         members.map_err(EditorsError::Refused)
-    }
-
-    /// What the interface needs to talk to the voice model directly, as the
-    /// agent gateway hands it out: which provider, where, and a token for
-    /// one session.
-    pub async fn voice_session(&self) -> Result<Value, EditorsError> {
-        let gateway = self.gateway_url.as_deref().ok_or(EditorsError::NoGateway)?;
-        let no_voice = |why: String| EditorsError::NoVoice(why);
-        let answer = self
-            .http
-            .post(format!("{}/voice/session", gateway.trim_end_matches('/')))
-            .timeout(VOICE_PATIENCE)
-            .send()
-            .await
-            .map_err(|error| no_voice(error.to_string()))?;
-        let status = answer.status();
-        let body: Value = answer
-            .json()
-            .await
-            .map_err(|error| no_voice(error.to_string()))?;
-        if !status.is_success() {
-            let told = body.get("error").and_then(Value::as_str);
-            return Err(no_voice(
-                told.unwrap_or("the agent gateway refused").to_string(),
-            ));
-        }
-        Ok(body)
     }
 }
 

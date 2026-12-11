@@ -1,0 +1,204 @@
+mod common;
+
+use std::sync::{Arc, Mutex};
+
+use agent_gateway::{Config, router};
+use axum::{
+    Router,
+    extract::{
+        State, WebSocketUpgrade,
+        ws::{Message as FromModel, WebSocket},
+    },
+    http::HeaderMap,
+    response::Response,
+    routing::get,
+};
+use common::{Ledger, Signer, buy, paying, serve, sign_in};
+use futures_util::{SinkExt, StreamExt};
+use serde_json::{Value, json};
+use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite::Message};
+
+/// Stands for the Live API: says it is set up, and answers whatever it
+/// hears next with a second of sound that cost what `usage` says. Keeps the
+/// key it was called with and what it heard.
+#[derive(Clone, Default)]
+struct VoiceModel {
+    usage: Value,
+    key: Arc<Mutex<String>>,
+    heard: Arc<Mutex<Vec<Value>>>,
+}
+
+impl VoiceModel {
+    async fn serve(&self) -> String {
+        async fn live(
+            State(model): State<VoiceModel>,
+            headers: HeaderMap,
+            upgrade: WebSocketUpgrade,
+        ) -> Response {
+            *model.key.lock().unwrap() = headers["x-goog-api-key"].to_str().unwrap().to_string();
+            upgrade.on_upgrade(async move |socket| model.talk(socket).await)
+        }
+        let path = "/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+        serve(
+            Router::new()
+                .route(path, get(live))
+                .with_state(self.clone()),
+        )
+        .await
+    }
+
+    async fn talk(self, mut socket: WebSocket) {
+        // The Live API sends its JSON in binary frames.
+        let say = |message: Value| FromModel::Binary(message.to_string().into());
+        while let Some(Ok(FromModel::Text(text))) = socket.recv().await {
+            let heard: Value = serde_json::from_str(&text).unwrap();
+            let answers = if heard.get("setup").is_some() {
+                vec![json!({ "setupComplete": {} })]
+            } else {
+                let sound =
+                    json!({ "inlineData": { "mimeType": "audio/pcm;rate=24000", "data": "AAAA" } });
+                vec![
+                    json!({ "serverContent": { "modelTurn": { "parts": [sound] } } }),
+                    json!({ "serverContent": { "turnComplete": true }, "usageMetadata": self.usage }),
+                ]
+            };
+            self.heard.lock().unwrap().push(heard);
+            for answer in answers {
+                if socket.send(say(answer)).await.is_err() {
+                    return;
+                }
+            }
+        }
+    }
+}
+
+type Phone = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
+
+/// The settings of a gateway whose voice model is `model`.
+async fn voice_config(model: &VoiceModel) -> Config {
+    let mut config = Config::new(None, Some("the-voice-key".to_string()));
+    config.voice.api_url = model.serve().await;
+    config
+}
+
+/// Begins a talk as a phone does: whose session it is, then the setup.
+async fn begin(gateway: &str, session: Option<&str>) -> Phone {
+    let live = format!("{gateway}/voice/live").replacen("http", "ws", 1);
+    let (mut phone, _) = tokio_tungstenite::connect_async(live).await.unwrap();
+    let setup = json!({ "setup": { "model": "models/the-dearest", "generationConfig": {} } });
+    for message in [json!({ "session": session }), setup] {
+        phone
+            .send(Message::text(message.to_string()))
+            .await
+            .unwrap();
+    }
+    phone
+}
+
+async fn say(phone: &mut Phone, text: &str) {
+    let said = json!({ "realtimeInput": { "text": text } });
+    phone.send(Message::text(said.to_string())).await.unwrap();
+}
+
+/// What the phone hears next, or the code its talk was ended with.
+async fn hear(phone: &mut Phone) -> Result<Value, u16> {
+    match phone.next().await {
+        Some(Ok(Message::Binary(bytes))) => Ok(serde_json::from_slice(&bytes).unwrap()),
+        Some(Ok(Message::Close(Some(closed)))) => Err(closed.code.into()),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_talk_is_passed_along_both_ways_with_the_gateways_key_and_model() {
+    let model = VoiceModel::default();
+    let gateway = serve(router(voice_config(&model).await)).await;
+
+    let mut phone = begin(&gateway, None).await;
+
+    assert_eq!(hear(&mut phone).await, Ok(json!({ "setupComplete": {} })));
+    say(&mut phone, "Hola").await;
+    let sound = hear(&mut phone).await.unwrap();
+    assert_eq!(
+        sound["serverContent"]["modelTurn"]["parts"][0]["inlineData"]["data"],
+        "AAAA"
+    );
+    assert_eq!(
+        hear(&mut phone).await.unwrap()["serverContent"]["turnComplete"],
+        true
+    );
+
+    assert_eq!(*model.key.lock().unwrap(), "the-voice-key");
+
+    // A talk in which the provider would run something itself, and bill
+    // for it apart, does not begin.
+    let (mut searching, _) =
+        tokio_tungstenite::connect_async(format!("{gateway}/voice/live").replacen("http", "ws", 1))
+            .await
+            .unwrap();
+    let setup = json!({ "setup": { "tools": [{ "googleSearch": {} }] } });
+    for message in [json!({ "session": null }), setup] {
+        searching
+            .send(Message::text(message.to_string()))
+            .await
+            .unwrap();
+    }
+    assert_eq!(hear(&mut searching).await, Err(4400));
+    // The model is the gateway's to say; who the phone is stays here.
+    assert_eq!(
+        *model.heard.lock().unwrap(),
+        [
+            json!({ "setup": { "model": "models/gemini-3.8-live", "generationConfig": {} } }),
+            json!({ "realtimeInput": { "text": "Hola" } }),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_talk_is_paid_turn_by_turn_and_ends_when_the_credits_do() {
+    // A turn that heard 1000 tokens of sound and said 500 costs 0.9 cents.
+    let sound = |tokens: u64| json!([{ "modality": "AUDIO", "tokenCount": tokens }]);
+    let model = VoiceModel {
+        usage: json!({
+            "promptTokenCount": 1000,
+            "promptTokensDetails": sound(1000),
+            "responseTokenCount": 500,
+            "responseTokensDetails": sound(500),
+        }),
+        ..VoiceModel::default()
+    };
+    let (google, ledger) = (Signer::google(), Ledger::whose_plans_give(100));
+    let mut config = voice_config(&model).await;
+    config.paying = Some(paying(&ledger).await);
+    config.other_calls = common::UNHURRIED;
+    let gateway = serve(router(config)).await;
+
+    // Nobody signed in, then nobody's plan: no talk begins, and the model
+    // hears nothing.
+    let mut phone = begin(&gateway, None).await;
+    assert_eq!(hear(&mut phone).await, Err(4401));
+    let maria = sign_in(&gateway, &google, "maria").await;
+    let mut phone = begin(&gateway, Some(&maria)).await;
+    // A phone that goes on talking still hears why: the socket is not cut
+    // off, which a webview would tell of with a code of its own.
+    for _ in 0..50 {
+        say(&mut phone, &"so ".repeat(10_000)).await;
+    }
+    assert_eq!(hear(&mut phone).await, Err(4402));
+    assert!(phone.next().await.is_none());
+    assert!(model.heard.lock().unwrap().is_empty());
+
+    buy(&gateway, &maria, "token-1").await;
+    let mut phone = begin(&gateway, Some(&maria)).await;
+    hear(&mut phone).await.unwrap();
+    say(&mut phone, "Hola").await;
+    hear(&mut phone).await.unwrap();
+    hear(&mut phone).await.unwrap();
+    // The next turn costs more than the 10 that are left: it is heard, and
+    // then the talk ends.
+    say(&mut phone, "I ara?").await;
+    hear(&mut phone).await.unwrap();
+    hear(&mut phone).await.unwrap();
+    assert_eq!(hear(&mut phone).await, Err(4402));
+    assert_eq!(ledger.credits(&ledger.customer()), Some(0));
+}

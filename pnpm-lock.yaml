@@ -53,6 +53,12 @@ importers:
 
   ui:
     dependencies:
+      '@choochmeque/tauri-plugin-google-auth-api':
+        specifier: ~0.5.1
+        version: 0.5.1
+      '@choochmeque/tauri-plugin-iap-api':
+        specifier: ~0.9.1
+        version: 0.9.1
       '@mdi/js':
         specifier: ^7.4.47
         version: 7.4.47
@@ -223,6 +229,12 @@ packages:
 
   '@bytecodealliance/preview3-shim@0.6.1':
     resolution: {integrity: sha512-61mEfjfgGmZhEMA0H3waawPKvYd3za9y0vJ7pmQz/9yvm4FR6Ef+cmqhnxDE7ezsM07MY1btP92ymmgsgFwxmg==}
+
+  '@choochmeque/tauri-plugin-google-auth-api@0.5.1':
+    resolution: {integrity: sha512-eo+Akrk0J2V2mJooE8TFSiLGgVNRbpp2FvNKDuObdWt9eshnKeiaeLN749+tPdQULJNiAI9/ttRBmWavs8WV4g==}
+
+  '@choochmeque/tauri-plugin-iap-api@0.9.1':
+    resolution: {integrity: sha512-ifn8OutdYxWYJ5uPF0cBgyPVLXJgci/6Ycr3VTfPoR63UXPp6KlHb1LW008h6rAYq+64dkKj9i3wLtkZ3xWumQ==}
 
   '@emnapi/core@1.11.1':
     resolution: {integrity: sha512-RSvbQmHzdKzNsLYa/wHrbc3KN4sYLKAdPZxqiM2HATqv/SBk2/ENSHpvXGaLOMcsAyz0poEGqkmmKYG3OWiJEQ==}
@@ -2531,6 +2543,14 @@ snapshots:
     dependencies:
       '@bytecodealliance/jco-node-fs': 0.3.2
       '@bytecodealliance/preview2-shim': 0.25.0
+
+  '@choochmeque/tauri-plugin-google-auth-api@0.5.1':
+    dependencies:
+      '@tauri-apps/api': 2.13.0
+
+  '@choochmeque/tauri-plugin-iap-api@0.9.1':
+    dependencies:
+      '@tauri-apps/api': 2.13.0
 
   '@emnapi/core@1.11.1':
     dependencies:

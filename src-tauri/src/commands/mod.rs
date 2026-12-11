@@ -5,6 +5,7 @@ pub mod blobs;
 pub mod data;
 pub mod editor;
 mod error;
+pub mod gateway;
 pub mod personal;
 pub mod tools;
 
