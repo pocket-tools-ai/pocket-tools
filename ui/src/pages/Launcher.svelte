@@ -97,7 +97,8 @@
 		}
 	}
 
-	/** A tool that begins in the tool editor, from nothing but a name. */
+	/** A tool is made in the tool editor, by talking: it begins there from
+	 * nothing but a name. */
 	function createByTalking() {
 		f7.dialog.prompt(
 			m.launcher_create_name(),
@@ -262,35 +263,6 @@
 		}
 	}
 
-	/** A tool is made here, by talking, or by an AI agent elsewhere. */
-	function offerToMakeATool() {
-		f7.dialog
-			.create({
-				title: m.launcher_make(),
-				verticalButtons: true,
-				buttons: [
-					{
-						text: m.launcher_create_talk(),
-						strong: true,
-						onClick: createByTalking,
-					},
-					{ text: m.launcher_create_agent(), onClick: explainMakingATool },
-					{ text: m.cancel() },
-				],
-			})
-			.open();
-	}
-
-	/** An AI agent elsewhere follows the guide on the website; the link it
-	 * ends with opens here on its own. */
-	function explainMakingATool() {
-		offerToCopy({
-			title: m.launcher_make(),
-			explanation: m.make_tool_explanation(),
-			copyable: m.make_tool_prompt(),
-		});
-	}
-
 	const isToolFile = (path: string) => path.endsWith('.tool');
 
 	// Tool files dragged onto the window, on desktops.
@@ -326,7 +298,7 @@
 		<NavRight>
 			<Link
 				iconOnly
-				onclick={offerToMakeATool}
+				onclick={createByTalking}
 				data-testid="launcher-make"
 				aria-label={m.launcher_make()}
 			>

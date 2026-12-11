@@ -9654,31 +9654,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "tools-server"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "blake3",
- "bytes",
- "clap",
- "governor",
- "http-body-util",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
- "tokio",
- "tool",
- "tool-fuzzer",
- "tower",
- "tower-http",
- "tower_governor",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "tower"
 version = "0.5.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -1,6 +1,5 @@
-//! Every check on a tool's files, as one report: what the tools server
-//! answers agents with, and what the tool editor's own agent reads on the
-//! phone.
+//! Every check on a tool's files, as one report: what the tool editor's
+//! coding agent reads when it checks its work.
 
 use serde::Serialize;
 use serde_json::Value;
@@ -19,8 +18,7 @@ pub struct Report {
 /// `message`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Finding {
-    /// Named as `tool::ProblemKind` and `Kind` name it, or by whoever adds
-    /// findings of its own.
+    /// Named as `tool::ProblemKind` and `Kind` name it.
     pub kind: String,
     /// A file inside the tool, or the folder of an operation type such as
     /// `topics/polls/ops/vote`.

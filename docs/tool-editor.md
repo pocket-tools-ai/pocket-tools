@@ -7,8 +7,8 @@ the change in it.
 
 ## What the person sees
 
-Long-press a tool in the launcher → **Edit**. Or **+** → **Make it by
-talking**, and give the new tool a name.
+Long-press a tool in the launcher → **Edit**. Or **+**, and give the new
+tool a name.
 
 - A bar on top with **Discard**, the tool's name and **Done**, and the tool
   under it, inset with rounded corners, running as it would outside the
@@ -78,7 +78,7 @@ Not the tool's network: a **stand-in backend** in memory
 
 ## A tool from nothing
 
-**+** → **Make it by talking** opens the editor on a blank tool: the name, an
+**+** asks for a name and opens the editor on a blank tool: the name, an
 icon with its first letter, an empty screen (`tool_editor::blank`). Its
 stand-in backend starts empty.
 
@@ -104,8 +104,10 @@ Its tools:
 | `delete_file` | removes a file | |
 | `check` | everything a tool must pass to be installed, and made-up operations against its rules | |
 
-- **`check` runs on the phone**, on the draft as the version it would become:
-  the same code the tools server runs for agents elsewhere (`tool_fuzzer::report`).
+- **`check` runs on the phone**, on the draft as the version it would become
+  (`tool_fuzzer::report`): what the app checks before installing a tool, the
+  rules compiling and the scenarios holding, and on top of it the fuzzer,
+  which tries every `validate.js` on made-up operations.
   A change is not done until the check passes: if the model stops with edits
   it has not checked, the loop checks for it and hands back what failed.
 - `origin.json` and `history/` are out of its reach, to read or to write.

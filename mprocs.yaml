@@ -12,7 +12,5 @@ procs:
     autostart: false
   mailbox:
     shell: just dev mailbox
-  tools-server:
-    shell: just dev tools-server
   agent-gateway:
     shell: just dev agent-gateway

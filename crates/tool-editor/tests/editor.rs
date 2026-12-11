@@ -188,6 +188,50 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
     assert!(told.contains(VALIDATE));
 }
 
+/// The files of an operation that ticks an item off, with this rule.
+fn check_item(validate: &str) -> Vec<Vec<Block>> {
+    let file = |path: &str, contents: &str| {
+        asks(
+            "write_file",
+            json!({ "path": format!("topics/items/ops/check-item/{path}"), "contents": contents }),
+        )
+    };
+    vec![
+        file(
+            "schema.json",
+            r#"{ "type": "object", "required": ["item"], "additionalProperties": false, "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128 } } }"#,
+        ),
+        file("validate.js", validate),
+    ]
+}
+
+#[tokio::test]
+async fn the_check_tries_the_rules_on_made_up_operations() {
+    // The rule compiles, but accepts ticking off an item that is not there.
+    let mut script =
+        check_item("export function validate(op, ctx) { ctx.get(op.payload.item); return true; }");
+    script.push(asks("check", json!({})));
+    script.extend(check_item(
+        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }",
+    ));
+    script.push(says("Ara es poden marcar les coses com a fetes."));
+    let model = Scripted::saying(script);
+    let mut editor = Editor::new(model.clone(), shopping_list());
+
+    let change = editor.request_change("vull marcar coses com a fetes").await;
+
+    assert!(change.unwrap().changed);
+    // Its own check told it what the fuzzer found.
+    let sent = model.sent();
+    let (report, _) = &results(&sent[3])[0];
+    let report: Value = serde_json::from_str(report).unwrap();
+    assert_eq!(report["valid"], false);
+    assert_eq!(report["problems"][0]["kind"], "accepts-missing-reference");
+    assert_eq!(report["problems"][0]["at"], "topics/items/ops/check-item");
+    // And the change was done only once the rule refused it.
+    assert!(file(&editor, "topics/items/ops/check-item/validate.js").contains("item !== null"));
+}
+
 #[tokio::test]
 async fn a_change_that_never_passes_changes_nothing() {
     let mut script = vec![asks(

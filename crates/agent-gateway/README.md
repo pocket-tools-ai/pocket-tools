@@ -29,7 +29,7 @@ can reach it.
 ANTHROPIC_API_KEY=… GEMINI_API_KEY=… cargo run -p agent-gateway -- --free --addr 127.0.0.1:3002
 ```
 
-`ENV=local just dev` runs it next to the local mailbox and tools server, with
+`ENV=local just dev` runs it next to the local mailbox, with
 the keys in `.env.local` (see `.env.local.example`), and starts the app with
 `AGENT_GATEWAY_URL` pointing at it. A key left out turns that half off.
 

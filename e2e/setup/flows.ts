@@ -201,8 +201,8 @@ export function toolFile(name: string, dir: string): string {
 	return file;
 }
 
-/** Hands the fixture to the mailbox, as the tools server does with a tool that
- * passes, and returns the link its QR code would hold. */
+/** Hands the fixture to the mailbox, as sharing a tool does, and returns the
+ * link its QR code would hold. */
 export async function linkTo(mailbox: Mailbox, name: string): Promise<string> {
 	const file = toolFile(name, mkdtempSync(path.join(tmpdir(), 'tools-')));
 	const response = await fetch(`${mailbox.url}/blobs/upload`, {
