@@ -246,7 +246,6 @@
 				title: m.tool_share_title({ name: tool.name }),
 				explanation: m.tool_share_explanation(),
 				copyable: link,
-				scannable: true,
 			});
 			return;
 		}

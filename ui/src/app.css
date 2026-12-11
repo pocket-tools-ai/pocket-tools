@@ -59,19 +59,3 @@ body,
 .tool-menu {
 	--f7-popover-width: 180px;
 }
-
-/* Dark on white whatever the theme, with the quiet margin scanners need. */
-.copyable-qr {
-	width: 200px;
-	margin: 16px auto 4px;
-	padding: 8px;
-	border-radius: 12px;
-	background: #fff;
-	line-height: 0;
-}
-
-.copyable-qr svg {
-	display: block;
-	width: 100%;
-	height: auto;
-}

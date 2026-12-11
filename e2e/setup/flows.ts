@@ -202,7 +202,7 @@ export function toolFile(name: string, dir: string): string {
 }
 
 /** Hands the fixture to the mailbox, as sharing a tool does, and returns the
- * link its QR code would hold. */
+ * link to it. */
 export async function linkTo(mailbox: Mailbox, name: string): Promise<string> {
 	const file = toolFile(name, mkdtempSync(path.join(tmpdir(), 'tools-')));
 	const response = await fetch(`${mailbox.url}/blobs/upload`, {

@@ -55,7 +55,7 @@ try {
 	);
 	await shot('8-tool-actions');
 	await app.$('tool-menu-share').click();
-	await app.$('copyable-qr').waitForDisplayed();
+	await app.$('copyable-text').waitForDisplayed();
 	await shot('9-share-dialog');
 } finally {
 	await app.quit();
