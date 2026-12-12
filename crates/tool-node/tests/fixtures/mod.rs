@@ -32,7 +32,7 @@ fn authored_by(author: &str, files: BTreeMap<String, Vec<u8>>) -> Tool {
 pub fn version_op(tool: &Tool, hash: &str, seq: u64, deps: &[&str]) -> tool_node::Op {
     tool_node::Op {
         hash: hash.to_string(),
-        author: tool.origin().unwrap().author.clone(),
+        author: tool.genesis().unwrap().author.clone(),
         timestamp: seq,
         op_type: "version".to_string(),
         payload: json!({ "bundle": tool.bundle().hash().unwrap(), "rules": tool.rules_hash() }),

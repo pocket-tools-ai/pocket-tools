@@ -144,7 +144,7 @@ impl Editors {
             return Err(EditorsError::NoGateway);
         }
         let running = tools.get(tool_id).await?;
-        if running.origin().is_none() {
+        if running.genesis().is_none() {
             return Err(ToolsError::Refused("this tool is nobody's yet".to_string()).into());
         }
         let me = tools.me()?;

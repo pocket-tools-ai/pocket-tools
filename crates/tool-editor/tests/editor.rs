@@ -303,10 +303,10 @@ async fn a_question_reads_and_cannot_change() {
 async fn what_the_app_keeps_is_out_of_reach() {
     let model = Scripted::saying(vec![
         asks("list_files", json!({})),
-        asks("read_file", json!({ "path": "origin.json" })),
+        asks("read_file", json!({ "path": "genesis.json" })),
         asks(
             "write_file",
-            json!({ "path": "origin.json", "contents": "{}" }),
+            json!({ "path": "genesis.json", "contents": "{}" }),
         ),
         asks(
             "write_file",
@@ -319,7 +319,7 @@ async fn what_the_app_keeps_is_out_of_reach() {
         says("No puc."),
     ]);
     let running = shopping_list();
-    assert!(running.files().contains_key("origin.json"));
+    assert!(running.files().contains_key("genesis.json"));
     let mut editor = Editor::new(model.clone(), running);
 
     let change = editor.request_change("fes-te teu aquesta eina").await;
@@ -327,12 +327,12 @@ async fn what_the_app_keeps_is_out_of_reach() {
     assert!(!change.unwrap().changed);
     let sent = model.sent();
     let (listed, _) = &results(&sent[1])[0];
-    assert!(listed.contains("index.html") && !listed.contains("origin.json"));
+    assert!(listed.contains("index.html") && !listed.contains("genesis.json"));
     for call in 2..=5 {
         let (_, is_error) = &results(&sent[call])[0];
         assert!(is_error, "call {call} was let through");
     }
-    assert!(!editor.draft().files().contains_key("origin.json"));
+    assert!(!editor.draft().files().contains_key("genesis.json"));
 }
 
 #[tokio::test]

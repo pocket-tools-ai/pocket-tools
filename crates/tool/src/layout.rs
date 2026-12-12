@@ -6,8 +6,8 @@ use serde_json::Value;
 use crate::{Manifest, Problem, ProblemKind, RulesHash};
 
 pub const MANIFEST_PATH: &str = "manifest.json";
-/// What the tool is from the day it is made; see `Origin`.
-pub const ORIGIN_PATH: &str = "origin.json";
+/// What the tool is from the day it is made; see `Genesis`.
+pub const GENESIS_PATH: &str = "genesis.json";
 pub const TOPICS_DIR: &str = "topics/";
 /// Earlier rules of the tool, each in `history/<hash of its files>/topics/…`.
 pub const HISTORY_DIR: &str = "history/";
@@ -73,25 +73,25 @@ fn is_hex(text: &str, len: usize) -> bool {
             .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 
-/// The tool's origin, if its files have one: who made it, a nonce and the
+/// The tool's genesis, if its files have one: who made it, a nonce and the
 /// rules it began with, all as lowercase hex.
-pub(crate) fn origin(
+pub(crate) fn genesis(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> Option<crate::Origin> {
-    if !files.contains_key(ORIGIN_PATH) {
+) -> Option<crate::Genesis> {
+    if !files.contains_key(GENESIS_PATH) {
         return None;
     }
-    let written = match parse_json::<WrittenOrigin>(files, ORIGIN_PATH) {
+    let written = match parse_json::<WrittenGenesis>(files, GENESIS_PATH) {
         Ok(written) => written,
         Err(kind) => {
-            problems.push(Problem::new(ORIGIN_PATH, kind));
+            problems.push(Problem::new(GENESIS_PATH, kind));
             return None;
         }
     };
-    let origin = (is_hash(&written.author) && is_hex(&written.nonce, 32))
+    let genesis = (is_hash(&written.author) && is_hex(&written.nonce, 32))
         .then(|| {
-            Some(crate::Origin {
+            Some(crate::Genesis {
                 rules: written.rules.parse().ok()?,
                 cloned_from: match written.cloned_from {
                     Some(network) => Some(network.parse().ok()?),
@@ -102,17 +102,17 @@ pub(crate) fn origin(
             })
         })
         .flatten();
-    if origin.is_none() {
-        problems.push(Problem::new(ORIGIN_PATH, ProblemKind::InvalidOrigin));
+    if genesis.is_none() {
+        problems.push(Problem::new(GENESIS_PATH, ProblemKind::InvalidGenesis));
     }
-    origin
+    genesis
 }
 
-/// `origin.json` as it is written, so that well-formed JSON with something
-/// that is not hex in it is an invalid origin rather than invalid JSON.
+/// `genesis.json` as it is written, so that well-formed JSON with something
+/// that is not hex in it is an invalid genesis rather than invalid JSON.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct WrittenOrigin {
+struct WrittenGenesis {
     author: String,
     nonce: String,
     rules: String,

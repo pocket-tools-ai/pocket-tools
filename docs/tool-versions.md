@@ -6,7 +6,7 @@ edit goes back to the author. Or they clone it, and the clone is theirs.
 
 ## What a tool is
 
-A tool is named after its **origin**: a small file, `origin.json`, that the
+A tool is named after its **genesis**: a small file, `genesis.json`, that the
 app writes when the tool is made and that every version's bundle carries
 byte for byte from then on.
 
@@ -22,12 +22,12 @@ byte for byte from then on.
 - `rules` is what the tool began with. The first version must have those
   rules, so a tool's network can only begin one way. A bundle must still
   hold them, as today's or under `history/`.
-- A clone's origin also says `"clonedFrom": "<the original's network>"`. It
+- A clone's genesis also says `"clonedFrom": "<the original's network>"`. It
   is only a pointer back: nobody checks it.
 - `manifest.json` is free to change: name and icon belong to each version.
-- A bundle without an origin is nobody's yet: it compiles and can be tried
+- A bundle without a genesis is nobody's yet: it compiles and can be tried
   out, and becomes somebody's when installed.
-- Somebody who puts another author in the origin has made another file, so
+- Somebody who puts another author in the genesis has made another file, so
   another tool in a network of its own. Nobody can pass a bundle off as a
   version of someone else's tool.
 
@@ -41,7 +41,7 @@ same for every tool:
 - The only operation is `version`: `{ "bundle": <hash of the zip>, "rules": <hash of the files under topics/> }`.
 
 The author's device writes the first one when the tool is made. **The first
-version must have the rules the origin names**; every device checks it and
+version must have the rules the genesis names**; every device checks it and
 refuses any other, with whatever comes after it.
 
 ## Operations
@@ -80,7 +80,7 @@ compile. Undoing a rule change takes rules that differ in something.
 
 ```
 manifest.json                        name and icon, free to change
-origin.json                          the tool's origin, never changes
+genesis.json                          the tool's genesis, never changes
 index.html
 topics/<type>/...                    today's rules
 history/<rules hash>/topics/<type>/...   each earlier set of rules
@@ -109,9 +109,9 @@ The link is the hash of the bundle in the mailbox, as before.
 
 1. Fetch the bundle and compile it.
 2. Join its network and sync `$versions`.
-3. Install only if a version from the author the origin names pins exactly
+3. Install only if a version from the author the genesis names pins exactly
    this bundle. Otherwise it is refused: anybody can put any look around
-   someone's origin, and only the author can publish the version that makes
+   someone's genesis, and only the author can publish the version that makes
    it theirs.
 
 Looking at a tool and not installing it leaves nothing behind.
@@ -122,7 +122,7 @@ While a tool is open (or a push woke the device), its `$versions` topic is
 watched. When the author's newest version isn't the bundle the device has:
 
 1. Fetch the bundle that version names.
-2. Check it: same origin, its rules are the ones the version states, and it carries every set of rules there has been before
+2. Check it: same genesis, its rules are the ones the version states, and it carries every set of rules there has been before
    it.
 3. Swap it in the next time the tool opens. If it is open now, the person is
    offered to reload.
@@ -148,7 +148,7 @@ yet.
     have until the author accepts it.
 - An edit of a tool that is open waits for it to close; the person is offered
   to reload, as with any newer version.
-- The app puts the tool's origin and `history/` into every edit, whatever the
+- The app puts the tool's genesis and `history/` into every edit, whatever the
   edited files said.
 
 ### Change requests
@@ -184,7 +184,7 @@ Long-press a tool in the launcher → **Clone**, and give it a name.
 - The clone is made from the version this device runs, whatever that is: the
   author's, this person's own edit of its look, or the one kept after an
   update was refused.
-- It gets a new origin: this device as its author, a new nonce, the rules it
+- It gets a new genesis: this device as its author, a new nonce, the rules it
   has now as the ones it begins with, and `clonedFrom`. So it is a tool of
   its own, in a network of its own, with its own versions. It carries none of
   the original's `history/`.
@@ -210,7 +210,7 @@ Long-press a tool in the launcher → **Clone**, and give it a name.
   by; keeping them as they were means a network accepting another's
   operations. Moving data between tools is a design of its own, for later.
 - **An author who signs two conflicting versions.** Two first versions must
-  both have the rules the origin names, so they can only differ in look and
+  both have the rules the genesis names, so they can only differ in look and
   data flows either way. But an author who bypasses the app can still sign
   two later ones with different rules. A device keeps the one it saw first and
   drops the other without telling anybody. Noticing it and freezing the tool

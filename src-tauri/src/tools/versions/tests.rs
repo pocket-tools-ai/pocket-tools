@@ -24,14 +24,14 @@ async fn making_a_tool_makes_this_device_its_author() {
     let marta = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let tool = marta.tools.get(&compra).await.unwrap();
-    // Its origin says who made it and the rules it began with, and the
+    // Its genesis says who made it and the rules it began with, and the
     // tool is named after it.
-    let origin = tool.origin().unwrap();
-    assert_eq!(origin.author, marta.author());
-    assert_eq!(origin.rules, tool.rules_hash());
+    let genesis = tool.genesis().unwrap();
+    assert_eq!(genesis.author, marta.author());
+    assert_eq!(genesis.rules, tool.rules_hash());
     assert_eq!(
         tool.network_id(),
-        NetworkId::of(&tool.files()["origin.json"])
+        NetworkId::of(&tool.files()["genesis.json"])
     );
     assert_eq!(record(&marta, &compra).network_id, tool.network_id());
 
@@ -75,7 +75,7 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
         .get(&joans)
         .await
         .unwrap()
-        .origin()
+        .genesis()
         .unwrap()
         .author
         .clone();
@@ -124,7 +124,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     );
     // Marta's edit said nothing of whose tool it is: it is still hers.
     let tool = marta.tools.get(&compra).await.unwrap();
-    assert_eq!(tool.origin().unwrap().author, marta.author());
+    assert_eq!(tool.genesis().unwrap().author, marta.author());
 
     // Joan gets it the next time the tool is open, and moves to it on
     // closing it.
@@ -451,7 +451,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_version_with_another_origin_is_refused() {
+async fn a_version_with_another_genesis_is_refused() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let joan = Device::new(&url).await;
@@ -461,17 +461,17 @@ async fn a_version_with_another_origin_is_refused() {
     let current = marta.tools.get(&compra).await.unwrap();
     let rules = current.rules_hash();
 
-    // A version whose bundle has another origin: it is another tool's
+    // A version whose bundle has another genesis: it is another tool's
     // bundle, published in this one's network.
     let mut files = bundle(restyled("Compra"))
         .as_version_after(&current)
         .files()
         .clone();
-    let mut origin: Value = serde_json::from_slice(&files["origin.json"]).unwrap();
-    origin["nonce"] = json!("12".repeat(16));
+    let mut genesis: Value = serde_json::from_slice(&files["genesis.json"]).unwrap();
+    genesis["nonce"] = json!("12".repeat(16));
     files.insert(
-        "origin.json".to_string(),
-        serde_json::to_vec(&origin).unwrap(),
+        "genesis.json".to_string(),
+        serde_json::to_vec(&genesis).unwrap(),
     );
     let hash = marta
         .sharing
@@ -534,11 +534,11 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     // Or with their own name on it as the author: that is another tool, in
     // a network of its own, which they never published either.
     let mut files = real.files().clone();
-    let mut origin: Value = serde_json::from_slice(&files["origin.json"]).unwrap();
-    origin["author"] = json!(pere.author());
+    let mut genesis: Value = serde_json::from_slice(&files["genesis.json"]).unwrap();
+    genesis["author"] = json!(pere.author());
     files.insert(
-        "origin.json".to_string(),
-        serde_json::to_vec(&origin).unwrap(),
+        "genesis.json".to_string(),
+        serde_json::to_vec(&genesis).unwrap(),
     );
     let another_author = asks_for_the_password(files);
     let its_network = another_author.clone().compile().unwrap().network_id();

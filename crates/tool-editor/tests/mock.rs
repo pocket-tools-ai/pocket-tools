@@ -231,7 +231,7 @@ fn a_blank_tool_is_a_tool() {
     let tool = blank("Llista <de> la \"compra\"").compile().unwrap();
 
     assert_eq!(tool.manifest.name, "Llista <de> la \"compra\"");
-    assert!(tool.origin().is_none());
+    assert!(tool.genesis().is_none());
     let index = String::from_utf8(tool.files()["index.html"].clone()).unwrap();
     assert!(index.contains("<header>Llista &lt;de&gt; la &quot;compra&quot;</header>"));
     let icon = String::from_utf8(tool.files()["icon.svg"].clone()).unwrap();

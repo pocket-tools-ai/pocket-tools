@@ -58,22 +58,22 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
     }
     // The rules it began with are still in it: today's, or among the
     // earlier ones it carries.
-    let origin = layout::origin(&files, &mut problems);
-    if let Some(origin) = &origin
-        && origin.rules != rules_hash
-        && !history.contains_key(&origin.rules)
+    let genesis = layout::genesis(&files, &mut problems);
+    if let Some(genesis) = &genesis
+        && genesis.rules != rules_hash
+        && !history.contains_key(&genesis.rules)
     {
         problems.push(Problem::new(
-            layout::ORIGIN_PATH,
-            ProblemKind::OriginalRulesMissing,
+            layout::GENESIS_PATH,
+            ProblemKind::GenesisRulesMissing,
         ));
     }
     let Some(manifest) = manifest.filter(|_| problems.is_empty()) else {
         return Err(ToolError(problems));
     };
-    // The tool is named after its origin, whatever version this is.
-    let network_id = match files.get(layout::ORIGIN_PATH) {
-        Some(origin) => NetworkId::of(origin),
+    // The tool is named after its genesis, whatever version this is.
+    let network_id = match files.get(layout::GENESIS_PATH) {
+        Some(genesis) => NetworkId::of(genesis),
         None => NetworkId::from(rules_hash),
     };
     let tool = Tool {
@@ -81,7 +81,7 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
         topic_types,
         history,
         rules_hash,
-        origin,
+        genesis,
         network_id,
         files,
     };

@@ -1,5 +1,5 @@
 //! A tool's versions: only its author publishes them, they begin with the
-//! rules the tool's origin names, every operation is
+//! rules the tool's genesis names, every operation is
 //! judged by the rules it names once a version has them, and nothing builds
 //! on what was written after a later change of the rules. Anyone else asks
 //! for changes there, which a version may accept.
@@ -158,7 +158,7 @@ fn only_the_author_publishes_versions() {
 }
 
 #[test]
-fn a_tools_versions_begin_with_the_rules_its_origin_names() {
+fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
     let with_rules = |hash: &str, seq: u64, rules: &Tool| {
         let mut version = version(hash, AUTHOR, seq, &first(), &[]);
         version.payload["rules"] = json!(self::rules(rules));
@@ -197,8 +197,8 @@ fn a_tools_versions_begin_with_the_rules_its_origin_names() {
     assert_eq!(published, vec!["v1", "v2"]);
 
     // A device that runs a later version asks the same of the first one:
-    // every version's bundle carries the origin as it was written.
-    assert_eq!(stricter().origin(), first().origin());
+    // every version's bundle carries the genesis as it was written.
+    assert_eq!(stricter().genesis(), first().genesis());
     let later = self::store(stricter());
     later
         .receive(&versions, 0, &with_rules("x0", 0, &stricter()))

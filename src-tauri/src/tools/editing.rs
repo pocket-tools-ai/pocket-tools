@@ -94,10 +94,10 @@ impl Tools {
             .record(tool_id)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
         let current = self.get(tool_id).await?;
-        let origin = current
-            .origin()
+        let genesis = current
+            .genesis()
             .ok_or_else(|| ToolsError::Refused("this tool is nobody's yet".to_string()))?;
-        if origin.author == self.me()? {
+        if genesis.author == self.me()? {
             let version = self.publish_next(tool_id, files, None).await?;
             return Ok(EditOutcome::Published { version });
         }
@@ -182,7 +182,7 @@ impl Tools {
             .record(tool_id)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
         let tool = self.get(tool_id).await?;
-        let author = tool.origin().map(|origin| origin.author.clone()) == Some(self.me()?);
+        let author = tool.genesis().map(|genesis| genesis.author.clone()) == Some(self.me()?);
         let official = record.edited_from.unwrap_or(record.bundle_hash);
         let (requests, update_refused) = self
             .with_node(tool, async |node| {
@@ -209,7 +209,7 @@ impl Tools {
     ) -> Result<Vec<ChangeRequestInfo>, ToolsError> {
         let _changing = self.changing.lock().await;
         let tool = self.get(tool_id).await?;
-        if tool.origin().map(|origin| origin.author.clone()) != Some(self.me()?) {
+        if tool.genesis().map(|genesis| genesis.author.clone()) != Some(self.me()?) {
             return Ok(Vec::new());
         }
         let (versions, requests) = self.versions_and_requests(tool_id).await?;
@@ -239,7 +239,7 @@ impl Tools {
     ) -> Result<BundleHash, ToolsError> {
         let _changing = self.changing.lock().await;
         let current = self.get(tool_id).await?;
-        if current.origin().map(|origin| origin.author.clone()) != Some(self.me()?) {
+        if current.genesis().map(|genesis| genesis.author.clone()) != Some(self.me()?) {
             return Err(ToolsError::Refused(
                 "only the tool's author accepts changes to it".to_string(),
             ));

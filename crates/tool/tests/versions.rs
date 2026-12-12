@@ -1,11 +1,11 @@
-//! A tool's origin (who made it, a nonce and the rules it began with), and the
+//! A tool's genesis (who made it, a nonce and the rules it began with), and the
 //! earlier rules its bundle carries: what was written under them is still
 //! judged by them.
 
 use std::collections::BTreeMap;
 
 use serde_json::json;
-use tool::{NetworkId, NoContext, Op, Origin, ProblemKind, Tool, ToolBundle, ToolError};
+use tool::{Genesis, NetworkId, NoContext, Op, ProblemKind, Tool, ToolBundle, ToolError};
 
 fn list_files(validate: &str) -> BTreeMap<String, Vec<u8>> {
     [
@@ -68,15 +68,15 @@ fn add_item(text: &str, rules: &str) -> Op {
 }
 
 #[test]
-fn a_tool_is_named_after_its_origin() {
+fn a_tool_is_named_after_its_genesis() {
     let first = authored(list_files(ANY_TEXT));
-    let origin = Origin {
+    let genesis = Genesis {
         author: author(),
         nonce: nonce(),
         rules: first.rules_hash(),
         cloned_from: None,
     };
-    assert_eq!(first.origin(), Some(&origin));
+    assert_eq!(first.genesis(), Some(&genesis));
     // The manifest is left as it was: it is free to change.
     assert_eq!(
         first.files()["manifest.json"],
@@ -84,10 +84,10 @@ fn a_tool_is_named_after_its_origin() {
     );
     assert_eq!(
         first.network_id(),
-        NetworkId::of(&first.files()["origin.json"])
+        NetworkId::of(&first.files()["genesis.json"])
     );
 
-    // Every later version carries the origin as it was written, so it is in
+    // Every later version carries the genesis as it was written, so it is in
     // the tool's network whatever else its files say.
     let mut renamed = list_files(SHORT_TEXT);
     renamed.insert(
@@ -100,10 +100,10 @@ fn a_tool_is_named_after_its_origin() {
         .compile()
         .unwrap();
     assert_eq!(
-        stricter.files()["origin.json"],
-        first.files()["origin.json"]
+        stricter.files()["genesis.json"],
+        first.files()["genesis.json"]
     );
-    assert_eq!(stricter.origin(), Some(&origin));
+    assert_eq!(stricter.genesis(), Some(&genesis));
     assert_eq!(stricter.manifest.name, "Compra");
     assert_eq!(first.network_id(), stricter.network_id());
     assert_eq!(first.versions_topic_id(), stricter.versions_topic_id());
@@ -117,7 +117,7 @@ fn a_tool_is_named_after_its_origin() {
     for other in [&someone_elses, &other_nonce, &other_rules] {
         assert_ne!(other.network_id(), first.network_id());
     }
-    // The same origin with another look is the same tool.
+    // The same genesis with another look is the same tool.
     let mut restyled = list_files(ANY_TEXT);
     restyled.insert("index.html".to_string(), b"<h1>Llista</h1>".to_vec());
     assert_eq!(
@@ -125,24 +125,24 @@ fn a_tool_is_named_after_its_origin() {
         first.network_id()
     );
 
-    // Nobody's tool yet: no origin.
-    assert_eq!(compile(list_files(ANY_TEXT)).origin(), None);
+    // Nobody's tool yet: no genesis.
+    assert_eq!(compile(list_files(ANY_TEXT)).genesis(), None);
 }
 
 #[test]
-fn an_origin_is_whole_and_holds_for_the_bundle() {
+fn an_genesis_is_whole_and_holds_for_the_bundle() {
     let first = authored(list_files(ANY_TEXT));
     let rules = first.rules_hash().to_string();
     let (author, nonce) = (author(), nonce());
-    let refused = |origin: String, files: BTreeMap<String, Vec<u8>>| {
+    let refused = |genesis: String, files: BTreeMap<String, Vec<u8>>| {
         let mut files = files;
-        files.insert("origin.json".to_string(), origin.clone().into_bytes());
+        files.insert("genesis.json".to_string(), genesis.clone().into_bytes());
         match ToolBundle::new(files).unwrap().compile() {
             Err(ToolError(problems)) => problems[0].kind.clone(),
-            Ok(_) => panic!("{origin} should not make a tool"),
+            Ok(_) => panic!("{genesis} should not make a tool"),
         }
     };
-    for origin in [
+    for genesis in [
         // Too short, not lowercase, a part missing, a part too many.
         format!(r#"{{ "author": "abab", "nonce": "{nonce}", "rules": "{rules}" }}"#),
         format!(
@@ -152,18 +152,18 @@ fn an_origin_is_whole_and_holds_for_the_bundle() {
         format!(r#"{{ "author": "{author}", "nonce": "{nonce}", "rules": "{nonce}" }}"#),
     ] {
         assert_eq!(
-            refused(origin, list_files(ANY_TEXT)),
-            ProblemKind::InvalidOrigin
+            refused(genesis, list_files(ANY_TEXT)),
+            ProblemKind::InvalidGenesis
         );
     }
-    for origin in [
+    for genesis in [
         format!(r#"{{ "author": "{author}", "nonce": "{nonce}" }}"#),
         format!(
             r#"{{ "author": "{author}", "nonce": "{nonce}", "rules": "{rules}", "name": "x" }}"#
         ),
     ] {
         assert!(matches!(
-            refused(origin, list_files(ANY_TEXT)),
+            refused(genesis, list_files(ANY_TEXT)),
             ProblemKind::InvalidJson(_)
         ));
     }
@@ -172,7 +172,7 @@ fn an_origin_is_whole_and_holds_for_the_bundle() {
     let sound = format!(r#"{{ "author": "{author}", "nonce": "{nonce}", "rules": "{rules}" }}"#);
     assert_eq!(
         refused(sound, list_files(SHORT_TEXT)),
-        ProblemKind::OriginalRulesMissing
+        ProblemKind::GenesisRulesMissing
     );
 }
 
@@ -192,29 +192,29 @@ fn a_clone_is_a_tool_of_its_own_that_points_back() {
         .cloned_by(&stricter, &cloner, &"00".repeat(16))
         .compile()
         .unwrap();
-    let origin = clone.origin().unwrap();
-    assert_eq!(origin.author, cloner);
-    assert_eq!(origin.cloned_from, Some(stricter.network_id()));
+    let genesis = clone.genesis().unwrap();
+    assert_eq!(genesis.author, cloner);
+    assert_eq!(genesis.cloned_from, Some(stricter.network_id()));
     // It begins with the rules it was cloned with, and none of the past.
-    assert_eq!(origin.rules, stricter.rules_hash());
+    assert_eq!(genesis.rules, stricter.rules_hash());
     assert_eq!(clone.earlier_rules().count(), 0);
     assert_ne!(clone.network_id(), stricter.network_id());
 
     // The pointer is a network's hash or nothing.
     let mut files = clone.files().clone();
-    let pointing_nowhere = String::from_utf8(files["origin.json"].clone())
+    let pointing_nowhere = String::from_utf8(files["genesis.json"].clone())
         .unwrap()
         .replace(&stricter.network_id().to_string(), "somewhere");
-    files.insert("origin.json".to_string(), pointing_nowhere.into_bytes());
+    files.insert("genesis.json".to_string(), pointing_nowhere.into_bytes());
     let refused = ToolBundle::new(files).unwrap().compile();
     assert!(
-        matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::InvalidOrigin),
+        matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::InvalidGenesis),
         "{refused:?}"
     );
 }
 
 #[test]
-fn the_next_version_keeps_the_origin_and_the_rules_before_it() {
+fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
     let first = authored(list_files(ANY_TEXT));
     let first_rules = first.rules_hash().to_string();
 
@@ -226,7 +226,7 @@ fn the_next_version_keeps_the_origin_and_the_rules_before_it() {
         .as_version_after(&first)
         .compile()
         .unwrap();
-    assert_eq!(second.origin(), first.origin());
+    assert_eq!(second.genesis(), first.genesis());
     assert_eq!(second.rules_hash(), first.rules_hash());
     assert_eq!(second.earlier_rules().count(), 0);
 
@@ -236,7 +236,7 @@ fn the_next_version_keeps_the_origin_and_the_rules_before_it() {
         .as_version_after(&second)
         .compile()
         .unwrap();
-    assert_eq!(third.origin(), first.origin());
+    assert_eq!(third.genesis(), first.genesis());
     assert_eq!(
         third.earlier_rules().collect::<Vec<_>>(),
         vec![first.rules_hash()]
@@ -288,7 +288,7 @@ fn the_past_is_not_an_edits_to_write() {
         br#"{ "private": true }"#.to_vec(),
     );
     edited.insert(
-        "origin.json".to_string(),
+        "genesis.json".to_string(),
         format!(
             r#"{{ "author": "{}", "nonce": "{}", "rules": "{}" }}"#,
             "ef".repeat(32),
@@ -302,7 +302,7 @@ fn the_past_is_not_an_edits_to_write() {
         .as_version_after(&first)
         .compile()
         .unwrap();
-    assert_eq!(next.origin(), first.origin());
+    assert_eq!(next.genesis(), first.genesis());
     assert_eq!(
         next.earlier_rules().collect::<Vec<_>>(),
         vec![first.rules_hash()]

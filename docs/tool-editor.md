@@ -42,7 +42,7 @@ one while one runs is refused, not queued.
 ## The draft
 
 The editor works on a **draft**: the files of the version this device runs,
-without `origin.json` and `history/`, which are the app's to write.
+without `genesis.json` and `history/`, which are the app's to write.
 
 - A change that finishes replaces the draft. One that is stopped, fails, or
   runs out of steps leaves the draft untouched.
@@ -83,7 +83,7 @@ icon with its first letter, an empty screen (`tool_editor::blank`). Its
 stand-in backend starts empty.
 
 It is nobody's and nowhere until **Done**, which installs it as any tool
-that is nobody's yet: this device becomes its author, and its origin names
+that is nobody's yet: this device becomes its author, and its genesis names
 the rules it has then as the ones it began with. Left without a change, or
 discarded, it never existed.
 
@@ -110,7 +110,7 @@ Its tools:
   which tries every `validate.js` on made-up operations.
   A change is not done until the check passes: if the model stops with edits
   it has not checked, the loop checks for it and hands back what failed.
-- `origin.json` and `history/` are out of its reach, to read or to write.
+- `genesis.json` and `history/` are out of its reach, to read or to write.
 - A session lasts while the editor is open, and remembers: "a bit bigger"
   means bigger than what it just did. When the conversation grows past a
   budget, the oldest requests shrink to what was asked and what was

@@ -1,5 +1,5 @@
 //! Cloning a tool: a new tool of this device's, made from the version it
-//! runs, under a name of its own. Its origin points back at the original,
+//! runs, under a name of its own. Its genesis points back at the original,
 //! and that is all that ties them: the clone has its own network, its own
 //! versions, and nothing goes back upstream. Its data starts empty: nothing
 //! of the original's is carried over.

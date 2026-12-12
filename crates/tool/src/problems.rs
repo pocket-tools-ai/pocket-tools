@@ -43,11 +43,11 @@ pub enum ProblemKind {
     #[error("could not be loaded: it {0}")]
     FailedToLoad(String),
     #[error(
-        "is not a tool's origin: the author's key, a nonce, the hash of the rules it began with and, in a clone, the network of the tool it was cloned from, as lowercase hex"
+        "is not a tool's genesis: the author's key, a nonce, the hash of the rules it began with and, in a clone, the network of the tool it was cloned from, as lowercase hex"
     )]
-    InvalidOrigin,
+    InvalidGenesis,
     #[error("names rules the tool began with that are neither today's nor under history/")]
-    OriginalRulesMissing,
+    GenesisRulesMissing,
     #[error("holds rules that do not hash to its name")]
     HistoryMismatch,
     #[error(

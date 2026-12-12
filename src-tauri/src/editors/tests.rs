@@ -108,7 +108,7 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
     let editor = editors.open(&marta.tools, &compra).await.unwrap();
     assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Hola</h1>");
     // What the app keeps is not part of a draft.
-    assert!(editors.draft_file(&editor, "origin.json").is_none());
+    assert!(editors.draft_file(&editor, "genesis.json").is_none());
 
     model.then(retitled("El títol ara diu Llista."));
     let told = editors
@@ -138,9 +138,9 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
         file_of(&marta, &compra, "index.html").await,
         "<h1>Llista</h1>"
     );
-    // Its origin is the one it had: it is the same tool.
+    // Its genesis is the one it had: it is the same tool.
     assert!(
-        file_of(&marta, &compra, "origin.json")
+        file_of(&marta, &compra, "genesis.json")
             .await
             .contains(&marta.author())
     );
@@ -360,8 +360,8 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
         panic!("the draft should have become a tool: {outcome:?}");
     };
     // It is Marta's, begins with the rules it was given, and has no data.
-    let origin = file_of(&marta, &tool_id, "origin.json").await;
-    assert!(origin.contains(&marta.author()));
+    let genesis = file_of(&marta, &tool_id, "genesis.json").await;
+    assert!(genesis.contains(&marta.author()));
     let tool = marta.tools.get(&tool_id).await.unwrap();
     assert_eq!(tool.manifest.name, "Compra");
     assert_eq!(tool.earlier_rules().count(), 0);

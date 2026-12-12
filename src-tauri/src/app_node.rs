@@ -39,7 +39,7 @@ pub struct ToolRecord {
     pub tool_id: String,
     /// The zip the tool runs.
     pub bundle_hash: BundleHash,
-    /// Its origin's, the same whatever version it runs.
+    /// Named after its genesis, the same whatever version it runs.
     pub network_id: NetworkId,
     /// Shared by link, or installed from someone: its author's newer
     /// versions go to the mailbox for others to fetch. A tool never shared

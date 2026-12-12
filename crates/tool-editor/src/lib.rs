@@ -96,7 +96,7 @@ impl Editor {
         }
     }
 
-    /// The tool's files with every finished change in them. Its origin and
+    /// The tool's files with every finished change in them. Its genesis and
     /// earlier rules are not among them: the app puts them in when the draft
     /// becomes a version.
     pub fn draft(&self) -> &ToolBundle {
@@ -113,7 +113,7 @@ impl Editor {
     }
 
     /// The draft as the version of the tool it would become: with the
-    /// tool's origin and the rules of every version before.
+    /// tool's genesis and the rules of every version before.
     pub fn next_version(&self) -> ToolBundle {
         self.draft.clone().as_version_after(&self.running)
     }

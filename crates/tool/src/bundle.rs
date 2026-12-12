@@ -43,48 +43,48 @@ impl ToolBundle {
     }
 
     /// The same files as a tool `author` makes now: what turns a bundle that
-    /// is nobody's yet into the one a tool begins as, by writing its origin.
+    /// is nobody's yet into the one a tool begins as, by writing its genesis.
     /// `nonce` tells it apart from another the same author makes with the
     /// same rules.
     pub fn made_by(self, author: &str, nonce: &str) -> Self {
-        self.with_origin(author, nonce, None)
+        self.with_genesis(author, nonce, None)
     }
 
     /// These files as a tool of `author`'s own, cloned from `original`: a
-    /// new origin that points back at it, and none of its past, since a
+    /// new genesis that points back at it, and none of its past, since a
     /// clone's data starts empty.
     pub fn cloned_by(mut self, original: &Tool, author: &str, nonce: &str) -> Self {
         self.files
             .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
-        self.with_origin(author, nonce, Some(original.network_id()))
+        self.with_genesis(author, nonce, Some(original.network_id()))
     }
 
-    fn with_origin(mut self, author: &str, nonce: &str, cloned_from: Option<NetworkId>) -> Self {
+    fn with_genesis(mut self, author: &str, nonce: &str, cloned_from: Option<NetworkId>) -> Self {
         let rules = layout::rules_hash(&self.files).to_string();
-        let mut origin = serde_json::json!({ "author": author, "nonce": nonce, "rules": rules });
+        let mut genesis = serde_json::json!({ "author": author, "nonce": nonce, "rules": rules });
         if let Some(cloned_from) = cloned_from {
-            origin["clonedFrom"] = cloned_from.to_string().into();
+            genesis["clonedFrom"] = cloned_from.to_string().into();
         }
         self.files.insert(
-            layout::ORIGIN_PATH.to_string(),
-            format!("{origin:#}\n").into_bytes(),
+            layout::GENESIS_PATH.to_string(),
+            format!("{genesis:#}\n").into_bytes(),
         );
         self
     }
 
     /// These files as the version of the tool that comes after `previous`:
-    /// the same origin, byte for byte, whatever these files said, and every
+    /// the same genesis, byte for byte, whatever these files said, and every
     /// earlier rule set kept under `history/`, `previous`'s own too if these
     /// files change the rules. Whatever these files had under `history/` is
     /// replaced: the past is not theirs to write.
     pub fn as_version_after(mut self, previous: &Tool) -> Self {
         self.files
             .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
-        match previous.files().get(layout::ORIGIN_PATH) {
-            Some(origin) => self
+        match previous.files().get(layout::GENESIS_PATH) {
+            Some(genesis) => self
                 .files
-                .insert(layout::ORIGIN_PATH.to_string(), origin.clone()),
-            None => self.files.remove(layout::ORIGIN_PATH),
+                .insert(layout::GENESIS_PATH.to_string(), genesis.clone()),
+            None => self.files.remove(layout::GENESIS_PATH),
         };
         let rules = layout::rules_hash(&self.files);
         let previous_rules = previous.rules_hash();

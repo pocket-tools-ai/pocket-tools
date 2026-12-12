@@ -49,7 +49,7 @@ impl Tools {
         let tool =
             off_the_runtime(move || Ok(ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?.compile()?))
                 .await?;
-        if tool.origin().is_none() {
+        if tool.genesis().is_none() {
             return Ok(Ok(tool));
         }
         let network = tool.network_id();
@@ -83,11 +83,11 @@ impl Tools {
     }
 
     /// Installs a checked tool; gives its id. One that was nobody's becomes
-    /// this device's: it gets its origin, which the tool is named after
+    /// this device's: it gets its genesis, which the tool is named after
     /// from then on, and it is published as its first version.
     pub async fn install(&self, checked: Tool) -> Result<String, ToolsError> {
         let _changing = self.changing.lock().await;
-        let joining = checked.origin().is_some();
+        let joining = checked.genesis().is_some();
         let tool = if joining {
             checked
         } else {
@@ -183,7 +183,7 @@ impl Tools {
 
     /// Publishes these files as the tool's newest version, as its author, and
     /// moves to it; gives the hash of its zip. The files keep the tool's
-    /// origin and carry the rules of every version before. `accepts` names
+    /// genesis and carry the rules of every version before. `accepts` names
     /// the change request these files come from, if they do. Whoever calls
     /// holds the tool's changes.
     pub(super) async fn publish_next(
@@ -196,7 +196,7 @@ impl Tools {
             .record(tool_id)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
         let current = self.get(tool_id).await?;
-        let author = current.origin().map(|origin| origin.author.clone());
+        let author = current.genesis().map(|genesis| genesis.author.clone());
         if author != Some(self.me()?) {
             return Err(ToolsError::Refused(
                 "only the tool's author publishes its versions".to_string(),

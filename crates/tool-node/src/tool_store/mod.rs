@@ -44,7 +44,7 @@ impl ToolStore {
             writes: Arc::new(watch::channel(0).0),
         };
         // Every tool that is someone's has the topic of its versions.
-        if store.tool.origin().is_some() {
+        if store.tool.genesis().is_some() {
             store
                 .database()
                 .insert_topic(&versions::versions_topic(&store.tool))?;
@@ -59,7 +59,7 @@ impl ToolStore {
     /// is someone's.
     pub fn versions_topic(&self) -> Option<Topic> {
         self.tool
-            .origin()
+            .genesis()
             .map(|_| versions::versions_topic(&self.tool))
     }
 

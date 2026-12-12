@@ -38,9 +38,9 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
         file_of(&joan, &joans, "index.html").await
     );
     // It is Joan's, in a network of its own, and points back at Marta's.
-    let origin = cloned.origin().unwrap();
-    assert_eq!(origin.author, joans_key);
-    assert_eq!(origin.cloned_from.as_ref(), Some(&original.network_id));
+    let genesis = cloned.genesis().unwrap();
+    assert_eq!(genesis.author, joans_key);
+    assert_eq!(genesis.cloned_from.as_ref(), Some(&original.network_id));
     let its_record = record(&joan, &clone);
     assert_ne!(its_record.network_id, original.network_id);
     assert!(!its_record.shared);

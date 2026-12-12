@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tool::{HISTORY_DIR, ORIGIN_PATH, Tool, ToolBundle};
+use tool::{GENESIS_PATH, HISTORY_DIR, Tool, ToolBundle};
 use tool_fuzzer::report::{self, Finding, Report};
 
 use crate::model::ToolSpec;
@@ -33,10 +33,10 @@ pub(crate) struct Draft {
     pub(crate) checked: bool,
 }
 
-/// The origin and the earlier rules are the app's to write: whatever a
+/// The genesis and the earlier rules are the app's to write: whatever a
 /// version's files say, the app puts its own in.
 pub(crate) fn kept_by_the_app(path: &str) -> bool {
-    path == ORIGIN_PATH || path.starts_with(HISTORY_DIR)
+    path == GENESIS_PATH || path.starts_with(HISTORY_DIR)
 }
 
 fn path_schema(description: &str) -> Value {

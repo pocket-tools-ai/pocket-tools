@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
 pub use hashes::{BundleHash, NetworkId, NotAHash, RulesHash};
-pub use layout::{HISTORY_DIR, MANIFEST_PATH, ORIGIN_PATH};
+pub use layout::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
 pub use op::Op;
 pub use playground::Playground;
@@ -48,12 +48,12 @@ pub struct Manifest {
 }
 
 /// What a tool is from the day it is made, and never changes: the contents
-/// of its `origin.json`, which every version's bundle carries as it was
+/// of its `genesis.json`, which every version's bundle carries as it was
 /// first written. The tool is named after it: the hash of that file is the
 /// network its data lives in. A bundle without one is nobody's tool yet.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Origin {
+pub struct Genesis {
     /// Who made the tool: the public key, in hex, of the device that did.
     /// Only the author publishes its versions.
     pub author: String,
@@ -104,7 +104,7 @@ pub struct Tool {
     /// their files: what was written under them is still judged by them.
     history: BTreeMap<RulesHash, BTreeMap<String, TopicType>>,
     rules_hash: RulesHash,
-    origin: Option<Origin>,
+    genesis: Option<Genesis>,
     network_id: NetworkId,
     files: BTreeMap<String, Vec<u8>>,
 }
@@ -173,8 +173,8 @@ impl Tool {
     }
 
     /// What the tool is from the day it was made, if it is someone's yet.
-    pub fn origin(&self) -> Option<&Origin> {
-        self.origin.as_ref()
+    pub fn genesis(&self) -> Option<&Genesis> {
+        self.genesis.as_ref()
     }
 
     /// Today's rules: what the operations this version writes say they were
@@ -252,7 +252,7 @@ impl Tool {
         &self.files
     }
 
-    /// The network the tool's data lives in: its origin's, the same for
+    /// The network the tool's data lives in: named after its genesis, the same for
     /// every version. A bundle that is nobody's tool yet stands alone in the
     /// network of its rules.
     pub fn network_id(&self) -> NetworkId {

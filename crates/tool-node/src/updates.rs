@@ -54,7 +54,7 @@ fn sound(
     newest: &Version,
     versions: &[Version],
 ) -> Result<(), String> {
-    if tool.origin() != current.origin() {
+    if tool.genesis() != current.genesis() {
         return Err("its bundle is another tool's".to_string());
     }
     if tool.rules_hash() != newest.rules {
@@ -95,7 +95,7 @@ impl ToolNode {
     pub async fn until_writable(&self, patience: Duration) {
         let rules = self.store().tool().rules_hash();
         // Nobody's tool has no versions to wait for.
-        if self.store().tool().origin().is_some() {
+        if self.store().tool().genesis().is_some() {
             self.published(patience, |version| version.rules == rules)
                 .await;
         }
@@ -209,7 +209,7 @@ impl ToolNode {
     }
 }
 
-/// Whether the author `tool`'s origin names has published exactly this
+/// Whether the author `tool`'s genesis names has published exactly this
 /// bundle, for someone who does not have the tool yet: joins its network in
 /// `dir` for as long as it takes the author's versions to arrive, up to
 /// `patience`, and leaves nothing behind.
