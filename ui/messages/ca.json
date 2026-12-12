@@ -67,11 +67,11 @@
 	"plan_subscribe": "Subscriu-m'hi",
 	"plan_restore": "Ja tinc un pla",
 	"plan_not_now": "Ara no",
-	"plan_no_store": "Un pla paga els models d'IA que canvien una eina. Es compra des d'un telèfon, a l'App Store o a Google Play.",
+	"plan_no_store": "Un pla paga els models d'IA que canvien una eina. Aconsegueix-lo a l'app del teu telèfon: amb el mateix compte, aquí també és teu.",
 	"plan_not_found": "El compte de la botiga d'aquest telèfon no té cap pla.",
 	"plan_buy_failed": "No s'ha comprat el pla.",
 	"plan_used_up": "Ja has gastat l'ús d'aquesta setmana del teu pla. La setmana que ve n'hi haurà més.",
-	"plan_sign_in_text": "Canviar una eina parlant fa servir models d'IA, i un pla els paga. Primer inicia la sessió, perquè el teu pla sigui teu en qualsevol telèfon.",
+	"plan_sign_in_text": "Canviar una eina parlant fa servir models d'IA, i un pla els paga. Primer inicia la sessió, perquè el teu pla sigui teu en qualsevol dels teus dispositius.",
 	"plan_sign_in_google": "Continua amb Google",
 	"plan_sign_in_failed": "No has iniciat la sessió."
 }

@@ -14,11 +14,11 @@ pub fn voice_session(gateway: State<'_, AgentGateway>) -> Result<Value, CommandE
     Ok(gateway.voice_session()?)
 }
 
-/// The app's client id at Google, which the phone's sign-in sheet is shown
-/// for. None in a build that signs nobody in.
+/// The app's client at Google that this device signs in with. None in a
+/// build that signs nobody in.
 #[tauri::command]
-pub fn google_client_id() -> Option<String> {
-    crate::google_client_id()
+pub fn google_client() -> Option<crate::GoogleClient> {
+    crate::google_client()
 }
 
 /// Signs someone in at the agent gateway with the token the phone's sheet

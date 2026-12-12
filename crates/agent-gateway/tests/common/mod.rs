@@ -115,8 +115,10 @@ pub fn said(content: Value, read: u64, written: u64) -> (StatusCode, Value) {
     )
 }
 
-/// The app's client id at Google, and its bundle id at Apple.
+/// The app's client ids at Google, for phones and for computers, and its
+/// bundle id at Apple.
 pub const CLIENT_ID: &str = "the-app.apps.googleusercontent.com";
+pub const DESKTOP_CLIENT_ID: &str = "the-app-on-computers.apps.googleusercontent.com";
 pub const BUNDLE_ID: &str = "cat.einesdebutxaca.app";
 
 /// Stands for someone who signs people in, Google or Apple: a key,
@@ -308,7 +310,7 @@ pub const UNHURRIED: RateLimit = RateLimit {
 pub async fn paying(ledger: &Ledger) -> Paying {
     let secret = "a-secret-that-is-long-enough-to-sign-with";
     let mut signin = SignIn::new(secret.to_string());
-    let mut google = Issuer::google(CLIENT_ID.to_string());
+    let mut google = Issuer::google(vec![CLIENT_ID.into(), DESKTOP_CLIENT_ID.into()]);
     google.keys_url = Signer::google().serve().await;
     let mut apple = Issuer::apple(BUNDLE_ID.to_string());
     apple.keys_url = Signer::apple().serve().await;

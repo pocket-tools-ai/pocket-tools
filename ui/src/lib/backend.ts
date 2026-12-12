@@ -198,8 +198,10 @@ export class Backend {
 
 	/** The app's client id at Google, or nothing in a build that signs
 	 * nobody in. */
-	googleClientId() {
-		return invoke<string | null>('google_client_id');
+	googleClient() {
+		return invoke<{ id: string; secret: string | null } | null>(
+			'google_client',
+		);
 	}
 
 	/** Signs someone in at the agent gateway with the token the phone's

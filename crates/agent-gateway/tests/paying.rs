@@ -5,8 +5,8 @@ use std::sync::{Arc, Mutex};
 use agent_gateway::router;
 use axum::http::StatusCode;
 use common::{
-    Ledger, Provider, Signer, buy, free_coding_config, paying, post_as, post_json, said, serve,
-    sign_in,
+    DESKTOP_CLIENT_ID, Ledger, Provider, Signer, buy, free_coding_config, paying, post_as,
+    post_json, said, serve, sign_in,
 };
 use serde_json::{Value, json};
 use tool_editor::{EditorError, GatewayModel, Message, Model, ModelError, Request};
@@ -80,6 +80,10 @@ async fn signing_in_takes_a_token_google_or_apple_signed_for_this_app() {
     let signed_in = StatusCode::OK;
     assert_eq!(signing_in("google", google.token("maria")).await, signed_in);
     assert_eq!(signing_in("apple", apple.token("maria")).await, signed_in);
+    // On a computer, Google signs for the app's desktop client.
+    let on_a_computer = json!({ "aud": DESKTOP_CLIENT_ID });
+    let token = google.token_with("maria", on_a_computer);
+    assert_eq!(signing_in("google", token).await, signed_in);
 }
 
 #[tokio::test]

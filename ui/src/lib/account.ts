@@ -36,11 +36,16 @@ export async function forgetSession() {
 	await backend.setSession(null);
 }
 
-/** Signs in with Google, in the phone's own sheet. Rejects if nobody did. */
+/** Signs in with Google: in the phone's own sheet, or on a computer in the
+ * browser. Rejects if nobody did. */
 export async function signIn(): Promise<void> {
-	const clientId = await backend.googleClientId();
-	if (!clientId) throw new Error('This build signs nobody in');
-	const { idToken } = await signInWithGoogle({ clientId, scopes: ['openid'] });
+	const client = await backend.googleClient();
+	if (!client) throw new Error('This build signs nobody in');
+	const { idToken } = await signInWithGoogle({
+		clientId: client.id,
+		clientSecret: client.secret ?? undefined,
+		scopes: ['openid'],
+	});
 	if (!idToken) throw new Error('Google gave no token');
 	keep(await backend.signIn('google', idToken));
 }

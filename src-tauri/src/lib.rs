@@ -33,12 +33,39 @@ pub fn agent_gateway_url() -> Option<String> {
         .or_else(|| option_env!("AGENT_GATEWAY_URL").map(str::to_string))
 }
 
-/// The app's client id at Google, the "web application" one, which its
-/// sign-in gives tokens for. Set when the app is built, or run.
-pub fn google_client_id() -> Option<String> {
-    std::env::var("GOOGLE_CLIENT_ID")
-        .ok()
-        .or_else(|| option_env!("GOOGLE_CLIENT_ID").map(str::to_string))
+/// The app's client at Google that this device signs in with: on a phone
+/// the "web application" one, which the phone's sheet gives tokens for; on
+/// a computer the "desktop app" one, whose secret a browser sign-in needs
+/// and Google does not count as secret. Set when the app is built, or run.
+pub fn google_client() -> Option<GoogleClient> {
+    let setting = |name: &str, built: Option<&str>| {
+        std::env::var(name)
+            .ok()
+            .or_else(|| built.map(str::to_string))
+    };
+    #[cfg(mobile)]
+    let client = GoogleClient {
+        id: setting("GOOGLE_CLIENT_ID", option_env!("GOOGLE_CLIENT_ID"))?,
+        secret: None,
+    };
+    #[cfg(desktop)]
+    let client = GoogleClient {
+        id: setting(
+            "GOOGLE_DESKTOP_CLIENT_ID",
+            option_env!("GOOGLE_DESKTOP_CLIENT_ID"),
+        )?,
+        secret: setting(
+            "GOOGLE_DESKTOP_CLIENT_SECRET",
+            option_env!("GOOGLE_DESKTOP_CLIENT_SECRET"),
+        ),
+    };
+    Some(client)
+}
+
+#[derive(serde::Serialize)]
+pub struct GoogleClient {
+    pub id: String,
+    pub secret: Option<String>,
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -185,7 +212,7 @@ pub fn run() {
             commands::editor::finish_editing,
             commands::editor::discard_editing,
             commands::gateway::voice_session,
-            commands::gateway::google_client_id,
+            commands::gateway::google_client,
             commands::gateway::sign_in,
             commands::gateway::set_session,
             commands::gateway::hand_over_plan,

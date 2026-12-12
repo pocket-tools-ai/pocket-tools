@@ -67,11 +67,11 @@
 	"plan_subscribe": "Subscribe",
 	"plan_restore": "I already have a plan",
 	"plan_not_now": "Not now",
-	"plan_no_store": "A plan pays for the AI models that change a tool. It is bought on a phone, in the App Store or Google Play.",
+	"plan_no_store": "A plan pays for the AI models that change a tool. Get it in the app on your phone: signed in with the same account, it is yours here too.",
 	"plan_not_found": "This phone's store account has no plan.",
 	"plan_buy_failed": "The plan was not bought.",
 	"plan_used_up": "This week's use of your plan is spent. There is more next week.",
-	"plan_sign_in_text": "Changing a tool by talking uses AI models, and a plan pays for them. Sign in first, so that your plan is yours on any phone.",
+	"plan_sign_in_text": "Changing a tool by talking uses AI models, and a plan pays for them. Sign in first, so that your plan is yours on any of your devices.",
 	"plan_sign_in_google": "Continue with Google",
 	"plan_sign_in_failed": "You are not signed in."
 }

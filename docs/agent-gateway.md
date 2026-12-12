@@ -17,8 +17,9 @@ and keeps nothing about anybody.
   editor says so, and there is more the week after; what was not used does
   not pile up.
 - On another phone, signing in is all it takes: the plan is the person's.
-- On a computer there is no store and, for now, no sign-in: the sheet says
-  so.
+- On a computer, signing in opens Google's page in the browser. There is
+  no store there: the plan is the one the person bought on their phone,
+  and the sheet says to get it there if there is none.
 
 ## Who keeps what
 
@@ -131,8 +132,6 @@ Sessions travel as `Authorization: Bearer …`. With `--free`, `/session` and
 - **Apple's button**, until there is an iPhone build. The gateway takes
   Apple's tokens already, checked the way Google's are; what is missing is
   the sheet on the phone, and the plugin that shows it.
-- **Signing in on a computer.** Google's sign-in there needs a secret the
-  app would have to carry.
 - **A meter** of how much of the week is left.
 - **More than one plan.** A second one is a product in the stores, a line
   in RevenueCat and a second id in `plan.ts`.
@@ -161,8 +160,12 @@ stand in for all three, by their documentation.
 
 1. At Google Cloud, two OAuth clients for the app: an **Android** one,
    with the package name and the signing key's SHA-1, which only lets
-   Google know the app; and a **Web application** one, whose client id is
-   the one used everywhere here.
+   Google know the app; a **Web application** one, whose client id is
+   the one the phones' tokens are for; and a **Desktop app** one, for
+   computers, which sign in in the browser with its id and secret. Google
+   does not count an installed app's secret as secret, which is why it is
+   not the web client's. The same person's tokens name them the same way
+   for both, so the account and its plan are the same.
 2. In each store, the plan as a subscription with the product id
    `plan_monthly`.
 3. A RevenueCat project with the store apps, each store's server
@@ -173,13 +176,16 @@ stand in for all three, by their documentation.
    known is handed over by another account. By default the plan moves to
    whoever handed it over last; **keeping it with the first** is what stops
    a copied purchase from taking a plan away.
-4. The app is built with `GOOGLE_CLIENT_ID` and `AGENT_GATEWAY_URL`.
+4. The app is built with `AGENT_GATEWAY_URL` and, for phones,
+   `GOOGLE_CLIENT_ID`; for computers, `GOOGLE_DESKTOP_CLIENT_ID` and
+   `GOOGLE_DESKTOP_CLIENT_SECRET`.
 5. The gateway's settings, each also an option of the same name:
 
 | Variable | Is |
 | --- | --- |
 | `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` | The models' keys. |
-| `GOOGLE_CLIENT_ID` | The web application client id: Google's sign-in tokens must be for it. |
+| `GOOGLE_CLIENT_ID` | The web application client id: the tokens of phones' sign-in must be for it. |
+| `GOOGLE_DESKTOP_CLIENT_ID` | The desktop app client id, if computers sign in: their tokens are for it. |
 | `APPLE_BUNDLE_ID` | The app's bundle id in the App Store: Apple's must be for it. One of the two is enough. |
 | `SESSION_SECRET` | What sessions are signed with: long and random, and the same after a restart, or everybody signs in again. |
 | `REVENUECAT_SECRET_KEY`, `REVENUECAT_PROJECT` | A secret key of the project's v2 API, and the project's id. |

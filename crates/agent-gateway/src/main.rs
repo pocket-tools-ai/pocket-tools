@@ -68,6 +68,11 @@ struct Args {
     #[arg(long, env = "GOOGLE_CLIENT_ID")]
     google_client_id: Option<String>,
 
+    /// The app's "desktop app" client id at Google, which computers sign in
+    /// with
+    #[arg(long, env = "GOOGLE_DESKTOP_CLIENT_ID")]
+    google_desktop_client_id: Option<String>,
+
     /// The app's bundle id in the App Store, which the tokens of Apple's
     /// sign-in are for
     #[arg(long, env = "APPLE_BUNDLE_ID")]
@@ -101,7 +106,10 @@ fn paying(args: &Args) -> anyhow::Result<Option<Paying>> {
         bail!("SESSION_SECRET is what sessions are signed with: at least 32 characters");
     }
     let mut signin = SignIn::new(secret.clone());
-    signin.google = args.google_client_id.clone().map(Issuer::google);
+    signin.google = args.google_client_id.clone().map(|phones| {
+        let computers = args.google_desktop_client_id.clone();
+        Issuer::google([Some(phones), computers].into_iter().flatten().collect())
+    });
     signin.apple = args.apple_bundle_id.clone().map(Issuer::apple);
     if signin.google.is_none() && signin.apple.is_none() {
         bail!("nobody could sign in: set GOOGLE_CLIENT_ID or APPLE_BUNDLE_ID");

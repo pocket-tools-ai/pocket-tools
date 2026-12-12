@@ -17,17 +17,19 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug)]
 pub struct Issuer {
     /// What the app is called there: the tokens its sign-in gives out are
-    /// for it and no other.
-    pub app: String,
+    /// for one of these and no other.
+    pub apps: Vec<String>,
     /// Where they publish the keys they sign with.
     pub keys_url: String,
 }
 
 impl Issuer {
-    /// `client_id` is the app's "web application" client id at Google.
-    pub fn google(client_id: String) -> Self {
+    /// `client_ids` are the app's client ids at Google: the "web
+    /// application" one the phones sign in with, and the "desktop app" one
+    /// computers do.
+    pub fn google(client_ids: Vec<String>) -> Self {
         Issuer {
-            app: client_id,
+            apps: client_ids,
             keys_url: "https://www.googleapis.com/oauth2/v3/certs".to_string(),
         }
     }
@@ -35,7 +37,7 @@ impl Issuer {
     /// `bundle_id` is the app's in the App Store.
     pub fn apple(bundle_id: String) -> Self {
         Issuer {
-            app: bundle_id,
+            apps: vec![bundle_id],
             keys_url: "https://appleid.apple.com/auth/keys".to_string(),
         }
     }
@@ -149,7 +151,7 @@ impl Sessions {
         }
         let key = self.key(signer, &header.kid.unwrap_or_default()).await?;
         let mut expected = Validation::new(header.alg);
-        expected.set_audience(&[&signer.issuer.app]);
+        expected.set_audience(&signer.issuer.apps);
         expected.set_issuer(signer.issuers);
         let signed = decode::<Claims>(token, &key, &expected).map_err(|_| unsigned())?;
         // Not the person's number itself: that is theirs, and stays here.

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// What stands between someone and the tool editor's models: signing in,
-	// and then the plan that pays for them. Both are the phone's own sheets.
+	// and then the plan that pays for them. A computer has no store to buy
+	// it in: it uses the plan of whoever signs in, bought on their phone.
 	import {
 		Block,
 		BlockTitle,
@@ -71,11 +72,7 @@
 >
 	<BlockTitle medium>{m.plan_title()}</BlockTitle>
 	<Block>
-		{#if price === undefined}
-			<Preloader />
-		{:else if price === null}
-			<p>{m.plan_no_store()}</p>
-		{:else if step === 'sign-in'}
+		{#if step === 'sign-in'}
 			<p>{m.plan_sign_in_text()}</p>
 			<Button
 				fill
@@ -87,6 +84,10 @@
 			>
 				{m.plan_sign_in_google()}
 			</Button>
+		{:else if price === undefined}
+			<Preloader />
+		{:else if price === null}
+			<p>{m.plan_no_store()}</p>
 		{:else}
 			<p>{m.plan_text({ price })}</p>
 			<Button
