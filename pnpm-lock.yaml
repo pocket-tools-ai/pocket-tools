@@ -59,6 +59,9 @@ importers:
       '@choochmeque/tauri-plugin-iap-api':
         specifier: ~0.9.1
         version: 0.9.1
+      '@choochmeque/tauri-plugin-sharekit-api':
+        specifier: 0.4.0-rc.8
+        version: 0.4.0-rc.8
       '@mdi/js':
         specifier: ^7.4.47
         version: 7.4.47
@@ -77,6 +80,9 @@ importers:
       signalium:
         specifier: ^4.1.0
         version: 4.1.0
+      uqr:
+        specifier: 0.1.3
+        version: 0.1.3
     devDependencies:
       '@inlang/paraglide-js':
         specifier: ^2.5.0
@@ -232,6 +238,9 @@ packages:
 
   '@choochmeque/tauri-plugin-iap-api@0.9.1':
     resolution: {integrity: sha512-ifn8OutdYxWYJ5uPF0cBgyPVLXJgci/6Ycr3VTfPoR63UXPp6KlHb1LW008h6rAYq+64dkKj9i3wLtkZ3xWumQ==}
+
+  '@choochmeque/tauri-plugin-sharekit-api@0.4.0-rc.8':
+    resolution: {integrity: sha512-rkR15LyM7/fdwLCU5JxSAtUfLzL2OEfdObSPR+U/uiyf8xFsenSTzJSyDnNbk39/t59TwWvp2WOWPWv5RwpF6A==}
 
   '@emnapi/core@1.11.1':
     resolution: {integrity: sha512-RSvbQmHzdKzNsLYa/wHrbc3KN4sYLKAdPZxqiM2HATqv/SBk2/ENSHpvXGaLOMcsAyz0poEGqkmmKYG3OWiJEQ==}
@@ -2226,6 +2235,9 @@ packages:
     resolution: {integrity: sha512-5uKD0nqiYVzlmCRs01Fhs2BdkEgBS3SAVP6ndrBsuK42iC2+JHyxM05Rm9G8+5mkmRtzMZGY8Ct5+mliZxU/Ww==}
     engines: {node: '>=18.12.0'}
 
+  uqr@0.1.3:
+    resolution: {integrity: sha512-0rjE8iEJe4YmT9TOhwsZtqCMRLc5DXZUI2UEYUUg63ikBkqqE5EYWaI0etFe/5KUcmcYwLih2RND1kq+hrUJXA==}
+
   uri-js@4.4.1:
     resolution: {integrity: sha512-7rKUyy33Q1yc98pQ1DAmLtwX109F7TIfWlW1Ydo8Wl1ii1SeHieeh0HHfPeL2fMXK6z0s8ecKs9frCuLJvndBg==}
 
@@ -2543,6 +2555,10 @@ snapshots:
       '@tauri-apps/api': 2.13.0
 
   '@choochmeque/tauri-plugin-iap-api@0.9.1':
+    dependencies:
+      '@tauri-apps/api': 2.13.0
+
+  '@choochmeque/tauri-plugin-sharekit-api@0.4.0-rc.8':
     dependencies:
       '@tauri-apps/api': 2.13.0
 
@@ -4474,6 +4490,8 @@ snapshots:
       acorn: 8.19.0
       picomatch: 4.0.7
       webpack-virtual-modules: 0.6.2
+
+  uqr@0.1.3: {}
 
   uri-js@4.4.1:
     dependencies:

@@ -63,7 +63,7 @@ try {
 	await openToolMenu(app);
 	await shot('8-tool-actions');
 	await toolMenuItem(app, 'share').click();
-	await app.$('copyable-text').waitForDisplayed();
+	await app.$('copyable-qr').waitForDisplayed();
 	await shot('9-share-dialog');
 	await app.quit();
 

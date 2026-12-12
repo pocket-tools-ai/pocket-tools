@@ -22,6 +22,7 @@
 	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
+	import { openShareSheet } from '../lib/share-sheet';
 	import { showTool } from '../lib/show-tool';
 	import { tapHold } from '../lib/tap-hold';
 	import { useSignal } from '../lib/use-signal';
@@ -162,8 +163,9 @@
 		);
 	}
 
-	/** Hands the tool to the mailbox, then offers its link: on a desktop to
-	 * copy, with how to pass it on; on a phone with the system's share sheet. */
+	/** Hands the tool to the mailbox, then offers its link to copy or to scan,
+	 * with how to pass it on, and on a phone to hand to the system's share
+	 * sheet: Android's WebView has no `navigator.share`. */
 	async function share(tool: Tool) {
 		const sharing = f7.dialog.preloader(m.tool_sharing());
 		let link: string;
@@ -175,25 +177,29 @@
 		} finally {
 			sharing.close();
 		}
-		if (f7.device.desktop) {
-			offerToCopy({
-				title: m.tool_share_title({ name: tool.name }),
-				explanation: m.tool_share_explanation(),
-				copyable: link,
-			});
-			return;
-		}
-		if (navigator.share) {
-			await navigator.share({ title: tool.name, url: link }).catch(() => {});
-			return;
-		}
-		try {
-			await navigator.clipboard.writeText(link);
-			f7.toast.show({ text: m.tool_share_copied(), closeTimeout: 2000 });
-		} catch {
-			// No clipboard: the person copies the link themselves.
-			f7.dialog.alert(escapeHtml(link), escapeHtml(tool.name));
-		}
+		const isPhone = f7.device.android || f7.device.ios;
+		offerToCopy({
+			title: m.tool_share_title({ name: tool.name }),
+			explanation: m.tool_share_explanation(),
+			copyable: link,
+			scannable: true,
+			buttons: isPhone
+				? [
+						{
+							text: m.tool_share_sheet(),
+							strong: true,
+							onClick: () => {
+								openShareSheet(link).catch(error =>
+									f7.dialog.alert(
+										escapeHtml(String(error)),
+										m.tool_share_failed(),
+									),
+								);
+							},
+						},
+					]
+				: [],
+		});
 	}
 
 	const isToolFile = (path: string) => path.endsWith('.tool');

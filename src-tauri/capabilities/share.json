@@ -1,0 +1,11 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "share-capability",
+	"description": "The launcher hands a tool's link to the system's share sheet; tools' own windows may not",
+	"windows": [
+		"main"
+	],
+	"permissions": [
+		"sharekit:allow-share-text"
+	]
+}

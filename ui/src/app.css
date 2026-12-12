@@ -14,6 +14,22 @@ body,
 	--f7-dialog-width: min(400px, calc(100vw - 32px));
 }
 
+/* The code draws its own white ground, so it stays dark on light in the dark
+ * theme too: some scanners cannot read a code inverted. */
+.copyable-qr {
+	width: min(220px, 100%);
+	margin: 16px auto 0;
+	border-radius: 12px;
+	overflow: hidden;
+	line-height: 0;
+}
+
+.copyable-qr svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
 .copyable {
 	display: flex;
 	align-items: center;

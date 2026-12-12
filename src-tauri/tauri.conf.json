@@ -18,7 +18,8 @@
 		],
 		"security": {
 			"capabilities": [
-				"main-capability"
+				"main-capability",
+				"share-capability"
 			]
 		}
 	},

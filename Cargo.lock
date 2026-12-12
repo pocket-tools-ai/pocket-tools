@@ -2119,6 +2119,7 @@ dependencies = [
  "tauri-plugin-google-auth",
  "tauri-plugin-iap",
  "tauri-plugin-log",
+ "tauri-plugin-sharekit",
  "tauri-plugin-single-instance",
  "tauri-plugin-subscriptions",
  "tauri-plugin-wdio-webdriver",
@@ -9043,6 +9044,28 @@ dependencies = [
  "tauri-plugin",
  "thiserror 2.0.21",
  "time",
+]
+
+[[package]]
+name = "tauri-plugin-sharekit"
+version = "0.4.0-rc.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c1a89a463a6eb1a098a250a89c95578d3d2797165c7f2d4ad84294f632f6f703"
+dependencies = [
+ "log",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-core-foundation",
+ "objc2-foundation",
+ "serde",
+ "serde_json",
+ "serde_repr",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 2.0.21",
+ "tokio",
+ "windows 0.62.2",
+ "windows-collections 0.3.2",
 ]
 
 [[package]]

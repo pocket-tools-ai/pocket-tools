@@ -39,6 +39,7 @@ p2panda-core = { workspace = true }
 uuid = { version = "1", features = ["v4"] }
 tauri-plugin-iap = "0.9"
 tauri-plugin-google-auth = "0.5"
+tauri-plugin-sharekit = "=0.4.0-rc.8"
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }

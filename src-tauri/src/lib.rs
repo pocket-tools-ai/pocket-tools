@@ -128,6 +128,7 @@ pub fn run() {
         // own sheet, and buys the plan that pays for them in its store.
         .plugin(tauri_plugin_google_auth::init())
         .plugin(tauri_plugin_iap::init())
+        .plugin(tauri_plugin_sharekit::init())
         .setup(|app| {
             // On Linux and Windows the link scheme is registered at run time.
             #[cfg(any(target_os = "linux", windows))]
