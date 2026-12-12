@@ -30,6 +30,12 @@ check:
 e2e *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
+    # Worktrees share one target folder, and so one app binary: no other
+    # worktree builds it between this build and the run that uses it.
+    target="${CARGO_TARGET_DIR:-$PWD/target}"
+    mkdir -p "$target"
+    exec 9>"$target/e2e-build.lock"
+    flock 9
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
     export MAILBOX_SERVER="$(nix build --no-link --print-out-paths {{ mailbox-server }})/bin/mailbox-server"
     cd e2e
@@ -39,6 +45,12 @@ e2e *ARGS:
 screenshots OUT="../target/screenshots":
     #!/usr/bin/env bash
     set -euo pipefail
+    # Worktrees share one target folder, and so one app binary: no other
+    # worktree builds it between this build and the run that uses it.
+    target="${CARGO_TARGET_DIR:-$PWD/target}"
+    mkdir -p "$target"
+    exec 9>"$target/e2e-build.lock"
+    flock 9
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
     export MAILBOX_SERVER="$(nix build --no-link --print-out-paths {{ mailbox-server }})/bin/mailbox-server"
     cd e2e
