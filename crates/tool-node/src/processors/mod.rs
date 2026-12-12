@@ -1,15 +1,24 @@
 //! The steps every operation goes through, in order, before a tool sees it.
-//! Each reads and writes only the operation's status in the shared table.
+//! Each only reads: what they decide together is written once, as the
+//! operation's status, by whoever runs them.
 
 pub mod dependencies;
 pub mod rules;
-pub mod schema;
-pub mod validation;
 
 mod causal_past;
 
 pub use causal_past::CausalPast;
 use serde::{Deserialize, Serialize};
+
+/// What one step decides about an operation.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Verdict<Rejection> {
+    /// The next step may look at it.
+    Ready,
+    /// Something it needs has not arrived or is not final yet.
+    Waiting,
+    Rejected(Rejection),
+}
 use serde_json::Value;
 
 /// The body of every operation, which these steps judge. Author, sequence

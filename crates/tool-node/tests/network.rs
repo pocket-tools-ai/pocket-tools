@@ -116,17 +116,17 @@ async fn the_rules_refuse_before_anything_is_signed() {
         .await;
     assert!(matches!(
         blank,
-        Err(ToolNodeError::Node(NodeError::Rejected(
-            Rejection::Validation(_)
-        )))
+        Err(ToolNodeError::Node(NodeError::Rejected(Rejection::Rules(
+            tool::Rejection::NotTrue(_)
+        ))))
     ));
     let wrong_shape = network
         .publish(&items.id, "add-item", json!({ "text": 3 }))
         .await;
     assert!(matches!(
         wrong_shape,
-        Err(ToolNodeError::Node(NodeError::Rejected(Rejection::Schema(
-            _
+        Err(ToolNodeError::Node(NodeError::Rejected(Rejection::Rules(
+            tool::Rejection::Schema(_)
         ))))
     ));
 

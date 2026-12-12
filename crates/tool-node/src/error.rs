@@ -1,16 +1,12 @@
 use tool::UnknownOpType;
 
-use crate::{DatabaseError, processors};
+use crate::DatabaseError;
 
-/// Why a processor refused an operation.
+/// Why an operation this device is about to write is refused.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum Rejection {
     #[error(transparent)]
-    Dependencies(#[from] processors::dependencies::Rejection),
-    #[error(transparent)]
-    Schema(#[from] tool::SchemaRejection),
-    #[error(transparent)]
-    Validation(#[from] tool::RulesRejection),
+    Rules(#[from] tool::Rejection),
     #[error(transparent)]
     Version(#[from] crate::versions::VersionRejection),
 }
@@ -33,6 +29,8 @@ pub enum NodeError {
         "the tool can't be written to yet: the version this device runs has not arrived from the tool's author. Try again in a moment"
     )]
     NoVersion,
+    #[error("this tool is nobody's yet, so it has no data: install it first")]
+    NobodysTool,
     #[error(transparent)]
     Database(#[from] DatabaseError),
 }

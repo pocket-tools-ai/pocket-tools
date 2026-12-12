@@ -255,7 +255,7 @@ impl ToolNode {
 
     /// Whether every mailbox this node reaches holds all this device published
     /// in the tool. False while it reaches none.
-    pub async fn mailboxes_have_all_ours(&self) -> Result<bool, ToolNodeError> {
+    async fn mailboxes_have_all_ours(&self) -> Result<bool, ToolNodeError> {
         let mailboxes = self.mailboxes.active_mailbox_ids().borrow().clone();
         if mailboxes.is_empty() {
             return Ok(false);
@@ -267,11 +267,7 @@ impl ToolNode {
         };
         // The tool's versions count too: without them, nobody else can read
         // or write the rest.
-        let topics = self
-            .store
-            .versions_topic()
-            .into_iter()
-            .chain(self.store.topics()?);
+        let topics = std::iter::once(self.store.versions_topic()).chain(self.store.topics()?);
         for topic in topics {
             let topic = p2panda_topic(&topic.id);
             let heights = self

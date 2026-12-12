@@ -90,7 +90,7 @@ fn version(hash: &str, author: &str, seq: u64, tool: &Tool, deps: &[&str]) -> Op
 
 /// Publishes `tool` as the author's version number `seq`, called `hash`.
 fn release(store: &ToolStore, hash: &str, seq: u64, tool: &Tool, deps: &[&str]) {
-    let versions = store.versions_topic().unwrap();
+    let versions = store.versions_topic();
     store
         .receive(&versions.id, seq, &version(hash, AUTHOR, seq, tool, deps))
         .unwrap();
@@ -127,7 +127,7 @@ fn hashes(store: &ToolStore, topic: &TopicId) -> Vec<String> {
 #[test]
 fn only_the_author_publishes_versions() {
     let store = store(first());
-    let versions = store.versions_topic().unwrap().id;
+    let versions = store.versions_topic().id;
     // Someone else's version, and things that are not versions.
     store
         .receive(&versions, 0, &version("x1", ANNA, 0, &first(), &[]))
@@ -169,7 +169,7 @@ fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
     // first version with other rules is refused, and so is whatever comes
     // after it.
     let hijacked = store(first());
-    let versions = hijacked.versions_topic().unwrap().id;
+    let versions = hijacked.versions_topic().id;
     hijacked
         .receive(&versions, 0, &with_rules("x0", 0, &stricter()))
         .unwrap();
@@ -233,7 +233,7 @@ fn the_versions_topic_is_not_one_of_the_tools() {
         .map(|t| t.topic_type)
         .collect();
     assert_eq!(listed, vec!["items"]);
-    let versions = store.versions_topic().unwrap().id;
+    let versions = store.versions_topic().id;
     // A tool can't write a version as if it were one of its operations.
     let forged = store.prepare(&versions, AUTHOR, "version", &json!({}));
     assert!(matches!(forged, Err(NodeError::UnknownTopic(_))));
@@ -316,7 +316,7 @@ fn each_operation_is_judged_by_the_rules_it_names() {
     let refused = store.prepare(&topic, ANNA, "add-item", &json!({ "text": long }));
     assert!(matches!(
         refused,
-        Err(NodeError::Rejected(Rejection::Validation(_)))
+        Err(NodeError::Rejected(Rejection::Rules(_)))
     ));
     assert!(
         store
@@ -417,7 +417,7 @@ fn rules_that_were_replaced_do_not_come_back() {
     let store = store(stricter());
     release(&store, "v1", 0, &first(), &[]);
     release(&store, "v2", 1, &stricter(), &["v1"]);
-    let versions = store.versions_topic().unwrap().id;
+    let versions = store.versions_topic().id;
 
     // The first rules again, as they were: each set of rules has one place
     // in the tool's past, which is how an operation's rules say when it was
@@ -476,7 +476,7 @@ fn change_request(hash: &str, author: &str, seq: u64, based_on: &str, deps: &[&s
 fn anyone_but_the_author_asks_for_changes() {
     let store = store(first());
     release(&store, "v1", 0, &first(), &[]);
-    let versions = store.versions_topic().unwrap().id;
+    let versions = store.versions_topic().id;
     let receive = |seq: u64, op: &Op| store.receive(&versions, seq, op).unwrap();
     let open = || -> Vec<String> {
         let requests = store.change_requests().unwrap();
@@ -536,7 +536,7 @@ fn anyone_but_the_author_asks_for_changes() {
 fn the_author_publishes_versions_and_does_not_ask() {
     let store = store(first());
     release(&store, "v1", 0, &first(), &[]);
-    let versions = store.versions_topic().unwrap().id;
+    let versions = store.versions_topic().id;
     store
         .receive(&versions, 0, &change_request("r1", ANNA, 0, "v1", &["v1"]))
         .unwrap();
@@ -579,18 +579,44 @@ fn the_author_publishes_versions_and_does_not_ask() {
 }
 
 #[test]
-fn a_tool_that_is_nobodys_has_no_versions() {
+fn a_tool_that_is_nobodys_has_no_data() {
     let nobodys = Arc::new(
         ToolBundle::new(list_files(ANY_TEXT, "<h1>Hola</h1>"))
             .unwrap()
             .compile()
             .unwrap(),
     );
-    let store = store(nobodys);
-    assert!(store.versions_topic().is_none());
-    let topic = items(&store);
+    let opened = ToolStore::new(nobodys, Database::open_in_memory().unwrap());
+    assert!(matches!(opened, Err(NodeError::NobodysTool)));
+}
+
+#[test]
+fn a_topic_type_the_rules_dropped_can_not_be_opened() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = || Database::open(&dir.path().join("data.db")).unwrap();
+    let store = ToolStore::new(first(), database()).unwrap();
+    release(&store, "v1", 0, &first(), &[]);
+    items(&store);
+    drop(store);
+
+    let mut renamed = list_files(ANY_TEXT, "<h1>Hola</h1>");
+    for path in list_files(ANY_TEXT, "").keys() {
+        if let Some(rest) = path.strip_prefix("topics/items/") {
+            let contents = renamed.remove(path).unwrap();
+            renamed.insert(format!("topics/things/{rest}"), contents);
+        }
+    }
+    let things = Arc::new(
+        ToolBundle::new(renamed)
+            .unwrap()
+            .as_version_after(&first())
+            .compile()
+            .unwrap(),
+    );
+    let reopened = ToolStore::new(things, database()).unwrap();
     assert!(matches!(
-        store.prepare(&topic, ANNA, "add-item", &json!({ "text": "pa" })),
-        Err(NodeError::NoVersion)
+        reopened.topic("items", ""),
+        Err(NodeError::UnknownTopicType(_))
     ));
+    assert!(reopened.topics().unwrap().is_empty());
 }

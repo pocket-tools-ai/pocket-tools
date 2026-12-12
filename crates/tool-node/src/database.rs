@@ -2,7 +2,7 @@ use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use tool::{NotATopicId, TopicId};
+use tool::TopicId;
 
 use crate::{Op, Status, Topic};
 
@@ -12,8 +12,17 @@ pub enum DatabaseError {
     Sqlite(#[from] rusqlite::Error),
     #[error("a stored value is not valid JSON: {0}")]
     Json(#[from] serde_json::Error),
-    #[error(transparent)]
-    NotATopicId(#[from] NotATopicId),
+}
+
+/// The topic id in column `index`, which only this database wrote.
+fn topic_column(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<TopicId> {
+    row.get::<_, String>(index)?.parse().map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(
+            index,
+            rusqlite::types::Type::Text,
+            Box::new(error),
+        )
+    })
 }
 
 const SCHEMA: &str = "
@@ -33,7 +42,7 @@ CREATE TABLE IF NOT EXISTS operations (
     op_type TEXT NOT NULL,
     payload TEXT NOT NULL,
     timestamp INTEGER NOT NULL,
-    -- received | schema-ok | valid | rejected
+    -- received | valid | rejected
     status TEXT NOT NULL,
     -- The hash of the rules files it was written under, as its envelope
     -- says. Empty for a tool's versions.
@@ -73,21 +82,13 @@ impl Database {
             .connection
             .prepare("SELECT topic, topic_type, key FROM topics ORDER BY position")?;
         let rows = query.query_map([], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, String>(2)?,
-            ))
-        })?;
-        rows.map(|row| {
-            let (topic_id, topic_type, key) = row?;
             Ok(Topic {
-                id: topic_id.parse()?,
-                topic_type,
-                key,
+                id: topic_column(row, 0)?,
+                topic_type: row.get(1)?,
+                key: row.get(2)?,
             })
-        })
-        .collect()
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     pub fn topic_type(&self, topic: &TopicId) -> Result<Option<String>, DatabaseError> {
@@ -166,12 +167,12 @@ impl Database {
     /// Operations the processors have not finished with, in the order they
     /// arrived.
     pub fn unfinished(&self) -> Result<Vec<String>, DatabaseError> {
-        let mut query = self
-            .connection
-            .prepare("SELECT hash FROM operations WHERE status IN (?1, ?2) ORDER BY position")?;
+        let mut query = self.connection.prepare(
+            "SELECT hash FROM operations WHERE status NOT IN (?1, ?2) ORDER BY position",
+        )?;
         let hashes = query
             .query_map(
-                [Status::Received.as_column(), Status::SchemaOk.as_column()],
+                [Status::Valid.as_column(), Status::Rejected.as_column()],
                 |row| row.get(0),
             )?
             .collect::<Result<_, _>>()?;
@@ -271,7 +272,7 @@ impl Database {
                 [hash],
                 |row| {
                     Ok((
-                        row.get::<_, String>(0)?,
+                        topic_column(row, 0)?,
                         row.get::<_, u64>(1)?,
                         row.get::<_, String>(2)?,
                         op_columns(row, 3)?,
@@ -282,7 +283,7 @@ impl Database {
         found
             .map(|(topic, seq, status, columns)| {
                 Ok(StoredOp {
-                    topic: topic.parse()?,
+                    topic,
                     seq,
                     status: Status::from_column(&status),
                     op: columns.into_op()?,

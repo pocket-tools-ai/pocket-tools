@@ -12,7 +12,7 @@
 //! ask for changes.
 
 use serde::{Deserialize, Serialize};
-use tool::{BundleHash, RulesHash, Tool};
+use tool::{BundleHash, Genesis, RulesHash, Tool};
 
 use crate::{Database, DatabaseError, Op};
 
@@ -63,8 +63,6 @@ pub struct ChangeRequest {
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum VersionRejection {
-    #[error("this tool is nobody's yet, so nobody can publish versions of it")]
-    NoAuthor,
     #[error("only the tool's author publishes its versions")]
     NotTheAuthor,
     #[error("the versions topic only takes versions and change requests")]
@@ -98,11 +96,9 @@ pub enum VersionRejection {
 pub fn check(
     database: &Database,
     tool: &Tool,
+    genesis: &Genesis,
     op: &Op,
 ) -> Result<Result<(), VersionRejection>, DatabaseError> {
-    let Some(genesis) = tool.genesis() else {
-        return Ok(Err(VersionRejection::NoAuthor));
-    };
     if op.op_type == CHANGE_REQUEST_OP_TYPE {
         return check_change_request(database, tool, &genesis.author, op);
     }
@@ -115,7 +111,7 @@ pub fn check(
     let Ok(version) = serde_json::from_value::<Version>(op.payload.clone()) else {
         return Ok(Err(VersionRejection::Malformed));
     };
-    let in_order = rules_in_order(database, tool)?;
+    let in_order = rules_in_order(database, tool, genesis)?;
     if in_order.is_empty() && version.rules != genesis.rules {
         return Ok(Err(VersionRejection::NotTheGenesisRules));
     }
@@ -177,8 +173,9 @@ fn check_change_request(
 pub fn change_requests(
     database: &Database,
     tool: &Tool,
+    genesis: &Genesis,
 ) -> Result<Vec<ChangeRequest>, DatabaseError> {
-    let accepted: Vec<String> = read(database, tool)?
+    let accepted: Vec<String> = read(database, tool, genesis)?
         .into_iter()
         .filter_map(|version| version.accepts)
         .collect();
@@ -204,10 +201,11 @@ pub fn change_requests(
 
 /// Every version the author published that this device has, oldest first. One
 /// author's log has one order, so there is always one newest version.
-pub fn read(database: &Database, tool: &Tool) -> Result<Vec<Version>, DatabaseError> {
-    let Some(genesis) = tool.genesis() else {
-        return Ok(Vec::new());
-    };
+pub fn read(
+    database: &Database,
+    tool: &Tool,
+    genesis: &Genesis,
+) -> Result<Vec<Version>, DatabaseError> {
     let mut versions: Vec<Version> = Vec::new();
     for (_, op) in database.log_from(&tool.versions_topic_id(), &genesis.author, 0)? {
         let Ok(mut version) = serde_json::from_value::<Version>(op.payload) else {
@@ -221,9 +219,13 @@ pub fn read(database: &Database, tool: &Tool) -> Result<Vec<Version>, DatabaseEr
 
 /// Each set of rules the tool has had, oldest first. Rules never come back
 /// once replaced, so each has one place here.
-pub fn rules_in_order(database: &Database, tool: &Tool) -> Result<Vec<RulesHash>, DatabaseError> {
+pub fn rules_in_order(
+    database: &Database,
+    tool: &Tool,
+    genesis: &Genesis,
+) -> Result<Vec<RulesHash>, DatabaseError> {
     let mut rules: Vec<RulesHash> = Vec::new();
-    for version in read(database, tool)? {
+    for version in read(database, tool, genesis)? {
         if rules.last() != Some(&version.rules) {
             rules.push(version.rules);
         }

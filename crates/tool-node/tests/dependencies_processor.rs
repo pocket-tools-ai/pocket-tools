@@ -1,7 +1,7 @@
 use serde_json::json;
 use tool_node::{
     Database, Op, Status, StoredOp, Topic, TopicId,
-    processors::dependencies::{Rejection, Verdict, process},
+    processors::dependencies::{Rejection, Verdict, check},
 };
 
 const TOPIC: [u8; 32] = [1; 32];
@@ -41,7 +41,7 @@ fn status(database: &Database, hash: &str) -> Status {
 fn an_op_that_builds_on_nothing_is_ready() {
     let database = database();
     let first = receive(&database, "a0", "marta", 0, &[]);
-    assert_eq!(process(&database, &first).unwrap(), Verdict::Ready);
+    assert_eq!(check(&database, &first).unwrap(), Verdict::Ready);
     assert_eq!(status(&database, "a0"), Status::Received);
 }
 
@@ -49,26 +49,26 @@ fn an_op_that_builds_on_nothing_is_ready() {
 fn an_op_waits_for_its_authors_previous_op() {
     let database = database();
     let second = receive(&database, "a1", "marta", 1, &[]);
-    assert_eq!(process(&database, &second).unwrap(), Verdict::Waiting);
+    assert_eq!(check(&database, &second).unwrap(), Verdict::Waiting);
 
     receive(&database, "a0", "marta", 0, &[]);
-    assert_eq!(process(&database, &second).unwrap(), Verdict::Waiting);
+    assert_eq!(check(&database, &second).unwrap(), Verdict::Waiting);
 
     database.set_status("a0", Status::Valid).unwrap();
-    assert_eq!(process(&database, &second).unwrap(), Verdict::Ready);
+    assert_eq!(check(&database, &second).unwrap(), Verdict::Ready);
 }
 
 #[test]
 fn an_op_waits_for_a_dependency_that_has_not_arrived() {
     let database = database();
     let reply = receive(&database, "b0", "joan", 0, &["a0"]);
-    assert_eq!(process(&database, &reply).unwrap(), Verdict::Waiting);
+    assert_eq!(check(&database, &reply).unwrap(), Verdict::Waiting);
 
     receive(&database, "a0", "marta", 0, &[]);
-    assert_eq!(process(&database, &reply).unwrap(), Verdict::Waiting);
+    assert_eq!(check(&database, &reply).unwrap(), Verdict::Waiting);
 
     database.set_status("a0", Status::Valid).unwrap();
-    assert_eq!(process(&database, &reply).unwrap(), Verdict::Ready);
+    assert_eq!(check(&database, &reply).unwrap(), Verdict::Ready);
 }
 
 #[test]
@@ -79,10 +79,9 @@ fn an_op_built_on_a_rejected_dependency_is_rejected() {
 
     let reply = receive(&database, "b0", "joan", 0, &["a0"]);
     assert_eq!(
-        process(&database, &reply).unwrap(),
+        check(&database, &reply).unwrap(),
         Verdict::Rejected(Rejection::DependencyRejected("a0".to_string()))
     );
-    assert_eq!(status(&database, "b0"), Status::Rejected);
 }
 
 #[test]
@@ -93,12 +92,14 @@ fn everything_after_a_rejected_op_in_its_authors_log_is_rejected() {
 
     let second = receive(&database, "a1", "marta", 1, &[]);
     assert_eq!(
-        process(&database, &second).unwrap(),
+        check(&database, &second).unwrap(),
         Verdict::Rejected(Rejection::PredecessorRejected)
     );
+    // As the store writes the verdict.
+    database.set_status("a1", Status::Rejected).unwrap();
     let third = receive(&database, "a2", "marta", 2, &[]);
     assert_eq!(
-        process(&database, &third).unwrap(),
+        check(&database, &third).unwrap(),
         Verdict::Rejected(Rejection::PredecessorRejected)
     );
 }
@@ -111,7 +112,7 @@ fn a_rejected_dependency_wins_over_one_still_missing() {
 
     let reply = receive(&database, "b0", "joan", 0, &["not-arrived", "a0"]);
     assert!(matches!(
-        process(&database, &reply).unwrap(),
+        check(&database, &reply).unwrap(),
         Verdict::Rejected(Rejection::DependencyRejected(_))
     ));
 }

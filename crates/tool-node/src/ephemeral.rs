@@ -10,7 +10,7 @@ use serde_bytes::ByteBuf;
 use serde_json::Value;
 use tokio::sync::broadcast;
 use tokio_stream::StreamExt;
-use tool::SchemaRejection;
+use tool::Rejection;
 
 use crate::{
     NodeError, Subscription, ToolNode, ToolNodeError, Topic, TopicId, space::PrivateSpace,
@@ -92,8 +92,9 @@ fn validate_message(
         .tool()
         .validate_ephemeral(rules, topic_type, message_type, payload)
         .map_err(|rejection| match rejection {
-            SchemaRejection::UnknownOpType(unknown) => NodeError::from(unknown),
-            SchemaRejection::Schema(error) => NodeError::EphemeralRefused(error.to_string()),
+            Rejection::UnknownOpType(unknown) => NodeError::from(unknown),
+            Rejection::Schema(mismatch) => NodeError::EphemeralRefused(mismatch.to_string()),
+            other => NodeError::EphemeralRefused(other.to_string()),
         })
 }
 

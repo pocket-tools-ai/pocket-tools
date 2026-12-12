@@ -5,7 +5,7 @@ use std::time::Duration;
 use fixtures::{list_rules, list_tool, published, released};
 use futures::{Stream, StreamExt};
 use serde_json::json;
-use tool_node::{Database, Log, NodeError, Op, Status, ToolStore, Topic, TopicId};
+use tool_node::{Database, Log, NodeError, Op, Rejection, ToolStore, Topic, TopicId};
 
 fn list_with(database: Database) -> ToolStore {
     released(ToolStore::new(list_tool(""), database).unwrap())
@@ -41,19 +41,36 @@ async fn stays_quiet<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> bool {
 }
 
 #[tokio::test]
-async fn topics_are_sent_whole_when_the_list_changes() {
+async fn each_topic_is_listed_once_in_the_order_it_was_opened() {
     let tool = list();
-    let mut topics = Box::pin(tool.watch_topics().map(Result::unwrap));
-    assert_eq!(next(&mut topics).await, Vec::new());
+    assert_eq!(tool.topics().unwrap(), Vec::new());
 
     let shared = tool.topic("items", "").unwrap();
-    assert_eq!(next(&mut topics).await, vec![shared.clone()]);
-
     let second = tool.topic("items", "weekend").unwrap();
-    assert_eq!(next(&mut topics).await, vec![shared.clone(), second]);
-
     tool.topic("items", "").unwrap();
-    assert!(stays_quiet(&mut topics).await);
+    assert_eq!(tool.topics().unwrap(), vec![shared, second]);
+}
+
+#[tokio::test]
+async fn a_tool_never_writes_a_group_change() {
+    let tool = list();
+    let secrets = tool
+        .space("secrets", TopicId::from(blake3::hash(b"a space")))
+        .unwrap()
+        .id;
+
+    let forged = tool.prepare(&secrets, "me", "add-member", &json!({ "member": "me" }));
+    assert!(matches!(
+        forged,
+        Err(NodeError::Rejected(Rejection::Rules(
+            tool::Rejection::GroupOp(_)
+        )))
+    ));
+
+    // Nor is one somebody else wrote taken in, whatever it says.
+    let theirs = published("joan", 0, "add-member", json!({ "member": "joan" }), &[]);
+    tool.receive(&secrets, 0, &theirs).unwrap();
+    assert!(tool.logs(&secrets).unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -219,9 +236,7 @@ async fn data_survives_reopening_the_file() {
 
     let topic = open().unwrap().topic("items", "").unwrap();
 
-    let reopened = open().unwrap();
-    let mut topics = Box::pin(reopened.watch_topics().map(Result::unwrap));
-    assert_eq!(next(&mut topics).await, vec![topic]);
+    assert_eq!(open().unwrap().topics().unwrap(), vec![topic]);
 }
 
 fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {
@@ -300,12 +315,10 @@ async fn work_left_unfinished_is_finished_on_opening() {
         key: String::new(),
     };
     database.insert_topic(&topic).unwrap();
-    // The app stopped after the schema step of one, and before any step of
-    // the next.
+    // The app stopped before judging either.
     database
         .insert_received(&topic.id, 0, &from_peer("j0", 0, "pomes", &[]))
         .unwrap();
-    database.set_status("j0", Status::SchemaOk).unwrap();
     database
         .insert_received(&topic.id, 1, &from_peer("j1", 1, "pa", &["j0"]))
         .unwrap();

@@ -9,7 +9,7 @@ use std::{
 
 use serde_json::Value;
 use tokio::sync::watch;
-use tool::{Tool, TopicId, VERSIONS_TOPIC_TYPE, api::Log};
+use tool::{Genesis, Tool, TopicId, UnknownOpType, VERSIONS_TOPIC_TYPE, api::Log};
 
 use crate::{
     Database, NodeError, Op, Rejection, Topic, processors,
@@ -28,35 +28,46 @@ pub struct ToolStore {
 }
 
 impl ToolStore {
+    /// The store of a tool that is someone's: one that is nobody's yet has
+    /// no author to publish its versions, and so no data.
     pub fn new(tool: Arc<Tool>, database: Database) -> Result<Self, NodeError> {
+        if tool.genesis().is_none() {
+            return Err(NodeError::NobodysTool);
+        }
         let store = ToolStore {
             tool,
             database: Arc::new(Mutex::new(database)),
             writes: Arc::new(watch::channel(0).0),
         };
-        // Every tool that is someone's has the topic of its versions.
-        if let Some(versions) = store.versions_topic() {
-            store.database().insert_topic(&versions)?;
-        }
+        store.database().insert_topic(&store.versions_topic())?;
         // The app may have stopped with operations half processed, or come
         // back with a newer bundle, whose rules some were waiting for.
         store.run_processors(&store.database())?;
         Ok(store)
     }
 
-    /// The topic where the tool's author publishes its versions, if the tool
-    /// is someone's.
-    pub fn versions_topic(&self) -> Option<Topic> {
-        self.tool.genesis().map(|_| Topic {
+    fn genesis(&self) -> &Genesis {
+        self.tool
+            .genesis()
+            .expect("a store is only made for a tool that is someone's")
+    }
+
+    /// The topic where the tool's author publishes its versions.
+    pub fn versions_topic(&self) -> Topic {
+        Topic {
             id: self.tool.versions_topic_id(),
             topic_type: VERSIONS_TOPIC_TYPE.to_string(),
             key: String::new(),
-        })
+        }
     }
 
     /// Every version the author published that this device has, oldest first.
     pub fn versions(&self) -> Result<Vec<Version>, NodeError> {
-        Ok(versions::read(&self.database(), &self.tool)?)
+        Ok(versions::read(
+            &self.database(),
+            &self.tool,
+            self.genesis(),
+        )?)
     }
 
     /// Whether this device can write: the author has published a version
@@ -64,7 +75,14 @@ impl ToolStore {
     /// Not until the author's versions arrive, and never if the author
     /// didn't publish these rules.
     pub fn can_write(&self) -> Result<bool, NodeError> {
-        can_write(&self.database(), &self.tool)
+        self.can_write_in(&self.database())
+    }
+
+    fn can_write_in(&self, database: &Database) -> Result<bool, NodeError> {
+        let versions = versions::read(database, &self.tool, self.genesis())?;
+        Ok(versions
+            .iter()
+            .any(|version| version.rules == self.tool.rules_hash()))
     }
 
     fn database(&self) -> MutexGuard<'_, Database> {
@@ -80,7 +98,7 @@ impl ToolStore {
     /// The topic of this type with this key, the same one on every device
     /// that has the tool, which this device then subscribes to.
     pub fn topic(&self, topic_type: &str, key: &str) -> Result<Topic, NodeError> {
-        if self.is_private(topic_type) {
+        if self.is_private(topic_type)? {
             return Err(NodeError::PrivateTopicType(topic_type.to_string()));
         }
         self.subscribe(Topic {
@@ -93,7 +111,7 @@ impl ToolStore {
     /// The private topic of this type that p2panda knows as `topic_id`,
     /// which this device then subscribes to.
     pub fn space(&self, topic_type: &str, topic_id: TopicId) -> Result<Topic, NodeError> {
-        if !self.is_private(topic_type) {
+        if !self.is_private(topic_type)? {
             return Err(NodeError::PublicTopicType(topic_type.to_string()));
         }
         self.subscribe(Topic {
@@ -103,8 +121,16 @@ impl ToolStore {
         })
     }
 
-    pub fn is_private(&self, topic_type: &str) -> bool {
-        self.tool.is_private(topic_type).unwrap_or(false)
+    /// Whether topics of this type are private, by today's rules: a type
+    /// they don't have is unknown, whatever earlier rules said. The versions
+    /// topic is open to whoever has the tool.
+    pub fn is_private(&self, topic_type: &str) -> Result<bool, NodeError> {
+        if topic_type == VERSIONS_TOPIC_TYPE {
+            return Ok(false);
+        }
+        self.tool
+            .is_private(topic_type)
+            .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()).into())
     }
 
     fn subscribe(&self, topic: Topic) -> Result<Topic, NodeError> {
@@ -138,14 +164,10 @@ impl ToolStore {
         if topic_type == VERSIONS_TOPIC_TYPE {
             return Err(NodeError::UnknownTopic(topic.to_string()));
         }
-        if !can_write(&database, &self.tool)? {
+        if !self.can_write_in(&database)? {
             return Err(NodeError::NoVersion);
         }
-        let rules = self.tool.rules_hash().to_string();
         let deps = database.heads(topic)?;
-        self.tool
-            .validate_schema(&rules, &topic_type, op_type, payload)
-            .map_err(Rejection::from)?;
         let draft = Op {
             hash: String::new(),
             author: author.to_string(),
@@ -153,21 +175,25 @@ impl ToolStore {
             op_type: op_type.to_string(),
             payload: payload.clone(),
             deps: deps.clone(),
-            rules,
+            rules: self.tool.rules_hash().to_string(),
         };
         let causal_past = processors::CausalPast {
             database: &database,
             deps: &draft.deps,
         };
         self.tool
-            .validate_rules(&topic_type, &draft, &causal_past)
+            .validate(&topic_type, &draft, &causal_past)
             .map_err(Rejection::from)?;
         Ok(deps)
     }
 
     /// The change requests no version has accepted, oldest first.
     pub fn change_requests(&self) -> Result<Vec<ChangeRequest>, NodeError> {
-        Ok(versions::change_requests(&self.database(), &self.tool)?)
+        Ok(versions::change_requests(
+            &self.database(),
+            &self.tool,
+            self.genesis(),
+        )?)
     }
 
     /// Checks a version `author` is about to publish, before it is signed,
@@ -222,7 +248,7 @@ impl ToolStore {
             deps: deps.clone(),
             rules: String::new(),
         };
-        versions::check(&database, &self.tool, &draft)?.map_err(Rejection::from)?;
+        versions::check(&database, &self.tool, self.genesis(), &draft)?.map_err(Rejection::from)?;
         Ok(deps)
     }
 
@@ -265,10 +291,12 @@ impl ToolStore {
         Ok(logs)
     }
 
-    /// The tool's own topics this device is subscribed to, as they are now.
+    /// The tool's own topics this device is subscribed to, as they are now:
+    /// those of a type today's rules have. One of a type they dropped can't
+    /// be opened any more, so it is not one of the tool's.
     pub fn topics(&self) -> Result<Vec<Topic>, NodeError> {
         let mut topics = self.database().topics()?;
-        topics.retain(|topic| topic.topic_type != VERSIONS_TOPIC_TYPE);
+        topics.retain(|topic| self.tool.topic_types.contains_key(&topic.topic_type));
         Ok(topics)
     }
 
@@ -287,13 +315,6 @@ impl ToolStore {
         self.announce_write();
         Ok(())
     }
-}
-
-fn can_write(database: &Database, tool: &Tool) -> Result<bool, NodeError> {
-    let versions = versions::read(database, tool)?;
-    Ok(versions
-        .iter()
-        .any(|version| version.rules == tool.rules_hash()))
 }
 
 fn now_micros() -> u64 {

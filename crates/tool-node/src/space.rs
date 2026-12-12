@@ -1,5 +1,5 @@
 use p2panda::spaces::{AccessLevel, ActorId, Space};
-use tokio::sync::{Mutex, watch};
+use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, watch};
 
 use std::{str::FromStr, sync::Arc, time::Duration};
 
@@ -19,11 +19,10 @@ pub(crate) struct PrivateSpace {
 }
 
 impl PrivateSpace {
-    pub fn joined(space: Space<Envelope>) -> Self {
-        PrivateSpace {
-            joined: Mutex::new(Some(space)),
-            members: watch::Sender::default(),
-        }
+    /// p2panda's space, once this device is in it.
+    pub async fn joined(&self) -> Result<MappedMutexGuard<'_, Space<Envelope>>, ToolNodeError> {
+        MutexGuard::try_map(self.joined.lock().await, Option::as_mut)
+            .map_err(|_| space_error("this device is not in that topic yet"))
     }
 
     pub fn show_members(&self, members: impl IntoIterator<Item = (ActorId, AccessLevel)>) {
@@ -88,10 +87,10 @@ impl ToolNode {
     /// Starts a private topic of this type, with this device as its first
     /// member, able to add others. p2panda gives it its ref.
     pub async fn create_space(&self, topic_type: &str) -> Result<Topic, ToolNodeError> {
-        if !self.store.is_private(topic_type) {
+        if !self.store.is_private(topic_type)? {
             return Err(NodeError::PublicTopicType(topic_type.to_string()).into());
         }
-        let (created, subscription) = self
+        let (created, events) = self
             .p2panda
             .create_space::<Envelope>()
             .await
@@ -99,17 +98,9 @@ impl ToolNode {
         let topic = self
             .store
             .space(topic_type, TopicId::from(*created.id().as_bytes()))?;
-        let p2panda_topic = p2panda_topic(&topic.id);
-        let importer = created.publisher().clone();
-        let space = Arc::new(PrivateSpace::joined(created));
-        space.refresh_members().await;
-        self.subscriptions
-            .lock()
-            .await
-            .insert(topic.id, Subscription::Space(space.clone()));
-        self.listen_ephemeral(&topic, Some(space.clone())).await?;
-        self.take_in(&topic.id, subscription, Some(space)).await;
-        self.take_in_from_mailboxes(p2panda_topic, importer).await?;
+        let subscriptions = self.subscriptions.lock().await;
+        self.subscribe_private(subscriptions, &topic, Some((created, events)))
+            .await?;
         Ok(topic)
     }
 
@@ -166,13 +157,12 @@ impl ToolNode {
             .await
             .map_err(space_error)?;
         let space = self.private_space(topic_id).await?;
-        {
-            let joined = space.joined.lock().await;
-            let joined = joined
-                .as_ref()
-                .ok_or_else(|| space_error("this device is not in that topic yet"))?;
-            joined.add(member_id, access).await.map_err(space_error)?;
-        }
+        space
+            .joined()
+            .await?
+            .add(member_id, access)
+            .await
+            .map_err(space_error)?;
         space.refresh_members().await;
         self.mailboxes
             .request_sync(Some(p2panda_topic(topic_id)))
@@ -188,13 +178,12 @@ impl ToolNode {
     ) -> Result<(), ToolNodeError> {
         let member = p2panda_core::identity::VerifyingKey::from_str(member).map_err(space_error)?;
         let space = self.private_space(topic_id).await?;
-        {
-            let joined = space.joined.lock().await;
-            let joined = joined
-                .as_ref()
-                .ok_or_else(|| space_error("this device is not in that topic yet"))?;
-            joined.remove(member).await.map_err(space_error)?;
-        }
+        space
+            .joined()
+            .await?
+            .remove(member)
+            .await
+            .map_err(space_error)?;
         space.refresh_members().await;
         self.mailboxes
             .request_sync(Some(p2panda_topic(topic_id)))

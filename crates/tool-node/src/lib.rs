@@ -38,7 +38,7 @@ use p2panda::{
     network::MdnsDiscoveryMode,
     node::AckPolicy,
     operation::LogId,
-    spaces::application_log_id,
+    spaces::{Space, SpaceSubscription, application_log_id},
     streams::{StreamEvent, StreamFrom, StreamPublisher},
 };
 use p2panda_store::SqliteStore;
@@ -191,9 +191,7 @@ impl ToolNode {
             bundles,
         };
         // The author's versions first: everything else is judged by them.
-        if let Some(versions) = network.store.versions_topic() {
-            network.subscribe(&versions).await?;
-        }
+        network.subscribe(&network.store.versions_topic()).await?;
         for topic in network.store.topics()? {
             network.subscribe(&topic).await?;
         }
@@ -223,40 +221,64 @@ impl ToolNode {
         if subscriptions.contains_key(&topic.id) {
             return Ok(());
         }
-        let p2panda_topic = p2panda_topic(&topic.id);
-        if !self.store.is_private(&topic.topic_type) {
-            let (publisher, subscription) = self
-                .p2panda
-                .stream_from::<Envelope>(p2panda_topic, StreamFrom::Frontier, None)
-                .await
-                .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-            subscriptions.insert(topic.id, Subscription::Topic(publisher.clone()));
-            drop(subscriptions);
-            self.listen_ephemeral(topic, None).await?;
-            self.take_in(&topic.id, subscription, None).await;
-            return self.take_in_from_mailboxes(p2panda_topic, publisher).await;
+        if self.store.is_private(&topic.topic_type)? {
+            return self.subscribe_private(subscriptions, topic, None).await;
         }
-        let (pending, subscription) = self
+        let p2panda_topic = p2panda_topic(&topic.id);
+        let (publisher, subscription) = self
             .p2panda
-            .space_from::<Envelope>(*p2panda_topic.as_bytes(), StreamFrom::Frontier, None)
+            .stream_from::<Envelope>(p2panda_topic, StreamFrom::Frontier, None)
             .await
-            .map_err(space_error)?;
-        let importer = pending.publisher().clone();
+            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
+        subscriptions.insert(topic.id, Subscription::Topic(publisher.clone()));
+        drop(subscriptions);
+        self.listen_ephemeral(topic, None).await?;
+        self.take_in(&topic.id, subscription, None).await;
+        self.take_in_from_mailboxes(p2panda_topic, publisher).await
+    }
+
+    /// Subscribes to a private topic: one this device has just `created`,
+    /// with its events, or else one it waits to be let into. `subscriptions`
+    /// stays locked until it is among them, so nobody subscribes twice.
+    async fn subscribe_private(
+        &self,
+        mut subscriptions: tokio::sync::MutexGuard<'_, HashMap<TopicId, Subscription>>,
+        topic: &Topic,
+        created: Option<(Space<Envelope>, SpaceSubscription<Envelope>)>,
+    ) -> Result<(), ToolNodeError> {
+        let p2panda_topic = p2panda_topic(&topic.id);
         let space = Arc::new(PrivateSpace::default());
+        let (importer, events) = match created {
+            Some((created, events)) => {
+                let importer = created.publisher().clone();
+                *space.joined.lock().await = Some(created);
+                space.refresh_members().await;
+                (importer, events)
+            }
+            None => {
+                let (pending, events) = self
+                    .p2panda
+                    .space_from::<Envelope>(*p2panda_topic.as_bytes(), StreamFrom::Frontier, None)
+                    .await
+                    .map_err(space_error)?;
+                let importer = pending.publisher().clone();
+                let joining = space.clone();
+                self.tasks.lock().await.push(tokio::spawn(async move {
+                    match pending.joined().await {
+                        Ok(joined) => {
+                            *joining.joined.lock().await = Some(joined);
+                            joining.refresh_members().await;
+                        }
+                        Err(error) => eprintln!("Could not join a private topic: {error}"),
+                    }
+                }));
+                (importer, events)
+            }
+        };
         subscriptions.insert(topic.id, Subscription::Space(space.clone()));
         drop(subscriptions);
         self.listen_ephemeral(topic, Some(space.clone())).await?;
-        let joining = space.clone();
-        self.tasks.lock().await.push(tokio::spawn(async move {
-            match pending.joined().await {
-                Ok(joined) => {
-                    *joining.joined.lock().await = Some(joined);
-                    joining.refresh_members().await;
-                }
-                Err(error) => eprintln!("Could not join a private topic: {error}"),
-            }
-        }));
-        self.take_in(&topic.id, subscription, Some(space)).await;
+        self.take_in(&topic.id, events, Some(space)).await;
         self.take_in_from_mailboxes(p2panda_topic, importer).await
     }
 
@@ -377,11 +399,9 @@ impl ToolNode {
                 (published.hash().to_hex(), LogId::from_topic(topic))
             }
             Some(Subscription::Space(space)) => {
-                let joined = space.joined.lock().await;
-                let joined = joined
-                    .as_ref()
-                    .ok_or_else(|| space_error("this device is not in that topic yet"))?;
-                let published = joined
+                let published = space
+                    .joined()
+                    .await?
                     .publish(envelope)
                     .await
                     .map_err(|error| publish_error(error.to_string()))?;

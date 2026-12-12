@@ -4,7 +4,7 @@ use futures_core::Stream;
 use tool::TopicId;
 
 use super::{Log, ToolStore};
-use crate::{Database, NodeError, Status, Topic};
+use crate::{Database, NodeError, Status};
 
 impl ToolStore {
     /// Resolves once the operation is known and has been accepted or refused.
@@ -27,18 +27,13 @@ impl ToolStore {
     pub fn watch_versions(
         &self,
     ) -> impl Stream<Item = Result<Vec<crate::Version>, NodeError>> + Send + use<> {
-        let tool = self.tool.clone();
+        let store = self.clone();
         replaced_on_write(self.clone(), move |database| {
-            Ok(crate::versions::read(database, &tool)?)
-        })
-    }
-
-    /// The tool's topics, sent whole each time the list changes.
-    pub fn watch_topics(&self) -> impl Stream<Item = Result<Vec<Topic>, NodeError>> + Send + use<> {
-        replaced_on_write(self.clone(), |database| {
-            let mut topics = database.topics()?;
-            topics.retain(|topic| topic.topic_type != tool::VERSIONS_TOPIC_TYPE);
-            Ok(topics)
+            Ok(crate::versions::read(
+                database,
+                &store.tool,
+                store.genesis(),
+            )?)
         })
     }
 
