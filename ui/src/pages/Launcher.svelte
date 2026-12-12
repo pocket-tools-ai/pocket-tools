@@ -9,6 +9,7 @@
 		Page,
 		Popover,
 		f7,
+		theme,
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
@@ -224,17 +225,36 @@
 
 <Page name="launcher" data-testid="launcher-page">
 	<Navbar title={m.launcher_title()} transparent>
-		<NavRight>
-			<Link
-				iconOnly
-				onclick={createByTalking}
+		{#if theme.ios}
+			<NavRight>
+				<Link
+					iconOnly
+					onclick={createByTalking}
+					data-testid="launcher-make"
+					aria-label={m.launcher_make()}
+				>
+					<MdiIcon path={mdiPlus} size={28} />
+				</Link>
+			</NavRight>
+		{/if}
+	</Navbar>
+
+	<!-- Framework7's Fab calls its onclick three times for one tap. -->
+	{#if !theme.ios}
+		<div class="fab fab-right-bottom" data-f7-slot="fixed">
+			<a
+				href="#create"
+				onclick={event => {
+					event.preventDefault();
+					createByTalking();
+				}}
 				data-testid="launcher-make"
 				aria-label={m.launcher_make()}
 			>
 				<MdiIcon path={mdiPlus} size={28} />
-			</Link>
-		</NavRight>
-	</Navbar>
+			</a>
+		</div>
+	{/if}
 
 	{#if $tools.length === 0}
 		<div class="empty" data-testid="launcher-empty">
