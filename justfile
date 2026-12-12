@@ -30,8 +30,8 @@ check:
 e2e *ARGS:
     #!/usr/bin/env bash
     set -euo pipefail
-    # Worktrees share one target folder, and so one app binary: no other
-    # worktree builds it between this build and the run that uses it.
+    # Whoever shares this target folder must not build the app between this
+    # build and the run that uses it.
     target="${CARGO_TARGET_DIR:-$PWD/target}"
     mkdir -p "$target"
     exec 9>"$target/e2e-build.lock"
@@ -45,8 +45,8 @@ e2e *ARGS:
 screenshots OUT="../target/screenshots":
     #!/usr/bin/env bash
     set -euo pipefail
-    # Worktrees share one target folder, and so one app binary: no other
-    # worktree builds it between this build and the run that uses it.
+    # Whoever shares this target folder must not build the app between this
+    # build and the run that uses it.
     target="${CARGO_TARGET_DIR:-$PWD/target}"
     mkdir -p "$target"
     exec 9>"$target/e2e-build.lock"
