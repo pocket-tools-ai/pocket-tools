@@ -13,6 +13,7 @@
 	"tool_share_sheet": "Share…",
 	"tool_delete": "Delete",
 	"tool_delete_confirm": "Delete {name}? The tool and its data will disappear from this phone. Anyone you shared it with keeps their copy.",
+	"ok": "OK",
 	"cancel": "Cancel",
 	"link_opening": "Getting the tool…",
 	"link_failed": "The tool could not be opened",

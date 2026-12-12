@@ -10,6 +10,7 @@ import type { Mailbox } from './mailbox.ts';
 export const SYNC_TIMEOUT = 60_000;
 
 interface ToolApiForTests {
+	setTheme(theme: 'auto' | 'ios' | 'md'): void;
 	openLink(link: string): Promise<void>;
 	toolIds(): string[];
 	shareLink(toolId: string): Promise<string>;

@@ -9,13 +9,10 @@ const uiPort = parseInt(process.env.UI_PORT || '1420', 10);
 
 // Set by `just e2e`: the build the end-to-end tests drive.
 const e2e = process.env.E2E_BUILD === '1';
-// Set by `just screenshots` to see one platform's look on any computer.
-const theme = process.env.UI_THEME || 'auto';
 
 export default defineConfig({
 	define: {
 		'import.meta.env.E2E_BUILD': JSON.stringify(e2e),
-		'import.meta.env.UI_THEME': JSON.stringify(theme),
 	},
 	plugins: [
 		svelte(),

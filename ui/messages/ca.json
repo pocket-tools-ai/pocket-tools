@@ -13,6 +13,7 @@
 	"tool_share_sheet": "Comparteix…",
 	"tool_delete": "Esborra",
 	"tool_delete_confirm": "Vols esborrar {name}? L'eina i les seves dades desapareixeran d'aquest telèfon. Les persones amb qui l'has compartida en conserven la còpia.",
+	"ok": "D’acord",
 	"cancel": "Cancel·la",
 	"link_opening": "Obtenint l'eina…",
 	"link_failed": "No s'ha pogut obrir l'eina",

@@ -12,6 +12,11 @@ Framework7.use(Framework7Svelte);
 useDeviceLocale();
 
 await startBackend();
+// For trying the other platform's look from the inspector's console.
+if (import.meta.env.DEV) {
+	const { setTheme } = await import('./lib/theme');
+	Object.assign(window, { setTheme });
+}
 if (import.meta.env.E2E_BUILD) {
 	const { exposeToolApiToTests } = await import('./lib/e2e');
 	exposeToolApiToTests();

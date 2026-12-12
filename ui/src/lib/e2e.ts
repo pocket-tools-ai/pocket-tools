@@ -3,6 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import type { EphemeralMessage, ToolLog, ToolMember } from './backend';
 import { backend } from './backend';
 import { installFrom } from './links';
+import { setTheme } from './theme';
 
 declare global {
 	interface Window {
@@ -39,6 +40,8 @@ const toolApiForTests = {
 	/** As the system hands the running app a link the person opened. */
 	openLink: installFrom,
 	toolIds: () => backend.tools.value.map(tool => tool.id),
+	/** Starts the interface again in another platform's look. */
+	setTheme,
 	/** The link the person gets when they share the tool. */
 	shareLink: (toolId: string) => backend.shareTool(toolId),
 	call: (toolId: string, method: string, args: unknown[]) =>

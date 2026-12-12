@@ -389,8 +389,10 @@
 		gap: 16px;
 	}
 
-	/* A long answer would squeeze the tool. */
+	/* A long answer would squeeze the tool. The iOS theme tucks a block
+	   footer under what comes before it, which here is the tool. */
 	.editor :global(.caption) {
+		margin-top: 8px;
 		display: -webkit-box;
 		overflow: hidden;
 		-webkit-box-orient: vertical;

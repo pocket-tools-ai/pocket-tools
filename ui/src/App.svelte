@@ -3,6 +3,7 @@
 
 	import { installSharedTools } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
+	import { chosenTheme } from './lib/theme';
 	import routes from './routes';
 
 	const THEME_COLOR = '#2f6f5e';
@@ -13,11 +14,12 @@
 
 	const params = {
 		name: m.app_name(),
-		theme: import.meta.env.UI_THEME,
+		theme: chosenTheme(),
 		darkMode: 'auto',
 		colors: { primary: THEME_COLOR },
 		routes,
 		touch: { tapHold: true },
+		dialog: { buttonOk: m.ok(), buttonCancel: m.cancel() },
 	};
 
 	// Framework7 must have set up its views before a link can navigate.
