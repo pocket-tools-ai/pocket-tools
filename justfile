@@ -41,8 +41,9 @@ e2e *ARGS:
     cd e2e
     nix shell nixpkgs#xvfb-run nixpkgs#zip -c xvfb-run -a -s "-screen 0 420x820x24" pnpm test {{ ARGS }}
 
-# screenshot every screen of an e2e build, to work on how the app looks
-screenshots OUT="../target/screenshots":
+# screenshot every screen of an e2e build, to work on how the app looks; THEME
+# is `ios` or `md` to see that platform's look
+screenshots OUT="../target/screenshots" THEME="auto":
     #!/usr/bin/env bash
     set -euo pipefail
     # Whoever shares this target folder must not build the app between this
@@ -51,7 +52,7 @@ screenshots OUT="../target/screenshots":
     mkdir -p "$target"
     exec 9>"$target/e2e-build.lock"
     flock 9
-    E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
+    UI_THEME={{ THEME }} E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
     export MAILBOX_SERVER="$(nix build --no-link --print-out-paths {{ mailbox-server }})/bin/mailbox-server"
     cd e2e
     nix shell nixpkgs#xvfb-run nixpkgs#zip -c xvfb-run -a -s "-screen 0 420x820x24" node screenshots.ts {{ OUT }}

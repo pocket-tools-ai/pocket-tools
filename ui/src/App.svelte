@@ -13,7 +13,7 @@
 
 	const params = {
 		name: m.app_name(),
-		theme: 'auto',
+		theme: import.meta.env.UI_THEME,
 		darkMode: 'auto',
 		colors: { primary: THEME_COLOR },
 		routes,

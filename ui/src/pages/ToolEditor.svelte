@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		mdiCheck,
 		mdiClose,
 		mdiHelp,
 		mdiMicrophone,
@@ -11,8 +12,6 @@
 		BlockFooter,
 		Card,
 		Link,
-		NavLeft,
-		NavRight,
 		Navbar,
 		Page,
 		Preloader,
@@ -250,8 +249,9 @@
 </script>
 
 <Page name="tool-editor" data-testid="tool-editor-page">
+	<!-- Through its snippets: what is passed as children comes after the title. -->
 	<Navbar title={name}>
-		<NavLeft>
+		{#snippet left()}
 			<Link
 				iconOnly
 				onclick={discard}
@@ -260,16 +260,18 @@
 			>
 				<MdiIcon path={mdiClose} />
 			</Link>
-		</NavLeft>
-		<NavRight>
+		{/snippet}
+		{#snippet right()}
 			<Link
+				iconOnly
 				onclick={finish}
 				disabled={running !== undefined}
+				aria-label={m.editor_save()}
 				data-testid="editor-done"
 			>
-				{m.editor_save()}
+				<MdiIcon path={mdiCheck} />
 			</Link>
-		</NavRight>
+		{/snippet}
 	</Navbar>
 
 	<Toolbar bottom>
