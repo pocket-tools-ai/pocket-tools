@@ -6,7 +6,8 @@ import { remote } from 'webdriverio';
 import { freePort, untilListening } from './ports.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const BINARY = path.join(ROOT, 'target', 'debug', 'einesdebutxaca');
+const TARGET = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, 'target');
+const BINARY = path.join(TARGET, 'debug', 'einesdebutxaca');
 export const UI_TIMEOUT = 20_000;
 
 /** One person's app on their device, driven through the WebDriver server the

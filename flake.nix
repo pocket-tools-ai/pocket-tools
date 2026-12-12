@@ -37,6 +37,14 @@
             # which a dev shell never runs.
             export XDG_DATA_DIRS="$GSETTINGS_SCHEMAS_PATH''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
           '';
+          # Every worktree of the repository builds into the main checkout's
+          # target/: the dependencies are compiled once, and cargo's lock on
+          # the folder queues builds instead of running them side by side.
+          sharedTargetHook = ''
+            if common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null); then
+              export CARGO_TARGET_DIR="$(dirname "$common")/target"
+            fi
+          '';
         in
         {
           devShells.default = pkgs.mkShell {
@@ -74,7 +82,7 @@
                 dbus
               ]
             );
-            shellHook = hostBuildEnvHook;
+            shellHook = hostBuildEnvHook + sharedTargetHook;
           };
 
           devShells.androidDev = pkgs.mkShell {
