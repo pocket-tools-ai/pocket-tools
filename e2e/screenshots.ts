@@ -26,6 +26,16 @@ const shot = async (name: string) => {
 	await settle();
 	await app.browser.saveScreenshot(path.join(out, `${name}.png`));
 };
+// Framework7 follows the system's dark mode, whichever it is where this runs.
+const shotInBothModes = async (name: string) => {
+	for (const mode of ['light', 'dark']) {
+		await app.browser.execute(
+			dark => document.documentElement.classList.toggle('dark', dark),
+			mode === 'dark',
+		);
+		await shot(`${name}-${mode}`);
+	}
+};
 try {
 	await app.page('launcher-empty');
 	await shot('3-launcher-empty');
@@ -57,6 +67,22 @@ try {
 	await app.$('tool-menu-share').click();
 	await app.$('copyable-text').waitForDisplayed();
 	await shot('9-share-dialog');
+	await app.quit();
+
+	// The tool editor opens only where there is an agent gateway; this one
+	// answers nothing, so the editor's voice stays off.
+	process.env.AGENT_GATEWAY_URL ??= 'http://127.0.0.1:9';
+	app = await App.launch(device, mailbox.url);
+	await app.page('launcher-page');
+	await shotInBothModes('7-launcher');
+	await app.browser.execute(
+		tile =>
+			tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
+		await app.$('tool-tile'),
+	);
+	await app.$('tool-menu-edit').click();
+	await app.page('tool-editor-page');
+	await shotInBothModes('10-tool-editor');
 } finally {
 	await app.quit();
 	mailbox.stop();
