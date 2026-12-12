@@ -24,6 +24,7 @@
 	import PlanSheet from '../lib/PlanSheet.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { backend } from '../lib/backend';
+	import { toast, withPreloader } from '../lib/dialogs';
 	import { escapeHtml } from '../lib/html';
 	import { m } from '../lib/paraglide/messages.js';
 	import { forgetSession, resumeSession } from '../lib/account';
@@ -207,22 +208,18 @@
 	});
 
 	async function finish() {
-		const saving = f7.dialog.preloader(m.editor_finishing());
-		let finished;
-		try {
-			finished = await backend.finishEditing(editorId);
-		} catch (error) {
-			f7.dialog.alert(escapeHtml(String(error)), m.editor_finish_failed());
-			return;
-		} finally {
-			saving.close();
-		}
+		const finished = await withPreloader(
+			m.editor_finishing(),
+			m.editor_finish_failed(),
+			() => backend.finishEditing(editorId),
+		);
+		// It failed, and the draft stays to try again; null is nothing changed.
+		if (finished === undefined) return;
 		settled = true;
 		f7router.back();
 		if (!finished) return;
 		if (finished.kind === 'created') {
-			const text = m.editor_created({ name: escapeHtml(name) });
-			f7.toast.show({ text, closeTimeout: 2500 });
+			toast(m.editor_created({ name: escapeHtml(name) }), 2500);
 			return;
 		}
 		const told =

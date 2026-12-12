@@ -2,7 +2,8 @@ import { listen } from '@tauri-apps/api/event';
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { f7 } from 'framework7-svelte';
 
-import { type Checked, backend } from './backend';
+import { backend } from './backend';
+import { withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { showTool } from './show-tool';
@@ -10,16 +11,10 @@ import { showTool } from './show-tool';
 /** Gets the tool a link or a tool file points to, shows it, and installs it
  * if the person agrees; one installed before just opens. */
 export async function installFrom(url: string) {
-	const checking = f7.dialog.preloader(m.link_opening());
-	let checked: Checked;
-	try {
-		checked = await backend.checkTool(url);
-	} catch (error) {
-		failed(error);
-		return;
-	} finally {
-		checking.close();
-	}
+	const checked = await withPreloader(m.link_opening(), m.link_failed(), () =>
+		backend.checkTool(url),
+	);
+	if (!checked) return;
 	if (checked.kind === 'alreadyInstalled') {
 		await showTool(checked.toolId);
 		return;

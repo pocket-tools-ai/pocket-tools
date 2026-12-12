@@ -63,14 +63,6 @@ export interface ToolMember {
 	access: string;
 }
 
-/** Where this device stands with a tool. */
-export interface ToolStatus {
-	/** This device made the tool. */
-	author: boolean;
-	/** Only counted for the author. */
-	openChangeRequests: number;
-}
-
 /** A change someone asked the tool's author for. */
 export interface ChangeRequest {
 	hash: string;
@@ -85,7 +77,7 @@ export interface ChangeRequest {
 }
 
 /** What came of a change asked for in the tool editor. */
-export interface ChangeTold {
+export interface Change {
 	/** What the coding model says it did, for the person. */
 	said: string;
 	/** Whether the tool on show is other than before. */
@@ -169,7 +161,7 @@ export class Backend {
 	/** Has the coding agent change the editor's draft. Rejects with
 	 * `stopped` if `stopRequest` cut it short. */
 	requestChange(editorId: string, request: string) {
-		return invoke<ChangeTold>('request_change', { editorId, request });
+		return invoke<Change>('request_change', { editorId, request });
 	}
 
 	/** Has the coding agent answer a question about the draft. */
@@ -230,10 +222,6 @@ export class Backend {
 	/** What answers the draft's calls: the editor's stand-in backend. */
 	draftApi(editorId: string) {
 		return new ToolApi({ editor: editorId });
-	}
-
-	toolStatus(toolId: string) {
-		return invoke<ToolStatus>('tool_status', { toolId });
 	}
 
 	/** The changes people asked the tool's author for that no version took

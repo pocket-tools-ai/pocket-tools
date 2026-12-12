@@ -3,6 +3,7 @@ import { f7 } from 'framework7-svelte';
 import type { Dialog } from 'framework7/components/dialog';
 import { renderSVG } from 'uqr';
 
+import { toast } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 
@@ -50,7 +51,7 @@ export function offerToCopy({
 				return;
 			}
 			dialog.close();
-			f7.toast.show({ text: m.copied(), closeTimeout: 2000 });
+			toast(m.copied());
 		});
 	dialog.open();
 }

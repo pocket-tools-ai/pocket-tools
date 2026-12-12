@@ -16,8 +16,9 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import type { ChangeRequest, Tool, ToolStatus } from '../lib/backend';
+	import type { ChangeRequest, Tool } from '../lib/backend';
 	import { offerToCopy } from '../lib/copyable-dialog';
+	import { toast, withPreloader } from '../lib/dialogs';
 	import { escapeHtml } from '../lib/html';
 	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
@@ -30,17 +31,18 @@
 	const tools = useSignal(() => backend.tools.value);
 
 	let toolOfTheMenu = $state<Tool>();
-	let statusOfTheMenu = $state<ToolStatus>();
+	/** For the tool's author only: anyone else's list is empty. */
+	let changeRequestsOfTheMenu = $state<ChangeRequest[]>([]);
 
 	function offerToolActions(tool: Tool, tile: EventTarget | null) {
 		toolOfTheMenu = tool;
-		statusOfTheMenu = undefined;
+		changeRequestsOfTheMenu = [];
 		f7.popover.open('.tool-menu', tile as HTMLElement);
-		// The menu shares, edits and deletes meanwhile, and without it.
+		// The menu shares, edits and deletes meanwhile, and without them.
 		backend
-			.toolStatus(tool.id)
-			.then(status => {
-				if (toolOfTheMenu === tool) statusOfTheMenu = status;
+			.changeRequests(tool.id)
+			.then(requests => {
+				if (toolOfTheMenu === tool) changeRequestsOfTheMenu = requests;
 			})
 			.catch(() => {});
 	}
@@ -53,15 +55,12 @@
 
 	/** Opens the tool in the tool editor, to change it by talking. */
 	async function openEditor(tool: Tool) {
-		const opening = f7.dialog.preloader(m.editor_opening());
-		try {
-			const editorId = await backend.openEditor(tool.id);
-			showEditor(editorId, tool.name);
-		} catch (error) {
-			f7.dialog.alert(escapeHtml(String(error)), m.editor_open_failed());
-		} finally {
-			opening.close();
-		}
+		const editorId = await withPreloader(
+			m.editor_opening(),
+			m.editor_open_failed(),
+			() => backend.openEditor(tool.id),
+		);
+		if (editorId) showEditor(editorId, tool.name);
 	}
 
 	/** A tool is made in the tool editor, by talking: it begins there from
@@ -90,15 +89,14 @@
 			m.tool_clone(),
 			async name => {
 				if (!name.trim()) return;
-				const cloning = f7.dialog.preloader(m.tool_cloning());
-				try {
-					await backend.cloneTool(tool.id, name);
-					f7.toast.show({ text: m.tool_cloned(), closeTimeout: 2000 });
-				} catch (error) {
-					f7.dialog.alert(escapeHtml(String(error)), m.tool_clone_failed());
-				} finally {
-					cloning.close();
-				}
+				await withPreloader(
+					m.tool_cloning(),
+					m.tool_clone_failed(),
+					async () => {
+						await backend.cloneTool(tool.id, name);
+						toast(m.tool_cloned());
+					},
+				);
 			},
 			undefined,
 			m.tool_clone_default({ name: tool.name }),
@@ -106,8 +104,7 @@
 	}
 
 	/** What people asked the author to change, each to accept or leave. */
-	async function offerChangeRequests(tool: Tool) {
-		const requests = await backend.changeRequests(tool.id);
+	function offerChangeRequests(tool: Tool, requests: ChangeRequest[]) {
 		f7.actions
 			.create({
 				buttons: [
@@ -140,26 +137,15 @@
 		const outdated = request.outdated
 			? `<br><br>${m.tool_change_request_outdated()}`
 			: '';
-		f7.dialog.confirm(
-			summary + accept + outdated,
-			escapeHtml(tool.name),
-			async () => {
-				const accepting = f7.dialog.preloader(m.tool_editing());
-				try {
+		f7.dialog.confirm(summary + accept + outdated, escapeHtml(tool.name), () =>
+			withPreloader(
+				m.tool_editing(),
+				m.tool_change_request_failed(),
+				async () => {
 					await backend.acceptChangeRequest(tool.id, request.hash);
-					f7.toast.show({
-						text: m.tool_change_request_accepted(),
-						closeTimeout: 2000,
-					});
-				} catch (error) {
-					f7.dialog.alert(
-						escapeHtml(String(error)),
-						m.tool_change_request_failed(),
-					);
-				} finally {
-					accepting.close();
-				}
-			},
+					toast(m.tool_change_request_accepted());
+				},
+			),
 		);
 	}
 
@@ -167,16 +153,12 @@
 	 * with how to pass it on, and on a phone to hand to the system's share
 	 * sheet: Android's WebView has no `navigator.share`. */
 	async function share(tool: Tool) {
-		const sharing = f7.dialog.preloader(m.tool_sharing());
-		let link: string;
-		try {
-			link = await backend.shareTool(tool.id);
-		} catch (error) {
-			f7.dialog.alert(escapeHtml(String(error)), m.tool_share_failed());
-			return;
-		} finally {
-			sharing.close();
-		}
+		const link = await withPreloader(
+			m.tool_sharing(),
+			m.tool_share_failed(),
+			() => backend.shareTool(tool.id),
+		);
+		if (!link) return;
 		const isPhone = f7.device.android || f7.device.ios;
 		offerToCopy({
 			title: m.tool_share_title({ name: tool.name }),
@@ -323,16 +305,18 @@
 				data-testid="tool-menu-clone"
 				onClick={() => toolOfTheMenu && cloneTool(toolOfTheMenu)}
 			/>
-			{#if statusOfTheMenu?.author && statusOfTheMenu.openChangeRequests > 0}
+			{#if changeRequestsOfTheMenu.length > 0}
 				<ListItem
 					link="#"
 					noChevron
 					popoverClose
 					title={m.tool_change_requests({
-						count: statusOfTheMenu.openChangeRequests,
+						count: changeRequestsOfTheMenu.length,
 					})}
 					data-testid="tool-menu-change-requests"
-					onClick={() => toolOfTheMenu && offerChangeRequests(toolOfTheMenu)}
+					onClick={() =>
+						toolOfTheMenu &&
+						offerChangeRequests(toolOfTheMenu, changeRequestsOfTheMenu)}
 				/>
 			{/if}
 			<ListItem

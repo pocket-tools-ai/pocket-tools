@@ -3,39 +3,20 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { ToolApiForTests } from '../../ui/src/lib/e2e.ts';
 import { type App, UI_TIMEOUT } from './app.ts';
 import type { Mailbox } from './mailbox.ts';
 
 /** Syncing goes through the mailbox, which is polled. */
 export const SYNC_TIMEOUT = 60_000;
 
-interface ToolApiForTests {
-	setTheme(theme: 'auto' | 'ios' | 'md'): void;
-	openLink(link: string): Promise<void>;
-	toolIds(): string[];
-	shareLink(toolId: string): Promise<string>;
-	call(toolId: string, method: string, args: unknown[]): Promise<unknown>;
-	logs(
-		toolId: string,
-		topicId: string,
-	): { author: string; ops: { type: string; payload: { text: string } }[] }[];
-	members(
-		toolId: string,
-		topicId: string,
-	): { member: string; access: string }[];
-	ephemeral(toolId: string): {
-		topicId: string;
-		author: string;
-		type: string;
-		payload: { text: string };
-	}[];
-}
-
 declare global {
 	interface Window {
 		toolApiForTests: ToolApiForTests;
 	}
 }
+
+type ShoppingListPayload = { text: string };
 
 export async function openToolMenu(app: App) {
 	// The WebDriver server's right click sends no contextmenu event, which is
@@ -107,10 +88,7 @@ export async function callTool(
 	...args: unknown[]
 ): Promise<unknown> {
 	return app.browser.execute(
-		async (method, args) => {
-			const [toolId] = window.toolApiForTests.toolIds();
-			return window.toolApiForTests.call(toolId, method, args);
-		},
+		async (method, args) => window.toolApiForTests.call(method, args),
 		method,
 		args,
 	);
@@ -126,15 +104,16 @@ export async function addItem(app: App, topicId: string, text: string) {
 
 /** Every item's text in the topic, by anyone, sorted. */
 export async function texts(app: App, topicId: string): Promise<string[]> {
-	return app.browser.execute(topicId => {
-		const [toolId] = window.toolApiForTests.toolIds();
-		return window.toolApiForTests
-			.logs(toolId, topicId)
-			.flatMap(log => log.ops)
-			.filter(op => op.type === 'add-item')
-			.map(op => op.payload.text)
-			.sort();
-	}, topicId);
+	return app.browser.execute(
+		topicId =>
+			window.toolApiForTests
+				.logs(topicId)
+				.flatMap(log => log.ops)
+				.filter(op => op.type === 'add-item')
+				.map(op => (op.payload as ShoppingListPayload).text)
+				.sort(),
+		topicId,
+	);
 }
 
 export async function untilTexts(
@@ -162,12 +141,13 @@ export async function untilHeard(
 	await to.browser.waitUntil(
 		async () => {
 			await callTool(from, 'sendEphemeral', topicId, 'typing', { text });
-			const heard = await to.browser.execute(() => {
-				const [toolId] = window.toolApiForTests.toolIds();
-				return window.toolApiForTests.ephemeral(toolId);
-			});
+			const heard = await to.browser.execute(() =>
+				window.toolApiForTests.ephemeral(),
+			);
 			return heard.find(
-				message => message.topicId === topicId && message.payload.text === text,
+				message =>
+					message.topicId === topicId &&
+					(message.payload as ShoppingListPayload).text === text,
 			);
 		},
 		{ timeout, interval: 500, timeoutMsg: `"${text}" was never heard` },
@@ -175,10 +155,10 @@ export async function untilHeard(
 }
 
 export async function members(app: App, topicId: string) {
-	return app.browser.execute(topicId => {
-		const [toolId] = window.toolApiForTests.toolIds();
-		return window.toolApiForTests.members(toolId, topicId);
-	}, topicId);
+	return app.browser.execute(
+		topicId => window.toolApiForTests.members(topicId),
+		topicId,
+	);
 }
 
 export async function untilMembers(
@@ -221,10 +201,9 @@ export function toolFile(name: string, dir: string): string {
  * as a desktop app gets it: the web link opens the website, which hands the
  * app its own kind of link. */
 export async function sharedLink(app: App): Promise<string> {
-	const webLink = await app.browser.execute(() => {
-		const [toolId] = window.toolApiForTests.toolIds();
-		return window.toolApiForTests.shareLink(toolId);
-	});
+	const webLink = await app.browser.execute(() =>
+		window.toolApiForTests.shareLink(),
+	);
 	return `einesdebutxaca://install${new URL(webLink).search}`;
 }
 
