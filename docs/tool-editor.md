@@ -111,14 +111,18 @@ Its tools:
 | `write_file` | writes a whole file, new or not | |
 | `edit_file` | replaces the one place some text appears in a file | |
 | `delete_file` | removes a file | |
-| `check` | everything a tool must pass to be installed, and made-up operations against its rules | |
+| `check` | everything a draft must pass: it compiles, its scenarios hold, and made-up operations against its rules | |
 
 - **`check` runs on the phone**, on the draft as the version it would become
-  (`tool_fuzzer::report`): what the app checks before installing a tool, the
-  rules compiling and the scenarios holding, and on top of it the fuzzer,
-  which tries every `validate.js` on made-up operations.
+  (`tool_fuzzer::report`): the rules compiling, as the app checks before
+  installing a tool; the scenarios holding; and the fuzzer, which tries
+  every `validate.js` on made-up operations.
   A change is not done until the check passes: if the model stops with edits
   it has not checked, the loop checks for it and hands back what failed.
+- **Only a draft is checked so.** The scenarios and the fuzzer are the
+  author's checks on rules while they are written: a device that installs,
+  updates or opens a tool only compiles it, and judges operations by the
+  rules alone.
 - `genesis.json` and `history/` are out of its reach, to read or to write.
 - A session lasts while the editor is open, and remembers: "a bit bigger"
   means bigger than what it just did. When the conversation grows past a
@@ -139,14 +143,14 @@ gateway.
   the check and the data stay on the phone.
 - **So does the talk with the voice model**, through a socket of the
   gateway's that passes everything along both ways.
-- The gateway says which models those are, so they change on the server,
-  without a new app.
+- The gateway says which models those are, so they change with a new
+  gateway, without a new app.
 - Each call carries the session of whoever is signed in. One the gateway
   refuses fails with `signed-out` or `unpaid`, and the editor asks to sign
   in or offers the plan.
 
-Models to begin with: Claude Sonnet 5.5 codes (`--coding-model`), Gemini Live
-talks (`--voice-model`).
+The models, written in the gateway's code: Claude Sonnet 5.5 codes, Gemini
+Live talks.
 
 ## The voice module
 

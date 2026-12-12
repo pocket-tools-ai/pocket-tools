@@ -2,38 +2,17 @@
 //! coding agent reads when it checks its work.
 
 use serde::Serialize;
-use serde_json::Value;
 use tool::ToolBundle;
 
+use crate::Finding;
+
 /// What the checks say about a tool's files. `problems` stop it from being
-/// installed or handed on; `notes` are worth fixing but stop nothing.
+/// handed on from the editor; `notes` are worth fixing but stop nothing.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Report {
     pub valid: bool,
     pub problems: Vec<Finding>,
     pub notes: Vec<Finding>,
-}
-
-/// For an agent to act on by `kind` and `at`, and for a person to read in
-/// `message`.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct Finding {
-    /// Named as `tool::ProblemKind` and `Kind` name it.
-    pub kind: String,
-    /// A file inside the tool, or the folder of an operation type such as
-    /// `topics/polls/ops/vote`.
-    pub at: String,
-    pub message: String,
-}
-
-impl Finding {
-    pub fn new(kind: &str, at: impl Into<String>, message: impl Into<String>) -> Self {
-        Finding {
-            kind: kind.to_string(),
-            at: at.into(),
-            message: message.into(),
-        }
-    }
 }
 
 impl Report {
@@ -46,47 +25,27 @@ impl Report {
     }
 }
 
-/// The name serde gives a kind, whether it serializes as a bare name or, with
-/// its detail, as `{ "kind": name, … }`.
-fn kind_name(kind: &impl Serialize) -> String {
-    match serde_json::to_value(kind) {
-        Ok(Value::String(name)) => name,
-        Ok(Value::Object(fields)) => fields
-            .get("kind")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string(),
-        _ => String::new(),
-    }
-}
-
-/// What the app checks before installing (the tool compiles and its scenarios
-/// hold), and on top of it what made-up operations show, told to an agent.
-/// The same `seed` makes up the same operations.
+/// What a draft must pass: it compiles, as the app checks before installing
+/// a tool, its scenarios hold, and on top of it what made-up operations
+/// show, told to an agent. The same `seed` makes up the same operations.
 pub fn check(bundle: ToolBundle, seed: u32) -> Report {
-    let mut report = Report::default();
-    match bundle.compile() {
-        Ok(tool) => {
-            let fuzzed = crate::run(&tool, seed);
-            let from_fuzzer = |finding: crate::Finding| {
-                Finding::new(&kind_name(&finding.kind), finding.at, finding.message)
-            };
-            report
-                .problems
-                .extend(fuzzed.problems.into_iter().map(from_fuzzer));
-            report
-                .notes
-                .extend(fuzzed.notes.into_iter().map(from_fuzzer));
-        }
-        Err(tool::ToolError(problems)) => {
-            report.problems.extend(problems.into_iter().map(|problem| {
-                Finding::new(
-                    &kind_name(&problem.kind),
-                    &problem.file,
-                    problem.to_string(),
-                )
-            }));
-        }
+    let (problems, fuzzed) = match bundle.compile() {
+        Err(tool::ToolError(problems)) => (problems, None),
+        Ok(tool) => match tool.check_scenarios() {
+            problems if problems.is_empty() => (problems, Some(crate::run(&tool, seed))),
+            problems => (problems, None),
+        },
+    };
+    let mut report = Report {
+        problems: problems
+            .into_iter()
+            .map(|problem| Finding::new(&problem.kind, &problem.file, problem.to_string()))
+            .collect(),
+        ..Report::default()
+    };
+    if let Some(fuzzed) = fuzzed {
+        report.problems.extend(fuzzed.problems);
+        report.notes.extend(fuzzed.notes);
     }
     report.valid = report.problems.is_empty();
     report

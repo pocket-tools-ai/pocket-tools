@@ -11,7 +11,12 @@ const REFUSES_NOTHING: &str = "topics/items/ops/check-item/validate.js";
 /// A shared list where `check-item` refers to an `add-item`. `check_item` is
 /// the rule that says so.
 fn report_on(check_item: &str) -> Report {
-    let files = BTreeMap::from([
+    report_with(check_item, None)
+}
+
+/// The same, with its `scenarios.json` if it has one.
+fn report_with(check_item: &str, scenarios: Option<&str>) -> Report {
+    let mut files = BTreeMap::from([
         (
             "manifest.json",
             r#"{ "name": "Compra", "icon": "icon.svg" }"#,
@@ -34,6 +39,9 @@ fn report_on(check_item: &str) -> Report {
         ),
         (REFUSES_NOTHING, check_item),
     ]);
+    if let Some(scenarios) = scenarios {
+        files.insert("scenarios.json", scenarios);
+    }
     let files = files
         .into_iter()
         .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
@@ -41,7 +49,7 @@ fn report_on(check_item: &str) -> Report {
     check(ToolBundle::new(files).unwrap(), 1)
 }
 
-fn kinds(findings: &[tool_fuzzer::report::Finding]) -> Vec<&str> {
+fn kinds(findings: &[tool_fuzzer::Finding]) -> Vec<&str> {
     findings
         .iter()
         .map(|finding| finding.kind.as_str())
@@ -84,4 +92,17 @@ fn what_made_up_operations_show_is_in_the_report() {
     assert_eq!(kinds(&report.problems), ["accepts-missing-reference"]);
     assert_eq!(report.problems[0].at, "topics/items/ops/check-item");
     assert!(kinds(&report.notes).contains(&"accepts-several-types"));
+}
+
+#[test]
+fn scenarios_the_rules_break_are_a_problem() {
+    let sound = "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }";
+    let breaks_it = r#"{ "items": [
+        { "type": "check-item", "payload": { "item": "nothing" } }
+    ] }"#;
+    let report = report_with(sound, Some(breaks_it));
+
+    assert!(!report.valid);
+    assert_eq!(kinds(&report.problems), ["scenario-refused"]);
+    assert_eq!(report.problems[0].at, "scenarios.json");
 }

@@ -14,7 +14,7 @@ use std::{
 use serde::Serialize;
 use serde_json::Value;
 use tool::{
-    GROUP_OP_TYPES, Op, Playground, Tool,
+    Op, Playground, Tool,
     api::{Log, Member, ToolBackend},
 };
 
@@ -204,9 +204,6 @@ impl ToolBackend for MockBackend {
         op_type: &str,
         payload: Value,
     ) -> Result<String, String> {
-        if GROUP_OP_TYPES.contains(&op_type) {
-            return Err(format!("{op_type} is the app's to write"));
-        }
         let hash = self.fresh_hash("op");
         let (me, tool) = (self.me.clone(), self.tool.clone());
         let held = self.held(topic_id)?;

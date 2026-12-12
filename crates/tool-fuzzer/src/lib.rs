@@ -4,8 +4,9 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rand::{RngExt, SeedableRng, seq::IndexedRandom};
 use rand_chacha::ChaCha8Rng;
+use serde::Serialize;
 use serde_json::{Value, json};
-use tool::{Op, OpRules, Playground, RulesRejection, SandboxError, Schema, Tool, ValidationError};
+use tool::{Op, OpRules, Playground, Rejection, SandboxError, Schema, Tool};
 
 const MAX_EXAMPLE_CHARS: usize = 200;
 const NOT_EMPTY: &str = "picks only from lists that have something";
@@ -19,17 +20,19 @@ const LOOK_FOR_REFERENCES: f64 = 0.25;
 const MAX_ROUNDS: usize = 800;
 const ROUNDS_PER_OP_TYPE: usize = 100;
 
-/// One thing the fuzzer found, for an agent to act on by `kind` and `at`, and
+/// One thing a check found, for an agent to act on by `kind` and `at`, and
 /// for a person to read in `message`.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Finding {
-    pub kind: Kind,
-    /// The folder of the operation type, such as `topics/polls/ops/vote`.
+    /// Named as `Kind` and `tool::ProblemKind` name it.
+    pub kind: String,
+    /// A file inside the tool, or the folder of an operation type such as
+    /// `topics/polls/ops/vote`.
     pub at: String,
     pub message: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Kind {
     TwoAnswers,
@@ -44,12 +47,27 @@ pub enum Kind {
 }
 
 impl Finding {
-    fn new(kind: Kind, at: &str, message: String) -> Self {
+    /// `kind` is a `Kind`, a `tool::ProblemKind`, or a name of its own.
+    pub fn new(kind: impl Serialize, at: impl Into<String>, message: impl Into<String>) -> Self {
         Finding {
-            kind,
-            at: at.to_string(),
-            message,
+            kind: kind_name(&kind),
+            at: at.into(),
+            message: message.into(),
         }
+    }
+}
+
+/// The name serde gives a kind, whether it serializes as a bare name or, with
+/// its detail, as `{ "kind": name, … }`.
+fn kind_name(kind: &impl Serialize) -> String {
+    match serde_json::to_value(kind) {
+        Ok(Value::String(name)) => name,
+        Ok(Value::Object(fields)) => fields
+            .get("kind")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+        _ => String::new(),
     }
 }
 
@@ -190,9 +208,9 @@ fn fuzz_topic(
             );
         }
         match &first {
-            Err(ValidationError::Rules(RulesRejection::Failed(
+            Err(Rejection::Failed(
                 error @ (SandboxError::OutOfSteps | SandboxError::OutOfMemory),
-            ))) => {
+            )) => {
                 let (kind, what) = if *error == SandboxError::OutOfSteps {
                     (Kind::RanOutOfSteps, "steps")
                 } else {
@@ -208,7 +226,7 @@ fn fuzz_topic(
                 );
                 continue;
             }
-            Err(ValidationError::Rules(RulesRejection::Failed(error))) => {
+            Err(Rejection::Failed(error)) => {
                 if refs.iter().all(|r| r.points_at.is_some()) {
                     findings.note(
                         format!("{where_}/threw"),
@@ -221,9 +239,7 @@ fn fuzz_topic(
                 }
                 continue;
             }
-            Err(ValidationError::Rules(RulesRejection::NotTrue(verdict)))
-                if !verdict.is_boolean() =>
-            {
+            Err(Rejection::NotTrue(verdict)) if !verdict.is_boolean() => {
                 findings.note(
                     format!("{where_}/not-boolean"),
                     Finding::new(

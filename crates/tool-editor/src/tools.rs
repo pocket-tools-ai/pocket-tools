@@ -5,7 +5,10 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use tool::{GENESIS_PATH, HISTORY_DIR, Tool, ToolBundle};
-use tool_fuzzer::report::{self, Finding, Report};
+use tool_fuzzer::{
+    Finding,
+    report::{self, Report},
+};
 
 use crate::model::ToolSpec;
 
@@ -106,9 +109,9 @@ pub(crate) fn specs(mode: Mode) -> Vec<ToolSpec> {
 /// Every file the model may see, one per line.
 pub(crate) fn listing(files: &ToolBundle) -> String {
     let lines: Vec<String> = files
-        .list()
-        .into_iter()
-        .map(|file| format!("- {} ({} bytes)", file.path, file.bytes))
+        .files()
+        .iter()
+        .map(|(path, contents)| format!("- {path} ({} bytes)", contents.len()))
         .collect();
     lines.join("\n")
 }

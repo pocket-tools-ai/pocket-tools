@@ -59,7 +59,8 @@ fn with(path: &'static str, contents: &str) -> BTreeMap<&'static str, String> {
 }
 
 fn has(list: &[tool_fuzzer::Finding], kind: Kind) -> bool {
-    list.iter().any(|finding| finding.kind == kind)
+    list.iter()
+        .any(|finding| serde_json::to_value(kind).unwrap() == finding.kind)
 }
 
 #[test]
