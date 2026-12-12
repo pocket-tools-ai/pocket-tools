@@ -1,6 +1,6 @@
 mod common;
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use agent_gateway::router;
 use axum::http::StatusCode;
@@ -215,7 +215,7 @@ async fn the_agents_model_brings_the_session_and_knows_why_a_call_is_refused() {
     let (google, ledger) = (Signer::google(), Ledger::whose_plans_give(500));
     let gateway = gateway(&provider, &ledger).await;
     let ask = async |session: Option<String>| {
-        let model = GatewayModel::new(&gateway, Arc::new(move || session.clone()));
+        let model = GatewayModel::new(&gateway, Arc::new(Mutex::new(session)));
         let messages = [Message::user("Hola")];
         let request = Request {
             system: "You change a tool.",

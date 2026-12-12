@@ -1,12 +1,12 @@
 mod common;
 
-use std::{sync::Arc, time::Duration};
+use std::time::Duration;
 
 use agent_gateway::{Config, RateLimit, router};
 use axum::http::StatusCode;
 use common::{Provider, free_coding_config, post_json, said, serve};
 use serde_json::{Value, json};
-use tool_editor::{Block, GatewayModel, Message, Model, ModelError, Request};
+use tool_editor::{Block, GatewayModel, Message, Model, ModelError, Request, Session};
 
 /// A gateway whose coding model is `provider`; gives the gateway's URL.
 async fn gateway_coding_with(provider: &Provider) -> String {
@@ -94,7 +94,7 @@ async fn the_agents_model_talks_to_the_coding_model_through_the_gateway() {
             json!({ "type": "error", "error": { "type": "rate_limit_error", "message": "slow down" } }),
         ),
     ]);
-    let model = GatewayModel::new(&gateway_coding_with(&provider).await, Arc::new(|| None));
+    let model = GatewayModel::new(&gateway_coding_with(&provider).await, Session::default());
     let mut messages = vec![Message::user("Quins fitxers hi ha?")];
     let ask = async |messages: &[Message]| {
         let request = Request {

@@ -2,7 +2,10 @@
 //! the model; this speaks the Messages API to it, and sends the session of
 //! whoever is signed in along.
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use serde_json::{Value, json};
 
@@ -16,8 +19,8 @@ const PATIENCE: Duration = Duration::from_secs(300);
 
 /// The session of whoever is signed in right now, as the agent gateway gave
 /// it out: the gateway takes what a call costs from their plan's credits.
-/// None if nobody is.
-pub type Session = Arc<dyn Fn() -> Option<String> + Send + Sync>;
+/// None if nobody is. Shared with whoever signs people in.
+pub type Session = Arc<Mutex<Option<String>>>;
 
 pub struct GatewayModel {
     http: reqwest::Client,
@@ -142,7 +145,10 @@ impl Model for GatewayModel {
         let unreachable = |error: reqwest::Error| ModelError::Unreachable(error.to_string());
         let call = request_json(&request);
         let mut sent = self.http.post(&self.url).timeout(PATIENCE).json(&call);
-        if let Some(session) = (self.session)() {
+        let session = (self.session.lock())
+            .expect("nothing panics while holding it")
+            .clone();
+        if let Some(session) = session {
             sent = sent.bearer_auth(session);
         }
         let response = sent.send().await.map_err(unreachable)?;

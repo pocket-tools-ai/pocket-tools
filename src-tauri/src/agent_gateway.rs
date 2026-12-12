@@ -2,13 +2,10 @@
 //! editor's models: who is signed in there, and what is asked of it besides
 //! the coding model's calls.
 
-use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
-use tool_editor::{GatewayModel, Model};
+use tool_editor::{GatewayModel, Model, Session};
 
 /// How long the agent gateway may take to sign someone in or take a plan.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -27,7 +24,7 @@ pub struct AgentGateway {
     /// The session of whoever is signed in, as the gateway gave it out: it
     /// goes with every call there, and the gateway takes what the models
     /// cost from that person's plan.
-    session: Arc<Mutex<Option<String>>>,
+    session: Session,
 }
 
 impl AgentGateway {
@@ -54,14 +51,7 @@ impl AgentGateway {
     /// The coding model behind the gateway, called as whoever is signed in
     /// at the time.
     pub fn model(&self) -> Option<Arc<dyn Model>> {
-        let session = self.session.clone();
-        let session = move || {
-            session
-                .lock()
-                .expect("nothing panics while holding it")
-                .clone()
-        };
-        let model = GatewayModel::new(self.url.as_deref()?, Arc::new(session));
+        let model = GatewayModel::new(self.url.as_deref()?, self.session.clone());
         Some(Arc::new(model))
     }
 
