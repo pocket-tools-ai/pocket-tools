@@ -62,10 +62,6 @@ pub struct Genesis {
     /// The rules the tool began with: its first version has them, so a
     /// tool's network can only begin one way.
     pub rules: RulesHash,
-    /// Only a pointer back to the tool this one was cloned from, which
-    /// nobody checks.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cloned_from: Option<NetworkId>,
 }
 
 /// The topic every tool has for its own versions, which no tool can declare:

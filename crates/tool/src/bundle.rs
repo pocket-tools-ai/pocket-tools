@@ -7,7 +7,7 @@ use std::{
 
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::{BundleError, BundleHash, NetworkId, Tool, ToolError, compile, layout};
+use crate::{BundleError, BundleHash, Genesis, Tool, ToolError, compile, layout};
 
 /// Larger files are libraries nobody should read or rewrite line by line.
 const MAX_READABLE_BYTES: usize = 100 * 1024;
@@ -43,31 +43,22 @@ impl ToolBundle {
     }
 
     /// The same files as a tool `author` makes now: what turns a bundle that
-    /// is nobody's yet into the one a tool begins as, by writing its genesis.
-    /// `nonce` tells it apart from another the same author makes with the
-    /// same rules.
-    pub fn made_by(self, author: &str, nonce: &str) -> Self {
-        self.with_genesis(author, nonce, None)
-    }
-
-    /// These files as a tool of `author`'s own, cloned from `original`: a
-    /// new genesis that points back at it, and none of its past, since a
-    /// clone's data starts empty.
-    pub fn cloned_by(mut self, original: &Tool, author: &str, nonce: &str) -> Self {
+    /// is nobody's yet, or a clone of someone's, into the one a tool begins
+    /// as, by writing its genesis. It begins with none of the past the files
+    /// carried, since its data starts empty. `nonce` tells it apart from
+    /// another the same author makes with the same rules.
+    pub fn made_by(mut self, author: &str, nonce: &str) -> Self {
         self.files
             .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
-        self.with_genesis(author, nonce, Some(original.network_id()))
-    }
-
-    fn with_genesis(mut self, author: &str, nonce: &str, cloned_from: Option<NetworkId>) -> Self {
-        let rules = layout::rules_hash(&self.files).to_string();
-        let mut genesis = serde_json::json!({ "author": author, "nonce": nonce, "rules": rules });
-        if let Some(cloned_from) = cloned_from {
-            genesis["clonedFrom"] = cloned_from.to_string().into();
-        }
+        let genesis = Genesis {
+            author: author.to_string(),
+            nonce: nonce.to_string(),
+            rules: layout::rules_hash(&self.files),
+        };
+        let written = serde_json::to_string_pretty(&genesis).expect("a genesis is plain JSON");
         self.files.insert(
             layout::GENESIS_PATH.to_string(),
-            format!("{genesis:#}\n").into_bytes(),
+            format!("{written}\n").into_bytes(),
         );
         self
     }

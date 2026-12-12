@@ -93,10 +93,6 @@ pub(crate) fn genesis(
         .then(|| {
             Some(crate::Genesis {
                 rules: written.rules.parse().ok()?,
-                cloned_from: match written.cloned_from {
-                    Some(network) => Some(network.parse().ok()?),
-                    None => None,
-                },
                 author: written.author,
                 nonce: written.nonce,
             })
@@ -116,8 +112,6 @@ struct WrittenGenesis {
     author: String,
     nonce: String,
     rules: String,
-    #[serde(default)]
-    cloned_from: Option<String>,
 }
 
 /// Each topic type's files under `topics/`, sorted by what they are. Problems

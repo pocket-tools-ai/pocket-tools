@@ -74,7 +74,6 @@ fn a_tool_is_named_after_its_genesis() {
         author: author(),
         nonce: nonce(),
         rules: first.rules_hash(),
-        cloned_from: None,
     };
     assert_eq!(first.genesis(), Some(&genesis));
     // The manifest is left as it was: it is free to change.
@@ -130,7 +129,7 @@ fn a_tool_is_named_after_its_genesis() {
 }
 
 #[test]
-fn an_genesis_is_whole_and_holds_for_the_bundle() {
+fn a_genesis_is_whole_and_holds_for_the_bundle() {
     let first = authored(list_files(ANY_TEXT));
     let rules = first.rules_hash().to_string();
     let (author, nonce) = (author(), nonce());
@@ -177,7 +176,7 @@ fn an_genesis_is_whole_and_holds_for_the_bundle() {
 }
 
 #[test]
-fn a_clone_is_a_tool_of_its_own_that_points_back() {
+fn a_clone_is_a_tool_of_its_own() {
     let first = authored(list_files(ANY_TEXT));
     let stricter = ToolBundle::new(list_files(SHORT_TEXT))
         .unwrap()
@@ -189,28 +188,15 @@ fn a_clone_is_a_tool_of_its_own_that_points_back() {
     let cloner = "ef".repeat(32);
     let clone = stricter
         .bundle()
-        .cloned_by(&stricter, &cloner, &"00".repeat(16))
+        .made_by(&cloner, &"00".repeat(16))
         .compile()
         .unwrap();
     let genesis = clone.genesis().unwrap();
     assert_eq!(genesis.author, cloner);
-    assert_eq!(genesis.cloned_from, Some(stricter.network_id()));
     // It begins with the rules it was cloned with, and none of the past.
     assert_eq!(genesis.rules, stricter.rules_hash());
     assert_eq!(clone.earlier_rules().count(), 0);
     assert_ne!(clone.network_id(), stricter.network_id());
-
-    // The pointer is a network's hash or nothing.
-    let mut files = clone.files().clone();
-    let pointing_nowhere = String::from_utf8(files["genesis.json"].clone())
-        .unwrap()
-        .replace(&stricter.network_id().to_string(), "somewhere");
-    files.insert("genesis.json".to_string(), pointing_nowhere.into_bytes());
-    let refused = ToolBundle::new(files).unwrap().compile();
-    assert!(
-        matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::InvalidGenesis),
-        "{refused:?}"
-    );
 }
 
 #[test]

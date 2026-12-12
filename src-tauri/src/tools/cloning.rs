@@ -1,8 +1,8 @@
 //! Cloning a tool: a new tool of this device's, made from the version it
-//! runs, under a name of its own. Its genesis points back at the original,
-//! and that is all that ties them: the clone has its own network, its own
-//! versions, and nothing goes back upstream. Its data starts empty: nothing
-//! of the original's is carried over.
+//! runs, under a name of its own. Nothing ties it to the original: the clone
+//! has its own genesis, network and versions, and nothing goes back
+//! upstream. Its data starts empty: nothing of the original's is carried
+//! over.
 
 use std::sync::Arc;
 
@@ -24,7 +24,7 @@ impl Tools {
         let _changing = self.changing.lock().await;
         let original = self.get(tool_id).await?;
         let nonce = uuid::Uuid::new_v4().simple().to_string();
-        let clone = renamed(&original, &name)?.cloned_by(&original, &self.me()?, &nonce);
+        let clone = renamed(&original, &name)?.made_by(&self.me()?, &nonce);
         let clone = Arc::new(off_the_runtime(move || Ok(clone.compile()?)).await?);
 
         // A clone is this device's own: never shared until it shares it.
