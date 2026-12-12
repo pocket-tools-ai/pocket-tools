@@ -30,9 +30,14 @@ mailbox:
     mkdir -p .dbs/dev
     nix run {{ mailbox-server }} -- --db-path .dbs/dev/mailbox.redb --addr 127.0.0.1:${MAILBOX_PORT:-3000}
 
-# the agent gateway alone, on AGENT_GATEWAY_PORT (3002 if unset): the tool editor's models, with the keys in .env.local (ENV=local), charging nobody
+# the agent gateway alone, on AGENT_GATEWAY_PORT (3002 if unset): the tool editor's models, with the keys in .env.local, charging nobody
 agent-gateway:
-    cargo run -p agent-gateway -- --free --addr 127.0.0.1:${AGENT_GATEWAY_PORT:-3002}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # just loads .env.local only when ENV=local, and without its keys the
+    # tool editor has no voice and no coding model.
+    if [ -f .env.local ]; then set -a; . ./.env.local; set +a; fi
+    exec cargo run -p agent-gateway -- --free --addr 127.0.0.1:${AGENT_GATEWAY_PORT:-3002}
 
 # remove every instance's data and the mailbox's
 clean:
