@@ -8,6 +8,9 @@ import { App } from './setup/app.ts';
 import {
 	agreeToInstall,
 	linkTo,
+	openToolMenu,
+	toolAction,
+	toolMenuItem,
 	toolWindow,
 	untilToolShown,
 } from './setup/flows.ts';
@@ -57,14 +60,9 @@ try {
 	app = await App.launch(device, mailbox.url);
 	await app.page('launcher-page');
 	await shot('7-launcher');
-	const tile = await app.$('tool-tile');
-	await app.browser.execute(
-		tile =>
-			tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
-		tile,
-	);
+	await openToolMenu(app);
 	await shot('8-tool-actions');
-	await app.$('tool-menu-share').click();
+	await toolMenuItem(app, 'share').click();
 	await app.$('copyable-text').waitForDisplayed();
 	await shot('9-share-dialog');
 	await app.quit();
@@ -75,12 +73,7 @@ try {
 	app = await App.launch(device, mailbox.url);
 	await app.page('launcher-page');
 	await shotInBothModes('7-launcher');
-	await app.browser.execute(
-		tile =>
-			tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
-		await app.$('tool-tile'),
-	);
-	await app.$('tool-menu-edit').click();
+	await toolAction(app, 'edit');
 	await app.page('tool-editor-page');
 	await shotInBothModes('10-tool-editor');
 } finally {

@@ -2,8 +2,11 @@
 	import { mdiPlus, mdiViewGridPlusOutline } from '@mdi/js';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import {
+		BlockFooter,
+		BlockTitle,
 		Link,
 		List,
+		ListItem,
 		NavRight,
 		Navbar,
 		Page,
@@ -224,7 +227,7 @@
 </script>
 
 <Page name="launcher" data-testid="launcher-page">
-	<Navbar title={m.launcher_title()} transparent>
+	<Navbar title={m.launcher_title()}>
 		{#if theme.ios}
 			<NavRight>
 				<Link
@@ -239,7 +242,8 @@
 		{/if}
 	</Navbar>
 
-	<!-- Framework7's Fab calls its onclick three times for one tap. -->
+	<!-- Framework7's Fab calls its onclick three times for one tap, and
+	     takes no other click handler. -->
 	{#if !theme.ios}
 		<div class="fab fab-right-bottom" data-f7-slot="fixed">
 			<a
@@ -251,7 +255,7 @@
 				data-testid="launcher-make"
 				aria-label={m.launcher_make()}
 			>
-				<MdiIcon path={mdiPlus} size={28} />
+				<MdiIcon path={mdiPlus} />
 			</a>
 		</div>
 	{/if}
@@ -261,8 +265,8 @@
 			<div class="empty-icon">
 				<MdiIcon path={mdiViewGridPlusOutline} size={72} />
 			</div>
-			<h2>{m.launcher_empty_title()}</h2>
-			<p>{m.launcher_empty_hint()}</p>
+			<BlockTitle large>{m.launcher_empty_title()}</BlockTitle>
+			<BlockFooter>{m.launcher_empty_hint()}</BlockFooter>
 		</div>
 	{/if}
 
@@ -285,63 +289,57 @@
 		{/each}
 	</div>
 
+	<!-- Handlers go in as onClick: an onclick would also land on the list
+	     item, and run twice. -->
 	<Popover class="tool-menu">
 		<List>
-			<!-- framework7-svelte's ListButton calls its onclick twice per tap. -->
-			<li>
-				<a
-					class="list-button item-link popover-close"
-					href="#share"
-					data-testid="tool-menu-share"
-					onclick={() => toolOfTheMenu && share(toolOfTheMenu)}
-				>
-					{m.tool_share()}
-				</a>
-			</li>
-			<li>
-				<a
-					class="list-button item-link popover-close"
-					href="#edit"
-					data-testid="tool-menu-edit"
-					onclick={() => toolOfTheMenu && openEditor(toolOfTheMenu)}
-				>
-					{m.tool_edit()}
-				</a>
-			</li>
-			<li>
-				<a
-					class="list-button item-link popover-close"
-					href="#clone"
-					data-testid="tool-menu-clone"
-					onclick={() => toolOfTheMenu && cloneTool(toolOfTheMenu)}
-				>
-					{m.tool_clone()}
-				</a>
-			</li>
+			<ListItem
+				link="#"
+				noChevron
+				popoverClose
+				title={m.tool_share()}
+				data-testid="tool-menu-share"
+				onClick={() => toolOfTheMenu && share(toolOfTheMenu)}
+			/>
+			<ListItem
+				link="#"
+				noChevron
+				popoverClose
+				title={m.tool_edit()}
+				data-testid="tool-menu-edit"
+				onClick={() => toolOfTheMenu && openEditor(toolOfTheMenu)}
+			/>
+			<ListItem
+				link="#"
+				noChevron
+				popoverClose
+				title={m.tool_clone()}
+				data-testid="tool-menu-clone"
+				onClick={() => toolOfTheMenu && cloneTool(toolOfTheMenu)}
+			/>
 			{#if statusOfTheMenu?.author && statusOfTheMenu.openChangeRequests > 0}
-				<li>
-					<a
-						class="list-button item-link popover-close"
-						href="#change-requests"
-						data-testid="tool-menu-change-requests"
-						onclick={() => toolOfTheMenu && offerChangeRequests(toolOfTheMenu)}
-					>
-						{m.tool_change_requests({
-							count: statusOfTheMenu.openChangeRequests,
-						})}
-					</a>
-				</li>
+				<ListItem
+					link="#"
+					noChevron
+					popoverClose
+					title={m.tool_change_requests({
+						count: statusOfTheMenu.openChangeRequests,
+					})}
+					data-testid="tool-menu-change-requests"
+					onClick={() => toolOfTheMenu && offerChangeRequests(toolOfTheMenu)}
+				/>
 			{/if}
-			<li>
-				<a
-					class="list-button item-link popover-close text-color-red"
-					href="#delete"
-					data-testid="tool-menu-delete"
-					onclick={() => toolOfTheMenu && confirmDelete(toolOfTheMenu)}
-				>
-					{m.tool_delete()}
-				</a>
-			</li>
+			<ListItem
+				link="#"
+				noChevron
+				popoverClose
+				data-testid="tool-menu-delete"
+				onClick={() => toolOfTheMenu && confirmDelete(toolOfTheMenu)}
+			>
+				{#snippet title()}
+					<span class="text-color-red">{m.tool_delete()}</span>
+				{/snippet}
+			</ListItem>
 		</List>
 	</Popover>
 
@@ -357,7 +355,6 @@
 		align-items: center;
 		text-align: center;
 		margin-block-start: 18vh;
-		padding-inline: 32px;
 	}
 
 	.empty-icon {
@@ -370,22 +367,15 @@
 		color: var(--f7-theme-color);
 	}
 
-	.empty h2 {
-		margin-block: 24px 8px;
-		font-size: 22px;
-	}
-
-	.empty p {
-		margin: 0;
+	.empty :global(.block-footer) {
 		max-width: 28ch;
-		opacity: 0.6;
 	}
 
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
 		gap: 20px 12px;
-		padding: 20px 16px;
+		padding: 20px var(--f7-block-padding-horizontal);
 	}
 
 	.tile {
@@ -407,6 +397,13 @@
 		border-radius: 16px;
 	}
 
+	.tile span {
+		max-width: 84px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
 	.drop {
 		position: absolute;
 		inset: 12px;
@@ -419,12 +416,5 @@
 		color: var(--f7-theme-color);
 		font-weight: 600;
 		pointer-events: none;
-	}
-
-	.tile span {
-		max-width: 84px;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 </style>

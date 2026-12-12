@@ -49,12 +49,6 @@ body,
 	border-radius: 18px;
 }
 
-/* Framework7's transparent navbar hides the title along with the background
-   until the page scrolls; the launcher's title stays. */
-.page[data-name='launcher'] .navbar-transparent .title {
-	opacity: 1 !important;
-}
-
 /* Framework7's popovers are 260px wide, most of a phone-sized window. */
 .tool-menu {
 	--f7-popover-width: 180px;

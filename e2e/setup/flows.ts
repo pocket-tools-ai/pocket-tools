@@ -36,8 +36,7 @@ declare global {
 	}
 }
 
-/** What a right click on the tool offers, in a menu over its tile. */
-export async function toolAction(app: App, action: 'delete') {
+export async function openToolMenu(app: App) {
 	// The WebDriver server's right click sends no contextmenu event, which is
 	// what a right click opens the menu with.
 	const tile = await app.$('tool-tile');
@@ -46,7 +45,19 @@ export async function toolAction(app: App, action: 'delete') {
 			tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
 		tile,
 	);
-	await app.$(`tool-menu-${action}`).click();
+}
+
+type ToolAction = 'delete' | 'share' | 'edit';
+
+// The WebDriver server clicks the element itself, and a menu item is tapped
+// on its link.
+export const toolMenuItem = (app: App, action: ToolAction) =>
+	app.browser.$(`[data-testid="tool-menu-${action}"] .item-link`);
+
+/** What a right click on the tool offers, in a menu over its tile. */
+export async function toolAction(app: App, action: ToolAction) {
+	await openToolMenu(app);
+	await toolMenuItem(app, action).click();
 }
 
 export function dialog(app: App) {
