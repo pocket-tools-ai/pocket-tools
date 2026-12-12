@@ -287,7 +287,7 @@ pub async fn file_of(device: &Device, tool_id: &str, path: &str) -> String {
 /// Opens the tool, as someone using it would, until a newer version is ready
 /// for it, then closes it: it moves to the version. Gives the hash of the
 /// bundle it now runs.
-pub async fn reopen_on_newer_version(device: &Device, tool_id: &str) -> String {
+pub async fn reopen_on_newer_version(device: &Device, tool_id: &str) -> tool::BundleHash {
     let before = record(device, tool_id).bundle_hash;
     device.tools.open(tool_id).await.unwrap();
     until("a newer version is ready", async || {

@@ -10,7 +10,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use tool::{Tool, ToolBundle};
+use tool::{BundleHash, Tool, ToolBundle};
 use tool_node::{MAX_UNPACKED_BYTES, ToolNode, Update, Version};
 
 use super::{Tools, ToolsError, locked, off_the_runtime, write};
@@ -22,9 +22,9 @@ const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 /// A newer version its node fetched and checked, for the tool to move to.
 pub(super) struct ReadyUpdate {
     tool: Arc<Tool>,
-    bundle_hash: String,
+    bundle_hash: BundleHash,
     /// The author's zip it is an edit of, if it is this person's own edit.
-    edited_from: Option<String>,
+    edited_from: Option<BundleHash>,
 }
 
 /// The zips of tools' versions, fetched through the mailbox.
@@ -34,14 +34,10 @@ pub(super) struct AppBundles {
 
 #[tool_node::async_trait]
 impl tool_node::Bundles for AppBundles {
-    async fn fetch(&self, hash: &str) -> Result<Vec<u8>, String> {
+    async fn fetch(&self, hash: &BundleHash) -> Result<Vec<u8>, String> {
         let zip = self.sharing.fetch(hash).await;
         zip.map_err(|error| error.to_string())
     }
-}
-
-pub(super) fn hex(hash: blake3::Hash) -> String {
-    hash.to_hex().to_string()
 }
 
 impl Tools {
@@ -56,7 +52,7 @@ impl Tools {
         if tool.origin().is_none() {
             return Ok(Ok(tool));
         }
-        let network = hex(tool.network_id());
+        let network = tool.network_id();
         if let Some(installed) = self
             .recorded()
             .into_iter()
@@ -99,7 +95,7 @@ impl Tools {
             let bundle = checked.bundle().made_by(&self.me()?, &nonce);
             off_the_runtime(move || Ok(bundle.compile()?)).await?
         };
-        let network_id = hex(tool.network_id());
+        let network_id = tool.network_id();
         if let Some(installed) = self
             .recorded()
             .into_iter()
@@ -109,7 +105,9 @@ impl Tools {
         }
         let tool = Arc::new(tool);
         let bundle_hash = if joining {
-            self.blobs.put(&tool.bundle().to_zip()?).await?
+            let zip = tool.bundle().to_zip()?;
+            self.blobs.put(&zip).await?;
+            BundleHash::of(&zip)
         } else {
             self.publish(&tool, &tool, false, None).await?
         };
@@ -136,12 +134,12 @@ impl Tools {
         next: &Arc<Tool>,
         shared: bool,
         accepts: Option<&str>,
-    ) -> Result<String, ToolsError> {
+    ) -> Result<BundleHash, ToolsError> {
         let zip = next.bundle().to_zip()?;
         let version = Version {
             hash: String::new(),
-            bundle: hex(blake3::hash(&zip)),
-            rules: next.rules_hash().to_string(),
+            bundle: BundleHash::of(&zip),
+            rules: next.rules_hash(),
             accepts: accepts.map(str::to_string),
         };
         self.with_node(running.clone(), async |node| {
@@ -152,7 +150,7 @@ impl Tools {
             if shared {
                 self.sharing.share(zip).await?;
             }
-            node.publish_version_accepting(&version.bundle, &version.rules, accepts)
+            node.publish_version_accepting(version.bundle, version.rules, accepts)
                 .await?;
             Ok::<_, ToolsError>(version.bundle)
         })
@@ -163,11 +161,11 @@ impl Tools {
     /// by. From then on its newer versions go there too, for those who have
     /// it to fetch. It is the author's version that is shared: this person's
     /// own edit of its look is not something anyone can install.
-    pub async fn share(&self, tool_id: &str) -> Result<String, ToolsError> {
+    pub async fn share(&self, tool_id: &str) -> Result<BundleHash, ToolsError> {
         let record = self
             .record(tool_id)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
-        let official = record.edited_from.as_ref().unwrap_or(&record.bundle_hash);
+        let official = record.edited_from.unwrap_or(record.bundle_hash);
         let zip = self.blobs.read(official).await.ok_or(ToolsError::NoZip)?;
         let hash = self.sharing.share(zip).await?;
         let _changing = self.changing.lock().await;
@@ -193,7 +191,7 @@ impl Tools {
         tool_id: &str,
         files: ToolBundle,
         accepts: Option<&str>,
-    ) -> Result<String, ToolsError> {
+    ) -> Result<BundleHash, ToolsError> {
         let record = self
             .record(tool_id)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
@@ -205,14 +203,13 @@ impl Tools {
             ));
         }
         let (next, zip) = next_version(files, &current).await?;
-        if hex(blake3::hash(&zip)) == record.bundle_hash {
+        if BundleHash::of(&zip) == record.bundle_hash {
             return Err(ToolsError::Refused("nothing changed".to_string()));
         }
         // Those who have the tool fetch it from the mailbox.
         let shared = record.shared && self.mailbox_url.is_some();
         let bundle_hash = self.publish(&current, &next, shared, accepts).await?;
-        self.move_to(record, next, bundle_hash.clone(), None)
-            .await?;
+        self.move_to(record, next, bundle_hash, None).await?;
         Ok(bundle_hash)
     }
 
@@ -225,8 +222,8 @@ impl Tools {
         &self,
         record: ToolRecord,
         tool: Arc<Tool>,
-        bundle_hash: String,
-        edited_from: Option<String>,
+        bundle_hash: BundleHash,
+        edited_from: Option<BundleHash>,
     ) -> Result<(), ToolsError> {
         let tool_id = record.tool_id.clone();
         if self.is_open(&tool_id).await {
@@ -248,11 +245,11 @@ impl Tools {
     async fn move_record(
         &self,
         record: ToolRecord,
-        bundle_hash: String,
-        edited_from: Option<String>,
+        bundle_hash: BundleHash,
+        edited_from: Option<BundleHash>,
     ) -> Result<(), ToolsError> {
-        let before = [Some(record.bundle_hash.clone()), record.edited_from.clone()];
-        let now = [Some(bundle_hash.clone()), edited_from.clone()];
+        let before = [Some(record.bundle_hash), record.edited_from];
+        let now = [Some(bundle_hash), edited_from];
         self.save_record(ToolRecord {
             bundle_hash,
             edited_from,
@@ -264,7 +261,7 @@ impl Tools {
             .filter(|zip| !now.contains(zip))
             .flatten()
         {
-            self.blobs.forget(&previous).await?;
+            self.blobs.forget(previous).await?;
         }
         Ok(())
     }
@@ -278,7 +275,7 @@ impl Tools {
             return;
         };
         let running = record.bundle_hash;
-        let official = record.edited_from.unwrap_or_else(|| running.clone());
+        let official = record.edited_from.unwrap_or(running);
         let ready_updates = self.ready_updates.clone();
         let announce = self.announce_update.clone();
         let id = tool_id.to_string();

@@ -67,7 +67,7 @@ impl Tools {
     ) -> Result<T, CommandError> {
         let node = self.hold(&tool, None).await?;
         let done = work(&node).await;
-        let network = tool.network_id().to_hex().to_string();
+        let network = tool.network_id().to_string();
         let mut networks = self.networks.lock().await;
         if let Some(open) = networks.open.get_mut(&network) {
             open.working -= 1;
@@ -84,7 +84,7 @@ impl Tools {
         tool: &Arc<Tool>,
         opened_as: Option<&str>,
     ) -> Result<Arc<ToolNode>, CommandError> {
-        let network = tool.network_id().to_hex().to_string();
+        let network = tool.network_id().to_string();
         let mut networks = self.networks.lock().await;
         if !networks.open.contains_key(&network) {
             // Its databases are still in use until the node that is leaving

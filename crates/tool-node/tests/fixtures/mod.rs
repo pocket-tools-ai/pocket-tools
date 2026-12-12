@@ -113,13 +113,13 @@ pub async fn open_list(
 ) -> tool_node::ToolNode {
     let author = author.verifying_key().to_hex();
     let tool = list_tool_of(&author, "");
-    let rules = tool.rules_hash().to_string();
+    let rules = tool.rules_hash();
     let bundle = tool.bundle().hash().unwrap();
     let node = tool_node::ToolNode::open(tool, credentials.clone(), bundles(), dir)
         .await
         .unwrap();
     if node.author() == author && node.store().versions().unwrap().is_empty() {
-        node.publish_version(&bundle, &rules).await.unwrap();
+        node.publish_version(bundle, rules).await.unwrap();
     }
     node
 }
@@ -213,11 +213,11 @@ pub fn published(
 
 /// Zips kept in memory, shared by every device of a test as a mailbox would.
 #[derive(Default)]
-pub struct MemoryBundles(std::sync::Mutex<std::collections::HashMap<String, Vec<u8>>>);
+pub struct MemoryBundles(std::sync::Mutex<std::collections::HashMap<tool::BundleHash, Vec<u8>>>);
 
 #[async_trait::async_trait]
 impl tool_node::Bundles for MemoryBundles {
-    async fn fetch(&self, hash: &str) -> Result<Vec<u8>, String> {
+    async fn fetch(&self, hash: &tool::BundleHash) -> Result<Vec<u8>, String> {
         let kept = self.0.lock().unwrap().get(hash).cloned();
         kept.ok_or_else(|| format!("nobody has the zip {hash}"))
     }

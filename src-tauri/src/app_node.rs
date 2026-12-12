@@ -11,6 +11,7 @@ use p2panda::{
 use serde::{Deserialize, Serialize};
 use tokio::{sync::watch, task::JoinHandle};
 use tokio_stream::StreamExt;
+use tool::{BundleHash, NetworkId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -37,10 +38,9 @@ pub enum AppNodeError {
 pub struct ToolRecord {
     pub tool_id: String,
     /// The zip the tool runs.
-    pub bundle_hash: String,
-    /// The network of the tool's data: its origin's, the same whatever
-    /// version it runs.
-    pub network_id: String,
+    pub bundle_hash: BundleHash,
+    /// Its origin's, the same whatever version it runs.
+    pub network_id: NetworkId,
     /// Shared by link, or installed from someone: its author's newer
     /// versions go to the mailbox for others to fetch. A tool never shared
     /// stays on the device.
@@ -48,7 +48,7 @@ pub struct ToolRecord {
     /// When the tool runs this person's own edit of its look, the zip of the
     /// author's version the edit was made on: what is shared, and what the
     /// author's newer versions are told from.
-    pub edited_from: Option<String>,
+    pub edited_from: Option<BundleHash>,
 }
 
 /// What can be published in the personal space.
@@ -217,8 +217,8 @@ mod tests {
         let credentials = Credentials::generate();
         let record = ToolRecord {
             tool_id: "compra".to_string(),
-            bundle_hash: "a".repeat(64),
-            network_id: "b".repeat(64),
+            bundle_hash: "a".repeat(64).parse().unwrap(),
+            network_id: "b".repeat(64).parse().unwrap(),
             shared: false,
             edited_from: None,
         };

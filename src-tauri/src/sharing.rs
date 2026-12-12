@@ -4,6 +4,7 @@
 
 use iroh::{Endpoint, EndpointAddr};
 use iroh_blobs::Hash;
+use tool::BundleHash;
 
 use crate::{blobs::Blobs, links::MAX_ZIP_BYTES};
 
@@ -17,8 +18,6 @@ pub enum SharingError {
     NoMailbox,
     #[error("the mailbox could not be reached: {0}")]
     Mailbox(String),
-    #[error("{0} is not a tool's hash")]
-    NotAHash(String),
     #[error("the tool could not be fetched: {0}")]
     Fetch(String),
     #[error("the tool is larger than {MAX_ZIP_BYTES} bytes")]
@@ -47,9 +46,9 @@ impl Sharing {
 
     /// Hands the tool's zip to the mailbox; returns the hash a link names it
     /// by. The mailbox keeps it for a week.
-    pub async fn share(&self, zip: Vec<u8>) -> Result<String, SharingError> {
+    pub async fn share(&self, zip: Vec<u8>) -> Result<BundleHash, SharingError> {
         let url = self.mailbox_url.as_deref().ok_or(SharingError::NoMailbox)?;
-        let hash = blake3::hash(&zip).to_hex().to_string();
+        let hash = BundleHash::of(&zip);
         self.http
             .post(format!("{url}/blobs/upload"))
             .body(zip)
@@ -63,15 +62,13 @@ impl Sharing {
     /// The tool a link names, fetched from the mailbox into this device's
     /// blobs, which keep it only once it is installed. Check it before
     /// installing it: whoever shared it may not have.
-    pub async fn fetch(&self, hash: &str) -> Result<Vec<u8>, SharingError> {
+    pub async fn fetch(&self, hash: &BundleHash) -> Result<Vec<u8>, SharingError> {
         // Installed already, or fetched before: no need for the mailbox, which
         // may have dropped it or be out of reach.
         if let Some(zip) = self.blobs.read(hash).await {
             return Ok(zip);
         }
-        let hash: Hash = hash
-            .parse()
-            .map_err(|_| SharingError::NotAHash(hash.to_string()))?;
+        let hash = Hash::from_bytes(*hash.as_bytes());
         let mailbox = self.mailbox().await?;
         let alpn = p2panda_core::Hash::digest([iroh_blobs::ALPN, &MAILBOX_NETWORK_ID].concat());
         let connection = self

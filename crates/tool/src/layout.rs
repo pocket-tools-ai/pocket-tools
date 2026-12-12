@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{Manifest, Problem, ProblemKind};
+use crate::{Manifest, Problem, ProblemKind, RulesHash};
 
 pub const MANIFEST_PATH: &str = "manifest.json";
 /// What the tool is from the day it is made; see `Origin`.
@@ -62,7 +62,7 @@ pub(crate) fn sort(
 }
 
 /// Whether the text is a hash as tools write them: 64 lowercase hex digits.
-pub fn is_hash(text: &str) -> bool {
+pub(crate) fn is_hash(text: &str) -> bool {
     is_hex(text, 64)
 }
 
@@ -82,24 +82,42 @@ pub(crate) fn origin(
     if !files.contains_key(ORIGIN_PATH) {
         return None;
     }
-    match parse_json::<crate::Origin>(files, ORIGIN_PATH) {
-        Ok(origin)
-            if is_hash(&origin.author)
-                && is_hex(&origin.nonce, 32)
-                && is_hash(&origin.rules)
-                && origin.cloned_from.as_deref().is_none_or(is_hash) =>
-        {
-            Some(origin)
-        }
-        Ok(_) => {
-            problems.push(Problem::new(ORIGIN_PATH, ProblemKind::InvalidOrigin));
-            None
-        }
+    let written = match parse_json::<WrittenOrigin>(files, ORIGIN_PATH) {
+        Ok(written) => written,
         Err(kind) => {
             problems.push(Problem::new(ORIGIN_PATH, kind));
-            None
+            return None;
         }
+    };
+    let origin = (is_hash(&written.author) && is_hex(&written.nonce, 32))
+        .then(|| {
+            Some(crate::Origin {
+                rules: written.rules.parse().ok()?,
+                cloned_from: match written.cloned_from {
+                    Some(network) => Some(network.parse().ok()?),
+                    None => None,
+                },
+                author: written.author,
+                nonce: written.nonce,
+            })
+        })
+        .flatten();
+    if origin.is_none() {
+        problems.push(Problem::new(ORIGIN_PATH, ProblemKind::InvalidOrigin));
     }
+    origin
+}
+
+/// `origin.json` as it is written, so that well-formed JSON with something
+/// that is not hex in it is an invalid origin rather than invalid JSON.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct WrittenOrigin {
+    author: String,
+    nonce: String,
+    rules: String,
+    #[serde(default)]
+    cloned_from: Option<String>,
 }
 
 /// Each topic type's files under `topics/`, sorted by what they are. Problems
@@ -126,16 +144,19 @@ pub(crate) fn sort_topics(
 pub(crate) fn history(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> BTreeMap<String, BTreeMap<String, Vec<u8>>> {
-    let mut history: BTreeMap<String, BTreeMap<String, Vec<u8>>> = BTreeMap::new();
+) -> BTreeMap<RulesHash, BTreeMap<String, Vec<u8>>> {
+    let mut history: BTreeMap<RulesHash, BTreeMap<String, Vec<u8>>> = BTreeMap::new();
     for (path, contents) in files {
         let Some(inside) = path.strip_prefix(HISTORY_DIR) else {
             continue;
         };
         match inside.split_once('/') {
-            Some((hash, rest)) if is_hash(hash) && rest.starts_with(TOPICS_DIR) => {
+            Some((hash, rest))
+                if rest.starts_with(TOPICS_DIR)
+                    && let Ok(hash) = hash.parse() =>
+            {
                 history
-                    .entry(hash.to_string())
+                    .entry(hash)
                     .or_default()
                     .insert(rest.to_string(), contents.clone());
             }
@@ -147,7 +168,7 @@ pub(crate) fn history(
 
 /// Only the files under `topics/` count: a tool whose look changes keeps its
 /// rules.
-pub(crate) fn rules_hash(files: &BTreeMap<String, Vec<u8>>) -> blake3::Hash {
+pub(crate) fn rules_hash(files: &BTreeMap<String, Vec<u8>>) -> RulesHash {
     let mut hasher = blake3::Hasher::new();
     for (path, contents) in files {
         if !path.starts_with(TOPICS_DIR) {
@@ -159,7 +180,7 @@ pub(crate) fn rules_hash(files: &BTreeMap<String, Vec<u8>>) -> blake3::Hash {
         hasher.update(&(contents.len() as u64).to_le_bytes());
         hasher.update(contents);
     }
-    hasher.finalize()
+    hasher.finalize().into()
 }
 
 fn sort_topic_file(

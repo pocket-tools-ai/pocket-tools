@@ -7,7 +7,7 @@ use std::{
 
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::{BundleError, Tool, ToolError, compile, layout};
+use crate::{BundleError, BundleHash, NetworkId, Tool, ToolError, compile, layout};
 
 /// Larger files are libraries nobody should read or rewrite line by line.
 const MAX_READABLE_BYTES: usize = 100 * 1024;
@@ -56,15 +56,14 @@ impl ToolBundle {
     pub fn cloned_by(mut self, original: &Tool, author: &str, nonce: &str) -> Self {
         self.files
             .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
-        let cloned_from = original.network_id().to_hex().to_string();
-        self.with_origin(author, nonce, Some(&cloned_from))
+        self.with_origin(author, nonce, Some(original.network_id()))
     }
 
-    fn with_origin(mut self, author: &str, nonce: &str, cloned_from: Option<&str>) -> Self {
-        let rules = layout::rules_hash(&self.files).to_hex().to_string();
+    fn with_origin(mut self, author: &str, nonce: &str, cloned_from: Option<NetworkId>) -> Self {
+        let rules = layout::rules_hash(&self.files).to_string();
         let mut origin = serde_json::json!({ "author": author, "nonce": nonce, "rules": rules });
         if let Some(cloned_from) = cloned_from {
-            origin["clonedFrom"] = cloned_from.into();
+            origin["clonedFrom"] = cloned_from.to_string().into();
         }
         self.files.insert(
             layout::ORIGIN_PATH.to_string(),
@@ -87,8 +86,8 @@ impl ToolBundle {
                 .insert(layout::ORIGIN_PATH.to_string(), origin.clone()),
             None => self.files.remove(layout::ORIGIN_PATH),
         };
-        let rules = layout::rules_hash(&self.files).to_hex().to_string();
-        let previous_rules = previous.rules_hash().to_string();
+        let rules = layout::rules_hash(&self.files);
+        let previous_rules = previous.rules_hash();
         for (path, contents) in previous.files() {
             if path.starts_with(layout::HISTORY_DIR) {
                 self.files.insert(path.clone(), contents.clone());
@@ -147,9 +146,9 @@ impl ToolBundle {
         Self::new(files)
     }
 
-    /// The hash of the zip, which names these files whatever zip they came in.
-    pub fn hash(&self) -> Result<String, BundleError> {
-        Ok(blake3::hash(&self.to_zip()?).to_hex().to_string())
+    /// Names these files whatever zip they came in.
+    pub fn hash(&self) -> Result<BundleHash, BundleError> {
+        Ok(BundleHash::of(&self.to_zip()?))
     }
 
     /// The same files always give the same zip, so its hash names the tool.

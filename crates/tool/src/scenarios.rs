@@ -136,7 +136,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
 
 fn has_own_rules(tool: &Tool, topic_type: &str, op_type: &str) -> bool {
     matches!(
-        tool.op_type(tool.rules_hash(), topic_type, op_type),
+        tool.op_type(&tool.rules_hash().to_string(), topic_type, op_type),
         Ok(OpTypeLookup::DefinedByTool(OpType {
             rules: OpRules::DefinedByTool { .. },
             ..

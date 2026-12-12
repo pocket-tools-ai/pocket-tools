@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use tool::NetworkId;
 use tool_node::Update;
 
 use crate::tools::{
@@ -27,22 +28,19 @@ async fn making_a_tool_makes_this_device_its_author() {
     // tool is named after it.
     let origin = tool.origin().unwrap();
     assert_eq!(origin.author, marta.author());
-    assert_eq!(origin.rules, tool.rules_hash().to_string());
+    assert_eq!(origin.rules, tool.rules_hash());
     assert_eq!(
         tool.network_id(),
-        blake3::hash(&tool.files()["origin.json"])
+        NetworkId::of(&tool.files()["origin.json"])
     );
-    assert_eq!(
-        record(&marta, &compra).network_id,
-        tool.network_id().to_hex().to_string()
-    );
+    assert_eq!(record(&marta, &compra).network_id, tool.network_id());
 
     // Its first version is published: it pins the bundle the tool runs.
     let node = marta.tools.open(&compra).await.unwrap();
     let versions = node.store().versions().unwrap();
     assert_eq!(versions.len(), 1);
     assert_eq!(versions[0].bundle, record(&marta, &compra).bundle_hash);
-    assert_eq!(versions[0].rules, tool.rules_hash().to_string());
+    assert_eq!(versions[0].rules, tool.rules_hash());
     add_item(&marta, &compra, "pomes").await;
 
     // The same files again make another tool, with its own data.
@@ -165,13 +163,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     let first = [(martas_key.as_str(), "pomes"), (joans_key.as_str(), "pa")];
     until_items(&marta, &compra, &first).await;
     until_items(&joan, &joans, &first).await;
-    let first_rules = marta
-        .tools
-        .get(&compra)
-        .await
-        .unwrap()
-        .rules_hash()
-        .to_string();
+    let first_rules = marta.tools.get(&compra).await.unwrap().rules_hash();
 
     // Marta's tool now wants a quantity on every item. Joan has the tool
     // open on the first version, and keeps it open.
@@ -190,7 +182,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     let new_bundle = marta.tools.get(&compra).await.unwrap();
     assert_eq!(
         new_bundle.earlier_rules().collect::<Vec<_>>(),
-        vec![first_rules.as_str()]
+        vec![first_rules]
     );
 
     // What was written under the first rules is still there, by whoever
@@ -227,7 +219,11 @@ async fn new_rules_leave_what_was_written_as_it_was() {
             .flat_map(|log| log.ops)
             .find(|op| op.payload["text"] == "ous")
             .unwrap();
-        assert_eq!(ous.rules, first_rules, "a tool tells old data by its rules");
+        assert_eq!(
+            ous.rules,
+            first_rules.to_string(),
+            "a tool tells old data by its rules"
+        );
     }
 
     // Joan's old interface never reads what the new rules made.
@@ -298,7 +294,10 @@ async fn only_the_author_publishes_versions() {
     // signed.
     let node = joan.tools.open(&joans).await.unwrap();
     let forged = node
-        .publish_version(&"ab".repeat(32), &"cd".repeat(32))
+        .publish_version(
+            "ab".repeat(32).parse().unwrap(),
+            "cd".repeat(32).parse().unwrap(),
+        )
         .await;
     assert!(forged.is_err());
     until("Marta's version reaches Joan", async || {
@@ -318,7 +317,7 @@ async fn until_refused(device: &Device, tool_id: &str, count: usize) {
         let node = device.tools.node(tool_id).await.unwrap();
         let arrived = node.store().versions().unwrap().len() == count;
         let running = record(device, tool_id).bundle_hash;
-        let refused = matches!(node.update(&running).await.unwrap(), Update::Refused(_));
+        let refused = matches!(node.update(running).await.unwrap(), Update::Refused(_));
         (arrived && refused).then_some(())
     })
     .await;
@@ -381,19 +380,14 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
             .map(|(path, contents)| (path.clone(), contents.clone()))
             .collect(),
     );
-    let rules = forgetful
-        .clone()
-        .compile()
-        .unwrap()
-        .rules_hash()
-        .to_string();
+    let rules = forgetful.clone().compile().unwrap().rules_hash();
     let hash = marta
         .sharing
         .share(forgetful.to_zip().unwrap())
         .await
         .unwrap();
     let node = marta.tools.open(&compra).await.unwrap();
-    node.publish_version(&hash, &rules).await.unwrap();
+    node.publish_version(hash, rules).await.unwrap();
 
     joan.tools.open(&joans).await.unwrap();
     until_refused(&joan, &joans, 3).await;
@@ -418,7 +412,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     let joans = joan.install_link(&marta.share(&compra).await).await;
     let before = record(&joan, &joans);
     let current = marta.tools.get(&compra).await.unwrap();
-    let old_rules = current.rules_hash().to_string();
+    let old_rules = current.rules_hash();
 
     // New rules, published as if they were the old ones.
     let relabelled = bundle(with_quantities("Compra")).as_version_after(&current);
@@ -429,7 +423,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
         .unwrap();
     {
         let node = marta.tools.open(&compra).await.unwrap();
-        node.publish_version(&hash, &old_rules).await.unwrap();
+        node.publish_version(hash, old_rules).await.unwrap();
     }
     joan.tools.open(&joans).await.unwrap();
     until_refused(&joan, &joans, 2).await;
@@ -465,7 +459,7 @@ async fn a_version_with_another_origin_is_refused() {
     let joans = joan.install_link(&marta.share(&compra).await).await;
     let before = record(&joan, &joans);
     let current = marta.tools.get(&compra).await.unwrap();
-    let rules = current.rules_hash().to_string();
+    let rules = current.rules_hash();
 
     // A version whose bundle has another origin: it is another tool's
     // bundle, published in this one's network.
@@ -486,7 +480,7 @@ async fn a_version_with_another_origin_is_refused() {
         .unwrap();
     {
         let node = marta.tools.open(&compra).await.unwrap();
-        node.publish_version(&hash, &rules).await.unwrap();
+        node.publish_version(hash, rules).await.unwrap();
     }
     joan.tools.open(&joans).await.unwrap();
     until_refused(&joan, &joans, 2).await;
@@ -535,7 +529,7 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     // is in her tool's network, where no version of hers pins it.
     let another_look = asks_for_the_password(real.files().clone());
     let claimed = another_look.clone().compile().unwrap();
-    assert_eq!(claimed.network_id().to_hex().to_string(), network);
+    assert_eq!(claimed.network_id(), network);
 
     // Or with their own name on it as the author: that is another tool, in
     // a network of its own, which they never published either.
@@ -547,13 +541,7 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
         serde_json::to_vec(&origin).unwrap(),
     );
     let another_author = asks_for_the_password(files);
-    let its_network = another_author
-        .clone()
-        .compile()
-        .unwrap()
-        .network_id()
-        .to_hex()
-        .to_string();
+    let its_network = another_author.clone().compile().unwrap().network_id();
     assert_ne!(its_network, network);
 
     let (first, second) = tokio::join!(
@@ -581,7 +569,7 @@ async fn uninstalling_takes_the_tool_and_its_data_away() {
     assert!(
         !marta
             .files
-            .network_dir(&network)
+            .network_dir(&network.to_string())
             .unwrap()
             .join("data.db")
             .exists()

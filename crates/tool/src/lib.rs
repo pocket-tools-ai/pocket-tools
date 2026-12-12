@@ -1,6 +1,7 @@
 mod bundle;
 mod compile;
 mod error;
+mod hashes;
 mod layout;
 mod notification;
 mod op;
@@ -16,7 +17,8 @@ use std::collections::BTreeMap;
 
 pub use bundle::{ListedFile, ToolBundle};
 pub use error::{BundleError, ToolError};
-pub use layout::{HISTORY_DIR, MANIFEST_PATH, ORIGIN_PATH, is_hash};
+pub use hashes::{BundleHash, NetworkId, NotAHash, RulesHash};
+pub use layout::{HISTORY_DIR, MANIFEST_PATH, ORIGIN_PATH};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
 pub use op::Op;
 pub use playground::Playground;
@@ -57,13 +59,13 @@ pub struct Origin {
     pub author: String,
     /// Tells apart two tools the same author makes with the same rules.
     pub nonce: String,
-    /// The hash of the rules files the tool began with: its first version
-    /// has them, so a tool's network can only begin one way.
-    pub rules: String,
-    /// The network of the tool this one was cloned from, if it was: only a
-    /// pointer back, which nobody checks.
+    /// The rules the tool began with: its first version has them, so a
+    /// tool's network can only begin one way.
+    pub rules: RulesHash,
+    /// Only a pointer back to the tool this one was cloned from, which
+    /// nobody checks.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cloned_from: Option<String>,
+    pub cloned_from: Option<NetworkId>,
 }
 
 /// The topic every tool has for its own versions, which no tool can declare:
@@ -100,11 +102,10 @@ pub struct Tool {
     pub topic_types: BTreeMap<String, TopicType>,
     /// The earlier rules the bundle carries in `history/`, by the hash of
     /// their files: what was written under them is still judged by them.
-    history: BTreeMap<String, BTreeMap<String, TopicType>>,
-    /// The hash of today's rules files, in hex.
-    rules_hash: String,
+    history: BTreeMap<RulesHash, BTreeMap<String, TopicType>>,
+    rules_hash: RulesHash,
     origin: Option<Origin>,
-    network_id: blake3::Hash,
+    network_id: NetworkId,
     files: BTreeMap<String, Vec<u8>>,
 }
 
@@ -149,12 +150,12 @@ impl Tool {
         if self.is_private(topic_type).is_none() {
             return Err(UnknownOpType::TopicType(topic_type.to_string()));
         }
-        Ok(topic_id(&self.network_id.to_hex(), topic_type, key))
+        Ok(topic_id(&self.network_id.to_string(), topic_type, key))
     }
 
     /// The topic where the tool's author publishes its versions.
     pub fn versions_topic_id(&self) -> TopicId {
-        topic_id(&self.network_id.to_hex(), VERSIONS_TOPIC_TYPE, "")
+        topic_id(&self.network_id.to_string(), VERSIONS_TOPIC_TYPE, "")
     }
 
     /// Whether topics of this type are private, by today's rules or the
@@ -176,24 +177,29 @@ impl Tool {
         self.origin.as_ref()
     }
 
-    /// The hash of today's rules files, in hex: what the operations this
-    /// version writes say they were written under.
-    pub fn rules_hash(&self) -> &str {
-        &self.rules_hash
+    /// Today's rules: what the operations this version writes say they were
+    /// written under.
+    pub fn rules_hash(&self) -> RulesHash {
+        self.rules_hash
     }
 
     /// The rules with this hash: today's, or earlier ones the bundle
     /// carries.
-    pub fn rules(&self, rules: &str) -> Option<&BTreeMap<String, TopicType>> {
-        if rules == self.rules_hash {
+    pub fn rules(&self, rules: &RulesHash) -> Option<&BTreeMap<String, TopicType>> {
+        if *rules == self.rules_hash {
             return Some(&self.topic_types);
         }
         self.history.get(rules)
     }
 
-    /// The hashes of the earlier rules the bundle carries.
-    pub fn earlier_rules(&self) -> impl Iterator<Item = &str> {
-        self.history.keys().map(String::as_str)
+    /// The rules an operation says it was written under, which is what a
+    /// stranger claims: anything but a hash names none.
+    fn claimed_rules(&self, rules: &str) -> Option<&BTreeMap<String, TopicType>> {
+        self.rules(&rules.parse().ok()?)
+    }
+
+    pub fn earlier_rules(&self) -> impl Iterator<Item = RulesHash> {
+        self.history.keys().copied()
     }
 
     /// The operation type as the rules with this hash define it.
@@ -204,7 +210,7 @@ impl Tool {
         op_type: &str,
     ) -> Result<OpTypeLookup<'_>, UnknownOpType> {
         let topic = self
-            .rules(rules)
+            .claimed_rules(rules)
             .ok_or_else(|| UnknownOpType::Rules(rules.to_string()))?
             .get(topic_type)
             .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()))?;
@@ -229,7 +235,7 @@ impl Tool {
         message_type: &str,
     ) -> Result<&Schema, UnknownOpType> {
         let topic = self
-            .rules(rules)
+            .claimed_rules(rules)
             .ok_or_else(|| UnknownOpType::Rules(rules.to_string()))?
             .get(topic_type)
             .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()))?;
@@ -249,7 +255,7 @@ impl Tool {
     /// The network the tool's data lives in: its origin's, the same for
     /// every version. A bundle that is nobody's tool yet stands alone in the
     /// network of its rules.
-    pub fn network_id(&self) -> blake3::Hash {
+    pub fn network_id(&self) -> NetworkId {
         self.network_id
     }
 

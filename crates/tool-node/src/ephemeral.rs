@@ -208,10 +208,9 @@ fn accept(
     }
     let body: Body = serde_json::from_slice(bytes).ok()?;
     // Under rules the tool's author published, and this device carries.
+    let rules = body.rules.parse::<tool::RulesHash>().ok()?;
     let versions = store.versions().ok()?;
-    versions
-        .iter()
-        .find(|version| version.rules == body.rules)?;
+    versions.iter().find(|version| version.rules == rules)?;
     validate_message(
         store,
         &body.rules,

@@ -149,10 +149,10 @@ impl ToolStore {
         if !can_write(&database, &self.tool)? {
             return Err(NodeError::NoVersion);
         }
-        let rules = self.tool.rules_hash();
+        let rules = self.tool.rules_hash().to_string();
         let deps = database.heads(topic)?;
         self.tool
-            .validate_schema(rules, &topic_type, op_type, payload)
+            .validate_schema(&rules, &topic_type, op_type, payload)
             .map_err(Rejection::from)?;
         let draft = Op {
             hash: String::new(),
@@ -161,7 +161,7 @@ impl ToolStore {
             op_type: op_type.to_string(),
             payload: payload.clone(),
             deps: deps.clone(),
-            rules: rules.to_string(),
+            rules,
         };
         let causal_past = processors::CausalPast {
             database: &database,

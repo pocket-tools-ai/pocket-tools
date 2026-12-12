@@ -6,15 +6,12 @@
 //! An edit that changes the rules everyone shares waits for the author.
 
 use serde::Serialize;
-use tool::ToolBundle;
+use tool::{BundleHash, ToolBundle};
 use tool_node::{
     ChangeRequest, MAX_UNPACKED_BYTES, NodeError, Op, SpaceMember, Topic, Update, Version,
 };
 
-use super::{
-    Tools, ToolsError, off_the_runtime,
-    versions::{hex, next_version},
-};
+use super::{Tools, ToolsError, off_the_runtime, versions::next_version};
 use crate::links::MAX_ZIP_BYTES;
 
 /// How long an edit waits for the version it was made on to arrive.
@@ -25,7 +22,7 @@ const VERSIONS_PATIENCE: std::time::Duration = std::time::Duration::from_secs(15
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum EditOutcome {
     /// The author's: it is the tool's newest version.
-    Published { version: String },
+    Published { version: BundleHash },
     /// Anyone else's: it went to the author. `applied` if it runs on this
     /// device meanwhile, which only an edit of the look does.
     #[serde(rename_all = "camelCase")]
@@ -105,7 +102,7 @@ impl Tools {
             return Ok(EditOutcome::Published { version });
         }
         let (next, zip) = next_version(files, &current).await?;
-        let bundle_hash = hex(blake3::hash(&zip));
+        let bundle_hash = BundleHash::of(&zip);
         if bundle_hash == record.bundle_hash {
             return Err(ToolsError::Refused("nothing changed".to_string()));
         }
@@ -114,16 +111,13 @@ impl Tools {
         let applied = next.rules_hash() == current.rules_hash();
         // The author fetches it from the mailbox.
         self.sharing.share(zip.clone()).await?;
-        let official = record
-            .edited_from
-            .clone()
-            .unwrap_or_else(|| record.bundle_hash.clone());
-        let rules = next.rules_hash().to_string();
+        let official = record.edited_from.unwrap_or(record.bundle_hash);
+        let rules = next.rules_hash();
         let change_request = self
             .with_node(current, async |node| {
                 // Right after installing, the author's versions may still
                 // be on their way.
-                node.pins(&official, VERSIONS_PATIENCE).await;
+                node.pins(official, VERSIONS_PATIENCE).await;
                 let versions = node.store().versions()?;
                 let based_on = versions
                     .iter()
@@ -136,7 +130,7 @@ impl Tools {
                         )
                     })?;
                 let request =
-                    node.publish_change_request(&bundle_hash, &rules, &based_on.hash, summary);
+                    node.publish_change_request(bundle_hash, rules, &based_on.hash, summary);
                 Ok::<_, ToolsError>(request.await?)
             })
             .await??;
@@ -189,7 +183,7 @@ impl Tools {
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
         let tool = self.get(tool_id).await?;
         let author = tool.origin().map(|origin| origin.author.clone()) == Some(self.me()?);
-        let official = record.edited_from.as_ref().unwrap_or(&record.bundle_hash);
+        let official = record.edited_from.unwrap_or(record.bundle_hash);
         let (requests, update_refused) = self
             .with_node(tool, async |node| {
                 let requests = node.store().change_requests()?;
@@ -242,7 +236,7 @@ impl Tools {
         &self,
         tool_id: &str,
         change_request: &str,
-    ) -> Result<String, ToolsError> {
+    ) -> Result<BundleHash, ToolsError> {
         let _changing = self.changing.lock().await;
         let current = self.get(tool_id).await?;
         if current.origin().map(|origin| origin.author.clone()) != Some(self.me()?) {

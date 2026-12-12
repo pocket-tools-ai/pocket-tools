@@ -146,8 +146,8 @@ fn only_the_author_publishes_versions() {
     let fresh = self::store(first());
     let mine = tool_node::Version {
         hash: String::new(),
-        bundle: "b".repeat(64),
-        rules: first().rules_hash().to_string(),
+        bundle: "b".repeat(64).parse().unwrap(),
+        rules: first().rules_hash(),
         accepts: None,
     };
     assert!(matches!(
@@ -209,15 +209,15 @@ fn a_tools_versions_begin_with_the_rules_its_origin_names() {
     let fresh = self::store(first());
     let mut mine = tool_node::Version {
         hash: String::new(),
-        bundle: "b".repeat(64),
-        rules: rules(&stricter()),
+        bundle: "b".repeat(64).parse().unwrap(),
+        rules: stricter().rules_hash(),
         accepts: None,
     };
     assert!(matches!(
         fresh.prepare_version(AUTHOR, &mine),
         Err(NodeError::Rejected(Rejection::Version(_)))
     ));
-    mine.rules = rules(&first());
+    mine.rules = first().rules_hash();
     assert!(fresh.prepare_version(AUTHOR, &mine).is_ok());
 }
 
@@ -311,7 +311,7 @@ fn each_operation_is_judged_by_the_rules_it_names() {
     assert_eq!(read.rules, rules(&first()));
     assert_eq!(
         stricter().earlier_rules().collect::<Vec<_>>(),
-        vec![read.rules.as_str()]
+        vec![read.rules.parse().unwrap()]
     );
     // What this device writes is under its own bundle's rules.
     let refused = store.prepare(&topic, ANNA, "add-item", &json!({ "text": long }));
@@ -439,8 +439,8 @@ fn rules_that_were_replaced_do_not_come_back() {
     release(&fresh, "v2", 1, &stricter(), &["v1"]);
     let mut mine = tool_node::Version {
         hash: String::new(),
-        bundle: "c".repeat(64),
-        rules: rules(&first()),
+        bundle: "c".repeat(64).parse().unwrap(),
+        rules: first().rules_hash(),
         accepts: None,
     };
     assert!(matches!(
@@ -448,7 +448,7 @@ fn rules_that_were_replaced_do_not_come_back() {
         Err(NodeError::Rejected(Rejection::Version(_)))
     ));
     // The rules it has now, with another look, are no change of rules.
-    mine.rules = rules(&stricter());
+    mine.rules = stricter().rules_hash();
     assert!(fresh.prepare_version(AUTHOR, &mine).is_ok());
     release(&fresh, "v3", 2, &stricter(), &["v2"]);
     let published = fresh.versions().unwrap();
@@ -519,8 +519,8 @@ fn anyone_but_the_author_asks_for_changes() {
         hash: String::new(),
         author: String::new(),
         timestamp: 0,
-        bundle: "c".repeat(64),
-        rules: rules(&first()),
+        bundle: "c".repeat(64).parse().unwrap(),
+        rules: first().rules_hash(),
         based_on: "v2".to_string(),
         summary: "Lletra més clara".to_string(),
     };
@@ -546,7 +546,7 @@ fn the_author_publishes_versions_and_does_not_ask() {
     let mut nothing = tool_node::Version {
         hash: String::new(),
         bundle: restyled().bundle().hash().unwrap(),
-        rules: rules(&restyled()),
+        rules: restyled().rules_hash(),
         accepts: Some("v1".to_string()),
     };
     assert!(matches!(
@@ -563,8 +563,8 @@ fn the_author_publishes_versions_and_does_not_ask() {
         hash: String::new(),
         author: String::new(),
         timestamp: 0,
-        bundle: "c".repeat(64),
-        rules: rules(&first()),
+        bundle: "c".repeat(64).parse().unwrap(),
+        rules: first().rules_hash(),
         based_on: "v1".to_string(),
         summary: String::new(),
     };

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use tool::{Tool, ToolBundle};
 
-use super::{Tools, ToolsError, locked, off_the_runtime, versions::hex, write};
+use super::{Tools, ToolsError, locked, off_the_runtime, write};
 use crate::app_node::ToolRecord;
 
 /// What a clone's name may be.
@@ -29,7 +29,7 @@ impl Tools {
 
         // A clone is this device's own: never shared until it shares it.
         let bundle_hash = self.publish(&clone, &clone, false, None).await?;
-        let network_id = hex(clone.network_id());
+        let network_id = clone.network_id();
         let clone_id = write(&self.files, &clone)?;
         locked(&self.compiled).insert(clone_id.clone(), clone);
         self.save_record(ToolRecord {

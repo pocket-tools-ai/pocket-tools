@@ -252,7 +252,12 @@ impl MockBackend {
     ) -> Result<(), String> {
         let topic_type = &self.found(topic_id)?.topic.topic_type;
         self.tool
-            .validate_ephemeral(self.tool.rules_hash(), topic_type, message_type, payload)
+            .validate_ephemeral(
+                &self.tool.rules_hash().to_string(),
+                topic_type,
+                message_type,
+                payload,
+            )
             .map_err(|refusal| refusal.to_string())?;
         if payload.to_string().len() > MAX_EPHEMERAL_BYTES {
             return Err(format!(

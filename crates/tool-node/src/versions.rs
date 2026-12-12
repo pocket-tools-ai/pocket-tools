@@ -12,7 +12,7 @@
 //! ask for changes.
 
 use serde::{Deserialize, Serialize};
-use tool::{Tool, VERSIONS_TOPIC_TYPE, is_hash};
+use tool::{BundleHash, RulesHash, Tool, VERSIONS_TOPIC_TYPE};
 
 use crate::{Database, DatabaseError, Op, Topic};
 
@@ -31,10 +31,8 @@ pub struct Version {
     /// The hash of the operation that published it.
     #[serde(skip)]
     pub hash: String,
-    /// The hash of the bundle's zip.
-    pub bundle: String,
-    /// The hash of the bundle's rules files.
-    pub rules: String,
+    pub bundle: BundleHash,
+    pub rules: RulesHash,
     /// The change request this version takes in, if it does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accepts: Option<String>,
@@ -52,11 +50,11 @@ pub struct ChangeRequest {
     pub author: String,
     #[serde(skip)]
     pub timestamp: u64,
-    /// The hash of the whole edited bundle's zip.
-    pub bundle: String,
-    /// The hash of that bundle's rules files, as whoever asks says: the
-    /// author checks it against the bundle before accepting.
-    pub rules: String,
+    /// The whole edited bundle.
+    pub bundle: BundleHash,
+    /// As whoever asks says: the author checks it against the bundle before
+    /// accepting.
+    pub rules: RulesHash,
     /// The version it was made on: the hash of its operation.
     pub based_on: String,
     /// What changed, in a sentence.
@@ -125,17 +123,14 @@ pub fn check(
     let Ok(version) = serde_json::from_value::<Version>(op.payload.clone()) else {
         return Ok(Err(VersionRejection::Malformed));
     };
-    if !is_hash(&version.bundle) || !is_hash(&version.rules) {
-        return Ok(Err(VersionRejection::Malformed));
-    }
     if seq == 0 && version.rules != origin.rules {
         return Ok(Err(VersionRejection::NotTheOriginalRules));
     }
-    let before: Vec<String> = database
+    let before: Vec<RulesHash> = database
         .log_from(&tool.versions_topic_id(), &origin.author, 0)?
         .into_iter()
         .take_while(|(earlier, _)| *earlier < seq)
-        .filter_map(|(_, op)| op.payload["rules"].as_str().map(str::to_string))
+        .filter_map(|(_, op)| op.payload["rules"].as_str()?.parse().ok())
         .collect();
     let replaced = &before[..before.len().saturating_sub(1)];
     if before.last() != Some(&version.rules) && replaced.contains(&version.rules) {
@@ -179,9 +174,6 @@ fn check_change_request(
     let Ok(request) = serde_json::from_value::<ChangeRequest>(op.payload.clone()) else {
         return Ok(Err(VersionRejection::Malformed));
     };
-    if !is_hash(&request.bundle) || !is_hash(&request.rules) {
-        return Ok(Err(VersionRejection::Malformed));
-    }
     if request.summary.chars().count() > MAX_SUMMARY_CHARS {
         return Ok(Err(VersionRejection::SummaryTooLong));
     }
@@ -243,8 +235,8 @@ pub fn read(database: &Database, tool: &Tool) -> Result<Vec<Version>, DatabaseEr
 
 /// Each set of rules the tool has had, oldest first. Rules never come back
 /// once replaced, so each has one place here.
-pub fn rules_in_order(database: &Database, tool: &Tool) -> Result<Vec<String>, DatabaseError> {
-    let mut rules: Vec<String> = Vec::new();
+pub fn rules_in_order(database: &Database, tool: &Tool) -> Result<Vec<RulesHash>, DatabaseError> {
+    let mut rules: Vec<RulesHash> = Vec::new();
     for version in read(database, tool)? {
         if rules.last() != Some(&version.rules) {
             rules.push(version.rules);

@@ -1,5 +1,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
+use tool::BundleHash;
 
 use super::CommandError;
 
@@ -176,7 +177,7 @@ pub async fn accept_change_request(
     tools: State<'_, Tools>,
     tool_id: String,
     change_request: String,
-) -> Result<String, CommandError> {
+) -> Result<BundleHash, CommandError> {
     Ok(tools
         .accept_change_request(&tool_id, &change_request)
         .await?)

@@ -10,7 +10,7 @@ fn the_payload_must_fit_the_schema() {
     let tool = word_list(false, &[]);
     assert_eq!(
         tool.validate_schema(
-            tool.rules_hash(),
+            &tool.rules_hash().to_string(),
             "words",
             "add-word",
             &json!({ "word": "poma" })
@@ -19,7 +19,7 @@ fn the_payload_must_fit_the_schema() {
     );
     assert!(matches!(
         tool.validate_schema(
-            tool.rules_hash(),
+            &tool.rules_hash().to_string(),
             "words",
             "add-word",
             &json!({ "word": 3 })
@@ -28,7 +28,7 @@ fn the_payload_must_fit_the_schema() {
     ));
     assert!(matches!(
         tool.validate_schema(
-            tool.rules_hash(),
+            &tool.rules_hash().to_string(),
             "words",
             "add-word",
             &json!({ "word": "poma", "extra": true })
@@ -41,13 +41,23 @@ fn the_payload_must_fit_the_schema() {
 fn unknown_topic_and_op_types_are_rejected() {
     let tool = word_list(false, &[]);
     assert_eq!(
-        tool.validate_schema(tool.rules_hash(), "songs", "add-word", &json!({})),
+        tool.validate_schema(
+            &tool.rules_hash().to_string(),
+            "songs",
+            "add-word",
+            &json!({})
+        ),
         Err(Rejection::UnknownOpType(UnknownOpType::TopicType(
             "songs".to_string()
         )))
     );
     assert!(matches!(
-        tool.validate_schema(tool.rules_hash(), "words", "delete-everything", &json!({})),
+        tool.validate_schema(
+            &tool.rules_hash().to_string(),
+            "words",
+            "delete-everything",
+            &json!({})
+        ),
         Err(Rejection::UnknownOpType(UnknownOpType::OpType { .. }))
     ));
 }
@@ -57,7 +67,7 @@ fn group_ops_pass_in_private_topics_only() {
     let private = word_list(true, &[]);
     assert_eq!(
         private.validate_schema(
-            private.rules_hash(),
+            &private.rules_hash().to_string(),
             "words",
             "add-member",
             &json!({ "anything": 1 })
@@ -67,7 +77,12 @@ fn group_ops_pass_in_private_topics_only() {
 
     let public = word_list(false, &[]);
     assert!(matches!(
-        public.validate_schema(public.rules_hash(), "words", "add-member", &json!({})),
+        public.validate_schema(
+            &public.rules_hash().to_string(),
+            "words",
+            "add-member",
+            &json!({})
+        ),
         Err(Rejection::UnknownOpType(_))
     ));
 }

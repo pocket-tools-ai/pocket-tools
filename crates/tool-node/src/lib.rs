@@ -49,7 +49,7 @@ use tokio::{sync::Mutex, task::JoinHandle};
 use tokio_stream::StreamExt;
 
 use processors::Envelope;
-use tool::Tool;
+use tool::{BundleHash, RulesHash, Tool};
 
 use mailbox::ToolMailboxStore;
 pub use mailbox::{AuthorLog, MailboxOperation};
@@ -300,13 +300,13 @@ impl ToolNode {
         self.publish_envelope(topic_id, envelope).await
     }
 
-    /// Publishes a version of the tool, as its author: the bundle with this
-    /// hash, whose rules files have this hash. Resolves with the hash of the
-    /// operation that says so.
+    /// Publishes a version of the tool, as its author: this bundle, whose
+    /// rules files have this hash. Resolves with the hash of the operation
+    /// that says so.
     pub async fn publish_version(
         &self,
-        bundle: &str,
-        rules: &str,
+        bundle: BundleHash,
+        rules: RulesHash,
     ) -> Result<String, ToolNodeError> {
         self.publish_version_accepting(bundle, rules, None).await
     }
@@ -314,14 +314,14 @@ impl ToolNode {
     /// The same, saying which change request the version takes in.
     pub async fn publish_version_accepting(
         &self,
-        bundle: &str,
-        rules: &str,
+        bundle: BundleHash,
+        rules: RulesHash,
         accepts: Option<&str>,
     ) -> Result<String, ToolNodeError> {
         let version = Version {
             hash: String::new(),
-            bundle: bundle.to_string(),
-            rules: rules.to_string(),
+            bundle,
+            rules,
             accepts: accepts.map(str::to_string),
         };
         let deps = self.store.prepare_version(&self.author(), &version)?;
@@ -329,14 +329,14 @@ impl ToolNode {
             .await
     }
 
-    /// Asks the tool's author for a change: the whole edited bundle with
-    /// this hash, whose rules files have this hash, made on the version
+    /// Asks the tool's author for a change: the whole edited bundle, whose
+    /// rules files have this hash, made on the version
     /// `based_on`. `summary` says what changed. Resolves with the request's
     /// hash.
     pub async fn publish_change_request(
         &self,
-        bundle: &str,
-        rules: &str,
+        bundle: BundleHash,
+        rules: RulesHash,
         based_on: &str,
         summary: &str,
     ) -> Result<String, ToolNodeError> {
@@ -344,8 +344,8 @@ impl ToolNode {
             hash: String::new(),
             author: String::new(),
             timestamp: 0,
-            bundle: bundle.to_string(),
-            rules: rules.to_string(),
+            bundle,
+            rules,
             based_on: based_on.to_string(),
             summary: summary.to_string(),
         };

@@ -144,8 +144,8 @@ impl Tools {
         fs::remove_dir_all(tool_dir(&self.files, tool_id)?)?;
         locked(&self.compiled).remove(tool_id);
         // Its databases are in use until its node has delivered and closed.
-        self.closed(&removed.network_id).await;
-        fs::remove_dir_all(self.files.network_dir(&removed.network_id)?)?;
+        self.closed(&removed.network_id.to_string()).await;
+        fs::remove_dir_all(self.files.network_dir(&removed.network_id.to_string())?)?;
         self.node
             .publish(PersonalOp::ToolRemoved {
                 tool_id: tool_id.to_string(),

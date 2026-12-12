@@ -16,7 +16,7 @@ use std::{
 };
 
 use futures::StreamExt;
-use tool::{Tool, ToolBundle};
+use tool::{BundleHash, Tool, ToolBundle};
 
 use crate::{Credentials, ToolNode, ToolNodeError, Version};
 
@@ -28,7 +28,7 @@ pub const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 pub trait Bundles: Send + Sync {
     /// The zip with this hash: from this device, or fetched from where zips
     /// are shared and kept.
-    async fn fetch(&self, hash: &str) -> Result<Vec<u8>, String>;
+    async fn fetch(&self, hash: &BundleHash) -> Result<Vec<u8>, String>;
 }
 
 /// Where a device stands with the author's newest version.
@@ -36,8 +36,8 @@ pub trait Bundles: Send + Sync {
 pub enum Update {
     /// It runs it.
     UpToDate,
-    /// Fetched and checked: the tool it makes, and the hash of its zip.
-    Ready { tool: Arc<Tool>, bundle: String },
+    /// Fetched and checked: the tool it makes, and its zip.
+    Ready { tool: Arc<Tool>, bundle: BundleHash },
     /// It could not be fetched for now: not the author's doing, so nothing
     /// is held against the version.
     Later(String),
@@ -101,9 +101,9 @@ impl ToolNode {
         }
     }
 
-    /// Whether the tool's author has published the bundle with this hash,
-    /// waiting up to `patience` for their versions to arrive.
-    pub async fn pins(&self, bundle: &str, patience: Duration) -> bool {
+    /// Whether the tool's author has published this bundle, waiting up to
+    /// `patience` for their versions to arrive.
+    pub async fn pins(&self, bundle: BundleHash, patience: Duration) -> bool {
         self.published(patience, |version| version.bundle == bundle)
             .await
     }
@@ -112,7 +112,7 @@ impl ToolNode {
     /// not pin the zip this device runs, fetches the one it pins and checks
     /// it: it must be that zip, the same tool, with the rules the version
     /// names, and carry the rules of every version before it.
-    pub async fn update(&self, running: &str) -> Result<Update, ToolNodeError> {
+    pub async fn update(&self, running: BundleHash) -> Result<Update, ToolNodeError> {
         let versions = self.store().versions()?;
         let Some(newest) = versions.last() else {
             return Ok(Update::UpToDate);
@@ -132,7 +132,7 @@ impl ToolNode {
             Err(error) => return Ok(Update::Later(error)),
         };
         // Whoever the zip came from, it must be the one named.
-        if blake3::hash(&zip).to_hex().as_str() != newest.bundle {
+        if BundleHash::of(&zip) != newest.bundle {
             return Ok(Update::Later(
                 "the zip that arrived is not the one the version names".to_string(),
             ));
@@ -163,7 +163,7 @@ impl ToolNode {
         }
         Ok(Update::Ready {
             tool: Arc::new(tool),
-            bundle: newest.bundle.clone(),
+            bundle: newest.bundle,
         })
     }
 
@@ -184,7 +184,7 @@ impl ToolNode {
     /// when one is ready or refused.
     pub async fn watch_updates(
         self: &Arc<Self>,
-        running: String,
+        running: BundleHash,
         on_update: impl Fn(Update) + Send + Sync + 'static,
     ) {
         let node: Weak<ToolNode> = Arc::downgrade(self);
@@ -195,7 +195,7 @@ impl ToolNode {
                 let Some(node) = node.upgrade() else {
                     return;
                 };
-                match node.update(&running).await {
+                match node.update(running).await {
                     Ok(Update::UpToDate) => {}
                     Ok(Update::Later(reason)) => {
                         eprintln!("A newer version will be fetched later: {reason}");
@@ -230,7 +230,7 @@ pub async fn published_by_its_author(
         if let Some(url) = mailbox_url {
             node.connect_mailbox(url).await;
         }
-        let published = node.pins(&bundle, patience).await;
+        let published = node.pins(bundle, patience).await;
         node.close().await;
         Ok(published)
     }

@@ -1,4 +1,4 @@
-use std::{io, path::Path, time::Duration};
+use std::{fmt::Display, io, path::Path, time::Duration};
 
 use iroh_blobs::{
     Hash,
@@ -48,8 +48,9 @@ impl Blobs {
         Ok(hash)
     }
 
-    pub async fn read(&self, hash: &str) -> Option<Vec<u8>> {
-        let hash: Hash = hash.parse().ok()?;
+    // Pictures and zips alike: whatever hash names the bytes.
+    pub async fn read(&self, hash: impl Display) -> Option<Vec<u8>> {
+        let hash: Hash = hash.to_string().parse().ok()?;
         match self.store.status(hash).await.ok()? {
             BlobStatus::Complete { .. } => {}
             _ => return None,
@@ -58,7 +59,7 @@ impl Blobs {
     }
 
     /// The garbage collector frees it once nothing else keeps it.
-    pub async fn forget(&self, hash: &str) -> io::Result<()> {
+    pub async fn forget(&self, hash: impl Display) -> io::Result<()> {
         self.store
             .tags()
             .delete(format!("{TAG_PREFIX}{hash}"))

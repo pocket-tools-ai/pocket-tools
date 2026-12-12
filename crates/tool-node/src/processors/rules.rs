@@ -1,4 +1,4 @@
-use tool::Tool;
+use tool::{RulesHash, Tool};
 
 use crate::{Database, DatabaseError, Status, StoredOp, versions};
 
@@ -31,15 +31,14 @@ pub fn find(
     tool: &Tool,
     received: &StoredOp,
 ) -> Result<Verdict, DatabaseError> {
-    let named = &received.op.rules;
     // Nothing that is not a hash will ever be a version's rules: refused
     // now, so it does not wait forever.
-    if !tool::is_hash(named) {
+    let Ok(named) = received.op.rules.parse::<RulesHash>() else {
         database.set_status(&received.op.hash, Status::Rejected)?;
         return Ok(Verdict::Rejected(Rejection::NoRules));
-    }
+    };
     let published = versions::rules_in_order(database, tool)?;
-    if !published.contains(named) || tool.rules(named).is_none() {
+    if !published.contains(&named) || tool.rules(&named).is_none() {
         return Ok(Verdict::Waiting);
     }
     Ok(Verdict::Found)
@@ -58,7 +57,10 @@ pub fn check_dependencies(
     received: &StoredOp,
 ) -> Result<Result<(), Rejection>, DatabaseError> {
     let in_order = versions::rules_in_order(database, tool)?;
-    let place = |rules: &str| in_order.iter().position(|published| published == rules);
+    let place = |rules: &str| {
+        let rules = rules.parse::<RulesHash>().ok()?;
+        in_order.iter().position(|published| *published == rules)
+    };
     let own = place(&received.op.rules);
     let reject = |rejection: Rejection| {
         database.set_status(&received.op.hash, Status::Rejected)?;

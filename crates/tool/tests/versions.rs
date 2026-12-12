@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use serde_json::json;
-use tool::{NoContext, Op, Origin, ProblemKind, Tool, ToolBundle, ToolError};
+use tool::{NetworkId, NoContext, Op, Origin, ProblemKind, Tool, ToolBundle, ToolError};
 
 fn list_files(validate: &str) -> BTreeMap<String, Vec<u8>> {
     [
@@ -73,7 +73,7 @@ fn a_tool_is_named_after_its_origin() {
     let origin = Origin {
         author: author(),
         nonce: nonce(),
-        rules: first.rules_hash().to_string(),
+        rules: first.rules_hash(),
         cloned_from: None,
     };
     assert_eq!(first.origin(), Some(&origin));
@@ -84,7 +84,7 @@ fn a_tool_is_named_after_its_origin() {
     );
     assert_eq!(
         first.network_id(),
-        blake3::hash(&first.files()["origin.json"])
+        NetworkId::of(&first.files()["origin.json"])
     );
 
     // Every later version carries the origin as it was written, so it is in
@@ -194,12 +194,9 @@ fn a_clone_is_a_tool_of_its_own_that_points_back() {
         .unwrap();
     let origin = clone.origin().unwrap();
     assert_eq!(origin.author, cloner);
-    assert_eq!(
-        origin.cloned_from,
-        Some(stricter.network_id().to_hex().to_string())
-    );
+    assert_eq!(origin.cloned_from, Some(stricter.network_id()));
     // It begins with the rules it was cloned with, and none of the past.
-    assert_eq!(origin.rules, stricter.rules_hash().to_string());
+    assert_eq!(origin.rules, stricter.rules_hash());
     assert_eq!(clone.earlier_rules().count(), 0);
     assert_ne!(clone.network_id(), stricter.network_id());
 
@@ -207,7 +204,7 @@ fn a_clone_is_a_tool_of_its_own_that_points_back() {
     let mut files = clone.files().clone();
     let pointing_nowhere = String::from_utf8(files["origin.json"].clone())
         .unwrap()
-        .replace(&stricter.network_id().to_hex().to_string(), "somewhere");
+        .replace(&stricter.network_id().to_string(), "somewhere");
     files.insert("origin.json".to_string(), pointing_nowhere.into_bytes());
     let refused = ToolBundle::new(files).unwrap().compile();
     assert!(
@@ -242,10 +239,10 @@ fn the_next_version_keeps_the_origin_and_the_rules_before_it() {
     assert_eq!(third.origin(), first.origin());
     assert_eq!(
         third.earlier_rules().collect::<Vec<_>>(),
-        vec![first_rules.as_str()]
+        vec![first.rules_hash()]
     );
-    assert!(third.rules(first.rules_hash()).is_some());
-    assert!(first.rules(third.rules_hash()).is_none());
+    assert!(third.rules(&first.rules_hash()).is_some());
+    assert!(first.rules(&third.rules_hash()).is_none());
     assert!(third.files().contains_key(&format!(
         "history/{first_rules}/topics/items/ops/add-item/validate.js"
     )));
@@ -306,10 +303,9 @@ fn the_past_is_not_an_edits_to_write() {
         .compile()
         .unwrap();
     assert_eq!(next.origin(), first.origin());
-    let first_rules = first.rules_hash().to_string();
     assert_eq!(
         next.earlier_rules().collect::<Vec<_>>(),
-        vec![first_rules.as_str()]
+        vec![first.rules_hash()]
     );
 }
 
