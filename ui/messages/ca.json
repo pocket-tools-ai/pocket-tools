@@ -25,8 +25,6 @@
 	"launcher_drop_not_a_tool": "Només es poden afegir fitxers .tool",
 	"tool_edit": "Edita",
 	"tool_edit_published": "Publicat. Tothom qui té l'eina el rebrà.",
-	"tool_edit_requested_applied": "Enviat a l'autor de l'eina. Tu ja el fas servir.",
-	"tool_edit_requested_waiting": "Això canvia les regles que tothom comparteix, així que s'ha enviat a l'autor de l'eina com a proposta. El rebràs si l'accepta.",
 	"tool_clone": "Clona",
 	"tool_clone_name": "Com s'ha de dir el clon? Serà una eina teva, amb les seves pròpies dades.",
 	"tool_clone_default": "{name} (còpia)",

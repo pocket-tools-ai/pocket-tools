@@ -93,9 +93,7 @@ export interface ChangeTold {
 
 /** What became of a tool editor's draft when the person was done. */
 export type Finished =
-	| { kind: 'created'; toolId: string }
-	| { kind: 'published' }
-	| { kind: 'requested'; applied: boolean };
+	{ kind: 'created'; toolId: string } | { kind: 'published' };
 
 export class Backend {
 	tools = signal<Tool[]>([]);

@@ -214,13 +214,7 @@
 			f7.toast.show({ text, closeTimeout: 2500 });
 			return;
 		}
-		const told =
-			finished.kind === 'published'
-				? m.tool_edit_published()
-				: finished.applied
-					? m.tool_edit_requested_applied()
-					: m.tool_edit_requested_waiting();
-		f7.dialog.alert(told, escapeHtml(name));
+		f7.dialog.alert(m.tool_edit_published(), escapeHtml(name));
 	}
 
 	function discard() {
