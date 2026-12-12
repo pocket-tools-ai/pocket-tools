@@ -103,7 +103,6 @@ impl Tools {
         Tools {
             files: parts.files,
             bundles: Arc::new(versions::AppBundles {
-                blobs: parts.blobs.clone(),
                 sharing: parts.sharing.clone(),
             }),
             blobs: parts.blobs,

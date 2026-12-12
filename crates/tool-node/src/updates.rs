@@ -1,7 +1,7 @@
-//! Moving along a tool's versions: its author publishes a bundle as the
-//! newest one, and every device that has the tool fetches it, checks it, and
-//! has it ready to move to. Zips are kept and exchanged through the
-//! `Bundles` the node is opened with.
+//! Moving along a tool's versions: every device that has the tool fetches
+//! the bundle its author's newest version pins, checks it, and has it ready
+//! to move to. Zips are fetched through the `Bundles` the node is opened
+//! with; keeping and sharing them is the app's.
 //!
 //! A version never moves or rewrites data: the tool's network stays the
 //! same, every operation is still judged by the rules it was written under,
@@ -23,13 +23,9 @@ use crate::{Credentials, ToolNode, ToolNodeError, Version};
 /// What a fetched zip may unpack to, so a version can't fill the device.
 pub const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 
-/// Where tools' zips are kept and exchanged, each named by its hash.
+/// Where tools' zips come from, each named by its hash.
 #[async_trait::async_trait]
 pub trait Bundles: Send + Sync {
-    /// Keeps the zip on this device; gives its hash.
-    async fn keep(&self, zip: &[u8]) -> Result<String, String>;
-    /// Hands the zip to wherever other devices fetch zips from.
-    async fn share(&self, zip: Vec<u8>) -> Result<(), String>;
     /// The zip with this hash: from this device, or fetched from where zips
     /// are shared and kept.
     async fn fetch(&self, hash: &str) -> Result<Vec<u8>, String>;
@@ -110,47 +106,6 @@ impl ToolNode {
     pub async fn pins(&self, bundle: &str, patience: Duration) -> bool {
         self.published(patience, |version| version.bundle == bundle)
             .await
-    }
-
-    /// Publishes `next` as the tool's newest version, as its author: keeps
-    /// its zip, hands it to where others fetch it if the tool is `shared`,
-    /// and publishes the version that pins it, saying which change request
-    /// it takes in if it does. Gives the hash of the zip.
-    pub async fn publish_bundle(
-        &self,
-        next: &Tool,
-        shared: bool,
-        accepts: Option<&str>,
-    ) -> Result<String, ToolNodeError> {
-        let zip = next
-            .bundle()
-            .to_zip()
-            .map_err(|error| ToolNodeError::Bundles(error.to_string()))?;
-        let rules = next.rules_hash().to_string();
-        // Checked before anything leaves the device.
-        self.store().prepare_version(
-            &self.author(),
-            &Version {
-                hash: String::new(),
-                bundle: blake3::hash(&zip).to_hex().to_string(),
-                rules: rules.clone(),
-                accepts: accepts.map(str::to_string),
-            },
-        )?;
-        let bundle = self
-            .bundles
-            .keep(&zip)
-            .await
-            .map_err(ToolNodeError::Bundles)?;
-        if shared {
-            self.bundles
-                .share(zip)
-                .await
-                .map_err(ToolNodeError::Bundles)?;
-        }
-        self.publish_version_accepting(&bundle, &rules, accepts)
-            .await?;
-        Ok(bundle)
     }
 
     /// Looks at the versions the author published and, if the newest does

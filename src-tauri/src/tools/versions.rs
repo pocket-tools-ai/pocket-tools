@@ -11,10 +11,10 @@
 use std::{sync::Arc, time::Duration};
 
 use tool::{Tool, ToolBundle};
-use tool_node::{MAX_UNPACKED_BYTES, ToolNode, Update};
+use tool_node::{MAX_UNPACKED_BYTES, ToolNode, Update, Version};
 
 use super::{Tools, ToolsError, locked, off_the_runtime, write};
-use crate::{app_node::ToolRecord, blobs::Blobs, links::MAX_ZIP_BYTES, sharing::Sharing};
+use crate::{app_node::ToolRecord, links::MAX_ZIP_BYTES, sharing::Sharing};
 
 /// How long installing waits for the author's versions to arrive.
 const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
@@ -27,24 +27,13 @@ pub(super) struct ReadyUpdate {
     edited_from: Option<String>,
 }
 
-/// The zips of tools' versions: kept in this device's blobs, and exchanged
-/// through the mailbox.
+/// The zips of tools' versions, fetched through the mailbox.
 pub(super) struct AppBundles {
-    pub(super) blobs: Blobs,
     pub(super) sharing: Sharing,
 }
 
 #[tool_node::async_trait]
 impl tool_node::Bundles for AppBundles {
-    async fn keep(&self, zip: &[u8]) -> Result<String, String> {
-        self.blobs.put(zip).await.map_err(|error| error.to_string())
-    }
-
-    async fn share(&self, zip: Vec<u8>) -> Result<(), String> {
-        let shared = self.sharing.share(zip).await;
-        shared.map(|_| ()).map_err(|error| error.to_string())
-    }
-
     async fn fetch(&self, hash: &str) -> Result<Vec<u8>, String> {
         let zip = self.sharing.fetch(hash).await;
         zip.map_err(|error| error.to_string())
@@ -148,12 +137,26 @@ impl Tools {
         shared: bool,
         accepts: Option<&str>,
     ) -> Result<String, ToolsError> {
-        let published = self
-            .with_node(running.clone(), async |node| {
-                node.publish_bundle(next, shared, accepts).await
-            })
-            .await?;
-        Ok(published?)
+        let zip = next.bundle().to_zip()?;
+        let version = Version {
+            hash: String::new(),
+            bundle: hex(blake3::hash(&zip)),
+            rules: next.rules_hash().to_string(),
+            accepts: accepts.map(str::to_string),
+        };
+        self.with_node(running.clone(), async |node| {
+            // Checked before anything leaves the device, and the zip is where
+            // others fetch it before the version that pins it reaches them.
+            node.store().prepare_version(&node.author(), &version)?;
+            self.blobs.put(&zip).await?;
+            if shared {
+                self.sharing.share(zip).await?;
+            }
+            node.publish_version_accepting(&version.bundle, &version.rules, accepts)
+                .await?;
+            Ok::<_, ToolsError>(version.bundle)
+        })
+        .await?
     }
 
     /// Hands the tool's zip to the mailbox; gives the hash a link names it

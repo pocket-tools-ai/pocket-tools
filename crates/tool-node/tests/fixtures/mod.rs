@@ -217,16 +217,6 @@ pub struct MemoryBundles(std::sync::Mutex<std::collections::HashMap<String, Vec<
 
 #[async_trait::async_trait]
 impl tool_node::Bundles for MemoryBundles {
-    async fn keep(&self, zip: &[u8]) -> Result<String, String> {
-        let hash = blake3::hash(zip).to_hex().to_string();
-        self.0.lock().unwrap().insert(hash.clone(), zip.to_vec());
-        Ok(hash)
-    }
-
-    async fn share(&self, zip: Vec<u8>) -> Result<(), String> {
-        self.keep(&zip).await.map(|_| ())
-    }
-
     async fn fetch(&self, hash: &str) -> Result<Vec<u8>, String> {
         let kept = self.0.lock().unwrap().get(hash).cloned();
         kept.ok_or_else(|| format!("nobody has the zip {hash}"))
