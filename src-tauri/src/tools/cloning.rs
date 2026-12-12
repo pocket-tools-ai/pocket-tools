@@ -1,14 +1,12 @@
 //! Cloning a tool: a new tool of this device's, made from the version it
 //! runs, under a name of its own. Its origin points back at the original,
 //! and that is all that ties them: the clone has its own network, its own
-//! versions, and nothing goes back upstream. Its data starts empty; what
-//! the original had, as this device has it, is offered to it, and the clone
-//! decides what to write again.
+//! versions, and nothing goes back upstream. Its data starts empty: nothing
+//! of the original's is carried over.
 
 use std::sync::Arc;
 
 use tool::{Tool, ToolBundle};
-use tool_node::{CarriedOver, carried_over};
 
 use super::{Tools, ToolsError, locked, off_the_runtime, versions::hex, write};
 use crate::app_node::ToolRecord;
@@ -29,18 +27,9 @@ impl Tools {
         let clone = renamed(&original, &name)?.cloned_by(&original, &self.me()?, &nonce);
         let clone = Arc::new(off_the_runtime(move || Ok(clone.compile()?)).await?);
 
-        // What the original has on this device, for the clone to take what
-        // it wants of it.
-        let offered = self
-            .with_node(original, async |node| node.store().public_data())
-            .await??;
-
         // A clone is this device's own: never shared until it shares it.
         let bundle_hash = self.publish(&clone, &clone, false, None).await?;
         let network_id = hex(clone.network_id());
-        if !offered.is_empty() {
-            carried_over::keep(&self.files.network_dir(&network_id)?, &offered)?;
-        }
         let clone_id = write(&self.files, &clone)?;
         locked(&self.compiled).insert(clone_id.clone(), clone);
         self.save_record(ToolRecord {
@@ -52,17 +41,6 @@ impl Tools {
         })
         .await?;
         Ok(clone_id)
-    }
-
-    /// What the tool is offered of the one it was cloned from: nothing,
-    /// unless it is a clone.
-    pub fn carried_over(&self, tool_id: &str) -> Result<Vec<CarriedOver>, ToolsError> {
-        let record = self
-            .record(tool_id)
-            .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
-        Ok(carried_over::read(
-            &self.files.network_dir(&record.network_id)?,
-        )?)
     }
 }
 

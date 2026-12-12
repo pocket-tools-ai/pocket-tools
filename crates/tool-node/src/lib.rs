@@ -1,4 +1,3 @@
-pub mod carried_over;
 mod database;
 mod ephemeral;
 mod error;
@@ -12,7 +11,6 @@ mod updates;
 mod versions;
 
 pub use async_trait::async_trait;
-pub use carried_over::{CarriedOver, CarriedTopic, MAX_CARRIED_OVER};
 pub use database::{Database, DatabaseError, StoredOp};
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use error::{NodeError, Rejection};

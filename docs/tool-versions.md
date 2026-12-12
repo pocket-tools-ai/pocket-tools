@@ -190,12 +190,7 @@ Long-press a tool in the launcher → **Clone**, and give it a name.
   the original's `history/`.
 - Nothing goes back to the original, and there are no change requests from a
   clone to the tool it came from.
-- **Its data starts empty.** What the original had on this device when it was
-  cloned, in its public topics, is offered to the clone through
-  `carriedOver()` in the toolkit: `[{ topic: { type, key }, op }]`, oldest
-  first, at most 20,000. The clone's own code writes again whatever it wants
-  of it, signed by this person and judged by the clone's rules. What was
-  written in private topics is not offered.
+- **Its data starts empty.** Nothing the original had comes with it.
 - It is not shared until this person shares it.
 
 ## Left out on purpose
@@ -210,9 +205,10 @@ Long-press a tool in the launcher → **Clone**, and give it a name.
   offline, can't fetch it.
 - **Blocking and spam.** Comes with p2panda's own blocking.
 - **A lost author key.** The tool can't have new versions; it can be cloned.
-- **Who wrote what in a clone.** Whatever a clone writes again from the
-  original is signed by whoever cloned it, so a clone's tool has to keep the
-  original author in the payload if it matters.
+- **Carrying data into a clone.** Writing the original's operations again
+  loses who wrote them and breaks the hashes payloads refer to each other
+  by; keeping them as they were means a network accepting another's
+  operations. Moving data between tools is a design of its own, for later.
 - **An author who signs two conflicting versions.** Two first versions must
   both have the rules the origin names, so they can only differ in look and
   data flows either way. But an author who bypasses the app can still sign

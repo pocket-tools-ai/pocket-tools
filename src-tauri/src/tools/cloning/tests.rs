@@ -1,8 +1,6 @@
 //! Between devices that only meet through a mailbox: someone clones a tool
 //! they have, and the clone is a tool of their own from then on.
 
-use serde_json::json;
-
 use crate::tools::{
     EditOutcome,
     test_device::{
@@ -12,7 +10,7 @@ use crate::tools::{
 };
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_clone_is_a_tool_of_ones_own_offered_what_the_original_had() {
+async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let joan = Device::new(&url).await;
@@ -47,33 +45,8 @@ async fn a_clone_is_a_tool_of_ones_own_offered_what_the_original_had() {
     assert_ne!(its_record.network_id, original.network_id);
     assert!(!its_record.shared);
 
-    // Its data starts empty. What the original had is offered to it, for
-    // its own code to write again what it wants.
+    // Nothing of the original's data comes with it.
     assert!(items(&joan, &clone).await.is_empty());
-    let offered = joan.tools.carried_over(&clone).unwrap();
-    let mut texts: Vec<(String, String, String)> = offered
-        .iter()
-        .map(|carried| {
-            (
-                carried.topic.topic_type.clone(),
-                carried.op.author.clone(),
-                carried.op.payload["text"].as_str().unwrap().to_string(),
-            )
-        })
-        .collect();
-    texts.sort();
-    let mut expected = vec![
-        ("items".to_string(), martas_key.clone(), "pomes".to_string()),
-        ("items".to_string(), joans_key.clone(), "pa".to_string()),
-    ];
-    expected.sort();
-    assert_eq!(texts, expected);
-    assert_eq!(
-        serde_json::to_value(&offered[0]).unwrap()["topic"],
-        json!({ "type": "items", "key": "" })
-    );
-    // A tool that is not a clone is offered nothing.
-    assert!(joan.tools.carried_over(&joans).unwrap().is_empty());
 
     // The original is as it was, and nothing went back to it.
     assert_eq!(record(&joan, &joans), original);

@@ -57,8 +57,6 @@ export class TauriToolApi implements ToolApi {
 			});
 			return joined.id;
 		}
-		if (method === 'carriedOver')
-			return invoke<unknown[]>('carried_over', { toolId });
 		if (method === 'myKeyBundle')
 			return invoke<string>('key_bundle', { toolId });
 		if (method === 'addMember') {

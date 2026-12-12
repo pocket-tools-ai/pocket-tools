@@ -167,7 +167,6 @@ pub fn run() {
             commands::data::create_space,
             commands::data::join_space,
             commands::data::author,
-            commands::data::carried_over,
             commands::data::key_bundle,
             commands::data::add_member,
             commands::data::remove_member,
