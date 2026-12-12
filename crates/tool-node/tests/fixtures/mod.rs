@@ -119,7 +119,7 @@ pub async fn open_list(
         .await
         .unwrap();
     if node.author() == author && node.store().versions().unwrap().is_empty() {
-        node.publish_version(bundle, rules).await.unwrap();
+        node.publish_version(bundle, rules, None).await.unwrap();
     }
     node
 }

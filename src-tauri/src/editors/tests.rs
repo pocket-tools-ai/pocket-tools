@@ -108,16 +108,48 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn only_the_author_opens_an_editor_on_a_tool() {
+async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let joan = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     marta.tools.close(&compra).await;
-    let (_model, editors) = editors();
-    let refused = editors.open(&joan.tools, &joans).await;
-    assert!(matches!(refused, Err(EditorsError::Refused(_))));
+    // Marta's version has to reach Joan for a change to be made on it.
+    let node = joan.tools.open(&joans).await.unwrap();
+    until("Marta's version reaches Joan", async || {
+        node.store().can_write().unwrap().then_some(())
+    })
+    .await;
+    joan.tools.close(&joans).await;
+    let (model, editors) = editors();
+    let editor = editors.open(&joan.tools, &joans).await.unwrap();
+
+    model.then(retitled("El títol ara diu Llista."));
+    editors
+        .request_change(&editor, "un títol més clar")
+        .await
+        .unwrap();
+    model.then(vec![
+        asks(
+            "write_file",
+            json!({ "path": "style.css", "contents": "h1 { color: green }" }),
+        ),
+        says("I és verd."),
+    ]);
+    editors.request_change(&editor, "i verd").await.unwrap();
+    let outcome = editors.finish(&joan.tools, &editor).await.unwrap();
+
+    // It waits for Marta, even though it only changes the look.
+    assert_eq!(outcome, Some(Finished::Requested));
+    assert_eq!(file_of(&joan, &joans, "index.html").await, "<h1>Hola</h1>");
+    marta.tools.open(&compra).await.unwrap();
+    let asked = until("the change request reaches the author", async || {
+        let requests = marta.tools.change_requests(&compra).await.unwrap();
+        requests.into_iter().next()
+    })
+    .await;
+    assert_eq!(asked.summary, "El títol ara diu Llista. I és verd.");
     marta.close().await;
     joan.close().await;
 }

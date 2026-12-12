@@ -3,9 +3,8 @@
 //! runs on: a copy of the tool's data, judged by the draft's rules, that
 //! nothing leaves. The interface asks for a change or asks a question, one
 //! at a time; a change can be stopped, and leaves nothing then. When the
-//! person is done the draft becomes the tool's newest version, or, if the
-//! editor began from nothing, a new tool of this device's. Only the tool's
-//! author edits it.
+//! person is done the draft becomes an edit of the tool, or, if the editor
+//! began from nothing, a new tool of this device's.
 
 use std::{
     collections::HashMap,
@@ -18,7 +17,7 @@ use tokio::sync::Notify;
 use tool::{Tool, ToolBundle};
 use tool_editor::{Editor, EditorError, MockBackend, MockLog, MockMember, MockTopic, Model, blank};
 
-use crate::tools::{Tools, ToolsError, off_the_runtime};
+use crate::tools::{EditOutcome, Tools, ToolsError, off_the_runtime};
 
 /// What a new tool's name may be.
 const MAX_NAME_CHARS: usize = 80;
@@ -58,8 +57,11 @@ pub enum Finished {
     /// It began from nothing: it is a new tool of this device's.
     #[serde(rename_all = "camelCase")]
     Created { tool_id: String },
-    /// It is the tool's newest version.
+    /// The author's edit: it is the tool's newest version.
     Published,
+    /// Anyone else's: it went to the author as a change request, and runs
+    /// nowhere until the author accepts it.
+    Requested,
 }
 
 struct Session {
@@ -137,17 +139,14 @@ impl Editors {
     }
 
     /// Starts editing the tool as this device runs it: a draft of its files,
-    /// on a copy of its data. Refused unless this device is the tool's
-    /// author, who alone publishes its versions. Gives the editor's id.
+    /// on a copy of its data. Gives the editor's id.
     pub async fn open(&self, tools: &Tools, tool_id: &str) -> Result<String, EditorsError> {
         if self.model.is_none() {
             return Err(EditorsError::NoGateway);
         }
         let running = tools.get(tool_id).await?;
-        if !tools.is_author(&running)? {
-            return Err(EditorsError::Refused(
-                "only the tool's author edits it: clone it to have one of your own".to_string(),
-            ));
+        if running.genesis().is_none() {
+            return Err(ToolsError::Refused("this tool is nobody's yet".to_string()).into());
         }
         let me = tools.me()?;
         let mut backend = MockBackend::new(me.clone(), running.clone());
@@ -247,8 +246,9 @@ impl Editors {
         }
     }
 
-    /// The person is done. The draft of a tool becomes its newest version.
-    /// The draft of a tool that began from
+    /// The person is done. The draft of a tool becomes one edit of it: the
+    /// author's a new version, anyone else's a change request that says what
+    /// each change came back saying. The draft of a tool that began from
     /// nothing becomes a tool of this device's. Gives nothing if no change
     /// was made. What was written in the editor's stand-in backend goes
     /// nowhere. If the draft is refused it stays, to try again or discard.
@@ -266,8 +266,19 @@ impl Editors {
         }
         let finished = match &session.tool_id {
             Some(tool_id) => {
-                tools.edit(tool_id, editor.draft().clone()).await?;
-                Finished::Published
+                let summary: String = editor
+                    .changes()
+                    .join(" ")
+                    .chars()
+                    .take(tool_node::MAX_SUMMARY_CHARS)
+                    .collect();
+                match tools
+                    .edit(tool_id, editor.draft().clone(), &summary)
+                    .await?
+                {
+                    EditOutcome::Published { .. } => Finished::Published,
+                    EditOutcome::Requested { .. } => Finished::Requested,
+                }
             }
             None => {
                 let zip = editor.draft().to_zip().map_err(ToolsError::from)?;

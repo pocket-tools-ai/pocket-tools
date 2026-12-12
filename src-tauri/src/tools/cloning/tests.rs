@@ -52,7 +52,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     add_item(&joan, &clone, "sal").await;
     joan.tools.close(&clone).await;
     joan.tools
-        .edit(&clone, bundle(restyled("La meva compra")))
+        .edit(&clone, bundle(restyled("La meva compra")), "")
         .await
         .unwrap();
     let peres = pere.install_link(&joan.share(&clone).await).await;

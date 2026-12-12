@@ -115,7 +115,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
 
     marta
         .tools
-        .edit(&compra, bundle(restyled("Compra")))
+        .edit(&compra, bundle(restyled("Compra")), "")
         .await
         .unwrap();
     assert_eq!(
@@ -170,7 +170,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     marta.tools.close(&compra).await;
     marta
         .tools
-        .edit(&compra, bundle(with_quantities("Compra")))
+        .edit(&compra, bundle(with_quantities("Compra")), "")
         .await
         .unwrap();
     let network = record(&marta, &compra).network_id;
@@ -260,7 +260,7 @@ async fn rules_that_were_replaced_do_not_come_back() {
     let compra = marta.create(shopping_list("Compra")).await;
     marta
         .tools
-        .edit(&compra, bundle(with_quantities("Compra")))
+        .edit(&compra, bundle(with_quantities("Compra")), "")
         .await
         .unwrap();
     let with_quantities = record(&marta, &compra);
@@ -269,7 +269,7 @@ async fn rules_that_were_replaced_do_not_come_back() {
     // ones, exactly as they were, are refused before anything is published.
     let undone = marta
         .tools
-        .edit(&compra, bundle(shopping_list("Compra")))
+        .edit(&compra, bundle(shopping_list("Compra")), "")
         .await;
     assert!(undone.is_err(), "{undone:?}");
     assert_eq!(record(&marta, &compra), with_quantities);
@@ -293,6 +293,7 @@ async fn only_the_author_publishes_versions() {
         .publish_version(
             "ab".repeat(32).parse().unwrap(),
             "cd".repeat(32).parse().unwrap(),
+            None,
         )
         .await;
     assert!(forged.is_err());
@@ -328,7 +329,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let joans = joan.install_link(&marta.share(&compra).await).await;
     marta
         .tools
-        .edit(&compra, bundle(with_quantities("Compra")))
+        .edit(&compra, bundle(with_quantities("Compra")), "")
         .await
         .unwrap();
     reopen_on_newer_version(&joan, &joans).await;
@@ -383,7 +384,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
         .await
         .unwrap();
     let node = marta.tools.open(&compra).await.unwrap();
-    node.publish_version(hash, rules).await.unwrap();
+    node.publish_version(hash, rules, None).await.unwrap();
 
     joan.tools.open(&joans).await.unwrap();
     until_refused(&joan, &joans, 3).await;
@@ -419,7 +420,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
         .unwrap();
     {
         let node = marta.tools.open(&compra).await.unwrap();
-        node.publish_version(hash, old_rules).await.unwrap();
+        node.publish_version(hash, old_rules, None).await.unwrap();
     }
     joan.tools.open(&joans).await.unwrap();
     until_refused(&joan, &joans, 2).await;
@@ -434,7 +435,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     // An honest version after it is taken as usual.
     marta
         .tools
-        .edit(&compra, bundle(restyled("Compra")))
+        .edit(&compra, bundle(restyled("Compra")), "")
         .await
         .unwrap();
     reopen_on_newer_version(&joan, &joans).await;
@@ -476,7 +477,7 @@ async fn a_version_with_another_genesis_is_refused() {
         .unwrap();
     {
         let node = marta.tools.open(&compra).await.unwrap();
-        node.publish_version(hash, rules).await.unwrap();
+        node.publish_version(hash, rules, None).await.unwrap();
     }
     joan.tools.open(&joans).await.unwrap();
     until_refused(&joan, &joans, 2).await;
@@ -491,7 +492,7 @@ async fn a_version_with_another_genesis_is_refused() {
     // An honest version after it is taken as usual, in the same network.
     marta
         .tools
-        .edit(&compra, bundle(restyled("Compra")))
+        .edit(&compra, bundle(restyled("Compra")), "")
         .await
         .unwrap();
     reopen_on_newer_version(&joan, &joans).await;

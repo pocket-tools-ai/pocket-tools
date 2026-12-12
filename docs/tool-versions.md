@@ -1,8 +1,9 @@
 # Tool versions
 
 A tool keeps being the same tool, with the same data, while its author changes
-how it looks and what its rules are. Only the author edits it. Anyone else
-who has it can clone it, and the clone is theirs.
+how it looks and what its rules are. Anyone who has it can edit it: the
+author's edit is a new version, anyone else's goes to the author, who
+accepts it or not. Or they clone it, and the clone is theirs.
 
 ## What a tool is
 
@@ -35,8 +36,8 @@ Every tool's network has one topic the tool doesn't declare, `$versions`
 (no topic type of a tool can have that name). Its rules are the app's own, the
 same for every tool:
 
-- Only the author writes there.
-- The only operation is `version`: `{ "bundle": <hash of the zip>, "rules": <hash of the files under topics/> }`.
+- The author writes `version`: `{ "bundle": <hash of the zip>, "rules": <hash of the files under topics/> }`.
+- Anyone else writes `change-request` (see [Change requests](#change-requests)).
 
 The author's device writes the first one when the tool is made. **The first
 version must have the rules the genesis names**; every device checks it and
@@ -134,13 +135,46 @@ what it has, and looks again the next time.
 ## Editing
 
 Long-press a tool in the launcher → **Edit** opens it in the tool editor.
-Only the tool's author edits it: anyone else is told so, and can clone it
-instead.
 
 - **The author's edit** is published as the tool's newest version. Everyone
   who has the tool moves to it the next time they open it.
+- **Anyone else's edit** goes to the author as a change request, with a
+  sentence saying what changed. Every one waits for the author, even one that
+  only changes the look: until the author accepts it, nothing changes on
+  anybody's device, theirs included. Once accepted, it is a version like
+  any other.
 - The app puts the tool's genesis and `history/` into every edit, whatever the
   edited files said.
+
+### Change requests
+
+They live in `$versions`, next to the versions:
+
+- `change-request`, from anyone but the author:
+  `{ "bundle": <hash of the edited zip>, "rules": <hash of its rules files>, "basedOn": <hash of the version it was made on>, "summary": <up to 500 characters> }`.
+  It must build on the version it names. The edited zip goes to the mailbox
+  for the author to fetch.
+- A `version` may say `"accepts": <hash of a change request>`. It must build
+  on that request. A request is open until a version accepts it.
+- The author publishes versions and doesn't ask; nobody else publishes
+  versions.
+
+A request is made on the version the device runs. If that version hasn't
+arrived from the author yet, the edit is refused straight away, and the
+person tries again in a moment.
+
+The author sees open requests in the launcher's menu and accepts one, which
+publishes it as the newest version. Before that the app fetches the zip and
+checks it is the one the request names, with the rules it names.
+
+**A request made on the newest version can always be accepted. One made on an
+older version only if the rules haven't changed since**: otherwise accepting
+it would quietly undo those rule changes. An older request that only differs
+in look can be accepted, and the author is told it replaces whatever changed
+since.
+
+Requests reach the author while the tool's network runs: while the tool is
+open, or its menu is.
 
 ## Cloning
 
@@ -152,14 +186,18 @@ Long-press a tool in the launcher → **Clone**, and give it a name.
   rules it has now as the ones it begins with. So it is a tool of its own, in
   a network of its own, with its own versions. Nothing points back at the
   original, and it carries none of its `history/`.
-- Nothing goes back to the original.
+- Nothing goes back to the original, and there are no change requests from a
+  clone to the tool it came from.
 - **Its data starts empty.** Nothing the original had comes with it.
 - It is not shared until this person shares it.
 
 ## Left out on purpose
 
-- **Suggesting a change to someone else's tool.** Only the author edits a
-  tool; anyone else clones it.
+- **Previewing a change request.** The author accepts on the summary alone,
+  which a stranger wrote. Until there is a preview, the app says so and tells
+  the author to accept only from people they trust.
+- **Declining a change request**, and any limit on how many strangers can
+  send to a tool anyone can install.
 - **Keeping the newest bundle fetchable.** The mailbox keeps a blob for about
   a week. Somebody who installs or updates later than that, with the author
   offline, can't fetch it.

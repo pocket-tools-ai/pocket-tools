@@ -79,8 +79,23 @@ export interface ToolApi {
 
 /** Where this device stands with a tool. */
 export interface ToolStatus {
-	/** This device made the tool, and alone edits it. */
+	/** This device made the tool. */
 	author: boolean;
+	/** Only counted for the author. */
+	openChangeRequests: number;
+}
+
+/** A change someone asked the tool's author for. */
+export interface ChangeRequest {
+	hash: string;
+	author: string;
+	summary: string;
+	timestamp: number;
+	changesRules: boolean;
+	/** Made on an older version than the newest. */
+	outdated: boolean;
+	/** Whether the author may accept it. */
+	acceptable: boolean;
 }
 
 /** What came of a change asked for in the tool editor. */
@@ -92,8 +107,11 @@ export interface ChangeTold {
 }
 
 /** What became of a tool editor's draft when the person was done. */
+/** The author's draft is published; anyone else's goes to the author. */
 export type Finished =
-	{ kind: 'created'; toolId: string } | { kind: 'published' };
+	| { kind: 'created'; toolId: string }
+	| { kind: 'published' }
+	| { kind: 'requested' };
 
 export class Backend {
 	tools = signal<Tool[]>([]);
@@ -230,10 +248,21 @@ export class Backend {
 		return invoke<ToolStatus>('tool_status', { toolId });
 	}
 
+	/** The changes people asked the tool's author for that no version took
+	 * in yet. Empty for anyone but the author. */
+	changeRequests(toolId: string) {
+		return invoke<ChangeRequest[]>('change_requests', { toolId });
+	}
+
 	/** Clones the tool as a new tool of this device's; resolves with the
 	 * clone's id. */
 	cloneTool(toolId: string, name: string) {
 		return invoke<string>('clone_tool', { toolId, name });
+	}
+
+	/** Takes a change in, as the tool's author: everyone gets it. */
+	acceptChangeRequest(toolId: string, changeRequest: string) {
+		return invoke<string>('accept_change_request', { toolId, changeRequest });
 	}
 
 	/** The tool files the system opened with the app since the last call. */

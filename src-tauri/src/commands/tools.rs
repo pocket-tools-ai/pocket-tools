@@ -1,5 +1,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
+use tool::BundleHash;
 
 use super::CommandError;
 
@@ -8,7 +9,7 @@ use crate::{
     opened_files::{self, OpenedFiles},
     pending_installs::PendingInstalls,
     sharing::Sharing,
-    tools::{ToolStatus, Tools},
+    tools::{ChangeRequestInfo, ToolStatus, Tools},
 };
 
 /// Removes the tool from this device, with its data, closing its window
@@ -140,6 +141,28 @@ pub async fn tool_status(
     tool_id: String,
 ) -> Result<ToolStatus, CommandError> {
     Ok(tools.status(&tool_id).await?)
+}
+
+/// The changes people asked the tool's author for that no version took in.
+#[tauri::command]
+pub async fn change_requests(
+    tools: State<'_, Tools>,
+    tool_id: String,
+) -> Result<Vec<ChangeRequestInfo>, CommandError> {
+    Ok(tools.change_requests(&tool_id).await?)
+}
+
+/// Takes a change request in, as the tool's author: everyone who has the
+/// tool moves to it. Gives the new version's hash.
+#[tauri::command]
+pub async fn accept_change_request(
+    tools: State<'_, Tools>,
+    tool_id: String,
+    change_request: String,
+) -> Result<BundleHash, CommandError> {
+    Ok(tools
+        .accept_change_request(&tool_id, &change_request)
+        .await?)
 }
 
 /// Clones the tool as a new tool of this device's, called `name`; gives the

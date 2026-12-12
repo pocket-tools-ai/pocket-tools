@@ -13,7 +13,7 @@ use std::{
 
 use tool::{BundleError, Tool, ToolBundle, ToolError};
 
-pub use editing::ToolStatus;
+pub use editing::{ChangeRequestInfo, EditOutcome, ToolStatus};
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},

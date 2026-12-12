@@ -214,7 +214,11 @@
 			f7.toast.show({ text, closeTimeout: 2500 });
 			return;
 		}
-		f7.dialog.alert(m.tool_edit_published(), escapeHtml(name));
+		const told =
+			finished.kind === 'published'
+				? m.tool_edit_published()
+				: m.tool_edit_requested();
+		f7.dialog.alert(told, escapeHtml(name));
 	}
 
 	function discard() {

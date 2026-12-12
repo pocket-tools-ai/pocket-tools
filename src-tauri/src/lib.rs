@@ -173,6 +173,8 @@ pub fn run() {
             commands::tools::cancel_install,
             commands::tools::share_tool,
             commands::tools::tool_status,
+            commands::tools::change_requests,
+            commands::tools::accept_change_request,
             commands::tools::clone_tool,
             commands::tools::take_opened_files,
             commands::editor::open_editor,

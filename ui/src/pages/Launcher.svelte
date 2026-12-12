@@ -12,7 +12,7 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import type { Tool, ToolStatus } from '../lib/backend';
+	import type { ChangeRequest, Tool, ToolStatus } from '../lib/backend';
 	import { offerToCopy } from '../lib/copyable-dialog';
 	import { escapeHtml } from '../lib/html';
 	import { installFrom } from '../lib/links';
@@ -31,7 +31,7 @@
 		toolOfTheMenu = tool;
 		statusOfTheMenu = undefined;
 		f7.popover.open('.tool-menu', tile as HTMLElement);
-		// The menu shares, clones and deletes meanwhile, and without it.
+		// The menu shares, edits and deletes meanwhile, and without it.
 		backend
 			.toolStatus(tool.id)
 			.then(status => {
@@ -97,6 +97,64 @@
 			},
 			undefined,
 			m.tool_clone_default({ name: tool.name }),
+		);
+	}
+
+	/** What people asked the author to change, each to accept or leave. */
+	async function offerChangeRequests(tool: Tool) {
+		const requests = await backend.changeRequests(tool.id);
+		f7.actions
+			.create({
+				buttons: [
+					[
+						{ text: escapeHtml(tool.name), label: true },
+						// A stranger's words: never as markup.
+						...requests.map(request => ({
+							text: escapeHtml(request.summary || m.tool_edit()),
+							onClick: () => confirmAccept(tool, request),
+						})),
+					],
+					[{ text: m.cancel() }],
+				],
+			})
+			.open();
+	}
+
+	function confirmAccept(tool: Tool, request: ChangeRequest) {
+		const summary = `<p><em>${escapeHtml(request.summary)}</em></p>`;
+		if (!request.acceptable) {
+			f7.dialog.alert(
+				summary + m.tool_change_request_unacceptable(),
+				escapeHtml(tool.name),
+			);
+			return;
+		}
+		const accept = request.changesRules
+			? m.tool_change_request_accept_rules()
+			: m.tool_change_request_accept();
+		const outdated = request.outdated
+			? `<br><br>${m.tool_change_request_outdated()}`
+			: '';
+		f7.dialog.confirm(
+			summary + accept + outdated,
+			escapeHtml(tool.name),
+			async () => {
+				const accepting = f7.dialog.preloader(m.tool_editing());
+				try {
+					await backend.acceptChangeRequest(tool.id, request.hash);
+					f7.toast.show({
+						text: m.tool_change_request_accepted(),
+						closeTimeout: 2000,
+					});
+				} catch (error) {
+					f7.dialog.alert(
+						escapeHtml(String(error)),
+						m.tool_change_request_failed(),
+					);
+				} finally {
+					accepting.close();
+				}
+			},
 		);
 	}
 
@@ -220,19 +278,16 @@
 					{m.tool_share()}
 				</a>
 			</li>
-			<!-- Only the tool's author edits it; anyone else clones it. -->
-			{#if statusOfTheMenu?.author !== false}
-				<li>
-					<a
-						class="list-button item-link popover-close"
-						href="#edit"
-						data-testid="tool-menu-edit"
-						onclick={() => toolOfTheMenu && openEditor(toolOfTheMenu)}
-					>
-						{m.tool_edit()}
-					</a>
-				</li>
-			{/if}
+			<li>
+				<a
+					class="list-button item-link popover-close"
+					href="#edit"
+					data-testid="tool-menu-edit"
+					onclick={() => toolOfTheMenu && openEditor(toolOfTheMenu)}
+				>
+					{m.tool_edit()}
+				</a>
+			</li>
 			<li>
 				<a
 					class="list-button item-link popover-close"
@@ -243,6 +298,20 @@
 					{m.tool_clone()}
 				</a>
 			</li>
+			{#if statusOfTheMenu?.author && statusOfTheMenu.openChangeRequests > 0}
+				<li>
+					<a
+						class="list-button item-link popover-close"
+						href="#change-requests"
+						data-testid="tool-menu-change-requests"
+						onclick={() => toolOfTheMenu && offerChangeRequests(toolOfTheMenu)}
+					>
+						{m.tool_change_requests({
+							count: statusOfTheMenu.openChangeRequests,
+						})}
+					</a>
+				</li>
+			{/if}
 			<li>
 				<a
 					class="list-button item-link popover-close text-color-red"

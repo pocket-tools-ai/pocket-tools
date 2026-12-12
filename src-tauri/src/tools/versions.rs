@@ -95,7 +95,7 @@ impl Tools {
             self.blobs.put(&zip).await?;
             BundleHash::of(&zip)
         } else {
-            self.publish(&tool, &tool, false).await?
+            self.publish(&tool, &tool, false, None).await?
         };
         let tool_id = write(&self.files, &tool)?;
         let network_id = tool.network_id();
@@ -111,18 +111,21 @@ impl Tools {
     }
 
     /// Publishes `next` as the newest version of the tool this device runs
-    /// as `running`, in its network; gives the hash of its zip.
+    /// as `running`, in its network, saying which change request it takes
+    /// in if it does; gives the hash of its zip.
     async fn publish(
         &self,
         running: &Arc<Tool>,
         next: &Arc<Tool>,
         shared: bool,
+        accepts: Option<&str>,
     ) -> Result<BundleHash, ToolsError> {
         let zip = next.bundle().to_zip()?;
         let version = Version {
             hash: String::new(),
             bundle: BundleHash::of(&zip),
             rules: next.rules_hash(),
+            accepts: accepts.map(str::to_string),
         };
         self.with_node(running.clone(), async |node| {
             // Checked before anything leaves the device, and the zip is where
@@ -132,7 +135,8 @@ impl Tools {
             if shared {
                 self.sharing.share(zip).await?;
             }
-            node.publish_version(version.bundle, version.rules).await?;
+            node.publish_version(version.bundle, version.rules, accepts)
+                .await?;
             Ok::<_, ToolsError>(version.bundle)
         })
         .await?
@@ -161,33 +165,21 @@ impl Tools {
         Ok(hash)
     }
 
-    /// Edits the tool with these files, as its author: they are published
-    /// as its newest version, for everyone, and the tool moves to it. The
-    /// files keep the tool's genesis and carry the rules of every version
-    /// before. Gives the hash of its zip.
-    pub async fn edit(&self, tool_id: &str, files: ToolBundle) -> Result<BundleHash, ToolsError> {
-        let _changing = self.changing.lock().await;
-        let record = self.record(tool_id)?;
-        let current = self.get(tool_id).await?;
-        if !self.is_author(&current)? {
-            return Err(ToolsError::Refused(
-                "only the tool's author edits it: clone it to have one of your own".to_string(),
-            ));
-        }
-        let next = files.as_version_after(&current);
-        let next = Arc::new(off_the_runtime(move || Ok(next.compile()?)).await?);
-        let zip = next.bundle().to_zip()?;
-        if zip.len() as u64 > MAX_ZIP_BYTES {
-            return Err(ToolsError::Refused(format!(
-                "the tool is larger than {MAX_ZIP_BYTES} bytes"
-            )));
-        }
-        if BundleHash::of(&zip) == record.bundle_hash {
-            return Err(ToolsError::Refused("nothing changed".to_string()));
-        }
+    /// Publishes `next`, built on the version this device runs as `running`
+    /// and recorded as `record`, as the tool's newest version, as its author,
+    /// and moves to it; gives the hash of its zip. `accepts` names the change
+    /// request it comes from, if it does. Whoever calls holds the tool's
+    /// changes.
+    pub(super) async fn publish_next(
+        &self,
+        record: ToolRecord,
+        running: &Arc<Tool>,
+        next: Arc<Tool>,
+        accepts: Option<&str>,
+    ) -> Result<BundleHash, ToolsError> {
         // Those who have the tool fetch it from the mailbox.
         let shared = record.shared && self.mailbox_url.is_some();
-        let bundle_hash = self.publish(&current, &next, shared).await?;
+        let bundle_hash = self.publish(running, &next, shared, accepts).await?;
         self.move_to(record, next, bundle_hash).await?;
         Ok(bundle_hash)
     }
@@ -212,6 +204,28 @@ impl Tools {
         }
         Ok(())
     }
+}
+
+/// These files as the version after `current`, the tool that runs the zip
+/// `running`: compiled, with the zip that names them. Refused if it is that
+/// zip again.
+pub(super) async fn next_version(
+    files: ToolBundle,
+    current: &Tool,
+    running: BundleHash,
+) -> Result<(Arc<Tool>, Vec<u8>), ToolsError> {
+    let next = files.as_version_after(current);
+    let next = Arc::new(off_the_runtime(move || Ok(next.compile()?)).await?);
+    let zip = next.bundle().to_zip()?;
+    if zip.len() as u64 > MAX_ZIP_BYTES {
+        return Err(ToolsError::Refused(format!(
+            "the tool is larger than {MAX_ZIP_BYTES} bytes"
+        )));
+    }
+    if BundleHash::of(&zip) == running {
+        return Err(ToolsError::Refused("nothing changed".to_string()));
+    }
+    Ok((next, zip))
 }
 
 #[cfg(test)]
