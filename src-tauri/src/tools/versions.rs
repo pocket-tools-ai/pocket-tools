@@ -32,12 +32,8 @@ impl Tools {
             return Ok(Ok(tool));
         }
         let network = tool.network_id();
-        if let Some(installed) = self
-            .recorded()
-            .into_iter()
-            .find(|record| record.network_id == network)
-        {
-            return Ok(Err(installed.tool_id));
+        if self.installed(network).is_some() {
+            return Ok(Err(network.to_string()));
         }
         let tool = Arc::new(tool);
         // Somewhere of its own, gone once the answer is known: nothing of a
@@ -74,13 +70,9 @@ impl Tools {
             let bundle = checked.bundle().made_by(&self.me()?, &nonce);
             off_the_runtime(move || Ok(bundle.compile()?)).await?
         };
-        let network_id = tool.network_id();
-        if let Some(installed) = self
-            .recorded()
-            .into_iter()
-            .find(|record| record.network_id == network_id)
-        {
-            return Ok(installed.tool_id);
+        let network = tool.network_id();
+        if self.installed(network).is_some() {
+            return Ok(network.to_string());
         }
         self.add(Arc::new(tool), joining).await
     }
@@ -101,9 +93,8 @@ impl Tools {
         let network_id = tool.network_id();
         locked(&self.compiled).insert(tool_id.clone(), tool);
         self.save_record(ToolRecord {
-            tool_id: tool_id.clone(),
-            bundle_hash,
             network_id,
+            bundle_hash,
             shared: joining,
         })
         .await?;
@@ -192,7 +183,7 @@ impl Tools {
         tool: Arc<Tool>,
         bundle_hash: BundleHash,
     ) -> Result<(), ToolsError> {
-        self.replace_files(&record.tool_id, tool)?;
+        self.replace_files(&record.tool_id(), tool)?;
         let previous = record.bundle_hash;
         self.save_record(ToolRecord {
             bundle_hash,

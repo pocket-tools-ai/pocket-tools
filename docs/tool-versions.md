@@ -17,6 +17,11 @@ byte for byte from then on.
 
 - **The tool's network is the hash of that file.** Any version's bundle is
   enough to work it out, the same way.
+- **The tool's id is its network's**, written as 64 lowercase hex: the same
+  on every device that has it. Its folder, its record in the personal
+  space and its URLs (`tool://localhost/<id>/…`) go by it. A tool and its
+  network are one: a device can't install the same network twice, and a
+  clone has a network of its own.
 - `author` is the device that made the tool. Only the author publishes its
   versions.
 - `nonce` tells apart two tools the same author makes with the same rules.
@@ -117,6 +122,10 @@ The link is the hash of the bundle in the mailbox, as before.
    only just joined.
 
 Looking at a tool and not installing it leaves nothing behind.
+
+A bundle that is nobody's yet has no id until it is installed: installing
+gives it its genesis, and so its network, and so its id. While the person
+decides, it waits under a number that means nothing else.
 
 ## Updates
 

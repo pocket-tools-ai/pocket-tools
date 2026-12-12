@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use tool::{BundleError, Tool, ToolBundle, ToolError};
+use tool::{BundleError, NetworkId, Tool, ToolBundle, ToolError};
 
 pub use editing::{ChangeRequestInfo, EditOutcome, ToolStatus};
 
@@ -116,17 +116,19 @@ impl Tools {
         fs::remove_dir_all(tool_dir(&self.files, tool_id)?)?;
         locked(&self.compiled).remove(tool_id);
         // Its databases are in use until its node has delivered and closed.
-        self.closed(&removed.network_id.to_string()).await;
-        fs::remove_dir_all(self.files.network_dir(&removed.network_id.to_string())?)?;
+        let network = removed.network_id;
+        self.closed(network).await;
+        fs::remove_dir_all(self.files.network_dir(tool_id)?)?;
         self.node
             .publish(PersonalOp::ToolRemoved {
-                tool_id: tool_id.to_string(),
+                network_id: network,
             })
             .await?;
         let mut personal = self.node.personal();
         let _ = tokio::time::timeout(
             RECORD_TIMEOUT,
-            personal.wait_for(|personal| personal.tools.iter().all(|tool| tool.tool_id != tool_id)),
+            personal
+                .wait_for(|personal| personal.tools.iter().all(|tool| tool.network_id != network)),
         )
         .await;
         self.blobs.forget(&removed.bundle_hash).await?;
@@ -143,15 +145,25 @@ impl Tools {
             .ok_or(ToolsError::NoZip)
     }
 
+    #[cfg(test)]
     pub(crate) fn recorded(&self) -> Vec<ToolRecord> {
         self.node.personal().borrow().tools.clone()
     }
 
     fn record(&self, tool_id: &str) -> Result<ToolRecord, ToolsError> {
-        self.recorded()
-            .into_iter()
-            .find(|record| record.tool_id == tool_id)
+        self.installed(network_of(tool_id)?)
             .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))
+    }
+
+    fn installed(&self, network: NetworkId) -> Option<ToolRecord> {
+        let personal = self.node.personal();
+        let record = personal
+            .borrow()
+            .tools
+            .iter()
+            .find(|record| record.network_id == network)
+            .cloned();
+        record
     }
 
     /// This device's key: who it is in every tool, and the author of the
@@ -220,17 +232,22 @@ pub(crate) async fn off_the_runtime<T: Send + 'static>(
         .map_err(|error| ToolsError::Io(io::Error::other(error)))?
 }
 
-/// Tool ids come from the frontend and from URLs, and become folder names.
+/// A tool's id is its network's, written as hex. Ids come from the frontend
+/// and from URLs, and become folder names: nothing else gets through.
+fn network_of(tool_id: &str) -> Result<NetworkId, ToolsError> {
+    tool_id
+        .parse()
+        .map_err(|_| ToolsError::UnknownTool(tool_id.to_string()))
+}
+
 pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError> {
-    if uuid::Uuid::parse_str(tool_id).is_err() {
-        return Err(ToolsError::UnknownTool(tool_id.to_string()));
-    }
+    network_of(tool_id)?;
     Ok(files.tools_dir().join(tool_id))
 }
 
-/// Writes the tool's files into a folder of its own; gives the new tool's id.
+/// Writes the tool's files into the folder its id names; gives the id.
 fn write(files: &FileSystem, tool: &Tool) -> Result<String, ToolsError> {
-    let id = uuid::Uuid::new_v4().to_string();
+    let id = tool.network_id().to_string();
     tool.bundle().write_to_dir(&tool_dir(files, &id)?)?;
     Ok(id)
 }

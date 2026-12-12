@@ -36,15 +36,21 @@ pub enum AppNodeError {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolRecord {
-    pub tool_id: String,
+    /// Named after its genesis, the same whatever version it runs. A tool
+    /// and its network are one: written as hex, this is the tool's id.
+    pub network_id: NetworkId,
     /// The zip the tool runs.
     pub bundle_hash: BundleHash,
-    /// Named after its genesis, the same whatever version it runs.
-    pub network_id: NetworkId,
     /// Shared by link, or installed from someone: its author's newer
     /// versions go to the mailbox for others to fetch. A tool never shared
     /// stays on the device.
     pub shared: bool,
+}
+
+impl ToolRecord {
+    pub fn tool_id(&self) -> String {
+        self.network_id.to_string()
+    }
 }
 
 /// What can be published in the personal space.
@@ -52,7 +58,7 @@ pub struct ToolRecord {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PersonalOp {
     ToolInstalled(ToolRecord),
-    ToolRemoved { tool_id: String },
+    ToolRemoved { network_id: NetworkId },
 }
 
 /// What the personal space holds, after every operation so far.
@@ -69,15 +75,15 @@ impl Personal {
                 match self
                     .tools
                     .iter_mut()
-                    .find(|installed| installed.tool_id == record.tool_id)
+                    .find(|installed| installed.network_id == record.network_id)
                 {
                     Some(installed) => *installed = record,
                     None => self.tools.push(record),
                 }
             }
-            PersonalOp::ToolRemoved { tool_id } => {
-                self.tools.retain(|installed| installed.tool_id != tool_id)
-            }
+            PersonalOp::ToolRemoved { network_id } => self
+                .tools
+                .retain(|installed| installed.network_id != network_id),
         }
     }
 }
@@ -212,9 +218,8 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let credentials = Credentials::generate();
         let record = ToolRecord {
-            tool_id: "compra".to_string(),
-            bundle_hash: "a".repeat(64).parse().unwrap(),
             network_id: "b".repeat(64).parse().unwrap(),
+            bundle_hash: "a".repeat(64).parse().unwrap(),
             shared: false,
         };
 

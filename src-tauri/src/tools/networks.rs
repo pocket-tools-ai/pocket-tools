@@ -5,10 +5,10 @@
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use tokio::task::JoinHandle;
-use tool::Tool;
+use tool::{NetworkId, Tool};
 use tool_node::{EphemeralMessage, ToolNode, Update};
 
-use super::{Tools, ToolsError};
+use super::{Tools, ToolsError, network_of};
 
 /// How long a closed tool's node may keep running to hand what this device
 /// published to its mailboxes.
@@ -20,27 +20,25 @@ pub type DeliverEphemeral = Arc<dyn Fn(&str, &EphemeralMessage) + Send + Sync>;
 
 struct OpenNetwork {
     node: Arc<ToolNode>,
-    /// The tool the person has open on it, if they do. A network is one
-    /// tool's.
-    tool: Option<String>,
+    on_screen: bool,
     /// How many pieces of the app's own work run on it right now.
     working: usize,
 }
 
-#[derive(Default)]
-pub(super) struct Networks {
-    open: HashMap<String, OpenNetwork>,
-    /// Nodes handing what they published to mailboxes before closing.
-    leaving: HashMap<String, JoinHandle<()>>,
+/// Who keeps a network running.
+enum Holder {
+    /// The person, who has the tool open, until they close it.
+    Person,
+    /// A piece of the app's own work, until it is done.
+    Work,
 }
 
-impl Networks {
-    /// The network the person has this tool open on.
-    fn of(&self, tool_id: &str) -> Option<(&String, &OpenNetwork)> {
-        self.open
-            .iter()
-            .find(|(_, open)| open.tool.as_deref() == Some(tool_id))
-    }
+/// Keyed by network, which is also the tool: a network is one tool's.
+#[derive(Default)]
+pub(super) struct Networks {
+    open: HashMap<NetworkId, OpenNetwork>,
+    /// Nodes handing what they published to mailboxes before closing.
+    leaving: HashMap<NetworkId, JoinHandle<()>>,
 }
 
 impl Tools {
@@ -53,7 +51,7 @@ impl Tools {
         // the version being replaced.
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
-        let node = self.hold(&self.get(tool_id).await?, Some(tool_id)).await?;
+        let node = self.hold(&self.get(tool_id).await?, Holder::Person).await?;
         let newer = match node.update(record.bundle_hash).await? {
             Update::Ready { tool, .. } => tool,
             Update::Refused(reason) => {
@@ -68,7 +66,7 @@ impl Tools {
         self.blobs.put(&zip).await?;
         self.move_to(record, newer.clone(), tool::BundleHash::of(&zip))
             .await?;
-        self.hold(&newer, Some(tool_id)).await
+        self.hold(&newer, Holder::Person).await
     }
 
     /// Runs `work` on the node of `tool`'s network: the one that is open if
@@ -79,26 +77,21 @@ impl Tools {
         tool: Arc<Tool>,
         work: impl AsyncFnOnce(&ToolNode) -> T,
     ) -> Result<T, ToolsError> {
-        let node = self.hold(&tool, None).await?;
+        let node = self.hold(&tool, Holder::Work).await?;
         let done = work(&node).await;
-        let network = tool.network_id().to_string();
+        let network = tool.network_id();
         let mut networks = self.networks.lock().await;
         if let Some(open) = networks.open.get_mut(&network) {
             open.working -= 1;
         }
-        self.close_if_unused(&mut networks, &network);
+        self.close_if_unused(&mut networks, network);
         Ok(done)
     }
 
-    /// The node of `tool`'s network, opened if it was not, and held open:
-    /// by the tool with this id, until it is released, or by one more piece
-    /// of the app's own work.
-    async fn hold(
-        &self,
-        tool: &Arc<Tool>,
-        opened_as: Option<&str>,
-    ) -> Result<Arc<ToolNode>, ToolsError> {
-        let network = tool.network_id().to_string();
+    /// The node of `tool`'s network, opened if it was not, and held open by
+    /// `holder`.
+    async fn hold(&self, tool: &Arc<Tool>, holder: Holder) -> Result<Arc<ToolNode>, ToolsError> {
+        let network = tool.network_id();
         let mut networks = self.networks.lock().await;
         if !networks.open.contains_key(&network) {
             // Its databases are still in use until the node that is leaving
@@ -106,7 +99,7 @@ impl Tools {
             if let Some(leaving) = networks.leaving.remove(&network) {
                 let _ = leaving.await;
             }
-            let dir = self.files.network_dir(&network)?;
+            let dir = self.files.network_dir(&network.to_string())?;
             let credentials = self.files.credentials()?;
             let bundles = Arc::new(self.sharing.clone());
             let opening = ToolNode::open(tool.clone(), credentials, bundles, &dir);
@@ -114,26 +107,29 @@ impl Tools {
             if let Some(url) = &self.mailbox_url {
                 node.connect_mailbox(url).await;
             }
-            self.deliver_ephemeral_of(&node, network.clone());
+            self.deliver_ephemeral_of(&node, network);
             let open = OpenNetwork {
                 node,
-                tool: None,
+                on_screen: false,
                 working: 0,
             };
-            networks.open.insert(network.clone(), open);
+            networks.open.insert(network, open);
         }
         let open = networks.open.get_mut(&network).expect("it is open now");
-        match opened_as {
-            Some(tool_id) => open.tool = Some(tool_id.to_string()),
-            None => open.working += 1,
+        match holder {
+            Holder::Person => open.on_screen = true,
+            Holder::Work => open.working += 1,
         }
         Ok(open.node.clone())
     }
 
+    /// The node of a tool the person has open.
     pub async fn node(&self, tool_id: &str) -> Result<Arc<ToolNode>, ToolsError> {
+        let network = network_of(tool_id)?;
         let networks = self.networks.lock().await;
-        let open = networks.of(tool_id).map(|(_, open)| open.node.clone());
-        open.ok_or_else(|| ToolsError::NotOpen(tool_id.to_string()))
+        let open = networks.open.get(&network).filter(|open| open.on_screen);
+        let node = open.map(|open| open.node.clone());
+        node.ok_or_else(|| ToolsError::NotOpen(tool_id.to_string()))
     }
 
     /// The person closed the tool: its network is let go.
@@ -144,24 +140,24 @@ impl Tools {
 
     /// The tool is open no more: its network is let go.
     pub(super) async fn release(&self, tool_id: &str) {
-        let mut networks = self.networks.lock().await;
-        let Some(network) = networks.of(tool_id).map(|(network, _)| network.clone()) else {
+        let Ok(network) = network_of(tool_id) else {
             return;
         };
+        let mut networks = self.networks.lock().await;
         if let Some(open) = networks.open.get_mut(&network) {
-            open.tool = None;
+            open.on_screen = false;
         }
-        self.close_if_unused(&mut networks, &network);
+        self.close_if_unused(&mut networks, network);
     }
 
-    /// If neither the tool nor any work holds the network open, its node
+    /// If neither the person nor any work holds the network open, its node
     /// delivers what is left in the background, then closes.
-    fn close_if_unused(&self, networks: &mut Networks, network: &str) {
-        let unused = |open: &OpenNetwork| open.tool.is_none() && open.working == 0;
-        if !networks.open.get(network).is_some_and(unused) {
+    fn close_if_unused(&self, networks: &mut Networks, network: NetworkId) {
+        let unused = |open: &OpenNetwork| !open.on_screen && open.working == 0;
+        if !networks.open.get(&network).is_some_and(unused) {
             return;
         }
-        let Some(open) = networks.open.remove(network) else {
+        let Some(open) = networks.open.remove(&network) else {
             return;
         };
         let has_mailbox = self.mailbox_url.is_some();
@@ -173,40 +169,31 @@ impl Tools {
                 open.node.close().await;
             }
         });
-        networks.leaving.insert(network.to_string(), leaving);
+        networks.leaving.insert(network, leaving);
     }
 
     /// Once the network's node, if closing, has delivered and closed.
-    pub(super) async fn closed(&self, network: &str) {
-        let leaving = self.networks.lock().await.leaving.remove(network);
+    pub(super) async fn closed(&self, network: NetworkId) {
+        let leaving = self.networks.lock().await.leaving.remove(&network);
         if let Some(leaving) = leaving {
             let _ = leaving.await;
         }
     }
 
-    /// Each short-lived message the node accepts goes to the tool that is
-    /// open on its network, until the node goes away.
-    fn deliver_ephemeral_of(&self, node: &ToolNode, network: String) {
+    /// Each short-lived message the node accepts goes to its tool, until the
+    /// node goes away. Only a tool on screen listens for them.
+    fn deliver_ephemeral_of(&self, node: &ToolNode, network: NetworkId) {
         let mut messages = node.ephemeral_messages();
-        let networks = self.networks.clone();
         let deliver = self.deliver_ephemeral.clone();
+        let tool_id = network.to_string();
         tokio::spawn(async move {
             use tokio::sync::broadcast::error::RecvError;
             loop {
-                let message = match messages.recv().await {
-                    Ok(message) => message,
+                match messages.recv().await {
+                    Ok(message) => deliver(&tool_id, &message),
                     // Short-lived messages are only worth it while fresh.
                     Err(RecvError::Lagged(_)) => continue,
                     Err(RecvError::Closed) => return,
-                };
-                let networks = networks.lock().await;
-                let open_tool = networks
-                    .open
-                    .get(&network)
-                    .and_then(|open| open.tool.clone());
-                drop(networks);
-                if let Some(tool_id) = open_tool {
-                    deliver(&tool_id, &message);
                 }
             }
         });

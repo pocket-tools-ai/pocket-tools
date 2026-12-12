@@ -20,7 +20,7 @@ pub async fn subscribe_to_tools(
                 .borrow_and_update()
                 .tools
                 .iter()
-                .map(|installation| installation.tool_id.clone())
+                .map(|installed| installed.tool_id())
                 .collect();
             yield Ok(ids);
             if personal.changed().await.is_err() {

@@ -155,7 +155,7 @@ impl Device {
 
     pub async fn close(&self) {
         for record in self.tools.recorded() {
-            self.tools.close(&record.tool_id).await;
+            self.tools.close(&record.tool_id()).await;
         }
         self.node.close().await;
     }
