@@ -1,12 +1,23 @@
 <script lang="ts">
 	import {
 		mdiArrowUp,
+		mdiClose,
 		mdiHelp,
 		mdiMicrophone,
 		mdiMicrophoneOff,
 		mdiStop,
 	} from '@mdi/js';
-	import { Page, Preloader, f7 } from 'framework7-svelte';
+	import {
+		Button,
+		Card,
+		Link,
+		NavLeft,
+		NavRight,
+		Navbar,
+		Page,
+		Preloader,
+		f7,
+	} from 'framework7-svelte';
 	import { untrack } from 'svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
@@ -235,46 +246,54 @@
 				? m.editor_hint_connecting()
 				: m.editor_hint_talking(),
 	);
+
+	const listening = $derived(
+		voiceState === 'listening' && running !== 'change',
+	);
 </script>
 
-<Page name="tool-editor" data-testid="tool-editor-page" noNavbar noToolbar>
-	<div class="editor">
-		<header>
-			<button type="button" onclick={discard} data-testid="editor-discard">
-				{m.editor_discard()}
-			</button>
-			<span class="name">{name}</span>
-			<button
-				type="button"
-				class="strong"
+<Page name="tool-editor" data-testid="tool-editor-page" noToolbar>
+	<Navbar title={name}>
+		<NavLeft>
+			<Link
+				iconOnly
+				onclick={discard}
+				aria-label={m.editor_close()}
+				data-testid="editor-discard"
+			>
+				<MdiIcon path={mdiClose} />
+			</Link>
+		</NavLeft>
+		<NavRight>
+			<Link
 				onclick={finish}
 				disabled={running !== undefined}
 				data-testid="editor-done"
 			>
-				{m.editor_done()}
-			</button>
-		</header>
+				{m.editor_save()}
+			</Link>
+		</NavRight>
+	</Navbar>
 
+	<div class="editor">
 		<!-- The tool as it would be, like a phone inside the phone. -->
-		<div class="stage">
-			<div class="tool" class:changing={running === 'change'}>
-				<!-- Anew after each change: what the one before subscribed to and
-				     waited for ends with it. -->
-				{#key reloadCount}
-					<ToolFrame {api} src={backend.draftUrl(editorId, 'index.html')} />
-				{/key}
-				{#if running === 'change'}
-					<div class="veil" data-testid="editor-changing">
-						<Preloader />
-						<span>{m.editor_changing()}</span>
-						<button type="button" class="stop" onclick={stop}>
-							<MdiIcon path={mdiStop} size={20} />
-							{m.editor_stop()}
-						</button>
-					</div>
-				{/if}
-			</div>
-		</div>
+		<Card outline class={running === 'change' ? 'tool changing' : 'tool'}>
+			<!-- Anew after each change: what the one before subscribed to and
+			     waited for ends with it. -->
+			{#key reloadCount}
+				<ToolFrame {api} src={backend.draftUrl(editorId, 'index.html')} />
+			{/key}
+			{#if running === 'change'}
+				<div class="veil" data-testid="editor-changing">
+					<Preloader />
+					<span>{m.editor_changing()}</span>
+					<Button fill round onclick={stop}>
+						<MdiIcon path={mdiStop} size={20} />
+						<span>{m.editor_stop()}</span>
+					</Button>
+				</div>
+			{/if}
+		</Card>
 
 		<footer>
 			<p
@@ -295,11 +314,12 @@
 					submit('change');
 				}}
 			>
-				<button
+				<Button
 					type="button"
-					class="round"
-					class:listening={voiceState === 'listening' && running !== 'change'}
-					class:connecting={voiceState === 'connecting'}
+					round
+					fill={listening}
+					tonal={!listening}
+					class={voiceState === 'connecting' ? 'connecting' : undefined}
 					onclick={toggleMicrophone}
 					aria-label={voiceState === 'listening'
 						? m.editor_microphone_off()
@@ -309,7 +329,7 @@
 					<MdiIcon
 						path={voiceState === 'listening' ? mdiMicrophone : mdiMicrophoneOff}
 					/>
-				</button>
+				</Button>
 				<input
 					type="text"
 					bind:value={typed}
@@ -319,34 +339,37 @@
 					data-testid="editor-typed"
 				/>
 				{#if running === 'question'}
-					<button
+					<Button
 						type="button"
-						class="round primary"
+						round
+						fill
 						onclick={stop}
 						aria-label={m.editor_stop()}
 					>
 						<MdiIcon path={mdiStop} />
-					</button>
+					</Button>
 				{:else}
-					<button
+					<Button
 						type="button"
-						class="round"
+						round
+						tonal
 						onclick={() => submit('question')}
 						disabled={running !== undefined || !typed.trim()}
 						aria-label={m.editor_ask()}
 						data-testid="editor-ask"
 					>
 						<MdiIcon path={mdiHelp} />
-					</button>
-					<button
+					</Button>
+					<Button
 						type="submit"
-						class="round primary"
+						round
+						fill
 						disabled={running !== undefined || !typed.trim()}
 						aria-label={m.editor_change()}
 						data-testid="editor-change"
 					>
 						<MdiIcon path={mdiArrowUp} />
-					</button>
+					</Button>
 				{/if}
 			</form>
 		</footer>
@@ -358,75 +381,27 @@
 
 <style>
 	.editor {
-		position: relative;
 		display: flex;
 		flex-direction: column;
 		height: 100%;
-		padding-block: var(--f7-safe-area-top, 0px) var(--f7-safe-area-bottom, 0px);
-		box-sizing: border-box;
 	}
 
-	button {
-		width: auto;
-		border: 0;
-		background: none;
-		color: inherit;
-		font: inherit;
-	}
-
-	button:disabled {
-		opacity: 0.35;
-	}
-
-	header {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 6px 8px;
-	}
-
-	header button {
-		padding: 10px 12px;
-		color: var(--f7-theme-color);
-	}
-
-	header .strong {
-		font-weight: 600;
-	}
-
-	.name {
-		flex: 1;
-		overflow: hidden;
-		font-weight: 600;
-		text-align: center;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.stage {
+	.editor :global(.tool) {
+		position: relative;
 		flex: 1;
 		min-height: 0;
-		padding: 4px 16px 8px;
-	}
-
-	.tool {
-		position: relative;
-		height: 100%;
 		overflow: hidden;
-		border: 1px solid rgb(from currentColor r g b / 14%);
-		border-radius: 28px;
-		box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
 		/* Rounds the frame's corners in every webview. */
 		isolation: isolate;
 	}
 
-	.tool :global(iframe) {
+	.editor :global(.tool iframe) {
 		transition:
 			filter 0.2s,
 			opacity 0.2s;
 	}
 
-	.tool.changing :global(iframe) {
+	.editor :global(.tool.changing iframe) {
 		filter: grayscale(1);
 		opacity: 0.35;
 		pointer-events: none;
@@ -439,42 +414,34 @@
 		flex-direction: column;
 		align-items: center;
 		justify-content: center;
-		gap: 14px;
-		font-weight: 600;
+		gap: 16px;
+		font-weight: 500;
 	}
 
-	.stop {
-		display: flex;
-		align-items: center;
-		gap: 6px;
-		margin-block-start: 8px;
-		padding: 10px 18px 10px 14px;
-		border-radius: 999px;
-		background: var(--f7-theme-color);
-		/* What Framework7 writes on its theme color, lighter in the dark. */
-		color: var(--f7-md-on-primary, #fff);
-		font-weight: 600;
+	.veil :global(.button) {
+		gap: 8px;
+		width: auto;
 	}
 
 	footer {
-		padding: 0 12px 10px;
+		padding: 0 var(--f7-block-padding-horizontal) 8px;
 	}
 
 	.caption {
 		display: -webkit-box;
 		min-height: 2.6em;
-		margin: 0 4px 8px;
+		margin: 0 0 8px;
 		overflow: hidden;
-		font-size: 14px;
+		color: var(--f7-block-footer-text-color);
+		font-size: var(--f7-block-footer-font-size);
 		line-height: 1.3;
-		opacity: 0.7;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 3;
 		line-clamp: 3;
 	}
 
 	.caption.speaking {
-		opacity: 1;
+		color: inherit;
 	}
 
 	form {
@@ -483,36 +450,32 @@
 		gap: 8px;
 	}
 
+	/* Framework7's message box is a textarea, which Enter does not send
+	   from: this input only borrows its looks. */
 	input {
 		flex: 1;
 		min-width: 0;
-		height: 44px;
-		padding-inline: 16px;
-		border: 1px solid rgb(from currentColor r g b / 18%);
-		border-radius: 22px;
-		background: none;
-		color: inherit;
+		height: var(--f7-messagebar-textarea-height);
+		padding: 0 16px;
+		border: var(--f7-messagebar-textarea-border, none);
+		border-radius: var(--f7-messagebar-textarea-border-radius);
+		background: var(--f7-messagebar-textarea-bg-color);
+		color: var(--f7-messagebar-textarea-text-color);
 		font: inherit;
+		font-size: var(--f7-messagebar-textarea-font-size);
 	}
 
-	.round {
-		display: grid;
+	input::placeholder {
+		color: var(--f7-messagebar-textarea-placeholder-color);
+	}
+
+	form :global(.button) {
 		flex: none;
-		place-items: center;
-		width: 44px;
-		height: 44px;
-		border-radius: 50%;
-		background: rgb(from currentColor r g b / 8%);
+		width: var(--f7-button-height);
+		padding: 0;
 	}
 
-	.round.primary,
-	.round.listening {
-		background: var(--f7-theme-color);
-		/* What Framework7 writes on its theme color, lighter in the dark. */
-		color: var(--f7-md-on-primary, #fff);
-	}
-
-	.round.connecting {
+	form :global(.button.connecting) {
 		animation: waiting 1s ease-in-out infinite alternate;
 	}
 
@@ -523,11 +486,11 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		.round.connecting {
+		form :global(.button.connecting) {
 			animation: none;
 		}
 
-		.tool :global(iframe) {
+		.editor :global(.tool iframe) {
 			transition: none;
 		}
 	}
