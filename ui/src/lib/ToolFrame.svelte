@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ToolApi } from './backend';
+	import type { ToolApi } from './tool-api';
 
 	/** Shows the tool at `src`, and answers its calls with `api`. */
 	let { api, src }: { api: ToolApi; src: string } = $props();

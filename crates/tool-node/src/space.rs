@@ -1,29 +1,21 @@
 use p2panda::spaces::{AccessLevel, ActorId, Space};
-use serde::Serialize;
 use tokio::sync::{Mutex, watch};
 
 use std::{str::FromStr, sync::Arc, time::Duration};
 
-use p2panda::spaces::Member;
+use tool::api::Member;
 
 use crate::{
     NodeError, Subscription, ToolNode, ToolNodeError, Topic, TopicId, p2panda_topic,
     processors::Envelope, space_error,
 };
 
-/// Someone in a private topic, and what they may do there.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct SpaceMember {
-    pub member: String,
-    pub access: String,
-}
-
 /// A private topic as this device is subscribed to it: p2panda's space once this
 /// device is in it, and who else is.
 #[derive(Default)]
 pub(crate) struct PrivateSpace {
     pub joined: Mutex<Option<Space<Envelope>>>,
-    pub members: watch::Sender<Vec<SpaceMember>>,
+    pub members: watch::Sender<Vec<Member>>,
 }
 
 impl PrivateSpace {
@@ -35,9 +27,9 @@ impl PrivateSpace {
     }
 
     pub fn show_members(&self, members: impl IntoIterator<Item = (ActorId, AccessLevel)>) {
-        let mut members: Vec<SpaceMember> = members
+        let mut members: Vec<Member> = members
             .into_iter()
-            .map(|(member, access)| SpaceMember {
+            .map(|(member, access)| Member {
                 member: member.to_hex(),
                 access: access_name(access).to_string(),
             })
@@ -167,7 +159,7 @@ impl ToolNode {
         let access = access_level(access)
             .ok_or_else(|| space_error(format!("{access} is not read, write or manage")))?;
         let bytes = from_hex(key_bundle).ok_or_else(|| space_error("that is not a key bundle"))?;
-        let member = Member::from_bytes(&bytes).map_err(space_error)?;
+        let member = p2panda::spaces::Member::from_bytes(&bytes).map_err(space_error)?;
         let member_id = member.id();
         self.p2panda
             .register_member(member)
@@ -214,7 +206,7 @@ impl ToolNode {
     pub async fn members(
         &self,
         topic_id: &TopicId,
-    ) -> Result<watch::Receiver<Vec<SpaceMember>>, ToolNodeError> {
+    ) -> Result<watch::Receiver<Vec<Member>>, ToolNodeError> {
         Ok(self.private_space(topic_id).await?.members.subscribe())
     }
 }

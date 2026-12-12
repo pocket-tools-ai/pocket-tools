@@ -1,10 +1,22 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::{Value, json};
-use tool::{Op, Tool, ToolBundle};
-use tool_editor::{MockBackend, MockMember, MockTopic, blank};
+use tool::{
+    Op, Tool, ToolBundle,
+    api::{self, Member},
+};
+use tool_editor::{MockBackend, MockTopic, blank};
 
 const ME: &str = "me";
+
+/// A call the draft on show makes. The stand-in answers at once, so a test
+/// needs nothing more than a runtime that waits for it.
+fn call(backend: &mut MockBackend, method: &str, args: &[Value]) -> Result<Value, String> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    runtime.block_on(api::call(backend, method, args))
+}
 
 fn files(validate: &str) -> BTreeMap<String, Vec<u8>> {
     [
@@ -52,7 +64,8 @@ fn texts(backend: &MockBackend, topic: &str) -> Vec<String> {
 }
 
 fn add(backend: &mut MockBackend, topic: &str, text: &str) -> Result<Value, String> {
-    backend.call(
+    call(
+        backend,
         "createOperation",
         &[json!(topic), json!("add-item"), json!({ "text": text })],
     )
@@ -74,12 +87,13 @@ fn real(text: &str, rules: &str) -> Op {
 #[test]
 fn what_is_written_is_judged_by_the_drafts_rules_and_kept_apart() {
     let mut backend = MockBackend::new(ME.to_string(), tool(SOME_TEXT));
-    let items = backend.call("topic", &[json!("items")]).unwrap();
+    let items = call(&mut backend, "topic", &[json!("items")]).unwrap();
     let items = items.as_str().unwrap();
 
     add(&mut backend, items, "pomes").unwrap();
     let refused = add(&mut backend, items, "").unwrap_err();
-    let misshapen = backend.call(
+    let misshapen = call(
+        &mut backend,
         "createOperation",
         &[json!(items), json!("add-item"), json!({})],
     );
@@ -89,9 +103,9 @@ fn what_is_written_is_judged_by_the_drafts_rules_and_kept_apart() {
     assert_eq!(texts(&backend, items), ["pomes"]);
     let logs = backend.logs(items).unwrap();
     assert_eq!(logs[0].author, ME);
-    assert_eq!(backend.call("me", &[]).unwrap(), ME);
+    assert_eq!(call(&mut backend, "me", &[]).unwrap(), ME);
     assert_eq!(
-        backend.call("listTopics", &[]).unwrap(),
+        call(&mut backend, "listTopics", &[]).unwrap(),
         json!([{ "id": items, "topicType": "items", "key": "" }])
     );
 }
@@ -109,7 +123,7 @@ fn it_starts_with_a_copy_of_what_the_tool_has() {
     backend.copy_in(topic, vec![real("llet", &rules)], Vec::new());
 
     // The tool finds its topic under the id it really has.
-    let items = backend.call("topic", &[json!("items"), json!("")]).unwrap();
+    let items = call(&mut backend, "topic", &[json!("items"), json!("")]).unwrap();
     assert_eq!(items, "the-real-id");
     add(&mut backend, "the-real-id", "pomes").unwrap();
 
@@ -148,26 +162,34 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
 fn a_new_tools_topics_keep_their_ids_while_its_rules_change() {
     let empty = Arc::new(blank("Compra").compile().unwrap());
     let mut backend = MockBackend::new(ME.to_string(), empty);
-    assert!(backend.call("topic", &[json!("items")]).is_err());
+    assert!(call(&mut backend, "topic", &[json!("items")]).is_err());
 
     backend.use_tool(tool(SOME_TEXT));
-    let items = backend.call("topic", &[json!("items")]).unwrap();
+    let items = call(&mut backend, "topic", &[json!("items")]).unwrap();
     backend.use_tool(tool(LONG_TEXT));
 
     // Nobody's tool is named after its rules, which just changed.
-    assert_eq!(backend.call("topic", &[json!("items")]).unwrap(), items);
+    assert_eq!(
+        call(&mut backend, "topic", &[json!("items")]).unwrap(),
+        items
+    );
 }
 
 #[test]
 fn short_lived_messages_are_checked_and_go_nowhere() {
     let mut backend = MockBackend::new(ME.to_string(), tool(SOME_TEXT));
-    let items = backend.call("topic", &[json!("items")]).unwrap();
+    let items = call(&mut backend, "topic", &[json!("items")]).unwrap();
 
-    let sent = backend.call(
+    let sent = call(
+        &mut backend,
         "sendEphemeral",
         &[items.clone(), json!("typing"), json!({ "who": "me" })],
     );
-    let misshapen = backend.call("sendEphemeral", &[items, json!("typing"), json!({})]);
+    let misshapen = call(
+        &mut backend,
+        "sendEphemeral",
+        &[items, json!("typing"), json!({})],
+    );
 
     assert_eq!(sent, Ok(Value::Null));
     assert!(misshapen.is_err());
@@ -176,41 +198,49 @@ fn short_lived_messages_are_checked_and_go_nowhere() {
 #[test]
 fn a_private_topic_has_members_and_only_they_write() {
     let mut backend = MockBackend::new(ME.to_string(), tool(SOME_TEXT));
-    assert!(backend.call("topic", &[json!("secrets")]).is_err());
-    let space = backend.call("createSpace", &[json!("secrets")]).unwrap();
+    assert!(call(&mut backend, "topic", &[json!("secrets")]).is_err());
+    let space = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
     let space = space.as_str().unwrap();
     let write = |backend: &mut MockBackend, topic: &str| {
-        backend.call(
+        call(
+            backend,
             "createOperation",
             &[json!(topic), json!("add-secret"), json!({})],
         )
     };
 
     write(&mut backend, space).unwrap();
-    let joan = backend
-        .call("addMember", &[json!(space), json!("joan's key bundle")])
-        .unwrap();
+    let joan = call(
+        &mut backend,
+        "addMember",
+        &[json!(space), json!("joan's key bundle")],
+    )
+    .unwrap();
 
     let members = backend.members(space).unwrap();
     assert_eq!(members.len(), 2);
     assert_eq!(
         members[1],
-        MockMember {
+        Member {
             member: joan.as_str().unwrap().to_string(),
             access: "write".to_string(),
         }
     );
-    backend.call("removeMember", &[json!(space), joan]).unwrap();
+    call(&mut backend, "removeMember", &[json!(space), joan]).unwrap();
     assert_eq!(backend.members(space).unwrap().len(), 1);
 
     // One started elsewhere stays empty and closed: nobody is here to let
     // this device in.
-    let theirs = backend
-        .call("joinSpace", &[json!("secrets"), json!("their-space")])
-        .unwrap();
+    let theirs = call(
+        &mut backend,
+        "joinSpace",
+        &[json!("secrets"), json!("their-space")],
+    )
+    .unwrap();
     assert!(write(&mut backend, theirs.as_str().unwrap()).is_err());
     // Group changes are never a tool's to write.
-    let forged = backend.call(
+    let forged = call(
+        &mut backend,
         "createOperation",
         &[json!(space), json!("add-member"), json!({})],
     );

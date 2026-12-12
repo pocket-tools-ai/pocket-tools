@@ -3,7 +3,8 @@
 //! It starts with a copy of the data the tool has on this device, and
 //! judges what is written by the draft's rules, so new rules can be tried by
 //! hand before anyone else gets them. Nothing written here leaves the
-//! editor.
+//! editor. It answers the tool API as the app does, through
+//! `tool::api::call`.
 
 use std::{
     sync::Arc,
@@ -11,8 +12,11 @@ use std::{
 };
 
 use serde::Serialize;
-use serde_json::{Value, json};
-use tool::{GROUP_OP_TYPES, Op, Playground, Tool};
+use serde_json::Value;
+use tool::{
+    GROUP_OP_TYPES, Op, Playground, Tool,
+    api::{Log, Member, ToolBackend},
+};
 
 /// What a short-lived message may weigh as JSON, as in the app.
 const MAX_EPHEMERAL_BYTES: usize = 4 * 1024;
@@ -26,18 +30,6 @@ pub struct MockTopic {
     pub key: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct MockLog {
-    pub author: String,
-    pub ops: Vec<Op>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct MockMember {
-    pub member: String,
-    pub access: String,
-}
-
 struct Held {
     topic: MockTopic,
     ops: Vec<Op>,
@@ -46,7 +38,7 @@ struct Held {
     /// when they change.
     copied: usize,
     /// Who is in it, if it is private.
-    members: Vec<MockMember>,
+    members: Vec<Member>,
 }
 
 pub struct MockBackend {
@@ -64,12 +56,6 @@ fn hex(hash: blake3::Hash) -> String {
 fn now_micros() -> u64 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     now.map_or(0, |now| now.as_micros() as u64)
-}
-
-fn text<'a>(args: &'a [Value], index: usize, what: &str) -> Result<&'a str, String> {
-    args.get(index)
-        .and_then(Value::as_str)
-        .ok_or_else(|| format!("{what} must be text"))
 }
 
 /// The topic's operations with the tool's rules over them.
@@ -94,7 +80,7 @@ impl MockBackend {
     }
 
     /// Starts a topic as a copy of what the tool really has in it.
-    pub fn copy_in(&mut self, topic: MockTopic, ops: Vec<Op>, members: Vec<MockMember>) {
+    pub fn copy_in(&mut self, topic: MockTopic, ops: Vec<Op>, members: Vec<Member>) {
         self.topics.push(Held {
             topic,
             copied: ops.len(),
@@ -143,9 +129,51 @@ impl MockBackend {
         self.tool = tool;
     }
 
-    /// The topic of this type and key. It keeps its id while the editor is
-    /// open, whatever the draft's rules become.
-    fn topic(&mut self, topic_type: &str, key: &str) -> Result<MockTopic, String> {
+    /// The topic's operations, one log per author, each oldest first.
+    pub fn logs(&self, topic_id: &str) -> Result<Vec<Log>, String> {
+        let mut logs: Vec<Log> = Vec::new();
+        for op in &self.found(topic_id)?.ops {
+            match logs.iter_mut().find(|log| log.author == op.author) {
+                Some(log) => log.ops.push(op.clone()),
+                None => logs.push(Log {
+                    author: op.author.clone(),
+                    ops: vec![op.clone()],
+                }),
+            }
+        }
+        Ok(logs)
+    }
+
+    pub fn members(&self, topic_id: &str) -> Result<Vec<Member>, String> {
+        Ok(self.found(topic_id)?.members.clone())
+    }
+
+    fn managed(&mut self, topic_id: &str) -> Result<&mut Held, String> {
+        let me = self.me.clone();
+        let held = self.held(topic_id)?;
+        let manages = |member: &Member| member.member == me && member.access == "manage";
+        if !held.members.iter().any(manages) {
+            return Err("this device may not manage this private topic".to_string());
+        }
+        Ok(held)
+    }
+}
+
+impl ToolBackend for MockBackend {
+    type Error = String;
+    type Topic = MockTopic;
+
+    async fn me(&mut self) -> Result<String, String> {
+        Ok(self.me.clone())
+    }
+
+    async fn list_topics(&mut self) -> Result<Vec<MockTopic>, String> {
+        Ok(self.topics.iter().map(|held| held.topic.clone()).collect())
+    }
+
+    /// It keeps its id while the editor is open, whatever the draft's rules
+    /// become.
+    async fn topic(&mut self, topic_type: &str, key: &str) -> Result<String, String> {
         if self.is_private(topic_type)? {
             return Err(format!(
                 "topics of type {topic_type} are private: create one or join one"
@@ -156,7 +184,7 @@ impl MockBackend {
             .iter()
             .find(|held| held.topic.topic_type == topic_type && held.topic.key == key);
         if let Some(held) = known {
-            return Ok(held.topic.clone());
+            return Ok(held.topic.id.clone());
         }
         let id = self.tool.topic_id(topic_type, key);
         let topic = MockTopic {
@@ -164,17 +192,13 @@ impl MockBackend {
             topic_type: topic_type.to_string(),
             key: key.to_string(),
         };
-        self.copy_in(topic.clone(), Vec::new(), Vec::new());
-        Ok(topic)
+        let id = topic.id.clone();
+        self.copy_in(topic, Vec::new(), Vec::new());
+        Ok(id)
     }
 
-    fn topics(&self) -> Vec<MockTopic> {
-        self.topics.iter().map(|held| held.topic.clone()).collect()
-    }
-
-    /// Writes an operation as the person editing, if the draft's rules
-    /// accept it; gives its hash.
-    fn create_operation(
+    /// As the person editing, by the draft's rules.
+    async fn create_operation(
         &mut self,
         topic_id: &str,
         op_type: &str,
@@ -209,28 +233,12 @@ impl MockBackend {
         Ok(hash)
     }
 
-    /// The topic's operations, one log per author, each oldest first.
-    pub fn logs(&self, topic_id: &str) -> Result<Vec<MockLog>, String> {
-        let mut logs: Vec<MockLog> = Vec::new();
-        for op in &self.found(topic_id)?.ops {
-            match logs.iter_mut().find(|log| log.author == op.author) {
-                Some(log) => log.ops.push(op.clone()),
-                None => logs.push(MockLog {
-                    author: op.author.clone(),
-                    ops: vec![op.clone()],
-                }),
-            }
-        }
-        Ok(logs)
-    }
-
-    /// Checks a short-lived message as the app would. There is nobody else
-    /// here to receive it.
-    fn send_ephemeral(
-        &self,
+    /// Checked as the app would. There is nobody else here to receive it.
+    async fn send_ephemeral(
+        &mut self,
         topic_id: &str,
         message_type: &str,
-        payload: &Value,
+        payload: Value,
     ) -> Result<(), String> {
         let topic_type = &self.found(topic_id)?.topic.topic_type;
         self.tool
@@ -238,7 +246,7 @@ impl MockBackend {
                 &self.tool.rules_hash().to_string(),
                 topic_type,
                 message_type,
-                payload,
+                &payload,
             )
             .map_err(|refusal| refusal.to_string())?;
         if payload.to_string().len() > MAX_EPHEMERAL_BYTES {
@@ -249,8 +257,7 @@ impl MockBackend {
         Ok(())
     }
 
-    /// Starts a private topic with the person editing as its first member.
-    fn create_space(&mut self, topic_type: &str) -> Result<MockTopic, String> {
+    async fn create_space(&mut self, topic_type: &str) -> Result<String, String> {
         if !self.is_private(topic_type)? {
             return Err(format!("topics of type {topic_type} are not private"));
         }
@@ -259,48 +266,37 @@ impl MockBackend {
             topic_type: topic_type.to_string(),
             key: String::new(),
         };
-        let first = MockMember {
+        let first = Member {
             member: self.me.clone(),
             access: "manage".to_string(),
         };
-        self.copy_in(topic.clone(), Vec::new(), vec![first]);
-        Ok(topic)
+        let id = topic.id.clone();
+        self.copy_in(topic, Vec::new(), vec![first]);
+        Ok(id)
     }
 
-    /// Subscribes to a private topic someone else would have started. Here
-    /// nobody is in it to add this device, so it stays empty.
-    fn join_space(&mut self, topic_type: &str, topic_id: &str) -> Result<MockTopic, String> {
+    /// Here nobody is in it to add this device, so it stays empty.
+    async fn join_space(&mut self, topic_type: &str, topic_id: &str) -> Result<String, String> {
         if !self.is_private(topic_type)? {
             return Err(format!("topics of type {topic_type} are not private"));
         }
-        if let Ok(held) = self.found(topic_id) {
-            return Ok(held.topic.clone());
+        if self.found(topic_id).is_err() {
+            let topic = MockTopic {
+                id: topic_id.to_string(),
+                topic_type: topic_type.to_string(),
+                key: String::new(),
+            };
+            self.copy_in(topic, Vec::new(), Vec::new());
         }
-        let topic = MockTopic {
-            id: topic_id.to_string(),
-            topic_type: topic_type.to_string(),
-            key: String::new(),
-        };
-        self.copy_in(topic.clone(), Vec::new(), Vec::new());
-        Ok(topic)
+        Ok(topic_id.to_string())
     }
 
-    pub fn members(&self, topic_id: &str) -> Result<Vec<MockMember>, String> {
-        Ok(self.found(topic_id)?.members.clone())
+    async fn my_key_bundle(&mut self) -> Result<String, String> {
+        Ok(format!("{KEY_BUNDLE_PREFIX}{}", self.me))
     }
 
-    fn managed(&mut self, topic_id: &str) -> Result<&mut Held, String> {
-        let me = self.me.clone();
-        let held = self.held(topic_id)?;
-        let manages = |member: &MockMember| member.member == me && member.access == "manage";
-        if !held.members.iter().any(manages) {
-            return Err("this device may not manage this private topic".to_string());
-        }
-        Ok(held)
-    }
-
-    /// Adds whoever the key bundle stands for; gives their member id.
-    fn add_member(
+    /// Any text stands for a key bundle: its hash is the member's id.
+    async fn add_member(
         &mut self,
         topic_id: &str,
         key_bundle: &str,
@@ -315,55 +311,16 @@ impl MockBackend {
             None => hex(blake3::hash(key_bundle.as_bytes())),
         };
         held.members.retain(|other| other.member != member);
-        held.members.push(MockMember {
+        held.members.push(Member {
             member: member.clone(),
             access: access.to_string(),
         });
         Ok(member)
     }
 
-    fn remove_member(&mut self, topic_id: &str, member: &str) -> Result<(), String> {
+    async fn remove_member(&mut self, topic_id: &str, member: &str) -> Result<(), String> {
         let held = self.managed(topic_id)?;
         held.members.retain(|other| other.member != member);
         Ok(())
-    }
-
-    /// Answers a call a tool makes through the tool API, as the app would:
-    /// the same methods, taking and giving the same shapes.
-    pub fn call(&mut self, method: &str, args: &[Value]) -> Result<Value, String> {
-        let topic_id = |index: usize| text(args, index, "the topic's id");
-        let topic_type = || text(args, 0, "the topic type");
-        Ok(match method {
-            "me" => json!(self.me),
-            "listTopics" => json!(self.topics()),
-            "topic" => {
-                let key = args.get(1).and_then(Value::as_str).unwrap_or_default();
-                json!(self.topic(topic_type()?, key)?.id)
-            }
-            "createOperation" => {
-                let op_type = text(args, 1, "the operation type")?;
-                let payload = args.get(2).cloned().unwrap_or(Value::Null);
-                json!(self.create_operation(topic_id(0)?, op_type, payload)?)
-            }
-            "sendEphemeral" => {
-                let message_type = text(args, 1, "the message type")?;
-                let payload = args.get(2).unwrap_or(&Value::Null);
-                self.send_ephemeral(topic_id(0)?, message_type, payload)?;
-                Value::Null
-            }
-            "createSpace" => json!(self.create_space(topic_type()?)?.id),
-            "joinSpace" => json!(self.join_space(topic_type()?, topic_id(1)?)?.id),
-            "myKeyBundle" => json!(format!("{KEY_BUNDLE_PREFIX}{}", self.me)),
-            "addMember" => {
-                let key_bundle = text(args, 1, "the key bundle")?;
-                let access = args.get(2).and_then(Value::as_str).unwrap_or("write");
-                json!(self.add_member(topic_id(0)?, key_bundle, access)?)
-            }
-            "removeMember" => {
-                self.remove_member(topic_id(0)?, text(args, 1, "the member")?)?;
-                Value::Null
-            }
-            _ => return Err(format!("The tool API has no method {method}")),
-        })
     }
 }

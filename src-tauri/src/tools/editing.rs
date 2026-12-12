@@ -6,7 +6,7 @@
 
 use serde::Serialize;
 use tool::{BundleHash, ToolBundle};
-use tool_node::{ChangeRequest, MAX_UNPACKED_BYTES, NodeError, Op, SpaceMember, Topic, Version};
+use tool_node::{ChangeRequest, MAX_UNPACKED_BYTES, Member, NodeError, Op, Topic, Version};
 
 use super::{Tools, ToolsError, off_the_runtime, versions::next_version};
 use crate::links::MAX_ZIP_BYTES;
@@ -56,7 +56,7 @@ pub struct TopicData {
     /// Every valid operation, oldest first by their authors' clocks.
     pub ops: Vec<Op>,
     /// Who is in it, if it is private and this device is.
-    pub members: Vec<SpaceMember>,
+    pub members: Vec<Member>,
 }
 
 /// An edit made on the newest version can always be accepted. One made on an

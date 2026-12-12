@@ -1,3 +1,4 @@
+mod api;
 mod database;
 mod ephemeral;
 mod error;
@@ -15,12 +16,12 @@ pub use database::{Database, DatabaseError, StoredOp};
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use error::{NodeError, Rejection};
 pub use p2panda::Credentials;
-pub use space::SpaceMember;
 pub use status::Status;
 pub use tool::Op;
 pub use tool::TopicId;
+pub use tool::api::{Log, Member};
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
-pub use tool_store::{Log, ToolStore};
+pub use tool_store::ToolStore;
 pub use topic::Topic;
 pub use updates::{Bundles, MAX_UNPACKED_BYTES, Update, published_by_its_author};
 pub use versions::{

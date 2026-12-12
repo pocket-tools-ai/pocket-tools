@@ -11,11 +11,15 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 
+use futures::{Stream, StreamExt};
 use serde::Serialize;
 use serde_json::Value;
-use tokio::sync::Notify;
-use tool::{Tool, ToolBundle};
-use tool_editor::{Editor, EditorError, MockBackend, MockLog, MockMember, MockTopic, Model, blank};
+use tokio::sync::{Notify, watch};
+use tool::{
+    Tool, ToolBundle,
+    api::{self, Log, Member},
+};
+use tool_editor::{Editor, EditorError, MockBackend, MockTopic, Model, blank};
 
 use crate::tools::{EditOutcome, Tools, ToolsError, off_the_runtime};
 
@@ -71,7 +75,10 @@ struct Session {
     /// The draft as it is shown: the files after the last finished change.
     /// Apart from the editor, which is held for as long as a request runs.
     shown: Mutex<Arc<ToolBundle>>,
-    backend: Mutex<MockBackend>,
+    backend: tokio::sync::Mutex<MockBackend>,
+    /// Told each time the stand-in backend may have changed, so whatever
+    /// watches it reads it again.
+    backend_changed: watch::Sender<()>,
     stop: Notify,
 }
 
@@ -130,7 +137,8 @@ impl Editors {
             tool_id,
             shown: Mutex::new(Arc::new(editor.draft().clone())),
             editor: tokio::sync::Mutex::new(editor),
-            backend: Mutex::new(backend),
+            backend: tokio::sync::Mutex::new(backend),
+            backend_changed: watch::Sender::new(()),
             stop: Notify::new(),
         };
         let editor_id = uuid::Uuid::new_v4().to_string();
@@ -156,18 +164,11 @@ impl Editors {
                 topic_type: data.topic.topic_type,
                 key: data.topic.key,
             };
-            let mut members: Vec<MockMember> = data
-                .members
-                .into_iter()
-                .map(|member| MockMember {
-                    member: member.member,
-                    access: member.access,
-                })
-                .collect();
+            let mut members = data.members;
             // A private topic whose members are not at hand: in the editor
             // the person may still try everything in it.
             if members.is_empty() && running.is_private(&topic.topic_type) == Some(true) {
-                members.push(MockMember {
+                members.push(Member {
                     member: me.clone(),
                     access: "manage".to_string(),
                 });
@@ -215,7 +216,8 @@ impl Editors {
             *locked(&session.shown) = Arc::new(editor.draft().clone());
             // It passed the check as this version, so it compiles.
             let next = compiled(editor.next_version()).await?;
-            locked(&session.backend).use_tool(next);
+            session.backend.lock().await.use_tool(next);
+            session.backend_changed.send_replace(());
         }
         Ok(ChangeTold {
             said: change.said,
@@ -298,29 +300,96 @@ impl Editors {
 
     /// Answers a call the draft on show makes through the tool API, from the
     /// editor's stand-in backend.
-    pub fn call(
+    pub async fn call(
         &self,
         editor_id: &str,
         method: &str,
         args: &[Value],
     ) -> Result<Value, EditorsError> {
         let session = self.session(editor_id)?;
-        let answer = locked(&session.backend).call(method, args);
+        let answer = api::call(&mut *session.backend.lock().await, method, args).await;
+        session.backend_changed.send_replace(());
         answer.map_err(EditorsError::Refused)
     }
 
-    /// Every author's log in a topic of the editor's stand-in backend.
-    pub fn logs(&self, editor_id: &str, topic: &str) -> Result<Vec<MockLog>, EditorsError> {
-        let session = self.session(editor_id)?;
-        let logs = locked(&session.backend).logs(topic);
-        logs.map_err(EditorsError::Refused)
+    /// Every author's log in a topic of the editor's stand-in backend, the
+    /// way the app watches a tool's network: all of them first, then only
+    /// what each author added since.
+    pub fn watch_logs(
+        &self,
+        editor_id: &str,
+        topic: String,
+    ) -> Result<impl Stream<Item = Vec<Log>> + Send + use<>, EditorsError> {
+        let logs = self.watch(editor_id, move |backend| backend.logs(&topic))?;
+        let mut sent_ops: HashMap<String, usize> = HashMap::new();
+        let mut sent_any = false;
+        Ok(logs.filter_map(move |logs| {
+            let added: Vec<Log> = logs
+                .into_iter()
+                .filter_map(|log| {
+                    let sent = sent_ops.entry(log.author.clone()).or_default();
+                    let ops = log.ops.get(*sent..).unwrap_or_default().to_vec();
+                    *sent = (*sent).max(log.ops.len());
+                    let author = log.author;
+                    (!ops.is_empty()).then_some(Log { author, ops })
+                })
+                .collect();
+            let worth_sending = !sent_any || !added.is_empty();
+            sent_any = true;
+            std::future::ready(worth_sending.then_some(added))
+        }))
     }
 
-    /// Who is in a private topic of the editor's stand-in backend.
-    pub fn members(&self, editor_id: &str, topic: &str) -> Result<Vec<MockMember>, EditorsError> {
+    /// Who is in a private topic of the editor's stand-in backend, now and
+    /// each time it changes.
+    pub fn watch_members(
+        &self,
+        editor_id: &str,
+        topic: String,
+    ) -> Result<impl Stream<Item = Vec<Member>> + Send + use<>, EditorsError> {
+        let members = self.watch(editor_id, move |backend| backend.members(&topic))?;
+        let mut sent: Option<Vec<Member>> = None;
+        Ok(members.filter_map(move |members| {
+            let changed = sent.as_ref() != Some(&members);
+            sent = Some(members.clone());
+            std::future::ready(changed.then_some(members))
+        }))
+    }
+
+    /// What `read` finds in the editor's stand-in backend, now and each time
+    /// it may have changed, until the editor closes. A read that fails is
+    /// left out: what it looks for may be there after the next call.
+    fn watch<T, F>(
+        &self,
+        editor_id: &str,
+        read: F,
+    ) -> Result<impl Stream<Item = T> + Send + use<T, F>, EditorsError>
+    where
+        T: Send + 'static,
+        F: Fn(&MockBackend) -> Result<T, String> + Send + 'static,
+    {
         let session = self.session(editor_id)?;
-        let members = locked(&session.backend).members(topic);
-        members.map_err(EditorsError::Refused)
+        let mut changed = session.backend_changed.subscribe();
+        // The editor may close while this is watched.
+        let session = Arc::downgrade(&session);
+        Ok(async_stream::stream! {
+            loop {
+                let Some(open) = session.upgrade() else {
+                    break;
+                };
+                let backend = open.backend.lock().await;
+                let found = read(&backend);
+                drop(backend);
+                drop(open);
+                match found {
+                    Ok(value) => yield value,
+                    Err(error) => log::warn!("Something the draft watches could not be read: {error}"),
+                }
+                if changed.changed().await.is_err() {
+                    break;
+                }
+            }
+        })
     }
 }
 

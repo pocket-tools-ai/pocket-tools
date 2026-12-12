@@ -59,6 +59,16 @@ without `genesis.json` and `history/`, which are the app's to write.
 Not the tool's network: a **stand-in backend** in memory
 (`tool_editor::MockBackend`), which answers every call of the tool API.
 
+The tool API is written out once, in `tool::api`: the calls a tool can
+make, by name, what each takes and what each gives. Both the tool's node
+and the stand-in backend are a `ToolBackend`, and `tool::api::call` answers
+a call from either. The app has one command for it, `tool_call`, and one
+subscription each for logs and members, all of them aimed at a tool or at
+an editor. The UI's `ToolApi` passes calls on without knowing their names,
+and the page that shows a tool only chooses which of the two answers it.
+What the draft watches is read again after each of its calls and each
+change.
+
 - It starts as a **copy of everything the tool has on this device**, topic
   by topic under the ids they really have, private topics with their
   members too. The copy never leaves the device: the coding model sees the

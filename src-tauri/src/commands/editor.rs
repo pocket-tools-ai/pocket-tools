@@ -1,10 +1,7 @@
 //! What the tool editor's screen asks for. The voice model's two calls end
-//! up here, as `request_change` and `ask_question`, and so do the calls the
-//! draft on show makes through the tool API.
+//! up here, as `request_change` and `ask_question`.
 
-use serde_json::Value;
 use tauri::State;
-use tool_editor::{MockLog, MockMember};
 
 use super::CommandError;
 use crate::{
@@ -77,34 +74,4 @@ pub async fn finish_editing(
 #[tauri::command]
 pub fn discard_editing(editors: State<'_, Editors>, editor_id: String) {
     editors.discard(&editor_id);
-}
-
-/// A call the draft on show makes through the tool API, answered by the
-/// editor's stand-in backend.
-#[tauri::command]
-pub async fn editor_call(
-    editors: State<'_, Editors>,
-    editor_id: String,
-    method: String,
-    args: Vec<Value>,
-) -> Result<Value, CommandError> {
-    Ok(editors.call(&editor_id, &method, &args)?)
-}
-
-#[tauri::command]
-pub async fn editor_logs(
-    editors: State<'_, Editors>,
-    editor_id: String,
-    topic: String,
-) -> Result<Vec<MockLog>, CommandError> {
-    Ok(editors.logs(&editor_id, &topic)?)
-}
-
-#[tauri::command]
-pub async fn editor_members(
-    editors: State<'_, Editors>,
-    editor_id: String,
-    topic: String,
-) -> Result<Vec<MockMember>, CommandError> {
-    Ok(editors.members(&editor_id, &topic)?)
 }

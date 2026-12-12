@@ -7,23 +7,14 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
-use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::watch;
-use tool::{Tool, TopicId, VERSIONS_TOPIC_TYPE};
+use tool::{Tool, TopicId, VERSIONS_TOPIC_TYPE, api::Log};
 
 use crate::{
     Database, NodeError, Op, Rejection, Topic, processors,
     versions::{self, CHANGE_REQUEST_OP_TYPE, ChangeRequest, VERSION_OP_TYPE, Version},
 };
-
-/// Everything one author published in a topic that the rules accepted,
-/// oldest first.
-#[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct Log {
-    pub author: String,
-    pub ops: Vec<Op>,
-}
 
 /// One tool's data on this device: its topics and operations, judged by its
 /// rules.

@@ -1,11 +1,10 @@
 import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 import { signal } from 'signalium';
 
-import { DraftToolApi } from './draft-tool-api';
 import { m } from './paraglide/messages.js';
 import type { BoughtPlan } from './plan';
 import { subscribe } from './subscriptions';
-import { TauriToolApi } from './tauri-tool-api';
+import { ToolApi } from './tool-api';
 import type { VoiceSession } from './voice/voice';
 
 const TOOL_SCHEME = 'tool';
@@ -62,19 +61,6 @@ export interface EphemeralMessage {
 export interface ToolMember {
 	member: string;
 	access: string;
-}
-
-/** What the app answers when a tool in its sandbox calls the tool API. */
-export interface ToolApi {
-	call(method: string, args: unknown[]): Promise<unknown>;
-	subscribeLogs(topicId: string, onLogs: (logs: ToolLog[]) => void): () => void;
-	subscribeMembers(
-		topicId: string,
-		onMembers: (members: ToolMember[]) => void,
-	): () => void;
-	/** Calls `onMessage` with each short-lived message the tool receives, in
-	 * any topic, and returns a function that stops it. */
-	onEphemeral(onMessage: (message: EphemeralMessage) => void): () => void;
 }
 
 /** Where this device stands with a tool. */
@@ -240,8 +226,8 @@ export class Backend {
 	}
 
 	/** What answers the draft's calls: the editor's stand-in backend. */
-	draftApi(editorId: string): ToolApi {
-		return new DraftToolApi(editorId);
+	draftApi(editorId: string) {
+		return new ToolApi({ editor: editorId });
 	}
 
 	toolStatus(toolId: string) {
@@ -309,7 +295,7 @@ export class Backend {
 	toolApi(toolId: string) {
 		const existing = this.toolApis.get(toolId);
 		if (existing !== undefined) return existing;
-		const created = new TauriToolApi(toolId);
+		const created = new ToolApi({ tool: toolId });
 		this.toolApis.set(toolId, created);
 		return created;
 	}

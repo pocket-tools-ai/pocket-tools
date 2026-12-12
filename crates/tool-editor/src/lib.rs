@@ -22,7 +22,7 @@ use tool::{Tool, ToolBundle};
 
 pub use blank::blank;
 pub use gateway::{GatewayModel, Session};
-pub use mock::{MockBackend, MockLog, MockMember, MockTopic};
+pub use mock::{MockBackend, MockTopic};
 pub use model::{Block, Message, Model, ModelError, Request, Role, ToolSpec};
 use tools::{Draft, Mode};
 

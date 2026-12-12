@@ -1,17 +1,27 @@
+//! What a tool on show asks for through the tool API, answered from the
+//! tool's network or, for a tool editor's draft, from the editor's stand-in
+//! backend. Which calls there are is `tool::api`'s to say.
+
 use futures::{Stream, StreamExt};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
 
 use super::CommandError;
 use tauri_plugin_subscriptions::subscription;
 use tokio_stream::wrappers::WatchStream;
-use tool_node::{EphemeralMessage, Log, SpaceMember, ToolStore, Topic, TopicId};
+use tool::api::{self, Log, Member};
+use tool_node::{EphemeralMessage, TopicId};
 
-use crate::tools::Tools;
+use crate::{editors::Editors, tools::Tools};
 
-async fn tool_store(tools: &Tools, tool_id: &str) -> Result<ToolStore, CommandError> {
-    Ok(tools.node(tool_id).await?.store().clone())
+/// Whose calls these are: those of an open tool, or of the draft on show in
+/// a tool editor.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Target {
+    Tool(String),
+    Editor(String),
 }
 
 /// Starts the tool's network; it runs until the tool is closed.
@@ -27,48 +37,27 @@ pub async fn close_tool(tools: State<'_, Tools>, tool_id: String) -> Result<(), 
     Ok(())
 }
 
+/// A call through the tool API: a method's name and its arguments, as the
+/// tool made it.
 #[tauri::command]
-pub async fn open_topic(
+pub async fn tool_call(
     tools: State<'_, Tools>,
-    tool_id: String,
-    topic_type: String,
-    key: String,
-) -> Result<Topic, CommandError> {
-    Ok(tools.node(&tool_id).await?.topic(&topic_type, &key).await?)
-}
-
-#[tauri::command]
-pub async fn create_operation(
-    tools: State<'_, Tools>,
-    tool_id: String,
-    topic: TopicId,
-    op_type: String,
-    payload: Value,
-) -> Result<String, CommandError> {
-    Ok(tools
-        .node(&tool_id)
-        .await?
-        .publish(&topic, &op_type, payload)
-        .await?)
-}
-
-/// Sends a short-lived message to whoever has the tool open on the topic.
-#[tauri::command]
-pub async fn send_ephemeral(
-    tools: State<'_, Tools>,
-    tool_id: String,
-    topic: TopicId,
-    message_type: String,
-    payload: Value,
-) -> Result<(), CommandError> {
-    Ok(tools
-        .node(&tool_id)
-        .await?
-        .send_ephemeral(&topic, &message_type, payload)
-        .await?)
+    editors: State<'_, Editors>,
+    target: Target,
+    method: String,
+    args: Vec<Value>,
+) -> Result<Value, CommandError> {
+    match target {
+        Target::Tool(tool_id) => {
+            let node = tools.node(&tool_id).await?;
+            Ok(api::call(&mut &*node, &method, &args).await?)
+        }
+        Target::Editor(editor_id) => Ok(editors.call(&editor_id, &method, &args).await?),
+    }
 }
 
 /// What the UI hears for each short-lived message an open tool receives.
+/// A draft in the tool editor receives none: nobody else is there.
 pub const EPHEMERAL_EVENT: &str = "ephemeral-message";
 
 #[derive(Serialize, Clone)]
@@ -82,103 +71,41 @@ pub fn emit_ephemeral(app: &AppHandle, tool_id: &str, message: &EphemeralMessage
     let _ = app.emit(EPHEMERAL_EVENT, EphemeralEvent { tool_id, message });
 }
 
-/// The topics this device is subscribed to in the tool.
-#[tauri::command]
-pub async fn list_topics(
-    tools: State<'_, Tools>,
-    tool_id: String,
-) -> Result<Vec<Topic>, CommandError> {
-    Ok(tool_store(&tools, &tool_id).await?.topics()?)
-}
-
 /// Every author's log in the topic: all first, then what each added.
 #[subscription]
 pub async fn subscribe_to_logs(
     tools: State<'_, Tools>,
-    tool_id: String,
-    topic: TopicId,
+    editors: State<'_, Editors>,
+    target: Target,
+    topic: String,
 ) -> Result<impl Stream<Item = Result<Vec<Log>, String>> + use<>, CommandError> {
-    let logs = tool_store(&tools, &tool_id).await?.watch_logs(&topic);
-    Ok(logs.map(|logs| logs.map_err(|error| error.to_string())))
+    let logs = match target {
+        Target::Tool(tool_id) => {
+            let topic: TopicId = topic.parse()?;
+            let logs = tools.node(&tool_id).await?.store().watch_logs(&topic);
+            logs.map(|logs| logs.map_err(|error| error.to_string()))
+                .boxed()
+        }
+        Target::Editor(editor_id) => editors.watch_logs(&editor_id, topic)?.map(Ok).boxed(),
+    };
+    Ok(logs)
 }
 
-/// Starts a private topic with this device as its first member.
-#[tauri::command]
-pub async fn create_space(
-    tools: State<'_, Tools>,
-    tool_id: String,
-    topic_type: String,
-) -> Result<Topic, CommandError> {
-    Ok(tools
-        .node(&tool_id)
-        .await?
-        .create_space(&topic_type)
-        .await?)
-}
-
-/// Subscribes to a private topic someone shared, until they add this device.
-#[tauri::command]
-pub async fn join_space(
-    tools: State<'_, Tools>,
-    tool_id: String,
-    topic_type: String,
-    topic: TopicId,
-) -> Result<Topic, CommandError> {
-    Ok(tools
-        .node(&tool_id)
-        .await?
-        .join_space(&topic_type, topic)
-        .await?)
-}
-
-/// This device's author: the id on every operation it signs, and its id as a
-/// member of private topics.
-#[tauri::command]
-pub async fn author(tools: State<'_, Tools>, tool_id: String) -> Result<String, CommandError> {
-    Ok(tools.node(&tool_id).await?.author())
-}
-
-#[tauri::command]
-pub async fn key_bundle(tools: State<'_, Tools>, tool_id: String) -> Result<String, CommandError> {
-    Ok(tools.node(&tool_id).await?.key_bundle().await?)
-}
-
-/// Resolves with the id the new member has in the topic.
-#[tauri::command]
-pub async fn add_member(
-    tools: State<'_, Tools>,
-    tool_id: String,
-    topic: TopicId,
-    key_bundle: String,
-    access: String,
-) -> Result<String, CommandError> {
-    Ok(tools
-        .node(&tool_id)
-        .await?
-        .add_member(&topic, &key_bundle, &access)
-        .await?)
-}
-
-#[tauri::command]
-pub async fn remove_member(
-    tools: State<'_, Tools>,
-    tool_id: String,
-    topic: TopicId,
-    member: String,
-) -> Result<(), CommandError> {
-    Ok(tools
-        .node(&tool_id)
-        .await?
-        .remove_member(&topic, &member)
-        .await?)
-}
-
+/// Who is in the private topic, now and after each change.
 #[subscription]
 pub async fn subscribe_to_members(
     tools: State<'_, Tools>,
-    tool_id: String,
-    topic: TopicId,
-) -> Result<impl Stream<Item = Result<Vec<SpaceMember>, String>> + use<>, CommandError> {
-    let members = tools.node(&tool_id).await?.members(&topic).await?;
-    Ok(WatchStream::new(members).map(Ok::<_, String>))
+    editors: State<'_, Editors>,
+    target: Target,
+    topic: String,
+) -> Result<impl Stream<Item = Result<Vec<Member>, String>> + use<>, CommandError> {
+    let members = match target {
+        Target::Tool(tool_id) => {
+            let topic: TopicId = topic.parse()?;
+            let members = tools.node(&tool_id).await?.members(&topic).await?;
+            WatchStream::new(members).map(Ok).boxed()
+        }
+        Target::Editor(editor_id) => editors.watch_members(&editor_id, topic)?.map(Ok).boxed(),
+    };
+    Ok(members)
 }

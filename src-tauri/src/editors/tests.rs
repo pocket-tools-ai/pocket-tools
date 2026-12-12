@@ -4,7 +4,9 @@
 
 use std::sync::Arc;
 
+use futures::StreamExt;
 use serde_json::{Value, json};
+use tool::api::Log;
 use tool_editor::{
     Block,
     scripted::{Scripted, asks, says},
@@ -36,10 +38,12 @@ fn draft(editors: &Editors, editor_id: &str, path: &str) -> String {
     String::from_utf8(editors.draft_file(editor_id, path).unwrap()).unwrap()
 }
 
-/// What the draft on show sees in its shopping list: every item's text.
-fn shown_items(editors: &Editors, editor_id: &str) -> Vec<String> {
-    let topic = editors.call(editor_id, "topic", &[json!("items")]).unwrap();
-    let logs = editors.logs(editor_id, topic.as_str().unwrap()).unwrap();
+async fn items_topic(editors: &Editors, editor_id: &str) -> String {
+    let topic = editors.call(editor_id, "topic", &[json!("items")]).await;
+    topic.unwrap().as_str().unwrap().to_string()
+}
+
+fn texts(logs: &[Log]) -> Vec<String> {
     let mut texts: Vec<String> = logs
         .iter()
         .flat_map(|log| &log.ops)
@@ -49,14 +53,55 @@ fn shown_items(editors: &Editors, editor_id: &str) -> Vec<String> {
     texts
 }
 
+/// What the draft on show sees in its shopping list: every item's text.
+async fn shown_items(editors: &Editors, editor_id: &str) -> Vec<String> {
+    let topic = items_topic(editors, editor_id).await;
+    let mut logs = Box::pin(editors.watch_logs(editor_id, topic).unwrap());
+    texts(&logs.next().await.unwrap())
+}
+
 /// Writes an item as the draft on show would.
-fn write_shown(editors: &Editors, editor_id: &str, payload: Value) -> Result<Value, EditorsError> {
-    let topic = editors.call(editor_id, "topic", &[json!("items")]).unwrap();
-    editors.call(
-        editor_id,
-        "createOperation",
-        &[topic, json!("add-item"), payload],
-    )
+async fn write_shown(
+    editors: &Editors,
+    editor_id: &str,
+    payload: Value,
+) -> Result<Value, EditorsError> {
+    let topic = items_topic(editors, editor_id).await;
+    let args = [json!(topic), json!("add-item"), payload];
+    editors.call(editor_id, "createOperation", &args).await
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_draft_hears_all_its_logs_first_and_then_what_each_call_added() {
+    let (_mailbox, url) = mailbox().await;
+    let marta = Device::new(&url).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    add_item(&marta, &compra, "pomes").await;
+    marta.tools.close(&compra).await;
+    let (_model, editors) = editors();
+    let editor = editors.open(&marta.tools, &compra).await.unwrap();
+    let topic = items_topic(&editors, &editor).await;
+    let mut logs = Box::pin(editors.watch_logs(&editor, topic).unwrap());
+
+    assert_eq!(texts(&logs.next().await.unwrap()), ["pomes"]);
+    write_shown(&editors, &editor, json!({ "text": "llet" }))
+        .await
+        .unwrap();
+    assert_eq!(texts(&logs.next().await.unwrap()), ["llet"]);
+
+    // A call that adds nothing is not heard.
+    write_shown(&editors, &editor, json!({ "text": "" }))
+        .await
+        .unwrap_err();
+    write_shown(&editors, &editor, json!({ "text": "pa" }))
+        .await
+        .unwrap();
+    assert_eq!(texts(&logs.next().await.unwrap()), ["pa"]);
+
+    // Once the editor is gone, so is what was watched.
+    editors.discard(&editor);
+    assert!(logs.next().await.is_none());
+    marta.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -253,10 +298,14 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
     let editor = editors.open(&marta.tools, &compra).await.unwrap();
 
     // The draft sees what the tool has, and writes next to it.
-    assert_eq!(shown_items(&editors, &editor), ["pomes"]);
-    write_shown(&editors, &editor, json!({ "text": "a" })).unwrap();
-    write_shown(&editors, &editor, json!({ "text": "llet" })).unwrap();
-    assert_eq!(shown_items(&editors, &editor), ["a", "llet", "pomes"]);
+    assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
+    write_shown(&editors, &editor, json!({ "text": "a" }))
+        .await
+        .unwrap();
+    write_shown(&editors, &editor, json!({ "text": "llet" }))
+        .await
+        .unwrap();
+    assert_eq!(shown_items(&editors, &editor).await, ["a", "llet", "pomes"]);
 
     // New rules are tried by hand before anybody else has them. What was
     // written here under the old ones is gone; the copy never is.
@@ -265,8 +314,8 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
         .request_change(&editor, "que calgui més d'una lletra")
         .await
         .unwrap();
-    assert_eq!(shown_items(&editors, &editor), ["pomes"]);
-    let refused = write_shown(&editors, &editor, json!({ "text": "b" }));
+    assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
+    let refused = write_shown(&editors, &editor, json!({ "text": "b" })).await;
     assert!(matches!(refused, Err(EditorsError::Refused(_))));
 
     // Being done publishes the files. What was written in the editor went
@@ -312,8 +361,10 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
         .request_change(&editor, "una llista de la compra")
         .await
         .unwrap();
-    write_shown(&editors, &editor, json!({ "text": "pomes" })).unwrap();
-    assert_eq!(shown_items(&editors, &editor), ["pomes"]);
+    write_shown(&editors, &editor, json!({ "text": "pomes" }))
+        .await
+        .unwrap();
+    assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
     assert!(marta.tools.recorded().is_empty());
 
     let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
