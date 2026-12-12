@@ -46,7 +46,6 @@ impl Issuer {
 pub struct SignIn {
     /// What sessions are signed with. Another one signs everybody out.
     pub session_secret: String,
-    pub session_lasts: Duration,
     pub google: Option<Issuer>,
     pub apple: Option<Issuer>,
 }
@@ -55,13 +54,13 @@ impl SignIn {
     pub fn new(session_secret: String) -> Self {
         SignIn {
             session_secret,
-            session_lasts: Duration::from_secs(30 * 24 * 60 * 60),
             google: None,
             apple: None,
         }
     }
 }
 
+const SESSION_LASTS: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 /// How soon a signer's keys may be fetched again for a key that is not
 /// among them.
 const KEYS_AGAIN: Duration = Duration::from_secs(60);
@@ -87,16 +86,15 @@ struct Signer {
 }
 
 pub(crate) struct Sessions {
-    session_secret: String,
-    session_lasts: Duration,
+    signin: SignIn,
     signers: Vec<Signer>,
     http: reqwest::Client,
 }
 
 impl Sessions {
     pub fn new(signin: SignIn, http: reqwest::Client) -> Self {
-        let signer = |name, issuers, issuer: Option<Issuer>| {
-            issuer.map(|issuer| Signer {
+        let signer = |name, issuers, issuer: &Option<Issuer>| {
+            issuer.clone().map(|issuer| Signer {
                 name,
                 issuers,
                 issuer,
@@ -105,12 +103,11 @@ impl Sessions {
         };
         let google = &["accounts.google.com", "https://accounts.google.com"];
         let signers = [
-            signer("google", google, signin.google),
-            signer("apple", &["https://appleid.apple.com"], signin.apple),
+            signer("google", google, &signin.google),
+            signer("apple", &["https://appleid.apple.com"], &signin.apple),
         ];
         Sessions {
-            session_secret: signin.session_secret,
-            session_lasts: signin.session_lasts,
+            signin,
             signers: signers.into_iter().flatten().collect(),
             http,
         }
@@ -169,9 +166,9 @@ impl Sessions {
         let now = UNIX_EPOCH.elapsed().map_err(|error| error.to_string())?;
         let session = Claims {
             sub: account,
-            exp: (now + self.session_lasts).as_secs(),
+            exp: (now + SESSION_LASTS).as_secs(),
         };
-        let secret = EncodingKey::from_secret(self.session_secret.as_bytes());
+        let secret = EncodingKey::from_secret(self.signin.session_secret.as_bytes());
         let secret = secret.map_err(|error| error.to_string())?;
         encode(&Header::default(), &session, &secret).map_err(|error| error.to_string())
     }
@@ -179,7 +176,7 @@ impl Sessions {
     /// The account a session is for, if this gateway signed it and it has
     /// not run out.
     pub fn account(&self, session: &str) -> Option<String> {
-        let secret = DecodingKey::from_secret(self.session_secret.as_bytes()).ok()?;
+        let secret = DecodingKey::from_secret(self.signin.session_secret.as_bytes()).ok()?;
         let signed = decode::<Claims>(session, &secret, &Validation::new(Algorithm::HS256));
         Some(signed.ok()?.claims.sub)
     }
@@ -194,26 +191,24 @@ mod tests {
 
     #[test]
     fn a_session_is_believed_until_it_runs_out_and_only_under_its_secret() {
-        let sessions = |secret: &str, lasts: u64| {
-            let mut signin = SignIn::new(secret.to_string());
-            signin.session_lasts = Duration::from_secs(lasts);
-            Sessions::new(signin, reqwest::Client::new())
-        };
+        let sessions =
+            |secret: &str| Sessions::new(SignIn::new(secret.to_string()), reqwest::Client::new());
         let session = |sessions: &Sessions, at: SystemTime| {
-            let exp = at + sessions.session_lasts;
+            let exp = at + SESSION_LASTS;
             let claims = Claims {
                 sub: "the-account".to_string(),
                 exp: exp.duration_since(UNIX_EPOCH).unwrap().as_secs(),
             };
-            let secret = EncodingKey::from_secret(sessions.session_secret.as_bytes()).unwrap();
+            let secret = sessions.signin.session_secret.as_bytes();
+            let secret = EncodingKey::from_secret(secret).unwrap();
             encode(&Header::default(), &claims, &secret).unwrap()
         };
-        let ours = sessions("the-secret", 3600);
+        let ours = sessions("the-secret");
 
         let fresh = session(&ours, SystemTime::now());
         assert_eq!(ours.account(&fresh), Some("the-account".to_string()));
-        assert_eq!(sessions("another-secret", 3600).account(&fresh), None);
-        let long_ago = SystemTime::now() - Duration::from_secs(2 * 3600);
+        assert_eq!(sessions("another-secret").account(&fresh), None);
+        let long_ago = SystemTime::now() - 2 * SESSION_LASTS;
         assert_eq!(ours.account(&session(&ours, long_ago)), None);
         assert_eq!(ours.account("not a session"), None);
     }

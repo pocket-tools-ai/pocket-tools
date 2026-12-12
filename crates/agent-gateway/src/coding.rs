@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use axum::{
     Json,
     extract::State,
@@ -11,6 +13,11 @@ use crate::{ApiError, AppState, session};
 /// What a phone may say in a call. The rest is the gateway's to say (which
 /// model, with what key) or nobody's (streaming, server-side tools).
 const RELAYED: [&str; 4] = ["system", "messages", "tools", "tool_choice"];
+/// The `anthropic-version` whose answers the app reads.
+const ANTHROPIC_VERSION: &str = "2023-06-01";
+/// The most one message of the model may weigh, whatever a phone asks.
+const MAX_TOKENS: u64 = 32_000;
+const PATIENCE: Duration = Duration::from_secs(300);
 
 /// Whether every tool offered is one the phone runs itself: a name, a
 /// description and a schema. The provider's own tools, which it runs and
@@ -50,7 +57,10 @@ pub(crate) async fn messages(
             "only tools the phone runs itself can be offered to the model".to_string(),
         ));
     }
-    let payer = state.admit(session(&headers), "coding").await?;
+    let payer = match &state.plans {
+        Some(plans) => Some(plans.admit(session(&headers), "coding").await?),
+        None => None,
+    };
     let mut call = Map::new();
     for field in RELAYED {
         if let Some(value) = asked.get(field) {
@@ -60,7 +70,7 @@ pub(crate) async fn messages(
     let max_tokens = asked
         .get("max_tokens")
         .and_then(Value::as_u64)
-        .map_or(coding.max_tokens, |asked| asked.min(coding.max_tokens));
+        .map_or(MAX_TOKENS, |asked| asked.min(MAX_TOKENS));
     call.insert("max_tokens".to_string(), max_tokens.into());
     call.insert("model".to_string(), coding.model.clone().into());
     // Each call repeats the conversation so far: it is read from the cache.
@@ -77,8 +87,8 @@ pub(crate) async fn messages(
         .http
         .post(format!("{}/v1/messages", coding.api_url))
         .header("x-api-key", api_key)
-        .header("anthropic-version", &coding.api_version)
-        .timeout(coding.patience)
+        .header("anthropic-version", ANTHROPIC_VERSION)
+        .timeout(PATIENCE)
         .json(&call)
         .send()
         .await

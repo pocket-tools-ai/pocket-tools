@@ -23,6 +23,8 @@ const BELIEVED: Duration = Duration::from_secs(60);
 const PATIENCE: Duration = Duration::from_secs(15);
 /// Past this many remembered accounts, the ones no longer believed go.
 const REMEMBERED: usize = 10_000;
+/// The code of the RevenueCat currency a credit is.
+const CURRENCY: &str = "CRD";
 
 /// The RevenueCat project the plans' credits are kept in.
 #[derive(Clone, Debug)]
@@ -31,8 +33,6 @@ pub struct RevenueCat {
     /// A secret key of the project's, for its v2 API.
     pub secret_key: String,
     pub project: String,
-    /// The code of the currency a credit is.
-    pub currency: String,
     /// The public keys of the project's App Store and Play Store apps,
     /// which a purchase is handed over with.
     pub apple_key: Option<String>,
@@ -45,7 +45,6 @@ impl RevenueCat {
             api_url: "https://api.revenuecat.com".to_string(),
             secret_key,
             project,
-            currency: "CRD".to_string(),
             apple_key: None,
             google_key: None,
         }
@@ -72,7 +71,7 @@ pub(crate) struct Purchase {
 
 /// The plans that pay, and what each has left.
 pub(crate) struct Plans {
-    sessions: Sessions,
+    pub sessions: Sessions,
     revenuecat: RevenueCat,
     http: reqwest::Client,
     /// What each account had left, and when RevenueCat said so.
@@ -116,12 +115,6 @@ impl Plans {
             left: Mutex::default(),
             calling: Mutex::default(),
         }
-    }
-
-    /// Signs someone in with the token their provider signed for them.
-    pub async fn sign_in(&self, provider: &str, token: &str) -> Result<String, ApiError> {
-        let signing_in = self.sessions.sign_in(provider, token).await;
-        signing_in.map_err(|why| ApiError(StatusCode::UNAUTHORIZED, why))
     }
 
     /// The account a call's session is for.
@@ -286,7 +279,7 @@ impl Plans {
         let balances = balances.get("items")?.as_array()?;
         let credits = balances
             .iter()
-            .find(|balance| balance["currency_code"] == self.revenuecat.currency.as_str())?;
+            .find(|balance| balance["currency_code"] == CURRENCY)?;
         Some(credits["balance"].as_u64().unwrap_or(0))
     }
 
@@ -310,7 +303,7 @@ impl Plans {
     /// Takes credits from an account. `None` if it has fewer than that, and
     /// nothing was taken.
     async fn take(&self, account: &str, credits: u64) -> Result<Option<u64>, String> {
-        let taking = json!({ "adjustments": { &self.revenuecat.currency: -(credits as i64) } });
+        let taking = json!({ "adjustments": { CURRENCY: -(credits as i64) } });
         let answer = self
             .http
             .post(self.currencies(account, "/transactions"))

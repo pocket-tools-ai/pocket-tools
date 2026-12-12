@@ -29,17 +29,9 @@ struct Args {
     #[arg(long)]
     coding_model: Option<String>,
 
-    /// The `anthropic-version` its calls are made with
-    #[arg(long)]
-    coding_api_version: Option<String>,
-
     /// The Live API model people talk to
     #[arg(long)]
     voice_model: Option<String>,
-
-    /// The version of the Gemini API the talk runs on
-    #[arg(long)]
-    voice_api_version: Option<String>,
 
     /// What the coding model costs, in dollars for a million tokens: read,
     /// written to the cache, read from the cache, written
@@ -62,10 +54,6 @@ struct Args {
     /// That project's id
     #[arg(long, env = "REVENUECAT_PROJECT")]
     revenuecat_project: Option<String>,
-
-    /// The code of the currency a credit is in it
-    #[arg(long, env = "REVENUECAT_CURRENCY")]
-    revenuecat_currency: Option<String>,
 
     /// The public key of the project's App Store app
     #[arg(long, env = "REVENUECAT_APPLE_KEY")]
@@ -119,9 +107,6 @@ fn paying(args: &Args) -> anyhow::Result<Option<Paying>> {
         bail!("nobody could sign in: set GOOGLE_CLIENT_ID or APPLE_BUNDLE_ID");
     }
     let mut revenuecat = RevenueCat::new(key.clone(), project.clone());
-    if let Some(currency) = &args.revenuecat_currency {
-        revenuecat.currency = currency.clone();
-    }
     revenuecat.apple_key = args.revenuecat_apple_key.clone();
     revenuecat.google_key = args.revenuecat_google_key.clone();
     if revenuecat.apple_key.is_none() && revenuecat.google_key.is_none() {
@@ -158,14 +143,8 @@ async fn main() -> anyhow::Result<()> {
     if let Some(model) = args.coding_model.clone() {
         config.coding.model = model;
     }
-    if let Some(version) = args.coding_api_version.clone() {
-        config.coding.api_version = version;
-    }
     if let Some(model) = args.voice_model.clone() {
         config.voice.model = model;
-    }
-    if let Some(version) = args.voice_api_version.clone() {
-        config.voice.api_version = version;
     }
     if let Some(&[input, cache_write, cache_read, output]) = args.coding_prices.as_deref() {
         config.coding.prices = CodingPrices {

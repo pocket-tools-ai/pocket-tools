@@ -78,12 +78,13 @@ credits a week.
 | Route | Does |
 | --- | --- |
 | `POST /session` | Signs someone in: `{ provider, token }` in, `{ session }` out, where the provider is `google` or `apple`. `401` for a token they did not sign for this app. |
-| `POST /purchases` | Takes the plan a phone bought, `{ platform, token, product }`, for whoever is signed in, and passes it to RevenueCat, which checks it with the store, follows it there from then on, and gives the account its credits. |
-| `POST /coding/messages` | Relays a Messages API call to the coding model. The gateway picks the model, caps `max_tokens`, turns prompt caching on, and drops every field it does not know. `401` without a session, `402` without credits. After the model answered, it counts the tokens of the answer and takes their price. |
-| `GET /voice/live` | A socket the phone talks to the voice model through. The phone says `{ "session": … }` first, then everything is the Live API's own, passed along both ways. The gateway opens the provider's socket with its key, says which model talks, and takes the price of the tokens the model reports as the talk goes on. It closes the socket with `4401` without a session, `4402` without credits or when they run out. |
+| `POST /purchases` | Takes the plan a phone bought, `{ platform, token, product }`, for whoever is signed in, and passes it to RevenueCat, which checks it with the store, follows it there from then on, and gives the account its credits. `204`; `401` without a session; `400` for a store whose purchases the gateway has no key to pass on. |
+| `POST /coding/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model and answers what it answered, errors too. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`; it picks the model, caps `max_tokens` at 32,000, turns prompt caching on, and refuses tools the provider would run itself. `401` without a session, `402` without credits, `429` while the account pays for another call, `502` if the provider refuses the gateway itself, `503` without a key. After the model answered, it counts the tokens of the answer and takes their price. |
+| `GET /voice/live` | A socket the phone talks to the voice model, the [Live API](https://ai.google.dev/api/live), through. The phone says `{ "session": … }` first, then the Live API's `setup`, whose tools may only be functions the phone answers itself; from then on everything is passed along both ways. The gateway opens the provider's socket with its key, says which model talks, and takes the price of the tokens the model reports as the talk goes on. It closes the socket with `4401` without a session, `4402` without credits or when they run out, `4400` if the talk began wrong, `1011` if the model can't be reached. `503` without a key. |
 | `GET /health` | `{ "status": "ok" }` |
 
-Sessions travel as `Authorization: Bearer …`.
+Sessions travel as `Authorization: Bearer …`. With `--free`, `/session` and
+`/purchases` answer `404`: there is nothing to sign in to.
 
 - **Being let in** is one question to RevenueCat: what does this account
   have left? The answer is believed for a minute, in memory.
@@ -103,7 +104,9 @@ Sessions travel as `Authorization: Bearer …`.
 - **Voice goes through the gateway**, where the first design had the phone
   talk to the provider directly. That is how the gateway sees what a talk
   costs; the price is one more hop for the sound.
-- Each client IP is rate-limited per route, against floods.
+- Each client IP is rate-limited per route, against floods: 30 coding
+  calls a minute after a burst of 60, and 3 of the others a minute after a
+  burst of 10.
 - Without its settings for who pays the gateway does not start, unless it
   is told `--free`: nobody is charged and anybody may call, for
   development.
@@ -163,7 +166,7 @@ stand in for all three, by their documentation.
 2. In each store, the plan as a subscription with the product id
    `plan_monthly`.
 3. A RevenueCat project with the store apps, each store's server
-   notifications on, and one currency (`CRD` unless told otherwise) that the
+   notifications on, and one currency with the code `CRD` that the
    plan's product gives weekly and that runs out at the next grant, with a
    trial amount if there is a trial. Two of its settings matter: whether
    testers' purchases get credits, and what happens when a purchase already
@@ -181,8 +184,20 @@ stand in for all three, by their documentation.
 | `SESSION_SECRET` | What sessions are signed with: long and random, and the same after a restart, or everybody signs in again. |
 | `REVENUECAT_SECRET_KEY`, `REVENUECAT_PROJECT` | A secret key of the project's v2 API, and the project's id. |
 | `REVENUECAT_GOOGLE_KEY`, `REVENUECAT_APPLE_KEY` | The public keys of the project's store apps. One is enough to start. |
-| `REVENUECAT_CURRENCY` | The currency's code, if not `CRD`. |
 
-`--coding-prices` and `--voice-prices` change what the models cost.
+And these options:
+
+| Option | Default |
+| --- | --- |
+| `--addr` | `0.0.0.0:3000` |
+| `--coding-model` | `claude-sonnet-5-5` |
+| `--voice-model` | `gemini-3.8-live` |
+| `--coding-prices` | `2,2.5,0.1,10`: dollars for a million tokens read, written to the cache, read from it, written |
+| `--voice-prices` | `0.75,3,4.5,12`: text in, sound in, text out, sound out |
+
+What stays fixed in code: the `anthropic-version` the app reads answers
+in (`2023-06-01`), the Gemini API version (`v1beta`), the `max_tokens` cap,
+how long a coding call may take (5 minutes), how big a body may be (4 MB),
+how long a session lasts (30 days) and the currency's code (`CRD`).
 
 RevenueCat is free under $2,500 of tracked revenue a month, then 1%.

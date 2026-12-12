@@ -27,11 +27,10 @@ pub use signin::{Issuer, SignIn};
 use tower_governor::{
     GovernorLayer, governor::GovernorConfigBuilder, key_extractor::SmartIpKeyExtractor,
 };
-use tower_http::{
-    catch_panic::CatchPanicLayer,
-    request_id::{MakeRequestUuid, PropagateRequestIdLayer, SetRequestIdLayer},
-    trace::TraceLayer,
-};
+use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer};
+
+/// A whole conversation with the files read in it comes in one body.
+const MAX_BODY_BYTES: usize = 4 * 1024 * 1024;
 
 /// How often one client may call a route.
 #[derive(Clone, Copy, Debug)]
@@ -46,11 +45,7 @@ pub struct Coding {
     pub api_url: String,
     /// Without a key the route answers that coding is not set up.
     pub api_key: Option<String>,
-    pub api_version: String,
     pub model: String,
-    /// The most one message of the model may weigh, whatever a phone asks.
-    pub max_tokens: u64,
-    pub patience: Duration,
     pub prices: CodingPrices,
 }
 
@@ -60,7 +55,6 @@ pub struct Voice {
     pub api_url: String,
     /// Without a key the route answers that voice is not set up.
     pub api_key: Option<String>,
-    pub api_version: String,
     pub model: String,
     pub prices: VoicePrices,
 }
@@ -75,8 +69,6 @@ pub struct Config {
     pub coding_calls: RateLimit,
     /// Talks, sign-ins and purchases: a handful a minute.
     pub other_calls: RateLimit,
-    /// A whole conversation with the files read in it comes in one body.
-    pub max_body_bytes: usize,
 }
 
 impl Config {
@@ -85,10 +77,7 @@ impl Config {
             coding: Coding {
                 api_url: "https://api.anthropic.com".to_string(),
                 api_key: anthropic_api_key,
-                api_version: "2023-06-01".to_string(),
                 model: "claude-sonnet-5-5".to_string(),
-                max_tokens: 32_000,
-                patience: Duration::from_secs(300),
                 // Claude Sonnet 5.5, with the cache written for five minutes.
                 prices: CodingPrices {
                     input: 2.0,
@@ -100,7 +89,6 @@ impl Config {
             voice: Voice {
                 api_url: "https://generativelanguage.googleapis.com".to_string(),
                 api_key: gemini_api_key,
-                api_version: "v1beta".to_string(),
                 model: "gemini-3.8-live".to_string(),
                 prices: VoicePrices {
                     text_in: 0.75,
@@ -120,7 +108,6 @@ impl Config {
                 burst: 10,
                 every: Duration::from_secs(20),
             },
-            max_body_bytes: 4 * 1024 * 1024,
         }
     }
 }
@@ -129,22 +116,8 @@ impl Config {
 struct AppState {
     config: Arc<Config>,
     http: reqwest::Client,
+    /// None on a gateway that charges nobody.
     plans: Option<Arc<credits::Plans>>,
-}
-
-impl AppState {
-    /// Who pays for a call of this kind that comes with this session, if
-    /// they can. Nobody on a gateway that charges nobody.
-    pub(crate) async fn admit(
-        &self,
-        session: Option<&str>,
-        kind: &'static str,
-    ) -> Result<Option<credits::Payer>, ApiError> {
-        match &self.plans {
-            Some(plans) => plans.admit(session, kind).await.map(Some),
-            None => Ok(None),
-        }
-    }
 }
 
 /// The session a call comes with: `Authorization: Bearer …`.
@@ -162,30 +135,30 @@ impl IntoResponse for ApiError {
 }
 
 pub fn router(config: Config) -> Router {
+    let http = reqwest::Client::new();
+    let plans = config
+        .paying
+        .clone()
+        .map(|paying| Arc::new(credits::Plans::new(paying, http.clone())));
     let coding = Router::new()
         .route("/coding/messages", post(coding::messages))
         .layer(limited(config.coding_calls));
     let others = Router::new()
         .route("/voice/live", get(voice::live))
-        .route("/session", post(account::sign_in))
-        .route("/purchases", post(account::purchase))
+        .merge(account::routes(plans.clone()))
         .layer(limited(config.other_calls));
-    let http = reqwest::Client::new();
-    let paying = config.paying.clone();
     let state = AppState {
-        plans: paying.map(|paying| Arc::new(credits::Plans::new(paying, http.clone()))),
+        plans,
         http,
-        config: Arc::new(config.clone()),
+        config: Arc::new(config),
     };
     Router::new()
         .merge(coding)
         .merge(others)
         .route("/health", get(async || Json(json!({ "status": "ok" }))))
-        .layer(DefaultBodyLimit::max(config.max_body_bytes))
+        .layer(DefaultBodyLimit::max(MAX_BODY_BYTES))
         .layer(CatchPanicLayer::new())
         .layer(TraceLayer::new_for_http())
-        .layer(PropagateRequestIdLayer::x_request_id())
-        .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
         .with_state(state)
 }
 

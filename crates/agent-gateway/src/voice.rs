@@ -23,6 +23,8 @@ use tokio_tungstenite::{
 
 use crate::{ApiError, AppState, Voice};
 
+/// The version of the Gemini API the talk runs on.
+const API_VERSION: &str = "v1beta";
 /// How long a phone has to say whose talk it is and how it wants it.
 const TO_BEGIN: Duration = Duration::from_secs(15);
 /// How long a phone has to close a talk the gateway ended.
@@ -85,17 +87,21 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
     let refused = |why: &str| (REFUSED, why.to_string());
 
     let who = said(phone).await?;
-    let payer = state
-        .admit(who["session"].as_str(), "voice")
-        .await
-        .map_err(|ApiError(status, why)| {
-            let code = match status {
-                StatusCode::UNAUTHORIZED => SIGNED_OUT,
-                StatusCode::PAYMENT_REQUIRED => UNPAID,
-                _ => REFUSED,
-            };
-            (code, why)
-        })?;
+    let unadmitted = |ApiError(status, why)| {
+        let code = match status {
+            StatusCode::UNAUTHORIZED => SIGNED_OUT,
+            StatusCode::PAYMENT_REQUIRED => UNPAID,
+            _ => REFUSED,
+        };
+        (code, why)
+    };
+    let payer = match &state.plans {
+        Some(plans) => {
+            let admitted = plans.admit(who["session"].as_str(), "voice").await;
+            Some(admitted.map_err(unadmitted)?)
+        }
+        None => None,
+    };
     let mut setup = said(phone).await?;
     let Some(asked) = setup.get_mut("setup").and_then(Value::as_object_mut) else {
         return Err(refused("the talk begins with its setup"));
@@ -179,9 +185,8 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
 /// Opens the Live API's socket, with the gateway's key.
 async fn reach(voice: &Voice) -> Result<WebSocketStream<MaybeTlsStream<TcpStream>>, String> {
     let socket = format!(
-        "{}/ws/google.ai.generativelanguage.{}.GenerativeService.BidiGenerateContent",
+        "{}/ws/google.ai.generativelanguage.{API_VERSION}.GenerativeService.BidiGenerateContent",
         voice.api_url.replacen("http", "ws", 1),
-        voice.api_version
     );
     let mut request = socket
         .into_client_request()

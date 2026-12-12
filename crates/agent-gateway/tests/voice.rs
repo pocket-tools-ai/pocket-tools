@@ -81,11 +81,15 @@ async fn voice_config(model: &VoiceModel) -> Config {
     config
 }
 
+/// The setup a phone begins a talk with, asking for a model of its own.
+fn usual_setup() -> Value {
+    json!({ "setup": { "model": "models/the-dearest", "generationConfig": {} } })
+}
+
 /// Begins a talk as a phone does: whose session it is, then the setup.
-async fn begin(gateway: &str, session: Option<&str>) -> Phone {
+async fn begin(gateway: &str, session: Option<&str>, setup: Value) -> Phone {
     let live = format!("{gateway}/voice/live").replacen("http", "ws", 1);
     let (mut phone, _) = tokio_tungstenite::connect_async(live).await.unwrap();
-    let setup = json!({ "setup": { "model": "models/the-dearest", "generationConfig": {} } });
     for message in [json!({ "session": session }), setup] {
         phone
             .send(Message::text(message.to_string()))
@@ -114,7 +118,7 @@ async fn a_talk_is_passed_along_both_ways_with_the_gateways_key_and_model() {
     let model = VoiceModel::default();
     let gateway = serve(router(voice_config(&model).await)).await;
 
-    let mut phone = begin(&gateway, None).await;
+    let mut phone = begin(&gateway, None, usual_setup()).await;
 
     assert_eq!(hear(&mut phone).await, Ok(json!({ "setupComplete": {} })));
     say(&mut phone, "Hola").await;
@@ -132,17 +136,8 @@ async fn a_talk_is_passed_along_both_ways_with_the_gateways_key_and_model() {
 
     // A talk in which the provider would run something itself, and bill
     // for it apart, does not begin.
-    let (mut searching, _) =
-        tokio_tungstenite::connect_async(format!("{gateway}/voice/live").replacen("http", "ws", 1))
-            .await
-            .unwrap();
-    let setup = json!({ "setup": { "tools": [{ "googleSearch": {} }] } });
-    for message in [json!({ "session": null }), setup] {
-        searching
-            .send(Message::text(message.to_string()))
-            .await
-            .unwrap();
-    }
+    let searching = json!({ "setup": { "tools": [{ "googleSearch": {} }] } });
+    let mut searching = begin(&gateway, None, searching).await;
     assert_eq!(hear(&mut searching).await, Err(4400));
     // The model is the gateway's to say; who the phone is stays here.
     assert_eq!(
@@ -175,10 +170,10 @@ async fn a_talk_is_paid_turn_by_turn_and_ends_when_the_credits_do() {
 
     // Nobody signed in, then nobody's plan: no talk begins, and the model
     // hears nothing.
-    let mut phone = begin(&gateway, None).await;
+    let mut phone = begin(&gateway, None, usual_setup()).await;
     assert_eq!(hear(&mut phone).await, Err(4401));
     let maria = sign_in(&gateway, &google, "maria").await;
-    let mut phone = begin(&gateway, Some(&maria)).await;
+    let mut phone = begin(&gateway, Some(&maria), usual_setup()).await;
     // A phone that goes on talking still hears why: the socket is not cut
     // off, which a webview would tell of with a code of its own.
     for _ in 0..50 {
@@ -189,7 +184,7 @@ async fn a_talk_is_paid_turn_by_turn_and_ends_when_the_credits_do() {
     assert!(model.heard.lock().unwrap().is_empty());
 
     buy(&gateway, &maria, "token-1").await;
-    let mut phone = begin(&gateway, Some(&maria)).await;
+    let mut phone = begin(&gateway, Some(&maria), usual_setup()).await;
     hear(&mut phone).await.unwrap();
     say(&mut phone, "Hola").await;
     hear(&mut phone).await.unwrap();
