@@ -1,9 +1,62 @@
-mod fixtures;
-
-use fixtures::{op, word_list};
 use serde_json::json;
-use tool::NoContext;
-use tool::{LargeIcon, NotifyError};
+use tool::{LargeIcon, NoContext, NotifyError, Op, Tool, ToolBundle};
+
+/// A list of words that tells of each word someone else adds.
+fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
+    let topic_config = format!(r#"{{ "private": {private} }}"#);
+    let base = [
+        ("manifest.json", r#"{ "name": "Paraules", "icon": "icon.svg" }"#),
+        ("icon.svg", "<svg/>"),
+        ("topics/words/topic.json", topic_config.as_str()),
+        (
+            "topics/words/ops/add-word/schema.json",
+            r#"{ "type": "object", "required": ["word"] }"#,
+        ),
+        (
+            "topics/words/ops/add-word/validate.js",
+            "export function validate(op) { return op.payload.word.trim().length > 0; }",
+        ),
+        (
+            "topics/words/ops/add-word/notify.js",
+            "export function notify(op, ctx) {
+                if (op.author === ctx.me) return null;
+                if (op.payload.word === 'trencat') return { heading: 'no body or title' };
+                return {
+                    title: 'Paraules',
+                    body: op.payload.word,
+                    largeIcon: { letterTile: { text: 'P', backgroundColor: '#fff', textColor: '#000' } },
+                };
+            }",
+        ),
+        (
+            "topics/words/ops/mark-learned/schema.json",
+            r#"{ "type": "object", "required": ["word"] }"#,
+        ),
+        (
+            "topics/words/ops/mark-learned/validate.js",
+            "export function validate(op, ctx) { return ctx.get(op.payload.word) !== null; }",
+        ),
+    ];
+    let files = base
+        .iter()
+        .chain(extra_files)
+        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+        .collect();
+    ToolBundle::new(files).unwrap().compile().unwrap()
+}
+
+/// An operation Marta wrote under `tool`'s rules.
+fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
+    Op {
+        hash: "op-hash".to_string(),
+        author: "marta".to_string(),
+        timestamp: 1,
+        op_type: op_type.to_string(),
+        payload,
+        deps: Vec::new(),
+        rules: tool.rules_hash().to_string(),
+    }
+}
 
 #[test]
 fn shows_what_the_tool_returns() {

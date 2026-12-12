@@ -188,6 +188,7 @@ fn a_clone_is_a_tool_of_its_own() {
     let cloner = "ef".repeat(32);
     let clone = stricter
         .bundle()
+        .clone()
         .made_by(&cloner, &"00".repeat(16))
         .compile()
         .unwrap();
@@ -338,7 +339,9 @@ fn a_topic_type_stays_public_or_private() {
         matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::PrivacyChanged("public")),
         "{refused:?}"
     );
-    // A type the new rules drop still names its topics.
+    // A type the new rules drop names no topics any more, as if it never
+    // was; what was written in them is still judged by the rules it was
+    // written under.
     let mut renamed = list_files(ANY_TEXT);
     for path in list_files(ANY_TEXT)
         .keys()
@@ -352,10 +355,13 @@ fn a_topic_type_stays_public_or_private() {
         .as_version_after(&first)
         .compile()
         .unwrap();
-    assert_eq!(next.is_private("items"), Some(false));
-    assert_eq!(
-        next.topic_id("items", "").unwrap(),
-        first.topic_id("items", "").unwrap()
-    );
+    assert_eq!(next.is_private("items"), None);
+    assert!(next.topic_id("items", "").is_err());
     assert!(next.topic_id("nothing", "").is_err());
+    assert_eq!(next.is_private("things"), Some(false));
+    assert!(
+        next.rules(&first.rules_hash())
+            .unwrap()
+            .contains_key("items")
+    );
 }

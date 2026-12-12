@@ -6,81 +6,45 @@ use crate::{
     schema::SchemaMismatch,
 };
 
+/// Why a tool's rules refuse an operation or a short-lived message.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
-pub enum SchemaRejection {
+pub enum Rejection {
     #[error(transparent)]
     UnknownOpType(#[from] UnknownOpType),
+    #[error(
+        "{0} changes who is in a private topic, which only the app does: a tool can't write it"
+    )]
+    GroupOp(String),
     #[error("the payload does not fit the schema: {0}")]
     Schema(SchemaMismatch),
-}
-
-#[derive(thiserror::Error, Debug, PartialEq, Eq)]
-pub enum RulesRejection {
-    #[error(transparent)]
-    UnknownOpType(#[from] UnknownOpType),
     #[error("validate returned {0} instead of true")]
     NotTrue(Value),
     #[error("validate {0}")]
     Failed(SandboxError),
 }
 
-#[derive(thiserror::Error, Debug, PartialEq, Eq)]
-pub enum ValidationError {
-    #[error(transparent)]
-    Schema(#[from] SchemaRejection),
-    #[error(transparent)]
-    Rules(#[from] RulesRejection),
-}
-
 impl Tool {
-    /// The schema, then `validate`: what every node decides about `op`.
-    /// `context` must only answer for operations `op` depends on, directly or
-    /// not: anything else would let two peers disagree.
+    /// What every node decides about `op`, by the rules it was written
+    /// under, today's or earlier ones: it must fit the schema, and then only
+    /// exactly `true` from `validate` accepts it. `context` must only answer
+    /// for operations `op` depends on, directly or not: anything else would
+    /// let two peers disagree.
     pub fn validate(
         &self,
         topic_type: &str,
         op: &Op,
         context: &dyn TopicContext,
-    ) -> Result<(), ValidationError> {
-        self.validate_schema(&op.rules, topic_type, &op.op_type, &op.payload)?;
-        self.validate_rules(topic_type, op, context)?;
-        Ok(())
-    }
-
-    /// Against the schema of the rules with this hash: an operation is judged
-    /// by the rules it was written under, today's or earlier ones.
-    pub fn validate_schema(
-        &self,
-        rules: &str,
-        topic_type: &str,
-        op_type: &str,
-        payload: &Value,
-    ) -> Result<(), SchemaRejection> {
+    ) -> Result<(), Rejection> {
+        // Group changes reach the tool as p2panda's space events, never as
+        // operations: one by such a name is somebody's forgery.
         let OpTypeLookup::DefinedByTool(OpType {
-            rules: OpRules::DefinedByTool { schema, .. },
-            ..
-        }) = self.op_type(rules, topic_type, op_type)?
-        else {
-            return Ok(());
-        };
-        schema.check(payload).map_err(SchemaRejection::Schema)
-    }
-
-    /// Only exactly `true` from the operation type's `validate` accepts: the
-    /// one of the rules `op` was written under.
-    pub fn validate_rules(
-        &self,
-        topic_type: &str,
-        op: &Op,
-        context: &dyn TopicContext,
-    ) -> Result<(), RulesRejection> {
-        let OpTypeLookup::DefinedByTool(OpType {
-            rules: OpRules::DefinedByTool { validate, .. },
+            rules: OpRules::DefinedByTool { schema, validate },
             ..
         }) = self.op_type(&op.rules, topic_type, &op.op_type)?
         else {
-            return Ok(());
+            return Err(Rejection::GroupOp(op.op_type.clone()));
         };
+        schema.check(&op.payload).map_err(Rejection::Schema)?;
         let verdict = validate
             .call(
                 "validate",
@@ -89,11 +53,11 @@ impl Tool {
                 context,
                 VALIDATE_LIMITS,
             )
-            .map_err(RulesRejection::Failed)?;
+            .map_err(Rejection::Failed)?;
         if verdict == Value::Bool(true) {
             Ok(())
         } else {
-            Err(RulesRejection::NotTrue(verdict))
+            Err(Rejection::NotTrue(verdict))
         }
     }
 
@@ -104,9 +68,156 @@ impl Tool {
         topic_type: &str,
         message_type: &str,
         payload: &Value,
-    ) -> Result<(), SchemaRejection> {
+    ) -> Result<(), Rejection> {
         self.ephemeral_schema(rules, topic_type, message_type)?
             .check(payload)
-            .map_err(SchemaRejection::Schema)
+            .map_err(Rejection::Schema)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use crate::{NoContext, Op, Rejection, SandboxError, Tool, TopicContext, UnknownOpType};
+
+    /// A list of words, where `mark-learned` refers to an `add-word`.
+    fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
+        let topic_config = format!(r#"{{ "private": {private} }}"#);
+        let base = [
+            (
+                "manifest.json",
+                r#"{ "name": "Paraules", "icon": "icon.svg" }"#,
+            ),
+            ("icon.svg", "<svg/>"),
+            ("topics/words/topic.json", topic_config.as_str()),
+            (
+                "topics/words/ops/add-word/schema.json",
+                r#"{ "type": "object", "required": ["word"], "properties": { "word": { "type": "string" } }, "additionalProperties": false }"#,
+            ),
+            (
+                "topics/words/ops/add-word/validate.js",
+                "export function validate(op) { return op.payload.word.trim().length > 0; }",
+            ),
+            (
+                "topics/words/ops/mark-learned/schema.json",
+                r#"{ "type": "object", "required": ["word"] }"#,
+            ),
+            (
+                "topics/words/ops/mark-learned/validate.js",
+                "export function validate(op, ctx) { return ctx.get(op.payload.word).type === 'add-word'; }",
+            ),
+        ];
+        let files = base
+            .iter()
+            .chain(extra_files)
+            .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+            .collect();
+        crate::ToolBundle::new(files).unwrap().compile().unwrap()
+    }
+
+    fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
+        Op {
+            hash: "op-hash".to_string(),
+            author: "marta".to_string(),
+            timestamp: 1,
+            op_type: op_type.to_string(),
+            payload,
+            deps: Vec::new(),
+            rules: tool.rules_hash().to_string(),
+        }
+    }
+
+    struct PastWithOneWord;
+
+    impl TopicContext for PastWithOneWord {
+        fn get(&self, hash: &str) -> Option<serde_json::Value> {
+            (hash == "word-hash")
+                .then(|| json!({ "type": "add-word", "payload": { "word": "poma" } }))
+        }
+
+        fn get_log(&self, _hash: &str, _max_ops: usize) -> Vec<serde_json::Value> {
+            Vec::new()
+        }
+    }
+
+    #[test]
+    fn the_payload_must_fit_the_schema() {
+        let tool = word_list(false, &[]);
+        let fits = op(&tool, "add-word", json!({ "word": "poma" }));
+        assert_eq!(tool.validate("words", &fits, &NoContext), Ok(()));
+        for payload in [
+            json!({ "word": 3 }),
+            json!({ "word": "poma", "extra": true }),
+        ] {
+            let misfit = op(&tool, "add-word", payload);
+            assert!(matches!(
+                tool.validate("words", &misfit, &NoContext),
+                Err(Rejection::Schema(_))
+            ));
+        }
+    }
+
+    #[test]
+    fn unknown_topic_and_op_types_are_rejected() {
+        let tool = word_list(false, &[]);
+        assert_eq!(
+            tool.validate("songs", &op(&tool, "add-word", json!({})), &NoContext),
+            Err(Rejection::UnknownOpType(UnknownOpType::TopicType(
+                "songs".to_string()
+            )))
+        );
+        assert!(matches!(
+            tool.validate(
+                "words",
+                &op(&tool, "delete-everything", json!({})),
+                &NoContext
+            ),
+            Err(Rejection::UnknownOpType(UnknownOpType::OpType { .. }))
+        ));
+    }
+
+    #[test]
+    fn validate_must_return_true() {
+        let tool = word_list(false, &[]);
+        let blank = op(&tool, "add-word", json!({ "word": "  " }));
+        assert_eq!(
+            tool.validate("words", &blank, &NoContext),
+            Err(Rejection::NotTrue(serde_json::Value::Bool(false)))
+        );
+    }
+
+    #[test]
+    fn validate_sees_what_its_context_answers_and_nothing_else() {
+        let tool = word_list(false, &[]);
+        let known = op(&tool, "mark-learned", json!({ "word": "word-hash" }));
+        assert_eq!(tool.validate("words", &known, &PastWithOneWord), Ok(()));
+
+        let elsewhere = op(&tool, "mark-learned", json!({ "word": "somewhere-else" }));
+        assert!(matches!(
+            tool.validate("words", &elsewhere, &PastWithOneWord),
+            Err(Rejection::Failed(SandboxError::Threw(_)))
+        ));
+    }
+
+    #[test]
+    fn no_operation_is_a_group_change() {
+        let notified = [(
+            "topics/words/ops/add-member/notify.js",
+            "export function notify() { return null; }",
+        )];
+        for tool in [word_list(true, &[]), word_list(true, &notified)] {
+            let forged = op(&tool, "add-member", json!({ "anything": 1 }));
+            assert_eq!(
+                tool.validate("words", &forged, &NoContext),
+                Err(Rejection::GroupOp("add-member".to_string()))
+            );
+        }
+
+        let public = word_list(false, &[]);
+        assert!(matches!(
+            public.validate("words", &op(&public, "add-member", json!({})), &NoContext),
+            Err(Rejection::UnknownOpType(_))
+        ));
     }
 }

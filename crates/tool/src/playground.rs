@@ -1,6 +1,6 @@
 use std::{cell::RefCell, collections::HashMap};
 
-use crate::{Op, Tool, TopicContext, ValidationError};
+use crate::{Op, Rejection, Tool, TopicContext};
 use serde_json::{Value, json};
 
 /// A tool's rules applied to one topic kept in memory: operations written one
@@ -27,13 +27,13 @@ impl<'a> Playground<'a> {
     }
 
     /// The verdict on the operation, keeping nothing.
-    pub fn validate(&self, op: &Op) -> Result<(), ValidationError> {
+    pub fn validate(&self, op: &Op) -> Result<(), Rejection> {
         self.tool.validate(&self.topic_type, op, self)
     }
 
     /// The verdict on the operation, and every hash its rules looked up with
     /// `ctx.get` or `ctx.getLog`, in order.
-    pub fn validate_watching(&self, op: &Op) -> (Result<(), ValidationError>, Vec<String>) {
+    pub fn validate_watching(&self, op: &Op) -> (Result<(), Rejection>, Vec<String>) {
         let watching = Watching {
             playground: self,
             asked: RefCell::default(),

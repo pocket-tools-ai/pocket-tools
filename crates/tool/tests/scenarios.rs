@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tool::{ProblemKind, Tool, ToolBundle, ToolError};
+use tool::{Problem, ProblemKind, Tool, ToolBundle, ToolError};
 
 /// A shared list where `check-item` and `remove-item` refer to an `add-item`.
 fn list_tool() -> BTreeMap<&'static str, String> {
@@ -46,6 +46,10 @@ fn read(files: &BTreeMap<&'static str, String>) -> Result<Tool, ToolError> {
     .compile()
 }
 
+fn scenario_problems(files: &BTreeMap<&'static str, String>) -> Vec<Problem> {
+    read(files).unwrap().check_scenarios()
+}
+
 fn with(path: &'static str, contents: &str) -> BTreeMap<&'static str, String> {
     let mut files = list_tool();
     files.insert(path, contents.to_string());
@@ -59,20 +63,18 @@ const SCENARIOS: &str = r#"{ "items": [
 ] }"#;
 
 #[test]
-fn a_tool_whose_scenarios_hold_is_read() {
-    assert!(read(&with("scenarios.json", SCENARIOS)).is_ok());
+fn a_tool_whose_scenarios_hold_passes() {
+    assert_eq!(scenario_problems(&with("scenarios.json", SCENARIOS)), []);
 }
 
 #[test]
-fn a_tool_whose_rules_do_other_than_its_scenarios_say_is_not_read() {
+fn rules_that_do_other_than_the_scenarios_say_are_a_problem() {
     let mut anyone_removes = with("scenarios.json", SCENARIOS);
     anyone_removes.insert(
         "topics/items/ops/remove-item/validate.js",
         "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }".to_string(),
     );
-    let Err(ToolError(problems)) = read(&anyone_removes) else {
-        panic!("rules that break their scenarios were read");
-    };
+    let problems = scenario_problems(&anyone_removes);
     assert_eq!(problems[0].file, "scenarios.json");
     assert!(
         matches!(&problems[0].kind, ProblemKind::ScenarioAccepted(message)
@@ -83,8 +85,6 @@ fn a_tool_whose_rules_do_other_than_its_scenarios_say_is_not_read() {
 
 #[test]
 fn scenarios_that_are_not_steps_are_a_problem() {
-    let Err(ToolError(problems)) = read(&with("scenarios.json", "[]")) else {
-        panic!("scenarios that are not steps were read");
-    };
+    let problems = scenario_problems(&with("scenarios.json", "[]"));
     assert!(matches!(problems[0].kind, ProblemKind::InvalidScenarios(_)));
 }

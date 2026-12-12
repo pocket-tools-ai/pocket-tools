@@ -10,8 +10,6 @@ pub enum BundleError {
     OutsideTheTool(String),
     #[error("{0} does not exist")]
     Missing(String),
-    #[error("{0} already exists")]
-    AlreadyExists(String),
     #[error("{0} is too large to read: it is a library, leave it as it is")]
     TooLargeToRead(String),
     #[error("{0} is not text")]

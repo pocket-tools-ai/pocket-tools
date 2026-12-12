@@ -22,14 +22,6 @@ fn bundle_with(files: &[(&str, &str)]) -> ToolBundle {
 }
 
 #[test]
-fn lists_every_file_with_its_size() {
-    let listed = bundle_with(&[]).list();
-    let paths: Vec<_> = listed.iter().map(|file| file.path.as_str()).collect();
-    assert_eq!(paths, ["app.js", "icon.svg", "manifest.json"]);
-    assert!(listed.iter().all(|file| file.bytes > 0));
-}
-
-#[test]
 fn an_edit_replaces_the_one_place_it_names() {
     let mut bundle = bundle_with(&[]);
     bundle
@@ -52,14 +44,10 @@ fn an_edit_that_could_land_in_two_places_is_refused() {
 }
 
 #[test]
-fn files_can_be_created_and_deleted_but_not_overwritten() {
+fn files_can_be_written_and_deleted() {
     let mut bundle = bundle_with(&[]);
-    bundle.create("pages/about.html", "<h1>Hola</h1>").unwrap();
+    bundle.write("pages/about.html", "<h1>Hola</h1>").unwrap();
     assert_eq!(bundle.read("pages/about.html").unwrap(), "<h1>Hola</h1>");
-    assert!(matches!(
-        bundle.create("app.js", ""),
-        Err(BundleError::AlreadyExists(_))
-    ));
     bundle.delete("pages/about.html").unwrap();
     assert!(matches!(
         bundle.read("pages/about.html"),
@@ -76,10 +64,7 @@ fn nothing_outside_the_tool_can_be_touched() {
             "{path}"
         );
         assert!(
-            matches!(
-                bundle.create(path, "x"),
-                Err(BundleError::OutsideTheTool(_))
-            ),
+            matches!(bundle.write(path, "x"), Err(BundleError::OutsideTheTool(_))),
             "{path}"
         );
     }

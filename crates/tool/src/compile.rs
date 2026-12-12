@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::{
-    GROUP_OP_TYPES, NetworkId, OpRules, OpType, Problem, ProblemKind, Tool, ToolError, TopicType,
+    GROUP_OP_TYPES, NetworkId, OpRules, OpType, Problem, ProblemKind, Tool, ToolBundle, ToolError,
+    TopicType,
     layout::{
         self, EPHEMERAL_DIR, NOTIFY_FILE, OpTypeFiles, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR,
         TopicTypeFiles, VALIDATE_FILE,
@@ -12,10 +13,11 @@ use crate::{
     schema::Schema,
 };
 
-/// The tool a bundle's files make, with every schema and script compiled and
-/// its scenarios played; otherwise every problem found. Their paths are
-/// already known to be plain.
-pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolError> {
+/// The tool a bundle's files make, with every schema and script compiled;
+/// otherwise every problem found. Its scenarios are not played: that is for
+/// whoever checks a draft, not for every device that runs the tool.
+pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
+    let files = bundle.files();
     let mut problems = Vec::new();
     let (manifest, topic_types_files) = layout::sort(&files, &mut problems);
     let topic_types = topic_types(topic_types_files, "", &mut problems);
@@ -76,21 +78,15 @@ pub(crate) fn compile(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolErro
         Some(genesis) => NetworkId::of(genesis),
         None => NetworkId::from(rules_hash),
     };
-    let tool = Tool {
+    Ok(Tool {
         manifest,
         topic_types,
         history,
         rules_hash,
         genesis,
         network_id,
-        files,
-    };
-    // Rules that run but don't do what the tool says are as broken.
-    let problems = crate::scenarios::play(&tool);
-    if !problems.is_empty() {
-        return Err(ToolError(problems));
-    }
-    Ok(tool)
+        bundle,
+    })
 }
 
 /// The topic types these files make. `prefix` goes in front of the file each

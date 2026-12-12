@@ -185,7 +185,7 @@ fn a_folder_round_trips() {
 #[test]
 fn a_tool_gives_back_its_bundle() {
     let bundle = ToolBundle::new(word_list_files()).unwrap();
-    assert_eq!(bundle.clone().compile().unwrap().bundle(), bundle);
+    assert_eq!(bundle.clone().compile().unwrap().bundle(), &bundle);
 }
 
 #[test]

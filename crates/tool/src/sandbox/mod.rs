@@ -16,12 +16,8 @@ pub struct Limits {
 
 /// Every peer must reach the same verdict on the same operation, so these are
 /// part of the protocol: changing them splits old and new app versions.
-pub const VALIDATE_LIMITS: Limits = Limits {
-    steps: 2_000,
-    memory_bytes: 32 * 1024 * 1024,
-};
-
-pub(crate) const NOTIFY_LIMITS: Limits = Limits {
+/// `notify.js` runs within the same.
+pub(crate) const VALIDATE_LIMITS: Limits = Limits {
     steps: 2_000,
     memory_bytes: 32 * 1024 * 1024,
 };
@@ -84,10 +80,6 @@ impl Script {
             source,
             bytecode: Arc::new(bytecode),
         })
-    }
-
-    pub fn source(&self) -> &str {
-        &self.source
     }
 
     /// Calls `function(args, ctx)`, where `ctx` holds `ctx_values` plus

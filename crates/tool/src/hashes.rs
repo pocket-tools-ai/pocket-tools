@@ -34,6 +34,12 @@ macro_rules! hash_type {
             }
         }
 
+        impl From<[u8; 32]> for $name {
+            fn from(bytes: [u8; 32]) -> Self {
+                Self(blake3::Hash::from_bytes(bytes))
+            }
+        }
+
         // By bytes, which orders them as their hex does.
         impl Ord for $name {
             fn cmp(&self, other: &Self) -> std::cmp::Ordering {
@@ -102,6 +108,11 @@ hash_type!(
 hash_type!(
     /// The network a tool's data lives in.
     NetworkId
+);
+
+hash_type!(
+    /// Names a topic on every device: the hash p2panda knows it by.
+    TopicId
 );
 
 // A bundle that is nobody's tool yet stands alone in the network of its

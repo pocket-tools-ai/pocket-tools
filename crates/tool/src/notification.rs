@@ -1,4 +1,4 @@
-use crate::sandbox::{NOTIFY_LIMITS, SandboxError, TopicContext};
+use crate::sandbox::{SandboxError, TopicContext, VALIDATE_LIMITS};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
@@ -83,7 +83,7 @@ impl Tool {
         let mut ctx_values = Map::new();
         ctx_values.insert("me".to_string(), json!(me));
         let returned = notify
-            .call("notify", &json!(op), &ctx_values, context, NOTIFY_LIMITS)
+            .call("notify", &json!(op), &ctx_values, context, VALIDATE_LIMITS)
             .map_err(NotifyError::Failed)?;
         serde_json::from_value(returned)
             .map_err(|error| NotifyError::NotANotification(error.to_string()))

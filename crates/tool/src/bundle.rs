@@ -19,11 +19,6 @@ pub struct ToolBundle {
     files: BTreeMap<String, Vec<u8>>,
 }
 
-pub struct ListedFile {
-    pub path: String,
-    pub bytes: u64,
-}
-
 impl ToolBundle {
     pub fn new(files: BTreeMap<String, Vec<u8>>) -> Result<Self, BundleError> {
         for path in files.keys() {
@@ -36,10 +31,10 @@ impl ToolBundle {
         &self.files
     }
 
-    /// The tool these files make, once its schemas and scripts compile and its
-    /// `scenarios.json` holds; otherwise every problem found.
+    /// The tool these files make, once its schemas and scripts compile;
+    /// otherwise every problem found.
     pub fn compile(self) -> Result<Tool, ToolError> {
-        compile::compile(self.files)
+        compile::compile(self)
     }
 
     /// The same files as a tool `author` makes now: what turns a bundle that
@@ -156,32 +151,12 @@ impl ToolBundle {
         Ok(writer.finish()?.into_inner())
     }
 
-    pub fn list(&self) -> Vec<ListedFile> {
-        self.files
-            .iter()
-            .map(|(path, contents)| ListedFile {
-                path: path.clone(),
-                bytes: contents.len() as u64,
-            })
-            .collect()
-    }
-
     pub fn read(&self, path: &str) -> Result<String, BundleError> {
         let contents = self.existing(path)?;
         if contents.len() > MAX_READABLE_BYTES {
             return Err(BundleError::TooLargeToRead(path.to_string()));
         }
         String::from_utf8(contents.clone()).map_err(|_| BundleError::NotText(path.to_string()))
-    }
-
-    pub fn create(&mut self, path: &str, contents: &str) -> Result<(), BundleError> {
-        inside(path)?;
-        if self.files.contains_key(path) {
-            return Err(BundleError::AlreadyExists(path.to_string()));
-        }
-        self.files
-            .insert(path.to_string(), contents.as_bytes().to_vec());
-        Ok(())
     }
 
     /// Writes the file, whether it is new or replaces one.

@@ -11,28 +11,28 @@ mod problems;
 mod sandbox;
 mod scenarios;
 mod schema;
-mod topic_id;
 mod validation;
 
 use std::collections::BTreeMap;
 
-pub use bundle::{ListedFile, ToolBundle};
+pub use bundle::ToolBundle;
 pub use error::{BundleError, ToolError};
-pub use hashes::{BundleHash, NetworkId, NotAHash, RulesHash};
+pub use hashes::{BundleHash, NetworkId, NotAHash, RulesHash, TopicId};
 pub use layout::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
 pub use op::Op;
 pub use playground::Playground;
 pub use problems::{Problem, ProblemKind};
-pub use sandbox::{Limits, NoContext, SandboxError, Script, TopicContext, VALIDATE_LIMITS};
+use sandbox::Script;
+pub use sandbox::{NoContext, SandboxError, TopicContext};
 pub use scenarios::SCENARIOS_FILE;
 pub use schema::{Schema, SchemaMismatch};
 use serde::{Deserialize, Serialize};
-pub use topic_id::{NotATopicId, TopicId};
-pub use validation::{RulesRejection, SchemaRejection, ValidationError};
+pub use validation::Rejection;
 
 /// Group changes come from p2panda's own group rules, so a tool can react to
-/// them (notify) but cannot define what they look like or when they are valid.
+/// them (notify) but cannot define what they look like or when they are
+/// valid, nor write an operation of its own by one of these names.
 pub const GROUP_OP_TYPES: [&str; 5] = [
     "create-group",
     "add-member",
@@ -103,7 +103,7 @@ pub struct Tool {
     rules_hash: RulesHash,
     genesis: Option<Genesis>,
     network_id: NetworkId,
-    files: BTreeMap<String, Vec<u8>>,
+    bundle: ToolBundle,
 }
 
 pub enum OpTypeLookup<'a> {
@@ -141,8 +141,8 @@ fn topic_id(network: &str, topic_type: &str, key: &str) -> TopicId {
 impl Tool {
     /// The same tool, topic type and key give the same topic on every device,
     /// so people find each other's data without being told where it is. `key`
-    /// is empty for the one topic of that type the whole tool shares. A type
-    /// only earlier rules had still names its topics.
+    /// is empty for the one topic of that type the whole tool shares. Only
+    /// today's rules name topics: one of a type they dropped can't be opened.
     pub fn topic_id(&self, topic_type: &str, key: &str) -> Result<TopicId, UnknownOpType> {
         if self.is_private(topic_type).is_none() {
             return Err(UnknownOpType::TopicType(topic_type.to_string()));
@@ -155,17 +155,11 @@ impl Tool {
         topic_id(&self.network_id.to_string(), VERSIONS_TOPIC_TYPE, "")
     }
 
-    /// Whether topics of this type are private, by today's rules or the
-    /// latest earlier ones that had it; `None` if none ever did. It can't
-    /// differ between them.
+    /// Whether topics of this type are private by today's rules; `None` if
+    /// they have no such type.
     pub fn is_private(&self, topic_type: &str) -> Option<bool> {
         self.topic_types
             .get(topic_type)
-            .or_else(|| {
-                self.history
-                    .values()
-                    .find_map(|rules| rules.get(topic_type))
-            })
             .map(|topic_type| topic_type.private)
     }
 
@@ -246,7 +240,7 @@ impl Tool {
     }
 
     pub fn files(&self) -> &BTreeMap<String, Vec<u8>> {
-        &self.files
+        self.bundle.files()
     }
 
     /// The network the tool's data lives in: named after its genesis, the same for
@@ -256,8 +250,8 @@ impl Tool {
         self.network_id
     }
 
-    pub fn bundle(&self) -> ToolBundle {
-        ToolBundle::new(self.files.clone()).expect("its paths were checked as a bundle")
+    pub fn bundle(&self) -> &ToolBundle {
+        &self.bundle
     }
 }
 
