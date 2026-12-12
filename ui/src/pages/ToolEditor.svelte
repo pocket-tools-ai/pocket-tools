@@ -1,14 +1,14 @@
 <script lang="ts">
 	import {
-		mdiArrowUp,
 		mdiClose,
 		mdiHelp,
 		mdiMicrophone,
 		mdiMicrophoneOff,
+		mdiSend,
 		mdiStop,
 	} from '@mdi/js';
 	import {
-		Button,
+		BlockFooter,
 		Card,
 		Link,
 		NavLeft,
@@ -16,6 +16,7 @@
 		Navbar,
 		Page,
 		Preloader,
+		Toolbar,
 		f7,
 	} from 'framework7-svelte';
 	import { untrack } from 'svelte';
@@ -246,13 +247,9 @@
 				? m.editor_hint_connecting()
 				: m.editor_hint_talking(),
 	);
-
-	const listening = $derived(
-		voiceState === 'listening' && running !== 'change',
-	);
 </script>
 
-<Page name="tool-editor" data-testid="tool-editor-page" noToolbar>
+<Page name="tool-editor" data-testid="tool-editor-page">
 	<Navbar title={name}>
 		<NavLeft>
 			<Link
@@ -275,6 +272,58 @@
 		</NavRight>
 	</Navbar>
 
+	<Toolbar bottom>
+		<Link
+			iconOnly
+			onclick={toggleMicrophone}
+			aria-label={voiceState === 'listening'
+				? m.editor_microphone_off()
+				: m.editor_microphone_on()}
+			data-testid="editor-microphone"
+		>
+			<MdiIcon
+				path={voiceState === 'listening' ? mdiMicrophone : mdiMicrophoneOff}
+			/>
+		</Link>
+		<input
+			type="text"
+			bind:value={typed}
+			placeholder={m.editor_placeholder()}
+			disabled={running !== undefined}
+			enterkeyhint="send"
+			onkeydown={event => {
+				if (event.key !== 'Enter' || event.isComposing) return;
+				event.preventDefault();
+				submit('change');
+			}}
+			data-testid="editor-typed"
+		/>
+		{#if running}
+			<Link iconOnly onclick={stop} aria-label={m.editor_stop()}>
+				<MdiIcon path={mdiStop} />
+			</Link>
+		{:else}
+			<Link
+				iconOnly
+				onclick={() => submit('question')}
+				disabled={!typed.trim()}
+				aria-label={m.editor_ask()}
+				data-testid="editor-ask"
+			>
+				<MdiIcon path={mdiHelp} />
+			</Link>
+			<Link
+				iconOnly
+				onclick={() => submit('change')}
+				disabled={!typed.trim()}
+				aria-label={m.editor_change()}
+				data-testid="editor-change"
+			>
+				<MdiIcon path={mdiSend} />
+			</Link>
+		{/if}
+	</Toolbar>
+
 	<div class="editor">
 		<!-- The tool as it would be, like a phone inside the phone. -->
 		<Card outline class={running === 'change' ? 'tool changing' : 'tool'}>
@@ -287,92 +336,20 @@
 				<div class="veil" data-testid="editor-changing">
 					<Preloader />
 					<span>{m.editor_changing()}</span>
-					<Button fill round onclick={stop}>
-						<MdiIcon path={mdiStop} size={20} />
-						<span>{m.editor_stop()}</span>
-					</Button>
 				</div>
 			{/if}
 		</Card>
-
-		<footer>
-			<p
-				class="caption"
-				class:speaking
-				aria-live="polite"
-				data-testid="editor-caption"
-			>
-				{#if running === 'question'}
-					{m.editor_thinking()}
-				{:else}
-					{caption || hint}
-				{/if}
-			</p>
-			<form
-				onsubmit={event => {
-					event.preventDefault();
-					submit('change');
-				}}
-			>
-				<Button
-					type="button"
-					round
-					fill={listening}
-					tonal={!listening}
-					class={voiceState === 'connecting' ? 'connecting' : undefined}
-					onclick={toggleMicrophone}
-					aria-label={voiceState === 'listening'
-						? m.editor_microphone_off()
-						: m.editor_microphone_on()}
-					data-testid="editor-microphone"
-				>
-					<MdiIcon
-						path={voiceState === 'listening' ? mdiMicrophone : mdiMicrophoneOff}
-					/>
-				</Button>
-				<input
-					type="text"
-					bind:value={typed}
-					placeholder={m.editor_placeholder()}
-					disabled={running !== undefined}
-					enterkeyhint="send"
-					data-testid="editor-typed"
-				/>
-				{#if running === 'question'}
-					<Button
-						type="button"
-						round
-						fill
-						onclick={stop}
-						aria-label={m.editor_stop()}
-					>
-						<MdiIcon path={mdiStop} />
-					</Button>
-				{:else}
-					<Button
-						type="button"
-						round
-						tonal
-						onclick={() => submit('question')}
-						disabled={running !== undefined || !typed.trim()}
-						aria-label={m.editor_ask()}
-						data-testid="editor-ask"
-					>
-						<MdiIcon path={mdiHelp} />
-					</Button>
-					<Button
-						type="submit"
-						round
-						fill
-						disabled={running !== undefined || !typed.trim()}
-						aria-label={m.editor_change()}
-						data-testid="editor-change"
-					>
-						<MdiIcon path={mdiArrowUp} />
-					</Button>
-				{/if}
-			</form>
-		</footer>
+		<BlockFooter
+			class={speaking ? 'caption speaking' : 'caption'}
+			aria-live="polite"
+			data-testid="editor-caption"
+		>
+			{#if running === 'question'}
+				{m.editor_thinking()}
+			{:else}
+				{caption || hint}
+			{/if}
+		</BlockFooter>
 		{#if offering}
 			<PlanSheet step={offering} onclose={offered} />
 		{/if}
@@ -395,14 +372,7 @@
 		isolation: isolate;
 	}
 
-	.editor :global(.tool iframe) {
-		transition:
-			filter 0.2s,
-			opacity 0.2s;
-	}
-
 	.editor :global(.tool.changing iframe) {
-		filter: grayscale(1);
 		opacity: 0.35;
 		pointer-events: none;
 	}
@@ -415,39 +385,19 @@
 		align-items: center;
 		justify-content: center;
 		gap: 16px;
-		font-weight: 500;
 	}
 
-	.veil :global(.button) {
-		gap: 8px;
-		width: auto;
-	}
-
-	footer {
-		padding: 0 var(--f7-block-padding-horizontal) 8px;
-	}
-
-	.caption {
+	/* A long answer would squeeze the tool. */
+	.editor :global(.caption) {
 		display: -webkit-box;
-		min-height: 2.6em;
-		margin: 0 0 8px;
 		overflow: hidden;
-		color: var(--f7-block-footer-text-color);
-		font-size: var(--f7-block-footer-font-size);
-		line-height: 1.3;
 		-webkit-box-orient: vertical;
 		-webkit-line-clamp: 3;
 		line-clamp: 3;
 	}
 
-	.caption.speaking {
+	.editor :global(.caption.speaking) {
 		color: inherit;
-	}
-
-	form {
-		display: flex;
-		align-items: center;
-		gap: 8px;
 	}
 
 	/* Framework7's message box is a textarea, which Enter does not send
@@ -457,41 +407,10 @@
 		min-width: 0;
 		height: var(--f7-messagebar-textarea-height);
 		padding: 0 16px;
-		border: var(--f7-messagebar-textarea-border, none);
+		border: none;
 		border-radius: var(--f7-messagebar-textarea-border-radius);
 		background: var(--f7-messagebar-textarea-bg-color);
 		color: var(--f7-messagebar-textarea-text-color);
-		font: inherit;
 		font-size: var(--f7-messagebar-textarea-font-size);
-	}
-
-	input::placeholder {
-		color: var(--f7-messagebar-textarea-placeholder-color);
-	}
-
-	form :global(.button) {
-		flex: none;
-		width: var(--f7-button-height);
-		padding: 0;
-	}
-
-	form :global(.button.connecting) {
-		animation: waiting 1s ease-in-out infinite alternate;
-	}
-
-	@keyframes waiting {
-		to {
-			opacity: 0.4;
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		form :global(.button.connecting) {
-			animation: none;
-		}
-
-		.editor :global(.tool iframe) {
-			transition: none;
-		}
 	}
 </style>
