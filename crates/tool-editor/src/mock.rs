@@ -207,7 +207,7 @@ impl MockBackend {
         let topic_type = held.topic.topic_type.clone();
         if tool.is_private(&topic_type) == Some(true) {
             let access = held.members.iter().find(|member| member.member == me);
-            if !access.is_some_and(|member| member.access != "read") {
+            if access.is_none_or(|member| member.access == "read") {
                 return Err("this device may not write in this private topic".to_string());
             }
         }
