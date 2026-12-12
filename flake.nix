@@ -81,6 +81,13 @@
                 gdk-pixbuf
                 librsvg
                 dbus
+                # The webview hears and plays sound through GStreamer, which finds
+                # plugins only on GST_PLUGIN_SYSTEM_PATH_1_0: gstreamer's setup hook
+                # sets it from these. Without them the microphone has 0 devices.
+                gst_all_1.gstreamer
+                gst_all_1.gst-plugins-base
+                gst_all_1.gst-plugins-good
+                pipewire
               ]
             );
             shellHook = hostBuildEnvHook;

@@ -104,6 +104,16 @@ pub fn run() {
             }
         }))
     };
+    // WebKitGTK denies any permission nobody answers, so the tool editor's
+    // voice would never hear. Only the app's own window, not a tool's, gets it.
+    #[cfg(target_os = "linux")]
+    let builder = builder.on_permission_request(|webview, kind| {
+        use tauri::webview::{PermissionKind, PermissionResponse};
+        match kind {
+            PermissionKind::Microphone if webview.label() == "main" => PermissionResponse::Allow,
+            _ => PermissionResponse::Default,
+        }
+    });
     // Linux and Windows open a file with the app by passing it as an argument.
     let opened_files = opened_files::OpenedFiles::default();
     if let Ok(cwd) = std::env::current_dir() {
