@@ -67,7 +67,7 @@ impl Tools {
             checked
         } else {
             let nonce = uuid::Uuid::new_v4().simple().to_string();
-            let bundle = checked.bundle().made_by(&self.me()?, &nonce);
+            let bundle = checked.bundle().clone().made_by(&self.me()?, &nonce);
             off_the_runtime(move || Ok(bundle.compile()?)).await?
         };
         let network = tool.network_id();

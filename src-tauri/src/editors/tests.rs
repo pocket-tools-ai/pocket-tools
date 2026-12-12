@@ -12,7 +12,7 @@ use tool_editor::{
     scripted::{Scripted, asks, says},
 };
 
-use super::{ChangeTold, Editors, EditorsError, Finished};
+use super::{Editors, EditorsError, Finished};
 use crate::tools::test_device::{
     Device, add_item, file_of, items, mailbox, shopping_list, until, until_items,
 };
@@ -123,7 +123,7 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
 
     assert_eq!(
         told,
-        ChangeTold {
+        tool_editor::Change {
             said: "El títol ara diu Llista.".to_string(),
             changed: true,
         }

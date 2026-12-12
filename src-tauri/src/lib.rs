@@ -18,19 +18,23 @@ use std::sync::Arc;
 use filesystem::FileSystem;
 use tauri::Manager;
 
+macro_rules! run_or_build_env {
+    ($name:literal) => {
+        std::env::var($name)
+            .ok()
+            .or_else(|| option_env!($name).map(str::to_string))
+    };
+}
+
 /// Set by `just dev` to the local mailbox server, until there is a deployed one.
 pub fn mailbox_url() -> Option<String> {
-    std::env::var("MAILBOX_URL")
-        .ok()
-        .or_else(|| option_env!("MAILBOX_URL").map(str::to_string))
+    run_or_build_env!("MAILBOX_URL")
 }
 
 /// Where the agent gateway that holds the tool editor's models answers. Set by
 /// `just dev` to the local one, until there is a deployed one.
 pub fn agent_gateway_url() -> Option<String> {
-    std::env::var("AGENT_GATEWAY_URL")
-        .ok()
-        .or_else(|| option_env!("AGENT_GATEWAY_URL").map(str::to_string))
+    run_or_build_env!("AGENT_GATEWAY_URL")
 }
 
 /// The app's client at Google that this device signs in with: on a phone
@@ -38,26 +42,15 @@ pub fn agent_gateway_url() -> Option<String> {
 /// a computer the "desktop app" one, whose secret a browser sign-in needs
 /// and Google does not count as secret. Set when the app is built, or run.
 pub fn google_client() -> Option<GoogleClient> {
-    let setting = |name: &str, built: Option<&str>| {
-        std::env::var(name)
-            .ok()
-            .or_else(|| built.map(str::to_string))
-    };
     #[cfg(mobile)]
     let client = GoogleClient {
-        id: setting("GOOGLE_CLIENT_ID", option_env!("GOOGLE_CLIENT_ID"))?,
+        id: run_or_build_env!("GOOGLE_CLIENT_ID")?,
         secret: None,
     };
     #[cfg(desktop)]
     let client = GoogleClient {
-        id: setting(
-            "GOOGLE_DESKTOP_CLIENT_ID",
-            option_env!("GOOGLE_DESKTOP_CLIENT_ID"),
-        )?,
-        secret: setting(
-            "GOOGLE_DESKTOP_CLIENT_SECRET",
-            option_env!("GOOGLE_DESKTOP_CLIENT_SECRET"),
-        ),
+        id: run_or_build_env!("GOOGLE_DESKTOP_CLIENT_ID")?,
+        secret: run_or_build_env!("GOOGLE_DESKTOP_CLIENT_SECRET"),
     };
     Some(client)
 }
@@ -210,7 +203,6 @@ pub fn run() {
             commands::tools::install,
             commands::tools::cancel_install,
             commands::tools::share_tool,
-            commands::tools::tool_status,
             commands::tools::change_requests,
             commands::tools::accept_change_request,
             commands::tools::clone_tool,

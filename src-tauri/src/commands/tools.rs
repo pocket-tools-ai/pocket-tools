@@ -9,7 +9,7 @@ use crate::{
     opened_files::{self, OpenedFiles},
     pending_installs::PendingInstalls,
     sharing::Sharing,
-    tools::{ChangeRequestInfo, ToolStatus, Tools},
+    tools::{ChangeRequestInfo, Tools},
 };
 
 /// Removes the tool from this device, with its data, closing its window
@@ -70,7 +70,7 @@ pub enum Checked {
 }
 
 /// Gets the tool a link or a tool file points to, and checks it: its rules
-/// must compile and its scenarios hold, and if it is someone's tool, its
+/// must compile, and if it is someone's tool, its
 /// author must have published exactly this version. Files are those the
 /// system opened with the app or that were dropped on it.
 #[tauri::command]
@@ -132,15 +132,6 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
 pub async fn share_tool(tools: State<'_, Tools>, tool_id: String) -> Result<String, CommandError> {
     let hash = tools.share(&tool_id).await?;
     Ok(links::share_link(&hash))
-}
-
-/// Where this device stands with the tool.
-#[tauri::command]
-pub async fn tool_status(
-    tools: State<'_, Tools>,
-    tool_id: String,
-) -> Result<ToolStatus, CommandError> {
-    Ok(tools.status(&tool_id).await?)
 }
 
 /// The changes people asked the tool's author for that no version took in.

@@ -80,17 +80,9 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     assert_eq!(request.author, joan.author());
     assert_eq!(request.summary, "Un títol més clar");
     assert!(!request.changes_rules && !request.outdated && request.acceptable);
-    let status = marta.tools.status(&compra).await.unwrap();
-    assert!(status.author);
-    assert_eq!(status.open_change_requests, 1);
-    assert_eq!(
-        joan.tools
-            .status(&joans)
-            .await
-            .unwrap()
-            .open_change_requests,
-        0
-    );
+    assert_eq!(marta.tools.change_requests(&compra).await.unwrap().len(), 1);
+    // Only the author is shown them.
+    assert!(joan.tools.change_requests(&joans).await.unwrap().is_empty());
 
     // Only the author accepts it; then it is the tool's newest version.
     let not_the_author = pere

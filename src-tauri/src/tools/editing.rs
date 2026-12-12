@@ -22,17 +22,6 @@ pub enum EditOutcome {
     Requested { change_request: String },
 }
 
-/// Where this device stands with a tool.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolStatus {
-    /// This device made the tool.
-    pub author: bool,
-    /// Changes people asked for that no version took in, as far as this
-    /// device has seen. Only counted for the author.
-    pub open_change_requests: usize,
-}
-
 /// A change someone asked the author for.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -139,28 +128,9 @@ impl Tools {
         Ok(read.await??)
     }
 
-    /// Where this device stands with the tool, as far as it has seen: what
-    /// others publish arrives while the tool's network runs.
-    pub async fn status(&self, tool_id: &str) -> Result<ToolStatus, ToolsError> {
-        let _changing = self.changing.lock().await;
-        let tool = self.get(tool_id).await?;
-        if !self.is_author(&tool)? {
-            return Ok(ToolStatus {
-                author: false,
-                open_change_requests: 0,
-            });
-        }
-        let requests = self
-            .with_node(tool, async |node| node.store().change_requests())
-            .await??;
-        Ok(ToolStatus {
-            author: true,
-            open_change_requests: requests.len(),
-        })
-    }
-
     /// The changes people asked for that no version took in, oldest first,
-    /// for the tool's author.
+    /// for the tool's author, as far as this device has seen: what others
+    /// publish arrives while the tool's network runs. Anyone else has none.
     pub async fn change_requests(
         &self,
         tool_id: &str,

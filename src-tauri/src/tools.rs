@@ -13,7 +13,7 @@ use std::{
 
 use tool::{BundleError, NetworkId, Tool, ToolBundle, ToolError};
 
-pub use editing::{ChangeRequestInfo, EditOutcome, ToolStatus};
+pub use editing::{ChangeRequestInfo, EditOutcome};
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
@@ -97,7 +97,7 @@ impl Tools {
         if let Some(tool) = locked(&self.compiled).get(tool_id) {
             return Ok(tool.clone());
         }
-        // Compiling a tool plays its scenarios: off the async threads, and
+        // Compiling a tool loads each of its scripts: off the async threads, and
         // without holding up every other tool meanwhile.
         let files = self.files.clone();
         let id = tool_id.to_string();
@@ -283,7 +283,7 @@ mod tests {
     fn a_broken_tool_is_refused_with_what_is_wrong() {
         let (_folder, files) = FileSystem::temporary();
         let sound = installed_for_tests(&files, "Compra");
-        let mut bundle = load(&files, &sound).unwrap().bundle();
+        let mut bundle = load(&files, &sound).unwrap().bundle().clone();
         bundle
             .edit(
                 "topics/items/ops/add-item/validate.js",

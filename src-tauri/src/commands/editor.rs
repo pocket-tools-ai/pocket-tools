@@ -5,7 +5,7 @@ use tauri::State;
 
 use super::CommandError;
 use crate::{
-    editors::{ChangeTold, Editors, Finished},
+    editors::{Editors, Finished},
     tools::Tools,
 };
 
@@ -39,7 +39,7 @@ pub async fn request_change(
     editors: State<'_, Editors>,
     editor_id: String,
     request: String,
-) -> Result<ChangeTold, CommandError> {
+) -> Result<tool_editor::Change, CommandError> {
     Ok(editors.request_change(&editor_id, &request).await?)
 }
 

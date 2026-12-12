@@ -19,7 +19,7 @@ use tool::{
     Tool, ToolBundle,
     api::{self, Log, Member},
 };
-use tool_editor::{Editor, EditorError, MockBackend, MockTopic, Model, blank};
+use tool_editor::{Change, Editor, EditorError, MockBackend, MockTopic, Model, blank};
 
 use crate::tools::{EditOutcome, Tools, ToolsError, off_the_runtime};
 
@@ -42,16 +42,6 @@ pub enum EditorsError {
     Editor(#[from] EditorError),
     #[error(transparent)]
     Tools(#[from] ToolsError),
-}
-
-/// What came of a change request, for the interface.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ChangeTold {
-    /// What the coding model says it did, for the person.
-    pub said: String,
-    /// Whether the tool on show is other than before.
-    pub changed: bool,
 }
 
 /// What became of a draft when the person was done.
@@ -206,7 +196,7 @@ impl Editors {
         &self,
         editor_id: &str,
         request: &str,
-    ) -> Result<ChangeTold, EditorsError> {
+    ) -> Result<Change, EditorsError> {
         let session = self.session(editor_id)?;
         let mut editor = session.editor.try_lock().map_err(|_| EditorsError::Busy)?;
         let change = session
@@ -219,10 +209,7 @@ impl Editors {
             session.backend.lock().await.use_tool(next);
             session.backend_changed.send_replace(());
         }
-        Ok(ChangeTold {
-            said: change.said,
-            changed: change.changed,
-        })
+        Ok(change)
     }
 
     /// Answers a question about the tool as the draft has it; nothing
