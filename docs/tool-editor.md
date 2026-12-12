@@ -142,8 +142,8 @@ talks (`--voice-model`).
 close, and the two calls a voice model may make. `gemini-live.ts` is the one
 implementation: a WebSocket through the agent gateway to the Live API, the
 microphone as 16 kHz PCM going up, 24 kHz PCM coming down, the two calls
-declared as functions. Another provider is another file, and a line where
-the session's `provider` is looked up.
+declared as functions. `startVoice` starts it directly: another provider
+would be another file, and a choice between them there.
 
 The voice model is told to speak the person's language, Catalan unless they
 speak another, to say a few words before it calls, and never to describe a

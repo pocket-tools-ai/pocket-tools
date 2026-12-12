@@ -18,7 +18,6 @@ import {
 import type { VoiceOptions } from '../src/lib/voice/voice.ts';
 
 const SESSION = {
-	provider: 'gemini-live',
 	url: 'wss://gateway.example/voice/live',
 	session: 'the-session',
 };

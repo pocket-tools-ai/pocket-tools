@@ -1,6 +1,6 @@
-// The voice of the tool editor, whoever provides it. The editor knows only
-// this: a voice listens and talks, and may ask for the two things below.
-// Each provider is a file next to this one.
+// The voice of the tool editor. The editor knows only this: a voice listens
+// and talks, and may ask for the two things below. Gemini Live, in the file
+// next to this one, is the voice.
 import { startGeminiLive } from './gemini-live';
 
 /** What a voice model may ask of the tool editor. Both resolve with what to
@@ -35,21 +35,12 @@ export interface Voice {
 	close(): void;
 }
 
-/** What it takes to talk to a voice model: whose protocol it speaks, the
- * agent gateway's socket the talk goes through, and the session of whoever
- * is signed in. */
+/** What it takes to talk to the voice model: the agent gateway's socket the
+ * talk goes through, and the session of whoever is signed in. */
 export interface VoiceSession {
-	provider: string;
 	url: string;
 	session: string | null;
 }
-
-const providers: Record<
-	string,
-	(session: VoiceSession, options: VoiceOptions) => Promise<Voice>
-> = {
-	'gemini-live': startGeminiLive,
-};
 
 /** Starts talking: resolves once the model listens. Rejects with
  * `signed-out` or `unpaid` as `onClosed` hears them. */
@@ -57,13 +48,7 @@ export function startVoice(
 	session: VoiceSession,
 	options: VoiceOptions,
 ): Promise<Voice> {
-	const start = providers[session.provider];
-	if (!start) {
-		return Promise.reject(
-			new Error(`This app cannot talk to ${session.provider}`),
-		);
-	}
-	return start(session, options);
+	return startGeminiLive(session, options);
 }
 
 /** What the voice model is told. `fresh` for a tool that is still blank. */

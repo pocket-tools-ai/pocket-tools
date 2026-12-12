@@ -108,12 +108,11 @@ impl AgentGateway {
         self.ask("/purchases", plan).await.map(|_| ())
     }
 
-    /// What the interface needs to talk to the voice model: whose protocol
-    /// it speaks, the gateway's socket the talk goes through, and the
-    /// session the socket is told first.
+    /// What the interface needs to talk to the voice model: the gateway's
+    /// socket the talk goes through, and the session the socket is told
+    /// first.
     pub fn voice_session(&self) -> Result<Value, GatewayError> {
         Ok(json!({
-            "provider": "gemini-live",
             "url": format!("{}/voice/live", self.url()?.replacen("http", "ws", 1)),
             "session": self.session(),
         }))

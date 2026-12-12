@@ -8,7 +8,7 @@ use super::CommandError;
 use crate::agent_gateway::AgentGateway;
 
 /// What it takes to talk to the voice model through the agent gateway:
-/// `{ provider, url, session }`.
+/// `{ url, session }`.
 #[tauri::command]
 pub fn voice_session(gateway: State<'_, AgentGateway>) -> Result<Value, CommandError> {
     Ok(gateway.voice_session()?)
