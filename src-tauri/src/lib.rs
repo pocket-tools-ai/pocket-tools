@@ -125,13 +125,7 @@ pub fn run() {
                 }),
             }));
             let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
-            let drafts = app.handle().clone();
-            app.manage(editors::Editors::new(
-                gateway.model(),
-                Arc::new(move |editor_id, topic| {
-                    commands::editor::emit_data_changed(&drafts, editor_id, topic)
-                }),
-            ));
+            app.manage(editors::Editors::new(gateway.model()));
             app.manage(gateway);
             app.manage(node);
             app.manage(blobs);

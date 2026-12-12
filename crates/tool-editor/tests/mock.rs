@@ -117,7 +117,7 @@ fn it_starts_with_a_copy_of_what_the_tool_has() {
 }
 
 #[test]
-fn new_rules_drop_what_was_written_here_and_no_longer_fits_but_never_the_copy() {
+fn new_rules_clear_what_was_written_here_but_never_the_copy() {
     let running = tool(SOME_TEXT);
     let rules = running.rules_hash().to_string();
     let mut backend = MockBackend::new(ME.to_string(), running.clone());
@@ -127,28 +127,21 @@ fn new_rules_drop_what_was_written_here_and_no_longer_fits_but_never_the_copy() 
         key: String::new(),
     };
     backend.copy_in(topic, vec![real("llet", &rules)], Vec::new());
-    add(&mut backend, "the-real-id", "pa").unwrap();
     add(&mut backend, "the-real-id", "pomes").unwrap();
+
+    // A change of the look alone clears nothing.
+    backend.use_tool(tool(SOME_TEXT));
+    assert_eq!(texts(&backend, "the-real-id"), ["llet", "pomes"]);
 
     // The draft now wants longer names, as the version after the running one.
     let stricter = ToolBundle::new(files(LONG_TEXT)).unwrap();
     let stricter = Arc::new(stricter.as_version_after(&running).compile().unwrap());
-    let dropped = backend.use_tool(stricter.clone());
+    backend.use_tool(stricter);
 
-    assert_eq!(dropped, 1);
-    assert_eq!(texts(&backend, "the-real-id"), ["llet", "pomes"]);
-    // What stayed is as if written under the new rules; the copy is as it was.
-    let logs = backend.logs("the-real-id").unwrap();
-    let rules_of = |author: &str| {
-        let log = logs.iter().find(|log| log.author == author).unwrap();
-        log.ops[0].rules.clone()
-    };
-    assert_eq!(rules_of("anna"), rules);
-    assert_eq!(rules_of(ME), stricter.rules_hash().to_string());
+    assert_eq!(texts(&backend, "the-real-id"), ["llet"]);
     assert!(add(&mut backend, "the-real-id", "pa").is_err());
-
-    // A change of the look alone drops nothing.
-    assert_eq!(backend.use_tool(stricter), 0);
+    add(&mut backend, "the-real-id", "formatge").unwrap();
+    assert_eq!(texts(&backend, "the-real-id"), ["llet", "formatge"]);
 }
 
 #[test]
@@ -157,14 +150,12 @@ fn a_new_tools_topics_keep_their_ids_while_its_rules_change() {
     let mut backend = MockBackend::new(ME.to_string(), empty);
     assert!(backend.call("topic", &[json!("items")]).is_err());
 
-    assert_eq!(backend.use_tool(tool(SOME_TEXT)), 0);
+    backend.use_tool(tool(SOME_TEXT));
     let items = backend.call("topic", &[json!("items")]).unwrap();
-    add(&mut backend, items.as_str().unwrap(), "pomes").unwrap();
     backend.use_tool(tool(LONG_TEXT));
 
     // Nobody's tool is named after its rules, which just changed.
     assert_eq!(backend.call("topic", &[json!("items")]).unwrap(), items);
-    assert_eq!(texts(&backend, items.as_str().unwrap()), ["pomes"]);
 }
 
 #[test]

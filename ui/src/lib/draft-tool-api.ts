@@ -1,15 +1,27 @@
 import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
 
 import type { ToolApi, ToolLog, ToolMember } from './backend';
 
 /** Answers the calls of a tool on show in the tool editor from the editor's
  * stand-in backend: a copy of the tool's data that nothing leaves. */
 export class DraftToolApi implements ToolApi {
+	/** Each watched topic's readers. Only this tool's calls write to the
+	 * stand-in backend, so after each one the topic it names is read again. */
+	private readers = new Map<string, Set<() => void>>();
+
 	constructor(private editorId: string) {}
 
-	call(method: string, args: unknown[]): Promise<unknown> {
-		return invoke('editor_call', { editorId: this.editorId, method, args });
+	async call(method: string, args: unknown[]): Promise<unknown> {
+		const answer = await invoke('editor_call', {
+			editorId: this.editorId,
+			method,
+			args,
+		});
+		const topic = args[0];
+		if (typeof topic === 'string') {
+			this.readers.get(topic)?.forEach(read => read());
+		}
+		return answer;
 	}
 
 	/** Nobody else is in the editor to send anything. */
@@ -28,7 +40,7 @@ export class DraftToolApi implements ToolApi {
 		return this.watch<ToolMember[]>('editor_members', topicId, onMembers);
 	}
 
-	/** Reads what the topic holds now and again after each change to it. */
+	/** Reads what the topic holds now and again after each call to it. */
 	private watch<T>(
 		command: string,
 		topic: string,
@@ -47,16 +59,13 @@ export class DraftToolApi implements ToolApi {
 				console.error(`Could not read ${topic}`, error);
 			}
 		};
-		const stopListening = listen<{ editorId: string; topic: string }>(
-			'editor-data-changed',
-			({ payload }) => {
-				if (payload.editorId === editorId && payload.topic === topic) read();
-			},
-		);
+		const readers = this.readers.get(topic) ?? new Set();
+		this.readers.set(topic, readers);
+		readers.add(read);
 		read();
 		return () => {
 			stopped = true;
-			stopListening.then(stop => stop()).catch(() => {});
+			readers.delete(read);
 		};
 	}
 }

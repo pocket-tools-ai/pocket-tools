@@ -66,10 +66,9 @@ Not the tool's network: a **stand-in backend** in memory
   are tried by hand before anybody else has them.
 - **Nothing written in the editor is kept.** Done publishes files; the
   tool's real data is what it was.
-- When a change alters the rules, what was written in the editor under the
-  rules before is written again under the new ones, in order, and what they
-  refuse is dropped. The person is told how many. The copy always stays: it
-  is what really exists, valid by the rules of its day.
+- When a change alters the rules, what was written in the editor is gone.
+  The copy always stays: it is what really exists, valid by the rules of its
+  day. Topics started and members added in the editor stay too.
 - Nobody else is there. Short-lived messages are checked and go nowhere. A
   private topic can be started and members added to it, by any text given
   as their key bundle; one started elsewhere can't be joined.

@@ -3,6 +3,9 @@ name = "tool-editor"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+test-support = []
+
 [dependencies]
 async-trait = "0.1"
 blake3 = "1"
@@ -16,6 +19,7 @@ tool-fuzzer = { workspace = true }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
+tool-editor = { path = ".", features = ["test-support"] }
 
 [lints]
 workspace = true

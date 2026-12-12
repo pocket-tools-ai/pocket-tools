@@ -89,9 +89,6 @@ export interface ChangeTold {
 	said: string;
 	/** Whether the tool on show is other than before. */
 	changed: boolean;
-	/** How many things written in the editor the changed rules refuse, and
-	 * so are gone from it. */
-	dropped: number;
 }
 
 /** What became of a tool editor's draft when the person was done. */

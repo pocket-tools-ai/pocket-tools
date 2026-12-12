@@ -12,6 +12,8 @@ mod blank;
 mod gateway;
 mod mock;
 mod model;
+#[cfg(feature = "test-support")]
+pub mod scripted;
 mod tools;
 
 use std::sync::Arc;
@@ -72,6 +74,8 @@ pub struct Editor {
     model: Arc<dyn Model>,
     /// The version the draft began as, and comes after.
     running: Arc<Tool>,
+    /// The draft before any change.
+    began: ToolBundle,
     draft: ToolBundle,
     exchanges: Vec<Exchange>,
     changes: Vec<String>,
@@ -86,11 +90,12 @@ impl Editor {
             .filter(|(path, _)| !tools::kept_by_the_app(path))
             .map(|(path, contents)| (path.clone(), contents.clone()))
             .collect();
-        let draft = ToolBundle::new(files).expect("a tool's files are inside the tool");
+        let began = ToolBundle::new(files).expect("a tool's files are inside the tool");
         Editor {
             model,
             running,
-            draft,
+            draft: began.clone(),
+            began,
             exchanges: Vec::new(),
             changes: Vec::new(),
         }
@@ -105,11 +110,7 @@ impl Editor {
 
     /// Whether the draft is other than the tool it began as.
     pub fn is_changed(&self) -> bool {
-        let began = self.running.files().iter();
-        let mut began = began.filter(|(path, _)| !tools::kept_by_the_app(path));
-        let same = self.draft.files().len() == began.clone().count()
-            && began.all(|(path, contents)| self.draft.files().get(path) == Some(contents));
-        !same
+        self.draft != self.began
     }
 
     /// The draft as the version of the tool it would become: with the
@@ -127,34 +128,39 @@ impl Editor {
     /// this returns that it changed: dropping the call midway, an error, or
     /// a model that gives up leave nothing behind.
     pub async fn request_change(&mut self, request: &str) -> Result<Change, EditorError> {
-        let mut draft = Draft {
-            files: self.draft.clone(),
-            checked: true,
-        };
         let asked = format!("Change request: {request}");
-        let exchange = self.converse(Mode::Change, asked, &mut draft).await?;
-        let changed = draft.files != self.draft;
-        let said = exchange.answered.clone();
+        let (said, files) = self.answer_on_a_copy(Mode::Change, asked).await?;
+        let changed = files != self.draft;
         if changed {
-            self.draft = draft.files;
+            self.draft = files;
             self.changes.push(said.clone());
         }
-        self.exchanges.push(exchange);
         Ok(Change { said, changed })
     }
 
     /// Answers a question about the tool as the draft has it. Nothing
     /// changes.
     pub async fn ask(&mut self, question: &str) -> Result<String, EditorError> {
+        let asked = format!("Question: {question}");
+        let (answered, _) = self.answer_on_a_copy(Mode::Question, asked).await?;
+        Ok(answered)
+    }
+
+    /// Has the model answer a request on a copy of the draft, and remembers
+    /// the exchange. Gives the answer and the copy as the request left it.
+    async fn answer_on_a_copy(
+        &mut self,
+        mode: Mode,
+        asked: String,
+    ) -> Result<(String, ToolBundle), EditorError> {
         let mut draft = Draft {
             files: self.draft.clone(),
             checked: true,
         };
-        let asked = format!("Question: {question}");
-        let exchange = self.converse(Mode::Question, asked, &mut draft).await?;
+        let exchange = self.converse(mode, asked, &mut draft).await?;
         let answered = exchange.answered.clone();
         self.exchanges.push(exchange);
-        Ok(answered)
+        Ok((answered, draft.files))
     }
 
     /// The conversation so far, for the model. A question gets every earlier

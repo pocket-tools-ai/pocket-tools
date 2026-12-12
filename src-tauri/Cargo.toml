@@ -58,6 +58,7 @@ async-trait = "0.1"
 mailbox-server = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04", default-features = false }
 dashchat-utils = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
 tempfile = "3.27.0"
+tool-editor = { workspace = true, features = ["test-support"] }
 
 [lints]
 workspace = true

@@ -105,10 +105,7 @@
 				changed = true;
 				reloadCount++;
 			}
-			caption =
-				told.dropped > 0
-					? `${told.said} ${m.editor_dropped({ count: told.dropped })}`
-					: told.said;
+			caption = told.said;
 			return caption;
 		} catch (error) {
 			const why = String(error);

@@ -42,7 +42,8 @@ struct Held {
     topic: MockTopic,
     ops: Vec<Op>,
     /// How many of `ops`, the first ones, are copies of what the tool really
-    /// has: those stay whatever the draft's rules become.
+    /// has: those stay whatever the draft's rules become, and the rest go
+    /// when they change.
     copied: usize,
     /// Who is in it, if it is private.
     members: Vec<MockMember>,
@@ -132,33 +133,14 @@ impl MockBackend {
     }
 
     /// The draft changed. With other rules, what was written here under the
-    /// ones before is written again, in order, and what the new rules refuse
-    /// is dropped; the copied data stays. Gives how many were dropped.
-    pub fn use_tool(&mut self, tool: Arc<Tool>) -> usize {
-        let same_rules = tool.rules_hash() == self.tool.rules_hash();
+    /// ones before is gone; the copied data stays.
+    pub fn use_tool(&mut self, tool: Arc<Tool>) {
+        if tool.rules_hash() != self.tool.rules_hash() {
+            for held in &mut self.topics {
+                held.ops.truncate(held.copied);
+            }
+        }
         self.tool = tool;
-        if same_rules {
-            return 0;
-        }
-        let rules = self.tool.rules_hash().to_string();
-        let mut dropped = 0;
-        for held in &mut self.topics {
-            let written = held.ops.split_off(held.copied);
-            if self.tool.is_private(&held.topic.topic_type).is_none() {
-                dropped += written.len();
-                continue;
-            }
-            let mut kept = playground(&self.tool, &held.topic.topic_type, &held.ops);
-            for mut op in written {
-                op.rules = rules.clone();
-                match kept.validate(&op) {
-                    Ok(()) => kept.keep(op),
-                    Err(_) => dropped += 1,
-                }
-            }
-            held.ops = kept.ops().to_vec();
-        }
-        dropped
     }
 
     /// The topic of this type and key. It keeps its id while the editor is
@@ -383,11 +365,5 @@ impl MockBackend {
             }
             _ => return Err(format!("The tool API has no method {method}")),
         })
-    }
-
-    /// Whether answering this call may have changed what `logs` or `members`
-    /// answer for some topic.
-    pub fn changes_data(method: &str) -> bool {
-        matches!(method, "createOperation" | "addMember" | "removeMember")
     }
 }

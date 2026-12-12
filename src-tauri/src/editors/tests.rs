@@ -2,55 +2,18 @@
 //! test wrote for it: what an editor's draft is and what it runs on, what
 //! stopping leaves, and what being done makes of it.
 
-use std::{
-    collections::VecDeque,
-    sync::{Arc, Mutex},
-};
+use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tool_editor::{Block, Model, ModelError, Request};
+use tool_editor::{
+    Block,
+    scripted::{Scripted, asks, says},
+};
 
 use super::{ChangeTold, Editors, EditorsError, Finished};
 use crate::tools::test_device::{
     Device, add_item, file_of, items, mailbox, shopping_list, until, until_items,
 };
-
-/// Says one message per call, and never answers once it has none left.
-#[derive(Default)]
-struct Scripted {
-    script: Mutex<VecDeque<Vec<Block>>>,
-    calls: Mutex<usize>,
-}
-
-impl Scripted {
-    fn then(&self, more: Vec<Vec<Block>>) {
-        self.script.lock().unwrap().extend(more);
-    }
-}
-
-#[async_trait::async_trait]
-impl Model for Scripted {
-    async fn respond(&self, _request: Request<'_>) -> Result<Vec<Block>, ModelError> {
-        *self.calls.lock().unwrap() += 1;
-        let next = self.script.lock().unwrap().pop_front();
-        match next {
-            Some(blocks) => Ok(blocks),
-            None => std::future::pending().await,
-        }
-    }
-}
-
-fn asks(name: &str, input: Value) -> Vec<Block> {
-    vec![Block::ToolUse {
-        id: format!("call-{name}"),
-        name: name.to_string(),
-        input,
-    }]
-}
-
-fn says(text: &str) -> Vec<Block> {
-    vec![Block::Text(text.to_string())]
-}
 
 /// What a coding model does after "make the title say Llista".
 fn retitled(said: &str) -> Vec<Vec<Block>> {
@@ -65,11 +28,8 @@ fn retitled(said: &str) -> Vec<Vec<Block>> {
 }
 
 fn editors() -> (Arc<Scripted>, Editors) {
-    let model = Arc::new(Scripted::default());
-    (
-        model.clone(),
-        Editors::new(Some(model), Arc::new(|_, _| {})),
-    )
+    let model = Scripted::saying(Vec::new());
+    (model.clone(), Editors::new(Some(model)))
 }
 
 fn draft(editors: &Editors, editor_id: &str, path: &str) -> String {
@@ -121,7 +81,6 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
         ChangeTold {
             said: "El títol ara diu Llista.".to_string(),
             changed: true,
-            dropped: 0,
         }
     );
     // The editor shows the draft; the tool itself is as it was.
@@ -182,7 +141,7 @@ async fn a_stopped_change_leaves_the_draft_as_it_was() {
         async move { editors.request_change(&editor, "un títol més clar").await }
     });
     until("the change is under way", async || {
-        (*model.calls.lock().unwrap() == 2).then_some(())
+        (model.sent().len() == 2).then_some(())
     })
     .await;
 
@@ -268,14 +227,13 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
     assert_eq!(shown_items(&editors, &editor), ["a", "llet", "pomes"]);
 
     // New rules are tried by hand before anybody else has them. What was
-    // written here and no longer fits is gone; the copy never is.
+    // written here under the old ones is gone; the copy never is.
     model.then(longer_names("Ara cal més d'una lletra."));
-    let told = editors
+    editors
         .request_change(&editor, "que calgui més d'una lletra")
         .await
         .unwrap();
-    assert_eq!(told.dropped, 1);
-    assert_eq!(shown_items(&editors, &editor), ["llet", "pomes"]);
+    assert_eq!(shown_items(&editors, &editor), ["pomes"]);
     let refused = write_shown(&editors, &editor, json!({ "text": "b" }));
     assert!(matches!(refused, Err(EditorsError::Refused(_))));
 

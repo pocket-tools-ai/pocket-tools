@@ -18,7 +18,7 @@ use tokio::sync::Notify;
 use tool::{Tool, ToolBundle};
 use tool_editor::{Editor, EditorError, MockBackend, MockLog, MockMember, MockTopic, Model, blank};
 
-use crate::tools::{Tools, ToolsError};
+use crate::tools::{Tools, ToolsError, off_the_runtime};
 
 /// What a new tool's name may be.
 const MAX_NAME_CHARS: usize = 80;
@@ -49,9 +49,6 @@ pub struct ChangeTold {
     pub said: String,
     /// Whether the tool on show is other than before.
     pub changed: bool,
-    /// How many things written in the editor the changed rules refuse, and
-    /// so are gone from it.
-    pub dropped: usize,
 }
 
 /// What became of a draft when the person was done.
@@ -65,10 +62,6 @@ pub enum Finished {
     Published,
 }
 
-/// Tells the interface that what a topic of an editor's stand-in backend
-/// holds changed: the editor's id, and the topic's.
-pub type DataChanged = Arc<dyn Fn(&str, &str) + Send + Sync>;
-
 struct Session {
     /// The tool being edited; none for a tool made from nothing.
     tool_id: Option<String>,
@@ -80,12 +73,24 @@ struct Session {
     stop: Notify,
 }
 
+impl Session {
+    /// Waits for a request to the editor, unless `stop` comes first.
+    async fn unless_stopped<T>(
+        &self,
+        request: impl Future<Output = Result<T, EditorError>>,
+    ) -> Result<T, EditorsError> {
+        tokio::select! {
+            done = request => Ok(done?),
+            () = self.stop.notified() => Err(EditorsError::Stopped),
+        }
+    }
+}
+
 /// Every tool editor open on this device.
 pub struct Editors {
     /// The coding model, where the build has an agent gateway to reach it
     /// through.
     model: Option<Arc<dyn Model>>,
-    data_changed: DataChanged,
     sessions: Mutex<HashMap<String, Arc<Session>>>,
 }
 
@@ -94,18 +99,14 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
-    let compiling = tokio::task::spawn_blocking(move || files.compile());
-    let tool = compiling
-        .await
-        .map_err(|error| EditorsError::Refused(error.to_string()))?;
-    Ok(Arc::new(tool.map_err(ToolsError::from)?))
+    let tool = off_the_runtime(move || Ok(files.compile()?)).await?;
+    Ok(Arc::new(tool))
 }
 
 impl Editors {
-    pub fn new(model: Option<Arc<dyn Model>>, data_changed: DataChanged) -> Self {
+    pub fn new(model: Option<Arc<dyn Model>>) -> Self {
         Editors {
             model,
-            data_changed,
             sessions: Mutex::default(),
         }
     }
@@ -208,21 +209,18 @@ impl Editors {
     ) -> Result<ChangeTold, EditorsError> {
         let session = self.session(editor_id)?;
         let mut editor = session.editor.try_lock().map_err(|_| EditorsError::Busy)?;
-        let change = tokio::select! {
-            change = editor.request_change(request) => change?,
-            () = session.stop.notified() => return Err(EditorsError::Stopped),
-        };
-        let mut dropped = 0;
+        let change = session
+            .unless_stopped(editor.request_change(request))
+            .await?;
         if change.changed {
             *locked(&session.shown) = Arc::new(editor.draft().clone());
             // It passed the check as this version, so it compiles.
             let next = compiled(editor.next_version()).await?;
-            dropped = locked(&session.backend).use_tool(next);
+            locked(&session.backend).use_tool(next);
         }
         Ok(ChangeTold {
             said: change.said,
             changed: change.changed,
-            dropped,
         })
     }
 
@@ -231,10 +229,7 @@ impl Editors {
     pub async fn ask(&self, editor_id: &str, question: &str) -> Result<String, EditorsError> {
         let session = self.session(editor_id)?;
         let mut editor = session.editor.try_lock().map_err(|_| EditorsError::Busy)?;
-        tokio::select! {
-            answer = editor.ask(question) => Ok(answer?),
-            () = session.stop.notified() => Err(EditorsError::Stopped),
-        }
+        session.unless_stopped(editor.ask(question)).await
     }
 
     /// Stops the request that runs in the editor, if one does.
@@ -300,13 +295,7 @@ impl Editors {
     ) -> Result<Value, EditorsError> {
         let session = self.session(editor_id)?;
         let answer = locked(&session.backend).call(method, args);
-        let answer = answer.map_err(EditorsError::Refused)?;
-        if MockBackend::changes_data(method)
-            && let Some(topic) = args.first().and_then(Value::as_str)
-        {
-            (self.data_changed)(editor_id, topic);
-        }
-        Ok(answer)
+        answer.map_err(EditorsError::Refused)
     }
 
     /// Every author's log in a topic of the editor's stand-in backend.

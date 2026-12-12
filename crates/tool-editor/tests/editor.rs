@@ -1,12 +1,11 @@
-use std::{
-    collections::{BTreeMap, VecDeque},
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
 use tool::{Tool, ToolBundle};
-use tool_editor::{Block, Editor, EditorError, Message, Model, ModelError, Request, Role};
+use tool_editor::{
+    Block, Editor, EditorError, Role,
+    scripted::{Scripted, Sent, asks, says},
+};
 
 const AUTHOR: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const NONCE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -33,64 +32,6 @@ fn shopping_list() -> Arc<Tool> {
     .collect();
     let bundle = ToolBundle::new(files).unwrap().made_by(AUTHOR, NONCE);
     Arc::new(bundle.compile().unwrap())
-}
-
-/// What the model was sent on one call.
-struct Sent {
-    tools: Vec<&'static str>,
-    messages: Vec<Message>,
-}
-
-/// A coding model that says what the test wrote for it, one message per
-/// call, and then never answers.
-#[derive(Default)]
-struct Scripted {
-    script: Mutex<VecDeque<Vec<Block>>>,
-    sent: Mutex<Vec<Sent>>,
-}
-
-impl Scripted {
-    fn saying(script: Vec<Vec<Block>>) -> Arc<Self> {
-        Arc::new(Scripted {
-            script: Mutex::new(script.into()),
-            sent: Mutex::default(),
-        })
-    }
-
-    fn then(&self, more: Vec<Vec<Block>>) {
-        self.script.lock().unwrap().extend(more);
-    }
-
-    fn sent(&self) -> std::sync::MutexGuard<'_, Vec<Sent>> {
-        self.sent.lock().unwrap()
-    }
-}
-
-#[async_trait::async_trait]
-impl Model for Scripted {
-    async fn respond(&self, request: Request<'_>) -> Result<Vec<Block>, ModelError> {
-        self.sent.lock().unwrap().push(Sent {
-            tools: request.tools.iter().map(|tool| tool.name).collect(),
-            messages: request.messages.to_vec(),
-        });
-        let next = self.script.lock().unwrap().pop_front();
-        match next {
-            Some(blocks) => Ok(blocks),
-            None => std::future::pending().await,
-        }
-    }
-}
-
-fn asks(name: &str, input: Value) -> Vec<Block> {
-    vec![Block::ToolUse {
-        id: format!("call-{name}"),
-        name: name.to_string(),
-        input,
-    }]
-}
-
-fn says(text: &str) -> Vec<Block> {
-    vec![Block::Text(text.to_string())]
 }
 
 fn file(editor: &Editor, path: &str) -> String {

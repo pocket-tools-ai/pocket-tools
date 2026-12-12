@@ -104,7 +104,7 @@ mod tests {
     use crate::{blobs, filesystem::FileSystem, tools::installed_for_tests};
 
     fn no_editors() -> Editors {
-        Editors::new(None, std::sync::Arc::new(|_, _| {}))
+        Editors::new(None)
     }
 
     async fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {

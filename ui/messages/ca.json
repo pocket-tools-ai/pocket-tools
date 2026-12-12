@@ -44,7 +44,6 @@
 	"editor_stop": "Atura",
 	"editor_stopped": "Aturat. No ha canviat res.",
 	"editor_failed": "No s'ha pogut fer: {why}",
-	"editor_dropped": "({count} de les coses que has escrit aquí no encaixen amb les regles noves i han desaparegut.)",
 	"editor_hint_talking": "Digues què vols. Proves l'eina amb una còpia de les teves dades: el que escriguis aquí no es desa.",
 	"editor_hint_typing": "Escriu què vols. Proves l'eina amb una còpia de les teves dades: el que escriguis aquí no es desa.",
 	"editor_hint_connecting": "Preparant la veu…",

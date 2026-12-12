@@ -2,9 +2,8 @@
 //! up here, as `request_change` and `ask_question`, and so do the calls the
 //! draft on show makes through the tool API.
 
-use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, State};
+use tauri::State;
 use tool_editor::{MockLog, MockMember};
 
 use super::CommandError;
@@ -12,21 +11,6 @@ use crate::{
     editors::{ChangeTold, Editors, Finished},
     tools::Tools,
 };
-
-/// What the interface hears when a topic of an editor's stand-in backend
-/// changed.
-pub const DATA_CHANGED_EVENT: &str = "editor-data-changed";
-
-#[derive(Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct DataChangedEvent<'a> {
-    editor_id: &'a str,
-    topic: &'a str,
-}
-
-pub fn emit_data_changed(app: &AppHandle, editor_id: &str, topic: &str) {
-    let _ = app.emit(DATA_CHANGED_EVENT, DataChangedEvent { editor_id, topic });
-}
 
 /// Starts editing the tool, on a draft of the version this device runs and
 /// a copy of its data. Resolves with the editor's id.
