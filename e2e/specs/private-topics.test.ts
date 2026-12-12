@@ -11,6 +11,8 @@ import {
 	agreeToInstall,
 	callTool,
 	linkTo,
+	SYNC_TIMEOUT,
+	sharedLink,
 	texts,
 	untilHeard,
 	untilMembers,
@@ -51,14 +53,13 @@ describe('a private topic, between the people in it', () => {
 		});
 	}
 
-	/** Someone new, who then opens the link to the tool. */
-	async function personWithTheTool(name: string): Promise<App> {
+	/** Someone new, who then opens the link: to the fixture for whoever
+	 * makes the tool theirs, to their shared tool for anyone else. */
+	async function personWithTheTool(name: string, link: string): Promise<App> {
 		const device = path.join(dir, name.toLowerCase());
 		await mkdir(device);
-		const withTool = await App.launch(device, mailbox.url, [
-			await linkTo(mailbox, 'secret-lists'),
-		]);
-		await agreeToInstall(withTool);
+		const withTool = await App.launch(device, mailbox.url, [link]);
+		await agreeToInstall(withTool, SYNC_TIMEOUT);
 		await untilToolShown(withTool, 60_000);
 		return withTool;
 	}
@@ -76,8 +77,8 @@ describe('a private topic, between the people in it', () => {
 	});
 
 	step('two people get a tool with private lists', async () => {
-		marta = await personWithTheTool('Marta');
-		joan = await personWithTheTool('Joan');
+		marta = await personWithTheTool('Marta', await linkTo(mailbox, 'secret-lists'));
+		joan = await personWithTheTool('Joan', await sharedLink(marta));
 	});
 
 	step('one starts a private list and adds the other', async () => {

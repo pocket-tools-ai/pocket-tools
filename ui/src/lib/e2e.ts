@@ -39,6 +39,8 @@ const toolApiForTests = {
 	/** As the system hands the running app a link the person opened. */
 	openLink: installFrom,
 	toolIds: () => backend.tools.value.map(tool => tool.id),
+	/** The link the person gets when they share the tool. */
+	shareLink: (toolId: string) => backend.shareTool(toolId),
 	call: (toolId: string, method: string, args: unknown[]) =>
 		backend.toolApi(toolId).call(method, args),
 	/** What the topic's logs hold now; the first call starts watching them. */

@@ -12,6 +12,7 @@ export const SYNC_TIMEOUT = 60_000;
 interface ToolApiForTests {
 	openLink(link: string): Promise<void>;
 	toolIds(): string[];
+	shareLink(toolId: string): Promise<string>;
 	call(toolId: string, method: string, args: unknown[]): Promise<unknown>;
 	logs(
 		toolId: string,
@@ -180,12 +181,15 @@ export async function untilMembers(
 	);
 }
 
-/** Says yes when the app asks whether to install a shared tool. */
-export async function agreeToInstall(app: App) {
+/** Says yes when the app asks whether to install a shared tool. Someone's
+ * tool is only offered once its author's versions arrived, through the
+ * mailbox. */
+export async function agreeToInstall(app: App, timeout = UI_TIMEOUT) {
 	// The checking dialog may still be fading out.
 	const buttons = () =>
 		app.browser.$$('.install-dialog.modal-in:not(.modal-out) .dialog-button');
 	await app.browser.waitUntil(async () => (await buttons().length) === 2, {
+		timeout,
 		timeoutMsg: 'the app never asked whether to install the tool',
 	});
 	await buttons()[1].click();
@@ -201,8 +205,20 @@ export function toolFile(name: string, dir: string): string {
 	return file;
 }
 
-/** Hands the fixture to the mailbox, as sharing a tool does, and returns the
- * link to it. */
+/** The link to the app's tool, as sharing it from the launcher gives it and
+ * as a desktop app gets it: the web link opens the website, which hands the
+ * app its own kind of link. */
+export async function sharedLink(app: App): Promise<string> {
+	const webLink = await app.browser.execute(() => {
+		const [toolId] = window.toolApiForTests.toolIds();
+		return window.toolApiForTests.shareLink(toolId);
+	});
+	return `einesdebutxaca://install${new URL(webLink).search}`;
+}
+
+/** Hands the fixture to the mailbox and returns the link to it. Whoever
+ * installs it first makes it their own tool: anyone else joins it through
+ * the link they share. */
 export async function linkTo(mailbox: Mailbox, name: string): Promise<string> {
 	const file = toolFile(name, mkdtempSync(path.join(tmpdir(), 'tools-')));
 	const response = await fetch(`${mailbox.url}/blobs/upload`, {

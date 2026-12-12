@@ -11,6 +11,8 @@ import {
 	dialog,
 	leaveTool,
 	linkTo,
+	SYNC_TIMEOUT,
+	sharedLink,
 	openTool,
 	toolAction,
 	toolFile,
@@ -106,9 +108,9 @@ describe('a tool, from its link to everyone using it', () => {
 	step('someone else opening the same link sees what is in it', async () => {
 		// As the system passes a link it hands to the app.
 		joan = await App.launch(joansDevice, mailbox.url, [
-			await linkTo(mailbox, 'shopping-list'),
+			await sharedLink(marta!),
 		]);
-		await agreeToInstall(joan);
+		await agreeToInstall(joan, SYNC_TIMEOUT);
 		await untilToolShown(joan, 60_000);
 		await untilTexts(joan, await topicRef(joan, 'items'), ['pomes']);
 	});
