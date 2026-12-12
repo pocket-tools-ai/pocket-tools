@@ -114,7 +114,6 @@ pub fn run() {
             #[cfg(desktop)]
             app.manage(tool_windows::ToolWindows::default());
             let events = app.handle().clone();
-            let updates = app.handle().clone();
             app.manage(tools::Tools::new(tools::ToolsParts {
                 files: files.clone(),
                 blobs: blobs.clone(),
@@ -123,11 +122,6 @@ pub fn run() {
                 mailbox_url: mailbox_url(),
                 deliver_ephemeral: Arc::new(move |tool_id, message| {
                     commands::data::emit_ephemeral(&events, tool_id, message)
-                }),
-                // The interface offers to reopen the tool on its new version.
-                announce_update: Arc::new(move |tool_id| {
-                    use tauri::Emitter;
-                    let _ = updates.emit(tools::UPDATE_READY_EVENT, tool_id);
                 }),
             }));
             let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
@@ -184,10 +178,7 @@ pub fn run() {
             commands::tools::install,
             commands::tools::cancel_install,
             commands::tools::share_tool,
-            commands::tools::edit_tool,
             commands::tools::tool_status,
-            commands::tools::change_requests,
-            commands::tools::accept_change_request,
             commands::tools::clone_tool,
             commands::tools::take_opened_files,
             commands::editor::open_editor,

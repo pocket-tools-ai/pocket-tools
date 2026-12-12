@@ -48,10 +48,8 @@ without `genesis.json` and `history/`, which are the app's to write.
   runs out of steps leaves the draft untouched.
 - The tool shown in the editor is the draft.
 - **Done** hands the draft to the app as one edit (see
-  [Editing](tool-versions.md)): the author's becomes the tool's newest
-  version; anyone else's goes to the author as a change request, with the
-  sentences each change came back with as its summary, and runs on this
-  device meanwhile if it only changes the look.
+  [Editing](tool-versions.md)): it becomes the tool's newest version. Only
+  the tool's author opens an editor on it; anyone else is told to clone it.
 - **Discard**, or leaving the editor, drops the draft.
 
 ### What the draft runs on

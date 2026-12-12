@@ -1,5 +1,5 @@
-//! Moving along a tool's versions: every device that has the tool fetches
-//! the bundle its author's newest version pins, checks it, and has it ready
+//! Moving along a tool's versions: when a device opens a tool, it fetches
+//! the bundle its author's newest version pins and checks it, for the tool
 //! to move to. Zips are fetched through the `Bundles` the node is opened
 //! with; keeping and sharing them is the app's.
 //!
@@ -9,11 +9,7 @@
 //! a version can do is read old data badly, which the next one can put
 //! right.
 
-use std::{
-    path::Path,
-    sync::{Arc, Weak},
-    time::Duration,
-};
+use std::{path::Path, sync::Arc, time::Duration};
 
 use futures::StreamExt;
 use tool::{BundleHash, Tool, ToolBundle};
@@ -38,10 +34,10 @@ pub enum Update {
     UpToDate,
     /// Fetched and checked: the tool it makes, and its zip.
     Ready { tool: Arc<Tool>, bundle: BundleHash },
-    /// It could not be fetched for now: not the author's doing, so nothing
-    /// is held against the version.
+    /// It could not be fetched for now: not the author's doing.
     Later(String),
-    /// Not a version this device can move to: it stays on the one it has.
+    /// Not a version this device can move to: it stays on the one it has,
+    /// and looks again the next time.
     Refused(String),
 }
 
@@ -70,44 +66,7 @@ fn sound(
     Ok(())
 }
 
-/// How long a write waits for the version it is written under to arrive.
-pub(crate) const WRITABLE_PATIENCE: Duration = Duration::from_secs(5);
-
 impl ToolNode {
-    /// Whether the author has published a version that is `wanted`, waiting
-    /// up to `patience` for their versions to arrive.
-    async fn published(&self, patience: Duration, wanted: impl Fn(&Version) -> bool) -> bool {
-        let published = async {
-            let mut versions = std::pin::pin!(self.store().watch_versions());
-            while let Some(arrived) = versions.next().await {
-                if arrived.is_ok_and(|versions| versions.iter().any(&wanted)) {
-                    return true;
-                }
-            }
-            false
-        };
-        let waited = tokio::time::timeout(patience, published).await;
-        waited.unwrap_or(false)
-    }
-
-    /// Waits, up to `patience`, until the author has published a version
-    /// with the rules of the bundle this device runs, so it can write.
-    pub async fn until_writable(&self, patience: Duration) {
-        let rules = self.store().tool().rules_hash();
-        // Nobody's tool has no versions to wait for.
-        if self.store().tool().genesis().is_some() {
-            self.published(patience, |version| version.rules == rules)
-                .await;
-        }
-    }
-
-    /// Whether the tool's author has published this bundle, waiting up to
-    /// `patience` for their versions to arrive.
-    pub async fn pins(&self, bundle: BundleHash, patience: Duration) -> bool {
-        self.published(patience, |version| version.bundle == bundle)
-            .await
-    }
-
     /// Looks at the versions the author published and, if the newest does
     /// not pin the zip this device runs, fetches the one it pins and checks
     /// it: it must be that zip, the same tool, with the rules the version
@@ -119,13 +78,6 @@ impl ToolNode {
         };
         if newest.bundle == running {
             return Ok(Update::UpToDate);
-        }
-        let refuse = |reason: String| {
-            self.refused().insert(newest.hash.clone());
-            Ok(Update::Refused(reason))
-        };
-        if self.refuses(&newest.hash) {
-            return Ok(Update::Refused("it was refused before".to_string()));
         }
         let zip = match self.bundles.fetch(&newest.bundle).await {
             Ok(zip) => zip,
@@ -153,59 +105,20 @@ impl ToolNode {
             // Every device zips a tool's files the same way, so the hash of
             // what it keeps is the one the version names.
             Ok((_, rezipped)) if rezipped != newest.bundle => {
-                return refuse("its zip is not written the way tools' zips are".to_string());
+                return Ok(Update::Refused(
+                    "its zip is not written the way tools' zips are".to_string(),
+                ));
             }
             Ok((tool, _)) => tool,
-            Err(reason) => return refuse(reason),
+            Err(reason) => return Ok(Update::Refused(reason)),
         };
         if let Err(reason) = sound(&tool, self.store().tool(), newest, &versions) {
-            return refuse(reason);
+            return Ok(Update::Refused(reason));
         }
         Ok(Update::Ready {
             tool: Arc::new(tool),
             bundle: newest.bundle,
         })
-    }
-
-    /// Whether this device refused the version with this hash since the node
-    /// was opened.
-    pub fn refuses(&self, version: &str) -> bool {
-        self.refused().contains(version)
-    }
-
-    fn refused(&self) -> std::sync::MutexGuard<'_, std::collections::HashSet<String>> {
-        self.refused
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-
-    /// Looks for a newer version than the zip this device runs each time one
-    /// of the author's arrives, until the node closes, and tells `on_update`
-    /// when one is ready or refused.
-    pub async fn watch_updates(
-        self: &Arc<Self>,
-        running: BundleHash,
-        on_update: impl Fn(Update) + Send + Sync + 'static,
-    ) {
-        let node: Weak<ToolNode> = Arc::downgrade(self);
-        let versions = self.store().watch_versions();
-        let watching = tokio::spawn(async move {
-            let mut versions = std::pin::pin!(versions);
-            while versions.next().await.is_some() {
-                let Some(node) = node.upgrade() else {
-                    return;
-                };
-                match node.update(running).await {
-                    Ok(Update::UpToDate) => {}
-                    Ok(Update::Later(reason)) => {
-                        eprintln!("A newer version will be fetched later: {reason}");
-                    }
-                    Ok(update) => on_update(update),
-                    Err(error) => eprintln!("Could not look for a newer version: {error}"),
-                }
-            }
-        });
-        self.tasks.lock().await.push(watching);
     }
 }
 
@@ -230,7 +143,18 @@ pub async fn published_by_its_author(
         if let Some(url) = mailbox_url {
             node.connect_mailbox(url).await;
         }
-        let published = node.pins(bundle, patience).await;
+        let mut versions = std::pin::pin!(node.store().watch_versions());
+        let arrived = async {
+            while let Some(arrived) = versions.next().await {
+                if arrived.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
+                    return true;
+                }
+            }
+            false
+        };
+        let published = tokio::time::timeout(patience, arrived)
+            .await
+            .unwrap_or(false);
         node.close().await;
         Ok(published)
     }

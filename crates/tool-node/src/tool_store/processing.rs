@@ -40,7 +40,8 @@ impl ToolStore {
         // First of all, the rules it is judged under: the ones it names,
         // which the author may not have published yet as far as this device
         // knows.
-        match processors::rules::find(database, &self.tool, &received)? {
+        let in_order = versions::rules_in_order(database, &self.tool)?;
+        match processors::rules::find(database, &self.tool, &in_order, &received)? {
             processors::rules::Verdict::Waiting => return Ok(false),
             processors::rules::Verdict::Rejected(_) => return Ok(true),
             processors::rules::Verdict::Found => {}
@@ -52,7 +53,7 @@ impl ToolStore {
                 Verdict::Rejected(_) => return Ok(true),
                 Verdict::Ready => {}
             }
-            if processors::rules::check_dependencies(database, &self.tool, &received)?.is_err() {
+            if processors::rules::check_dependencies(database, &in_order, &received)?.is_err() {
                 return Ok(true);
             }
             if processors::schema::process(database, &self.tool, &topic_type, &received)?.is_err() {
@@ -74,7 +75,7 @@ impl ToolStore {
             Verdict::Rejected(_) => return Ok(true),
             Verdict::Ready => {}
         }
-        let status = match versions::check(database, &self.tool, received.seq, &received.op)? {
+        let status = match versions::check(database, &self.tool, &received.op)? {
             Ok(()) => Status::Valid,
             Err(_) => Status::Rejected,
         };

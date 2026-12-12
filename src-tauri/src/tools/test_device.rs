@@ -3,11 +3,7 @@
 //! tests do with them: write to a tool, wait for what was written, hand in
 //! the edited bundle a coding agent would.
 
-use std::{
-    collections::BTreeMap,
-    sync::{Arc, Mutex},
-    time::Duration,
-};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
 use tool::{Tool, ToolBundle};
@@ -95,8 +91,6 @@ pub struct Device {
     pub node: Arc<AppNode>,
     pub sharing: Sharing,
     pub tools: Tools,
-    /// The tools whose open interface was told a newer version is ready.
-    pub announced: Arc<Mutex<Vec<String>>>,
 }
 
 impl Device {
@@ -113,8 +107,6 @@ impl Device {
             blobs.clone(),
             Some(mailbox_url.to_string()),
         );
-        let announced: Arc<Mutex<Vec<String>>> = Arc::default();
-        let heard = announced.clone();
         let tools = Tools::new(ToolsParts {
             files: files.clone(),
             blobs,
@@ -122,9 +114,6 @@ impl Device {
             sharing: sharing.clone(),
             mailbox_url: Some(mailbox_url.to_string()),
             deliver_ephemeral: Arc::new(|_, _| {}),
-            announce_update: Arc::new(move |tool_id| {
-                heard.lock().unwrap().push(tool_id.to_string());
-            }),
         });
         Device {
             _folder: folder,
@@ -132,7 +121,6 @@ impl Device {
             node,
             sharing,
             tools,
-            announced,
         }
     }
 
@@ -190,13 +178,22 @@ pub async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> 
 }
 
 pub fn record(device: &Device, tool_id: &str) -> ToolRecord {
-    device.tools.record(tool_id).expect("the tool is installed")
+    device.tools.record(tool_id).unwrap()
+}
+
+/// The node of the tool, as it is if the tool is open, or opened: which
+/// moves it to the author's newest version if it can.
+async fn opened(device: &Device, tool_id: &str) -> Arc<tool_node::ToolNode> {
+    match device.tools.node(tool_id).await {
+        Ok(node) => node,
+        Err(_) => device.tools.open(tool_id).await.unwrap(),
+    }
 }
 
 /// Every `add-item` the tool's interface reads, as `(author, text)`, sorted.
 /// Leaves the tool open.
 pub async fn items(device: &Device, tool_id: &str) -> Vec<(String, String)> {
-    let node = device.tools.open(tool_id).await.unwrap();
+    let node = opened(device, tool_id).await;
     let topic = node.topic("items", "").await.unwrap();
     let mut items: Vec<(String, String)> = node
         .store()
@@ -219,7 +216,7 @@ pub async fn items(device: &Device, tool_id: &str) -> Vec<(String, String)> {
 /// Writes an item, once the author's version has reached the device. Leaves
 /// the tool open.
 pub async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<String, String> {
-    let node = device.tools.open(tool_id).await.unwrap();
+    let node = opened(device, tool_id).await;
     let topic = node.topic("items", "").await.unwrap();
     until("the tool can be written to", async || {
         node.store().can_write().unwrap().then_some(())
@@ -284,25 +281,17 @@ pub async fn file_of(device: &Device, tool_id: &str, path: &str) -> String {
     String::from_utf8(tool.files()[path].clone()).unwrap()
 }
 
-/// Opens the tool, as someone using it would, until a newer version is ready
-/// for it, then closes it: it moves to the version. Gives the hash of the
-/// bundle it now runs.
+/// Opens and closes the tool, as someone using it would, until it opens on
+/// a newer version. Gives the hash of the bundle it now runs.
 pub async fn reopen_on_newer_version(device: &Device, tool_id: &str) -> tool::BundleHash {
     let before = record(device, tool_id).bundle_hash;
-    device.tools.open(tool_id).await.unwrap();
-    until("a newer version is ready", async || {
-        device
-            .announced
-            .lock()
-            .unwrap()
-            .iter()
-            .any(|announced| announced == tool_id)
-            .then_some(())
+    until("the tool opens on a newer version", async || {
+        device.tools.open(tool_id).await.unwrap();
+        // Time for the author's versions to arrive, for the next time.
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        device.tools.close(tool_id).await;
+        let after = record(device, tool_id).bundle_hash;
+        (after != before).then_some(after)
     })
-    .await;
-    device.tools.close(tool_id).await;
-    let after = record(device, tool_id).bundle_hash;
-    assert_ne!(after, before, "the tool moved to the newer version");
-    device.announced.lock().unwrap().clear();
-    after
+    .await
 }

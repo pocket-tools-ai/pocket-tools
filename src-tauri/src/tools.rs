@@ -13,7 +13,7 @@ use std::{
 
 use tool::{BundleError, Tool, ToolBundle, ToolError};
 
-pub use editing::{ChangeRequestInfo, EditOutcome, ToolStatus};
+pub use editing::ToolStatus;
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
@@ -30,6 +30,8 @@ const RECORD_TIMEOUT: Duration = Duration::from_secs(10);
 pub enum ToolsError {
     #[error("{0} is not a tool on this device")]
     UnknownTool(String),
+    #[error("tool {0} is not open")]
+    NotOpen(String),
     #[error("the zip this tool runs is not on this device")]
     NoZip,
     #[error("{0}")]
@@ -41,8 +43,6 @@ pub enum ToolsError {
     #[error(transparent)]
     Io(#[from] io::Error),
     #[error(transparent)]
-    Json(#[from] serde_json::Error),
-    #[error(transparent)]
     Node(#[from] AppNodeError),
     #[error(transparent)]
     Sharing(#[from] SharingError),
@@ -51,19 +51,6 @@ pub enum ToolsError {
     #[error(transparent)]
     Store(#[from] tool_node::NodeError),
 }
-
-impl From<crate::commands::CommandError> for ToolsError {
-    fn from(error: crate::commands::CommandError) -> Self {
-        ToolsError::Refused(error.into_message())
-    }
-}
-
-/// What the interface hears when a newer version of an open tool is ready.
-pub const UPDATE_READY_EVENT: &str = "tool-update-ready";
-
-/// Tells the interface that a newer version of an open tool is ready: the id
-/// of the tool, which takes it when it is closed and opened again.
-pub type AnnounceUpdate = Arc<dyn Fn(&str) + Send + Sync>;
 
 /// The tools on this device: their folders, each compiled once, the zips they
 /// run, and the record of them in the personal space.
@@ -77,13 +64,7 @@ pub struct Tools {
     mailbox_url: Option<String>,
     networks: Arc<tokio::sync::Mutex<Networks>>,
     deliver_ephemeral: DeliverEphemeral,
-    announce_update: AnnounceUpdate,
     compiled: Arc<Mutex<HashMap<String, Arc<Tool>>>>,
-    /// Where each tool's node keeps and exchanges the zips of its versions.
-    bundles: Arc<dyn tool_node::Bundles>,
-    /// Newer versions their nodes had ready while the tool was open, which
-    /// it moves to once closed.
-    ready_updates: Arc<Mutex<HashMap<String, versions::ReadyUpdate>>>,
     /// One change to a tool's files or record at a time.
     changing: Arc<tokio::sync::Mutex<()>>,
 }
@@ -95,25 +76,19 @@ pub struct ToolsParts {
     pub sharing: Sharing,
     pub mailbox_url: Option<String>,
     pub deliver_ephemeral: DeliverEphemeral,
-    pub announce_update: AnnounceUpdate,
 }
 
 impl Tools {
     pub fn new(parts: ToolsParts) -> Self {
         Tools {
             files: parts.files,
-            bundles: Arc::new(versions::AppBundles {
-                sharing: parts.sharing.clone(),
-            }),
             blobs: parts.blobs,
             node: parts.node,
             sharing: parts.sharing,
             mailbox_url: parts.mailbox_url,
             networks: Arc::default(),
             deliver_ephemeral: parts.deliver_ephemeral,
-            announce_update: parts.announce_update,
             compiled: Arc::default(),
-            ready_updates: Arc::default(),
             changing: Arc::default(),
         }
     }
@@ -136,11 +111,8 @@ impl Tools {
     pub async fn uninstall(&self, tool_id: &str) -> Result<(), ToolsError> {
         let _changing = self.changing.lock().await;
         self.release(tool_id).await;
-        locked(&self.ready_updates).remove(tool_id);
         // As recorded, so a tool whose files no longer compile can still go.
-        let removed = self
-            .record(tool_id)
-            .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
+        let removed = self.record(tool_id)?;
         fs::remove_dir_all(tool_dir(&self.files, tool_id)?)?;
         locked(&self.compiled).remove(tool_id);
         // Its databases are in use until its node has delivered and closed.
@@ -157,22 +129,14 @@ impl Tools {
             personal.wait_for(|personal| personal.tools.iter().all(|tool| tool.tool_id != tool_id)),
         )
         .await;
-        // The zip it ran, and the author's one if that was an edit of it.
-        for zip in [Some(&removed.bundle_hash), removed.edited_from.as_ref()]
-            .into_iter()
-            .flatten()
-        {
-            self.blobs.forget(zip).await?;
-        }
+        self.blobs.forget(&removed.bundle_hash).await?;
         Ok(())
     }
 
     /// The zip the tool runs.
     #[cfg(test)]
     pub async fn zip(&self, tool_id: &str) -> Result<Vec<u8>, ToolsError> {
-        let record = self
-            .record(tool_id)
-            .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))?;
+        let record = self.record(tool_id)?;
         self.blobs
             .read(&record.bundle_hash)
             .await
@@ -183,16 +147,24 @@ impl Tools {
         self.node.personal().borrow().tools.clone()
     }
 
-    fn record(&self, tool_id: &str) -> Option<ToolRecord> {
+    fn record(&self, tool_id: &str) -> Result<ToolRecord, ToolsError> {
         self.recorded()
             .into_iter()
             .find(|record| record.tool_id == tool_id)
+            .ok_or_else(|| ToolsError::UnknownTool(tool_id.to_string()))
     }
 
     /// This device's key: who it is in every tool, and the author of the
     /// tools it makes.
     pub(crate) fn me(&self) -> Result<String, ToolsError> {
         Ok(self.files.credentials()?.verifying_key().to_hex())
+    }
+
+    /// Whether this device made the tool, and so alone publishes its
+    /// versions.
+    pub(crate) fn is_author(&self, tool: &Tool) -> Result<bool, ToolsError> {
+        let me = self.me()?;
+        Ok(tool.genesis().is_some_and(|genesis| genesis.author == me))
     }
 
     /// Writes the record to the personal space, and waits until it shows, so
@@ -216,7 +188,7 @@ impl Tools {
     }
 
     /// Replaces the tool's files with `tool`'s, which this device keeps
-    /// compiled from now on. The tool must not be open.
+    /// compiled from now on.
     fn replace_files(&self, tool_id: &str, tool: Arc<Tool>) -> Result<(), ToolsError> {
         let dir = tool_dir(&self.files, tool_id)?;
         let incoming = dir.with_extension("incoming");

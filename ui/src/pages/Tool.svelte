@@ -1,16 +1,15 @@
 <script lang="ts">
-	import { listen } from '@tauri-apps/api/event';
-	import { Page, f7 } from 'framework7-svelte';
+	import { Page } from 'framework7-svelte';
 
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { backend } from '../lib/backend';
-	import { m } from '../lib/paraglide/messages.js';
 
 	let { f7route }: { f7route: { params: { toolId: string } } } = $props();
 
 	const toolId = $derived(f7route.params.toolId);
 
-	// The tool's network runs only while the tool is on screen. A tool's own
+	// The tool's network runs only while the tool is on screen, and opening
+	// it moves the tool to its author's newest version first. A tool's own
 	// window is destroyed without this page leaving, so the app closes its
 	// network itself.
 	let networkOpen = $state(false);
@@ -25,29 +24,6 @@
 			backend.closeTool(opened);
 		};
 	});
-
-	// A newer version of the tool arrived while it is open: it takes it when
-	// closed and opened again, which the person can do right here.
-	$effect(() => {
-		const opened = toolId;
-		const stopListening = listen<string>('tool-update-ready', ({ payload }) => {
-			if (payload !== opened) return;
-			f7.dialog.confirm(m.tool_update_ready(), m.tool_update_title(), () =>
-				reload(opened),
-			);
-		});
-		return () => {
-			stopListening.then(stop => stop());
-		};
-	});
-
-	async function reload(opened: string) {
-		networkOpen = false;
-		await backend.closeTool(opened);
-		if (opened !== toolId) return;
-		await backend.openTool(opened);
-		networkOpen = true;
-	}
 </script>
 
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>

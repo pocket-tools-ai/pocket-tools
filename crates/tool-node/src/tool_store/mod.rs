@@ -14,7 +14,7 @@ use tool::{Tool, TopicId, VERSIONS_TOPIC_TYPE};
 
 use crate::{
     Database, NodeError, Op, Rejection, Topic, processors,
-    versions::{self, CHANGE_REQUEST_OP_TYPE, ChangeRequest, VERSION_OP_TYPE, Version},
+    versions::{self, VERSION_OP_TYPE, Version},
 };
 
 /// Everything one author published in a topic that the rules accepted,
@@ -44,10 +44,8 @@ impl ToolStore {
             writes: Arc::new(watch::channel(0).0),
         };
         // Every tool that is someone's has the topic of its versions.
-        if store.tool.genesis().is_some() {
-            store
-                .database()
-                .insert_topic(&versions::versions_topic(&store.tool))?;
+        if let Some(versions) = store.versions_topic() {
+            store.database().insert_topic(&versions)?;
         }
         // The app may have stopped with operations half processed, or come
         // back with a newer bundle, whose rules some were waiting for.
@@ -58,9 +56,11 @@ impl ToolStore {
     /// The topic where the tool's author publishes its versions, if the tool
     /// is someone's.
     pub fn versions_topic(&self) -> Option<Topic> {
-        self.tool
-            .genesis()
-            .map(|_| versions::versions_topic(&self.tool))
+        self.tool.genesis().map(|_| Topic {
+            id: self.tool.versions_topic_id(),
+            topic_type: VERSIONS_TOPIC_TYPE.to_string(),
+            key: String::new(),
+        })
     }
 
     /// Every version the author published that this device has, oldest first.
@@ -128,8 +128,9 @@ impl ToolStore {
     }
 
     /// Checks what `author` is about to publish against the tool's rules,
-    /// before it is signed, and returns the rules it is written under and
-    /// the operations it should depend on: the topic's current heads.
+    /// before it is signed, and returns the operations it should depend on:
+    /// the topic's current heads. It is written under the rules of the
+    /// bundle this device runs.
     /// Whatever the payload refers to is valid on this device, so it is
     /// reachable from them.
     pub fn prepare(
@@ -138,7 +139,7 @@ impl ToolStore {
         author: &str,
         op_type: &str,
         payload: &Value,
-    ) -> Result<Prepared, NodeError> {
+    ) -> Result<Vec<String>, NodeError> {
         let database = self.database();
         let topic_type = database
             .topic_type(topic)?
@@ -170,72 +171,30 @@ impl ToolStore {
         self.tool
             .validate_rules(&topic_type, &draft, &causal_past)
             .map_err(Rejection::from)?;
-        Ok(Prepared {
-            deps,
-            rules: draft.rules,
-        })
-    }
-
-    /// The change requests no version has accepted, oldest first.
-    pub fn change_requests(&self) -> Result<Vec<ChangeRequest>, NodeError> {
-        Ok(versions::change_requests(&self.database(), &self.tool)?)
+        Ok(deps)
     }
 
     /// Checks a version `author` is about to publish, before it is signed,
     /// and returns what it builds on: everything in the versions topic so
-    /// far, the change request it accepts among it.
+    /// far.
     pub fn prepare_version(
         &self,
         author: &str,
         version: &Version,
     ) -> Result<Vec<String>, NodeError> {
         let payload = serde_json::to_value(version).map_err(crate::DatabaseError::from)?;
-        self.prepare_in_versions(author, VERSION_OP_TYPE, payload, version.accepts.as_deref())
-    }
-
-    /// Checks a change request `author` is about to publish, before it is
-    /// signed, and returns what it builds on: everything in the versions
-    /// topic so far, the version it was made on among it.
-    pub fn prepare_change_request(
-        &self,
-        author: &str,
-        request: &ChangeRequest,
-    ) -> Result<Vec<String>, NodeError> {
-        let payload = serde_json::to_value(request).map_err(crate::DatabaseError::from)?;
-        self.prepare_in_versions(
-            author,
-            CHANGE_REQUEST_OP_TYPE,
-            payload,
-            Some(&request.based_on),
-        )
-    }
-
-    fn prepare_in_versions(
-        &self,
-        author: &str,
-        op_type: &str,
-        payload: Value,
-        refers_to: Option<&str>,
-    ) -> Result<Vec<String>, NodeError> {
         let database = self.database();
-        let topic = self.tool.versions_topic_id();
-        let mut deps = database.heads(&topic)?;
-        if let Some(referred) = refers_to
-            && !deps.iter().any(|dep| dep == referred)
-        {
-            deps.push(referred.to_string());
-        }
+        let deps = database.heads(&self.tool.versions_topic_id())?;
         let draft = Op {
             hash: String::new(),
             author: author.to_string(),
             timestamp: now_micros(),
-            op_type: op_type.to_string(),
+            op_type: VERSION_OP_TYPE.to_string(),
             payload,
             deps: deps.clone(),
             rules: String::new(),
         };
-        let seq = database.log_len(&topic, author)?;
-        versions::check(&database, &self.tool, seq, &draft)?.map_err(Rejection::from)?;
+        versions::check(&database, &self.tool, &draft)?.map_err(Rejection::from)?;
         Ok(deps)
     }
 
@@ -300,13 +259,6 @@ impl ToolStore {
         self.announce_write();
         Ok(())
     }
-}
-
-/// What an operation about to be published is written under and builds on.
-pub struct Prepared {
-    pub deps: Vec<String>,
-    /// The hash of the rules files it is written under.
-    pub rules: String,
 }
 
 fn can_write(database: &Database, tool: &Tool) -> Result<bool, NodeError> {

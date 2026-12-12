@@ -1,12 +1,8 @@
 //! Between devices that only meet through a mailbox: someone clones a tool
 //! they have, and the clone is a tool of their own from then on.
 
-use crate::tools::{
-    EditOutcome,
-    test_device::{
-        Device, add_item, bundle, file_of, items, mailbox, record, restyled, shopping_list,
-        until_items,
-    },
+use crate::tools::test_device::{
+    Device, add_item, bundle, file_of, items, mailbox, record, restyled, shopping_list, until_items,
 };
 
 #[tokio::test(flavor = "multi_thread")]
@@ -55,12 +51,10 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     // publishes versions of it and shares it.
     add_item(&joan, &clone, "sal").await;
     joan.tools.close(&clone).await;
-    let published = joan
-        .tools
-        .edit(&clone, bundle(restyled("La meva compra")), "")
+    joan.tools
+        .edit(&clone, bundle(restyled("La meva compra")))
         .await
         .unwrap();
-    assert!(matches!(published, EditOutcome::Published { .. }));
     let peres = pere.install_link(&joan.share(&clone).await).await;
     assert_eq!(
         file_of(&pere, &peres, "index.html").await,

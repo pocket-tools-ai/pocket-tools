@@ -1,8 +1,8 @@
 # Tool versions
 
 A tool keeps being the same tool, with the same data, while its author changes
-how it looks and what its rules are. Anyone who has it can edit it, and the
-edit goes back to the author. Or they clone it, and the clone is theirs.
+how it looks and what its rules are. Only the author edits it. Anyone else
+who has it can clone it, and the clone is theirs.
 
 ## What a tool is
 
@@ -22,8 +22,6 @@ byte for byte from then on.
 - `rules` is what the tool began with. The first version must have those
   rules, so a tool's network can only begin one way. A bundle must still
   hold them, as today's or under `history/`.
-- A clone's genesis also says `"clonedFrom": "<the original's network>"`. It
-  is only a pointer back: nobody checks it.
 - `manifest.json` is free to change: name and icon belong to each version.
 - A bundle without a genesis is nobody's yet: it compiles and can be tried
   out, and becomes somebody's when installed.
@@ -68,7 +66,8 @@ So new rules are never applied to what was written before them, and a device
 that hasn't got the newest version keeps writing operations everybody accepts.
 
 A device writes under its bundle's rules. Until a version with them has
-arrived, it can't write.
+arrived, it can't write: the write is refused straight away, the person is
+told, and tries again in a moment. Nothing waits for the author's versions.
 
 **Rules never come back once replaced.** Each set of rules has one place in
 the tool's past, which is how the rules an operation names also say when it
@@ -112,94 +111,55 @@ The link is the hash of the bundle in the mailbox, as before.
 3. Install only if a version from the author the genesis names pins exactly
    this bundle. Otherwise it is refused: anybody can put any look around
    someone's genesis, and only the author can publish the version that makes
-   it theirs.
+   it theirs. This is the one place that waits for the author's versions, a
+   few seconds at most: they come from the mailbox into a network that was
+   only just joined.
 
 Looking at a tool and not installing it leaves nothing behind.
 
 ## Updates
 
-While a tool is open (or a push woke the device), its `$versions` topic is
-watched. When the author's newest version isn't the bundle the device has:
+When a tool is opened, before it shows, the device looks at the author's
+versions it has. If the newest isn't the bundle the device runs:
 
 1. Fetch the bundle that version names.
 2. Check it: same genesis, its rules are the ones the version states, and it carries every set of rules there has been before
    it.
-3. Swap it in the next time the tool opens. If it is open now, the person is
-   offered to reload.
+3. Swap it in, and start the tool's network on it.
 
-A version that fails the check is refused and remembered; the device stays on
-what it has, and takes the next sound one.
+A version that arrives while the tool is open is taken the next time it is
+opened. One that fails the check is refused and logged; the device stays on
+what it has, and looks again the next time.
 
 ## Editing
 
-Long-press a tool in the launcher → **Edit**, and pick the whole edited
-`.tool` file a coding agent handed back. There is no agent inside the app
-yet.
+Long-press a tool in the launcher → **Edit** opens it in the tool editor.
+Only the tool's author edits it: anyone else is told so, and can clone it
+instead.
 
 - **The author's edit** is published as the tool's newest version. Everyone
-  who has the tool moves to it.
-- **Anyone else's edit** goes to the author as a change request, with a
-  sentence saying what changed.
-  - If it only changes the look (same rules), it also runs on their own
-    device straight away, on the same data. It stays until the author's next
-    version arrives, which replaces it. What they share is still the author's
-    version: an edit of one's own is not something anyone can install.
-  - If it changes the rules everyone shares, they stay on the version they
-    have until the author accepts it.
-- An edit of a tool that is open waits for it to close; the person is offered
-  to reload, as with any newer version.
+  who has the tool moves to it the next time they open it.
 - The app puts the tool's genesis and `history/` into every edit, whatever the
   edited files said.
-
-### Change requests
-
-They live in `$versions`, next to the versions:
-
-- `change-request`, from anyone but the author:
-  `{ "bundle": <hash of the edited zip>, "rules": <hash of its rules files>, "basedOn": <hash of the version it was made on>, "summary": <up to 500 characters> }`.
-  It must build on the version it names. The edited zip goes to the mailbox
-  for the author to fetch.
-- A `version` may say `"accepts": <hash of a change request>`. It must build
-  on that request. A request is open until a version accepts it.
-- The author publishes versions and doesn't ask; nobody else publishes
-  versions.
-
-The author sees open requests in the launcher's menu and accepts one, which
-publishes it as the newest version. Before that the app fetches the zip and
-checks it is the one the request names, with the rules it names.
-
-**A request made on the newest version can always be accepted. One made on an
-older version only if the rules haven't changed since**: otherwise accepting
-it would quietly undo those rule changes. An older request that only differs
-in look can be accepted, and the author is told it replaces whatever changed
-since.
-
-Requests reach the author while the tool's network runs: while the tool is
-open, or its menu is.
 
 ## Cloning
 
 Long-press a tool in the launcher → **Clone**, and give it a name.
 
-- The clone is made from the version this device runs, whatever that is: the
-  author's, this person's own edit of its look, or the one kept after an
-  update was refused.
-- It gets a new genesis: this device as its author, a new nonce, the rules it
-  has now as the ones it begins with, and `clonedFrom`. So it is a tool of
-  its own, in a network of its own, with its own versions. It carries none of
-  the original's `history/`.
-- Nothing goes back to the original, and there are no change requests from a
-  clone to the tool it came from.
+- The clone is made from the version this device runs: the author's, or the
+  one kept after an update was refused.
+- It gets a new genesis: this device as its author, a new nonce, and the
+  rules it has now as the ones it begins with. So it is a tool of its own, in
+  a network of its own, with its own versions. Nothing points back at the
+  original, and it carries none of its `history/`.
+- Nothing goes back to the original.
 - **Its data starts empty.** Nothing the original had comes with it.
 - It is not shared until this person shares it.
 
 ## Left out on purpose
 
-- **Previewing a change request.** The author accepts on the summary alone,
-  which a stranger wrote. Until there is a preview, the app says so and tells
-  the author to accept only from people they trust.
-- **Declining a change request**, and any limit on how many strangers can
-  send to a tool anyone can install.
+- **Suggesting a change to someone else's tool.** Only the author edits a
+  tool; anyone else clones it.
 - **Keeping the newest bundle fetchable.** The mailbox keeps a blob for about
   a week. Somebody who installs or updates later than that, with the author
   offline, can't fetch it.

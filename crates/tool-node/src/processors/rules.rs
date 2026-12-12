@@ -1,6 +1,6 @@
 use tool::{RulesHash, Tool};
 
-use crate::{Database, DatabaseError, Status, StoredOp, versions};
+use crate::{Database, DatabaseError, Status, StoredOp};
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum Rejection {
@@ -25,10 +25,11 @@ pub enum Verdict {
 /// Finds the rules a received operation is judged under, before anything
 /// else looks at it: the ones it names, once the tool's author has published
 /// a version with them and this device's bundle carries them, as today's or
-/// as earlier ones.
+/// as earlier ones. `in_order` are the rules the tool has had, oldest first.
 pub fn find(
     database: &Database,
     tool: &Tool,
+    in_order: &[RulesHash],
     received: &StoredOp,
 ) -> Result<Verdict, DatabaseError> {
     // Nothing that is not a hash will ever be a version's rules: refused
@@ -37,8 +38,7 @@ pub fn find(
         database.set_status(&received.op.hash, Status::Rejected)?;
         return Ok(Verdict::Rejected(Rejection::NoRules));
     };
-    let published = versions::rules_in_order(database, tool)?;
-    if !published.contains(&named) || tool.rules(&named).is_none() {
+    if !in_order.contains(&named) || tool.rules(&named).is_none() {
         return Ok(Verdict::Waiting);
     }
     Ok(Verdict::Found)
@@ -53,10 +53,9 @@ pub fn find(
 /// are found and everything it depends on is valid.
 pub fn check_dependencies(
     database: &Database,
-    tool: &Tool,
+    in_order: &[RulesHash],
     received: &StoredOp,
 ) -> Result<Result<(), Rejection>, DatabaseError> {
-    let in_order = versions::rules_in_order(database, tool)?;
     let place = |rules: &str| {
         let rules = rules.parse::<RulesHash>().ok()?;
         in_order.iter().position(|published| *published == rules)

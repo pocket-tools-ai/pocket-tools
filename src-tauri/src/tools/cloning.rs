@@ -8,8 +8,7 @@ use std::sync::Arc;
 
 use tool::{Tool, ToolBundle};
 
-use super::{Tools, ToolsError, locked, off_the_runtime, write};
-use crate::app_node::ToolRecord;
+use super::{Tools, ToolsError, off_the_runtime};
 
 /// What a clone's name may be.
 const MAX_NAME_CHARS: usize = 80;
@@ -26,21 +25,7 @@ impl Tools {
         let nonce = uuid::Uuid::new_v4().simple().to_string();
         let clone = renamed(&original, &name)?.made_by(&self.me()?, &nonce);
         let clone = Arc::new(off_the_runtime(move || Ok(clone.compile()?)).await?);
-
-        // A clone is this device's own: never shared until it shares it.
-        let bundle_hash = self.publish(&clone, &clone, false, None).await?;
-        let network_id = clone.network_id();
-        let clone_id = write(&self.files, &clone)?;
-        locked(&self.compiled).insert(clone_id.clone(), clone);
-        self.save_record(ToolRecord {
-            tool_id: clone_id.clone(),
-            bundle_hash,
-            network_id,
-            shared: false,
-            edited_from: None,
-        })
-        .await?;
-        Ok(clone_id)
+        self.add(clone, false).await
     }
 }
 

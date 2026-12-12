@@ -120,6 +120,16 @@ impl Sharing {
     }
 }
 
+/// Each tool's node fetches the zips of its versions through the mailbox.
+#[tool_node::async_trait]
+impl tool_node::Bundles for Sharing {
+    async fn fetch(&self, hash: &BundleHash) -> Result<Vec<u8>, String> {
+        Sharing::fetch(self, hash)
+            .await
+            .map_err(|error| error.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
