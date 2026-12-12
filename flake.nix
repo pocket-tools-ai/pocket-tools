@@ -28,6 +28,14 @@
           pkgs = import inputs.nixpkgs { inherit system overlays; };
           nodeVersion = lib.versions.major (lib.strings.trim (builtins.readFile ./.node-version));
           rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+          # Compiled crates are cached by the hash of what went into them, so
+          # every worktree reuses the dependencies another one compiled. Not a
+          # shared target folder: cargo would take one worktree's build of our
+          # own crates as up to date in another.
+          compilerCache = {
+            RUSTC_WRAPPER = "${pkgs.sccache}/bin/sccache";
+            SCCACHE_CACHE_SIZE = "40G";
+          };
           hostBuildEnvHook = lib.optionalString pkgs.stdenv.isLinux ''
             # The Tauri CLI from npm is a prebuilt binary that dlopens liblzma.
             export LD_LIBRARY_PATH="${pkgs.xz.out}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -39,7 +47,7 @@
           '';
         in
         {
-          devShells.default = pkgs.mkShell {
+          devShells.default = pkgs.mkShell (compilerCache // {
             packages = [
               rust
               pkgs.mprocs
@@ -47,6 +55,7 @@
               pkgs."nodejs_${nodeVersion}"
               pkgs.pnpm
               pkgs.cargo-nextest
+              pkgs.sccache
               pkgs.doctl
               pkgs.jq
               pkgs.pkg-config
@@ -75,9 +84,9 @@
               ]
             );
             shellHook = hostBuildEnvHook;
-          };
+          });
 
-          devShells.androidDev = pkgs.mkShell {
+          devShells.androidDev = pkgs.mkShell (compilerCache // {
             packages = [
               rust
               pkgs."nodejs_${nodeVersion}"
@@ -93,7 +102,7 @@
               # then link this computer's libraries into the Android targets.
               export PKG_CONFIG_ALLOW_CROSS=0
             '';
-          };
+          });
         };
     };
 }
