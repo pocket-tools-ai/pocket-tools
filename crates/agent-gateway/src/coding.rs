@@ -8,8 +8,10 @@ use axum::{
 };
 use serde_json::{Map, Value, json};
 
-use crate::{ApiError, AppState, session};
+use crate::{ApiError, AppState, prices::CODING_PRICES, session};
 
+/// The model that edits tools. It changes here, without a new app.
+const MODEL: &str = "claude-sonnet-5-5";
 /// What a phone may say in a call. The rest is the gateway's to say (which
 /// model, with what key) or nobody's (streaming, server-side tools).
 const RELAYED: [&str; 4] = ["system", "messages", "tools", "tool_choice"];
@@ -57,10 +59,7 @@ pub(crate) async fn messages(
             "only tools the phone runs itself can be offered to the model".to_string(),
         ));
     }
-    let payer = match &state.plans {
-        Some(plans) => Some(plans.admit(session(&headers), "coding").await?),
-        None => None,
-    };
+    let payer = state.payer(session(&headers), "coding").await?;
     let mut call = Map::new();
     for field in RELAYED {
         if let Some(value) = asked.get(field) {
@@ -72,7 +71,7 @@ pub(crate) async fn messages(
         .and_then(Value::as_u64)
         .map_or(MAX_TOKENS, |asked| asked.min(MAX_TOKENS));
     call.insert("max_tokens".to_string(), max_tokens.into());
-    call.insert("model".to_string(), coding.model.clone().into());
+    call.insert("model".to_string(), MODEL.into());
     // Each call repeats the conversation so far: it is read from the cache.
     call.insert("cache_control".to_string(), json!({ "type": "ephemeral" }));
 
@@ -107,7 +106,7 @@ pub(crate) async fn messages(
     if status.is_success() {
         if let Some(payer) = &payer {
             let answer = serde_json::from_slice(&body).unwrap_or_default();
-            payer.charge(coding.prices.of(&answer)).await;
+            payer.charge(CODING_PRICES.of(&answer)).await;
         }
     } else {
         tracing::warn!(%status, "the coding model refused a call");

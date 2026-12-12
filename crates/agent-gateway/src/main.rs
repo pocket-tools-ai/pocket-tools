@@ -1,8 +1,6 @@
 use std::net::SocketAddr;
 
-use agent_gateway::{
-    CodingPrices, Config, Issuer, Paying, RevenueCat, SignIn, VoicePrices, router,
-};
+use agent_gateway::{Config, Issuer, Paying, RevenueCat, SignIn, router};
 use anyhow::bail;
 use clap::Parser;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
@@ -24,24 +22,6 @@ struct Args {
     /// The key the talk with the voice model is opened with
     #[arg(long, env = "GEMINI_API_KEY", hide_env_values = true)]
     gemini_api_key: Option<String>,
-
-    /// The model that edits tools
-    #[arg(long)]
-    coding_model: Option<String>,
-
-    /// The Live API model people talk to
-    #[arg(long)]
-    voice_model: Option<String>,
-
-    /// What the coding model costs, in dollars for a million tokens: read,
-    /// written to the cache, read from the cache, written
-    #[arg(long, value_delimiter = ',', num_args = 4)]
-    coding_prices: Option<Vec<f64>>,
-
-    /// What the voice model costs, in dollars for a million tokens: text
-    /// in, sound in, text out, sound out
-    #[arg(long, value_delimiter = ',', num_args = 4)]
-    voice_prices: Option<Vec<f64>>,
 
     /// Charge nobody and let anybody call: for development only
     #[arg(long)]
@@ -147,28 +127,6 @@ async fn main() -> anyhow::Result<()> {
     }
     if config.voice.api_key.is_none() {
         tracing::warn!("no GEMINI_API_KEY: voice is off");
-    }
-    if let Some(model) = args.coding_model.clone() {
-        config.coding.model = model;
-    }
-    if let Some(model) = args.voice_model.clone() {
-        config.voice.model = model;
-    }
-    if let Some(&[input, cache_write, cache_read, output]) = args.coding_prices.as_deref() {
-        config.coding.prices = CodingPrices {
-            input,
-            cache_write,
-            cache_read,
-            output,
-        };
-    }
-    if let Some(&[text_in, audio_in, text_out, audio_out]) = args.voice_prices.as_deref() {
-        config.voice.prices = VoicePrices {
-            text_in,
-            audio_in,
-            text_out,
-            audio_out,
-        };
     }
     config.paying = paying(&args)?;
     if config.paying.is_none() {

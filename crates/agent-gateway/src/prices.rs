@@ -16,12 +16,28 @@ fn count(usage: &Value, field: &str) -> f64 {
 
 /// What the coding model's tokens cost.
 #[derive(Clone, Copy, Debug)]
-pub struct CodingPrices {
-    pub input: f64,
-    pub cache_write: f64,
-    pub cache_read: f64,
-    pub output: f64,
+pub(crate) struct CodingPrices {
+    input: f64,
+    cache_write: f64,
+    cache_read: f64,
+    output: f64,
 }
+
+/// Claude Sonnet 5.5's, with the cache written for five minutes.
+pub(crate) const CODING_PRICES: CodingPrices = CodingPrices {
+    input: 2.0,
+    cache_write: 2.5,
+    cache_read: 0.1,
+    output: 10.0,
+};
+
+/// Gemini 3.8 Live's.
+pub(crate) const VOICE_PRICES: VoicePrices = VoicePrices {
+    text_in: 0.75,
+    audio_in: 3.0,
+    text_out: 4.5,
+    audio_out: 12.0,
+};
 
 impl CodingPrices {
     /// The credits one answer of the Messages API cost.
@@ -38,11 +54,11 @@ impl CodingPrices {
 
 /// What the voice model's tokens cost: sound costs more than text.
 #[derive(Clone, Copy, Debug)]
-pub struct VoicePrices {
-    pub text_in: f64,
-    pub audio_in: f64,
-    pub text_out: f64,
-    pub audio_out: f64,
+pub(crate) struct VoicePrices {
+    text_in: f64,
+    audio_in: f64,
+    text_out: f64,
+    audio_out: f64,
 }
 
 /// How many of the tokens counted in `details` were sound.

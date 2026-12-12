@@ -21,7 +21,6 @@ use axum::{
     routing::{get, post},
 };
 pub use credits::{Paying, RevenueCat};
-pub use prices::{CodingPrices, VoicePrices};
 use serde_json::json;
 pub use signin::{Issuer, SignIn};
 use tower_governor::{
@@ -45,8 +44,6 @@ pub struct Coding {
     pub api_url: String,
     /// Without a key the route answers that coding is not set up.
     pub api_key: Option<String>,
-    pub model: String,
-    pub prices: CodingPrices,
 }
 
 /// The voice model: Gemini's Live API.
@@ -55,8 +52,6 @@ pub struct Voice {
     pub api_url: String,
     /// Without a key the route answers that voice is not set up.
     pub api_key: Option<String>,
-    pub model: String,
-    pub prices: VoicePrices,
 }
 
 #[derive(Clone)]
@@ -77,25 +72,10 @@ impl Config {
             coding: Coding {
                 api_url: "https://api.anthropic.com".to_string(),
                 api_key: anthropic_api_key,
-                model: "claude-sonnet-5-5".to_string(),
-                // Claude Sonnet 5.5, with the cache written for five minutes.
-                prices: CodingPrices {
-                    input: 2.0,
-                    cache_write: 2.5,
-                    cache_read: 0.1,
-                    output: 10.0,
-                },
             },
             voice: Voice {
                 api_url: "https://generativelanguage.googleapis.com".to_string(),
                 api_key: gemini_api_key,
-                model: "gemini-3.8-live".to_string(),
-                prices: VoicePrices {
-                    text_in: 0.75,
-                    audio_in: 3.0,
-                    text_out: 4.5,
-                    audio_out: 12.0,
-                },
             },
             paying: None,
             // One change is a few dozen calls, a second or more apart.
@@ -118,6 +98,21 @@ struct AppState {
     http: reqwest::Client,
     /// None on a gateway that charges nobody.
     plans: Option<Arc<credits::Plans>>,
+}
+
+impl AppState {
+    /// Who pays for a call of this `kind` that comes with this session;
+    /// nobody on a gateway that charges nobody.
+    async fn payer(
+        &self,
+        session: Option<&str>,
+        kind: &'static str,
+    ) -> Result<Option<credits::Payer>, ApiError> {
+        match &self.plans {
+            Some(plans) => Ok(Some(plans.admit(session, kind).await?)),
+            None => Ok(None),
+        }
+    }
 }
 
 /// The session a call comes with: `Authorization: Bearer …`.

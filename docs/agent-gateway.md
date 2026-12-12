@@ -100,8 +100,8 @@ Sessions travel as `Authorization: Bearer …`. With `--free`, `/session` and
   the stores. The phone hands its store's plan over when it is bought, and
   again whenever the editor opens, so that one that never arrived does.
 - **Prices** are the gateway's, in dollars for a million tokens of each
-  kind, as the providers list them. They change on the server, without a
-  new app.
+  kind, as the providers list them, written in its code next to the models
+  they are for. They change with a new gateway, without a new app.
 - **Voice goes through the gateway**, where the first design had the phone
   talk to the provider directly. That is how the gateway sees what a talk
   costs; the price is one more hop for the sound.
@@ -191,17 +191,14 @@ stand in for all three, by their documentation.
 | `REVENUECAT_SECRET_KEY`, `REVENUECAT_PROJECT` | A secret key of the project's v2 API, and the project's id. |
 | `REVENUECAT_GOOGLE_KEY`, `REVENUECAT_APPLE_KEY` | The public keys of the project's store apps. One is enough to start. |
 
-And these options:
+And `--addr`, where it listens, `0.0.0.0:3000` unless told otherwise.
 
-| Option | Default |
-| --- | --- |
-| `--addr` | `0.0.0.0:3000` |
-| `--coding-model` | `claude-sonnet-5-5` |
-| `--voice-model` | `gemini-3.8-live` |
-| `--coding-prices` | `2,2.5,0.1,10`: dollars for a million tokens read, written to the cache, read from it, written |
-| `--voice-prices` | `0.75,3,4.5,12`: text in, sound in, text out, sound out |
-
-What stays fixed in code: the `anthropic-version` the app reads answers
+What stays fixed in code, and changes with a new gateway: the models,
+Claude Sonnet 5.5 (`claude-sonnet-5-5`) coding and Gemini Live
+(`gemini-3.8-live`) talking; their prices, in dollars for a million tokens
+(coding: 2 read, 2.5 written to the cache, 0.1 read from it, 10 written;
+voice: 0.75 text in, 3 sound in, 4.5 text out, 12 sound out); the
+`anthropic-version` the app reads answers
 in (`2023-06-01`), the Gemini API version (`v1beta`), the `max_tokens` cap,
 how long a coding call may take (5 minutes), how big a body may be (4 MB),
 how long a session lasts (30 days) and the currency's code (`CRD`).

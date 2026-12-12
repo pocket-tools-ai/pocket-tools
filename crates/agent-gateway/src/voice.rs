@@ -21,8 +21,10 @@ use tokio_tungstenite::{
     tungstenite::{self, Message as ToModel, client::IntoClientRequest},
 };
 
-use crate::{ApiError, AppState, Voice};
+use crate::{ApiError, AppState, Voice, prices::VOICE_PRICES};
 
+/// The Live API model people talk to. It changes here, without a new app.
+const MODEL: &str = "gemini-3.8-live";
 /// The version of the Gemini API the talk runs on.
 const API_VERSION: &str = "v1beta";
 /// How long a phone has to say whose talk it is and how it wants it.
@@ -95,13 +97,10 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
         };
         (code, why)
     };
-    let payer = match &state.plans {
-        Some(plans) => {
-            let admitted = plans.admit(who["session"].as_str(), "voice").await;
-            Some(admitted.map_err(unadmitted)?)
-        }
-        None => None,
-    };
+    let payer = state
+        .payer(who["session"].as_str(), "voice")
+        .await
+        .map_err(unadmitted)?;
     let mut setup = said(phone).await?;
     let Some(asked) = setup.get_mut("setup").and_then(Value::as_object_mut) else {
         return Err(refused("the talk begins with its setup"));
@@ -121,10 +120,7 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
             "only functions the phone answers itself can be offered to the model",
         ));
     }
-    asked.insert(
-        "model".to_string(),
-        format!("models/{}", voice.model).into(),
-    );
+    asked.insert("model".to_string(), format!("models/{MODEL}").into());
 
     let no_model = |why: String| {
         tracing::warn!("no talk with the voice model: {why}");
@@ -173,7 +169,7 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
                 // What a turn cost is taken as the model says it; the talk
                 // ends when nothing is left.
                 if let (Some(payer), Some(usage)) = (&payer, usage)
-                    && !payer.charge(voice.prices.of(&usage)).await
+                    && !payer.charge(VOICE_PRICES.of(&usage)).await
                 {
                     return Err((UNPAID, "the plan's credits are used up".to_string()));
                 }
