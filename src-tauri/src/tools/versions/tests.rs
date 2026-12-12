@@ -19,6 +19,23 @@ use crate::tools::{
 };
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_tool_whose_rules_break_its_scenarios_is_not_installed() {
+    let (_mailbox, url) = mailbox().await;
+    let joan = Device::new(&url).await;
+    let mut files = shopping_list("Compra");
+    let removes_nothing =
+        r#"{ "items": [{ "type": "remove-item", "payload": { "item": "nothing" } }] }"#;
+    files.insert("scenarios.json".to_string(), removes_nothing.into());
+    let refused = joan.tools.check(bundle(files).to_zip().unwrap()).await;
+    assert!(
+        matches!(&refused, Err(ToolsError::Tool(tool::ToolError(problems)))
+            if problems[0].file == "scenarios.json"),
+        "{refused:?}"
+    );
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn making_a_tool_makes_this_device_its_author() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;

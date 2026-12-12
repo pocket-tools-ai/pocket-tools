@@ -10,7 +10,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use tool::{BundleHash, Tool, ToolBundle};
+use tool::{BundleHash, Tool, ToolBundle, ToolError};
 use tool_node::{MAX_UNPACKED_BYTES, Version};
 
 use super::{Tools, ToolsError, locked, off_the_runtime, write};
@@ -20,14 +20,22 @@ use crate::{app_node::ToolRecord, links::MAX_ZIP_BYTES};
 const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 
 impl Tools {
-    /// Checks a tool's zip before it is installed. One that is nobody's yet
-    /// will become this device's own. One that is someone's must be a
-    /// version its author published, which its network says. Gives the id
-    /// of the tool if it is installed already.
+    /// Checks a tool's zip before it is installed: its rules must keep the
+    /// scenarios it comes with. One that is nobody's yet will become this
+    /// device's own. One that is someone's must be a version its author
+    /// published, which its network says. Gives the id of the tool if it is
+    /// installed already.
     pub async fn check(&self, zip: Vec<u8>) -> Result<Result<Tool, String>, ToolsError> {
-        let tool =
-            off_the_runtime(move || Ok(ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?.compile()?))
-                .await?;
+        let tool = off_the_runtime(move || {
+            let tool = ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?.compile()?;
+            // Once, here: the versions that follow are its author's to check.
+            let broken = tool.check_scenarios();
+            if !broken.is_empty() {
+                return Err(ToolError(broken).into());
+            }
+            Ok(tool)
+        })
+        .await?;
         if tool.genesis().is_none() {
             return Ok(Ok(tool));
         }

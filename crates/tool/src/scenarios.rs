@@ -37,8 +37,9 @@ impl Tool {
     /// Plays the tool's `scenarios.json`, which says what it means each rule
     /// to accept and refuse, if it has one. Each step that goes the other way
     /// is a problem: rules that run but don't do what the tool says are as
-    /// broken. It is a check on a draft while it is written, not on every
-    /// tool a device runs: a device judges operations by the rules alone.
+    /// broken. It is a check on a draft while it is written and on a tool
+    /// before it is installed, not on every tool a device runs: a device
+    /// judges operations by the rules alone.
     pub fn check_scenarios(&self) -> Vec<Problem> {
         play(self)
     }

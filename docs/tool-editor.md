@@ -114,15 +114,15 @@ Its tools:
 | `check` | everything a draft must pass: it compiles, its scenarios hold, and made-up operations against its rules | |
 
 - **`check` runs on the phone**, on the draft as the version it would become
-  (`tool_fuzzer::report`): the rules compiling, as the app checks before
-  installing a tool; the scenarios holding; and the fuzzer, which tries
+  (`tool_fuzzer::report`): the rules compiling and the scenarios holding,
+  as the app checks before installing a tool; and the fuzzer, which tries
   every `validate.js` on made-up operations.
   A change is not done until the check passes: if the model stops with edits
   it has not checked, the loop checks for it and hands back what failed.
-- **Only a draft is checked so.** The scenarios and the fuzzer are the
-  author's checks on rules while they are written: a device that installs,
-  updates or opens a tool only compiles it, and judges operations by the
-  rules alone.
+- **Only a draft is checked so.** The fuzzer is the author's check on
+  rules while they are written. A device plays a tool's scenarios once,
+  before installing it; updating or opening it only compiles it, and it
+  judges operations by the rules alone.
 - `genesis.json` and `history/` are out of its reach, to read or to write.
 - A session lasts while the editor is open, and remembers: "a bit bigger"
   means bigger than what it just did. When the conversation grows past a
