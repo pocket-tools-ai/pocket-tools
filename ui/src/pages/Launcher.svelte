@@ -40,7 +40,8 @@
 
 	const tools = useSignal(() => backend.tools.value);
 
-	let toolOfTheMenu = $state<Tool>();
+	// Raw, so the menu can tell by identity whether a late answer is still its tool's.
+	let toolOfTheMenu = $state.raw<Tool>();
 	/** For the tool's author only: anyone else's list is empty. */
 	let changeRequestsOfTheMenu = $state<ChangeRequest[]>([]);
 
