@@ -15,7 +15,8 @@ mod versions;
 
 pub use async_trait::async_trait;
 pub use blob_sync::ShownBlob;
-pub use blobs::{Blobs, MAX_BLOB_BYTES, NamesBlob, bundle_hash};
+pub use blob_sync::fetch_bundle_from_mailbox;
+pub use blobs::{Blobs, MAX_BLOB_BYTES, NamesBlob};
 pub use database::{Database, DatabaseError, StoredOp};
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use error::{NodeError, Rejection};
@@ -27,7 +28,7 @@ pub use tool::api::{Log, Member};
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use tool_store::ToolStore;
 pub use topic::Topic;
-pub use updates::{Bundles, MAX_UNPACKED_BYTES, Update, published_by_its_author};
+pub use updates::{Update, published_by_its_author};
 pub use versions::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, MAX_SUMMARY_CHARS, VERSION_OP_TYPE, Version,
     VersionRejection,
@@ -77,8 +78,6 @@ pub enum ToolNodeError {
     Mailbox { url: String, reason: String },
     #[error("{0}")]
     Space(String),
-    #[error("the tool's zip could not be kept or fetched: {0}")]
-    Bundles(String),
     #[error("the tool's blobs could not be kept or fetched: {0}")]
     Blobs(String),
     #[error(transparent)]
@@ -113,8 +112,6 @@ pub struct ToolNode {
     pool: sqlx::SqlitePool,
     ephemeral: ephemeral::Ephemeral,
     blob_sync: blob_sync::BlobSync,
-    /// Where the tool's zips are kept and exchanged.
-    bundles: Arc<dyn Bundles>,
 }
 
 fn p2panda_topic(topic_id: &TopicId) -> p2panda::Topic {
@@ -161,7 +158,6 @@ impl ToolNode {
         tool: Arc<Tool>,
         credentials: Credentials,
         blobs: Blobs,
-        bundles: Arc<dyn Bundles>,
         dir: &Path,
     ) -> Result<Self, ToolNodeError> {
         let store = open_store(tool, dir)?;
@@ -220,7 +216,6 @@ impl ToolNode {
             pool,
             ephemeral: ephemeral::Ephemeral::default(),
             blob_sync,
-            bundles,
         };
         // The author's versions first: everything else is judged by them.
         network.subscribe(&network.store.versions_topic()).await?;
@@ -362,7 +357,9 @@ impl ToolNode {
 
     /// Publishes a version of the tool, as its author: this bundle, whose
     /// rules files have this hash, taking in the change request `accepts`
-    /// if it does. Resolves with the hash of the operation that says so.
+    /// if it does. The bundle must be on this device: the version names it,
+    /// and it travels with it. Resolves with the hash of the operation that
+    /// says so.
     pub async fn publish_version(
         &self,
         bundle: BundleHash,
@@ -375,14 +372,16 @@ impl ToolNode {
             rules,
             accepts: accepts.map(str::to_string),
         };
+        self.has_bundle(bundle).await?;
         let deps = self.store.prepare_version(&self.author(), &version)?;
-        self.publish_in_versions(VERSION_OP_TYPE, &version, deps)
+        self.publish_in_versions(VERSION_OP_TYPE, &version, deps, bundle)
             .await
     }
 
     /// Asks the tool's author for a change: the whole edited bundle, whose
     /// rules files have this hash, made on the version `based_on`. `summary`
-    /// says what changed. Resolves with the request's hash.
+    /// says what changed. The bundle must be on this device, and travels
+    /// with the request. Resolves with the request's hash.
     pub async fn publish_change_request(
         &self,
         bundle: BundleHash,
@@ -399,10 +398,11 @@ impl ToolNode {
             based_on: based_on.to_string(),
             summary: summary.to_string(),
         };
+        self.has_bundle(bundle).await?;
         let deps = self
             .store
             .prepare_change_request(&self.author(), &request)?;
-        self.publish_in_versions(CHANGE_REQUEST_OP_TYPE, &request, deps)
+        self.publish_in_versions(CHANGE_REQUEST_OP_TYPE, &request, deps, bundle)
             .await
     }
 
@@ -411,13 +411,14 @@ impl ToolNode {
         op_type: &str,
         payload: &impl serde::Serialize,
         deps: Vec<String>,
+        bundle: BundleHash,
     ) -> Result<String, ToolNodeError> {
         let envelope = Envelope {
             deps,
             op_type: op_type.to_string(),
             payload: serde_json::to_value(payload)
                 .map_err(|error| ToolNodeError::Publish(error.to_string()))?,
-            blobs: Vec::new(),
+            blobs: vec![BlobHash::from(*bundle.as_bytes())],
             rules: String::new(),
         };
         let topic = self.store.tool().versions_topic_id();

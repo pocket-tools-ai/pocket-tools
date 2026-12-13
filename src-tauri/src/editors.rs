@@ -300,8 +300,7 @@ impl Editors {
                 }
             }
             None => {
-                let zip = editor.draft().to_zip().map_err(ToolsError::from)?;
-                let Ok(checked) = tools.check(zip).await? else {
+                let Ok(checked) = tools.check(editor.draft().clone()).await? else {
                     return Err(EditorsError::Refused(
                         "a tool that is nobody's yet can't be installed already".to_string(),
                     ));

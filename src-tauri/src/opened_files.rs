@@ -4,12 +4,16 @@
 
 use std::{io::Read, path::Path, sync::Mutex};
 
+use tool::ToolBundle;
+
 use tauri::{AppHandle, Emitter, Manager, Url};
 use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
 
 use crate::links::MAX_ZIP_BYTES;
 
 pub const EXTENSION: &str = "tool";
+/// What a tool file may unpack to, so a stranger's file can't fill the device.
+const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 /// Tells the UI to take the files that just arrived.
 const ARRIVED_EVENT: &str = "tool-files-opened";
 
@@ -19,6 +23,8 @@ pub enum OpenedFileError {
     Unreadable(#[from] std::io::Error),
     #[error("the tool is larger than {MAX_ZIP_BYTES} bytes")]
     TooLarge,
+    #[error("the tool file is not a tool: {0}")]
+    NotATool(#[from] tool::BundleError),
 }
 
 #[derive(Default)]
@@ -82,8 +88,9 @@ pub fn tool_file_at(url_or_path: &str) -> Option<Url> {
 }
 
 /// Reads the tool file, through the fs plugin, which also reads Android's
-/// `content://` addresses.
-pub fn read(app: &AppHandle, url: Url) -> Result<Vec<u8>, OpenedFileError> {
+/// `content://` addresses: a `.tool` is a zip of the tool's files, only a
+/// way to carry them outside the app.
+pub fn read(app: &AppHandle, url: Url) -> Result<ToolBundle, OpenedFileError> {
     let file = app
         .fs()
         .open(FilePath::Url(url), OpenOptions::new().read(true).clone())?;
@@ -92,7 +99,7 @@ pub fn read(app: &AppHandle, url: Url) -> Result<Vec<u8>, OpenedFileError> {
     if zip.len() as u64 > MAX_ZIP_BYTES {
         return Err(OpenedFileError::TooLarge);
     }
-    Ok(zip)
+    Ok(ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?)
 }
 
 #[cfg(test)]

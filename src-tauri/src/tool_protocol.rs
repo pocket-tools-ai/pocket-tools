@@ -1,8 +1,8 @@
 use tauri::http::{Response, StatusCode, header};
 
-use tool::{BlobHash, ToolBundle};
+use tool::BlobHash;
 
-use crate::{editors::Editors, filesystem::FileSystem, tools::tool_dir};
+use crate::editors::Editors;
 
 pub const SCHEME: &str = "tool";
 
@@ -54,7 +54,7 @@ const OWN_FILES: &str = "tool:";
 /// when it stored them on this device.
 pub type ShownBlob = (Vec<u8>, Option<String>);
 
-/// Where the blobs tools show come from.
+/// Where tools' files and the blobs they show come from.
 // Only ever awaited on a type that is known, so its futures are as `Send`
 // as they are.
 #[allow(async_fn_in_trait)]
@@ -64,6 +64,9 @@ pub trait ToolBlobs {
 
     /// A blob on this device, as it is stored.
     async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>>;
+
+    /// One file of the bundle the tool runs.
+    async fn tool_file(&self, tool_id: &str, path: &str) -> Option<Vec<u8>>;
 }
 
 /// A tool may load its own files and nothing else: no network, no other tool.
@@ -122,8 +125,7 @@ fn blob_response(shown: Option<ShownBlob>) -> Response<Vec<u8>> {
 /// and `tool://localhost/<editor id>.draft/<file path>` from the draft of a
 /// tool editor.
 pub async fn respond(
-    blobs: &impl ToolBlobs,
-    files: &FileSystem,
+    tools: &impl ToolBlobs,
     editors: &Editors,
     uri_path: &str,
 ) -> Response<Vec<u8>> {
@@ -131,13 +133,6 @@ pub async fn respond(
         return status(StatusCode::NOT_FOUND);
     };
     let draft_of = id.strip_suffix(DRAFT_SUFFIX);
-    let dir = match draft_of {
-        Some(_) => None,
-        None => match tool_dir(files, id) {
-            Ok(dir) if dir.is_dir() => Some(dir),
-            _ => return status(StatusCode::NOT_FOUND),
-        },
-    };
     if file_path == TOOL_API_PATH {
         return file_response(file_path, TOOL_API.as_bytes().to_vec());
     }
@@ -149,9 +144,9 @@ pub async fn respond(
             Some(editor_id) => match editors.draft_blob(editor_id, &hash).await {
                 Some(shown) => Some(shown),
                 // What the copy of the tool's data names.
-                None => blobs.device_blob(&hash).await.map(|bytes| (bytes, None)),
+                None => tools.device_blob(&hash).await.map(|bytes| (bytes, None)),
             },
-            None => blobs.tool_blob(id, &hash).await,
+            None => tools.tool_blob(id, &hash).await,
         };
         return blob_response(shown);
     }
@@ -161,12 +156,9 @@ pub async fn respond(
             None => status(StatusCode::NOT_FOUND),
         };
     }
-    let contents = match (draft_of, dir) {
-        (Some(editor_id), _) => editors.draft_file(editor_id, file_path),
-        // Straight from its folder: showing a tool needs its files, not its
-        // rules compiled.
-        (None, Some(dir)) => ToolBundle::read_file_in(&dir, file_path).ok(),
-        (None, None) => None,
+    let contents = match draft_of {
+        Some(editor_id) => editors.draft_file(editor_id, file_path),
+        None => tools.tool_file(id, file_path).await,
     };
     match contents {
         Some(contents) => file_response(file_path, contents),
@@ -176,43 +168,49 @@ pub async fn respond(
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
 
     use super::*;
-    use crate::{filesystem::FileSystem, tools::installed_for_tests};
+    use crate::tools::test_device::shopping_list;
 
-    fn no_editors() -> Editors {
-        Editors::new(None)
+    const TOOL_ID: &str = "0000000000000000000000000000000000000000000000000000000000000001";
+
+    /// A tool's files and the blobs it shows, as if this device had them.
+    #[derive(Default)]
+    struct Device {
+        files: BTreeMap<String, Vec<u8>>,
+        blobs: HashMap<BlobHash, ShownBlob>,
     }
 
-    /// Blobs a test puts on the device, as if a tool's node had them.
-    #[derive(Default)]
-    struct DeviceBlobs(HashMap<BlobHash, ShownBlob>);
-
-    impl ToolBlobs for DeviceBlobs {
+    impl ToolBlobs for Device {
         async fn tool_blob(&self, _tool_id: &str, blob: &BlobHash) -> Option<ShownBlob> {
-            self.0.get(blob).cloned()
+            self.blobs.get(blob).cloned()
         }
 
         async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>> {
-            self.0.get(blob).map(|(bytes, _)| bytes.clone())
+            self.blobs.get(blob).map(|(bytes, _)| bytes.clone())
+        }
+
+        async fn tool_file(&self, tool_id: &str, path: &str) -> Option<Vec<u8>> {
+            (tool_id == TOOL_ID).then(|| self.files.get(path).cloned())?
         }
     }
 
-    async fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
-        super::respond(&DeviceBlobs::default(), files, &no_editors(), uri_path).await
+    fn with_tool() -> Device {
+        Device {
+            files: shopping_list("Compra"),
+            ..Device::default()
+        }
     }
 
-    fn files_with_tool() -> (tempfile::TempDir, FileSystem, String) {
-        let (folder, files) = FileSystem::temporary();
-        let created = installed_for_tests(&files, "Compra");
-        (folder, files, created)
+    async fn respond(device: &Device, uri_path: &str) -> Response<Vec<u8>> {
+        super::respond(device, &Editors::new(None), uri_path).await
     }
 
     #[tokio::test]
     async fn serves_a_tools_own_files_with_their_type() {
-        let (_folder, files, tool_id) = files_with_tool();
-        let response = respond(&files, &format!("/{tool_id}/index.html")).await;
+        let device = with_tool();
+        let response = respond(&device, &format!("/{TOOL_ID}/index.html")).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()[header::CONTENT_TYPE], "text/html");
         assert!(
@@ -221,70 +219,59 @@ mod tests {
                 .contains_key(header::CONTENT_SECURITY_POLICY)
         );
 
-        let nested = respond(&files, &format!("/{tool_id}/topics/items/topic.json")).await;
+        let nested = respond(&device, &format!("/{TOOL_ID}/topics/items/topic.json")).await;
         assert_eq!(nested.status(), StatusCode::OK);
     }
 
     #[tokio::test]
     async fn serves_the_tool_api_inside_every_tool() {
-        let (_folder, files, tool_id) = files_with_tool();
-        let response = respond(&files, &format!("/{tool_id}/__api.js")).await;
+        let response = respond(&with_tool(), &format!("/{TOOL_ID}/__api.js")).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.body().as_slice(), TOOL_API.as_bytes());
     }
 
     #[tokio::test]
     async fn serves_framework7_inside_every_tool() {
-        let (_folder, files, tool_id) = files_with_tool();
+        let device = with_tool();
         for (name, content_type) in [
             ("framework7.js", "text/javascript"),
             ("framework7-bundle.js", "text/javascript"),
             ("framework7.css", "text/css"),
             ("fonts/material-icons.woff2", "font/woff2"),
         ] {
-            let response = respond(&files, &format!("/{tool_id}/__framework7/{name}")).await;
+            let response = respond(&device, &format!("/{TOOL_ID}/__framework7/{name}")).await;
             assert_eq!(response.status(), StatusCode::OK, "{name}");
             assert_eq!(response.headers()[header::CONTENT_TYPE], content_type);
         }
-        let missing = respond(&files, &format!("/{tool_id}/__framework7/nope.js")).await;
+        let missing = respond(&device, &format!("/{TOOL_ID}/__framework7/nope.js")).await;
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
-    async fn nothing_outside_the_tool_is_served() {
-        let (_folder, files, tool_id) = files_with_tool();
-        files.credentials().unwrap();
-        let escaped = respond(&files, &format!("/{tool_id}/../../credentials.json")).await;
-        assert_eq!(escaped.status(), StatusCode::NOT_FOUND);
-        let no_tool = respond(&files, "/../credentials.json").await;
+    async fn a_missing_file_or_tool_is_not_found() {
+        let device = with_tool();
+        let response = respond(&device, &format!("/{TOOL_ID}/nope.js")).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        let no_tool = respond(&device, "/../credentials.json").await;
         assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
     }
 
     #[tokio::test]
-    async fn a_missing_file_is_not_found() {
-        let (_folder, files, tool_id) = files_with_tool();
-        let response = respond(&files, &format!("/{tool_id}/nope.js")).await;
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
-    }
-
-    #[tokio::test]
     async fn serves_blobs_inside_every_tool_with_the_type_they_were_stored_as() {
-        let (_folder, files, tool_id) = files_with_tool();
         let picture = BlobHash::of(b"a picture");
         let drawing = BlobHash::of(b"<svg/>");
-        let blobs = DeviceBlobs(HashMap::from([
-            (
-                picture,
-                (b"a picture".to_vec(), Some("image/png".to_string())),
-            ),
-            (drawing, (b"<svg/>".to_vec(), None)),
-        ]));
-        let editors = no_editors();
-        let served = |hash: String| {
-            let path = format!("/{tool_id}/__blobs/{hash}");
-            let (blobs, files, editors) = (&blobs, &files, &editors);
-            async move { super::respond(blobs, files, editors, &path).await }
+        let device = Device {
+            blobs: HashMap::from([
+                (
+                    picture,
+                    (b"a picture".to_vec(), Some("image/png".to_string())),
+                ),
+                (drawing, (b"<svg/>".to_vec(), None)),
+            ]),
+            ..with_tool()
         };
+        let served =
+            async |hash: String| respond(&device, &format!("/{TOOL_ID}/__blobs/{hash}")).await;
 
         let shown = served(picture.to_string()).await;
         assert_eq!(shown.body().as_slice(), b"a picture");

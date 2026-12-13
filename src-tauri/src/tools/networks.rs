@@ -52,8 +52,8 @@ impl Tools {
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
         let node = self.hold(&self.get(tool_id).await?, Holder::Person).await?;
-        let newer = match node.update(record.bundle_hash).await? {
-            Update::Ready { tool, .. } => tool,
+        let (newer, bundle) = match node.update(record.bundle_hash).await? {
+            Update::Ready { tool, bundle } => (tool, bundle),
             Update::Refused(reason) => {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
                 return Ok(node);
@@ -62,10 +62,7 @@ impl Tools {
         };
         // Its network starts again, on the newer version.
         self.release(tool_id).await;
-        let zip = newer.bundle().to_zip()?;
-        self.blobs.put(&zip).await?;
-        self.move_to(record, newer.clone(), tool::BundleHash::of(&zip))
-            .await?;
+        self.move_to(record, newer.clone(), bundle).await?;
         self.hold(&newer, Holder::Person).await
     }
 
@@ -101,9 +98,7 @@ impl Tools {
             }
             let dir = self.files.network_dir(&network.to_string())?;
             let credentials = self.files.credentials()?;
-            let bundles = Arc::new(self.sharing.clone());
-            let blobs = self.blobs.shared().clone();
-            let opening = ToolNode::open(tool.clone(), credentials, blobs, bundles, &dir);
+            let opening = ToolNode::open(tool.clone(), credentials, self.blobs.clone(), &dir);
             let node = Arc::new(opening.await?);
             if let Some(url) = &self.mailbox_url {
                 node.connect_mailbox(url).await;

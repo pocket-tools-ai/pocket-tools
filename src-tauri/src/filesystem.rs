@@ -72,13 +72,8 @@ impl FileSystem {
         Ok(dir)
     }
 
-    /// One folder per installed tool, named after the tool's id.
-    pub fn tools_dir(&self) -> PathBuf {
-        self.app_data_dir.join("tools")
-    }
-
-    /// The app's iroh-blobs store: pictures tools keep and installed tools'
-    /// zips.
+    /// The app's iroh-blobs store: the blobs tools' operations name, and the
+    /// bundles of installed tools.
     pub fn blob_store_dir(&self) -> PathBuf {
         self.app_data_dir.join("blob-store")
     }

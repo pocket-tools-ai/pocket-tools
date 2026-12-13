@@ -1,6 +1,5 @@
 mod agent_gateway;
 mod app_node;
-mod blobs;
 mod commands;
 mod editors;
 mod filesystem;
@@ -138,7 +137,7 @@ pub fn run() {
             let (node, blobs, sharing) = tauri::async_runtime::block_on(async {
                 let node =
                     app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
-                let blobs = blobs::Blobs::open(&files.blob_store_dir()).await?;
+                let blobs = tool_node::Blobs::open(&files.blob_store_dir()).await?;
                 let sharing =
                     sharing::Sharing::new(node.endpoint().await?, blobs.clone(), mailbox_url());
                 Ok::<_, Box<dyn std::error::Error>>((node, blobs, sharing))
@@ -154,7 +153,6 @@ pub fn run() {
                 files: files.clone(),
                 blobs: blobs.clone(),
                 node: node.clone(),
-                sharing: sharing.clone(),
                 mailbox_url: mailbox_url(),
                 deliver_ephemeral: Arc::new(move |tool_id, message| {
                     commands::data::emit_ephemeral(&events, tool_id, message)
@@ -164,7 +162,6 @@ pub fn run() {
             app.manage(editors::Editors::new(gateway.model()));
             app.manage(gateway);
             app.manage(node);
-            app.manage(blobs);
             app.manage(sharing);
             app.manage(files);
             Ok(())
@@ -176,7 +173,6 @@ pub fn run() {
                 tauri::async_runtime::spawn(async move {
                     let response = tool_protocol::respond(
                         &*app.state::<tools::Tools>(),
-                        &app.state::<FileSystem>(),
                         &app.state::<editors::Editors>(),
                         request.uri().path(),
                     )

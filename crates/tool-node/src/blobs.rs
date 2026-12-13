@@ -178,7 +178,7 @@ impl Blobs {
             .await
             .map_err(io::Error::other)?;
         let hash = BundleHash::from(*root.hash().as_bytes());
-        debug_assert_eq!(hash, bundle_hash(bundle));
+        debug_assert_eq!(hash, bundle.hash());
         Ok((hash, root))
     }
 
@@ -228,21 +228,6 @@ impl Blobs {
         }
         blobs
     }
-}
-
-/// The hash of the collection the bundle's files make, as the store would
-/// give it: what versions and links name a bundle by.
-pub fn bundle_hash(bundle: &ToolBundle) -> BundleHash {
-    let collection: Collection = bundle
-        .files()
-        .iter()
-        .map(|(path, contents)| (path.clone(), Hash::new(contents)))
-        .collect();
-    let root = collection
-        .to_blobs()
-        .last()
-        .expect("a collection always has its root");
-    BundleHash::from(*Hash::new(&root).as_bytes())
 }
 
 /// A collection's root is a hash sequence.

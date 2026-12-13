@@ -81,11 +81,11 @@ pub async fn check_tool(
     sharing: State<'_, Sharing>,
     url: String,
 ) -> Result<Checked, CommandError> {
-    let zip = match opened_files::tool_file_at(&url) {
+    let bundle = match opened_files::tool_file_at(&url) {
         Some(file) => opened_files::read(&app, file)?,
-        None => sharing.fetch(&links::hash_in(&url)?).await?,
+        None => sharing.fetch(links::hash_in(&url)?).await?,
     };
-    let tool = match tools.check(zip).await? {
+    let tool = match tools.check(bundle).await? {
         Ok(tool) => tool,
         Err(tool_id) => return Ok(Checked::AlreadyInstalled { tool_id }),
     };
@@ -126,7 +126,7 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
     pending.take(&pending_id);
 }
 
-/// Hands an installed tool to the mailbox and gives the link that installs
+/// Makes sure the mailbox holds the tool and gives the link that installs
 /// it, for a week.
 #[tauri::command]
 pub async fn share_tool(tools: State<'_, Tools>, tool_id: String) -> Result<String, CommandError> {

@@ -1,7 +1,7 @@
-//! Moving along a tool's versions: when a device opens a tool, it fetches
-//! the bundle its author's newest version pins and checks it, for the tool
-//! to move to. Zips are fetched through the `Bundles` the node is opened
-//! with; keeping and sharing them is the app's.
+//! Moving along a tool's versions: when a device opens a tool, it checks
+//! the bundle its author's newest version names, which arrives like any
+//! blob an operation names, for the tool to move to. Since a file that did
+//! not change keeps its hash, only the changed files travel.
 //!
 //! A version never moves or rewrites data: the tool's network stays the
 //! same, every operation is still judged by the rules it was written under,
@@ -12,29 +12,18 @@
 use std::{path::Path, sync::Arc, time::Duration};
 
 use futures::StreamExt;
-use tool::{BundleHash, Tool, ToolBundle};
+use tool::{BundleHash, Tool};
 
-use crate::{Credentials, ToolNode, ToolNodeError, Version};
-
-/// What a fetched zip may unpack to, so a version can't fill the device.
-pub const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
-
-/// Where tools' zips come from, each named by its hash.
-#[async_trait::async_trait]
-pub trait Bundles: Send + Sync {
-    /// The zip with this hash: from this device, or fetched from where zips
-    /// are shared and kept.
-    async fn fetch(&self, hash: &BundleHash) -> Result<Vec<u8>, String>;
-}
+use crate::{Blobs, Credentials, ToolNode, ToolNodeError, Version};
 
 /// Where a device stands with the author's newest version.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Update {
     /// It runs it.
     UpToDate,
-    /// Fetched and checked: the tool it makes, and its zip.
+    /// Arrived and checked: the tool it makes, and its bundle.
     Ready { tool: Arc<Tool>, bundle: BundleHash },
-    /// It could not be fetched for now: not the author's doing.
+    /// Its bundle has not arrived yet: not the author's doing.
     Later(String),
     /// Not a version this device can move to: it stays on the one it has,
     /// and looks again the next time.
@@ -42,7 +31,7 @@ pub enum Update {
 }
 
 /// Why a device that runs `current` can't move to `tool`, the bundle the
-/// version `newest` pins, if it can't. `versions` are all the author
+/// version `newest` names, if it can't. `versions` are all the author
 /// published up to it.
 fn sound(
     tool: &Tool,
@@ -68,9 +57,9 @@ fn sound(
 
 impl ToolNode {
     /// Looks at the versions the author published and, if the newest does
-    /// not pin the zip this device runs, fetches the one it pins and checks
-    /// it: it must be that zip, the same tool, with the rules the version
-    /// names, and carry the rules of every version before it.
+    /// not name the bundle this device runs, checks the one it names, once
+    /// it has arrived: the same tool, with the rules the version names,
+    /// carrying the rules of every version before it.
     pub async fn update(&self, running: BundleHash) -> Result<Update, ToolNodeError> {
         let versions = self.store().versions()?;
         let Some(newest) = versions.last() else {
@@ -79,38 +68,24 @@ impl ToolNode {
         if newest.bundle == running {
             return Ok(Update::UpToDate);
         }
-        let zip = match self.bundles.fetch(&newest.bundle).await {
-            Ok(zip) => zip,
-            Err(error) => return Ok(Update::Later(error)),
-        };
-        // Whoever the zip came from, it must be the one named.
-        if BundleHash::of(&zip) != newest.bundle {
+        let bundle = self
+            .blobs()
+            .read_bundle(newest.bundle)
+            .await
+            .map_err(|error| ToolNodeError::Blobs(error.to_string()))?;
+        let Some(bundle) = bundle else {
             return Ok(Update::Later(
-                "the zip that arrived is not the one the version names".to_string(),
+                "the newest version's bundle has not arrived yet".to_string(),
             ));
-        }
-        // The author pinned exactly this zip: what is wrong with it is
+        };
+        // The author named exactly these files: what is wrong with them is
         // theirs.
-        let compiled = tokio::task::spawn_blocking(move || {
-            let tool = ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)
-                .map_err(|error| error.to_string())?
-                .compile()
-                .map_err(|error| error.to_string())?;
-            let rezipped = tool.bundle().hash().map_err(|error| error.to_string())?;
-            Ok::<_, String>((tool, rezipped))
-        })
-        .await
-        .map_err(|error| ToolNodeError::Bundles(error.to_string()))?;
+        let compiled = tokio::task::spawn_blocking(move || bundle.compile())
+            .await
+            .map_err(|error| ToolNodeError::Blobs(error.to_string()))?;
         let tool = match compiled {
-            // Every device zips a tool's files the same way, so the hash of
-            // what it keeps is the one the version names.
-            Ok((_, rezipped)) if rezipped != newest.bundle => {
-                return Ok(Update::Refused(
-                    "its zip is not written the way tools' zips are".to_string(),
-                ));
-            }
-            Ok((tool, _)) => tool,
-            Err(reason) => return Ok(Update::Refused(reason)),
+            Ok(tool) => tool,
+            Err(problems) => return Ok(Update::Refused(problems.to_string())),
         };
         if let Err(reason) = sound(&tool, self.store().tool(), newest, &versions) {
             return Ok(Update::Refused(reason));
@@ -129,18 +104,15 @@ impl ToolNode {
 pub async fn published_by_its_author(
     tool: Arc<Tool>,
     credentials: Credentials,
-    blobs: crate::Blobs,
-    bundles: Arc<dyn Bundles>,
+    blobs: Blobs,
     dir: &Path,
     mailbox_url: Option<&str>,
     patience: Duration,
 ) -> Result<bool, ToolNodeError> {
-    let bundle = tool
-        .bundle()
-        .hash()
-        .map_err(|error| ToolNodeError::Bundles(error.to_string()))?;
+    let bundle = tool.bundle().hash();
+    let network = tool.network_id();
     let published = async {
-        let node = ToolNode::open(tool, credentials, blobs, bundles, dir).await?;
+        let node = ToolNode::open(tool, credentials, blobs.clone(), dir).await?;
         if let Some(url) = mailbox_url {
             node.connect_mailbox(url).await;
         }
@@ -161,6 +133,7 @@ pub async fn published_by_its_author(
     }
     .await;
     // Whatever happened, nothing of it stays.
+    let _ = blobs.forget_tool(network).await;
     let _ = std::fs::remove_dir_all(dir);
     published
 }

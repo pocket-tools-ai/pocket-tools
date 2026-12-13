@@ -22,6 +22,20 @@ fn bundle_with(files: &[(&str, &str)]) -> ToolBundle {
 }
 
 #[test]
+fn a_bundle_is_named_by_its_files_and_nothing_else() {
+    let bundle = bundle_with(&[]);
+    assert_eq!(bundle.hash(), bundle_with(&[]).hash());
+    let mut edited = bundle.clone();
+    edited.write("icon.svg", "<svg></svg>").unwrap();
+    assert_ne!(edited.hash(), bundle.hash());
+    // Its files as a zip are another thing, with another hash.
+    assert_ne!(
+        tool::BundleHash::of(&bundle.to_zip().unwrap()),
+        bundle.hash()
+    );
+}
+
+#[test]
 fn an_edit_replaces_the_one_place_it_names() {
     let mut bundle = bundle_with(&[]);
     bundle

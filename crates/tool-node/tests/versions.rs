@@ -82,9 +82,9 @@ fn version(hash: &str, author: &str, seq: u64, tool: &Tool, deps: &[&str]) -> Op
         author: author.to_string(),
         timestamp: seq,
         op_type: "version".to_string(),
-        payload: json!({ "bundle": tool.bundle().hash().unwrap(), "rules": tool.rules_hash() }),
+        payload: json!({ "bundle": tool.bundle().hash(), "rules": tool.rules_hash() }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
-        blobs: Vec::new(),
+        blobs: vec![tool::BlobHash::from(*tool.bundle().hash().as_bytes())],
         rules: String::new(),
     }
 }
@@ -471,7 +471,7 @@ fn change_request(hash: &str, author: &str, seq: u64, based_on: &str, deps: &[&s
             "summary": "Botons més grans",
         }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
-        blobs: Vec::new(),
+        blobs: vec!["c".repeat(64).parse().unwrap()],
         rules: String::new(),
     }
 }
@@ -548,7 +548,7 @@ fn the_author_publishes_versions_and_does_not_ask() {
     // A version can only accept a change request it builds on.
     let mut nothing = tool_node::Version {
         hash: String::new(),
-        bundle: restyled().bundle().hash().unwrap(),
+        bundle: restyled().bundle().hash(),
         rules: restyled().rules_hash(),
         accepts: Some("v1".to_string()),
     };

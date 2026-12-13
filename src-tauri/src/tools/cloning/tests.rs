@@ -37,7 +37,6 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     assert_eq!(cloned.genesis().unwrap().author, joans_key);
     let its_record = record(&joan, &clone);
     assert_ne!(its_record.network_id, original.network_id);
-    assert!(!its_record.shared);
 
     // Nothing of the original's data comes with it.
     assert!(items(&joan, &clone).await.is_empty());

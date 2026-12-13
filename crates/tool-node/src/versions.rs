@@ -12,7 +12,7 @@
 //! ask for changes.
 
 use serde::{Deserialize, Serialize};
-use tool::{BundleHash, Genesis, RulesHash, Tool};
+use tool::{BlobHash, BundleHash, Genesis, RulesHash, Tool};
 
 use crate::{Database, DatabaseError, Op};
 
@@ -75,7 +75,9 @@ pub enum VersionRejection {
     SummaryTooLong,
     #[error("it accepts something that is not a change request it builds on")]
     AcceptsNothing,
-    #[error("it does not name a bundle and its rules by their hashes")]
+    #[error(
+        "it does not name its bundle and its rules by their hashes, and the bundle alone as its blob"
+    )]
     Malformed,
     #[error("a tool's first version has the rules its genesis names, and these are others")]
     NotTheGenesisRules,
@@ -111,6 +113,9 @@ pub fn check(
     let Ok(version) = serde_json::from_value::<Version>(op.payload.clone()) else {
         return Ok(Err(VersionRejection::Malformed));
     };
+    if !names_only(op, version.bundle) {
+        return Ok(Err(VersionRejection::Malformed));
+    }
     let in_order = rules_in_order(database, tool, genesis)?;
     if in_order.is_empty() && version.rules != genesis.rules {
         return Ok(Err(VersionRejection::NotTheGenesisRules));
@@ -127,6 +132,12 @@ pub fn check(
         }
     }
     Ok(Ok(()))
+}
+
+/// A version or a change request names one blob: its bundle, which travels
+/// with it.
+fn names_only(op: &Op, bundle: BundleHash) -> bool {
+    op.blobs == [BlobHash::from(*bundle.as_bytes())]
 }
 
 /// The valid operation with this hash, if it is in the tool's versions
@@ -156,6 +167,9 @@ fn check_change_request(
     let Ok(request) = serde_json::from_value::<ChangeRequest>(op.payload.clone()) else {
         return Ok(Err(VersionRejection::Malformed));
     };
+    if !names_only(op, request.bundle) {
+        return Ok(Err(VersionRejection::Malformed));
+    }
     if request.summary.chars().count() > MAX_SUMMARY_CHARS {
         return Ok(Err(VersionRejection::SummaryTooLong));
     }

@@ -1,13 +1,13 @@
-//! Getting a tool from a link. A link names the tool by the hash of its zip,
-//! which the mailbox keeps (`einesdebutxaca://install?tool=<hash>`); the same
-//! works on the website for phones without the app yet.
+//! Getting a tool from a link. A link names the tool by the hash of its
+//! bundle, which the mailbox keeps (`einesdebutxaca://install?tool=<hash>`);
+//! the same works on the website for phones without the app yet.
 
 use reqwest::Url;
 use tool::BundleHash;
 
 const LINK_DOMAIN: &str = "einesdebutxaca.cat";
 const INSTALL_PATH: &str = "install";
-/// What a tool's zip may weigh.
+/// What a `.tool` file may weigh.
 pub const MAX_ZIP_BYTES: u64 = 16 * 1024 * 1024;
 
 #[derive(thiserror::Error, Debug)]
@@ -19,7 +19,7 @@ pub fn share_link(hash: &BundleHash) -> String {
     format!("https://{LINK_DOMAIN}/{INSTALL_PATH}?tool={hash}")
 }
 
-/// The tool's zip the link names.
+/// The bundle the link names.
 pub fn hash_in(link: &str) -> Result<BundleHash, NotALink> {
     let not_a_link = || NotALink(link.to_string());
     let parsed = Url::parse(link.trim()).map_err(|_| not_a_link())?;

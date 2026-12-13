@@ -5,6 +5,7 @@ use std::{
     path::Path,
 };
 
+use iroh_blobs::format::collection::Collection;
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
 use crate::{BundleError, BundleHash, Genesis, Tool, ToolError, compile, layout};
@@ -132,12 +133,22 @@ impl ToolBundle {
         Self::new(files)
     }
 
-    /// Names these files whatever zip they came in.
-    pub fn hash(&self) -> Result<BundleHash, BundleError> {
-        Ok(BundleHash::of(&self.to_zip()?))
+    /// Names these files: the hash of the iroh-blobs collection they make,
+    /// each file a blob, as a device's blob store keeps them.
+    pub fn hash(&self) -> BundleHash {
+        let collection: Collection = self
+            .files
+            .iter()
+            .map(|(path, contents)| (path.clone(), iroh_blobs::Hash::new(contents)))
+            .collect();
+        let root = collection
+            .to_blobs()
+            .last()
+            .expect("a collection always has its root");
+        BundleHash::from(*iroh_blobs::Hash::new(&root).as_bytes())
     }
 
-    /// The same files always give the same zip, so its hash names the tool.
+    /// The files as a `.tool` file, to carry them outside the app.
     pub fn to_zip(&self) -> Result<Vec<u8>, BundleError> {
         let options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)

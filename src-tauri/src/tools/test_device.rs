@@ -6,12 +6,11 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
-use tool::{Tool, ToolBundle};
+use tool::ToolBundle;
 
-use super::{Tools, ToolsParts, write};
+use super::{Tools, ToolsParts};
 use crate::{
     app_node::{AppNode, ToolRecord},
-    blobs::Blobs,
     filesystem::FileSystem,
     sharing::Sharing,
 };
@@ -47,16 +46,6 @@ pub fn shopping_list(name: &str) -> BTreeMap<String, Vec<u8>> {
     .collect()
 }
 
-pub fn compile(files: BTreeMap<String, Vec<u8>>) -> Tool {
-    ToolBundle::new(files).unwrap().compile().unwrap()
-}
-
-/// A small tool written into the tools folder, as if installed, without a
-/// record or a topic.
-pub(crate) fn installed_for_tests(files: &FileSystem, name: &str) -> String {
-    write(files, &compile(shopping_list(name))).unwrap()
-}
-
 /// A mailbox server for the test, at the URL it gives.
 pub async fn mailbox() -> (tempfile::TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
@@ -89,6 +78,7 @@ pub struct Device {
     _folder: tempfile::TempDir,
     pub files: FileSystem,
     pub node: Arc<AppNode>,
+    pub blobs: tool_node::Blobs,
     pub sharing: Sharing,
     pub tools: Tools,
 }
@@ -101,7 +91,9 @@ impl Device {
                 .await
                 .unwrap(),
         );
-        let blobs = Blobs::open(&files.blob_store_dir()).await.unwrap();
+        let blobs = tool_node::Blobs::open(&files.blob_store_dir())
+            .await
+            .unwrap();
         let sharing = Sharing::new(
             node.endpoint().await.unwrap(),
             blobs.clone(),
@@ -109,9 +101,8 @@ impl Device {
         );
         let tools = Tools::new(ToolsParts {
             files: files.clone(),
-            blobs,
+            blobs: blobs.clone(),
             node: node.clone(),
-            sharing: sharing.clone(),
             mailbox_url: Some(mailbox_url.to_string()),
             deliver_ephemeral: Arc::new(|_, _| {}),
         });
@@ -119,6 +110,7 @@ impl Device {
             _folder: folder,
             files,
             node,
+            blobs,
             sharing,
             tools,
         }
@@ -132,19 +124,23 @@ impl Device {
     /// Makes a tool from files that are nobody's yet: it becomes this
     /// device's.
     pub async fn create(&self, files: BTreeMap<String, Vec<u8>>) -> String {
-        let zip = ToolBundle::new(files).unwrap().to_zip().unwrap();
-        let checked = self.tools.check(zip).await.unwrap().unwrap();
+        let checked = self
+            .tools
+            .check(ToolBundle::new(files).unwrap())
+            .await
+            .unwrap()
+            .unwrap();
         self.tools.install(checked).await.unwrap()
     }
 
     /// Installs the tool a link names.
     pub async fn install_link(&self, link: &str) -> String {
-        let zip = self
+        let bundle = self
             .sharing
-            .fetch(&crate::links::hash_in(link).unwrap())
+            .fetch(crate::links::hash_in(link).unwrap())
             .await
             .unwrap();
-        let checked = self.tools.check(zip).await.unwrap().unwrap();
+        let checked = self.tools.check(bundle).await.unwrap().unwrap();
         self.tools.install(checked).await.unwrap()
     }
 

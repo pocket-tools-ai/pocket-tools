@@ -9,7 +9,9 @@ use std::{
 
 use serde_json::Value;
 use tokio::sync::watch;
-use tool::{BlobHash, Genesis, Tool, TopicId, UnknownOpType, VERSIONS_TOPIC_TYPE, api::Log};
+use tool::{
+    BlobHash, BundleHash, Genesis, Tool, TopicId, UnknownOpType, VERSIONS_TOPIC_TYPE, api::Log,
+};
 
 use crate::{
     Database, NodeError, Op, Rejection, Topic, processors,
@@ -253,7 +255,13 @@ impl ToolStore {
         version: &Version,
     ) -> Result<Vec<String>, NodeError> {
         let payload = serde_json::to_value(version).map_err(crate::DatabaseError::from)?;
-        self.prepare_in_versions(author, VERSION_OP_TYPE, payload, version.accepts.as_deref())
+        self.prepare_in_versions(
+            author,
+            VERSION_OP_TYPE,
+            payload,
+            version.bundle,
+            version.accepts.as_deref(),
+        )
     }
 
     /// Checks a change request `author` is about to publish, before it is
@@ -269,6 +277,7 @@ impl ToolStore {
             author,
             CHANGE_REQUEST_OP_TYPE,
             payload,
+            request.bundle,
             Some(&request.based_on),
         )
     }
@@ -278,6 +287,7 @@ impl ToolStore {
         author: &str,
         op_type: &str,
         payload: Value,
+        bundle: BundleHash,
         refers_to: Option<&str>,
     ) -> Result<Vec<String>, NodeError> {
         let database = self.database();
@@ -294,7 +304,7 @@ impl ToolStore {
             op_type: op_type.to_string(),
             payload,
             deps: deps.clone(),
-            blobs: Vec::new(),
+            blobs: vec![BlobHash::from(*bundle.as_bytes())],
             rules: String::new(),
         };
         versions::check(&database, &self.tool, self.genesis(), &draft)?.map_err(Rejection::from)?;

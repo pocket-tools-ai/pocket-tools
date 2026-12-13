@@ -6,20 +6,19 @@ mod versions;
 use std::{
     collections::HashMap,
     fs, io,
-    path::PathBuf,
     sync::{Arc, Mutex, MutexGuard},
     time::Duration,
 };
 
-use tool::{BlobHash, BundleError, NetworkId, Tool, ToolBundle, ToolError};
+use tool::{BlobHash, BundleError, NetworkId, Tool, ToolError};
+use tool_node::Blobs;
 
 pub use editing::{ChangeRequestInfo, EditOutcome};
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
-    blobs::Blobs,
     filesystem::FileSystem,
-    sharing::{Sharing, SharingError},
+    sharing::SharingError,
     tool_protocol::{ShownBlob, ToolBlobs},
     tools::networks::{DeliverEphemeral, Networks},
 };
@@ -33,8 +32,8 @@ pub enum ToolsError {
     UnknownTool(String),
     #[error("tool {0} is not open")]
     NotOpen(String),
-    #[error("the zip this tool runs is not on this device")]
-    NoZip,
+    #[error("the bundle this tool runs is not on this device")]
+    NoBundle,
     #[error("{0}")]
     Refused(String),
     #[error(transparent)]
@@ -53,15 +52,14 @@ pub enum ToolsError {
     Store(#[from] tool_node::NodeError),
 }
 
-/// The tools on this device: their folders, each compiled once, the zips they
-/// run, and the record of them in the personal space.
+/// The tools on this device: the bundles they run, each compiled once, and the
+/// record of them in the personal space.
 /// Cheap to clone: every clone is the same tools.
 #[derive(Clone)]
 pub struct Tools {
     files: FileSystem,
     blobs: Blobs,
     node: Arc<AppNode>,
-    sharing: Sharing,
     mailbox_url: Option<String>,
     networks: Arc<tokio::sync::Mutex<Networks>>,
     deliver_ephemeral: DeliverEphemeral,
@@ -74,7 +72,6 @@ pub struct ToolsParts {
     pub files: FileSystem,
     pub blobs: Blobs,
     pub node: Arc<AppNode>,
-    pub sharing: Sharing,
     pub mailbox_url: Option<String>,
     pub deliver_ephemeral: DeliverEphemeral,
 }
@@ -85,7 +82,6 @@ impl Tools {
             files: parts.files,
             blobs: parts.blobs,
             node: parts.node,
-            sharing: parts.sharing,
             mailbox_url: parts.mailbox_url,
             networks: Arc::default(),
             deliver_ephemeral: parts.deliver_ephemeral,
@@ -98,23 +94,21 @@ impl Tools {
         if let Some(tool) = locked(&self.compiled).get(tool_id) {
             return Ok(tool.clone());
         }
+        let bundle = self.bundle(tool_id).await?;
         // Compiling a tool loads each of its scripts: off the async threads, and
         // without holding up every other tool meanwhile.
-        let files = self.files.clone();
-        let id = tool_id.to_string();
-        let tool = Arc::new(off_the_runtime(move || load(&files, &id)).await?);
+        let tool = Arc::new(off_the_runtime(move || Ok(bundle.compile()?)).await?);
         locked(&self.compiled).insert(tool_id.to_string(), tool.clone());
         Ok(tool)
     }
 
-    /// Removes the tool from this device, with its data and its zip: each
-    /// tool has a network and a zip of its own.
+    /// Removes the tool from this device, with its data and every blob it
+    /// kept, but for those something else keeps.
     pub async fn uninstall(&self, tool_id: &str) -> Result<(), ToolsError> {
         let _changing = self.changing.lock().await;
         self.release(tool_id).await;
         // As recorded, so a tool whose files no longer compile can still go.
         let removed = self.record(tool_id)?;
-        fs::remove_dir_all(tool_dir(&self.files, tool_id)?)?;
         locked(&self.compiled).remove(tool_id);
         // Its databases are in use until its node has delivered and closed.
         let network = removed.network_id;
@@ -132,17 +126,23 @@ impl Tools {
                 .wait_for(|personal| personal.tools.iter().all(|tool| tool.network_id != network)),
         )
         .await;
-        self.blobs.forget(&removed.bundle_hash).await?;
+        self.blobs.forget_tool(network).await?;
         Ok(())
     }
 
-    /// The zip the tool runs.
+    /// The bundle the tool runs as a `.tool` file: the zip of its files, to
+    /// carry it outside the app.
     pub async fn zip(&self, tool_id: &str) -> Result<Vec<u8>, ToolsError> {
+        Ok(self.bundle(tool_id).await?.to_zip()?)
+    }
+
+    /// The bundle the tool runs.
+    pub async fn bundle(&self, tool_id: &str) -> Result<tool::ToolBundle, ToolsError> {
         let record = self.record(tool_id)?;
         self.blobs
-            .read(&record.bundle_hash)
-            .await
-            .ok_or(ToolsError::NoZip)
+            .read_bundle(record.bundle_hash)
+            .await?
+            .ok_or(ToolsError::NoBundle)
     }
 
     #[cfg(test)]
@@ -198,24 +198,6 @@ impl Tools {
             )),
         }
     }
-
-    /// Replaces the tool's files with `tool`'s, which this device keeps
-    /// compiled from now on.
-    fn replace_files(&self, tool_id: &str, tool: Arc<Tool>) -> Result<(), ToolsError> {
-        let dir = tool_dir(&self.files, tool_id)?;
-        let incoming = dir.with_extension("incoming");
-        let outgoing = dir.with_extension("outgoing");
-        let _ = fs::remove_dir_all(&incoming);
-        let _ = fs::remove_dir_all(&outgoing);
-        tool.bundle().write_to_dir(&incoming)?;
-        if dir.exists() {
-            fs::rename(&dir, &outgoing)?;
-        }
-        fs::rename(&incoming, &dir)?;
-        let _ = fs::remove_dir_all(&outgoing);
-        locked(&self.compiled).insert(tool_id.to_string(), tool);
-        Ok(())
-    }
 }
 
 impl ToolBlobs for Tools {
@@ -229,6 +211,13 @@ impl ToolBlobs for Tools {
 
     async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>> {
         self.blobs.read(blob).await
+    }
+
+    /// Straight from its bundle: showing a tool needs its files, not its
+    /// rules compiled.
+    async fn tool_file(&self, tool_id: &str, path: &str) -> Option<Vec<u8>> {
+        let record = self.record(tool_id).ok()?;
+        self.blobs.bundle_file(record.bundle_hash, path).await
     }
 }
 
@@ -247,57 +236,32 @@ pub(crate) async fn off_the_runtime<T: Send + 'static>(
 }
 
 /// A tool's id is its network's, written as hex. Ids come from the frontend
-/// and from URLs, and become folder names: nothing else gets through.
+/// and from URLs, and name folders: nothing else gets through.
 fn network_of(tool_id: &str) -> Result<NetworkId, ToolsError> {
     tool_id
         .parse()
         .map_err(|_| ToolsError::UnknownTool(tool_id.to_string()))
 }
 
-pub fn tool_dir(files: &FileSystem, tool_id: &str) -> Result<PathBuf, ToolsError> {
-    network_of(tool_id)?;
-    Ok(files.tools_dir().join(tool_id))
-}
-
-/// Writes the tool's files into the folder its id names; gives the id.
-fn write(files: &FileSystem, tool: &Tool) -> Result<String, ToolsError> {
-    let id = tool.network_id().to_string();
-    tool.bundle().write_to_dir(&tool_dir(files, &id)?)?;
-    Ok(id)
-}
-
-fn load(files: &FileSystem, tool_id: &str) -> Result<Tool, ToolsError> {
-    let dir = tool_dir(files, tool_id)?;
-    if !dir.is_dir() {
-        return Err(ToolsError::UnknownTool(tool_id.to_string()));
-    }
-    Ok(ToolBundle::from_dir(&dir)?.compile()?)
-}
-
 #[cfg(test)]
 pub(crate) mod test_device;
 
 #[cfg(test)]
-pub(crate) use test_device::installed_for_tests;
-
-#[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tools::test_device::{bundle, shopping_list};
 
     #[test]
-    fn a_tool_id_cannot_point_outside_the_tools_folder() {
-        let (_folder, files) = FileSystem::temporary();
+    fn a_tool_id_is_a_network_and_nothing_else() {
         assert!(matches!(
-            tool_dir(&files, "../credentials.json"),
+            network_of("../credentials.json"),
             Err(ToolsError::UnknownTool(_))
         ));
     }
 
     #[test]
     fn a_broken_tool_is_refused_with_what_is_wrong() {
-        let (_folder, files) = FileSystem::temporary();
-        let sound = installed_for_tests(&files, "Compra");
-        let mut bundle = load(&files, &sound).unwrap().bundle().clone();
+        let mut bundle = bundle(shopping_list("Compra"));
         bundle
             .edit(
                 "topics/items/ops/add-item/validate.js",

@@ -21,7 +21,7 @@ use iroh_blobs::{
     },
 };
 use tokio::sync::{Notify, broadcast};
-use tool::{BlobHash, BundleHash, TopicId, VERSIONS_TOPIC_TYPE};
+use tool::{BlobHash, BundleHash, ToolBundle, TopicId, VERSIONS_TOPIC_TYPE};
 
 use crate::{
     Blobs, ToolNode, ToolNodeError, ToolStore,
@@ -38,7 +38,7 @@ const UNNAMED_FOR: Duration = Duration::from_secs(60 * 60);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
 const FIRST_RETRY: Duration = Duration::from_secs(2);
-const LAST_RETRY: Duration = Duration::from_secs(60);
+const LAST_RETRY: Duration = Duration::from_secs(30);
 /// A blob still missing is tried again at least this often.
 const PASS_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -55,6 +55,12 @@ enum Shape {
     Raw,
     /// A bundle: the collection and every file in it.
     Bundle,
+}
+
+/// Someone who may have a blob.
+enum Provider {
+    Mailbox(EndpointAddr),
+    Peer(p2panda::NodeId),
 }
 
 struct Wanted {
@@ -348,7 +354,7 @@ impl BlobSync {
             };
             for (hash, shape, topic, author) in due {
                 let fetched = match shape {
-                    Shape::Raw => self.fetch(hash, topic, &author).await,
+                    Shape::Raw => self.fetch(&[hash], topic, &author).await,
                     Shape::Bundle => self.fetch_bundle(hash, topic, &author).await,
                 };
                 let mut state = self.state();
@@ -374,85 +380,100 @@ impl BlobSync {
         }
     }
 
-    /// Those who may have a blob of the topic: the author of the operation
-    /// that names it, everyone else who wrote there, then the mailbox.
-    fn peers(&self, topic: TopicId, author: &str) -> Vec<p2panda::NodeId> {
+    /// Those who may have a blob of the topic, as Dash Chat asks them: the
+    /// mailbox first, then the author of the operation that names it, then
+    /// everyone else who wrote there.
+    fn providers(&self, topic: TopicId, author: &str) -> Vec<Provider> {
         let mut peers = vec![author.to_string()];
         if let Ok(logs) = self.store.logs(&topic) {
             peers.extend(logs.into_iter().map(|log| log.author));
         }
         let mut seen = HashSet::new();
-        peers
+        let peers = peers
             .into_iter()
             .filter(|peer| *peer != self.me && seen.insert(peer.clone()))
             .filter_map(|peer| peer.parse().ok())
+            .map(Provider::Peer);
+        let mailbox = self.state().mailbox.clone();
+        mailbox
+            .map(Provider::Mailbox)
+            .into_iter()
+            .chain(peers)
             .collect()
     }
 
-    async fn connections(&self, topic: TopicId, author: &str) -> Vec<Connection> {
-        let mut connections = Vec::new();
-        for peer in self.peers(topic, author) {
-            let dialing = self.endpoint.connect(peer, iroh_blobs::ALPN);
-            if let Ok(Ok(connection)) = tokio::time::timeout(CONNECT_TIMEOUT, dialing).await {
-                connections.push(connection);
+    async fn connect(&self, provider: Provider) -> Option<Connection> {
+        let dialing = async {
+            match provider {
+                Provider::Peer(peer) => self
+                    .endpoint
+                    .connect(peer, iroh_blobs::ALPN)
+                    .await
+                    .map_err(|error| error.to_string()),
+                Provider::Mailbox(mailbox) => self
+                    .iroh
+                    .connect(mailbox, &mailbox_alpn())
+                    .await
+                    .map_err(|error| error.to_string()),
             }
-        }
-        let mailbox = self.state().mailbox.clone();
-        if let Some(mailbox) = mailbox {
-            let alpn = mailbox_alpn();
-            let dialing = self.iroh.connect(mailbox, &alpn);
-            if let Ok(Ok(connection)) = tokio::time::timeout(CONNECT_TIMEOUT, dialing).await {
-                connections.push(connection);
-            }
-        }
-        connections
+        };
+        tokio::time::timeout(CONNECT_TIMEOUT, dialing)
+            .await
+            .ok()?
+            .ok()
     }
 
-    async fn fetch(&self, hash: Hash, topic: TopicId, author: &str) -> Result<(), Missed> {
-        if self.blobs.has(hash).await {
+    /// Fetches the blobs this device lacks, in order, from whoever has them,
+    /// over one connection for as long as it serves them.
+    async fn fetch(&self, hashes: &[Hash], topic: TopicId, author: &str) -> Result<(), Missed> {
+        let mut missing = Vec::new();
+        for hash in hashes {
+            if !self.blobs.has(*hash).await {
+                missing.push(*hash);
+            }
+        }
+        if missing.is_empty() {
             return Ok(());
         }
         let mut missed = Missed::Failed("nobody who has it could be reached".to_string());
-        for connection in self.connections(topic, author).await {
-            match self.fetch_from(connection, hash).await {
-                Ok(()) => return Ok(()),
-                Err(Missed::TooLarge(size)) => return Err(Missed::TooLarge(size)),
-                Err(failed) => missed = failed,
+        for provider in self.providers(topic, author) {
+            let Some(connection) = self.connect(provider).await else {
+                continue;
+            };
+            while let Some(hash) = missing.first().copied() {
+                match fetch_capped(&self.blobs, connection.clone(), hash).await {
+                    Ok(()) => {
+                        let _ = self.arrived.send(blob_hash(hash));
+                        missing.remove(0);
+                    }
+                    Err(Missed::TooLarge(size)) => return Err(Missed::TooLarge(size)),
+                    Err(failed) => {
+                        missed = failed;
+                        break;
+                    }
+                }
+            }
+            if missing.is_empty() {
+                return Ok(());
             }
         }
         Err(missed)
     }
 
-    /// Asks the blob's size first, so nobody can fill this device.
-    async fn fetch_from(&self, connection: Connection, hash: Hash) -> Result<(), Missed> {
-        if self.blobs.has(hash).await {
-            return Ok(());
-        }
-        fetch_capped(&self.blobs, connection, hash).await?;
-        let _ = self.arrived.send(blob_hash(hash));
-        Ok(())
-    }
-
     /// The bundle's list first, then whichever of its files this device
     /// lacks: those that did not change since a bundle it has, it has.
     async fn fetch_bundle(&self, root: Hash, topic: TopicId, author: &str) -> Result<(), Missed> {
-        self.fetch(root, topic, author).await?;
-        let links = self
-            .blobs
-            .store()
-            .get_bytes(root)
-            .await
-            .map_err(|error| Missed::Failed(error.to_string()))?;
-        let links = HashSeq::try_from(links)
-            .map_err(|_| Missed::TooLarge(0))?
-            .iter()
-            .collect::<Vec<_>>();
+        self.fetch(&[root], topic, author).await?;
+        let links = links(&self.blobs, root).await?;
         self.state().in_bundles.insert(root);
+        let fetched = self.fetch(&links, topic, author).await;
+        // Whatever of it arrived is served, the rest once it does.
         for link in links {
-            self.fetch(link, topic, author).await?;
-            self.state().in_bundles.insert(link);
+            if self.blobs.has(link).await {
+                self.state().in_bundles.insert(link);
+            }
         }
-        Ok(())
+        fetched
     }
 
     /// Pushes blobs to the mailbox over iroh, as Dash Chat does before
@@ -553,6 +574,113 @@ impl ToolNode {
     /// The device's blob store.
     pub fn blobs(&self) -> &Blobs {
         &self.blob_sync.blobs
+    }
+}
+
+/// The bundle a link names, fetched from the mailbox at `mailbox` over
+/// `endpoint`: its list, then each file this device lacks, each asked its
+/// size first.
+pub async fn fetch_bundle_from_mailbox(
+    blobs: &Blobs,
+    endpoint: &iroh::Endpoint,
+    mailbox: EndpointAddr,
+    bundle: BundleHash,
+) -> Result<ToolBundle, String> {
+    let alpn = mailbox_alpn();
+    let connection = tokio::time::timeout(CONNECT_TIMEOUT, endpoint.connect(mailbox, &alpn))
+        .await
+        .map_err(|_| "the mailbox took too long to answer".to_string())?
+        .map_err(|error| error.to_string())?;
+    let root = iroh_hash(bundle);
+    let missed = |missed: Missed| match missed {
+        Missed::TooLarge(size) => format!("a blob of it weighs {size} bytes"),
+        Missed::Failed(reason) => reason,
+    };
+    if !blobs.has(root).await {
+        fetch_capped(blobs, connection.clone(), root)
+            .await
+            .map_err(missed)?;
+    }
+    for link in links(blobs, root).await.map_err(missed)? {
+        if !blobs.has(link).await {
+            fetch_capped(blobs, connection.clone(), link)
+                .await
+                .map_err(missed)?;
+        }
+    }
+    blobs
+        .read_bundle(bundle)
+        .await
+        .map_err(|error| error.to_string())?
+        .ok_or_else(|| "it is not a bundle".to_string())
+}
+
+/// What a bundle's list names: the blob with the names in it, then each
+/// file.
+async fn links(blobs: &Blobs, root: Hash) -> Result<Vec<Hash>, Missed> {
+    let links = blobs
+        .store()
+        .get_bytes(root)
+        .await
+        .map_err(|error| Missed::Failed(error.to_string()))?;
+    Ok(HashSeq::try_from(links)
+        .map_err(|_| Missed::Failed("it is not a bundle".to_string()))?
+        .iter()
+        .collect())
+}
+
+impl ToolNode {
+    /// Refused unless the whole bundle is on this device.
+    pub(crate) async fn has_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
+        match self.blobs().read_bundle(bundle).await {
+            Ok(Some(_)) => Ok(()),
+            Ok(None) => Err(ToolNodeError::Blobs(format!(
+                "the bundle {bundle} is not on this device"
+            ))),
+            Err(error) => Err(ToolNodeError::Blobs(error.to_string())),
+        }
+    }
+
+    /// Hands every blob of the bundle to the mailboxes this node reaches,
+    /// and waits until they hold it, up to `patience`. False if they don't
+    /// by then.
+    pub async fn hand_bundle_to_mailboxes(&self, bundle: BundleHash, patience: Duration) -> bool {
+        let blobs = self.blobs().bundle_blobs(bundle).await;
+        let handed = async {
+            let mut announced = HashSet::new();
+            loop {
+                let mailboxes = self.mailboxes.active_mailbox_ids().borrow().clone();
+                let mut all_held = !mailboxes.is_empty();
+                for mailbox in mailboxes {
+                    let Some(tracked) = self.mailboxes.tracked_mailbox(&mailbox).await else {
+                        all_held = false;
+                        continue;
+                    };
+                    let client = tracked.client().await;
+                    if announced.insert(mailbox.clone()) {
+                        let delivery = mailbox_client::blobs::blob_delivery::BlobDelivery::new(
+                            client.clone(),
+                            Some(Arc::new(crate::mailbox::BlobsReader(self.blobs().clone()))),
+                            self.mailboxes.blob_tracker().clone(),
+                            self.mailboxes.upload_tracker(),
+                        );
+                        if delivery.publish(blobs.clone()).await.is_err() {
+                            announced.remove(&mailbox);
+                        }
+                    }
+                    for blob in &blobs {
+                        if !client.has_blob(*blob).await.unwrap_or(false) {
+                            all_held = false;
+                        }
+                    }
+                }
+                if all_held {
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+        };
+        tokio::time::timeout(patience, handed).await.is_ok()
     }
 }
 

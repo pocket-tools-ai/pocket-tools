@@ -35,9 +35,9 @@ pub fn version_op(tool: &Tool, hash: &str, seq: u64, deps: &[&str]) -> tool_node
         author: tool.genesis().unwrap().author.clone(),
         timestamp: seq,
         op_type: "version".to_string(),
-        payload: json!({ "bundle": tool.bundle().hash().unwrap(), "rules": tool.rules_hash() }),
+        payload: json!({ "bundle": tool.bundle().hash(), "rules": tool.rules_hash() }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
-        blobs: Vec::new(),
+        blobs: vec![tool::BlobHash::from(*tool.bundle().hash().as_bytes())],
         rules: String::new(),
     }
 }
@@ -62,15 +62,33 @@ pub async fn open_list(
     let author = author.verifying_key().to_hex();
     let tool = list_tool_of(&author, "");
     let rules = tool.rules_hash();
-    let bundle = tool.bundle().hash().unwrap();
-    let blobs = tool_node::Blobs::open(&dir.join("blobs")).await.unwrap();
-    let node = tool_node::ToolNode::open(tool, credentials.clone(), blobs, bundles(), dir)
+    let blobs = blobs_in(dir).await;
+    // As on a device that has the tool installed.
+    let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
+    blobs.keep_running(tool.network_id(), bundle).await.unwrap();
+    let node = tool_node::ToolNode::open(tool, credentials.clone(), blobs, dir)
         .await
         .unwrap();
     if node.author() == author && node.store().versions().unwrap().is_empty() {
         node.publish_version(bundle, rules, None).await.unwrap();
     }
     node
+}
+
+/// The device's blobs, in `dir`: opened once, as the app does, since a store
+/// is only open in one place at a time.
+pub async fn blobs_in(dir: &std::path::Path) -> tool_node::Blobs {
+    static OPEN: std::sync::LazyLock<
+        std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, tool_node::Blobs>>,
+    > = std::sync::LazyLock::new(Default::default);
+    if let Some(open) = OPEN.lock().unwrap().get(dir) {
+        return open.clone();
+    }
+    let blobs = tool_node::Blobs::open(&dir.join("blobs")).await.unwrap();
+    OPEN.lock()
+        .unwrap()
+        .insert(dir.to_path_buf(), blobs.clone());
+    blobs
 }
 
 /// Waits until the author's version has reached the device, so it can write.
@@ -159,23 +177,4 @@ pub fn published(
         blobs: Vec::new(),
         rules: list_rules(),
     }
-}
-
-/// Zips kept in memory, shared by every device of a test as a mailbox would.
-#[derive(Default)]
-pub struct MemoryBundles(std::sync::Mutex<std::collections::HashMap<tool::BundleHash, Vec<u8>>>);
-
-#[async_trait::async_trait]
-impl tool_node::Bundles for MemoryBundles {
-    async fn fetch(&self, hash: &tool::BundleHash) -> Result<Vec<u8>, String> {
-        let kept = self.0.lock().unwrap().get(hash).cloned();
-        kept.ok_or_else(|| format!("nobody has the zip {hash}"))
-    }
-}
-
-/// The zips every fixture device shares.
-pub fn bundles() -> Arc<dyn tool_node::Bundles> {
-    static BUNDLES: std::sync::LazyLock<Arc<MemoryBundles>> =
-        std::sync::LazyLock::new(|| Arc::new(MemoryBundles::default()));
-    BUNDLES.clone()
 }

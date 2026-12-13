@@ -57,8 +57,12 @@ export const listTopics = () => call('listTopics');
  * hashes in `blobs`: they travel with the operation, and its rules see them
  * as `op.blobs`. Rejects if the tool's rules refuse it.
  */
-export const createOperation = (topicId, opType, payload, { blobs = [] } = {}) =>
-	call('createOperation', topicId, opType, payload, { blobs });
+export const createOperation = (
+	topicId,
+	opType,
+	payload,
+	{ blobs = [] } = {},
+) => call('createOperation', topicId, opType, payload, { blobs });
 
 /**
  * Keeps bytes on this device (a `Uint8Array`, an `ArrayBuffer` or a `Blob`),

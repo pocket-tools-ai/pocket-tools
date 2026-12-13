@@ -26,7 +26,7 @@ async fn a_tool_whose_rules_break_its_scenarios_is_not_installed() {
     let removes_nothing =
         r#"{ "items": [{ "type": "remove-item", "payload": { "item": "nothing" } }] }"#;
     files.insert("scenarios.json".to_string(), removes_nothing.into());
-    let refused = joan.tools.check(bundle(files).to_zip().unwrap()).await;
+    let refused = joan.tools.check(bundle(files)).await;
     assert!(
         matches!(&refused, Err(ToolsError::Tool(tool::ToolError(problems)))
             if problems[0].file == "scenarios.json"),
@@ -99,9 +99,9 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
     assert_eq!(author, marta.author());
 
     // Installing it again finds it installed.
-    let zip = joan.tools.zip(&joans).await.unwrap();
+    let files = joan.tools.bundle(&joans).await.unwrap();
     assert_eq!(
-        joan.tools.check(zip).await.unwrap().err(),
+        joan.tools.check(files).await.unwrap().err(),
         Some(joans.clone())
     );
 
@@ -395,11 +395,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
             .collect(),
     );
     let rules = forgetful.clone().compile().unwrap().rules_hash();
-    let hash = marta
-        .sharing
-        .share(forgetful.to_zip().unwrap())
-        .await
-        .unwrap();
+    let (hash, _kept) = marta.blobs.put_bundle(&forgetful).await.unwrap();
     let node = marta.tools.open(&compra).await.unwrap();
     node.publish_version(hash, rules, None).await.unwrap();
 
@@ -430,11 +426,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
 
     // New rules, published as if they were the old ones.
     let relabelled = bundle(with_quantities("Compra")).as_version_after(&current);
-    let hash = marta
-        .sharing
-        .share(relabelled.to_zip().unwrap())
-        .await
-        .unwrap();
+    let (hash, _kept) = marta.blobs.put_bundle(&relabelled).await.unwrap();
     {
         let node = marta.tools.open(&compra).await.unwrap();
         node.publish_version(hash, old_rules, None).await.unwrap();
@@ -487,11 +479,7 @@ async fn a_version_with_another_genesis_is_refused() {
         "genesis.json".to_string(),
         serde_json::to_vec(&genesis).unwrap(),
     );
-    let hash = marta
-        .sharing
-        .share(bundle(files).to_zip().unwrap())
-        .await
-        .unwrap();
+    let (hash, _kept) = marta.blobs.put_bundle(&bundle(files)).await.unwrap();
     {
         let node = marta.tools.open(&compra).await.unwrap();
         node.publish_version(hash, rules, None).await.unwrap();
@@ -559,8 +547,8 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     assert_ne!(its_network, network);
 
     let (first, second) = tokio::join!(
-        pere.tools.check(another_look.to_zip().unwrap()),
-        pere.tools.check(another_author.to_zip().unwrap()),
+        pere.tools.check(another_look),
+        pere.tools.check(another_author),
     );
     assert!(matches!(first, Err(ToolsError::Refused(_))));
     assert!(matches!(second, Err(ToolsError::Refused(_))));
@@ -611,10 +599,10 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
     let pere = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     marta.share(&compra).await;
-    let zip = marta.tools.zip(&compra).await.unwrap();
+    let files = marta.tools.bundle(&compra).await.unwrap();
 
     // Checked, and then the person does not install it.
-    let checked = pere.tools.check(zip).await.unwrap().unwrap();
+    let checked = pere.tools.check(files).await.unwrap().unwrap();
     assert_eq!(checked.manifest.name, "Compra");
     assert!(networks_on(&pere).is_empty(), "{:?}", networks_on(&pere));
     assert!(pere.tools.recorded().is_empty());

@@ -31,20 +31,16 @@ pub enum AppNodeError {
     Endpoint(String),
 }
 
-/// Enough for any of the person's devices to fetch the tool's zip by its
-/// hash and join the network its data lives in.
+/// Enough for any of the person's devices to fetch the tool's bundle by
+/// its hash and join the network its data lives in.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolRecord {
     /// Named after its genesis, the same whatever version it runs. A tool
     /// and its network are one: written as hex, this is the tool's id.
     pub network_id: NetworkId,
-    /// The zip the tool runs.
+    /// The bundle the tool runs.
     pub bundle_hash: BundleHash,
-    /// Shared by link, or installed from someone: its author's newer
-    /// versions go to the mailbox for others to fetch. A tool never shared
-    /// stays on the device.
-    pub shared: bool,
 }
 
 impl ToolRecord {
@@ -220,7 +216,6 @@ mod tests {
         let record = ToolRecord {
             network_id: "b".repeat(64).parse().unwrap(),
             bundle_hash: "a".repeat(64).parse().unwrap(),
-            shared: false,
         };
 
         let node = AppNode::open(credentials.clone(), dir.path())

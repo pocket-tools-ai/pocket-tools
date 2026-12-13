@@ -179,3 +179,62 @@ async fn only_the_network_gets_blobs_and_only_those_operations_name() {
     assert!(size_from(&node, iroh_blobs::ALPN, named).await.is_err());
     node.close().await;
 }
+
+/// The list, written anew with another look.
+fn restyled_list(previous: &tool::Tool) -> tool::Tool {
+    let mut files = previous.files().clone();
+    files.insert("style.css".to_string(), b"h1 { color: teal }".to_vec());
+    tool::ToolBundle::new(files)
+        .unwrap()
+        .as_version_after(previous)
+        .compile()
+        .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_version_brings_only_the_files_that_changed() {
+    let (_mailbox, url) = mailbox().await;
+    let martas_dir = tempfile::tempdir().unwrap();
+    let joans_dir = tempfile::tempdir().unwrap();
+    let martas = Credentials::generate();
+    let marta = open_list(martas_dir.path(), &martas, &martas).await;
+    marta.connect_mailbox(&url).await;
+    let first = marta.store().tool().clone();
+    let first_bundle = first.bundle().hash();
+
+    let joan = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
+    joan.connect_mailbox(&url).await;
+    until("Joan has the first version's bundle", async || {
+        joan.blobs().read_bundle(first_bundle).await.unwrap()
+    })
+    .await;
+
+    let mut arrived = joan.blobs_arrived();
+    let next = restyled_list(&first);
+    let (next_bundle, _kept) = marta.blobs().put_bundle(next.bundle()).await.unwrap();
+    marta
+        .publish_version(next_bundle, next.rules_hash(), None)
+        .await
+        .unwrap();
+    let bundle = until("Joan has the new version's bundle", async || {
+        joan.blobs().read_bundle(next_bundle).await.unwrap()
+    })
+    .await;
+    assert_eq!(bundle.files()["style.css"], b"h1 { color: teal }");
+
+    let mut fetched = Vec::new();
+    while let Ok(hash) = arrived.try_recv() {
+        fetched.push(hash);
+    }
+    fetched.sort();
+    // The bundle's list and the one file that changed: its names, and every
+    // other file, Joan had already.
+    let mut changed = vec![
+        tool::BlobHash::from(*next_bundle.as_bytes()),
+        tool::BlobHash::of(b"h1 { color: teal }"),
+    ];
+    changed.sort();
+    assert_eq!(fetched, changed);
+    marta.close().await;
+    joan.close().await;
+}

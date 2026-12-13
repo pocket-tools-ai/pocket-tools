@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import type { ToolApiForTests } from '../../ui/src/lib/e2e.ts';
@@ -207,17 +206,52 @@ export async function sharedLink(app: App): Promise<string> {
 	return `einesdebutxaca://install${new URL(webLink).search}`;
 }
 
-/** Hands the fixture to the mailbox and returns the link to it. Whoever
- * installs it first makes it their own tool: anyone else joins it through
- * the link they share. */
+/** Hands the fixture's files to the mailbox as a bundle, an iroh-blobs
+ * collection, and returns the link to it. Whoever installs it first makes it
+ * their own tool: anyone else joins it through the link they share. */
 export async function linkTo(mailbox: Mailbox, name: string): Promise<string> {
-	const file = toolFile(name, mkdtempSync(path.join(tmpdir(), 'tools-')));
-	const response = await fetch(`${mailbox.url}/blobs/upload`, {
-		method: 'POST',
-		body: readFileSync(file),
-	});
-	if (!response.ok)
-		throw new Error(`the mailbox did not take ${name}: ${response.status}`);
-	const { hash } = (await response.json()) as { hash: string };
-	return `einesdebutxaca://install?tool=${hash}`;
+	const root = path.join(import.meta.dirname, '..', 'fixtures', name);
+	const files = (readdirSync(root, { recursive: true }) as string[])
+		.map(file => file.split(path.sep).join('/'))
+		.filter(file => statSync(path.join(root, file)).isFile())
+		.sort();
+	const upload = async (bytes: Uint8Array) => {
+		const response = await fetch(`${mailbox.url}/blobs/upload`, {
+			method: 'POST',
+			body: bytes,
+		});
+		if (!response.ok)
+			throw new Error(`the mailbox did not take ${name}: ${response.status}`);
+		return ((await response.json()) as { hash: string }).hash;
+	};
+	const hashes: string[] = [];
+	for (const file of files) {
+		hashes.push(await upload(readFileSync(path.join(root, file))));
+	}
+	// The collection's names, as iroh-blobs writes them with postcard: its
+	// header, then each name after its length.
+	const names = [
+		Buffer.from('CollectionV0.'),
+		varint(files.length),
+		...files.flatMap(file => [
+			varint(Buffer.byteLength(file)),
+			Buffer.from(file),
+		]),
+	];
+	const meta = await upload(Buffer.concat(names));
+	const links = Buffer.concat(
+		[meta, ...hashes].map(hash => Buffer.from(hash, 'hex')),
+	);
+	return `einesdebutxaca://install?tool=${await upload(links)}`;
+}
+
+function varint(value: number): Buffer {
+	const bytes: number[] = [];
+	do {
+		let byte = value & 0x7f;
+		value >>>= 7;
+		if (value > 0) byte |= 0x80;
+		bytes.push(byte);
+	} while (value > 0);
+	return Buffer.from(bytes);
 }

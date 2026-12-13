@@ -5,11 +5,15 @@
 //! author accepts it and publishes it as a version.
 
 use serde::Serialize;
-use tool::{BundleHash, ToolBundle};
-use tool_node::{ChangeRequest, MAX_UNPACKED_BYTES, Member, NodeError, Op, Topic, Version};
+use std::sync::Arc;
 
-use super::{Tools, ToolsError, off_the_runtime, versions::next_version};
-use crate::links::MAX_ZIP_BYTES;
+use tool::{BundleHash, Tool, ToolBundle};
+use tool_node::{ChangeRequest, Member, NodeError, Op, Topic, Version};
+
+use super::{Tools, ToolsError, versions::next_version};
+
+/// How long accepting a change waits for its bundle to arrive.
+const BUNDLE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 
 /// What became of an edit.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -69,7 +73,7 @@ impl Tools {
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
         let current = self.get(tool_id).await?;
-        let (next, zip) = next_version(files, &current, record.bundle_hash).await?;
+        let next = next_version(files, &current, record.bundle_hash).await?;
         if self.is_author(&current)? {
             let version = self.publish_next(record, &current, next, None).await?;
             return Ok(EditOutcome::Published { version });
@@ -89,8 +93,8 @@ impl Tools {
                                 .to_string(),
                         )
                     })?;
-                // The author fetches it from the mailbox.
-                let bundle_hash = self.sharing.share(zip).await?;
+                // Kept until the request names it, which takes it to the author.
+                let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
                 let request =
                     node.publish_change_request(bundle_hash, rules, &based_on.hash, summary);
                 Ok::<_, ToolsError>(request.await?)
@@ -189,22 +193,8 @@ impl Tools {
                     .to_string(),
             ));
         }
-        let zip = self.sharing.fetch(&request.bundle).await?;
-        if zip.len() as u64 > MAX_ZIP_BYTES {
-            return Err(ToolsError::Refused(format!(
-                "the change is larger than {MAX_ZIP_BYTES} bytes"
-            )));
-        }
-        let files =
-            off_the_runtime(move || Ok(ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES)?)).await?;
-        // Whoever the zip came from, it must be the one the request names,
-        // with the rules it says: that is what the author was told.
-        if files.hash()? != request.bundle {
-            return Err(ToolsError::Refused(
-                "the zip that arrived is not the one the change names".to_string(),
-            ));
-        }
-        let (next, _) = next_version(files, &current, record.bundle_hash).await?;
+        let files = self.change_arrived(&current, request.bundle).await?;
+        let next = next_version(files, &current, record.bundle_hash).await?;
         if next.rules_hash() != request.rules {
             return Err(ToolsError::Refused(
                 "its rules are not the ones it names".to_string(),
@@ -212,6 +202,32 @@ impl Tools {
         }
         self.publish_next(record, &current, next, Some(&request.hash))
             .await
+    }
+
+    /// The files a change request names, once they have arrived: the
+    /// author's node fetches them as it gets the request, from whoever asked
+    /// or from the mailbox. Whoever calls holds the tool's changes.
+    async fn change_arrived(
+        &self,
+        current: &Arc<Tool>,
+        bundle: BundleHash,
+    ) -> Result<ToolBundle, ToolsError> {
+        let arrived = self
+            .with_node(current.clone(), async |node| {
+                let waiting = async {
+                    loop {
+                        if let Ok(Some(files)) = node.blobs().read_bundle(bundle).await {
+                            return files;
+                        }
+                        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                    }
+                };
+                tokio::time::timeout(BUNDLE_TIMEOUT, waiting).await.ok()
+            })
+            .await?;
+        arrived.ok_or_else(|| {
+            ToolsError::Refused("the change has not arrived yet: try again in a moment".to_string())
+        })
     }
 
     /// The tool's versions and open change requests, as this device has
