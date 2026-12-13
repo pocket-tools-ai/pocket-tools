@@ -82,6 +82,8 @@ export interface Change {
 	said: string;
 	/** Whether the tool on show is other than before. */
 	changed: boolean;
+	/** What the tool is called after it. */
+	name: string;
 }
 
 /** What became of a tool editor's draft when the person was done. */
@@ -156,6 +158,12 @@ export class Backend {
 	 * done; resolves with the editor's id. */
 	createInEditor(name: string) {
 		return invoke<string>('create_in_editor', { name });
+	}
+
+	/** Gives the editor's draft another name, without the coding agent;
+	 * resolves with the name as it was kept. */
+	renameDraft(editorId: string, name: string) {
+		return invoke<string>('rename_draft', { editorId, name });
 	}
 
 	/** Has the coding agent change the editor's draft. Rejects with

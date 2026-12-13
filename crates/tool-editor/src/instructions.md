@@ -41,6 +41,8 @@ Also there: `listTopics()`, `me()` (this person's id, the `author` of what they 
 
 There is one log per author and no server: the tool builds what it shows from everyone's operations. To edit or delete something, write an operation whose payload names the hash of the operation it is about.
 
+The person renames the tool in the app, which changes only `name` in `manifest.json`. So where the tool shows its own name, it reads it from there: `(await (await fetch('./manifest.json')).json()).name`. A name is one to three words.
+
 Make it for a phone: large touch targets, readable text, light and dark (`color-scheme: light dark`), the person's language.
 
 ## The rules: topics/

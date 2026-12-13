@@ -27,6 +27,8 @@ pub use model::{Block, Message, Model, ModelError, Request, Role, ToolSpec};
 use tools::{Draft, Mode};
 
 const INSTRUCTIONS: &str = include_str!("instructions.md");
+const MANIFEST: &str = "manifest.json";
+const NAME_IT: &str = "\n\nThe tool is new, and its name only holds its place. Give it a working name too, as `name` in manifest.json: one to three words in the language of the request.";
 /// How many times the model may answer within one request.
 const MAX_TURNS: usize = 40;
 /// Past this the oldest requests shrink to what was asked and answered. In
@@ -41,6 +43,8 @@ pub enum EditorError {
     Model(#[from] ModelError),
     #[error("the change took too many steps and was dropped")]
     TooManySteps,
+    #[error("the tool's manifest can't be read: {0}")]
+    UnreadableManifest(String),
 }
 
 /// What came of a change request.
@@ -50,6 +54,8 @@ pub struct Change {
     pub said: String,
     /// Whether the draft is other than before.
     pub changed: bool,
+    /// What the tool is called after it.
+    pub name: String,
 }
 
 /// One request and everything said while it lasted.
@@ -79,6 +85,8 @@ pub struct Editor {
     draft: ToolBundle,
     exchanges: Vec<Exchange>,
     changes: Vec<String>,
+    /// Until it is renamed or changed, the first change names it too.
+    placeholder_name: bool,
 }
 
 impl Editor {
@@ -98,7 +106,23 @@ impl Editor {
             began,
             exchanges: Vec::new(),
             changes: Vec::new(),
+            placeholder_name: false,
         }
+    }
+
+    /// For a tool whose name only holds its place, such as a blank one: the
+    /// coding model names it with the first change, unless it is renamed
+    /// first.
+    pub fn with_placeholder_name(mut self) -> Self {
+        self.placeholder_name = true;
+        self
+    }
+
+    /// The name in the draft's manifest.
+    pub fn name(&self) -> String {
+        let manifest = self.draft.read(MANIFEST).unwrap_or_default();
+        let manifest: serde_json::Value = serde_json::from_str(&manifest).unwrap_or_default();
+        manifest["name"].as_str().unwrap_or_default().to_string()
     }
 
     /// The tool's files with every finished change in them. Its genesis and
@@ -128,14 +152,53 @@ impl Editor {
     /// this returns that it changed: dropping the call midway, an error, or
     /// a model that gives up leave nothing behind.
     pub async fn request_change(&mut self, request: &str) -> Result<Change, EditorError> {
-        let asked = format!("Change request: {request}");
+        let mut asked = format!("Change request: {request}");
+        if self.placeholder_name {
+            asked.push_str(NAME_IT);
+        }
         let (said, files) = self.answer_on_a_copy(Mode::Change, asked).await?;
         let changed = files != self.draft;
         if changed {
             self.draft = files;
             self.changes.push(said.clone());
+            self.placeholder_name = false;
         }
-        Ok(Change { said, changed })
+        Ok(Change {
+            said,
+            changed,
+            name: self.name(),
+        })
+    }
+
+    /// Gives the draft another name, at once: no model is asked. An icon
+    /// that is still the first letter of the old name becomes the first
+    /// letter of the new one.
+    pub fn rename(&mut self, name: &str) -> Result<(), EditorError> {
+        fn unreadable(why: impl ToString) -> EditorError {
+            EditorError::UnreadableManifest(why.to_string())
+        }
+        let text = self.draft.read(MANIFEST).map_err(unreadable)?;
+        let mut manifest: serde_json::Value = serde_json::from_str(&text).map_err(unreadable)?;
+        if !manifest.is_object() {
+            return Err(unreadable("it is not an object"));
+        }
+        let old_name = manifest["name"].as_str().unwrap_or_default().to_string();
+        let icon = manifest["icon"].as_str().map(str::to_string);
+        manifest["name"] = name.into();
+        let mut draft = self.draft.clone();
+        draft
+            .write(MANIFEST, &format!("{manifest:#}\n"))
+            .map_err(unreadable)?;
+        if let Some(icon) = icon
+            && draft.read(&icon).ok() == Some(blank::letter_icon(&old_name))
+        {
+            draft
+                .write(&icon, &blank::letter_icon(name))
+                .map_err(unreadable)?;
+        }
+        self.draft = draft;
+        self.placeholder_name = false;
+        Ok(())
     }
 
     /// Answers a question about the tool as the draft has it. Nothing

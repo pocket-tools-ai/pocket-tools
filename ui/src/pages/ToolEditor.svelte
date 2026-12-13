@@ -47,7 +47,8 @@
 		f7router: { back(): void };
 	} = $props();
 
-	const name = $derived(f7route.query.name ?? '');
+	/** It changes here, by renaming. */
+	let name = $state(untrack(() => f7route.query.name ?? ''));
 	/** A tool that begins here, from nothing. */
 	const fresh = $derived(f7route.query.fresh !== undefined);
 	const editorId = $derived(f7route.params.editorId);
@@ -61,6 +62,10 @@
 	let caption = $state('');
 	let typed = $state('');
 	let changed = $state(false);
+	/** A change request went through: the tool is no longer blank. */
+	let built = $state(false);
+	/** A new tool, empty yet: the editor asks which tool it will be. */
+	const begins = $derived(fresh && !built);
 	/** `off` where there is no voice to be had; `muted` by the person. */
 	let voiceState = $state<'off' | 'connecting' | 'listening' | 'muted'>('off');
 	let speaking = $state(false);
@@ -115,6 +120,8 @@
 			const told = await backend.requestChange(editorId, asked);
 			if (told.changed) {
 				changed = true;
+				built = true;
+				name = told.name || name;
 				reloadCount++;
 			}
 			caption = told.said;
@@ -145,9 +152,31 @@
 
 	const stop = () => backend.stopRequest(editorId);
 
+	/** Also while a change runs: the name is then given once it is over. */
+	async function rename(asked: string): Promise<string> {
+		name = await backend.renameDraft(editorId, asked);
+		changed = true;
+		reloadCount++;
+		return name;
+	}
+
+	function offerToRename() {
+		f7.dialog.prompt(
+			m.editor_rename_prompt(),
+			m.editor_rename(),
+			typed => {
+				if (!typed.trim()) return;
+				rename(typed).catch(error =>
+					f7.dialog.alert(escapeHtml(String(error)), m.editor_rename()),
+				);
+			},
+			undefined,
+			escapeHtml(name),
+		);
+	}
+
 	async function talk() {
 		voiceState = 'connecting';
-		const begins = fresh && !changed;
 		const startedAt = Date.now();
 		try {
 			const session = await backend.voiceSession();
@@ -158,6 +187,8 @@
 				calls: {
 					requestChange: request => ask('change', request),
 					askQuestion: question => ask('question', question),
+					nameTool: async asked =>
+						`The tool is now called "${await rename(asked)}".`,
 					stop,
 				},
 				onSaid: said => (caption = said),
@@ -237,17 +268,30 @@
 	}
 
 	const hint = $derived(
-		voiceState === 'off'
-			? m.editor_hint_typing()
-			: voiceState === 'connecting'
-				? m.editor_hint_connecting()
-				: m.editor_hint_talking(),
+		voiceState === 'connecting'
+			? m.editor_hint_connecting()
+			: begins
+				? m.editor_new_tool_question()
+				: voiceState === 'off'
+					? m.editor_hint_typing()
+					: m.editor_hint_talking(),
 	);
 </script>
 
 <Page name="tool-editor" data-testid="tool-editor-page">
 	<!-- Through its snippets: what is passed as children comes after the title. -->
-	<Navbar title={name}>
+	<Navbar>
+		{#snippet title()}
+			<button
+				type="button"
+				class="name"
+				onclick={offerToRename}
+				aria-label={m.editor_rename()}
+				data-testid="editor-name"
+			>
+				{name}
+			</button>
+		{/snippet}
 		{#snippet left()}
 			<Link
 				iconOnly
@@ -287,7 +331,9 @@
 		<input
 			type="text"
 			bind:value={typed}
-			placeholder={m.editor_placeholder()}
+			placeholder={begins
+				? m.editor_new_tool_question()
+				: m.editor_placeholder()}
 			disabled={running !== undefined}
 			enterkeyhint="send"
 			onkeydown={event => {
@@ -356,6 +402,23 @@
 </Page>
 
 <style>
+	/* A title that renames, without looking like more than the title. */
+	.name {
+		max-width: 100%;
+		overflow: hidden;
+		border: 0;
+		padding: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		text-decoration: underline dotted;
+		text-decoration-color: var(--f7-navbar-subtitle-text-color, currentColor);
+		text-underline-offset: 4px;
+		cursor: pointer;
+	}
+
 	.editor {
 		display: flex;
 		flex-direction: column;

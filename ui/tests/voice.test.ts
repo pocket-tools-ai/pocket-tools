@@ -75,6 +75,7 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 	const heard = {
 		changes: [] as string[],
 		questions: [] as string[],
+		names: [] as string[],
 		said: [] as string[],
 		stops: 0,
 		closed: [] as string[],
@@ -90,6 +91,10 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 			askQuestion: async question => {
 				heard.questions.push(question);
 				return 'Diu Hola.';
+			},
+			nameTool: async name => {
+				heard.names.push(name);
+				return name;
 			},
 			stop: () => heard.stops++,
 			...overrides,
@@ -125,7 +130,7 @@ test('sound goes back and forth as 16-bit samples in base64', () => {
 	assert.equal(downsample(untouched, 16000, 16000), untouched);
 });
 
-test('a session starts with who is signed in, the instructions and the two calls', async () => {
+test('a session starts with who is signed in, the instructions and the calls', async () => {
 	const phone = new Phone();
 	const { options } = editor();
 
@@ -146,7 +151,7 @@ test('a session starts with who is signed in, the instructions and the two calls
 	const functions = setup.tools[0].functionDeclarations;
 	assert.deepEqual(
 		functions.map((declared: { name: string }) => declared.name),
-		['request_change', 'ask_question'],
+		['request_change', 'ask_question', 'name_tool'],
 	);
 	// Once it listens it is told to greet, and then hears the microphone.
 	assert.deepEqual(phone.sent[1], {
@@ -189,6 +194,7 @@ test("the model's calls reach the editor and are answered", async () => {
 				{ id: 'a', name: 'request_change', args: { request: 'títol verd' } },
 				{ id: 'b', name: 'ask_question', args: { question: 'què diu?' } },
 				{ id: 'c', name: 'delete_everything' },
+				{ id: 'd', name: 'name_tool', args: { name: 'Compra' } },
 			],
 		},
 	});
@@ -208,6 +214,8 @@ test("the model's calls reach the editor and are answered", async () => {
 	});
 	assert.deepEqual(answers.b.response, { error: 'the tool editor is busy' });
 	assert.match(answers.c.response.error, /no function delete_everything/);
+	assert.deepEqual(heard.names, ['Compra']);
+	assert.deepEqual(answers.d.response, { result: 'Compra' });
 });
 
 test('a call the model gave up on is stopped and not answered', async () => {

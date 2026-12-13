@@ -337,3 +337,59 @@ async fn it_remembers_what_was_asked_before() {
     }));
     assert_eq!(to_change.len(), 7);
 }
+
+#[test]
+fn renaming_writes_the_name_and_keeps_an_icon_of_its_own() {
+    let mut editor = Editor::new(Scripted::saying(Vec::new()), shopping_list());
+
+    editor.rename("Llista de la compra").unwrap();
+
+    assert_eq!(editor.name(), "Llista de la compra");
+    assert!(editor.is_changed());
+    let manifest: Value = serde_json::from_str(&file(&editor, "manifest.json")).unwrap();
+    assert_eq!(
+        manifest,
+        json!({ "name": "Llista de la compra", "icon": "icon.svg" })
+    );
+    assert_eq!(file(&editor, "icon.svg"), "<svg/>");
+}
+
+#[test]
+fn a_blank_tools_letter_follows_its_name() {
+    let blank = Arc::new(tool_editor::blank("Eina nova").compile().unwrap());
+    let mut editor = Editor::new(Scripted::saying(Vec::new()), blank);
+
+    editor.rename("compra").unwrap();
+
+    assert!(file(&editor, "icon.svg").contains(">C</text>"));
+}
+
+#[tokio::test]
+async fn the_first_change_names_a_tool_whose_name_holds_its_place() {
+    let model = Scripted::saying(vec![
+        retitle(),
+        says("El títol ara diu Llista."),
+        says("Res a canviar."),
+    ]);
+    let mut editor = Editor::new(model.clone(), shopping_list()).with_placeholder_name();
+
+    editor.request_change("una llista").await.unwrap();
+    editor.request_change("deixa-ho així").await.unwrap();
+
+    let sent = model.sent();
+    assert!(sent[0].messages[0].text().contains("working name"));
+    let last = sent[2].messages.last().unwrap();
+    assert!(!last.text().contains("working name"));
+}
+
+#[tokio::test]
+async fn a_tool_renamed_first_is_not_named_again() {
+    let model = Scripted::saying(vec![retitle(), says("El títol ara diu Llista.")]);
+    let mut editor = Editor::new(model.clone(), shopping_list()).with_placeholder_name();
+
+    editor.rename("Compres").unwrap();
+    let change = editor.request_change("una llista").await.unwrap();
+
+    assert_eq!(change.name, "Compres");
+    assert!(!model.sent()[0].messages[0].text().contains("working name"));
+}

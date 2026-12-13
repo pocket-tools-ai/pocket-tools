@@ -31,6 +31,17 @@ pub async fn create_in_editor(
     Ok(editors.create(&tools, &name).await?)
 }
 
+/// Gives the draft another name, without asking the coding agent. Resolves
+/// with the name as it was kept.
+#[tauri::command]
+pub async fn rename_draft(
+    editors: State<'_, Editors>,
+    editor_id: String,
+    name: String,
+) -> Result<String, CommandError> {
+    Ok(editors.rename(&editor_id, &name).await?)
+}
+
 /// Has the coding agent change the draft as asked. Resolves once the change
 /// passes every check, with what to tell the person; fails with `stopped`
 /// if `stop_request` cut it short, and the draft is then as it was.

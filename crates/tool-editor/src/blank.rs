@@ -1,6 +1,6 @@
 //! What a tool is before anything was asked of it: a name, an icon with its
-//! first letter, and an empty screen for a phone. The first change request
-//! makes it into something.
+//! first letter, and an empty screen for a phone with the name on top. The
+//! first change request makes it into something.
 
 use std::collections::BTreeMap;
 
@@ -14,9 +14,7 @@ fn escaped(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// The files of a new tool called `name`. It is nobody's until installed.
-pub fn blank(name: &str) -> ToolBundle {
-    let shown = escaped(name);
+pub(crate) fn letter_icon(name: &str) -> String {
     let letter: String = name
         .trim()
         .chars()
@@ -24,14 +22,20 @@ pub fn blank(name: &str) -> ToolBundle {
         .flat_map(char::to_uppercase)
         .collect();
     let letter = escaped(&letter);
-    let manifest = json!({ "name": name, "icon": "icon.svg" });
-    let icon = format!(
+    format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
 	<rect width="128" height="128" rx="28" fill="#2f6f5e"/>
 	<text x="64" y="64" text-anchor="middle" dominant-baseline="central" font-family="system-ui, sans-serif" font-size="72" font-weight="600" fill="#fff">{letter}</text>
 </svg>
 "##
-    );
+    )
+}
+
+/// The files of a new tool called `name`. It is nobody's until installed.
+pub fn blank(name: &str) -> ToolBundle {
+    let shown = escaped(name);
+    let manifest = json!({ "name": name, "icon": "icon.svg" });
+    let icon = letter_icon(name);
     let index = format!(
         r#"<!doctype html>
 <html>
@@ -66,6 +70,10 @@ pub fn blank(name: &str) -> ToolBundle {
 		<main></main>
 		<script type="module">
 			import * as tool from './__api.js';
+
+			// The person renames the tool in the app, without this file.
+			const manifest = await (await fetch('./manifest.json')).json();
+			document.querySelector('header').textContent = manifest.name;
 		</script>
 	</body>
 </html>

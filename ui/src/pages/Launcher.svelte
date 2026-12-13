@@ -64,22 +64,15 @@
 	}
 
 	/** A tool is made in the tool editor, by talking: it begins there from
-	 * nothing but a name. */
-	function createByTalking() {
-		f7.dialog.prompt(
-			m.launcher_create_name(),
-			m.launcher_make(),
-			async typed => {
-				const name = typed.trim();
-				if (!name) return;
-				try {
-					const editorId = await backend.createInEditor(name);
-					showEditor(editorId, name, true);
-				} catch (error) {
-					f7.dialog.alert(escapeHtml(String(error)), m.editor_open_failed());
-				}
-			},
+	 * nothing, under a name that holds its place until it has one. */
+	async function createByTalking() {
+		const name = m.editor_new_tool_name();
+		const editorId = await withPreloader(
+			m.editor_opening(),
+			m.editor_open_failed(),
+			() => backend.createInEditor(name),
 		);
+		if (editorId) showEditor(editorId, name, true);
 	}
 
 	/** A new tool of this device's from this one, under a name of its own. */

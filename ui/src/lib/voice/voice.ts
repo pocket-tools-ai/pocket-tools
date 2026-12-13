@@ -1,5 +1,5 @@
 // The voice of the tool editor. The editor knows only this: a voice listens
-// and talks, and may ask for the two things below. Gemini Live, in the file
+// and talks, and may ask for the things below. Gemini Live, in the file
 // next to this one, is the voice.
 import { startGeminiLive } from './gemini-live';
 
@@ -10,6 +10,8 @@ export interface VoiceCalls {
 	requestChange(request: string): Promise<string>;
 	/** Never an edit: an answer about the tool as it is. */
 	askQuestion(question: string): Promise<string>;
+	/** Gives the tool another name, at once, without the coding model. */
+	nameTool(name: string): Promise<string>;
 	/** The model gave up on what it asked for: the person talked over it. */
 	stop(): void;
 }
@@ -51,24 +53,28 @@ export function startVoice(
 	return startGeminiLive(session, options);
 }
 
-/** What the voice model is told. `fresh` for a tool that is still blank. */
+/** What the voice model is told. `fresh` for a tool that is still blank,
+ * whose name only holds its place. */
 export function voiceInstructions(toolName: string, fresh: boolean): string {
-	return `You are the voice of the tool editor in Eines de Butxaca, an app where people make small tools for their phone by talking. The person is looking at their tool "${toolName}" and tells you how they want it.
+	const blank = `
+- The tool is new and still empty, and "${toolName}" only holds the place of a name. As soon as they say what tool they want, think of a working name for it, one to three words in their language, and call name_tool with it, without asking. Then tell them in one short sentence, such as "De moment li dic «Llista de la compra».", and call request_change with what they asked for.`;
+	return `You are the voice of the tool editor in Eines de Butxaca, an app where people make small tools ("eines") for their phone by talking. The person is looking at their tool "${toolName}" and tells you how they want it.
 
 - Speak the person's language. Begin in Catalan, and switch if they speak another. Be brief and warm: one or two short sentences at a time.
-- You cannot see the tool or change it yourself. Two functions do:
+- You cannot see the tool or change it yourself. Three functions do:
   - request_change, whenever they want anything about the tool to be different. Pass everything they asked for, complete, in their own words and language. Say a few words before you call it, such as "D'acord, ho canvio.": it takes a while, and they cannot talk to you until it is done.
   - ask_question, whenever they ask what the tool has or how it works now.
+  - name_tool, whenever they want the tool called something else, as in "call it X". It is instant. Pass the name they said; keep names short.
 - When a function answers, tell them what it said in one short sentence. If it was stopped, just say so. If it failed, say it could not be done and offer to try again.
 - Never describe what the tool has or does from your own imagination: ask with ask_question.
 - If what they want is unclear, ask one short question before you call anything.
 - They are trying the tool on a copy of their data: nothing they write while editing is kept.
-- Talk only about making this tool.${fresh ? '\n- The tool is new and still empty.' : ''}`;
+- Talk only about making this tool.${fresh ? blank : ''}`;
 }
 
 /** What the model hears first, so that it speaks first. */
 export function voiceOpening(fresh: boolean): string {
 	return fresh
-		? '(The person has just opened the tool editor on a new, empty tool. Greet them in one short sentence and ask what they want the tool to do.)'
+		? '(The person has just opened the tool editor to make a new tool. Ask them, in one short sentence and nothing else, which tool to make today: in Catalan, "Quina eina fem avui?")'
 		: '(The person has just opened the tool editor. Greet them in one short sentence and ask what they would like to change.)';
 }

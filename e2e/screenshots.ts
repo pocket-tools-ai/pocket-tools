@@ -29,6 +29,9 @@ async function screensIn(theme: 'md' | 'ios') {
 	await mkdir(out, { recursive: true });
 	const device = path.join(dir, theme);
 	await mkdir(device);
+	// The tool editor opens only where there is an agent gateway; this one
+	// answers nothing, so the editor's voice stays off.
+	process.env.AGENT_GATEWAY_URL ??= 'http://127.0.0.1:9';
 
 	let app = await App.launch(device, mailbox.url);
 	await app.page('launcher-empty');
@@ -61,7 +64,8 @@ async function screensIn(theme: 'md' | 'ios') {
 	try {
 		await shot('3-launcher-empty');
 		await app.browser.$('[data-testid="launcher-make"]').click();
-		await shot('4-make-dialog');
+		await app.page('tool-editor-page');
+		await shotInBothModes('4-new-tool-editor');
 		await app.quit();
 
 		for (const tool of ['shopping-list', 'secret-lists']) {
@@ -87,9 +91,6 @@ async function screensIn(theme: 'md' | 'ios') {
 		await shot('9-share-dialog');
 		await app.quit();
 
-		// The tool editor opens only where there is an agent gateway; this one
-		// answers nothing, so the editor's voice stays off.
-		process.env.AGENT_GATEWAY_URL ??= 'http://127.0.0.1:9';
 		app = await App.launch(device, mailbox.url);
 		await app.page('launcher-page');
 		await shotInBothModes('7-launcher');

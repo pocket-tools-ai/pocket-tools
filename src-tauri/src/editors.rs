@@ -97,6 +97,14 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().expect("nothing panics while holding it")
 }
 
+fn tool_name(asked: &str) -> Result<String, EditorsError> {
+    let name: String = asked.trim().chars().take(MAX_NAME_CHARS).collect();
+    if name.is_empty() {
+        return Err(EditorsError::Refused("a tool needs a name".to_string()));
+    }
+    Ok(name)
+}
+
 async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
     let tool = off_the_runtime(move || Ok(files.compile()?)).await?;
     Ok(Arc::new(tool))
@@ -122,7 +130,11 @@ impl Editors {
         backend: MockBackend,
     ) -> Result<String, EditorsError> {
         let model = self.model.clone().ok_or(EditorsError::NoGateway)?;
-        let editor = Editor::new(model, running);
+        let mut editor = Editor::new(model, running);
+        // A tool made from nothing begins with a name for the time being.
+        if tool_id.is_none() {
+            editor = editor.with_placeholder_name();
+        }
         let session = Session {
             tool_id,
             shown: Mutex::new(Arc::new(editor.draft().clone())),
@@ -172,13 +184,20 @@ impl Editors {
     /// `name`, with no data. It becomes a tool only when the person is done.
     /// Gives the editor's id.
     pub async fn create(&self, tools: &Tools, name: &str) -> Result<String, EditorsError> {
-        let name: String = name.trim().chars().take(MAX_NAME_CHARS).collect();
-        if name.is_empty() {
-            return Err(EditorsError::Refused("a tool needs a name".to_string()));
-        }
-        let running = compiled(blank(&name)).await?;
+        let running = compiled(blank(&tool_name(name)?)).await?;
         let backend = MockBackend::new(tools.me()?, running.clone());
         self.start(None, running, backend)
+    }
+
+    /// Calls the draft `name`, at once, also while a change runs: then it is
+    /// renamed once the change is over. Gives the name as it was kept.
+    pub async fn rename(&self, editor_id: &str, name: &str) -> Result<String, EditorsError> {
+        let name = tool_name(name)?;
+        let session = self.session(editor_id)?;
+        let mut editor = session.editor.lock().await;
+        editor.rename(&name)?;
+        *locked(&session.shown) = Arc::new(editor.draft().clone());
+        Ok(name)
     }
 
     /// One file of the editor's draft, as it is after the last finished

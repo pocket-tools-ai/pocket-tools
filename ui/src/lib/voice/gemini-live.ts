@@ -1,7 +1,6 @@
 // Gemini's Live API as the tool editor's voice: one WebSocket through the
 // agent gateway, the microphone going up as 16 kHz PCM, the model's voice
-// coming down as 24 kHz PCM, and the editor's two calls declared as
-// functions.
+// coming down as 24 kHz PCM, and the editor's calls declared as functions.
 // https://ai.google.dev/api/live
 import {
 	MICROPHONE_RATE,
@@ -84,6 +83,20 @@ const FUNCTIONS = [
 				),
 			},
 			required: ['question'],
+		},
+	},
+	{
+		name: 'name_tool',
+		description:
+			'Gives the tool another name, at once, and answers with the name it now has. It changes nothing else.',
+		parameters: {
+			type: 'OBJECT',
+			properties: {
+				name: text(
+					"The tool's new name: one to three words, in the person's language.",
+				),
+			},
+			required: ['name'],
 		},
 	},
 ];
@@ -193,6 +206,8 @@ export function startGeminiLive(
 					response = {
 						result: await options.calls.askQuestion(asked('question')),
 					};
+				} else if (call.name === 'name_tool') {
+					response = { result: await options.calls.nameTool(asked('name')) };
 				} else {
 					response = { error: `There is no function ${call.name}` };
 				}

@@ -7,8 +7,8 @@ the change in it.
 
 ## What the person sees
 
-Long-press a tool in the launcher → **Edit**. Or **+**, and give the new
-tool a name.
+Long-press a tool in the launcher → **Edit**. Or **+**, which opens the
+editor on a new tool at once.
 
 - A bar on top with **Discard**, the tool's name and **Done**, and the tool
   under it, inset with rounded corners, running as it would outside the
@@ -19,6 +19,7 @@ tool a name.
 - A line of text under the tool says what was last answered, and a text box
   takes a change or a question typed instead of spoken, for when there is no
   microphone, no voice, or no wish to talk.
+- Tapping the name renames the tool. So does saying "call it Compra".
 
 ## The two models
 
@@ -33,6 +34,12 @@ voice model reaches the coding model through exactly two typed calls:
 
 So the app knows, before the coding model has done anything, whether the
 tool is about to change.
+
+A third call never reaches the coding model: **`name_tool(name)`** writes
+`name` in the draft's `manifest.json` at once, and the bar shows it. Tapping
+the name in the bar does the same. A name given while a change runs is
+written once the change is over. Since a name changes without the coding
+model, a tool that shows its own name reads it from `manifest.json`.
 
 While a change runs the microphone is not listened to. **Stop** is the only
 way to interrupt it, and it throws away whatever the change had done so far:
@@ -87,9 +94,18 @@ change.
 
 ## A tool from nothing
 
-**+** asks for a name and opens the editor on a blank tool: the name, an
-icon with its first letter, an empty screen (`tool_editor::blank`). Its
-stand-in backend starts empty.
+**+** opens the editor on a blank tool (`tool_editor::blank`): a name that
+only holds the place of one, "Eina nova", an icon with its first letter, and
+an empty screen with the name on top. Its stand-in backend starts empty.
+
+The voice opens asking "Quina eina fem avui?"; with no voice, the line under
+the tool and the text box ask it. Once the person says what they want, the
+voice thinks of a working name of one to three words, calls `name_tool` with
+it without asking, says "De moment li dic «Llista de la compra»", and asks
+for the change. What is typed instead goes to the coding model alone, which
+is told, with the first change, to give the tool a working name too. Either
+way the name is for now: renaming is a word or a tap away. An icon that is
+still the blank's letter follows the name.
 
 It is nobody's and nowhere until **Done**, which installs it as any tool
 that is nobody's yet: this device becomes its author, and its genesis names
@@ -155,9 +171,9 @@ Live talks.
 ## The voice module
 
 `ui/src/lib/voice`. The editor knows one interface: start, stop listening,
-close, and the two calls a voice model may make. `gemini-live.ts` is the one
+close, and the three calls a voice model may make. `gemini-live.ts` is the one
 implementation: a WebSocket through the agent gateway to the Live API, the
-microphone as 16 kHz PCM going up, 24 kHz PCM coming down, the two calls
+microphone as 16 kHz PCM going up, 24 kHz PCM coming down, the three calls
 declared as functions. `startVoice` starts it directly: another provider
 would be another file, and a choice between them there.
 

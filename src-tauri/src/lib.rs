@@ -209,6 +209,7 @@ pub fn run() {
             commands::tools::take_opened_files,
             commands::editor::open_editor,
             commands::editor::create_in_editor,
+            commands::editor::rename_draft,
             commands::editor::request_change,
             commands::editor::ask_question,
             commands::editor::stop_request,

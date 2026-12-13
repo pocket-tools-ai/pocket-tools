@@ -126,6 +126,7 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
         tool_editor::Change {
             said: "El títol ara diu Llista.".to_string(),
             changed: true,
+            name: "Compra".to_string(),
         }
     );
     // The editor shows the draft; the tool itself is as it was.
@@ -395,5 +396,26 @@ async fn a_tool_made_from_nothing_and_left_alone_never_exists() {
 
     assert_eq!(outcome, None);
     assert!(marta.tools.recorded().is_empty());
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
+    let (_mailbox, url) = mailbox().await;
+    let marta = Device::new(&url).await;
+    let (_model, editors) = editors();
+    let editor = editors.create(&marta.tools, "Eina nova").await.unwrap();
+
+    assert!(editors.rename(&editor, " ").await.is_err());
+    let kept = editors.rename(&editor, " Compra ").await.unwrap();
+    assert_eq!(kept, "Compra");
+    assert!(draft(&editors, &editor, "manifest.json").contains("\"Compra\""));
+    let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
+
+    let Some(Finished::Created { tool_id }) = outcome else {
+        panic!("the renamed draft should have become a tool: {outcome:?}");
+    };
+    let tool = marta.tools.get(&tool_id).await.unwrap();
+    assert_eq!(tool.manifest.name, "Compra");
     marta.close().await;
 }
