@@ -1,6 +1,9 @@
+use std::collections::HashMap;
+
+use futures::{Stream, StreamExt};
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::BundleHash;
+use tauri_plugin_subscriptions::subscription;
 
 use super::CommandError;
 
@@ -9,7 +12,7 @@ use crate::{
     opened_files::{self, OpenedFiles},
     pending_installs::PendingInstalls,
     sharing::Sharing,
-    tools::{ChangeRequestInfo, Tools},
+    tools::{ToolChangeRequests, Tools},
 };
 
 /// Removes the tool from this device, with its data, closing its window
@@ -146,28 +149,6 @@ pub async fn save_tool_file(
     Ok(())
 }
 
-/// The changes people asked the tool's author for that no version took in.
-#[tauri::command]
-pub async fn change_requests(
-    tools: State<'_, Tools>,
-    tool_id: String,
-) -> Result<Vec<ChangeRequestInfo>, CommandError> {
-    Ok(tools.change_requests(&tool_id).await?)
-}
-
-/// Takes a change request in, as the tool's author: everyone who has the
-/// tool moves to it. Gives the new version's hash.
-#[tauri::command]
-pub async fn accept_change_request(
-    tools: State<'_, Tools>,
-    tool_id: String,
-    change_request: String,
-) -> Result<BundleHash, CommandError> {
-    Ok(tools
-        .accept_change_request(&tool_id, &change_request)
-        .await?)
-}
-
 /// Clones the tool as a new tool of this device's, called `name`; gives the
 /// clone's id.
 #[tauri::command]
@@ -183,4 +164,27 @@ pub async fn clone_tool(
 #[tauri::command]
 pub fn take_opened_files(opened: State<'_, OpenedFiles>) -> Vec<String> {
     opened.take().into_iter().map(String::from).collect()
+}
+
+/// Every tool's change requests as this device is concerned with them: for
+/// the author those waiting for an answer, for anyone else their newest. Now
+/// and each time they or the tools change.
+#[subscription]
+pub async fn subscribe_to_change_requests(
+    tools: State<'_, Tools>,
+) -> Result<
+    impl Stream<Item = Result<HashMap<String, ToolChangeRequests>, String>> + use<>,
+    CommandError,
+> {
+    Ok(tools
+        .watch_change_requests()
+        .map(|requests| requests.map_err(|error| error.to_string())))
+}
+
+/// Opens every tool's network for a moment, so that change requests and
+/// their answers come in. Resolves once done.
+#[tauri::command]
+pub async fn catch_up_on_change_requests(tools: State<'_, Tools>) -> Result<(), CommandError> {
+    tools.catch_up().await;
+    Ok(())
 }

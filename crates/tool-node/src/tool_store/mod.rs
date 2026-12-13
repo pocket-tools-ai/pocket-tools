@@ -15,7 +15,10 @@ use tool::{
 
 use crate::{
     Database, NodeError, Op, Rejection, Topic, processors,
-    versions::{self, CHANGE_REQUEST_OP_TYPE, ChangeRequest, VERSION_OP_TYPE, Version},
+    versions::{
+        self, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, Decline, VERSION_OP_TYPE,
+        Version,
+    },
 };
 
 /// One tool's data on this device: its topics and operations, judged by its
@@ -242,7 +245,7 @@ impl ToolStore {
         Ok(self.database().set_blob_type(blob, mime)?)
     }
 
-    /// The change requests no version has accepted, oldest first.
+    /// Every change request, each as the author answered it, oldest first.
     pub fn change_requests(&self) -> Result<Vec<ChangeRequest>, NodeError> {
         Ok(versions::change_requests(
             &self.database(),
@@ -264,7 +267,7 @@ impl ToolStore {
             author,
             VERSION_OP_TYPE,
             payload,
-            version.bundle,
+            Some(version.bundle),
             version.accepts.as_deref(),
         )
     }
@@ -282,8 +285,26 @@ impl ToolStore {
             author,
             CHANGE_REQUEST_OP_TYPE,
             payload,
-            request.bundle,
+            Some(request.bundle),
             Some(&request.based_on),
+        )
+    }
+
+    /// Checks a decline `author` is about to publish, before it is signed,
+    /// and returns what it builds on: everything in the versions topic so
+    /// far, the request it declines among it.
+    pub fn prepare_decline(
+        &self,
+        author: &str,
+        decline: &Decline,
+    ) -> Result<Vec<String>, NodeError> {
+        let payload = serde_json::to_value(decline).map_err(crate::DatabaseError::from)?;
+        self.prepare_in_versions(
+            author,
+            DECLINE_OP_TYPE,
+            payload,
+            None,
+            Some(&decline.declines),
         )
     }
 
@@ -292,7 +313,7 @@ impl ToolStore {
         author: &str,
         op_type: &str,
         payload: Value,
-        bundle: BundleHash,
+        bundle: Option<BundleHash>,
         refers_to: Option<&str>,
     ) -> Result<Vec<String>, NodeError> {
         let database = self.database();
@@ -309,7 +330,10 @@ impl ToolStore {
             op_type: op_type.to_string(),
             payload,
             deps: deps.clone(),
-            blobs: vec![BlobHash::from(*bundle.as_bytes())],
+            blobs: bundle
+                .map(|bundle| BlobHash::from(*bundle.as_bytes()))
+                .into_iter()
+                .collect(),
             rules: String::new(),
         };
         versions::check(&database, &self.tool, self.genesis(), &draft)?.map_err(Rejection::from)?;

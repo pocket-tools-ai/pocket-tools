@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { App, View } from 'framework7-svelte';
 
+	import { backend } from './lib/backend';
 	import { installSharedTools } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
 	import { chosenTheme } from './lib/theme';
@@ -29,6 +30,23 @@
 		installSharedTools().catch(error =>
 			console.error('Could not follow shared links', error),
 		);
+	});
+
+	// Change requests and their answers come in while a tool's network
+	// runs: the app catches up when it starts and comes back to the
+	// foreground.
+	$effect(() => {
+		if (toolOfThisWindow) return;
+		const catchUp = () =>
+			backend
+				.catchUpOnChangeRequests()
+				.catch(error => console.error('Could not catch up', error));
+		const onVisible = () => {
+			if (document.visibilityState === 'visible') catchUp();
+		};
+		catchUp();
+		document.addEventListener('visibilitychange', onVisible);
+		return () => document.removeEventListener('visibilitychange', onVisible);
 	});
 </script>
 

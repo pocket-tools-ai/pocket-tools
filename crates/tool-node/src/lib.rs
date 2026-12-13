@@ -31,8 +31,8 @@ pub use tool_store::ToolStore;
 pub use topic::Topic;
 pub use updates::{Update, published_by_its_author};
 pub use versions::{
-    CHANGE_REQUEST_OP_TYPE, ChangeRequest, MAX_SUMMARY_CHARS, VERSION_OP_TYPE, Version,
-    VersionRejection,
+    CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, Decline, RequestState, VERSION_OP_TYPE,
+    Version, VersionRejection,
 };
 
 use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
@@ -380,20 +380,18 @@ impl ToolNode {
         };
         self.has_bundle(bundle).await?;
         let deps = self.store.prepare_version(&self.author(), &version)?;
-        self.publish_in_versions(VERSION_OP_TYPE, &version, deps, bundle)
+        self.publish_in_versions(VERSION_OP_TYPE, &version, deps, Some(bundle))
             .await
     }
 
     /// Asks the tool's author for a change: the whole edited bundle, whose
-    /// rules files have this hash, made on the version `based_on`. `summary`
-    /// says what changed. The bundle must be on this device, and travels
+    /// rules files have this hash, made on the version `based_on`. The bundle must be on this device, and travels
     /// with the request. Resolves with the request's hash.
     pub async fn publish_change_request(
         &self,
         bundle: BundleHash,
         rules: RulesHash,
         based_on: &str,
-        summary: &str,
     ) -> Result<String, ToolNodeError> {
         let request = ChangeRequest {
             hash: String::new(),
@@ -402,13 +400,24 @@ impl ToolNode {
             bundle,
             rules,
             based_on: based_on.to_string(),
-            summary: summary.to_string(),
+            state: RequestState::Waiting,
         };
         self.has_bundle(bundle).await?;
         let deps = self
             .store
             .prepare_change_request(&self.author(), &request)?;
-        self.publish_in_versions(CHANGE_REQUEST_OP_TYPE, &request, deps, bundle)
+        self.publish_in_versions(CHANGE_REQUEST_OP_TYPE, &request, deps, Some(bundle))
+            .await
+    }
+
+    /// Turns down a change request, as the tool's author. Resolves with the
+    /// decline's hash.
+    pub async fn decline_change_request(&self, request: &str) -> Result<String, ToolNodeError> {
+        let decline = Decline {
+            declines: request.to_string(),
+        };
+        let deps = self.store.prepare_decline(&self.author(), &decline)?;
+        self.publish_in_versions(DECLINE_OP_TYPE, &decline, deps, None)
             .await
     }
 
@@ -417,14 +426,17 @@ impl ToolNode {
         op_type: &str,
         payload: &impl serde::Serialize,
         deps: Vec<String>,
-        bundle: BundleHash,
+        bundle: Option<BundleHash>,
     ) -> Result<String, ToolNodeError> {
         let envelope = Envelope {
             deps,
             op_type: op_type.to_string(),
             payload: serde_json::to_value(payload)
                 .map_err(|error| ToolNodeError::Publish(error.to_string()))?,
-            blobs: vec![BlobHash::from(*bundle.as_bytes())],
+            blobs: bundle
+                .map(|bundle| BlobHash::from(*bundle.as_bytes()))
+                .into_iter()
+                .collect(),
             rules: String::new(),
         };
         let topic = self.store.tool().versions_topic_id();

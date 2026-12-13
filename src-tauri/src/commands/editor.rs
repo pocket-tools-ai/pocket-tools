@@ -5,7 +5,7 @@ use tauri::State;
 
 use super::CommandError;
 use crate::{
-    editors::{Editors, Finished},
+    editors::{Editors, Finished, Resolved},
     tools::Tools,
 };
 
@@ -85,4 +85,49 @@ pub async fn finish_editing(
 #[tauri::command]
 pub fn discard_editing(editors: State<'_, Editors>, editor_id: String) {
     editors.discard(&editor_id);
+}
+
+/// Starts trying a change request on the tool, as its author: a draft that is
+/// the request brought onto the newest version, on a copy of the tool's
+/// data. Resolves with the editor's id.
+#[tauri::command]
+pub async fn open_change_request(
+    editors: State<'_, Editors>,
+    tools: State<'_, Tools>,
+    tool_id: String,
+    change_request: String,
+) -> Result<String, CommandError> {
+    Ok(editors
+        .open_change_request(&tools, &tool_id, &change_request)
+        .await?)
+}
+
+/// Has the coding agent bring over what a change request and the newest
+/// version both changed: the first change of an editor trying a request.
+#[tauri::command]
+pub async fn resolve_conflicts(
+    editors: State<'_, Editors>,
+    editor_id: String,
+) -> Result<Resolved, CommandError> {
+    Ok(editors.resolve(&editor_id).await?)
+}
+
+/// Turns down the change request the editor tries, and closes the editor.
+#[tauri::command]
+pub async fn decline_change_request(
+    editors: State<'_, Editors>,
+    tools: State<'_, Tools>,
+    editor_id: String,
+) -> Result<(), CommandError> {
+    Ok(editors.decline(&tools, &editor_id).await?)
+}
+
+/// Has the coding agent tell the author what the change request the editor
+/// tries does, from its files. Changes nothing.
+#[tauri::command]
+pub async fn describe_change_request(
+    editors: State<'_, Editors>,
+    editor_id: String,
+) -> Result<String, CommandError> {
+    Ok(editors.describe(&editor_id).await?)
 }

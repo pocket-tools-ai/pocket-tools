@@ -1,12 +1,15 @@
 //! Between devices that only meet through a mailbox: anyone who has a tool
 //! edits it, with the whole edited bundle a coding agent would hand back.
 //! The author's edit is a version; anyone else's goes to the author, and
-//! runs nowhere until the author accepts it.
+//! runs nowhere until the author accepts it, on the newest version, or
+//! declines it.
 
 use std::collections::BTreeMap;
 
+use tool_node::RequestState;
+
 use crate::tools::{
-    ChangeRequestInfo, EditOutcome, ToolsError,
+    EditOutcome, RequestBundles, ToolChangeRequests, ToolsError,
     test_device::{
         Device, add_item, bundle, file_of, mailbox, record, reopen_on_newer_version, restyled,
         shopping_list, until, until_items, with_quantities,
@@ -15,12 +18,7 @@ use crate::tools::{
 
 /// Edits the tool as someone who is not its author: the edit goes to the
 /// author. Gives the change request's hash.
-async fn ask_for(
-    device: &Device,
-    tool_id: &str,
-    files: BTreeMap<String, Vec<u8>>,
-    summary: &str,
-) -> String {
+async fn ask_for(device: &Device, tool_id: &str, files: BTreeMap<String, Vec<u8>>) -> String {
     // The change request is made on the version the device runs, which has
     // to have arrived from the author.
     let node = device.tools.open(tool_id).await.unwrap();
@@ -29,25 +27,69 @@ async fn ask_for(
     })
     .await;
     device.tools.close(tool_id).await;
-    match device.tools.edit(tool_id, bundle(files), summary).await {
+    match device.tools.edit(tool_id, bundle(files)).await {
         Ok(EditOutcome::Requested { change_request }) => change_request,
         other => panic!("the edit should have gone to the author: {other:?}"),
     }
 }
 
-/// Opens the author's tool until the change request reaches it, then closes
-/// it again.
-async fn until_asked(author: &Device, tool_id: &str, change_request: &str) -> ChangeRequestInfo {
-    author.tools.open(tool_id).await.unwrap();
-    let request = until("the change request reaches the author", async || {
-        let requests = author.tools.change_requests(tool_id).await.unwrap();
-        requests
-            .into_iter()
-            .find(|request| request.hash == change_request)
+async fn requests_of(device: &Device, tool_id: &str) -> ToolChangeRequests {
+    let mut all = device.tools.change_requests_now().await.unwrap();
+    all.remove(tool_id).unwrap()
+}
+
+/// Catches up until `check` holds of what the device knows of the tool's
+/// change requests.
+async fn until_requests(
+    device: &Device,
+    tool_id: &str,
+    what: &str,
+    check: impl Fn(&ToolChangeRequests) -> bool,
+) -> ToolChangeRequests {
+    until(what, async || {
+        device.tools.open(tool_id).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        device.tools.close(tool_id).await;
+        let requests = requests_of(device, tool_id).await;
+        check(&requests).then_some(requests)
     })
+    .await
+}
+
+/// The change request brought onto the newest version, as the editor would
+/// show it to the author.
+async fn draft(author: &Device, tool_id: &str, change_request: &str) -> tool_editor::Merged {
+    let RequestBundles { base, requested } = author
+        .tools
+        .change_request_bundles(tool_id, change_request)
+        .await
+        .unwrap();
+    let newest = author.tools.get(tool_id).await.unwrap();
+    tool_editor::merge(&base, newest.bundle(), &requested)
+}
+
+/// Waits until the change request reaches the author, and accepts it as the
+/// draft brings it onto the newest version.
+async fn accept(author: &Device, tool_id: &str, change_request: &str) {
+    until_requests(
+        author,
+        tool_id,
+        "the change request reaches the author",
+        |requests| {
+            requests
+                .waiting
+                .iter()
+                .any(|request| request.hash == change_request)
+        },
+    )
     .await;
-    author.tools.close(tool_id).await;
-    request
+    let draft = draft(author, tool_id, change_request).await;
+    assert!(draft.conflicts.is_empty(), "{:?}", draft.conflicts);
+    author
+        .tools
+        .accept_change_request(tool_id, change_request, draft.files)
+        .await
+        .unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -67,54 +109,77 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     joan.tools.close(&joans).await;
     let before = record(&joan, &joans);
 
-    let change_request = ask_for(&joan, &joans, restyled("Compra"), "Un títol més clar").await;
+    let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
     // Nothing changes for Joan until Marta accepts it, not even the look.
     assert_eq!(record(&joan, &joans), before);
     assert_eq!(file_of(&joan, &joans, "index.html").await, "<h1>Hola</h1>");
     add_item(&joan, &joans, "pa").await;
     assert_eq!(record(&joan, &joans), before);
     joan.tools.close(&joans).await;
+    let joans_requests = requests_of(&joan, &joans).await;
+    assert!(!joans_requests.is_author && joans_requests.waiting.is_empty());
+    let mine = joans_requests.mine.unwrap();
+    assert_eq!(
+        (mine.hash.as_str(), mine.state),
+        (change_request.as_str(), RequestState::Waiting)
+    );
 
-    // It reaches Marta, who is told what changed.
-    let request = until_asked(&marta, &compra, &change_request).await;
-    assert_eq!(request.author, joan.author());
-    assert_eq!(request.summary, "Un títol més clar");
-    assert!(!request.changes_rules && !request.outdated && request.acceptable);
-    assert_eq!(marta.tools.change_requests(&compra).await.unwrap().len(), 1);
-    // Only the author is shown them.
-    assert!(joan.tools.change_requests(&joans).await.unwrap().is_empty());
+    // It reaches Marta, who is shown which files it changes.
+    let martas = until_requests(
+        &marta,
+        &compra,
+        "the change request reaches the author",
+        |requests| {
+            requests
+                .waiting
+                .first()
+                .is_some_and(|request| request.touches.is_some())
+        },
+    )
+    .await;
+    assert!(martas.is_author && martas.mine.is_none());
+    let request = &martas.waiting[0];
+    assert!(!request.changes_rules && !request.outdated);
+    assert_eq!(
+        request.touches.as_deref(),
+        Some(&["index.html".to_string()][..])
+    );
 
     // Only the author accepts it; then it is the tool's newest version.
     let not_the_author = pere
         .tools
-        .accept_change_request(&peres, &change_request)
+        .accept_change_request(&peres, &change_request, bundle(restyled("Compra")))
         .await;
     assert!(matches!(not_the_author, Err(ToolsError::Refused(_))));
-    marta
-        .tools
-        .accept_change_request(&compra, &change_request)
-        .await
-        .unwrap();
+    accept(&marta, &compra, &change_request).await;
     assert_eq!(
         file_of(&marta, &compra, "index.html").await,
         "<h1>Llista</h1>"
     );
-    assert!(
-        marta
-            .tools
-            .change_requests(&compra)
+    until("accepting closes it", async || {
+        requests_of(&marta, &compra)
             .await
-            .unwrap()
+            .waiting
             .is_empty()
-    );
+            .then_some(())
+    })
+    .await;
     let accepted = record(&marta, &compra).bundle_hash;
 
-    // Joan gets it when opening the tool, as everyone does, with the data.
+    // Joan gets it when opening the tool, as everyone does, with the data,
+    // and sees it accepted.
     assert_eq!(reopen_on_newer_version(&joan, &joans).await, accepted);
     assert_eq!(
         file_of(&joan, &joans, "index.html").await,
         "<h1>Llista</h1>"
     );
+    until_requests(&joan, &joans, "Joan hears it was accepted", |requests| {
+        requests
+            .mine
+            .as_ref()
+            .is_some_and(|mine| mine.state == RequestState::Accepted)
+    })
+    .await;
     assert_eq!(reopen_on_newer_version(&pere, &peres).await, accepted);
     let joans_key = joan.author();
     let both = [(martas_key.as_str(), "pomes"), (joans_key.as_str(), "pa")];
@@ -135,16 +200,18 @@ async fn someone_elses_change_of_the_rules_waits_for_the_author() {
     joan.tools.close(&joans).await;
     let before = record(&joan, &joans);
 
-    let change_request = ask_for(&joan, &joans, with_quantities("Compra"), "Quantitats").await;
+    let change_request = ask_for(&joan, &joans, with_quantities("Compra")).await;
     assert_eq!(record(&joan, &joans), before);
 
-    let request = until_asked(&marta, &compra, &change_request).await;
-    assert!(request.changes_rules && !request.outdated && request.acceptable);
-    marta
-        .tools
-        .accept_change_request(&compra, &change_request)
-        .await
-        .unwrap();
+    let martas = until_requests(
+        &marta,
+        &compra,
+        "the change request reaches the author",
+        |requests| !requests.waiting.is_empty(),
+    )
+    .await;
+    assert!(martas.waiting[0].changes_rules && !martas.waiting[0].outdated);
+    accept(&marta, &compra, &change_request).await;
 
     // Now it is the tool's, for Joan too, and what was written stays.
     let accepted = record(&marta, &compra).bundle_hash;
@@ -157,67 +224,128 @@ async fn someone_elses_change_of_the_rules_waits_for_the_author() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_edit_made_under_rules_since_changed_cannot_be_accepted() {
+async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let joan = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
-    let change_request = ask_for(&joan, &joans, restyled("Compra"), "Títol").await;
+    let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
 
     // Marta changes the rules meanwhile.
     marta
         .tools
-        .edit(&compra, bundle(with_quantities("Compra")), "")
+        .edit(&compra, bundle(with_quantities("Compra")))
         .await
         .unwrap();
-    let martas = record(&marta, &compra).bundle_hash;
+    let new_rules = marta.tools.get(&compra).await.unwrap().rules_hash();
 
-    // Joan's edit was made under the rules before: accepting it now would
-    // quietly undo Marta's change of them.
-    let request = until_asked(&marta, &compra, &change_request).await;
-    assert!(request.outdated && !request.acceptable);
-    let undoing = marta
-        .tools
-        .accept_change_request(&compra, &change_request)
-        .await;
-    assert!(
-        matches!(undoing, Err(ToolsError::Refused(_))),
-        "{undoing:?}"
+    // Joan's look comes over, and Marta's rules stay.
+    let martas = until_requests(
+        &marta,
+        &compra,
+        "the change request reaches the author",
+        |requests| !requests.waiting.is_empty(),
+    )
+    .await;
+    assert!(martas.waiting[0].outdated && !martas.waiting[0].changes_rules);
+    accept(&marta, &compra, &change_request).await;
+    let accepted = marta.tools.get(&compra).await.unwrap();
+    assert_eq!(accepted.rules_hash(), new_rules);
+    assert_eq!(
+        file_of(&marta, &compra, "index.html").await,
+        "<h1>Llista</h1>"
     );
-    assert_eq!(record(&marta, &compra).bundle_hash, martas);
     marta.close().await;
     joan.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn an_edit_made_on_an_older_look_can_still_be_accepted() {
+async fn a_file_both_changed_is_left_for_the_coding_agent() {
     let (_mailbox, url) = mailbox().await;
     let marta = Device::new(&url).await;
     let joan = Device::new(&url).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
-    let change_request = ask_for(&joan, &joans, restyled("Compra"), "Títol").await;
+    let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
 
-    // Marta changes the look meanwhile: the rules are still the same.
+    // Marta changes the same file meanwhile.
     let mut another_look = shopping_list("Compra");
     another_look.insert("index.html".to_string(), b"<h1>Mercat</h1>".to_vec());
     marta
         .tools
-        .edit(&compra, bundle(another_look), "")
+        .edit(&compra, bundle(another_look))
         .await
         .unwrap();
-    let request = until_asked(&marta, &compra, &change_request).await;
-    assert!(request.outdated && request.acceptable && !request.changes_rules);
+    until_requests(
+        &marta,
+        &compra,
+        "the change request reaches the author",
+        |requests| !requests.waiting.is_empty(),
+    )
+    .await;
+    let draft = draft(&marta, &compra, &change_request).await;
+    // Until it is resolved, the file is Marta's.
+    assert_eq!(draft.files.read("index.html").unwrap(), "<h1>Mercat</h1>");
+    assert_eq!(draft.conflicts.len(), 1);
+    let conflict = &draft.conflicts[0];
+    assert_eq!(conflict.path, "index.html");
+    assert_eq!(conflict.request.as_deref(), Some(&b"<h1>Llista</h1>"[..]));
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_declined_request_is_closed_for_everyone() {
+    let (_mailbox, url) = mailbox().await;
+    let marta = Device::new(&url).await;
+    let joan = Device::new(&url).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    let joans = joan.install_link(&marta.share(&compra).await).await;
+    let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
+    until_requests(
+        &marta,
+        &compra,
+        "the change request reaches the author",
+        |requests| !requests.waiting.is_empty(),
+    )
+    .await;
+
+    // Only the author declines.
+    let not_the_author = joan
+        .tools
+        .decline_change_request(&joans, &change_request)
+        .await;
+    assert!(matches!(not_the_author, Err(ToolsError::Refused(_))));
+    let before = record(&marta, &compra);
     marta
         .tools
-        .accept_change_request(&compra, &change_request)
+        .decline_change_request(&compra, &change_request)
         .await
         .unwrap();
-    assert_eq!(
-        file_of(&marta, &compra, "index.html").await,
-        "<h1>Llista</h1>"
-    );
+    assert_eq!(record(&marta, &compra), before);
+    until("the decline closes it", async || {
+        requests_of(&marta, &compra)
+            .await
+            .waiting
+            .is_empty()
+            .then_some(())
+    })
+    .await;
+    let accepting = marta
+        .tools
+        .accept_change_request(&compra, &change_request, bundle(restyled("Compra")))
+        .await;
+    assert!(matches!(accepting, Err(ToolsError::Refused(_))));
+
+    until_requests(&joan, &joans, "Joan hears it was declined", |requests| {
+        requests
+            .mine
+            .as_ref()
+            .is_some_and(|mine| mine.state == RequestState::Declined)
+    })
+    .await;
+    assert_eq!(file_of(&joan, &joans, "index.html").await, "<h1>Hola</h1>");
     marta.close().await;
     joan.close().await;
 }
@@ -231,7 +359,7 @@ async fn the_authors_edit_of_an_open_tool_applies_at_once() {
 
     let published = marta
         .tools
-        .edit(&compra, bundle(restyled("Compra")), "")
+        .edit(&compra, bundle(restyled("Compra")))
         .await
         .unwrap();
     assert!(matches!(published, EditOutcome::Published { .. }));

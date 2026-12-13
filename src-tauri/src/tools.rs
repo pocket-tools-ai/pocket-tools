@@ -1,3 +1,4 @@
+mod change_requests;
 mod cloning;
 mod editing;
 mod networks;
@@ -6,14 +7,15 @@ mod versions;
 use std::{
     collections::HashMap,
     fs, io,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Arc, Mutex, MutexGuard, atomic::AtomicBool},
     time::Duration,
 };
 
 use tool::{BlobHash, BundleError, NetworkId, Tool, ToolError};
 use tool_node::Blobs;
 
-pub use editing::{ChangeRequestInfo, EditOutcome};
+pub use change_requests::{RequestBundles, ToolChangeRequests};
+pub use editing::EditOutcome;
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
@@ -66,6 +68,9 @@ pub struct Tools {
     compiled: Arc<Mutex<HashMap<String, Arc<Tool>>>>,
     /// One change to a tool's files or record at a time.
     changing: Arc<tokio::sync::Mutex<()>>,
+    /// What each tool's network last said about its change requests.
+    change_requests: Arc<tokio::sync::watch::Sender<HashMap<String, change_requests::Heard>>>,
+    catching_up: Arc<AtomicBool>,
 }
 
 pub struct ToolsParts {
@@ -87,6 +92,8 @@ impl Tools {
             deliver_ephemeral: parts.deliver_ephemeral,
             compiled: Arc::default(),
             changing: Arc::default(),
+            change_requests: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
+            catching_up: Arc::default(),
         }
     }
 
@@ -145,7 +152,6 @@ impl Tools {
             .ok_or(ToolsError::NoBundle)
     }
 
-    #[cfg(test)]
     pub(crate) fn recorded(&self) -> Vec<ToolRecord> {
         self.node.personal().borrow().tools.clone()
     }

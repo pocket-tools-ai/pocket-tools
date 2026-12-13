@@ -23,6 +23,8 @@ struct OpenNetwork {
     on_screen: bool,
     /// How many pieces of the app's own work run on it right now.
     working: usize,
+    /// Hands what it hears about change requests to the live list.
+    listening: JoinHandle<()>,
 }
 
 /// Who keeps a network running.
@@ -105,6 +107,7 @@ impl Tools {
             }
             self.deliver_ephemeral_of(&node, network);
             let open = OpenNetwork {
+                listening: self.listen_for_change_requests(&node),
                 node,
                 on_screen: false,
                 working: 0,
@@ -164,6 +167,8 @@ impl Tools {
             } else {
                 open.node.close().await;
             }
+            // Only now: until it closes, it may still hear of change requests.
+            open.listening.abort();
         });
         networks.leaving.insert(network, leaving);
     }

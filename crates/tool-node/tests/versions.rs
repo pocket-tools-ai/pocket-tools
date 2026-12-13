@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::json;
 use tool::{Tool, ToolBundle};
-use tool_node::{Database, NodeError, Op, Rejection, ToolStore, TopicId};
+use tool_node::{Database, NodeError, Op, Rejection, RequestState, ToolStore, TopicId};
 
 const AUTHOR: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
 const ANNA: &str = "00000000000000000000000000000000000000000000000000000000000000bb";
@@ -468,7 +468,6 @@ fn change_request(hash: &str, author: &str, seq: u64, based_on: &str, deps: &[&s
             "bundle": "c".repeat(64),
             "rules": rules(&first()),
             "basedOn": based_on,
-            "summary": "Botons més grans",
         }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
         blobs: vec!["c".repeat(64).parse().unwrap()],
@@ -484,7 +483,11 @@ fn anyone_but_the_author_asks_for_changes() {
     let receive = |seq: u64, op: &Op| store.receive(&versions, seq, op).unwrap();
     let open = || -> Vec<String> {
         let requests = store.change_requests().unwrap();
-        requests.into_iter().map(|request| request.hash).collect()
+        requests
+            .into_iter()
+            .filter(|request| request.state == RequestState::Waiting)
+            .map(|request| request.hash)
+            .collect()
     };
 
     receive(0, &change_request("r1", ANNA, 0, "v1", &["v1"]));
@@ -492,13 +495,12 @@ fn anyone_but_the_author_asks_for_changes() {
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].author, ANNA);
     assert_eq!(requests[0].based_on, "v1");
-    assert_eq!(requests[0].summary, "Botons més grans");
 
-    // Not made on a version it builds on, or with too much to say.
+    // Not made on a version it builds on, or saying what it changes.
     receive(0, &change_request("x1", "bernat", 0, "r1", &["r1"]));
     receive(0, &change_request("x2", "carme", 0, "v1", &[]));
     let mut wordy = change_request("x3", "dolors", 0, "v1", &["v1"]);
-    wordy.payload["summary"] = json!("a".repeat(501));
+    wordy.payload["summary"] = json!("Botons més grans");
     receive(0, &wordy);
     let mut unhashed = change_request("x4", "enric", 0, "v1", &["v1"]);
     unhashed.payload["bundle"] = json!("short");
@@ -525,7 +527,7 @@ fn anyone_but_the_author_asks_for_changes() {
         bundle: "c".repeat(64).parse().unwrap(),
         rules: first().rules_hash(),
         based_on: "v2".to_string(),
-        summary: "Lletra més clara".to_string(),
+        state: Default::default(),
     };
     let deps = store.prepare_change_request("ferran", &mine).unwrap();
     assert!(deps.contains(&"v2".to_string()));
@@ -569,7 +571,7 @@ fn the_author_publishes_versions_and_does_not_ask() {
         bundle: "c".repeat(64).parse().unwrap(),
         rules: first().rules_hash(),
         based_on: "v1".to_string(),
-        summary: String::new(),
+        state: Default::default(),
     };
     assert!(matches!(
         store.prepare_change_request(AUTHOR, &own),
@@ -580,6 +582,82 @@ fn the_author_publishes_versions_and_does_not_ask() {
     store.receive(&versions, 1, &accepts_a_version).unwrap();
     assert_eq!(store.versions().unwrap().len(), 1);
     assert_eq!(store.change_requests().unwrap().len(), 1);
+}
+
+fn decline(hash: &str, author: &str, seq: u64, declines: &str, deps: &[&str]) -> Op {
+    Op {
+        hash: hash.to_string(),
+        author: author.to_string(),
+        timestamp: seq,
+        op_type: "decline".to_string(),
+        payload: json!({ "declines": declines }),
+        deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        blobs: Vec::new(),
+        rules: String::new(),
+    }
+}
+
+#[test]
+fn the_author_answers_each_request_once() {
+    let store = store(first());
+    release(&store, "v1", 0, &first(), &[]);
+    let versions = store.versions_topic().id;
+    let receive = |seq: u64, op: &Op| store.receive(&versions, seq, op).unwrap();
+    receive(0, &change_request("r1", ANNA, 0, "v1", &["v1"]));
+    receive(0, &change_request("r2", "bernat", 0, "v1", &["v1"]));
+    let state = |hash: &str| {
+        let requests = store.change_requests().unwrap();
+        requests
+            .into_iter()
+            .find(|request| request.hash == hash)
+            .unwrap()
+            .state
+    };
+
+    // Only the author declines, and only a request it builds on.
+    receive(1, &decline("d0", ANNA, 1, "r1", &["r1"]));
+    assert!(matches!(
+        store.prepare_decline(
+            AUTHOR,
+            &tool_node::Decline {
+                declines: "v1".to_string()
+            }
+        ),
+        Err(NodeError::Rejected(Rejection::Version(_)))
+    ));
+    assert_eq!(state("r1"), RequestState::Waiting);
+
+    receive(1, &decline("d1", AUTHOR, 1, "r1", &["v1", "r1"]));
+    assert_eq!(state("r1"), RequestState::Declined);
+    assert_eq!(state("r2"), RequestState::Waiting);
+
+    // A declined request can't be accepted, nor declined again.
+    let mut accepting = version("v2", AUTHOR, 2, &restyled(), &["d1", "r1"]);
+    accepting.payload["accepts"] = json!("r1");
+    receive(2, &accepting);
+    assert_eq!(store.versions().unwrap().len(), 1);
+    assert!(matches!(
+        store.prepare_decline(
+            AUTHOR,
+            &tool_node::Decline {
+                declines: "r1".to_string()
+            }
+        ),
+        Err(NodeError::Rejected(Rejection::Version(_)))
+    ));
+
+    // An accepted one can't be declined.
+    let store = self::store(first());
+    release(&store, "v1", 0, &first(), &[]);
+    let receive = |seq: u64, op: &Op| store.receive(&versions, seq, op).unwrap();
+    receive(0, &change_request("r1", ANNA, 0, "v1", &["v1"]));
+    let mut accepting = version("v2", AUTHOR, 1, &restyled(), &["v1", "r1"]);
+    accepting.payload["accepts"] = json!("r1");
+    receive(1, &accepting);
+    receive(2, &decline("d1", AUTHOR, 2, "r1", &["v2"]));
+    let requests = store.change_requests().unwrap();
+    assert_eq!(requests[0].state, RequestState::Accepted);
+    assert_eq!(store.versions().unwrap().len(), 2);
 }
 
 #[test]

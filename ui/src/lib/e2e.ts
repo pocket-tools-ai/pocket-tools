@@ -48,6 +48,12 @@ function onlyToolId(): string {
 const toolApiForTests = {
 	/** As the system hands the running app a link the person opened. */
 	openLink: installFrom,
+	/** A file of the version of the tool this device runs: the tool's frame
+	 * is sandboxed away from the tests. */
+	toolFile: async (path: string) => {
+		const response = await fetch(backend.toolUrl(onlyToolId(), path));
+		return response.text();
+	},
 	/** Starts the interface again in another platform's look. */
 	setTheme,
 	/** A voice and a dictation where there is no voice model to talk to.

@@ -37,6 +37,23 @@ impl ToolStore {
         })
     }
 
+    /// The author's versions and every change request with its answer, sent
+    /// whole each time either changes.
+    pub fn watch_change_requests(
+        &self,
+    ) -> impl Stream<Item = Result<(Vec<crate::Version>, Vec<crate::ChangeRequest>), NodeError>>
+    + Send
+    + use<> {
+        let store = self.clone();
+        replaced_on_write(self.clone(), move |database| {
+            let genesis = store.genesis();
+            Ok((
+                crate::versions::read(database, &store.tool, genesis)?,
+                crate::versions::change_requests(database, &store.tool, genesis)?,
+            ))
+        })
+    }
+
     /// Every author's log in the topic: all of them first, then only what
     /// each author added since the previous item.
     pub fn watch_logs(

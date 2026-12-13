@@ -62,17 +62,36 @@ export interface ToolMember {
 	access: string;
 }
 
-/** A change someone asked the tool's author for. */
+/** A change someone asked a tool's author for. What it changes, it doesn't
+ * say: the author's coding agent tells them, from its files. */
 export interface ChangeRequest {
 	hash: string;
-	author: string;
-	summary: string;
 	timestamp: number;
+	state: 'waiting' | 'accepted' | 'declined';
+	/** It changes the rules of the version it was made on. */
 	changesRules: boolean;
 	/** Made on an older version than the newest. */
 	outdated: boolean;
-	/** Whether the author may accept it. */
-	acceptable: boolean;
+	/** The files it adds, changes or removes, once it is on the device. */
+	touches: string[] | null;
+}
+
+/** A tool's change requests, as this device is concerned with them. */
+export interface ToolChangeRequests {
+	/** This device made the tool: it answers requests, and asks for none. */
+	isAuthor: boolean;
+	/** For the author: those waiting for an answer, newest first. */
+	waiting: ChangeRequest[];
+	/** For anyone else: the newest they asked for. */
+	mine: ChangeRequest | null;
+}
+
+/** What came of bringing over what a change request and the newest version
+ * both changed. */
+export interface Resolved {
+	change: Change | null;
+	/** The files whose side of the request did not come over. */
+	leftOut: string[];
 }
 
 /** What came of a change asked for in the tool editor. */
@@ -90,10 +109,13 @@ export interface Change {
 export type Finished =
 	| { kind: 'created'; toolId: string }
 	| { kind: 'published' }
-	| { kind: 'requested' };
+	| { kind: 'requested' }
+	| { kind: 'accepted' };
 
 export class Backend {
 	tools = signal<Tool[]>([]);
+	/** Each installed tool's change requests, by its id. */
+	changeRequests = signal<Record<string, ToolChangeRequests>>({});
 	private toolApis = new Map<string, ToolApi>();
 
 	/** Resolves once the installed tools are known, so the launcher never
@@ -111,6 +133,13 @@ export class Backend {
 				resolve();
 			});
 		});
+		subscribe<Record<string, ToolChangeRequests>>(
+			'subscribe_to_change_requests',
+			{},
+			requests => {
+				backend.changeRequests.value = requests;
+			},
+		);
 		return backend;
 	}
 
@@ -226,21 +255,40 @@ export class Backend {
 		return new ToolApi({ editor: editorId });
 	}
 
-	/** The changes people asked the tool's author for that no version took
-	 * in yet. Empty for anyone but the author. */
-	changeRequests(toolId: string) {
-		return invoke<ChangeRequest[]>('change_requests', { toolId });
+	/** Opens every tool's network for a moment, so that change requests and
+	 * their answers come in. */
+	catchUpOnChangeRequests() {
+		return invoke<void>('catch_up_on_change_requests');
+	}
+
+	/** Starts trying a change request, as the tool's author: a draft that is
+	 * the request on the newest version, on a copy of the tool's data.
+	 * Resolves with the editor's id. */
+	openChangeRequest(toolId: string, changeRequest: string) {
+		return invoke<string>('open_change_request', { toolId, changeRequest });
+	}
+
+	/** Has the coding agent tell the author what the request the editor
+	 * tries does, from its files. */
+	describeChangeRequest(editorId: string) {
+		return invoke<string>('describe_change_request', { editorId });
+	}
+
+	/** Has the coding agent bring over what the request and the newest
+	 * version both changed. */
+	resolveConflicts(editorId: string) {
+		return invoke<Resolved>('resolve_conflicts', { editorId });
+	}
+
+	/** Turns down the request the editor tries, and closes the editor. */
+	declineChangeRequest(editorId: string) {
+		return invoke<void>('decline_change_request', { editorId });
 	}
 
 	/** Clones the tool as a new tool of this device's; resolves with the
 	 * clone's id. */
 	cloneTool(toolId: string, name: string) {
 		return invoke<string>('clone_tool', { toolId, name });
-	}
-
-	/** Takes a change in, as the tool's author: everyone gets it. */
-	acceptChangeRequest(toolId: string, changeRequest: string) {
-		return invoke<string>('accept_change_request', { toolId, changeRequest });
 	}
 
 	/** The tool files the system opened with the app since the last call. */

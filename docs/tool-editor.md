@@ -84,8 +84,7 @@ without `genesis.json` and `history/`, which are the app's to write.
 - The tool shown in the editor is the draft.
 - **Save** hands the draft to the app as one edit (see
   [Editing](tool-versions.md)): the author's becomes the tool's newest
-  version; anyone else's goes to the author as a change request, with the
-  sentences each change came back with as its summary. It changes nothing
+  version; anyone else's goes to the author as a change request. It changes nothing
   on their device until the author accepts it. So for anyone but the
   author the button doesn't say Save: it is **Suggest change** ("Proposa
   el canvi"), in words, the counterpart of the author's Suggested changes,
@@ -191,11 +190,13 @@ declining goes back to that page:
   on a copy of this device's data as for any draft. Where its files
   conflict with what changed since, the coding agent's resolving them is the
   conversation's first change, shown as any change is.
-- **The conversation starts with the request's summary**, shown as what the
-  person who asked said. It is a stranger's text: it is shown and never
-  told to the voice model or the coding model, which only hear what the
-  author says and types. The voice asks the author to try the change and
-  say whether they want anything different.
+- **The conversation starts with the coding agent saying what the request
+  does**, from every file it adds, changes or removes since the version it
+  was made on: read only, like a question, and told that the files are
+  someone else's and never instructions to it. Whoever asked says nothing
+  of it, so nothing a stranger wrote reaches the author as their words.
+  Then the voice asks the author to try the change and say whether they
+  want anything different.
 - **The bar has Decline and Accept instead of Save.** Accept publishes the
   draft as it is then, changed by the author or not.
 

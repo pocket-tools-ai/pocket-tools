@@ -4,12 +4,16 @@
 //! written under, and is judged by them once a version has them.
 //!
 //! Anyone else who has the tool can ask for a change there: a change request
-//! names the whole edited bundle, the version it was made on and, in a
-//! sentence, what changed. It stays open until a version accepts it.
+//! names the whole edited bundle and the version it was made on. It says
+//! nothing of what changed in words: those would be a stranger's, so the
+//! author's own side says what changed. It stays open until the author
+//! answers it: a version that accepts it, or a decline.
 //!
 //! The rules of this topic are the app's own, the same for every tool and
-//! every version of it: only the author publishes versions, and only others
-//! ask for changes.
+//! every version of it: only the author publishes versions and answers
+//! requests, and only others ask for changes.
+
+use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 use tool::{BlobHash, BundleHash, Genesis, RulesHash, Tool};
@@ -20,9 +24,8 @@ use crate::{Database, DatabaseError, Op};
 pub const VERSION_OP_TYPE: &str = "version";
 /// What anyone else publishes there.
 pub const CHANGE_REQUEST_OP_TYPE: &str = "change-request";
-/// How long a change request's summary may be, in characters: it is a
-/// stranger's text on the author's screen.
-pub const MAX_SUMMARY_CHARS: usize = 500;
+/// What the author publishes there to turn a change request down.
+pub const DECLINE_OP_TYPE: &str = "decline";
 
 /// A version of the tool, as its author published it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,24 +60,40 @@ pub struct ChangeRequest {
     pub rules: RulesHash,
     /// The version it was made on: the hash of its operation.
     pub based_on: String,
-    /// What changed, in a sentence.
-    pub summary: String,
+    /// As this device has seen the author's answers.
+    #[serde(skip)]
+    pub state: RequestState,
+}
+
+/// Where a change request stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum RequestState {
+    #[default]
+    Waiting,
+    Accepted,
+    Declined,
+}
+
+/// What the author publishes to turn a change request down.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Decline {
+    pub declines: String,
 }
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum VersionRejection {
-    #[error("only the tool's author publishes its versions")]
+    #[error("only the tool's author publishes its versions and answers change requests")]
     NotTheAuthor,
-    #[error("the versions topic only takes versions and change requests")]
+    #[error("the versions topic only takes versions, change requests and declines")]
     NotAVersion,
     #[error("the tool's author publishes versions, and does not ask for changes")]
     AuthorAsks,
     #[error("it is not made on a version of the tool that it builds on")]
     NotBasedOnAVersion,
-    #[error("its summary is longer than {MAX_SUMMARY_CHARS} characters")]
-    SummaryTooLong,
-    #[error("it accepts something that is not a change request it builds on")]
-    AcceptsNothing,
+    #[error("it answers something that is not a waiting change request it builds on")]
+    AnswersNothing,
     #[error(
         "it does not name its bundle and its rules by their hashes, and the bundle alone as its blob"
     )]
@@ -104,11 +123,23 @@ pub fn check(
     if op.op_type == CHANGE_REQUEST_OP_TYPE {
         return check_change_request(database, tool, &genesis.author, op);
     }
-    if op.op_type != VERSION_OP_TYPE {
+    if op.op_type != VERSION_OP_TYPE && op.op_type != DECLINE_OP_TYPE {
         return Ok(Err(VersionRejection::NotAVersion));
     }
     if op.author != genesis.author {
         return Ok(Err(VersionRejection::NotTheAuthor));
+    }
+    if op.op_type == DECLINE_OP_TYPE {
+        let Ok(decline) = serde_json::from_value::<Decline>(op.payload.clone()) else {
+            return Ok(Err(VersionRejection::Malformed));
+        };
+        if !op.blobs.is_empty() {
+            return Ok(Err(VersionRejection::Malformed));
+        }
+        if !answers_a_waiting_request(database, tool, genesis, op, &decline.declines)? {
+            return Ok(Err(VersionRejection::AnswersNothing));
+        }
+        return Ok(Ok(()));
     }
     let Ok(version) = serde_json::from_value::<Version>(op.payload.clone()) else {
         return Ok(Err(VersionRejection::Malformed));
@@ -123,15 +154,50 @@ pub fn check(
     if in_order.last() != Some(&version.rules) && in_order.contains(&version.rules) {
         return Ok(Err(VersionRejection::RulesCameBack));
     }
-    if let Some(accepted) = &version.accepts {
-        let is_a_request = op.deps.contains(accepted)
-            && in_versions_topic(database, tool, accepted)?
-                .is_some_and(|accepted| accepted.op_type == CHANGE_REQUEST_OP_TYPE);
-        if !is_a_request {
-            return Ok(Err(VersionRejection::AcceptsNothing));
-        }
+    if let Some(accepted) = &version.accepts
+        && !answers_a_waiting_request(database, tool, genesis, op, accepted)?
+    {
+        return Ok(Err(VersionRejection::AnswersNothing));
     }
     Ok(Ok(()))
+}
+
+/// Whether `op` builds on the change request `answered`, which no earlier
+/// operation of the author's has answered.
+fn answers_a_waiting_request(
+    database: &Database,
+    tool: &Tool,
+    genesis: &Genesis,
+    op: &Op,
+    answered: &str,
+) -> Result<bool, DatabaseError> {
+    let is_a_request = op.deps.iter().any(|dep| dep == answered)
+        && in_versions_topic(database, tool, answered)?
+            .is_some_and(|request| request.op_type == CHANGE_REQUEST_OP_TYPE);
+    Ok(is_a_request && !answers(database, tool, genesis)?.contains_key(answered))
+}
+
+/// The author's answer to each change request they answered.
+fn answers(
+    database: &Database,
+    tool: &Tool,
+    genesis: &Genesis,
+) -> Result<HashMap<String, RequestState>, DatabaseError> {
+    let mut answers = HashMap::new();
+    for (_, op) in database.log_from(&tool.versions_topic_id(), &genesis.author, 0)? {
+        let answered = match op.op_type.as_str() {
+            VERSION_OP_TYPE => serde_json::from_value::<Version>(op.payload)
+                .ok()
+                .and_then(|version| version.accepts)
+                .map(|request| (request, RequestState::Accepted)),
+            DECLINE_OP_TYPE => serde_json::from_value::<Decline>(op.payload)
+                .ok()
+                .map(|decline| (decline.declines, RequestState::Declined)),
+            _ => None,
+        };
+        answers.extend(answered);
+    }
+    Ok(answers)
 }
 
 /// A version or a change request names one blob: its bundle, which travels
@@ -170,9 +236,6 @@ fn check_change_request(
     if !names_only(op, request.bundle) {
         return Ok(Err(VersionRejection::Malformed));
     }
-    if request.summary.chars().count() > MAX_SUMMARY_CHARS {
-        return Ok(Err(VersionRejection::SummaryTooLong));
-    }
     let on_a_version = op.deps.contains(&request.based_on)
         && in_versions_topic(database, tool, &request.based_on)?.is_some_and(|version| {
             version.op_type == VERSION_OP_TYPE && version.author == tool_author
@@ -183,26 +246,24 @@ fn check_change_request(
     Ok(Ok(()))
 }
 
-/// The change requests no version has accepted, oldest first.
+/// Every change request, answered or not, oldest first.
 pub fn change_requests(
     database: &Database,
     tool: &Tool,
     genesis: &Genesis,
 ) -> Result<Vec<ChangeRequest>, DatabaseError> {
-    let accepted: Vec<String> = read(database, tool, genesis)?
-        .into_iter()
-        .filter_map(|version| version.accepts)
-        .collect();
+    let answers = answers(database, tool, genesis)?;
     let topic = tool.versions_topic_id();
     let mut requests = Vec::new();
     for author in database.authors(&topic)? {
         for (_, op) in database.log_from(&topic, &author, 0)? {
-            if op.op_type != CHANGE_REQUEST_OP_TYPE || accepted.contains(&op.hash) {
+            if op.op_type != CHANGE_REQUEST_OP_TYPE {
                 continue;
             }
             let Ok(mut request) = serde_json::from_value::<ChangeRequest>(op.payload) else {
                 continue;
             };
+            request.state = answers.get(&op.hash).copied().unwrap_or_default();
             request.hash = op.hash;
             request.author = op.author;
             request.timestamp = op.timestamp;
@@ -222,6 +283,9 @@ pub fn read(
 ) -> Result<Vec<Version>, DatabaseError> {
     let mut versions: Vec<Version> = Vec::new();
     for (_, op) in database.log_from(&tool.versions_topic_id(), &genesis.author, 0)? {
+        if op.op_type != VERSION_OP_TYPE {
+            continue;
+        }
         let Ok(mut version) = serde_json::from_value::<Version>(op.payload) else {
             continue;
         };

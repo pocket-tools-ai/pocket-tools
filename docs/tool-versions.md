@@ -162,8 +162,7 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 
 - **The author's edit** is published as the tool's newest version. Everyone
   who has the tool moves to it the next time they open it.
-- **Anyone else's edit** goes to the author as a change request, with a
-  sentence saying what changed. Every one waits for the author, even one that
+- **Anyone else's edit** goes to the author as a change request. Every one waits for the author, even one that
   only changes the look: until the author accepts it, nothing changes on
   anybody's device, theirs included. Once accepted, it is a version like
   any other.
@@ -175,10 +174,14 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 They live in `$versions`, next to the versions:
 
 - `change-request`, from anyone but the author:
-  `{ "bundle": <hash of the edited bundle>, "rules": <hash of its rules files>, "basedOn": <hash of the version it was made on>, "summary": <up to 500 characters> }`,
+  `{ "bundle": <hash of the edited bundle>, "rules": <hash of its rules files>, "basedOn": <hash of the version it was made on> }`,
   naming the edited bundle as its one blob. It must build on the version it
   names. The bundle travels with the request: the author's device fetches it
   as the request arrives, from whoever asked or from the mailbox.
+  **It says nothing of what it changes in words**: those would be a
+  stranger's, and could say one thing while the files do another. The
+  author's own coding agent tells them what it does, from its files (see
+  [Looking at one](#looking-at-one)).
 - A `version` may say `"accepts": <hash of a change request>`.
 - `decline`, from the author: `{ "declines": <hash of a change request> }`,
   naming no blob.
@@ -198,9 +201,9 @@ person tries again in a moment.
 A device hears of requests, and of their answers, by syncing `$versions`,
 which happens only while the tool's network runs. So the app also catches up
 by itself: **when it starts, and each time it comes back to the
-foreground**, it opens for a moment the network of every tool this device
-is the author of, and of every tool where its own newest request is still
-open, a few at a time. Each one closes once `$versions` has caught up from
+foreground**, it opens for a moment the network of every tool it has, a
+few at a time: which ones have requests waiting, or answers to its own, it
+can't know before. Each one closes once `$versions` has caught up from
 the mailbox, or after a few seconds.
 
 What it hears this way, and whatever an open tool's network hears, goes
@@ -209,8 +212,9 @@ into one live list per tool, which the launcher subscribes to:
 - **For the author, the open requests.** The tool's tile has a badge with
   how many there are, and its menu a **Suggested changes (n)** entry that
   opens the tool's **change requests page**: a list with one item per open
-  request, newest first, each with its summary, when it was sent, and
-  whether it changes the rules or was made on an older version. The list
+  request, newest first, each with what the app can tell from it for
+  sure: when it was sent, which files it touches, and whether it changes
+  the rules or was made on an older version. The list
   is live: a request that arrives shows up, and one that is answered goes.
 - **For anyone else, their own newest request** and whether it is waiting,
   accepted or declined, as an entry of the tool's menu. An accepted one
@@ -263,8 +267,7 @@ bundle.
 With conflicts, the coding agent resolves them as the editor's first change,
 before the author looks: it is given each conflicting file as it was in the
 base, in the newest version and in the request, and asked to keep what both
-sides changed. It is not given the request's summary, which is a stranger's
-text. If it can't, or is stopped, the draft keeps the newest version's file,
+sides changed. If it can't, or is stopped, the draft keeps the newest version's file,
 and the conversation says which files of the request didn't come over; the
 author can ask for them by typing or talking, or decline.
 

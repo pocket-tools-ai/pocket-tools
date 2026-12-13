@@ -6,6 +6,7 @@
 		mdiInboxArrowDownOutline,
 		mdiPencilOutline,
 		mdiPlus,
+		mdiSendClockOutline,
 		mdiShareVariantOutline,
 		mdiViewGridPlusOutline,
 	} from '@mdi/js';
@@ -26,7 +27,7 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import type { ChangeRequest, Tool } from '../lib/backend';
+	import type { Tool } from '../lib/backend';
 	import { offerToCopy } from '../lib/copyable-dialog';
 	import { toast, withPreloader } from '../lib/dialogs';
 	import { escapeHtml } from '../lib/html';
@@ -34,44 +35,38 @@
 	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
 	import { openShareSheet } from '../lib/share-sheet';
+	import { showEditor } from '../lib/show-editor';
 	import { showTool } from '../lib/show-tool';
 	import { tapHold } from '../lib/tap-hold';
 	import { useSignal } from '../lib/use-signal';
 
 	const tools = useSignal(() => backend.tools.value);
+	const changeRequests = useSignal(() => backend.changeRequests.value);
 
-	// Raw, so the menu can tell by identity whether a late answer is still its tool's.
-	let toolOfTheMenu = $state.raw<Tool>();
-	/** For the tool's author only: anyone else's list is empty. */
-	let changeRequestsOfTheMenu = $state<ChangeRequest[]>([]);
+	let toolOfTheMenu = $state<Tool>();
+	const requestsOfTheMenu = $derived(
+		toolOfTheMenu && $changeRequests[toolOfTheMenu.id],
+	);
 
 	function offerToolActions(tool: Tool, tile: EventTarget | null) {
 		toolOfTheMenu = tool;
-		changeRequestsOfTheMenu = [];
 		f7.popover.open('.tool-menu', tile as HTMLElement);
-		// The menu shares, edits and deletes meanwhile, and without them.
-		backend
-			.changeRequests(tool.id)
-			.then(requests => {
-				if (toolOfTheMenu === tool) changeRequestsOfTheMenu = requests;
-			})
-			.catch(() => {});
 	}
 
-	/** `fresh` for a tool that begins in the editor, from nothing. */
-	function showEditor(editorId: string, name: string, fresh = false) {
-		const query = `name=${encodeURIComponent(name)}${fresh ? '&fresh=1' : ''}`;
-		f7.views.main.router.navigate(`/editor/${editorId}/?${query}`);
-	}
-
-	/** Opens the tool in the tool editor, to change it by talking. */
+	/** Opens the tool in the tool editor, to change it by talking. Anyone
+	 * but its author suggests what they change there. */
 	async function openEditor(tool: Tool) {
 		const editorId = await withPreloader(
 			m.editor_opening(),
 			m.editor_open_failed(),
 			() => backend.openEditor(tool.id),
 		);
-		if (editorId) showEditor(editorId, tool.name);
+		const suggest = !$changeRequests[tool.id]?.isAuthor;
+		if (editorId) showEditor(editorId, tool.name, { suggest });
+	}
+
+	function showChangeRequests(tool: Tool) {
+		f7.views.main.router.navigate(`/change-requests/${tool.id}/`);
 	}
 
 	/** A tool is made in the tool editor, by talking: it begins there from
@@ -83,7 +78,7 @@
 			m.editor_open_failed(),
 			() => backend.createInEditor(name),
 		);
-		if (editorId) showEditor(editorId, name, true);
+		if (editorId) showEditor(editorId, name, { fresh: true });
 	}
 
 	/** A new tool of this device's from this one, under a name of its own. */
@@ -104,52 +99,6 @@
 			},
 			undefined,
 			m.tool_clone_default({ name: tool.name }),
-		);
-	}
-
-	/** What people asked the author to change, each to accept or leave. */
-	function offerChangeRequests(tool: Tool, requests: ChangeRequest[]) {
-		f7.actions
-			.create({
-				buttons: [
-					[
-						{ text: escapeHtml(tool.name), label: true },
-						// A stranger's words: never as markup.
-						...requests.map(request => ({
-							text: escapeHtml(request.summary || m.tool_edit()),
-							onClick: () => confirmAccept(tool, request),
-						})),
-					],
-					[{ text: m.cancel() }],
-				],
-			})
-			.open();
-	}
-
-	function confirmAccept(tool: Tool, request: ChangeRequest) {
-		const summary = `<p><em>${escapeHtml(request.summary)}</em></p>`;
-		if (!request.acceptable) {
-			f7.dialog.alert(
-				summary + m.tool_change_request_unacceptable(),
-				escapeHtml(tool.name),
-			);
-			return;
-		}
-		const accept = request.changesRules
-			? m.tool_change_request_accept_rules()
-			: m.tool_change_request_accept();
-		const outdated = request.outdated
-			? `<br><br>${m.tool_change_request_outdated()}`
-			: '';
-		f7.dialog.confirm(summary + accept + outdated, escapeHtml(tool.name), () =>
-			withPreloader(
-				m.tool_editing(),
-				m.tool_change_request_failed(),
-				async () => {
-					await backend.acceptChangeRequest(tool.id, request.hash);
-					toast(m.tool_change_request_accepted());
-				},
-			),
 		);
 	}
 
@@ -287,8 +236,15 @@
 					offerToolActions(tool, event.currentTarget);
 				}}
 			>
-				{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
-				<span>{tool.name}</span>
+				<span class="icon">
+					{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
+					{#if $changeRequests[tool.id]?.waiting.length}
+						<span class="badge color-red" data-testid="tool-tile-badge"
+							>{$changeRequests[tool.id].waiting.length}</span
+						>
+					{/if}
+				</span>
+				<span class="name">{tool.name}</span>
 			</button>
 		{/each}
 	</div>
@@ -351,21 +307,34 @@
 					<MdiIcon path={mdiContentCopy} size={22} />
 				{/snippet}
 			</ListItem>
-			{#if changeRequestsOfTheMenu.length > 0}
+			{#if requestsOfTheMenu && requestsOfTheMenu.waiting.length > 0}
 				<ListItem
 					link="#"
 					noChevron
 					popoverClose
 					title={m.tool_change_requests({
-						count: changeRequestsOfTheMenu.length,
+						count: requestsOfTheMenu.waiting.length,
 					})}
 					data-testid="tool-menu-change-requests"
-					onClick={() =>
-						toolOfTheMenu &&
-						offerChangeRequests(toolOfTheMenu, changeRequestsOfTheMenu)}
+					onClick={() => toolOfTheMenu && showChangeRequests(toolOfTheMenu)}
 				>
 					{#snippet media()}
 						<MdiIcon path={mdiInboxArrowDownOutline} size={22} />
+					{/snippet}
+				</ListItem>
+			{/if}
+			{#if requestsOfTheMenu?.mine}
+				<ListItem
+					title={{
+						waiting: m.tool_my_request_waiting(),
+						accepted: m.tool_my_request_accepted(),
+						declined: m.tool_my_request_declined(),
+					}[requestsOfTheMenu.mine.state]}
+					data-testid="tool-menu-my-request"
+					data-state={requestsOfTheMenu.mine.state}
+				>
+					{#snippet media()}
+						<MdiIcon path={mdiSendClockOutline} size={22} />
 					{/snippet}
 				</ListItem>
 			{/if}
@@ -436,13 +405,25 @@
 		font-size: 12px;
 	}
 
+	.tile .icon {
+		position: relative;
+		width: 64px;
+		height: 64px;
+	}
+
 	.tile img {
 		width: 64px;
 		height: 64px;
 		border-radius: 16px;
 	}
 
-	.tile span {
+	.tile .badge {
+		position: absolute;
+		top: -6px;
+		right: -6px;
+	}
+
+	.tile .name {
 		max-width: 84px;
 		overflow: hidden;
 		text-overflow: ellipsis;

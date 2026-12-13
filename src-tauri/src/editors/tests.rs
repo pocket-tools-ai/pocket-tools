@@ -191,11 +191,17 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     assert_eq!(file_of(&joan, &joans, "index.html").await, "<h1>Hola</h1>");
     marta.tools.open(&compra).await.unwrap();
     let asked = until("the change request reaches the author", async || {
-        let requests = marta.tools.change_requests(&compra).await.unwrap();
-        requests.into_iter().next()
+        let mut requests = marta.tools.change_requests_now().await.unwrap();
+        let waiting = requests.remove(&compra).unwrap().waiting;
+        waiting
+            .into_iter()
+            .find(|request| request.touches.is_some())
     })
     .await;
-    assert_eq!(asked.summary, "El títol ara diu Llista. I és verd.");
+    assert_eq!(
+        asked.touches.as_deref(),
+        Some(&["index.html".to_string(), "style.css".to_string()][..])
+    );
     marta.close().await;
     joan.close().await;
 }
@@ -421,4 +427,95 @@ async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
     let tool = marta.tools.get(&tool_id).await.unwrap();
     assert_eq!(tool.manifest.name, "Compra");
     marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it() {
+    let (_mailbox, url) = mailbox().await;
+    let marta = Device::new(&url).await;
+    let joan = Device::new(&url).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    let joans = joan.install_link(&marta.share(&compra).await).await;
+    marta.tools.close(&compra).await;
+    let node = joan.tools.open(&joans).await.unwrap();
+    until("Marta's version reaches Joan", async || {
+        node.store().can_write().unwrap().then_some(())
+    })
+    .await;
+    joan.tools.close(&joans).await;
+    let (model, editors) = editors();
+    let joans_editor = editors.open(&joan.tools, &joans).await.unwrap();
+    model.then(retitled("El títol ara diu Llista."));
+    editors
+        .request_change(&joans_editor, "un títol més clar")
+        .await
+        .unwrap();
+    editors.finish(&joan.tools, &joans_editor).await.unwrap();
+
+    // Meanwhile Marta changes the same title her own way.
+    let martas_editor = editors.open(&marta.tools, &compra).await.unwrap();
+    model.then(vec![
+        asks(
+            "edit_file",
+            json!({ "path": "index.html", "old": "Hola", "new": "Mercat" }),
+        ),
+        says("Ara diu Mercat."),
+    ]);
+    editors
+        .request_change(&martas_editor, "posa-hi Mercat")
+        .await
+        .unwrap();
+    editors.finish(&marta.tools, &martas_editor).await.unwrap();
+
+    let change_request = until("the change request reaches Marta", async || {
+        marta.tools.open(&compra).await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+        marta.tools.close(&compra).await;
+        let mut requests = marta.tools.change_requests_now().await.unwrap();
+        let waiting = requests.remove(&compra).unwrap().waiting;
+        waiting.into_iter().next().map(|request| request.hash)
+    })
+    .await;
+    let editor = editors
+        .open_change_request(&marta.tools, &compra, &change_request)
+        .await
+        .unwrap();
+    // Both changed the title: until the coding agent brings Joan's over,
+    // the draft keeps Marta's.
+    assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Mercat</h1>");
+    model.then(vec![
+        asks(
+            "edit_file",
+            json!({ "path": "index.html", "old": "Mercat", "new": "Llista del Mercat" }),
+        ),
+        says("He ajuntat els dos títols."),
+    ]);
+    let resolved = editors.resolve(&editor).await.unwrap();
+    assert!(resolved.left_out.is_empty());
+    assert_eq!(resolved.change.unwrap().said, "He ajuntat els dos títols.");
+    assert_eq!(
+        draft(&editors, &editor, "index.html"),
+        "<h1>Llista del Mercat</h1>"
+    );
+    // Only once.
+    assert!(editors.resolve(&editor).await.unwrap().change.is_none());
+
+    let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
+    assert_eq!(outcome, Some(Finished::Accepted));
+    assert_eq!(
+        file_of(&marta, &compra, "index.html").await,
+        "<h1>Llista del Mercat</h1>"
+    );
+    until("accepting closes it", async || {
+        let mut requests = marta.tools.change_requests_now().await.unwrap();
+        requests
+            .remove(&compra)
+            .unwrap()
+            .waiting
+            .is_empty()
+            .then_some(())
+    })
+    .await;
+    marta.close().await;
+    joan.close().await;
 }

@@ -50,7 +50,12 @@
 	}: {
 		f7route: {
 			params: { editorId: string };
-			query: { name?: string; fresh?: string };
+			query: {
+				name?: string;
+				fresh?: string;
+				suggest?: string;
+				request?: string;
+			};
 		};
 		f7router: { back(): void };
 	} = $props();
@@ -59,6 +64,10 @@
 	let name = $state(untrack(() => f7route.query.name ?? ''));
 	/** A tool that begins here, from nothing. */
 	const fresh = $derived(f7route.query.fresh !== undefined);
+	/** Someone else's tool: what is done here is suggested to its author. */
+	const suggesting = $derived(f7route.query.suggest !== undefined);
+	/** A change request its author tries, to accept or decline. */
+	const tryingRequest = $derived(f7route.query.request !== undefined);
 	const editorId = $derived(f7route.params.editorId);
 	const api = $derived(backend.draftApi(editorId));
 	const language = getLocale() === 'en' ? 'en-US' : 'ca-ES';
@@ -408,14 +417,57 @@
 		textBoxGrowth = Math.max(0, needed - oneLine);
 	});
 
+	/** A change request opens with the coding agent saying what it does, from
+	 * its files, and then bringing over what it and the newest version both
+	 * changed. */
+	async function introduceRequest() {
+		running = 'question';
+		const description = say('agent', m.editor_request_reading(), 'question');
+		try {
+			description.text = await backend.describeChangeRequest(editorId);
+		} catch (error) {
+			const why = String(error);
+			if (refused(why)) unsay(description);
+			else description.text = m.editor_failed({ why });
+		} finally {
+			description.awaiting = undefined;
+			running = undefined;
+		}
+		running = 'change';
+		const resolving = say('agent', m.editor_changing(), 'change');
+		try {
+			const resolved = await backend.resolveConflicts(editorId);
+			if (resolved.change) {
+				resolving.text = resolved.change.said;
+				if (resolved.change.changed) {
+					name = resolved.change.name || name;
+					reloadCount++;
+				}
+			} else {
+				unsay(resolving);
+			}
+			if (resolved.leftOut.length > 0) {
+				const files = resolved.leftOut.join(', ');
+				say('agent', m.editor_request_left_out({ files }));
+			}
+		} catch (error) {
+			resolving.text = m.editor_failed({ why: String(error) });
+		} finally {
+			resolving.awaiting = undefined;
+			running = undefined;
+		}
+	}
+
 	// The editor starts in a live talk, a new tool's as an existing one's,
-	// once it is known who is signed in and whether the store has their plan.
+	// once it is known who is signed in and whether the store has their plan;
+	// a change request once the coding agent has said what it does.
 	// Leaving the editor any way drops the draft, unless the person was done.
 	$effect(() => {
 		const opened = editorId;
 		untrack(async () => {
 			await resumeSession();
 			hasPlan = await findPlan();
+			if (!left && tryingRequest) await introduceRequest();
 			if (!left) talk();
 		});
 		return () => {
@@ -427,10 +479,13 @@
 	});
 
 	async function finish() {
-		const finished = await withPreloader(
-			m.editor_finishing(),
-			m.editor_finish_failed(),
-			() => backend.finishEditing(editorId),
+		const [going, failed] = tryingRequest
+			? [m.editor_accepting(), m.editor_accept_failed()]
+			: suggesting
+				? [m.editor_sending(), m.editor_send_failed()]
+				: [m.editor_finishing(), m.editor_finish_failed()];
+		const finished = await withPreloader(going, failed, () =>
+			backend.finishEditing(editorId),
 		);
 		// It failed, and the draft stays to try again; null is nothing changed.
 		if (finished === undefined) return;
@@ -441,11 +496,30 @@
 			toast(m.editor_created({ name: escapeHtml(name) }), 2500);
 			return;
 		}
+		if (finished.kind === 'accepted') {
+			toast(m.tool_change_request_accepted());
+			return;
+		}
 		const told =
 			finished.kind === 'published'
 				? m.tool_edit_published()
 				: m.tool_edit_requested();
 		f7.dialog.alert(told, escapeHtml(name));
+	}
+
+	async function decline() {
+		const declined = await withPreloader(
+			m.editor_declining(),
+			m.editor_decline_failed(),
+			async () => {
+				await backend.declineChangeRequest(editorId);
+				return true;
+			},
+		);
+		if (!declined) return;
+		settled = true;
+		f7router.back();
+		toast(m.tool_change_request_declined());
 	}
 
 	function discard() {
@@ -490,15 +564,40 @@
 			</Link>
 		{/snippet}
 		{#snippet right()}
-			<Link
-				iconOnly
-				onclick={finish}
-				disabled={running !== undefined}
-				aria-label={m.editor_save()}
-				data-testid="editor-done"
-			>
-				<MdiIcon path={mdiContentSave} />
-			</Link>
+			{#if tryingRequest}
+				<Link
+					onclick={decline}
+					disabled={running !== undefined}
+					data-testid="editor-decline"
+				>
+					{m.editor_decline()}
+				</Link>
+				<Link
+					onclick={finish}
+					disabled={running !== undefined}
+					data-testid="editor-accept"
+				>
+					<strong>{m.editor_accept()}</strong>
+				</Link>
+			{:else if suggesting}
+				<Link
+					onclick={finish}
+					disabled={running !== undefined}
+					data-testid="editor-done"
+				>
+					{m.editor_suggest()}
+				</Link>
+			{:else}
+				<Link
+					iconOnly
+					onclick={finish}
+					disabled={running !== undefined}
+					aria-label={m.editor_save()}
+					data-testid="editor-done"
+				>
+					<MdiIcon path={mdiContentSave} />
+				</Link>
+			{/if}
 		{/snippet}
 	</Navbar>
 
