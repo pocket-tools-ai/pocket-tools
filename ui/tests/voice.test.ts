@@ -1,8 +1,13 @@
 // The voice module's part that is not sound: how it talks to Gemini's Live
-// API, with a socket and a microphone that the test stands in for.
+// API, and dictates through it, with a socket and a microphone that the
+// test stands in for.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import {
+	LAST_WORDS_MS,
+	startGeminiDictation,
+} from '../src/lib/voice/gemini-dictation.ts';
 import {
 	type LiveParts,
 	type LiveSocket,
@@ -15,7 +20,7 @@ import {
 	toBase64,
 	toPcm16,
 } from '../src/lib/voice/pcm.ts';
-import type { VoiceOptions } from '../src/lib/voice/voice.ts';
+import type { DictationOptions, VoiceOptions } from '../src/lib/voice/voice.ts';
 
 const SESSION = {
 	url: 'wss://gateway.example/voice/live',
@@ -83,6 +88,8 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 		names: [] as string[],
 		said: [] as string[],
 		heardSaid: [] as string[],
+		/** What began a turn, of either of them. */
+		turnsBegun: [] as string[],
 		stops: 0,
 		closed: [] as string[],
 	};
@@ -106,8 +113,14 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 			stop: () => heard.stops++,
 			...overrides,
 		},
-		onSaid: text => heard.said.push(text),
-		onHeard: text => heard.heardSaid.push(text),
+		onSaid: (text, newTurn) => {
+			heard.said.push(text);
+			if (newTurn) heard.turnsBegun.push(text);
+		},
+		onHeard: (text, newTurn) => {
+			heard.heardSaid.push(text);
+			if (newTurn) heard.turnsBegun.push(text);
+		},
 		onSpeaking: () => {},
 		onClosed: why => heard.closed.push(why),
 	};
@@ -275,6 +288,7 @@ test('what the model says is played and shown, and hushed when talked over', asy
 	]);
 	// Each turn's text grows as it is said; the next turn starts over.
 	assert.deepEqual(heard.said, ["D'acord, ", "D'acord, ho canvio.", 'Fet.']);
+	assert.deepEqual(heard.turnsBegun, ["D'acord, ", 'Fet.']);
 	assert.equal(phone.hushed, 1);
 });
 
@@ -355,6 +369,9 @@ test('what the person says is shown as it is heard, a turn at a time', async () 
 		'Més gran',
 	]);
 	assert.deepEqual(heard.said, ['Molt bé.']);
+	// Each of them begins a turn of their own, for the conversation to show
+	// as a line of its own.
+	assert.deepEqual(heard.turnsBegun, ['Vull', 'Molt bé.', 'Més gran']);
 });
 
 test('how loud each of them is, the person only while listened to', async () => {
@@ -447,4 +464,107 @@ test('a talk that cannot be resumed tells the editor it closed', async () => {
 
 	assert.deepEqual(heard.closed, ['no model']);
 	assert.ok(phone.microphoneStopped);
+});
+
+/** What dictation told the editor. */
+function dictating() {
+	const told = { heard: [] as string[], closed: [] as string[] };
+	const options: DictationOptions = {
+		language: 'ca-ES',
+		onHeard: text => told.heard.push(text),
+		onClosed: why => told.closed.push(why),
+	};
+	return { told, options };
+}
+
+async function dictationStarted(phone: Phone, options: DictationOptions) {
+	const starting = startGeminiDictation(SESSION, options, phone.parts);
+	phone.socket.onopen?.({});
+	phone.receive({ setupComplete: {} });
+	return starting;
+}
+
+test('dictation writes down what the person says, and the model is never let answer', async t => {
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const phone = new Phone();
+	const { told, options } = dictating();
+
+	const dictation = await dictationStarted(phone, options);
+
+	// Through the gateway like any talk, so it is paid for like one.
+	assert.equal(phone.url, 'wss://gateway.example/voice/live');
+	assert.deepEqual(phone.sent[0], { session: 'the-session' });
+	const { setup } = phone.sent[1];
+	assert.equal(setup.tools, undefined);
+	assert.deepEqual(setup.inputAudioTranscription, {
+		languageCodes: ['ca-ES'],
+	});
+	// The person's turn lasts until they are done: no pause ends it.
+	assert.deepEqual(setup.realtimeInputConfig, {
+		automaticActivityDetection: { disabled: true },
+	});
+	assert.deepEqual(phone.sent[2], { realtimeInput: { activityStart: {} } });
+	phone.hear(new Uint8Array([1, 2, 3, 4]));
+	assert.deepEqual(Object.keys(phone.sent[3].realtimeInput), ['audio']);
+
+	const guesses = (text: string) => ({
+		serverContent: { interimInputTranscription: { text } },
+	});
+	const hears = (text: string) => ({
+		serverContent: { inputTranscription: { text } },
+	});
+	phone.receive(guesses('Afegeix'));
+	phone.receive(hears('Afegeix '));
+	phone.receive(guesses('un botó'));
+	assert.deepEqual(told.heard, ['Afegeix', 'Afegeix', 'Afegeix un botó']);
+
+	phone.sent.length = 0;
+	const finishing = dictation.finish();
+	assert.ok(phone.microphoneStopped);
+	assert.deepEqual(phone.sent, [{ realtimeInput: { activityEnd: {} } }]);
+	phone.hear(new Uint8Array([5, 6]));
+	assert.equal(phone.sent.length, 1);
+	// The last words come after the person stops; each piece waits again.
+	t.mock.timers.tick(LAST_WORDS_MS - 1);
+	phone.receive(hears('un botó'));
+	t.mock.timers.tick(LAST_WORDS_MS - 1);
+	assert.ok(!phone.closed);
+	t.mock.timers.tick(1);
+
+	assert.equal(await finishing, 'Afegeix un botó');
+	assert.ok(phone.closed);
+	assert.deepEqual(told.closed, []);
+});
+
+test('dictation that cannot start says why, and one cut short tells the editor', async () => {
+	const turnedAway = new Phone();
+	const starting = startGeminiDictation(
+		SESSION,
+		dictating().options,
+		turnedAway.parts,
+	);
+	turnedAway.socket.onclose?.({ code: 4402, reason: 'no' });
+	await assert.rejects(starting, { message: 'unpaid' });
+
+	const mute = new Phone();
+	mute.denyMicrophone = true;
+	await assert.rejects(
+		dictationStarted(mute, dictating().options),
+		/no microphone/,
+	);
+	assert.ok(mute.closed);
+
+	const phone = new Phone();
+	const { told, options } = dictating();
+	await dictationStarted(phone, options);
+	phone.socket.onclose?.({ code: 4402, reason: 'the credits are used up' });
+	assert.deepEqual(told.closed, ['unpaid']);
+	assert.ok(phone.microphoneStopped);
+
+	const cancelled = new Phone();
+	const quiet = dictating();
+	const dictation = await dictationStarted(cancelled, quiet.options);
+	dictation.cancel();
+	assert.ok(cancelled.closed && cancelled.microphoneStopped);
+	assert.deepEqual(quiet.told.closed, []);
 });

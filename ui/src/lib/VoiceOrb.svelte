@@ -17,15 +17,13 @@
 		voice,
 		talk,
 		label,
-		onclick,
 	}: {
 		voice: Voice | undefined;
 		talk: Talk;
 		label: string;
-		onclick: () => void;
 	} = $props();
 
-	let orb = $state<HTMLButtonElement>();
+	let orb = $state<HTMLDivElement>();
 
 	// Straight to the style, sixty times a second, without Svelte in between.
 	$effect(() => {
@@ -50,11 +48,10 @@
 	});
 </script>
 
-<button
-	type="button"
+<div
 	class="orb {talk}"
 	bind:this={orb}
-	{onclick}
+	role="img"
 	aria-label={label}
 	data-testid="editor-orb"
 >
@@ -73,7 +70,7 @@
 			<MdiIcon path={mdiMicrophone} />
 		{/if}
 	</span>
-</button>
+</div>
 
 <style>
 	.orb {
@@ -84,12 +81,7 @@
 		place-items: center;
 		width: var(--size);
 		height: var(--size);
-		border: 0;
-		padding: 0;
-		background: none;
 		color: var(--f7-theme-color);
-		cursor: pointer;
-		-webkit-tap-highlight-color: transparent;
 	}
 
 	.halo,

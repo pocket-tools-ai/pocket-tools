@@ -47,13 +47,40 @@ export interface LiveParts {
 	sound: LiveSound;
 }
 
-const thisPhone: LiveParts = {
+export const thisPhone: LiveParts = {
 	socket: url => new WebSocket(url) as unknown as LiveSocket,
 	sound: {
 		openMicrophone,
 		speaker: onSpeaking => new Speaker(onSpeaking),
 	},
 };
+
+/** Opens a socket to the Live API through the agent gateway, which is told
+ * whose talk it is first and then the talk's `setup`, as it is once the
+ * socket opens. Which model talks is the gateway's to say. */
+export function openThroughGateway(
+	parts: LiveParts,
+	session: VoiceSession,
+	setup: () => object,
+): LiveSocket {
+	const socket = parts.socket(session.url);
+	socket.binaryType = 'arraybuffer';
+	socket.onopen = () => {
+		socket.send(JSON.stringify({ session: session.session }));
+		socket.send(JSON.stringify({ setup: setup() }));
+	};
+	return socket;
+}
+
+/** Why a socket closed, as the editor knows it: one word for a talk the
+ * gateway refused. */
+export function whyClosed(event: { code?: number; reason?: string }): string {
+	return (
+		WHY_REFUSED[event.code ?? 0] ||
+		event.reason ||
+		`the voice session closed (${event.code ?? '?'})`
+	);
+}
 
 const text = (description: string) => ({ type: 'STRING', description });
 
@@ -108,7 +135,7 @@ interface FunctionCall {
 	args?: Record<string, unknown>;
 }
 
-interface ServerMessage {
+export interface ServerMessage {
 	setupComplete?: object;
 	serverContent?: {
 		modelTurn?: {
@@ -128,7 +155,7 @@ interface ServerMessage {
 	sessionResumptionUpdate?: { newHandle?: string; resumable?: boolean };
 }
 
-function parse(data: unknown): ServerMessage | undefined {
+export function parse(data: unknown): ServerMessage | undefined {
 	try {
 		// The Live API sends its JSON in binary frames.
 		const json =
@@ -177,11 +204,11 @@ export function startGeminiLive(
 		let listening = true;
 		// What the model says in its turn so far, and whether that turn ended.
 		let said = '';
-		let turnEnded = false;
+		let turnEnded = true;
 		// What the person surely said in their turn so far, and whether the
 		// model answered it.
 		let heard = '';
-		let answered = false;
+		let answered = true;
 		// Calls the model gave up on: their answers are not sent.
 		const cancelled = new Set<string>();
 		// Calls being answered: the Live API gives no handle to resume by
@@ -324,19 +351,21 @@ export function startGeminiLive(
 			const heardPiece = content?.inputTranscription?.text;
 			const guess = content?.interimInputTranscription?.text;
 			if (heardPiece || guess) {
-				if (answered) heard = '';
+				const newTurn = answered;
+				if (newTurn) heard = '';
 				answered = false;
 				// A sure piece takes the place of what was guessed of it.
 				if (heardPiece) heard += heardPiece;
 				const guessed = heardPiece ? '' : (guess ?? '');
-				options.onHeard(heard + guessed);
+				options.onHeard(heard + guessed, newTurn);
 			}
 			const piece = content?.outputTranscription?.text;
 			if (piece) {
-				said = turnEnded ? piece : said + piece;
+				const newTurn = turnEnded;
+				said = newTurn ? piece : said + piece;
 				turnEnded = false;
 				answered = true;
-				options.onSaid(said);
+				options.onSaid(said, newTurn);
 			}
 			if (content?.turnComplete) {
 				turnEnded = true;
@@ -349,28 +378,19 @@ export function startGeminiLive(
 		}
 
 		function connect() {
-			const opened = parts.socket(session.url);
+			const opened = openThroughGateway(parts, session, () => ({
+				generationConfig: { responseModalities: ['AUDIO'] },
+				systemInstruction: { parts: [{ text: options.instructions }] },
+				tools: [{ functionDeclarations: FUNCTIONS }],
+				outputAudioTranscription: {},
+				realtimeInputConfig: INPUT,
+				inputAudioTranscription: { languageCodes: [options.language] },
+				// Past fifteen minutes of sound a talk is cut short, unless
+				// its oldest turns are let go.
+				contextWindowCompression: { slidingWindow: {} },
+				sessionResumption: resuming && handle ? { handle } : {},
+			}));
 			socket = opened;
-			opened.binaryType = 'arraybuffer';
-
-			opened.onopen = () => {
-				// The gateway is told whose talk it is first. Which model
-				// talks is the gateway's to say.
-				opened.send(JSON.stringify({ session: session.session }));
-				const setup = {
-					generationConfig: { responseModalities: ['AUDIO'] },
-					systemInstruction: { parts: [{ text: options.instructions }] },
-					tools: [{ functionDeclarations: FUNCTIONS }],
-					outputAudioTranscription: {},
-					realtimeInputConfig: INPUT,
-					inputAudioTranscription: { languageCodes: [options.language] },
-					// Past fifteen minutes of sound a talk is cut short, unless
-					// its oldest turns are let go.
-					contextWindowCompression: { slidingWindow: {} },
-					sessionResumption: resuming && handle ? { handle } : {},
-				};
-				opened.send(JSON.stringify({ setup }));
-			};
 
 			opened.onmessage = ({ data }) => {
 				const message = parse(data);
@@ -379,10 +399,7 @@ export function startGeminiLive(
 
 			opened.onclose = event => {
 				if (over) return;
-				const why =
-					WHY_REFUSED[event.code ?? 0] ||
-					event.reason ||
-					`the voice session closed (${event.code ?? '?'})`;
+				const why = whyClosed(event);
 				// A talk that was going is resumed, once: a new socket that
 				// closes before it is set up has failed.
 				const resumable =

@@ -1,6 +1,8 @@
 // The voice of the tool editor. The editor knows only this: a voice listens
-// and talks, and may ask for the things below. Gemini Live, in the file
-// next to this one, is the voice.
+// and talks, and may ask for the things below; and dictation writes down
+// what the person says. Gemini Live, in the files next to this one, does
+// both.
+import { startGeminiDictation } from './gemini-dictation';
 import { startGeminiLive } from './gemini-live';
 
 /** What a voice model may ask of the tool editor. Both resolve with what to
@@ -25,10 +27,12 @@ export interface VoiceOptions {
 	 * hint for hearing them. */
 	language: string;
 	calls: VoiceCalls;
-	/** What the model is saying, as text: all of its turn so far. */
-	onSaid(text: string): void;
-	/** What the person is saying, as text: all of their turn so far. */
-	onHeard(text: string): void;
+	/** What the model is saying, as text: all of its turn so far, and
+	 * whether this is the first of a turn. */
+	onSaid(text: string, newTurn: boolean): void;
+	/** What the person is saying, as text: all of their turn so far, and
+	 * whether this is the first of a turn. */
+	onHeard(text: string, newTurn: boolean): void;
 	onSpeaking(speaking: boolean): void;
 	/** The session ended without `close` being called. `signed-out` if
 	 * nobody is signed in any more; `unpaid` if no plan pays for it, or the
@@ -73,9 +77,68 @@ export function startVoice(
 	return start(session, options);
 }
 
+export interface DictationOptions {
+	/** The language the person is likeliest to speak, such as `ca-ES`. */
+	language: string;
+	/** All they said so far, as text. */
+	onHeard(text: string): void;
+	/** It ended before they were done: `signed-out`, `unpaid`, or why. */
+	onClosed(why: string): void;
+}
+
+export interface Dictation {
+	/** How loud the person is now, from 0 to 1. */
+	level(): number;
+	/** Stops listening, and resolves with all they said once the last of it
+	 * is written out. */
+	finish(): Promise<string>;
+	cancel(): void;
+}
+
+type StartDictation = (
+	session: VoiceSession,
+	options: DictationOptions,
+) => Promise<Dictation>;
+
+let dictate: StartDictation = startGeminiDictation;
+
+/** For the end-to-end tests, which have no voice model to talk to. */
+export function standInDictation(standIn: StartDictation) {
+	dictate = standIn;
+}
+
+/** Starts writing down what the person says: resolves once they are
+ * listened to. Rejects with `signed-out` or `unpaid` as a voice does. */
+export function startDictation(
+	session: VoiceSession,
+	options: DictationOptions,
+): Promise<Dictation> {
+	return dictate(session, options);
+}
+
+/** One line of the editor's conversation, typed or spoken. */
+export interface Line {
+	from: 'person' | 'agent';
+	text: string;
+}
+
 /** What the voice model is told. `fresh` for a tool that is still blank,
- * whose name only holds its place. */
-export function voiceInstructions(toolName: string, fresh: boolean): string {
+ * whose name only holds its place. `before` is what the person and the
+ * editor said to each other before this talk began. */
+export function voiceInstructions(
+	toolName: string,
+	fresh: boolean,
+	before: Line[] = [],
+): string {
+	const said = before
+		.slice(-12)
+		.map(
+			line => `${line.from === 'person' ? 'Person' : 'Editor'}: ${line.text}`,
+		)
+		.join('\n');
+	const history = said
+		? `\n\nWhat was said in the editor before you began, typed or spoken. Do not repeat it:\n${said}`
+		: '';
 	const blank = `
 - The tool is new and still empty, and "${toolName}" only holds the place of a name. As soon as they say what tool they want, think of a working name for it, one to three words in their language, and call name_tool with it, without asking. Then tell them in one short sentence, such as "De moment li dic «Llista de la compra».", and call request_change with what they asked for.`;
 	return `You are the voice of the tool editor in Eines de Butxaca, an app where people make small tools ("eines") for their phone by talking. The person is looking at their tool "${toolName}" and tells you how they want it.
@@ -89,12 +152,13 @@ export function voiceInstructions(toolName: string, fresh: boolean): string {
 - Never describe what the tool has or does from your own imagination: ask with ask_question.
 - If what they want is unclear, ask one short question before you call anything.
 - They are trying the tool on a copy of their data: nothing they write while editing is kept.
-- Talk only about making this tool.${fresh ? blank : ''}`;
+- They can also type to the editor instead of talking: what was typed and answered is written in the same conversation they see under the tool.
+- Talk only about making this tool.${fresh ? blank : ''}${history}`;
 }
 
 /** What the model hears first, so that it speaks first. */
 export function voiceOpening(fresh: boolean): string {
 	return fresh
 		? '(The person has just opened the tool editor to make a new tool. Ask them, in one short sentence and nothing else, which tool to make today: in Catalan, "Quina eina fem avui?")'
-		: '(The person has just opened the tool editor. Greet them in one short sentence and ask what they would like to change.)';
+		: '(The person has just started talking to you in the tool editor. Greet them in one short sentence and ask what they would like to change.)';
 }

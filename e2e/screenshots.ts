@@ -14,11 +14,18 @@ import {
 	toolWindow,
 	untilToolShown,
 } from './setup/flows.ts';
+import { startCodingModel } from './setup/coding-model.ts';
 import { startMailbox } from './setup/mailbox.ts';
 
 const root = path.resolve(process.argv[2] ?? 'screenshots');
 const dir = await mkdtemp(path.join(tmpdir(), 'eines-shots-'));
 const mailbox = await startMailbox(dir);
+// The tool editor opens only where there is an agent gateway. This one's
+// coding model answers in words, and keeps a change to green running.
+const model = await startCodingModel(asked =>
+	asked.includes('verd') ? undefined : 'He fet el títol més gran i en negreta.',
+);
+process.env.AGENT_GATEWAY_URL = model.url;
 const settle = () => new Promise(resolve => setTimeout(resolve, 800));
 
 /** Every screen in one platform's look, into `<root>/<theme>`, from a device
@@ -29,9 +36,6 @@ async function screensIn(theme: 'md' | 'ios') {
 	await mkdir(out, { recursive: true });
 	const device = path.join(dir, theme);
 	await mkdir(device);
-	// The tool editor opens only where there is an agent gateway; this one
-	// answers nothing, so the editor's voice stays off.
-	process.env.AGENT_GATEWAY_URL ??= 'http://127.0.0.1:9';
 
 	let app = await App.launch(device, mailbox.url);
 	await app.page('launcher-empty');
@@ -63,9 +67,10 @@ async function screensIn(theme: 'md' | 'ios') {
 	};
 	try {
 		await shot('3-launcher-empty');
-		await app.browser.execute(() => window.toolApiForTests.standInVoice());
-		await app.browser.$('[data-testid="launcher-make"]').click();
+		await standInVoice(app, { said: 'Quina eina fem avui?' });
+		await app.$('launcher-make').click();
 		await app.page('tool-editor-page');
+		await untilAnswers(app, 1);
 		await shotInBothModes('4-new-tool-editor');
 		await app.quit();
 
@@ -95,25 +100,58 @@ async function screensIn(theme: 'md' | 'ios') {
 		app = await App.launch(device, mailbox.url);
 		await app.page('launcher-page');
 		await shotInBothModes('7-launcher');
-		await app.browser.execute(() =>
-			window.toolApiForTests.standInVoice('Fes el títol més gran'),
-		);
 		await toolAction(app, 'edit');
 		await app.page('tool-editor-page');
-		await app.$('editor-heard').waitForDisplayed();
+		await app.$('editor-typed').setValue('Fes el títol més gran');
+		await app.$('editor-send').click();
+		await untilAnswers(app, 1);
 		await shotInBothModes('10-tool-editor');
-		await app.$('editor-to-text').click();
-		await app.$('editor-typed').waitForDisplayed();
-		await shotInBothModes('11-tool-editor-typing');
+
+		await standInVoice(app, {
+			heard: 'I posa-hi un botó per buidar la llista',
+			said: "D'acord. Hi poso un botó a sota de tot.",
+		});
+		await app.$('editor-talk').click();
+		await untilAnswers(app, 2);
+		await shotInBothModes('11-tool-editor-talking');
+
+		await app.$('editor-end-talk').click();
+		await standInVoice(app, {
+			heard: 'Fes el fons verd',
+			requested: 'Fes el fons verd',
+		});
+		await app.$('editor-talk').click();
+		await app.$('editor-changing').waitForDisplayed();
+		await shotInBothModes('12-tool-editor-changing');
+		await app.$('editor-stop').click();
 	} finally {
 		await app.quit();
 	}
 }
+
+const standInVoice = (
+	app: App,
+	said: { heard?: string; said?: string; requested?: string },
+) =>
+	app.browser.execute(said => window.toolApiForTests.standInVoice(said), said);
+
+/** Waits for the editor's conversation to have this many answers. */
+const untilAnswers = (app: App, count: number) =>
+	app.browser.waitUntil(() =>
+		app.browser.execute(
+			count =>
+				document.querySelectorAll(
+					'[data-testid="editor-agent-line"]:not(.awaiting)',
+				).length >= count,
+			count,
+		),
+	);
 
 try {
 	await screensIn('md');
 	await screensIn('ios');
 } finally {
 	mailbox.stop();
+	model.stop();
 }
 console.log(`Screenshots are in ${root}`);

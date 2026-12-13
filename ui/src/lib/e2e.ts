@@ -4,7 +4,7 @@ import type { EphemeralMessage, ToolLog, ToolMember } from './backend';
 import { backend } from './backend';
 import { installFrom } from './links';
 import { setTheme } from './theme';
-import { standInVoice } from './voice/voice';
+import { standInDictation, standInVoice } from './voice/voice';
 
 declare global {
 	interface Window {
@@ -50,20 +50,33 @@ const toolApiForTests = {
 	openLink: installFrom,
 	/** Starts the interface again in another platform's look. */
 	setTheme,
-	/** A voice that never answers, where there is no voice model to talk
-	 * to: it hears someone talk, and shows `heard` as what they said. */
-	standInVoice: (heard = '') =>
+	/** A voice and a dictation where there is no voice model to talk to.
+	 * The voice hears someone talk, shows `heard` as what they said and
+	 * `said` as its answer, and asks for the change `requested`. Dictation
+	 * hears `heard`. */
+	standInVoice: ({ heard = '', said = '', requested = '' } = {}) => {
+		const talking = () => 0.45 + 0.25 * Math.sin(performance.now() / 180);
 		standInVoice(async (_session, options) => {
-			if (heard) options.onHeard(heard);
+			setTimeout(() => {
+				if (heard) options.onHeard(heard, true);
+				if (said) options.onSaid(said, true);
+				if (requested) options.calls.requestChange(requested).catch(() => {});
+			});
 			return {
 				setListening: () => {},
-				levels: () => ({
-					person: 0.45 + 0.25 * Math.sin(performance.now() / 180),
-					model: 0,
-				}),
+				levels: () => ({ person: talking(), model: 0 }),
 				close: () => {},
 			};
-		}),
+		});
+		standInDictation(async (_session, options) => {
+			setTimeout(() => heard && options.onHeard(heard));
+			return {
+				level: talking,
+				finish: async () => heard,
+				cancel: () => {},
+			};
+		});
+	},
 	/** The link the person gets when they share the tool. */
 	shareLink: () => backend.shareTool(onlyToolId()),
 	call: (method: string, args: unknown[]) =>

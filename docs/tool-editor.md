@@ -1,38 +1,51 @@
 # Tool editor
 
-Whoever has a tool can open it in the tool editor and change it by talking.
-A new tool begins there too. They see only the tool. A voice model listens
-and answers; a coding model changes the tool's files; the tool reloads with
-the change in it.
+Whoever has a tool can open it in the tool editor and change it by typing
+or talking. A new tool begins there too. They see only the tool and a
+conversation about it. A voice model listens and answers; a coding model
+changes the tool's files; the tool reloads with the change in it.
 
 ## What the person sees
 
 Long-press a tool in the launcher → **Edit**. Or **+**, which opens the
 editor on a new tool at once.
 
-- A bar on top with **Discard**, the tool's name and **Done**, and the tool
-  under it, inset with rounded corners, running as it would outside the
-  editor.
-- They talk. "Make the title bigger." The tool greys out for the seconds the
-  change takes, with a **Stop** button over it, and then reloads changed.
-- They ask. "Where do I add an item?" The voice answers; nothing changes.
-- Under the tool, the bottom of the screen is for talking or for typing,
-  never both:
-  - **Talking**, the default: no text box, a circle in the middle that moves
-    with whoever talks. A ring swells with the person's voice while they are
-    heard; the circle fills, with bars that move with the voice, while the
-    voice answers; an arc turns while a change or a question runs. Tapping
-    it mutes the microphone, and the circle greys. What the person says
-    shows as they say it, on the right, and what the voice says under it, so
-    they see they were understood. **Stop** sits on the right while a
-    request runs.
-  - **Typing**: a text box that takes a change or a question, and no voice:
-    the microphone is let go.
-  - A keyboard button switches to typing, a microphone button back to
-    talking. The device remembers which. With no microphone, no voice, or
-    no plan, the editor starts typing, and switching to talking says why it
-    can't, or offers the plan.
-- Tapping the name renames the tool. So does saying "call it Compra".
+It works as the chat apps with a voice do (ChatGPT, Claude, Gemini Live):
+text is home, and a live talk is a moment in the same conversation.
+
+- A bar on top with **Close** (✕), the tool's name and **Save**, and the
+  tool under it, inset with rounded corners, running as it would outside
+  the editor. Tapping the name renames the tool. So does saying "call it
+  Compra".
+- Under the tool, **the conversation**: what the person typed or said, on
+  the right, and what the editor answered, on the left, in one history that
+  scrolls. While a request runs its answer is three dots and what it is
+  doing ("Canviant l'eina…"), and then the coding model's sentence on what
+  changed, or its answer to a question. It lasts while the editor is open.
+- A change greys the tool out for the seconds it takes, with "Canviant
+  l'eina…" over it and a **Stop** button under that, and the tool then
+  reloads changed. Stop throws the change away.
+- At the bottom, **home**: a text box with two buttons.
+  - **Send** takes what is typed to the coding model as a change request;
+    one that is a question is answered without a change. Enter sends too.
+  - **Dictate** (a microphone) writes down what the person says into the
+    text box, after what is there, for them to change before sending. A
+    check ends it.
+  - **Talk** (a waveform), in Send's place while the box is empty, starts a
+    live talk.
+- **A live talk**: the bottom becomes a circle that moves with whoever
+  talks, between **Mute** and **End** (✕). A ring swells with the person's
+  voice while they are heard; the circle fills, with bars that move with
+  the voice, while the voice answers; an arc turns while a change or a
+  question runs; it breathes while the voice gets ready, and greys while
+  muted. What the person says shows in the conversation as they say it,
+  and what the voice says under it. Ending goes back home, and what was
+  said stays.
+- **A new tool** starts in a live talk, with the voice asking "Quina eina
+  fem avui?". The person can end it and type instead. Editing a tool that
+  exists starts at home.
+- With no microphone, no voice, or no plan, Talk and Dictate say why they
+  can't, or offer the sign-in or the plan, and typing works as ever.
 
 ## The two models
 
@@ -67,12 +80,12 @@ without `genesis.json` and `history/`, which are the app's to write.
 - A change that finishes replaces the draft. One that is stopped, fails, or
   runs out of steps leaves the draft untouched.
 - The tool shown in the editor is the draft.
-- **Done** hands the draft to the app as one edit (see
+- **Save** hands the draft to the app as one edit (see
   [Editing](tool-versions.md)): the author's becomes the tool's newest
   version; anyone else's goes to the author as a change request, with the
   sentences each change came back with as its summary. It changes nothing
   on their device until the author accepts it.
-- **Discard**, or leaving the editor, drops the draft.
+- **Close**, or leaving the editor, drops the draft.
 
 ### What the draft runs on
 
@@ -96,7 +109,7 @@ change.
 - What the person writes in the editor is judged by **the draft's rules**,
   as the version it would become, and kept next to the copy. So new rules
   are tried by hand before anybody else has them.
-- **Nothing written in the editor is kept.** Done publishes files; the
+- **Nothing written in the editor is kept.** Save publishes files; the
   tool's real data is what it was.
 - When a change alters the rules, what was written in the editor is gone.
   The copy always stays: it is what really exists, valid by the rules of its
@@ -120,7 +133,7 @@ is told, with the first change, to give the tool a working name too. Either
 way the name is for now: renaming is a word or a tap away. An icon that is
 still the blank's letter follows the name.
 
-It is nobody's and nowhere until **Done**, which installs it as any tool
+It is nobody's and nowhere until **Save**, which installs it as any tool
 that is nobody's yet: this device becomes its author, and its genesis names
 the rules it has then as the ones it began with. Left without a change, or
 discarded, it never existed.
@@ -195,7 +208,16 @@ would be another file, and a choice between them there.
 
 The voice model is told to speak the person's language, Catalan unless they
 speak another, to say a few words before it calls, and never to describe a
-tool it cannot see. A talk is not cut short:
+tool it cannot see. It is told what was said in the editor before it began,
+typed or spoken, so a talk goes on from the conversation. It greets only
+the first talk of an editor. Each of its turns, and each of the person's,
+is a line of the conversation that grows as it is said.
+
+On a computer the microphone hears the voice (the webview cancels no echo),
+so the voice is told not to be interrupted (`NO_INTERRUPTION`); on a phone
+the person can talk over it.
+
+A talk is not cut short:
 
 - Its oldest turns are let go as it grows (`contextWindowCompression`):
   without that the Live API ends a talk after fifteen minutes of sound.
@@ -207,8 +229,29 @@ tool it cannot see. A talk is not cut short:
   handle is given while one runs. A socket that closes unexpectedly is
   resumed the same way.
 - Only a talk that can't be resumed ends for the editor, which starts
-  another; one that can't be had at all leaves the text box. Each socket
-  is a talk of its own for the gateway, admitted and paid for as any.
+  another if it had lasted a while, and otherwise goes back home. Each
+  socket is a talk of its own for the gateway, admitted and paid for as
+  any.
+
+### Dictation
+
+There is no speech recognition in the webview on Linux, so dictation is a
+talk with the Live API of its own (`gemini-dictation.ts`), through the same
+gateway socket, admitted and paid for as any talk. Only its transcription
+of the person (`inputAudioTranscription`) is wanted:
+
+- It offers no functions, and the model is told to say nothing.
+- The Live API's own voice detection is off
+  (`automaticActivityDetection.disabled`): the person's turn begins with
+  `activityStart` and lasts however long they pause, so the model is never
+  let answer while they dictate.
+- What the person seems to say (`interimInputTranscription`), and then
+  what they surely said (`inputTranscription`), fills the text box as it
+  comes.
+- Done ends the turn (`activityEnd`), lets go of the microphone, and waits
+  for the last of the words, until none comes for a moment. Then the socket
+  closes, before the model's answer, if any, is heard. Nothing of the
+  model's is ever played.
 
 ## Left out on purpose
 

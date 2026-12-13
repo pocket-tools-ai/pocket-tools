@@ -1,24 +1,27 @@
 <script lang="ts">
 	import {
-		mdiContentSave,
+		mdiCheck,
 		mdiClose,
-		mdiHelp,
-		mdiKeyboardOutline,
+		mdiContentSave,
 		mdiMicrophone,
+		mdiMicrophoneOff,
 		mdiSend,
-		mdiStop,
+		mdiWaveform,
 	} from '@mdi/js';
 	import {
 		BlockFooter,
+		Button,
 		Card,
 		Link,
+		Message,
+		Messages,
 		Navbar,
 		Page,
 		Preloader,
 		Toolbar,
 		f7,
 	} from 'framework7-svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import PlanSheet from '../lib/PlanSheet.svelte';
@@ -32,7 +35,10 @@
 	import { forgetSession, resumeSession } from '../lib/account';
 	import { findPlan } from '../lib/plan';
 	import {
+		type Dictation,
+		type Line,
 		type Voice,
+		startDictation,
 		startVoice,
 		voiceInstructions,
 		voiceOpening,
@@ -55,93 +61,112 @@
 	const fresh = $derived(f7route.query.fresh !== undefined);
 	const editorId = $derived(f7route.params.editorId);
 	const api = $derived(backend.draftApi(editorId));
+	const language = getLocale() === 'en' ? 'en-US' : 'ca-ES';
 
 	type Request = 'change' | 'question';
 	/** The one request that runs, if one does: nothing queues behind it. */
 	let running = $state<Request>();
 	let reloadCount = $state(0);
-	/** What was last answered or said, as text. */
-	let caption = $state('');
 	let typed = $state('');
 	let changed = $state(false);
 	/** A change request went through: the tool is no longer blank. */
 	let built = $state(false);
 	/** A new tool, empty yet: the editor asks which tool it will be. */
 	const begins = $derived(fresh && !built);
-	/** `off` where there is no voice to be had; `muted` by the person. */
-	let voiceState = $state<'off' | 'connecting' | 'listening' | 'muted'>('off');
+
+	/** A line of the conversation, and the request it waits for while that
+	 * runs. */
+	interface ConversationLine extends Line {
+		id: number;
+		awaiting?: Request;
+	}
+	/** Everything the person and the editor said to each other, typed or
+	 * spoken, for as long as the editor is open. */
+	let conversation = $state<ConversationLine[]>([]);
+	let lineCount = 0;
+	/** The turns of the live talk still being said, as lines that grow. */
+	let personTurn: ConversationLine | undefined;
+	let voiceTurn: ConversationLine | undefined;
+
+	/** `off` at home, with the text box; `muted` by the person. */
+	let live = $state<'off' | 'connecting' | 'listening' | 'muted'>('off');
 	let speaking = $state(false);
-	/** What the person is saying, as the voice model hears it. */
-	let heard = $state('');
-	const MODE_KEPT = 'tool-editor-mode';
-	/** Talking, or typing: never both, so the room is not heard while
-	 * typing. */
-	let mode = $state<'voice' | 'text'>(keptMode());
+	let voice = $state.raw<Voice>();
+	let talkedBefore = false;
+
+	let dictation = $state.raw<Dictation>();
+	let dictating = $state<'off' | 'starting' | 'on' | 'finishing'>('off');
+	/** What was in the text box before dictation added to it. */
+	let typedBeforeDictation = '';
 
 	/** Whether the phone's store has a plan for the models. */
 	let hasPlan = false;
 	/** What is missing to use the models, while it is being offered. */
 	let offering = $state<'sign-in' | 'plan'>();
+	/** What the person tried when it was found missing, to try again once
+	 * it is there. */
+	let afterOffer: (() => void) | undefined;
 
-	let voice = $state.raw<Voice>();
-	let talkedBefore = false;
 	/** The draft was handed in or dropped. */
 	let settled = false;
 	let left = false;
 
+	let scroller = $state<HTMLElement>();
+	let textBox = $state<HTMLTextAreaElement>();
+	/** How much taller than one line the text box grew. */
+	let textBoxGrowth = $state(0);
+
+	function say(
+		from: Line['from'],
+		text: string,
+		awaiting?: Request,
+	): ConversationLine {
+		conversation.push({ id: lineCount++, from, text, awaiting });
+		return conversation[conversation.length - 1];
+	}
+
+	function unsay(line: ConversationLine) {
+		const at = conversation.indexOf(line);
+		if (at >= 0) conversation.splice(at, 1);
+	}
+
 	/** The agent gateway refused a call, with this word: nobody is signed
 	 * in, or no plan pays. What is missing is offered, unless the plan is
 	 * there and its week's credits are used up. Says whether it was that. */
-	function refused(why: string): boolean {
+	function refused(why: string, retry?: () => void): boolean {
 		if (why === 'signed-out') {
 			forgetSession();
 			offering = 'sign-in';
 		} else if (why === 'unpaid') {
-			if (hasPlan) caption = m.plan_used_up();
+			if (hasPlan) say('agent', m.plan_used_up());
 			else offering = 'plan';
 		}
+		afterOffer = offering ? retry : undefined;
 		return why === 'signed-out' || why === 'unpaid';
 	}
 
 	async function offered(done: boolean) {
 		const was = offering;
 		offering = undefined;
+		const retry = afterOffer;
+		afterOffer = undefined;
 		if (!done) return;
-		caption = '';
 		// A plan bought before signing in is handed over now.
 		hasPlan = was === 'plan' || (await findPlan());
-		toVoice();
+		retry?.();
 	}
 
-	/** How the person last chose to tell the editor, on this device. */
-	function keptMode(): 'voice' | 'text' {
-		try {
-			return localStorage.getItem(MODE_KEPT) === 'text' ? 'text' : 'voice';
-		} catch {
-			return 'voice';
-		}
-	}
-
-	function choose(chosen: 'voice' | 'text') {
-		mode = chosen;
-		try {
-			localStorage.setItem(MODE_KEPT, chosen);
-		} catch {
-			// It is chosen again next time.
-		}
-	}
-
-	function toText() {
-		choose('text');
-		voice?.close();
-		voice = undefined;
-		voiceState = 'off';
-		speaking = false;
-	}
-
-	function toVoice() {
-		choose('voice');
-		talk(true);
+	/** Why voice or dictation can't be had, as the person is told it. */
+	function noVoice(error: unknown, retry: () => void) {
+		console.warn('The tool editor has no voice', error);
+		const why = error instanceof Error ? error.message : String(error);
+		if (refused(why, retry)) return;
+		const noMicrophone =
+			error instanceof DOMException || !navigator.mediaDevices?.getUserMedia;
+		toast(
+			noMicrophone ? m.editor_no_microphone() : m.editor_voice_unavailable(),
+			3500,
+		);
 	}
 
 	/** Both of the voice model's calls, and what is typed, end up here. */
@@ -151,10 +176,15 @@
 		running = request;
 		// A change is not talked over: only Stop interrupts it.
 		if (request === 'change') voice?.setListening(false);
+		const answer = say(
+			'agent',
+			request === 'change' ? m.editor_changing() : m.editor_thinking(),
+			request,
+		);
 		try {
 			if (request === 'question') {
-				caption = await backend.askQuestion(editorId, asked);
-				return caption;
+				answer.text = await backend.askQuestion(editorId, asked);
+				return answer.text;
 			}
 			const told = await backend.requestChange(editorId, asked);
 			if (told.changed) {
@@ -163,30 +193,38 @@
 				name = told.name || name;
 				reloadCount++;
 			}
-			caption = told.said;
-			return caption;
+			answer.text = told.said;
+			return told.said;
 		} catch (error) {
 			const why = String(error);
 			if (refused(why)) {
+				unsay(answer);
 				throw new Error('It needs signing in, or a plan. The person was told.');
 			}
 			const stopped = why === 'stopped';
-			caption = stopped ? m.editor_stopped() : m.editor_failed({ why });
+			answer.text = stopped ? m.editor_stopped() : m.editor_failed({ why });
 			throw new Error(
 				stopped ? 'The person stopped it. Nothing changed.' : why,
 			);
 		} finally {
+			answer.awaiting = undefined;
 			running = undefined;
-			voice?.setListening(voiceState === 'listening');
+			voice?.setListening(live === 'listening');
 		}
 	}
 
-	function submit(request: Request) {
+	function send() {
 		const asked = typed.trim();
-		if (!asked || running) return;
+		if (!asked || running || dictating !== 'off') return;
 		typed = '';
-		// What a plan was offered for is still there to send once it is bought.
-		ask(request, asked).catch(() => offering && (typed = asked));
+		const line = say('person', asked);
+		ask('change', asked).catch(() => {
+			// What a plan was offered for is still there to send once it is
+			// bought.
+			if (!offering) return;
+			unsay(line);
+			typed = asked;
+		});
 	}
 
 	const stop = () => backend.stopRequest(editorId);
@@ -214,19 +252,23 @@
 		);
 	}
 
-	/** `asked` when the person switched to talking, and is told if they
-	 * can't. Without a voice the editor is typed to. */
+	/** Starts a live talk. `asked` when the person asked for it, and is told
+	 * if it can't be had; otherwise the editor stays at home quietly. */
 	async function talk(asked = false) {
-		if (voice || voiceState === 'connecting') return;
-		voiceState = 'connecting';
+		if (voice || live !== 'off') return;
+		live = 'connecting';
 		const startedAt = Date.now();
 		try {
 			const session = await backend.voiceSession();
 			const started = await startVoice(session, {
-				instructions: voiceInstructions(name, begins),
-				// It greets once, not each time a session is renewed.
+				instructions: voiceInstructions(
+					name,
+					begins,
+					conversation.map(({ from, text }) => ({ from, text })),
+				),
+				// It greets once, not each time a talk begins.
 				opening: talkedBefore ? '' : voiceOpening(begins),
-				language: getLocale() === 'en' ? 'en-US' : 'ca-ES',
+				language,
 				calls: {
 					requestChange: request => ask('change', request),
 					askQuestion: question => ask('question', question),
@@ -234,37 +276,97 @@
 						`The tool is now called "${await rename(asked)}".`,
 					stop,
 				},
-				onSaid: said => (caption = said),
-				onHeard: said => (heard = said),
+				onSaid: (said, newTurn) => {
+					if (newTurn || !voiceTurn) voiceTurn = say('agent', said);
+					else voiceTurn.text = said;
+				},
+				onHeard: (heard, newTurn) => {
+					if (newTurn || !personTurn) personTurn = say('person', heard);
+					else personTurn.text = heard;
+				},
 				onSpeaking: now => (speaking = now),
 				onClosed: why => {
 					voice = undefined;
 					speaking = false;
+					personTurn = voiceTurn = undefined;
 					if (left) return;
-					voiceState = 'off';
-					// A session only lasts so long: one that did is renewed.
-					if (!refused(why) && Date.now() - startedAt > 60_000) talk();
-					else mode = 'text';
+					live = 'off';
+					// A talk only lasts so long: one that did is renewed.
+					if (
+						!refused(why, () => talk(true)) &&
+						Date.now() - startedAt > 60_000
+					)
+						talk();
 				},
 			});
-			if (left || mode === 'text') return started.close();
+			// The person ended it, or left, while it was getting ready.
+			if (left || live !== 'connecting') return started.close();
 			voice = started;
 			talkedBefore = true;
-			voiceState = 'listening';
+			live = 'listening';
 			if (running === 'change') started.setListening(false);
 		} catch (error) {
-			console.warn('The tool editor has no voice', error);
-			voiceState = 'off';
-			mode = 'text';
-			const why = error instanceof Error ? error.message : String(error);
-			if (!refused(why) && asked) caption = m.editor_voice_unavailable();
+			live = 'off';
+			const retry = () => talk(true);
+			if (asked) noVoice(error, retry);
+			else
+				refused(error instanceof Error ? error.message : String(error), retry);
 		}
 	}
 
-	function toggleMicrophone() {
-		if (voiceState !== 'listening' && voiceState !== 'muted') return;
-		voiceState = voiceState === 'listening' ? 'muted' : 'listening';
-		voice?.setListening(voiceState === 'listening' && running !== 'change');
+	/** Back home, to the text box: what was said stays in the conversation. */
+	function endTalk() {
+		voice?.close();
+		voice = undefined;
+		live = 'off';
+		speaking = false;
+		personTurn = voiceTurn = undefined;
+	}
+
+	function toggleMute() {
+		if (live !== 'listening' && live !== 'muted') return;
+		live = live === 'listening' ? 'muted' : 'listening';
+		voice?.setListening(live === 'listening' && running !== 'change');
+	}
+
+	/** Dictation writes what the person says into the text box, after what
+	 * was there, for them to change before they send it. */
+	async function dictate() {
+		if (dictating !== 'off' || live !== 'off') return;
+		dictating = 'starting';
+		typedBeforeDictation = typed.trimEnd();
+		const withDictated = (heard: string) =>
+			[typedBeforeDictation, heard].filter(Boolean).join(' ');
+		try {
+			const session = await backend.voiceSession();
+			const started = await startDictation(session, {
+				language,
+				onHeard: heard => (typed = withDictated(heard)),
+				onClosed: why => {
+					dictation = undefined;
+					dictating = 'off';
+					if (!left) noVoice(new Error(why), dictate);
+				},
+			});
+			if (left || dictating !== 'starting') return started.cancel();
+			dictation = started;
+			dictating = 'on';
+		} catch (error) {
+			dictating = 'off';
+			noVoice(error, dictate);
+		}
+	}
+
+	async function finishDictating() {
+		const finishing = dictation;
+		if (!finishing || dictating !== 'on') return;
+		dictating = 'finishing';
+		const heard = await finishing.finish();
+		typed = [typedBeforeDictation, heard].filter(Boolean).join(' ');
+		dictation = undefined;
+		dictating = 'off';
+		await tick();
+		textBox?.focus();
 	}
 
 	const talking = $derived<Talk>(
@@ -272,26 +374,54 @@
 			? 'working'
 			: speaking
 				? 'speaking'
-				: voiceState === 'listening'
+				: live === 'listening'
 					? 'listening'
-					: voiceState === 'muted'
+					: live === 'muted'
 						? 'muted'
 						: 'connecting',
 	);
 
-	// The voice starts with the editor, once it is known who is signed in
-	// and whether the store has their plan. Leaving it any way drops the
-	// draft, unless the person was done.
+	const orbLabel = $derived(
+		{
+			connecting: m.editor_voice_connecting(),
+			listening: m.editor_voice_listening(),
+			muted: m.editor_voice_muted(),
+			speaking: m.editor_voice_speaking(),
+			working: m.editor_voice_working(),
+		}[talking],
+	);
+
+	// The newest line in sight, as it is said.
+	$effect(() => {
+		const shown = conversation.map(line => line.text).join('\n');
+		if (scroller && shown) scroller.scrollTop = scroller.scrollHeight;
+	});
+
+	// Up to a few lines, as what is typed or dictated grows.
+	$effect(() => {
+		const box = textBox;
+		if (!box || typed === undefined) return;
+		box.style.height = '';
+		const oneLine = box.clientHeight;
+		const needed = Math.min(box.scrollHeight, oneLine * 3);
+		if (needed > oneLine) box.style.height = `${needed}px`;
+		textBoxGrowth = Math.max(0, needed - oneLine);
+	});
+
+	// A new tool starts in a live talk, once it is known who is signed in
+	// and whether the store has their plan. Leaving the editor any way drops
+	// the draft, unless the person was done.
 	$effect(() => {
 		const opened = editorId;
 		untrack(async () => {
 			await resumeSession();
 			hasPlan = await findPlan();
-			if (!left && mode === 'voice') talk();
+			if (!left && fresh) talk();
 		});
 		return () => {
 			left = true;
 			voice?.close();
+			dictation?.cancel();
 			if (!settled) backend.discardEditing(opened);
 		};
 	});
@@ -325,20 +455,15 @@
 		);
 	}
 
-	const hint = $derived(
-		mode === 'voice' && voiceState === 'connecting'
-			? m.editor_hint_connecting()
-			: begins
-				? m.editor_new_tool_question()
-				: mode === 'text'
-					? m.editor_hint_typing()
-					: m.editor_hint_talking(),
-	);
+	const sameAsBefore = (at: number) =>
+		conversation[at - 1]?.from === conversation[at].from;
+	const sameAsAfter = (at: number) =>
+		conversation[at + 1]?.from === conversation[at].from;
 </script>
 
 <Page
 	name="tool-editor"
-	class={mode === 'voice' ? 'talking' : ''}
+	class={live === 'off' ? '' : 'talking'}
 	data-testid="tool-editor-page"
 >
 	<!-- Through its snippets: what is passed as children comes after the title. -->
@@ -377,86 +502,95 @@
 		{/snippet}
 	</Navbar>
 
-	<!-- Talking or typing: a circle that moves with whoever talks, or a
-	     text box. -->
-	<Toolbar bottom class={mode === 'voice' ? 'talking' : 'typing'}>
-		{#if mode === 'voice'}
-			<Link
-				iconOnly
-				onclick={toText}
-				aria-label={m.editor_to_text()}
-				data-testid="editor-to-text"
-			>
-				<MdiIcon path={mdiKeyboardOutline} />
-			</Link>
-			<VoiceOrb
-				{voice}
-				talk={talking}
-				label={voiceState === 'listening'
-					? m.editor_microphone_off()
-					: m.editor_microphone_on()}
-				onclick={toggleMicrophone}
-			/>
-			{#if running}
-				<Link iconOnly onclick={stop} aria-label={m.editor_stop()}>
-					<MdiIcon path={mdiStop} />
+	<!-- One bar, which Framework7 places once: at home a text box, in a live
+	     talk a circle that moves with whoever talks. -->
+	<Toolbar bottom class={live === 'off' ? 'messagebar' : 'talking'}>
+		{#if live === 'off'}
+			<div class="messagebar-area">
+				<textarea
+					bind:this={textBox}
+					bind:value={typed}
+					rows="1"
+					placeholder={dictating === 'off'
+						? begins
+							? m.editor_new_tool_question()
+							: m.editor_placeholder()
+						: m.editor_dictating()}
+					readonly={dictating !== 'off'}
+					enterkeyhint="send"
+					onkeydown={event => {
+						if (event.key !== 'Enter' || event.shiftKey || event.isComposing)
+							return;
+						event.preventDefault();
+						send();
+					}}
+					data-testid="editor-typed"
+				></textarea>
+			</div>
+			{#if dictating === 'off' || dictating === 'starting'}
+				<Link
+					iconOnly
+					onclick={dictate}
+					class={dictating === 'starting' ? 'starting' : ''}
+					aria-label={m.editor_dictate()}
+					data-testid="editor-dictate"
+				>
+					<MdiIcon path={mdiMicrophone} />
 				</Link>
 			{:else}
-				<!-- Keeps the circle in the middle. -->
-				<span class="toolbar-space"></span>
+				<Link
+					iconOnly
+					onclick={finishDictating}
+					class="dictating"
+					aria-label={m.editor_dictate_done()}
+					data-testid="editor-dictate-done"
+				>
+					<MdiIcon path={mdiCheck} />
+				</Link>
+			{/if}
+			{#if typed.trim() || dictating !== 'off'}
+				<Link
+					iconOnly
+					onclick={send}
+					disabled={running !== undefined || dictating !== 'off'}
+					aria-label={m.editor_send()}
+					data-testid="editor-send"
+				>
+					<MdiIcon path={mdiSend} />
+				</Link>
+			{:else}
+				<Link
+					iconOnly
+					onclick={() => talk(true)}
+					aria-label={m.editor_talk()}
+					data-testid="editor-talk"
+				>
+					<MdiIcon path={mdiWaveform} />
+				</Link>
 			{/if}
 		{:else}
 			<Link
 				iconOnly
-				onclick={toVoice}
-				aria-label={m.editor_to_voice()}
-				data-testid="editor-to-voice"
+				onclick={toggleMute}
+				disabled={live === 'connecting'}
+				aria-label={live === 'muted' ? m.editor_unmute() : m.editor_mute()}
+				data-testid="editor-mute"
 			>
-				<MdiIcon path={mdiMicrophone} />
+				<MdiIcon path={live === 'muted' ? mdiMicrophoneOff : mdiMicrophone} />
 			</Link>
-			<input
-				type="text"
-				bind:value={typed}
-				placeholder={begins
-					? m.editor_new_tool_question()
-					: m.editor_placeholder()}
-				disabled={running !== undefined}
-				enterkeyhint="send"
-				onkeydown={event => {
-					if (event.key !== 'Enter' || event.isComposing) return;
-					event.preventDefault();
-					submit('change');
-				}}
-				data-testid="editor-typed"
-			/>
-			{#if running}
-				<Link iconOnly onclick={stop} aria-label={m.editor_stop()}>
-					<MdiIcon path={mdiStop} />
-				</Link>
-			{:else}
-				<Link
-					iconOnly
-					onclick={() => submit('question')}
-					disabled={!typed.trim()}
-					aria-label={m.editor_ask()}
-					data-testid="editor-ask"
-				>
-					<MdiIcon path={mdiHelp} />
-				</Link>
-				<Link
-					iconOnly
-					onclick={() => submit('change')}
-					disabled={!typed.trim()}
-					aria-label={m.editor_change()}
-					data-testid="editor-change"
-				>
-					<MdiIcon path={mdiSend} />
-				</Link>
-			{/if}
+			<VoiceOrb {voice} talk={talking} label={orbLabel} />
+			<Link
+				iconOnly
+				onclick={endTalk}
+				aria-label={m.editor_end_talk()}
+				data-testid="editor-end-talk"
+			>
+				<MdiIcon path={mdiClose} />
+			</Link>
 		{/if}
 	</Toolbar>
 
-	<div class="editor">
+	<div class="editor" style:padding-bottom="{textBoxGrowth}px">
 		<!-- The tool as it would be, like a phone inside the phone. -->
 		<Card outline class={running === 'change' ? 'tool changing' : 'tool'}>
 			<!-- Anew after each change: what the one before subscribed to and
@@ -468,24 +602,41 @@
 				<div class="veil" data-testid="editor-changing">
 					<Preloader />
 					<span>{m.editor_changing()}</span>
+					<Button round small fill onclick={stop} data-testid="editor-stop">
+						{m.editor_stop()}
+					</Button>
 				</div>
 			{/if}
 		</Card>
-		{#if mode === 'voice' && heard}
-			<!-- The person's words, so they see they were understood. -->
-			<p class="heard" data-testid="editor-heard">{heard}</p>
-		{/if}
-		<BlockFooter
-			class={speaking ? 'caption speaking' : 'caption'}
+		<div
+			class="conversation"
+			bind:this={scroller}
 			aria-live="polite"
-			data-testid="editor-caption"
+			data-testid="editor-conversation"
 		>
-			{#if running === 'question'}
-				{m.editor_thinking()}
+			{#if conversation.length === 0}
+				<BlockFooter>
+					{begins ? m.editor_new_tool_question() : m.editor_hint()}
+				</BlockFooter>
 			{:else}
-				{caption || hint}
+				<Messages init={false}>
+					{#each conversation as line, at (line.id)}
+						<Message
+							type={line.from === 'person' ? 'sent' : 'received'}
+							text={line.text}
+							typing={line.awaiting !== undefined}
+							first={!sameAsBefore(at)}
+							last={!sameAsAfter(at)}
+							tail={!sameAsAfter(at)}
+							class={line.awaiting ? 'awaiting' : ''}
+							data-testid={line.from === 'person'
+								? 'editor-person-line'
+								: 'editor-agent-line'}
+						/>
+					{/each}
+				</Messages>
 			{/if}
-		</BlockFooter>
+		</div>
 		{#if offering}
 			<PlanSheet step={offering} onclose={offered} />
 		{/if}
@@ -514,11 +665,13 @@
 		display: flex;
 		flex-direction: column;
 		height: 100%;
+		box-sizing: border-box;
 	}
 
+	/* The tool keeps most of the screen: that is where changes show. */
 	.editor :global(.tool) {
 		position: relative;
-		flex: 1;
+		flex: 1 1 60%;
 		min-height: 0;
 		overflow: hidden;
 		/* Rounds the frame's corners in every webview. */
@@ -540,36 +693,26 @@
 		gap: 16px;
 	}
 
-	/* A long answer would squeeze the tool. The iOS theme tucks a block
-	   footer under what comes before it, which here is the tool. */
-	.editor :global(.caption) {
-		margin-top: 8px;
-		display: -webkit-box;
-		overflow: hidden;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 3;
-		line-clamp: 3;
+	.conversation {
+		flex: 0 1 auto;
+		max-height: 40%;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 	}
 
-	.editor :global(.caption.speaking) {
-		color: inherit;
+	/* On the page's own ground, which iOS's messages would paint white. */
+	.conversation :global(.messages) {
+		background: none;
+		min-height: 0;
+		padding-top: 4px;
+		padding-bottom: 8px;
 	}
 
-	/* What the person says sits on the other side from what the model says,
-	   as in a conversation. */
-	.heard {
-		align-self: flex-end;
-		max-width: 80%;
-		margin: 8px var(--f7-block-padding-horizontal) 0;
-		padding: 6px 12px;
-		border-radius: 16px 16px 4px 16px;
-		background: rgb(from var(--f7-theme-color) r g b / 14%);
-		font-size: 14px;
-		display: -webkit-box;
-		overflow: hidden;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
+	/* What is said while a request runs: dots that wait with the words. */
+	.conversation :global(.message.awaiting .message-text) {
+		display: flex;
+		align-items: center;
+		gap: 8px;
 	}
 
 	/* Room for the circle. The page's content makes room by the same
@@ -582,21 +725,28 @@
 		justify-content: space-between;
 	}
 
-	.toolbar-space {
-		width: 48px;
+	textarea {
+		display: block;
+		resize: none;
 	}
 
-	/* Framework7's message box is a textarea, which Enter does not send
-	   from: this input only borrows its looks. */
-	input {
-		flex: 1;
-		min-width: 0;
-		height: var(--f7-messagebar-textarea-height);
-		padding: 0 16px;
-		border: none;
-		border-radius: var(--f7-messagebar-textarea-border-radius);
-		background: var(--f7-messagebar-textarea-bg-color);
-		color: var(--f7-messagebar-textarea-text-color);
-		font-size: var(--f7-messagebar-textarea-font-size);
+	/* Dictation listens: its button says so. */
+	:global(.messagebar .link.dictating),
+	:global(.messagebar .link.starting) {
+		color: var(--f7-theme-color);
+		animation: listening 1.6s ease-in-out infinite;
+	}
+
+	@keyframes listening {
+		50% {
+			opacity: 0.45;
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		:global(.messagebar .link.dictating),
+		:global(.messagebar .link.starting) {
+			animation: none;
+		}
 	}
 </style>

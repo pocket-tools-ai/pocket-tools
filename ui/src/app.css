@@ -69,3 +69,10 @@ body,
 .tool-menu {
 	--f7-popover-width: 180px;
 }
+
+/* In the dark, Framework7 gives Material's surface variant the page's own
+ * colour, so what stands on it, such as a message received or the text box,
+ * would not show. */
+.md.dark {
+	--f7-md-surface-variant: var(--f7-md-surface-5);
+}
