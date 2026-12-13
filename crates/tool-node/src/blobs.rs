@@ -92,6 +92,12 @@ impl Blobs {
         &self.store
     }
 
+    /// Writes to disk what the store holds so far: until then the app being
+    /// killed loses it, whatever already names it.
+    pub async fn persist(&self) -> io::Result<()> {
+        self.store.sync_db().await.map_err(io::Error::other)
+    }
+
     /// Keeps the bytes for as long as the tag it gives is held.
     pub async fn put(&self, bytes: Vec<u8>) -> io::Result<TempTag> {
         self.store

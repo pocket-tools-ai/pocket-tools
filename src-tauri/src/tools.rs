@@ -182,6 +182,8 @@ impl Tools {
     /// Writes the record to the personal space, and waits until it shows, so
     /// whatever reads it next reads this one.
     async fn save_record(&self, record: ToolRecord) -> Result<(), ToolsError> {
+        // The record must never name a bundle the device could lose.
+        self.blobs.persist().await?;
         self.node
             .publish(PersonalOp::ToolInstalled(record.clone()))
             .await?;
