@@ -1,5 +1,14 @@
 <script lang="ts">
-	import { mdiPlus, mdiViewGridPlusOutline } from '@mdi/js';
+	import {
+		mdiContentCopy,
+		mdiContentSaveOutline,
+		mdiDeleteOutline,
+		mdiInboxArrowDownOutline,
+		mdiPencilOutline,
+		mdiPlus,
+		mdiShareVariantOutline,
+		mdiViewGridPlusOutline,
+	} from '@mdi/js';
 	import { save } from '@tauri-apps/plugin-dialog';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import {
@@ -294,7 +303,11 @@
 				title={m.tool_share()}
 				data-testid="tool-menu-share"
 				onClick={() => toolOfTheMenu && share(toolOfTheMenu)}
-			/>
+			>
+				{#snippet media()}
+					<MdiIcon path={mdiShareVariantOutline} size={22} />
+				{/snippet}
+			</ListItem>
 			{#if f7.device.desktop}
 				<ListItem
 					link="#"
@@ -307,7 +320,11 @@
 						saveAsFile(toolOfTheMenu).catch(error =>
 							f7.dialog.alert(escapeHtml(String(error)), m.tool_save_failed()),
 						)}
-				/>
+				>
+					{#snippet media()}
+						<MdiIcon path={mdiContentSaveOutline} size={22} />
+					{/snippet}
+				</ListItem>
 			{/if}
 			<ListItem
 				link="#"
@@ -316,7 +333,11 @@
 				title={m.tool_edit()}
 				data-testid="tool-menu-edit"
 				onClick={() => toolOfTheMenu && openEditor(toolOfTheMenu)}
-			/>
+			>
+				{#snippet media()}
+					<MdiIcon path={mdiPencilOutline} size={22} />
+				{/snippet}
+			</ListItem>
 			<ListItem
 				link="#"
 				noChevron
@@ -324,7 +345,11 @@
 				title={m.tool_clone()}
 				data-testid="tool-menu-clone"
 				onClick={() => toolOfTheMenu && cloneTool(toolOfTheMenu)}
-			/>
+			>
+				{#snippet media()}
+					<MdiIcon path={mdiContentCopy} size={22} />
+				{/snippet}
+			</ListItem>
 			{#if changeRequestsOfTheMenu.length > 0}
 				<ListItem
 					link="#"
@@ -337,7 +362,11 @@
 					onClick={() =>
 						toolOfTheMenu &&
 						offerChangeRequests(toolOfTheMenu, changeRequestsOfTheMenu)}
-				/>
+				>
+					{#snippet media()}
+						<MdiIcon path={mdiInboxArrowDownOutline} size={22} />
+					{/snippet}
+				</ListItem>
 			{/if}
 			<ListItem
 				link="#"
@@ -346,6 +375,11 @@
 				data-testid="tool-menu-delete"
 				onClick={() => toolOfTheMenu && confirmDelete(toolOfTheMenu)}
 			>
+				{#snippet media()}
+					<span class="text-color-red"
+						><MdiIcon path={mdiDeleteOutline} size={22} /></span
+					>
+				{/snippet}
 				{#snippet title()}
 					<span class="text-color-red">{m.tool_delete()}</span>
 				{/snippet}

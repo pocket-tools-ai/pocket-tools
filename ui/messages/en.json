@@ -10,7 +10,7 @@
 	"tool_broken": "A tool that no longer works",
 	"tool_sharing": "Sharing the tool…",
 	"tool_share_failed": "The tool could not be shared",
-	"tool_save_file": "Save as file",
+	"tool_save_file": "Export",
 	"tool_file_kind": "Tool",
 	"tool_saved_file": "Saved: open it with the app on another computer",
 	"tool_save_failed": "The tool could not be saved",
