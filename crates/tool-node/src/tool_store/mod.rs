@@ -9,7 +9,7 @@ use std::{
 
 use serde_json::Value;
 use tokio::sync::watch;
-use tool::{Genesis, Tool, TopicId, UnknownOpType, VERSIONS_TOPIC_TYPE, api::Log};
+use tool::{BlobHash, Genesis, Tool, TopicId, UnknownOpType, VERSIONS_TOPIC_TYPE, api::Log};
 
 use crate::{
     Database, NodeError, Op, Rejection, Topic, processors,
@@ -156,6 +156,7 @@ impl ToolStore {
         author: &str,
         op_type: &str,
         payload: &Value,
+        blobs: &[BlobHash],
     ) -> Result<Vec<String>, NodeError> {
         let database = self.database();
         let topic_type = database
@@ -175,6 +176,7 @@ impl ToolStore {
             op_type: op_type.to_string(),
             payload: payload.clone(),
             deps: deps.clone(),
+            blobs: blobs.to_vec(),
             rules: self.tool.rules_hash().to_string(),
         };
         let causal_past = processors::CausalPast {
@@ -185,6 +187,52 @@ impl ToolStore {
             .validate(&topic_type, &draft, &causal_past)
             .map_err(Rejection::from)?;
         Ok(deps)
+    }
+
+    /// Whether an operation the rules have not refused names the blob: only
+    /// those are served.
+    pub fn names_blob(&self, blob: &BlobHash) -> Result<bool, NodeError> {
+        Ok(self.database().names_blob(blob)?)
+    }
+
+    /// Every valid operation that names blobs, with its topic and the
+    /// topic's type.
+    pub fn ops_naming_blobs(&self) -> Result<Vec<(TopicId, String, Op)>, NodeError> {
+        let database = self.database();
+        let mut named = Vec::new();
+        for stored in database.naming_blobs()? {
+            if let Some(topic_type) = database.topic_type(&stored.topic)? {
+                named.push((stored.topic, topic_type, stored.op));
+            }
+        }
+        Ok(named)
+    }
+
+    /// The blobs each of the author's operations in the topic names, from
+    /// `from` on, up to the first this device does not have.
+    pub fn blobs_in_log(
+        &self,
+        topic: &TopicId,
+        author: &str,
+        from: u64,
+    ) -> Result<Vec<(u64, Vec<BlobHash>)>, NodeError> {
+        let database = self.database();
+        let mut named = Vec::new();
+        let mut seq = from;
+        while let Some(op) = database.op_in_log(topic, author, seq)? {
+            named.push((seq, op.blobs));
+            seq += 1;
+        }
+        Ok(named)
+    }
+
+    /// What kind of bytes a blob this device stored holds, as the tool said.
+    pub fn blob_type(&self, blob: &BlobHash) -> Result<Option<String>, NodeError> {
+        Ok(self.database().blob_type(blob)?)
+    }
+
+    pub fn set_blob_type(&self, blob: &BlobHash, mime: &str) -> Result<(), NodeError> {
+        Ok(self.database().set_blob_type(blob, mime)?)
     }
 
     /// The change requests no version has accepted, oldest first.
@@ -246,6 +294,7 @@ impl ToolStore {
             op_type: op_type.to_string(),
             payload,
             deps: deps.clone(),
+            blobs: Vec::new(),
             rules: String::new(),
         };
         versions::check(&database, &self.tool, self.genesis(), &draft)?.map_err(Rejection::from)?;

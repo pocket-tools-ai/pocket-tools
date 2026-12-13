@@ -63,6 +63,7 @@ fn add_item(text: &str, rules: &str) -> Op {
         op_type: "add-item".to_string(),
         payload: json!({ "text": text }),
         deps: Vec::new(),
+        blobs: Vec::new(),
         rules: rules.to_string(),
     }
 }

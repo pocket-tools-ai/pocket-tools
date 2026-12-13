@@ -2,22 +2,26 @@
 //! how logs are named on the mailbox, where it reads them from, and how it
 //! reaches mailboxes and hands them what it published.
 
-use std::{collections::BTreeMap, fmt, str::FromStr, time::Duration};
+use std::{collections::BTreeMap, fmt, str::FromStr, sync::Arc, time::Duration};
 
 use futures::TryStreamExt;
 use mailbox_client::{
-    MailboxClient, MailboxItem, MailboxKey, NoopUnfetchedBlobTracker, SeqNum,
+    BlobReader, MailboxClient, MailboxItem, MailboxKey, SeqNum, UnfetchedBlobTracker,
     backends::toy::ToyMailboxClient, store::MailboxStore,
 };
 use p2panda::{
     Credentials, Hash, Topic, VerifyingKey,
     operation::{Header, LogId, Operation},
+    spaces::application_log_id,
     streams::StreamPublisher,
 };
 use serde_json::Value;
 use tokio_stream::{StreamExt, wrappers::ReceiverStream};
 
-use crate::{ToolMailboxes, ToolNode, ToolNodeError, p2panda_topic, processors::Envelope};
+use crate::{
+    Blobs, ToolMailboxes, ToolNode, ToolNodeError, blob_sync::BlobSync, blobs::iroh_hash,
+    p2panda_topic, processors::Envelope,
+};
 use p2panda_core::Body;
 use p2panda_store::{SqliteStore, logs::LogStore, topics::TopicStore};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -127,10 +131,13 @@ impl<'de> Deserialize<'de> for AuthorLog {
     }
 }
 
-/// Where the mailboxes read what this device holds: the tool's p2panda store.
+/// Where the mailboxes read what this device holds: the tool's p2panda store,
+/// and which blobs each operation names.
 #[derive(Clone)]
 pub struct ToolMailboxStore {
     pub store: SqliteStore,
+    pub tool_store: crate::ToolStore,
+    pub blobs: Blobs,
 }
 
 #[async_trait::async_trait]
@@ -165,6 +172,42 @@ impl MailboxStore<MailboxOperation> for ToolMailboxStore {
                 })
                 .collect(),
         ))
+    }
+
+    /// Read from the tool's store, where every operation is already open:
+    /// one in a private topic is only readable there. A version names its
+    /// bundle, and with it every blob the bundle is made of.
+    async fn get_log_blob_hashes(
+        &self,
+        log: &AuthorLog,
+        topic: &Topic,
+        from: SeqNum,
+    ) -> Result<Option<Vec<(SeqNum, Vec<iroh_blobs::Hash>)>>, anyhow::Error> {
+        if !is_application_log(topic, log) {
+            return Ok(None);
+        }
+        let topic_id = tool::TopicId::from(*topic.as_bytes());
+        let is_versions = topic_id == self.tool_store.tool().versions_topic_id();
+        let named =
+            self.tool_store
+                .blobs_in_log(&topic_id, &log.author.to_hex(), u64::from(from))?;
+        if named.is_empty() {
+            return Ok(None);
+        }
+        let mut hashes = Vec::new();
+        for (seq, blobs) in named {
+            let mut all = Vec::new();
+            for blob in blobs {
+                if is_versions {
+                    let bundle = tool::BundleHash::from(*blob.as_bytes());
+                    all.extend(self.blobs.bundle_blobs(bundle).await);
+                } else {
+                    all.push(iroh_hash(blob));
+                }
+            }
+            hashes.push((SeqNum::try_from(seq)?, all));
+        }
+        Ok(Some(hashes))
     }
 
     async fn get_log_heights(
@@ -218,10 +261,11 @@ impl ToolNode {
     pub async fn connect_mailbox(&self, url: &str) {
         let mailboxes = self.mailboxes.clone();
         let credentials = self.credentials.clone();
+        let blob_sync = self.blob_sync.clone();
         let url = url.to_string();
         let connecting = tokio::spawn(async move {
             let mut wait = Duration::from_millis(500);
-            while let Err(error) = reach_mailbox(&mailboxes, &credentials, &url).await {
+            while let Err(error) = reach_mailbox(&mailboxes, &credentials, &blob_sync, &url).await {
                 eprintln!("{error}; trying again in {wait:?}");
                 tokio::time::sleep(wait).await;
                 wait = (wait * 2).min(Duration::from_secs(30));
@@ -290,6 +334,43 @@ impl ToolNode {
                 }
             }
         }
+        // And the blobs they name, which the mailboxes' blob sync hands over
+        // after the operations.
+        for mailbox in &mailboxes {
+            let tracker = self.mailboxes.blob_tracker();
+            if !tracker.unfetched(mailbox).await.map_err(failed)?.is_empty() {
+                return Ok(false);
+            }
+            let blob_heights = tracker
+                .get_all_blob_heights_for_mailbox(mailbox)
+                .await
+                .map_err(failed)?;
+            for topic in std::iter::once(self.store.versions_topic()).chain(self.store.topics()?) {
+                let topic = p2panda_topic(&topic.id);
+                let heights = self
+                    .published
+                    .get_log_heights(&topic)
+                    .await
+                    .map_err(failed)?;
+                for (log, height) in heights {
+                    let names_blobs = log.author == ours
+                        && is_application_log(&topic, &log)
+                        && self
+                            .store
+                            .blobs_in_log(
+                                &tool::TopicId::from(*topic.as_bytes()),
+                                &ours.to_hex(),
+                                0,
+                            )?
+                            .iter()
+                            .any(|(_, blobs)| !blobs.is_empty());
+                    let confirmed = blob_heights.get(&topic).and_then(|logs| logs.get(&log));
+                    if names_blobs && confirmed.is_none_or(|seq| *seq < height) {
+                        return Ok(false);
+                    }
+                }
+            }
+        }
         Ok(true)
     }
 
@@ -316,6 +397,7 @@ impl ToolNode {
 async fn reach_mailbox(
     mailboxes: &ToolMailboxes,
     credentials: &Credentials,
+    blob_sync: &BlobSync,
     url: &str,
 ) -> Result<(), ToolNodeError> {
     let unreachable = |reason: String| ToolNodeError::Mailbox {
@@ -337,14 +419,51 @@ async fn reach_mailbox(
         .ok_or_else(|| unreachable("its health answer has no endpoint_id".to_string()))?;
     let our_endpoint = iroh::EndpointId::from_bytes(credentials.verifying_key().as_bytes())
         .map_err(|error| unreachable(error.to_string()))?;
+    let mailbox_addr: iroh::EndpointAddr = serde_json::from_value(health["endpoint_addr"].clone())
+        .map_err(|error| unreachable(format!("its health answer has no address: {error}")))?;
+    blob_sync.reach_mailbox(mailbox_addr);
+    let tracker: Arc<dyn UnfetchedBlobTracker> = mailboxes.blob_tracker().clone();
     let client = ToyMailboxClient::new(
         mailbox_id.to_string(),
         url,
         our_endpoint,
-        std::sync::Arc::new(NoopUnfetchedBlobTracker),
+        tracker,
         mailboxes.upload_tracker(),
-    );
+    )
+    .with_blob_reader(Arc::new(BlobsReader(blob_sync.blobs.clone())))
+    .with_blob_pusher(Some(blob_sync.pusher()));
     mailboxes.register(client).await;
     mailboxes.request_sync(None).await;
     Ok(())
+}
+
+/// Whether the log holds the topic's operations: a space's control messages
+/// are in logs of their own, which name no blobs.
+fn is_application_log(topic: &Topic, log: &AuthorLog) -> bool {
+    LogId::from_topic(*topic) == log.log_id
+        || application_log_id((*topic.as_bytes()).into()) == log.log_id
+}
+
+/// The mailboxes read the bytes they lack from this device's blobs.
+pub(crate) struct BlobsReader(pub Blobs);
+
+#[async_trait::async_trait]
+impl BlobReader for BlobsReader {
+    async fn read_blob(&self, hash: iroh_blobs::Hash) -> anyhow::Result<bytes::Bytes> {
+        Ok(self.0.store().get_bytes(hash).await?)
+    }
+
+    async fn has_blob(&self, hash: iroh_blobs::Hash) -> bool {
+        self.0.has(hash).await
+    }
+}
+
+/// A mailbox fetches in its own network, which a tool's node is not in: it
+/// can't fetch from the device as a backstop, so this device pushes and
+/// uploads, and has nothing to tell it first.
+pub(crate) struct NoBackstop;
+
+#[async_trait::async_trait]
+impl mailboxes_manager::BlobSource for NoBackstop {
+    async fn prepare_upload_to(&self, _url: &str) {}
 }

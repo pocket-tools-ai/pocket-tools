@@ -54,6 +54,7 @@ fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
         op_type: op_type.to_string(),
         payload,
         deps: Vec::new(),
+        blobs: Vec::new(),
         rules: tool.rules_hash().to_string(),
     }
 }

@@ -1,12 +1,10 @@
 use tauri::http::{Response, StatusCode, header};
 
-use tool::ToolBundle;
+use tool::{BlobHash, ToolBundle};
 
-use crate::{blobs::Blobs, editors::Editors, filesystem::FileSystem, tools::tool_dir};
+use crate::{editors::Editors, filesystem::FileSystem, tools::tool_dir};
 
 pub const SCHEME: &str = "tool";
-/// The shell's own way to show a blob: `blobs://localhost/<hash>`.
-pub const BLOBS_SCHEME: &str = "blobs";
 
 /// Every tool finds the tool API at this path inside its own folder.
 const TOOL_API_PATH: &str = "__api.js";
@@ -52,6 +50,22 @@ const OWN_FILES: &str = "http://tool.localhost";
 #[cfg(not(any(windows, target_os = "android")))]
 const OWN_FILES: &str = "tool:";
 
+/// A blob as a tool shows it: its bytes, and what the tool said they are
+/// when it stored them on this device.
+pub type ShownBlob = (Vec<u8>, Option<String>);
+
+/// Where the blobs tools show come from.
+// Only ever awaited on a type that is known, so its futures are as `Send`
+// as they are.
+#[allow(async_fn_in_trait)]
+pub trait ToolBlobs {
+    /// A blob of the tool's, through its node, which reads private ones.
+    async fn tool_blob(&self, tool_id: &str, blob: &BlobHash) -> Option<ShownBlob>;
+
+    /// A blob on this device, as it is stored.
+    async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>>;
+}
+
 /// A tool may load its own files and nothing else: no network, no other tool.
 fn content_security_policy() -> String {
     format!("default-src {OWN_FILES} data: blob: 'unsafe-inline'; form-action 'none'")
@@ -64,10 +78,9 @@ fn status(code: StatusCode) -> Response<Vec<u8>> {
         .expect("a status and an empty body make a response")
 }
 
-fn file_response(path: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
-    let content_type = mime_guess::from_path(path).first_or_octet_stream();
+fn response(content_type: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
     Response::builder()
-        .header(header::CONTENT_TYPE, content_type.as_ref())
+        .header(header::CONTENT_TYPE, content_type)
         // The sandboxed frame has no origin, so even its own files are
         // cross-origin to it.
         .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
@@ -77,11 +90,39 @@ fn file_response(path: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
         .expect("static headers and a body make a response")
 }
 
+fn file_response(path: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
+    let content_type = mime_guess::from_path(path).first_or_octet_stream();
+    response(content_type.as_ref(), contents)
+}
+
+/// What the tool said the blob is, or else what its bytes look like.
+fn blob_type(bytes: &[u8], said: Option<String>) -> String {
+    if let Some(said) = said.filter(|said| !said.is_empty()) {
+        return said;
+    }
+    if let Some(kind) = infer::get(bytes) {
+        return kind.mime_type().to_string();
+    }
+    let start = String::from_utf8_lossy(&bytes[..bytes.len().min(512)]).to_lowercase();
+    if start.contains("<svg") {
+        return "image/svg+xml".to_string();
+    }
+    "application/octet-stream".to_string()
+}
+
+fn blob_response(shown: Option<ShownBlob>) -> Response<Vec<u8>> {
+    match shown {
+        Some((bytes, said)) => response(&blob_type(&bytes, said), bytes),
+        // Not on this device yet: the tool may try again.
+        None => status(StatusCode::NOT_FOUND),
+    }
+}
+
 /// Answers `tool://localhost/<tool id>/<file path>` from the tool's files,
 /// and `tool://localhost/<editor id>.draft/<file path>` from the draft of a
 /// tool editor.
 pub async fn respond(
-    blobs: &Blobs,
+    blobs: &impl ToolBlobs,
     files: &FileSystem,
     editors: &Editors,
     uri_path: &str,
@@ -101,7 +142,18 @@ pub async fn respond(
         return file_response(file_path, TOOL_API.as_bytes().to_vec());
     }
     if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
-        return blob_response(blobs, hash).await;
+        let Ok(hash) = hash.parse::<BlobHash>() else {
+            return status(StatusCode::NOT_FOUND);
+        };
+        let shown = match draft_of {
+            Some(editor_id) => match editors.draft_blob(editor_id, &hash).await {
+                Some(shown) => Some(shown),
+                // What the copy of the tool's data names.
+                None => blobs.device_blob(&hash).await.map(|bytes| (bytes, None)),
+            },
+            None => blobs.tool_blob(id, &hash).await,
+        };
+        return blob_response(shown);
     }
     if let Some(name) = file_path.strip_prefix(FRAMEWORK7_PREFIX) {
         return match FRAMEWORK7_FILES.iter().find(|(file, _)| *file == name) {
@@ -122,29 +174,33 @@ pub async fn respond(
     }
 }
 
-async fn blob_response(blobs: &Blobs, hash: &str) -> Response<Vec<u8>> {
-    match blobs.read(hash).await {
-        Some(bytes) => file_response("blob", bytes),
-        None => status(StatusCode::NOT_FOUND),
-    }
-}
-
-pub async fn respond_with_blob(blobs: &Blobs, uri_path: &str) -> Response<Vec<u8>> {
-    blob_response(blobs, uri_path.trim_start_matches('/')).await
-}
-
 #[cfg(test)]
 mod tests {
+    use std::collections::HashMap;
+
     use super::*;
-    use crate::{blobs, filesystem::FileSystem, tools::installed_for_tests};
+    use crate::{filesystem::FileSystem, tools::installed_for_tests};
 
     fn no_editors() -> Editors {
         Editors::new(None)
     }
 
+    /// Blobs a test puts on the device, as if a tool's node had them.
+    #[derive(Default)]
+    struct DeviceBlobs(HashMap<BlobHash, ShownBlob>);
+
+    impl ToolBlobs for DeviceBlobs {
+        async fn tool_blob(&self, _tool_id: &str, blob: &BlobHash) -> Option<ShownBlob> {
+            self.0.get(blob).cloned()
+        }
+
+        async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>> {
+            self.0.get(blob).map(|(bytes, _)| bytes.clone())
+        }
+    }
+
     async fn respond(files: &FileSystem, uri_path: &str) -> Response<Vec<u8>> {
-        let (_folder, blobs) = blobs::temporary().await;
-        super::respond(&blobs, files, &no_editors(), uri_path).await
+        super::respond(&DeviceBlobs::default(), files, &no_editors(), uri_path).await
     }
 
     fn files_with_tool() -> (tempfile::TempDir, FileSystem, String) {
@@ -212,31 +268,34 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn serves_blobs_to_the_shell_and_inside_every_tool() {
+    async fn serves_blobs_inside_every_tool_with_the_type_they_were_stored_as() {
         let (_folder, files, tool_id) = files_with_tool();
-        let (_blobs_folder, blobs) = blobs::temporary().await;
-        let hash = blobs.put(b"a picture").await.unwrap();
-
-        let to_shell = respond_with_blob(&blobs, &format!("/{hash}")).await;
-        assert_eq!(to_shell.body().as_slice(), b"a picture");
-
+        let picture = BlobHash::of(b"a picture");
+        let drawing = BlobHash::of(b"<svg/>");
+        let blobs = DeviceBlobs(HashMap::from([
+            (
+                picture,
+                (b"a picture".to_vec(), Some("image/png".to_string())),
+            ),
+            (drawing, (b"<svg/>".to_vec(), None)),
+        ]));
         let editors = no_editors();
-        let to_tool = super::respond(
-            &blobs,
-            &files,
-            &editors,
-            &format!("/{tool_id}/__blobs/{hash}"),
-        )
-        .await;
-        assert_eq!(to_tool.body().as_slice(), b"a picture");
+        let served = |hash: String| {
+            let path = format!("/{tool_id}/__blobs/{hash}");
+            let (blobs, files, editors) = (&blobs, &files, &editors);
+            async move { super::respond(blobs, files, editors, &path).await }
+        };
 
-        let unknown = super::respond(
-            &blobs,
-            &files,
-            &editors,
-            &format!("/{tool_id}/__blobs/nope"),
-        )
-        .await;
-        assert_eq!(unknown.status(), StatusCode::NOT_FOUND);
+        let shown = served(picture.to_string()).await;
+        assert_eq!(shown.body().as_slice(), b"a picture");
+        assert_eq!(shown.headers()[header::CONTENT_TYPE], "image/png");
+        let sniffed = served(drawing.to_string()).await;
+        assert_eq!(sniffed.headers()[header::CONTENT_TYPE], "image/svg+xml");
+
+        // Not here yet, or never: the tool may try again.
+        let missing = served(BlobHash::of(b"elsewhere").to_string()).await;
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+        let nonsense = served("nope".to_string()).await;
+        assert_eq!(nonsense.status(), StatusCode::NOT_FOUND);
     }
 }

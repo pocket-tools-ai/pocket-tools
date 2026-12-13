@@ -59,7 +59,13 @@ async fn a_tool_never_writes_a_group_change() {
         .unwrap()
         .id;
 
-    let forged = tool.prepare(&secrets, "me", "add-member", &json!({ "member": "me" }));
+    let forged = tool.prepare(
+        &secrets,
+        "me",
+        "add-member",
+        &json!({ "member": "me" }),
+        &[],
+    );
     assert!(matches!(
         forged,
         Err(NodeError::Rejected(Rejection::Rules(
@@ -247,6 +253,7 @@ fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {
         op_type: "add-item".to_string(),
         payload: json!({ "text": text }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        blobs: Vec::new(),
         rules: list_rules(),
     }
 }
@@ -302,7 +309,13 @@ async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
     let received = tool.receive(&unsubscribed, 0, &from_peer("j0", 0, "pomes", &[]));
     assert!(matches!(received, Err(NodeError::UnknownTopic(_))));
 
-    let prepared = tool.prepare(&unsubscribed, "me", "add-item", &json!({ "text": "pa" }));
+    let prepared = tool.prepare(
+        &unsubscribed,
+        "me",
+        "add-item",
+        &json!({ "text": "pa" }),
+        &[],
+    );
     assert!(matches!(prepared, Err(NodeError::UnknownTopic(_))));
 }
 

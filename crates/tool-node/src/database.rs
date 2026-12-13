@@ -2,7 +2,7 @@ use std::path::Path;
 
 use rusqlite::{Connection, OptionalExtension, params};
 
-use tool::TopicId;
+use tool::{BlobHash, TopicId};
 
 use crate::{Op, Status, Topic};
 
@@ -47,7 +47,13 @@ CREATE TABLE IF NOT EXISTS operations (
     -- The hash of the rules files it was written under, as its envelope
     -- says. Empty for a tool's versions.
     rules TEXT NOT NULL,
+    -- The blobs it names, as a JSON list of hashes.
+    blobs TEXT NOT NULL,
     UNIQUE (topic, author, seq)
+);
+CREATE TABLE IF NOT EXISTS blob_types (
+    blob TEXT PRIMARY KEY,
+    mime TEXT NOT NULL
 );
 ";
 
@@ -120,8 +126,8 @@ impl Database {
     pub fn insert_received(&self, topic: &TopicId, seq: u64, op: &Op) -> Result<(), DatabaseError> {
         self.connection.execute(
             "INSERT OR IGNORE INTO operations
-             (topic, author, seq, hash, deps, op_type, payload, timestamp, status, rules)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+             (topic, author, seq, hash, deps, op_type, payload, timestamp, status, rules, blobs)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 topic.to_string(),
                 op.author,
@@ -133,6 +139,7 @@ impl Database {
                 op.timestamp,
                 Status::Received.as_column(),
                 op.rules,
+                serde_json::to_string(&op.blobs)?,
             ],
         )?;
         Ok(())
@@ -219,7 +226,7 @@ impl Database {
         from_seq: u64,
     ) -> Result<Vec<(u64, Op)>, DatabaseError> {
         let mut query = self.connection.prepare(
-            "SELECT seq, hash, author, timestamp, op_type, payload, deps, rules
+            "SELECT seq, hash, author, timestamp, op_type, payload, deps, rules, blobs
              FROM operations
              WHERE topic = ?1 AND author = ?2 AND seq >= ?3 AND status = ?4
              ORDER BY seq",
@@ -267,7 +274,7 @@ impl Database {
             .connection
             .query_row(
                 "SELECT topic, seq, status, hash, author, timestamp, op_type, payload, deps,
-                        rules
+                        rules, blobs
                  FROM operations WHERE hash = ?1",
                 [hash],
                 |row| {
@@ -297,6 +304,74 @@ impl Database {
             .op(hash)?
             .filter(|stored| stored.status == Status::Valid))
     }
+
+    /// The operation at `seq` in the author's log, whatever its status.
+    pub fn op_in_log(
+        &self,
+        topic: &TopicId,
+        author: &str,
+        seq: u64,
+    ) -> Result<Option<Op>, DatabaseError> {
+        let hash: Option<String> = self
+            .connection
+            .query_row(
+                "SELECT hash FROM operations WHERE topic = ?1 AND author = ?2 AND seq = ?3",
+                params![topic.to_string(), author, seq],
+                |row| row.get(0),
+            )
+            .optional()?;
+        match hash {
+            Some(hash) => Ok(self.op(&hash)?.map(|stored| stored.op)),
+            None => Ok(None),
+        }
+    }
+
+    /// Whether an operation the rules have not refused names the blob.
+    pub fn names_blob(&self, blob: &BlobHash) -> Result<bool, DatabaseError> {
+        Ok(self.connection.query_row(
+            "SELECT EXISTS (
+                SELECT 1 FROM operations, json_each(operations.blobs)
+                WHERE status != ?1 AND json_each.value = ?2)",
+            params![Status::Rejected.as_column(), blob.to_string()],
+            |row| row.get(0),
+        )?)
+    }
+
+    /// Every valid operation that names blobs, in the order they arrived.
+    pub fn naming_blobs(&self) -> Result<Vec<StoredOp>, DatabaseError> {
+        let mut query = self.connection.prepare(
+            "SELECT hash FROM operations
+             WHERE status = ?1 AND blobs != '[]' ORDER BY position",
+        )?;
+        let hashes: Vec<String> = query
+            .query_map([Status::Valid.as_column()], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        let mut ops = Vec::new();
+        for hash in hashes {
+            ops.extend(self.op(&hash)?);
+        }
+        Ok(ops)
+    }
+
+    /// Remembers what kind of bytes a blob this device stored holds.
+    pub fn set_blob_type(&self, blob: &BlobHash, mime: &str) -> Result<(), DatabaseError> {
+        self.connection.execute(
+            "INSERT OR REPLACE INTO blob_types (blob, mime) VALUES (?1, ?2)",
+            params![blob.to_string(), mime],
+        )?;
+        Ok(())
+    }
+
+    pub fn blob_type(&self, blob: &BlobHash) -> Result<Option<String>, DatabaseError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT mime FROM blob_types WHERE blob = ?1",
+                [blob.to_string()],
+                |row| row.get(0),
+            )
+            .optional()?)
+    }
 }
 
 pub struct StoredOp {
@@ -314,6 +389,7 @@ struct OpColumns {
     payload: String,
     deps: String,
     rules: String,
+    blobs: String,
 }
 
 fn op_columns(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<OpColumns> {
@@ -325,6 +401,7 @@ fn op_columns(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<OpColum
         payload: row.get(first + 4)?,
         deps: row.get(first + 5)?,
         rules: row.get(first + 6)?,
+        blobs: row.get(first + 7)?,
     })
 }
 
@@ -337,6 +414,7 @@ impl OpColumns {
             op_type: self.op_type,
             payload: serde_json::from_str(&self.payload)?,
             deps: serde_json::from_str(&self.deps)?,
+            blobs: serde_json::from_str(&self.blobs)?,
             rules: self.rules,
         })
     }

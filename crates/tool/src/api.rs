@@ -9,7 +9,9 @@ use std::fmt::Display;
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::Op;
+use base64::Engine;
+
+use crate::{BlobHash, Op};
 
 /// Everything one author published in a topic that the rules accepted,
 /// oldest first.
@@ -48,12 +50,18 @@ pub trait ToolBackend {
     /// device; gives its id.
     async fn topic(&mut self, topic_type: &str, key: &str) -> Result<String, Self::Error>;
 
-    /// Writes an operation, if the tool's rules accept it; gives its hash.
+    /// Keeps bytes the tool stored, `mime` saying what they are; gives
+    /// their hash, for an operation to name.
+    async fn store_blob(&mut self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, Self::Error>;
+
+    /// Writes an operation naming `blobs`, if the tool's rules accept it;
+    /// gives its hash.
     async fn create_operation(
         &mut self,
         topic: &str,
         op_type: &str,
         payload: Value,
+        blobs: Vec<BlobHash>,
     ) -> Result<String, Self::Error>;
 
     async fn send_ephemeral(
@@ -113,11 +121,23 @@ pub async fn call<B: ToolBackend>(
             let key = args.get(1).and_then(Value::as_str).unwrap_or_default();
             answer(backend.topic(topic_type()?, key).await)
         }
+        "storeBlob" => {
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(text(args, 0, "the blob, in base64,")?)
+                .map_err(|_| "the blob must be in base64".to_string())?;
+            let mime = args.get(1).and_then(Value::as_str).unwrap_or_default();
+            answer(backend.store_blob(bytes, mime).await)
+        }
         "createOperation" => {
             let op_type = text(args, 1, "the operation type")?;
+            let blobs = match args.get(3).and_then(|options| options.get("blobs")) {
+                None | Some(Value::Null) => Vec::new(),
+                Some(blobs) => serde_json::from_value(blobs.clone())
+                    .map_err(|_| "blobs must be a list of blob hashes".to_string())?,
+            };
             answer(
                 backend
-                    .create_operation(topic(0)?, op_type, payload())
+                    .create_operation(topic(0)?, op_type, payload(), blobs)
                     .await,
             )
         }

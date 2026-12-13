@@ -84,6 +84,7 @@ fn version(hash: &str, author: &str, seq: u64, tool: &Tool, deps: &[&str]) -> Op
         op_type: "version".to_string(),
         payload: json!({ "bundle": tool.bundle().hash().unwrap(), "rules": tool.rules_hash() }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        blobs: Vec::new(),
         rules: String::new(),
     }
 }
@@ -104,6 +105,7 @@ fn add_item(hash: &str, seq: u64, text: &str, under: &str, deps: &[&str]) -> Op 
         op_type: "add-item".to_string(),
         payload: json!({ "text": text }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        blobs: Vec::new(),
         rules: under.to_string(),
     }
 }
@@ -235,7 +237,7 @@ fn the_versions_topic_is_not_one_of_the_tools() {
     assert_eq!(listed, vec!["items"]);
     let versions = store.versions_topic().id;
     // A tool can't write a version as if it were one of its operations.
-    let forged = store.prepare(&versions, AUTHOR, "version", &json!({}));
+    let forged = store.prepare(&versions, AUTHOR, "version", &json!({}), &[]);
     assert!(matches!(forged, Err(NodeError::UnknownTopic(_))));
     assert!(store.topic("$versions", "").is_err());
 }
@@ -244,7 +246,7 @@ fn the_versions_topic_is_not_one_of_the_tools() {
 fn nothing_is_written_or_read_until_a_version_has_its_rules() {
     let store = store(first());
     let topic = items(&store);
-    let unready = store.prepare(&topic, ANNA, "add-item", &json!({ "text": "pa" }));
+    let unready = store.prepare(&topic, ANNA, "add-item", &json!({ "text": "pa" }), &[]);
     assert!(matches!(unready, Err(NodeError::NoVersion)));
 
     // An operation that arrives before a version with its rules waits.
@@ -256,7 +258,7 @@ fn nothing_is_written_or_read_until_a_version_has_its_rules() {
     assert_eq!(hashes(&store, &topic), vec!["a1"]);
 
     let prepared = store
-        .prepare(&topic, ANNA, "add-item", &json!({ "text": "ous" }))
+        .prepare(&topic, ANNA, "add-item", &json!({ "text": "ous" }), &[])
         .unwrap();
     assert_eq!(prepared, vec!["a1".to_string()]);
 }
@@ -313,14 +315,14 @@ fn each_operation_is_judged_by_the_rules_it_names() {
         vec![read.rules.parse().unwrap()]
     );
     // What this device writes is under its own bundle's rules.
-    let refused = store.prepare(&topic, ANNA, "add-item", &json!({ "text": long }));
+    let refused = store.prepare(&topic, ANNA, "add-item", &json!({ "text": long }), &[]);
     assert!(matches!(
         refused,
         Err(NodeError::Rejected(Rejection::Rules(_)))
     ));
     assert!(
         store
-            .prepare(&topic, ANNA, "add-item", &json!({ "text": "pa" }))
+            .prepare(&topic, ANNA, "add-item", &json!({ "text": "pa" }), &[])
             .is_ok()
     );
 }
@@ -374,6 +376,7 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
                 ANNA,
                 "add-item",
                 &json!({ "text": "un text llarg" }),
+                &[],
             )
             .unwrap();
         assert_eq!(prepared, vec!["a1".to_string()]);
@@ -468,6 +471,7 @@ fn change_request(hash: &str, author: &str, seq: u64, based_on: &str, deps: &[&s
             "summary": "Botons més grans",
         }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        blobs: Vec::new(),
         rules: String::new(),
     }
 }

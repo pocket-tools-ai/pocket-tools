@@ -1,4 +1,6 @@
 mod api;
+mod blob_sync;
+mod blobs;
 mod database;
 mod ephemeral;
 mod error;
@@ -12,6 +14,8 @@ mod updates;
 mod versions;
 
 pub use async_trait::async_trait;
+pub use blob_sync::ShownBlob;
+pub use blobs::{Blobs, MAX_BLOB_BYTES, NamesBlob, bundle_hash};
 pub use database::{Database, DatabaseError, StoredOp};
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use error::{NodeError, Rejection};
@@ -49,7 +53,7 @@ use tokio::{sync::Mutex, task::JoinHandle};
 use tokio_stream::StreamExt;
 
 use processors::Envelope;
-use tool::{BundleHash, RulesHash, Tool};
+use tool::{BlobHash, BundleHash, RulesHash, Tool};
 
 use mailbox::ToolMailboxStore;
 pub use mailbox::{AuthorLog, MailboxOperation};
@@ -57,6 +61,9 @@ pub use mailbox::{AuthorLog, MailboxOperation};
 const DATA_DATABASE: &str = "data.db";
 const NETWORK_DATABASE: &str = "network.db";
 const MAILBOXES_DATABASE: &str = "mailboxes.db";
+/// How often the mailboxes are offered the blobs they may lack, besides
+/// right after each publish.
+const BLOB_SYNC_INTERVAL: Duration = Duration::from_secs(30);
 
 #[derive(thiserror::Error, Debug)]
 pub enum ToolNodeError {
@@ -72,6 +79,8 @@ pub enum ToolNodeError {
     Space(String),
     #[error("the tool's zip could not be kept or fetched: {0}")]
     Bundles(String),
+    #[error("the tool's blobs could not be kept or fetched: {0}")]
+    Blobs(String),
     #[error(transparent)]
     Node(#[from] NodeError),
 }
@@ -103,6 +112,7 @@ pub struct ToolNode {
     published: ToolMailboxStore,
     pool: sqlx::SqlitePool,
     ephemeral: ephemeral::Ephemeral,
+    blob_sync: blob_sync::BlobSync,
     /// Where the tool's zips are kept and exchanged.
     bundles: Arc<dyn Bundles>,
 }
@@ -145,10 +155,12 @@ pub async fn close_connection(node: &p2panda::Node) {
 
 impl ToolNode {
     /// Opens the tool's node and looks for others in its network. `dir` holds
-    /// this tool's databases; the zips of its versions go through `bundles`.
+    /// this tool's databases; the blobs its operations name are kept in, and
+    /// served from, `blobs`, which every tool on the device shares.
     pub async fn open(
         tool: Arc<Tool>,
         credentials: Credentials,
+        blobs: Blobs,
         bundles: Arc<dyn Bundles>,
         dir: &Path,
     ) -> Result<Self, ToolNodeError> {
@@ -168,6 +180,8 @@ impl ToolNode {
             .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
         let published = ToolMailboxStore {
             store: SqliteStore::from_pool(pool.clone()),
+            tool_store: store.clone(),
+            blobs: blobs.clone(),
         };
         let mailboxes = Mailboxes::spawn_with_db(
             dir.join(MAILBOXES_DATABASE),
@@ -177,6 +191,23 @@ impl ToolNode {
         )
         .await
         .map_err(|error| ToolNodeError::Database(error.to_string()))?;
+        mailboxes.start_blob_sync(
+            Arc::new(mailbox::NoBackstop),
+            Arc::new(mailbox::BlobsReader(blobs.clone())),
+            BLOB_SYNC_INTERVAL,
+        );
+        let endpoint = p2panda
+            .endpoint()
+            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
+        let (blob_sync, serving) = blob_sync::BlobSync::start(
+            blobs,
+            store.clone(),
+            endpoint,
+            credentials.verifying_key().to_hex(),
+        )
+        .await
+        .map_err(ToolNodeError::Spawn)?;
+        let fetching = tokio::spawn(blob_sync.clone().fetch_wanted());
 
         let network = ToolNode {
             p2panda,
@@ -184,10 +215,11 @@ impl ToolNode {
             store,
             credentials,
             subscriptions: Mutex::new(HashMap::new()),
-            tasks: Mutex::new(Vec::new()),
+            tasks: Mutex::new(vec![serving, fetching]),
             published,
             pool,
             ephemeral: ephemeral::Ephemeral::default(),
+            blob_sync,
             bundles,
         };
         // The author's versions first: everything else is judged by them.
@@ -290,6 +322,7 @@ impl ToolNode {
     ) {
         self.tasks.lock().await.push(tokio::spawn(take_in(
             self.store.clone(),
+            self.blob_sync.clone(),
             *topic_id,
             events,
             space,
@@ -299,20 +332,29 @@ impl ToolNode {
     /// Publishes an operation as this device's author, once the tool's rules
     /// accept it. Resolves with its hash after it has been taken in here.
     /// Refused until the author's version with the rules of the bundle this
-    /// device runs has arrived.
+    /// device runs has arrived. Every blob it names must be on this device.
     pub async fn publish(
         &self,
         topic_id: &TopicId,
         op_type: &str,
         payload: Value,
+        blobs: Vec<BlobHash>,
     ) -> Result<String, ToolNodeError> {
+        for blob in &blobs {
+            if !self.blob_sync.blobs.has(*blob).await {
+                return Err(ToolNodeError::Blobs(format!(
+                    "the blob {blob} is not on this device"
+                )));
+            }
+        }
         let deps = self
             .store
-            .prepare(topic_id, &self.author(), op_type, &payload)?;
+            .prepare(topic_id, &self.author(), op_type, &payload, &blobs)?;
         let envelope = Envelope {
             deps,
             op_type: op_type.to_string(),
             payload,
+            blobs,
             rules: self.store.tool().rules_hash().to_string(),
         };
         self.publish_envelope(topic_id, envelope).await
@@ -375,6 +417,7 @@ impl ToolNode {
             op_type: op_type.to_string(),
             payload: serde_json::to_value(payload)
                 .map_err(|error| ToolNodeError::Publish(error.to_string()))?,
+            blobs: Vec::new(),
             rules: String::new(),
         };
         let topic = self.store.tool().versions_topic_id();
@@ -388,6 +431,7 @@ impl ToolNode {
     ) -> Result<String, ToolNodeError> {
         let topic = p2panda_topic(topic_id);
         let publish_error = |error: String| ToolNodeError::Publish(error);
+        let named = envelope.blobs.clone();
         let subscriptions = self.subscriptions.lock().await;
         let (hash, log_id) = match subscriptions.get(topic_id) {
             None => return Err(NodeError::UnknownTopic(topic_id.to_string()).into()),
@@ -413,6 +457,9 @@ impl ToolNode {
         };
         drop(subscriptions);
         self.store.wait_until_final(&hash).await;
+        if let Ok(Some(topic_type)) = self.store.topic_type(topic_id) {
+            self.blob_sync.keep_named(&hash, &topic_type, &named).await;
+        }
 
         let log = AuthorLog {
             author: self.credentials.verifying_key(),
@@ -458,6 +505,7 @@ impl ToolNode {
 /// shows who is in it as that changes.
 async fn take_in(
     store: ToolStore,
+    blob_sync: blob_sync::BlobSync,
     topic_id: TopicId,
     mut events: impl Stream<Item = StreamEvent<Envelope>> + Unpin,
     space: Option<Arc<PrivateSpace>>,
@@ -486,12 +534,14 @@ async fn take_in(
             op_type: envelope.op_type,
             payload: envelope.payload,
             deps: envelope.deps,
+            blobs: envelope.blobs,
             rules: envelope.rules,
         };
         if let Err(error) = store.receive(&topic_id, u64::from(header.seq_num), &op) {
             eprintln!("Could not take in {} of {topic_id}: {error}", op.hash);
             continue;
         }
+        blob_sync.received(topic_id, &op);
         if let Err(error) = operation.ack().await {
             eprintln!("Could not acknowledge {}: {error}", op.hash);
         }

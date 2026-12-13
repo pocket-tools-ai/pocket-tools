@@ -96,8 +96,14 @@ macro_rules! hash_type {
 }
 
 hash_type!(
-    /// A bundle's zip, which a version pins and a link names.
+    /// A bundle: the iroh-blobs collection of its files, which a version
+    /// names and a link names.
     BundleHash
+);
+
+hash_type!(
+    /// Bytes an operation names, kept in the device's blob store.
+    BlobHash
 );
 
 hash_type!(

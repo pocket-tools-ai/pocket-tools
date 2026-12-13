@@ -1,7 +1,7 @@
 //! A tool's calls answered from its network.
 
 use serde_json::Value;
-use tool::{TopicId, api::ToolBackend};
+use tool::{BlobHash, TopicId, api::ToolBackend};
 
 use crate::{NodeError, ToolNode, ToolNodeError, Topic};
 
@@ -31,13 +31,20 @@ impl ToolBackend for &ToolNode {
         Ok(node.topic(topic_type, key).await?.id.to_string())
     }
 
+    async fn store_blob(&mut self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, ToolNodeError> {
+        let node: &ToolNode = self;
+        node.store_blob(bytes, mime).await
+    }
+
     async fn create_operation(
         &mut self,
         topic: &str,
         op_type: &str,
         payload: Value,
+        blobs: Vec<BlobHash>,
     ) -> Result<String, ToolNodeError> {
-        self.publish(&topic_id(topic)?, op_type, payload).await
+        self.publish(&topic_id(topic)?, op_type, payload, blobs)
+            .await
     }
 
     async fn send_ephemeral(

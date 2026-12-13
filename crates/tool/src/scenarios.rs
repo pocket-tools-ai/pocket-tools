@@ -124,6 +124,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             op_type: step.op_type.clone(),
             payload: step.payload.clone(),
             deps: Vec::new(),
+            blobs: Vec::new(),
             rules: tool.rules_hash().to_string(),
         };
         let outcome = playground.validate(&op);

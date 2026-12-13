@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use tool::{BundleError, NetworkId, Tool, ToolBundle, ToolError};
+use tool::{BlobHash, BundleError, NetworkId, Tool, ToolBundle, ToolError};
 
 pub use editing::{ChangeRequestInfo, EditOutcome};
 
@@ -20,6 +20,7 @@ use crate::{
     blobs::Blobs,
     filesystem::FileSystem,
     sharing::{Sharing, SharingError},
+    tool_protocol::{ShownBlob, ToolBlobs},
     tools::networks::{DeliverEphemeral, Networks},
 };
 
@@ -214,6 +215,20 @@ impl Tools {
         let _ = fs::remove_dir_all(&outgoing);
         locked(&self.compiled).insert(tool_id.to_string(), tool);
         Ok(())
+    }
+}
+
+impl ToolBlobs for Tools {
+    /// Through the node of the tool on show: a tool shows blobs while it is
+    /// open.
+    async fn tool_blob(&self, tool_id: &str, blob: &BlobHash) -> Option<ShownBlob> {
+        let node = self.node(tool_id).await.ok()?;
+        let shown = node.blob(blob).await.ok()??;
+        Some((shown.bytes, shown.mime))
+    }
+
+    async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>> {
+        self.blobs.read(blob).await
     }
 }
 

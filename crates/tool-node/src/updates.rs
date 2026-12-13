@@ -129,6 +129,7 @@ impl ToolNode {
 pub async fn published_by_its_author(
     tool: Arc<Tool>,
     credentials: Credentials,
+    blobs: crate::Blobs,
     bundles: Arc<dyn Bundles>,
     dir: &Path,
     mailbox_url: Option<&str>,
@@ -139,7 +140,7 @@ pub async fn published_by_its_author(
         .hash()
         .map_err(|error| ToolNodeError::Bundles(error.to_string()))?;
     let published = async {
-        let node = ToolNode::open(tool, credentials, bundles, dir).await?;
+        let node = ToolNode::open(tool, credentials, blobs, bundles, dir).await?;
         if let Some(url) = mailbox_url {
             node.connect_mailbox(url).await;
         }

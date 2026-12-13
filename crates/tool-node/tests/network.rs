@@ -47,7 +47,12 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
     let items = network.topic("items", "").await.unwrap();
 
     let hash = network
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
+        .publish(
+            &items.id,
+            "add-item",
+            json!({ "text": "pomes" }),
+            Vec::new(),
+        )
         .await
         .unwrap();
 
@@ -65,11 +70,16 @@ async fn each_operation_depends_on_the_previous_heads() {
     let network = open(dir.path(), &Credentials::generate()).await;
     let items = network.topic("items", "").await.unwrap();
     let first = network
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
+        .publish(
+            &items.id,
+            "add-item",
+            json!({ "text": "pomes" }),
+            Vec::new(),
+        )
         .await
         .unwrap();
     network
-        .publish(&items.id, "add-item", json!({ "text": "pa" }))
+        .publish(&items.id, "add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
 
@@ -84,17 +94,27 @@ async fn rules_reach_what_the_payload_refers_to_through_the_heads() {
     let network = open(dir.path(), &Credentials::generate()).await;
     let items = network.topic("items", "").await.unwrap();
     let pomes = network
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
+        .publish(
+            &items.id,
+            "add-item",
+            json!({ "text": "pomes" }),
+            Vec::new(),
+        )
         .await
         .unwrap();
     network
-        .publish(&items.id, "add-item", json!({ "text": "pa" }))
+        .publish(&items.id, "add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
 
     // `pomes` is no longer a head: only `pa` is.
     network
-        .publish(&items.id, "remove-item", json!({ "item": pomes }))
+        .publish(
+            &items.id,
+            "remove-item",
+            json!({ "item": pomes }),
+            Vec::new(),
+        )
         .await
         .unwrap();
 
@@ -112,7 +132,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
     let items = network.topic("items", "").await.unwrap();
 
     let blank = network
-        .publish(&items.id, "add-item", json!({ "text": "  " }))
+        .publish(&items.id, "add-item", json!({ "text": "  " }), Vec::new())
         .await;
     assert!(matches!(
         blank,
@@ -121,7 +141,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         ))))
     ));
     let wrong_shape = network
-        .publish(&items.id, "add-item", json!({ "text": 3 }))
+        .publish(&items.id, "add-item", json!({ "text": 3 }), Vec::new())
         .await;
     assert!(matches!(
         wrong_shape,
@@ -142,7 +162,12 @@ async fn everything_is_still_there_after_reopening() {
         let network = open(dir.path(), &credentials).await;
         let items = network.topic("items", "").await.unwrap();
         network
-            .publish(&items.id, "add-item", json!({ "text": "pomes" }))
+            .publish(
+                &items.id,
+                "add-item",
+                json!({ "text": "pomes" }),
+                Vec::new(),
+            )
             .await
             .unwrap();
         network.close().await;
@@ -151,7 +176,7 @@ async fn everything_is_still_there_after_reopening() {
 
     let reopened = open(dir.path(), &credentials).await;
     reopened
-        .publish(&items.id, "add-item", json!({ "text": "pa" }))
+        .publish(&items.id, "add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
     let texts: Vec<_> = ops_by(&reopened, &items.id, &reopened.author())
@@ -176,7 +201,12 @@ async fn two_devices_catch_up_through_a_mailbox() {
 
     let items = marta.topic("items", "").await.unwrap();
     marta
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
+        .publish(
+            &items.id,
+            "add-item",
+            json!({ "text": "pomes" }),
+            Vec::new(),
+        )
         .await
         .unwrap();
 
@@ -185,7 +215,7 @@ async fn two_devices_catch_up_through_a_mailbox() {
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
     assert_eq!(seen[0].author, marta.author());
 
-    joan.publish(&items.id, "add-item", json!({ "text": "pa" }))
+    joan.publish(&items.id, "add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
     let seen = until_ops_by(&marta, &items.id, &joan.author()).await;
@@ -205,7 +235,12 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
     let marta = open(martas_dir.path(), &martas).await;
     let items = marta.topic("items", "").await.unwrap();
     marta
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
+        .publish(
+            &items.id,
+            "add-item",
+            json!({ "text": "pomes" }),
+            Vec::new(),
+        )
         .await
         .unwrap();
     // Reached only after publishing, and left at once.
@@ -273,13 +308,13 @@ async fn a_private_topic_reaches_only_its_members() {
         .await
         .unwrap();
     marta
-        .publish(topic, "add-item", json!({ "text": "sorpresa" }))
+        .publish(topic, "add-item", json!({ "text": "sorpresa" }), Vec::new())
         .await
         .unwrap();
 
     until_texts(&joan, topic, &marta.author(), &["sorpresa"]).await;
     until_members(&joan, topic, 2).await;
-    joan.publish(topic, "add-item", json!({ "text": "pastís" }))
+    joan.publish(topic, "add-item", json!({ "text": "pastís" }), Vec::new())
         .await
         .unwrap();
     until_texts(&marta, topic, &joan.author(), &["pastís"]).await;
@@ -287,7 +322,7 @@ async fn a_private_topic_reaches_only_its_members() {
     marta.remove_member(topic, &joan.author()).await.unwrap();
     until_members(&marta, topic, 1).await;
     marta
-        .publish(topic, "add-item", json!({ "text": "només jo" }))
+        .publish(topic, "add-item", json!({ "text": "només jo" }), Vec::new())
         .await
         .unwrap();
 
@@ -336,7 +371,12 @@ async fn two_devices_catch_up_through_a_mailbox_server() {
 
     let items = marta.topic("items", "").await.unwrap();
     marta
-        .publish(&items.id, "add-item", json!({ "text": "pomes" }))
+        .publish(
+            &items.id,
+            "add-item",
+            json!({ "text": "pomes" }),
+            Vec::new(),
+        )
         .await
         .unwrap();
 

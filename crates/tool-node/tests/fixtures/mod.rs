@@ -37,6 +37,7 @@ pub fn version_op(tool: &Tool, hash: &str, seq: u64, deps: &[&str]) -> tool_node
         op_type: "version".to_string(),
         payload: json!({ "bundle": tool.bundle().hash().unwrap(), "rules": tool.rules_hash() }),
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        blobs: Vec::new(),
         rules: String::new(),
     }
 }
@@ -62,7 +63,8 @@ pub async fn open_list(
     let tool = list_tool_of(&author, "");
     let rules = tool.rules_hash();
     let bundle = tool.bundle().hash().unwrap();
-    let node = tool_node::ToolNode::open(tool, credentials.clone(), bundles(), dir)
+    let blobs = tool_node::Blobs::open(&dir.join("blobs")).await.unwrap();
+    let node = tool_node::ToolNode::open(tool, credentials.clone(), blobs, bundles(), dir)
         .await
         .unwrap();
     if node.author() == author && node.store().versions().unwrap().is_empty() {
@@ -154,6 +156,7 @@ pub fn published(
         op_type: op_type.to_string(),
         payload,
         deps: deps.iter().map(|dep| dep.to_string()).collect(),
+        blobs: Vec::new(),
         rules: list_rules(),
     }
 }

@@ -8,7 +8,6 @@ import { ToolApi } from './tool-api';
 import type { VoiceSession } from './voice/voice';
 
 const TOOL_SCHEME = 'tool';
-const BLOBS_SCHEME = 'blobs';
 
 /** A shared tool, checked: waiting for the person to agree to install it,
  * or installed before. */
@@ -118,15 +117,6 @@ export class Backend {
 	async deleteTool(toolId: string) {
 		await invoke('delete_tool', { toolId });
 		this.toolApis.delete(toolId);
-	}
-
-	/** Resolves with the hash the blob can be shown and shared by. */
-	putBlob(bytes: Uint8Array) {
-		return invoke<string>('put_blob', { bytes: [...bytes] });
-	}
-
-	blobUrl(blobHash: string) {
-		return convertFileSrc(blobHash, BLOBS_SCHEME);
 	}
 
 	/** Gets the tool a link or a tool file points to and checks it works. */

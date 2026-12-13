@@ -27,6 +27,8 @@ iroh-blobs = "0.104.1"
 mailbox-client = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
 mailboxes-manager = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
 sqlite-gate = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
+dashchat-utils = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
+mailbox-server = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04", default-features = false }
 
 [patch.crates-io]
 # swarm-discovery 0.6.4 + rebinding a receiver's socket when it fails, which

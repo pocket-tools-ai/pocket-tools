@@ -7,6 +7,7 @@
 //! `tool::api::call`.
 
 use std::{
+    collections::HashMap,
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -14,12 +15,14 @@ use std::{
 use serde::Serialize;
 use serde_json::Value;
 use tool::{
-    Op, Playground, Tool,
+    BlobHash, Op, Playground, Tool,
     api::{Log, Member, ToolBackend},
 };
 
 /// What a short-lived message may weigh as JSON, as in the app.
 const MAX_EPHEMERAL_BYTES: usize = 4 * 1024;
+/// What a blob may weigh, as in the app.
+const MAX_BLOB_BYTES: usize = 16 * 1024 * 1024;
 const KEY_BUNDLE_PREFIX: &str = "mock-key-bundle:";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -43,6 +46,8 @@ struct Held {
 
 pub struct MockBackend {
     me: String,
+    /// What the tool stored in the editor, with what it said each is.
+    blobs: HashMap<BlobHash, (Vec<u8>, String)>,
     /// The draft, compiled as the version it would become.
     tool: Arc<Tool>,
     topics: Vec<Held>,
@@ -73,6 +78,7 @@ impl MockBackend {
     pub fn new(me: String, tool: Arc<Tool>) -> Self {
         MockBackend {
             me,
+            blobs: HashMap::new(),
             tool,
             topics: Vec::new(),
             made: 0,
@@ -144,6 +150,11 @@ impl MockBackend {
         Ok(logs)
     }
 
+    /// A blob the tool stored in the editor, and what it said it is.
+    pub fn blob(&self, hash: &BlobHash) -> Option<(Vec<u8>, String)> {
+        self.blobs.get(hash).cloned()
+    }
+
     pub fn members(&self, topic_id: &str) -> Result<Vec<Member>, String> {
         Ok(self.found(topic_id)?.members.clone())
     }
@@ -197,13 +208,26 @@ impl ToolBackend for MockBackend {
         Ok(id)
     }
 
+    async fn store_blob(&mut self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, String> {
+        if bytes.len() > MAX_BLOB_BYTES {
+            return Err(format!("a blob may weigh {MAX_BLOB_BYTES} bytes"));
+        }
+        let hash = BlobHash::of(&bytes);
+        self.blobs.insert(hash, (bytes, mime.to_string()));
+        Ok(hash)
+    }
+
     /// As the person editing, by the draft's rules.
     async fn create_operation(
         &mut self,
         topic_id: &str,
         op_type: &str,
         payload: Value,
+        blobs: Vec<BlobHash>,
     ) -> Result<String, String> {
+        if let Some(missing) = blobs.iter().find(|blob| !self.blobs.contains_key(blob)) {
+            return Err(format!("the blob {missing} is not on this device"));
+        }
         let hash = self.fresh_hash("op");
         let (me, tool) = (self.me.clone(), self.tool.clone());
         let held = self.held(topic_id)?;
@@ -221,6 +245,7 @@ impl ToolBackend for MockBackend {
             op_type: op_type.to_string(),
             payload,
             deps: Vec::new(),
+            blobs,
             rules: tool.rules_hash().to_string(),
         };
         playground(&tool, &topic_type, &held.ops)

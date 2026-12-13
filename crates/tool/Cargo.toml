@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+base64 = "0.22"
 blake3 = "1"
 rquickjs = "0.15.0"
 jsonschema = { version = "0.64.1", default-features = false }

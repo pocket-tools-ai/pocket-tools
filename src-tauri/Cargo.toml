@@ -16,6 +16,7 @@ async-stream = "0.3.6"
 blake3 = "1"
 futures = "0.3"
 log = "0.4"
+infer = "0.22"
 mime_guess = "2"
 p2panda = { workspace = true }
 tool-node = { workspace = true }
@@ -63,8 +64,8 @@ e2e-tests = ["dep:tauri-plugin-wdio-webdriver"]
 
 [dev-dependencies]
 async-trait = "0.1"
-mailbox-server = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04", default-features = false }
-dashchat-utils = { git = "https://github.com/dash-chat/dash-chat", rev = "55e68971a5df88a335a971408e82e39ec43f7f04" }
+mailbox-server = { workspace = true }
+dashchat-utils = { workspace = true }
 tempfile = "3.27.0"
 tool-editor = { workspace = true, features = ["test-support"] }
 

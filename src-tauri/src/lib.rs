@@ -175,7 +175,7 @@ pub fn run() {
                 let app = context.app_handle().clone();
                 tauri::async_runtime::spawn(async move {
                     let response = tool_protocol::respond(
-                        &app.state::<blobs::Blobs>(),
+                        &*app.state::<tools::Tools>(),
                         &app.state::<FileSystem>(),
                         &app.state::<editors::Editors>(),
                         request.uri().path(),
@@ -185,23 +185,8 @@ pub fn run() {
                 });
             },
         )
-        .register_asynchronous_uri_scheme_protocol(
-            tool_protocol::BLOBS_SCHEME,
-            |context, request, responder| {
-                let app = context.app_handle().clone();
-                tauri::async_runtime::spawn(async move {
-                    let response = tool_protocol::respond_with_blob(
-                        &app.state::<blobs::Blobs>(),
-                        request.uri().path(),
-                    )
-                    .await;
-                    responder.respond(response);
-                });
-            },
-        )
         .invoke_handler(tauri::generate_handler![
             commands::personal::subscribe_to_tools,
-            commands::blobs::put_blob,
             commands::tools::delete_tool,
             commands::tools::show_tool_window,
             commands::tools::check_tool,

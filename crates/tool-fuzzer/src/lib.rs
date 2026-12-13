@@ -173,6 +173,7 @@ fn fuzz_topic(
             op_type: op_rules.op_type.to_string(),
             payload,
             deps: Vec::new(),
+            blobs: Vec::new(),
             rules: tool.rules_hash().to_string(),
         };
         let known = references.entry(op_rules.op_type).or_default();

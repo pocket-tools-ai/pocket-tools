@@ -1,46 +1,34 @@
-use std::{fmt::Display, io, path::Path, time::Duration};
+use std::{fmt::Display, io, path::Path};
 
-use iroh_blobs::{
-    Hash,
-    api::{Store, proto::BlobStatus},
-    store::{
-        GcConfig,
-        fs::{FsStore, options::Options},
-    },
-};
-
-const GC_INTERVAL: Duration = Duration::from_secs(60 * 60);
-// A named tag is what keeps a blob: what a tool stored and the zips of
-// installed tools. A tool fetched but not installed has none, so the garbage
-// collector frees it.
+// A named tag is what keeps a zip: those of installed tools. A tool fetched
+// but not installed has none, so the garbage collector frees it.
 const TAG_PREFIX: &str = "blob-";
 
-/// The app's blobs: pictures tools store and the zips of installed tools, by
-/// the hash of their bytes, so the same picture is kept once and a hash always
-/// means the same bytes. Cheap to clone: every clone is the same store.
+/// The app's blobs: the device's one store, which tools' nodes share, and the
+/// zips of installed tools in it. Cheap to clone: every clone is the same
+/// store.
 #[derive(Clone)]
 pub struct Blobs {
-    store: FsStore,
+    blobs: tool_node::Blobs,
 }
 
 impl Blobs {
     pub async fn open(dir: &Path) -> io::Result<Self> {
-        std::fs::create_dir_all(dir)?;
-        let mut options = Options::new(dir);
-        options.gc = Some(GcConfig {
-            interval: GC_INTERVAL,
-            add_protected: None,
-        });
-        let store = FsStore::load_with_opts(dir.join("blobs.db"), options)
-            .await
-            .map_err(io::Error::other)?;
-        Ok(Blobs { store })
+        Ok(Blobs {
+            blobs: tool_node::Blobs::open(dir).await?,
+        })
     }
 
-    /// Keeps the bytes; returns the hash they are shown and shared by.
+    /// The store, as tools' nodes keep and exchange blobs in it.
+    pub fn shared(&self) -> &tool_node::Blobs {
+        &self.blobs
+    }
+
+    /// Keeps the zip; returns the hash it is named by.
     pub async fn put(&self, bytes: &[u8]) -> io::Result<String> {
         let hash = blake3::hash(bytes).to_hex().to_string();
-        self.store
+        self.blobs
+            .store()
             .add_bytes(bytes.to_vec())
             .with_named_tag(format!("{TAG_PREFIX}{hash}"))
             .await
@@ -48,19 +36,14 @@ impl Blobs {
         Ok(hash)
     }
 
-    // Pictures and zips alike: whatever hash names the bytes.
     pub async fn read(&self, hash: impl Display) -> Option<Vec<u8>> {
-        let hash: Hash = hash.to_string().parse().ok()?;
-        match self.store.status(hash).await.ok()? {
-            BlobStatus::Complete { .. } => {}
-            _ => return None,
-        }
-        Some(self.store.get_bytes(hash).await.ok()?.to_vec())
+        self.blobs.read(hash).await
     }
 
     /// The garbage collector frees it once nothing else keeps it.
     pub async fn forget(&self, hash: impl Display) -> io::Result<()> {
-        self.store
+        self.blobs
+            .store()
             .tags()
             .delete(format!("{TAG_PREFIX}{hash}"))
             .await
@@ -68,8 +51,8 @@ impl Blobs {
         Ok(())
     }
 
-    pub fn store(&self) -> &Store {
-        &self.store
+    pub fn store(&self) -> &iroh_blobs::api::Store {
+        self.blobs.store()
     }
 }
 
@@ -85,11 +68,11 @@ mod tests {
     use super::*;
 
     #[tokio::test]
-    async fn a_stored_blob_is_read_back_by_its_hash() {
+    async fn a_kept_zip_is_read_back_by_its_hash() {
         let (_folder, blobs) = temporary().await;
-        let hash = blobs.put(b"a picture").await.unwrap();
-        assert_eq!(hash, blake3::hash(b"a picture").to_hex().to_string());
-        assert_eq!(blobs.read(&hash).await, Some(b"a picture".to_vec()));
+        let hash = blobs.put(b"a zip").await.unwrap();
+        assert_eq!(hash, blake3::hash(b"a zip").to_hex().to_string());
+        assert_eq!(blobs.read(&hash).await, Some(b"a zip".to_vec()));
     }
 
     #[tokio::test]

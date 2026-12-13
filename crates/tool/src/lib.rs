@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 
 pub use bundle::ToolBundle;
 pub use error::{BundleError, ToolError};
-pub use hashes::{BundleHash, NetworkId, NotAHash, RulesHash, TopicId};
+pub use hashes::{BlobHash, BundleHash, NetworkId, NotAHash, RulesHash, TopicId};
 pub use layout::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
 pub use op::Op;

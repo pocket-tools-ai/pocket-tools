@@ -34,9 +34,11 @@ The only way out is the tool API, a module every tool finds next to its files:
 import { topic, createOperation, subscribeLogs, me } from './__api.js';
 
 const items = await topic('items');            // the one shared topic of that type; topic('comments', key) makes one per key
-subscribeLogs(items, logs => { /* logs: [{ author, ops: [{ hash, author, timestamp, type, payload, rules }] }] */ });
+subscribeLogs(items, logs => { /* logs: [{ author, ops: [{ hash, author, timestamp, type, payload, blobs, rules }] }] */ });
 await createOperation(items, 'add-item', { text: 'Llet' });   // rejects if the rules refuse it
 ```
+
+Pictures and files are blobs: `const hash = await storeBlob(file, file.type)` keeps the bytes (a `File`, `Blob`, `Uint8Array` or `ArrayBuffer`, up to 16 MB) for a while, and `createOperation(items, 'add-photo', { caption }, { blobs: [hash] })` names them, which keeps them and makes them travel with the operation. Show one with `<img src={blobUrl(op.blobs[0])}>`, using the hashes in `op.blobs`: in a private topic the operation names the encrypted blob, not the hash `storeBlob` gave. A blob that has not reached the device yet fails to load; show a placeholder and try again in a moment.
 
 Also there: `listTopics()`, `me()` (this person's id, the `author` of what they write), `blobUrl(hash)`, `sendEphemeral(topicId, type, payload)` and `onEphemeral(topicId, handler)` for messages that are never stored, and for private topics `createSpace(topicType)`, `joinSpace(topicType, topicId)`, `myKeyBundle()`, `addMember(topicId, keyBundle, access)`, `removeMember(topicId, member)`, `subscribeMembers(topicId, handler)`.
 
@@ -69,7 +71,7 @@ Everything the person reads is in their language: titles, buttons, empty states,
 Everyone who has the tool runs the same rules on every operation, so that nobody has to trust anybody.
 
 - `schema.json` says what the payload looks like.
-- `validate.js` is `export function validate(op, ctx) { return true or false; }`. `op` is `{ hash, author, timestamp, type, payload, rules }`. `ctx.get(hash)` answers an earlier operation of the same topic that the author had seen, or `null`; `ctx.getLog(hash, n)` answers that operation and up to `n - 1` before it by the same author, oldest first. It must give the same answer everywhere: no `Math.random`, no dates other than `op.timestamp`, a few thousand steps at most. A rule that refers to another operation must refuse when `ctx.get` answers `null`.
+- `validate.js` is `export function validate(op, ctx) { return true or false; }`. `op` is `{ hash, author, timestamp, type, payload, blobs, rules }`, `blobs` the hashes of the blobs it names (rules can require or limit them, as with `op.blobs.length <= 4`). `ctx.get(hash)` answers an earlier operation of the same topic that the author had seen, or `null`; `ctx.getLog(hash, n)` answers that operation and up to `n - 1` before it by the same author, oldest first. It must give the same answer everywhere: no `Math.random`, no dates other than `op.timestamp`, a few thousand steps at most. A rule that refers to another operation must refuse when `ctx.get` answers `null`.
 - `notify.js`, if there, is `export function notify(op, ctx) { return null or { title, body }; }`, with `ctx.me` the id of whoever would be notified.
 - `topic.json` says whether topics of the type are private (only their members read and write). It can never change between public and private.
 - An operation type needs both `schema.json` and `validate.js`.

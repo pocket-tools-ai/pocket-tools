@@ -222,7 +222,7 @@ pub async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<Strin
         node.store().can_write().unwrap().then_some(())
     })
     .await;
-    node.publish(&topic.id, "add-item", payload)
+    node.publish(&topic.id, "add-item", payload, Vec::new())
         .await
         .map_err(|error| error.to_string())
 }

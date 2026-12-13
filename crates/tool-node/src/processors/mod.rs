@@ -30,6 +30,8 @@ pub struct Envelope {
     #[serde(rename = "type")]
     pub op_type: String,
     pub payload: Value,
+    /// The blobs it names, signed with the rest.
+    pub blobs: Vec<tool::BlobHash>,
     /// The hash of the rules files its author wrote it under, which judge
     /// it. Empty only on a tool's versions, which the app's own rules judge.
     pub rules: String,

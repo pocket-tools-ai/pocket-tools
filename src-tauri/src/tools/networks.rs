@@ -102,7 +102,8 @@ impl Tools {
             let dir = self.files.network_dir(&network.to_string())?;
             let credentials = self.files.credentials()?;
             let bundles = Arc::new(self.sharing.clone());
-            let opening = ToolNode::open(tool.clone(), credentials, bundles, &dir);
+            let blobs = self.blobs.shared().clone();
+            let opening = ToolNode::open(tool.clone(), credentials, blobs, bundles, &dir);
             let node = Arc::new(opening.await?);
             if let Some(url) = &self.mailbox_url {
                 node.connect_mailbox(url).await;

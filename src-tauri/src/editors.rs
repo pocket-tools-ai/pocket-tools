@@ -208,6 +208,17 @@ impl Editors {
         shown.files().get(path).cloned()
     }
 
+    /// A blob the draft stored in the editor's stand-in backend.
+    pub async fn draft_blob(
+        &self,
+        editor_id: &str,
+        blob: &tool::BlobHash,
+    ) -> Option<crate::tool_protocol::ShownBlob> {
+        let session = self.session(editor_id).ok()?;
+        let (bytes, mime) = session.backend.lock().await.blob(blob)?;
+        Some((bytes, Some(mime)))
+    }
+
     /// Changes the draft as asked: always an edit, never an answer alone.
     /// Refused while another request runs. If it is stopped, the draft is as
     /// it was before.

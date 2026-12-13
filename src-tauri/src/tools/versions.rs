@@ -50,6 +50,7 @@ impl Tools {
         let published = tool_node::published_by_its_author(
             tool.clone(),
             self.files.credentials()?,
+            self.blobs.shared().clone(),
             Arc::new(self.sharing.clone()),
             &self.files.network_dir(&scratch)?,
             self.mailbox_url.as_deref(),

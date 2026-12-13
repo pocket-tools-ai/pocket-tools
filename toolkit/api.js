@@ -1,4 +1,4 @@
-/* global window */
+/* global window, Blob, btoa */
 // The only way out of a tool's sandbox: every call is a message to the app
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
@@ -53,10 +53,32 @@ export const listTopics = () => call('listTopics');
  * Publishes an operation. To be about other operations (a reply, an edit, a
  * vote), put their hashes in the payload: its rules can then look them up with
  * `ctx.get`, since everything this device had seen is in its causal past.
- * Rejects if the tool's rules refuse it.
+ * To carry pictures or files, store each with `storeBlob` and name their
+ * hashes in `blobs`: they travel with the operation, and its rules see them
+ * as `op.blobs`. Rejects if the tool's rules refuse it.
  */
-export const createOperation = (topicId, opType, payload) =>
-	call('createOperation', topicId, opType, payload);
+export const createOperation = (topicId, opType, payload, { blobs = [] } = {}) =>
+	call('createOperation', topicId, opType, payload, { blobs });
+
+/**
+ * Keeps bytes on this device (a `Uint8Array`, an `ArrayBuffer` or a `Blob`),
+ * `mime` saying what they are, such as 'image/jpeg', and resolves with
+ * their hash. They are kept only for a while, until an operation names them
+ * in its `blobs`: from then on they last as long as it does, and reach
+ * everyone who gets it. A blob may weigh 16 MB.
+ */
+export async function storeBlob(bytes, mime = '') {
+	if (bytes instanceof Blob) bytes = await bytes.arrayBuffer();
+	return call('storeBlob', toBase64(new Uint8Array(bytes)), mime);
+}
+
+function toBase64(bytes) {
+	let binary = '';
+	for (let at = 0; at < bytes.length; at += 0x8000) {
+		binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
+	}
+	return btoa(binary);
+}
 
 /**
  * Resolves with the id of the person using the tool: the `author` of the
@@ -65,13 +87,17 @@ export const createOperation = (topicId, opType, payload) =>
  */
 export const me = () => call('me');
 
-/** A URL the tool can show a blob with, for example as an `<img>` source. */
+/**
+ * A URL the tool can show a blob with, for example as an `<img>` source:
+ * one it stored, or one an operation names, once it is on this device. One
+ * that has not arrived yet is not found, and arrives a moment later.
+ */
 export const blobUrl = blobHash => `./__blobs/${blobHash}`;
 
 /**
  * Calls `onLogs` with the topic's logs, now and after each change. There is
  * one log per author: `{ author, ops }[]`, each with that author's valid
- * operations, oldest first: `{ hash, author, timestamp, type, payload, rules }`.
+ * operations, oldest first: `{ hash, author, timestamp, type, payload, blobs, rules }`.
  * Returns a function that stops listening.
  *
  * `rules` is how to tell data written before the tool's rules changed from
