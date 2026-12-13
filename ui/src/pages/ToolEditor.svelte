@@ -1,6 +1,6 @@
 <script lang="ts">
 	import {
-		mdiCheck,
+		mdiContentSave,
 		mdiClose,
 		mdiHelp,
 		mdiMicrophone,
@@ -266,7 +266,7 @@
 				aria-label={m.editor_save()}
 				data-testid="editor-done"
 			>
-				<MdiIcon path={mdiCheck} />
+				<MdiIcon path={mdiContentSave} />
 			</Link>
 		{/snippet}
 	</Navbar>
