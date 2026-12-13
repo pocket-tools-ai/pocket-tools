@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { App } from './setup/app.ts';
+import { startCodingModel } from './setup/coding-model.ts';
 import {
 	agreeToInstall,
 	linkTo,
@@ -14,7 +15,6 @@ import {
 	toolWindow,
 	untilToolShown,
 } from './setup/flows.ts';
-import { startCodingModel } from './setup/coding-model.ts';
 import { startMailbox } from './setup/mailbox.ts';
 
 const root = path.resolve(process.argv[2] ?? 'screenshots');
@@ -100,11 +100,14 @@ async function screensIn(theme: 'md' | 'ios') {
 		app = await App.launch(device, mailbox.url);
 		await app.page('launcher-page');
 		await shotInBothModes('7-launcher');
+		await standInVoice(app, { said: 'Hola! Què hi vols canviar?' });
 		await toolAction(app, 'edit');
 		await app.page('tool-editor-page');
+		await untilAnswers(app, 1);
+		await app.$('editor-end-talk').click();
 		await app.$('editor-typed').setValue('Fes el títol més gran');
 		await app.$('editor-send').click();
-		await untilAnswers(app, 1);
+		await untilAnswers(app, 2);
 		await shotInBothModes('10-tool-editor');
 
 		await standInVoice(app, {
@@ -112,7 +115,7 @@ async function screensIn(theme: 'md' | 'ios') {
 			said: "D'acord. Hi poso un botó a sota de tot.",
 		});
 		await app.$('editor-talk').click();
-		await untilAnswers(app, 2);
+		await untilAnswers(app, 3);
 		await shotInBothModes('11-tool-editor-talking');
 
 		await app.$('editor-end-talk').click();

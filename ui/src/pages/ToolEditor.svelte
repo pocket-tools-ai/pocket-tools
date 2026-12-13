@@ -408,15 +408,15 @@
 		textBoxGrowth = Math.max(0, needed - oneLine);
 	});
 
-	// A new tool starts in a live talk, once it is known who is signed in
-	// and whether the store has their plan. Leaving the editor any way drops
-	// the draft, unless the person was done.
+	// The editor starts in a live talk, a new tool's as an existing one's,
+	// once it is known who is signed in and whether the store has their plan.
+	// Leaving the editor any way drops the draft, unless the person was done.
 	$effect(() => {
 		const opened = editorId;
 		untrack(async () => {
 			await resumeSession();
 			hasPlan = await findPlan();
-			if (!left && fresh) talk();
+			if (!left) talk();
 		});
 		return () => {
 			left = true;

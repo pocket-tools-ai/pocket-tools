@@ -13,7 +13,8 @@ editor on a new tool at once.
 It works as the chat apps with a voice do (ChatGPT, Claude, Gemini Live):
 text is home, and a live talk is a moment in the same conversation.
 
-- A bar on top with **Close** (✕), the tool's name and **Save**, and the
+- A bar on top with **Close** (✕), the tool's name and **Save** (for
+  anyone but the tool's author, **Suggest change**), and the
   tool under it, inset with rounded corners, running as it would outside
   the editor. Tapping the name renames the tool. So does saying "call it
   Compra".
@@ -41,9 +42,10 @@ text is home, and a live talk is a moment in the same conversation.
   muted. What the person says shows in the conversation as they say it,
   and what the voice says under it. Ending goes back home, and what was
   said stays.
-- **A new tool** starts in a live talk, with the voice asking "Quina eina
-  fem avui?". The person can end it and type instead. Editing a tool that
-  exists starts at home.
+- **Opening the editor** starts a live talk, the same for a new tool as
+  for one that exists: the voice asks "Quina eina fem avui?" for a new
+  one, and what to change for one that exists. The person can end it and
+  type instead.
 - With no microphone, no voice, or no plan, Talk and Dictate say why they
   can't, or offer the sign-in or the plan, and typing works as ever.
 
@@ -84,7 +86,12 @@ without `genesis.json` and `history/`, which are the app's to write.
   [Editing](tool-versions.md)): the author's becomes the tool's newest
   version; anyone else's goes to the author as a change request, with the
   sentences each change came back with as its summary. It changes nothing
-  on their device until the author accepts it.
+  on their device until the author accepts it. So for anyone but the
+  author the button doesn't say Save: it is **Suggest change** ("Proposa
+  el canvi"), in words, the counterpart of the author's Suggested changes,
+  and while it goes it says "Sending…" rather than "Saving…". The editor
+  knows which one to show from the tool: whether this device is its
+  author.
 - **Close**, or leaving the editor, drops the draft.
 
 ### What the draft runs on
@@ -171,6 +178,26 @@ It is nobody's and nowhere until **Save**, which installs it as any tool
 that is nobody's yet: this device becomes its author, and its genesis names
 the rules it has then as the ones it began with. Left without a change, or
 discarded, it never existed.
+
+## A change request
+
+The author opens one by tapping it on the tool's change requests page (see
+[Change requests](tool-versions.md#change-requests)), and gets the same
+editor as for any edit, with three differences. Closing it, accepting or
+declining goes back to that page:
+
+- **The draft is the request brought onto the newest version** (see
+  [Requests made on an older version](tool-versions.md#requests-made-on-an-older-version)),
+  on a copy of this device's data as for any draft. Where its files
+  conflict with what changed since, the coding agent's resolving them is the
+  conversation's first change, shown as any change is.
+- **The conversation starts with the request's summary**, shown as what the
+  person who asked said. It is a stranger's text: it is shown and never
+  told to the voice model or the coding model, which only hear what the
+  author says and types. The voice asks the author to try the change and
+  say whether they want anything different.
+- **The bar has Decline and Accept instead of Save.** Accept publishes the
+  draft as it is then, changed by the author or not.
 
 ## The coding agent
 

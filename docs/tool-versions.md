@@ -179,28 +179,97 @@ They live in `$versions`, next to the versions:
   naming the edited bundle as its one blob. It must build on the version it
   names. The bundle travels with the request: the author's device fetches it
   as the request arrives, from whoever asked or from the mailbox.
-- A `version` may say `"accepts": <hash of a change request>`. It must build
-  on that request. A request is open until a version accepts it.
-- The author publishes versions and doesn't ask; nobody else publishes
-  versions.
+- A `version` may say `"accepts": <hash of a change request>`.
+- `decline`, from the author: `{ "declines": <hash of a change request> }`,
+  naming no blob.
+- A version that accepts and a decline must both build on the request they
+  name, and it must be open. **A request is open until a version accepts it
+  or a decline declines it.** Only the author's log answers requests, and
+  one log has one order, so each request is answered once.
+- The author publishes versions and declines and doesn't ask; nobody else
+  publishes versions or declines.
 
 A request is made on the version the device runs. If that version hasn't
 arrived from the author yet, the edit is refused straight away, and the
 person tries again in a moment.
 
-The author sees open requests in the launcher's menu and accepts one, which
-publishes it as the newest version. Before that the app waits for the bundle and
-checks it has the rules the request names: a bundle's hash says which files it
-is, so the files that arrived are the ones named.
+#### Hearing of them
 
-**A request made on the newest version can always be accepted. One made on an
-older version only if the rules haven't changed since**: otherwise accepting
-it would quietly undo those rule changes. An older request that only differs
-in look can be accepted, and the author is told it replaces whatever changed
-since.
+A device hears of requests, and of their answers, by syncing `$versions`,
+which happens only while the tool's network runs. So the app also catches up
+by itself: **when it starts, and each time it comes back to the
+foreground**, it opens for a moment the network of every tool this device
+is the author of, and of every tool where its own newest request is still
+open, a few at a time. Each one closes once `$versions` has caught up from
+the mailbox, or after a few seconds.
 
-Requests reach the author while the tool's network runs: while the tool is
-open, or its menu is.
+What it hears this way, and whatever an open tool's network hears, goes
+into one live list per tool, which the launcher subscribes to:
+
+- **For the author, the open requests.** The tool's tile has a badge with
+  how many there are, and its menu a **Suggested changes (n)** entry that
+  opens the tool's **change requests page**: a list with one item per open
+  request, newest first, each with its summary, when it was sent, and
+  whether it changes the rules or was made on an older version. The list
+  is live: a request that arrives shows up, and one that is answered goes.
+- **For anyone else, their own newest request** and whether it is waiting,
+  accepted or declined, as an entry of the tool's menu. An accepted one
+  reaches them as any version does, the next time they open the tool.
+
+#### Looking at one
+
+Tapping an item of the change requests page opens that request in the tool
+editor, once its bundle has arrived
+(see [A change request](tool-editor.md#a-change-request)). It opens there
+the way any edit does, with the request on the newest version as the draft
+(see [Requests made on an older version](#requests-made-on-an-older-version)):
+the author tries it on a copy of their own data, under the draft's rules,
+and nothing they write is kept. Before that, the app checks that the bundle
+has the rules the request names: a bundle's hash says which files it is, so
+the files that arrived are the ones named. One that doesn't is refused and
+can't be opened.
+
+- The author can keep changing it, by typing or talking, as with any edit.
+- **Accept** publishes the draft as the tool's newest version, with
+  `accepts` naming the request: as it was asked, or as the author changed
+  it. Everyone who has the tool moves to it the next time they open it, the
+  person who asked included.
+- **Decline** publishes a `decline` naming the request, and the person who
+  asked sees it declined.
+- **Close** leaves the request open.
+
+#### Requests made on an older version
+
+A request names the version it was made on, and the author may have
+published others since: their own edits, or other requests they accepted.
+Accepting must not undo them. So **the draft is always the request brought
+onto the newest version**, never the request's bundle as it came, and every
+request can be accepted, whatever changed since, rules included.
+
+The author's device has all it takes: it keeps the bundle of every version it
+published, so it has the version the request was made on (its *base*), the
+newest version, and the request. It merges them file by file, leaving out
+`genesis.json` and `history/`, which are the app's:
+
+- A file the request didn't change stays as it is in the newest version.
+- A file only the request changed, added or deleted is taken from the
+  request.
+- A file the request and the newest version both changed, differently, is a
+  **conflict**. So is one that one side deleted and the other changed.
+
+A request made on the newest version has nothing to merge: the draft is its
+bundle.
+
+With conflicts, the coding agent resolves them as the editor's first change,
+before the author looks: it is given each conflicting file as it was in the
+base, in the newest version and in the request, and asked to keep what both
+sides changed. It is not given the request's summary, which is a stranger's
+text. If it can't, or is stopped, the draft keeps the newest version's file,
+and the conversation says which files of the request didn't come over; the
+author can ask for them by typing or talking, or decline.
+
+The merged rules are new rules, judged like any version's: if they happen to
+be rules the tool had before, Accept is refused, as for any edit.
 
 ## Cloning
 
@@ -219,16 +288,18 @@ Long-press a tool in the launcher → **Clone**, and give it a name.
 
 ## Left out on purpose
 
-- **Previewing a change request.** The author accepts on the summary alone,
-  which a stranger wrote. Until there is a preview, the app says so and tells
-  the author to accept only from people they trust.
-- **Declining a change request**, and any limit on how many strangers can
-  send to a tool anyone can install.
+- **Who asked for a change.** The app has no names for people yet, so a
+  request shows what it changes, not who asked.
+- **Why a request was declined.** A decline carries no words.
+- **Hearing of requests while the app is closed.** The author hears of them
+  when the app starts or comes back to the foreground. Anything sooner
+  needs a push service.
 - **Keeping the newest bundle fetchable.** The mailbox keeps a blob for about
   a week. Somebody who installs later than that, with the author offline,
   can't fetch it, until the author shares the tool again; one who updates
   can also fetch it from anyone else in the network.
-- **Blocking and spam.** Comes with p2panda's own blocking.
+- **Blocking and spam**, and any limit on how many strangers can send
+  requests to a tool anyone can install. Comes with p2panda's own blocking.
 - **A lost author key.** The tool can't have new versions; it can be cloned.
 - **Carrying data into a clone.** Writing the original's operations again
   loses who wrote them and breaks the hashes payloads refer to each other
