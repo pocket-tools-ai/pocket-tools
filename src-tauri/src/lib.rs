@@ -116,6 +116,7 @@ pub fn run() {
         .manage(opened_files)
         .plugin(tauri_plugin_subscriptions::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_deep_link::init())
         // Whoever uses the tool editor's models signs in with the phone's
         // own sheet, and buys the plan that pays for them in its store.
@@ -203,6 +204,7 @@ pub fn run() {
             commands::tools::install,
             commands::tools::cancel_install,
             commands::tools::share_tool,
+            commands::tools::save_tool_file,
             commands::tools::change_requests,
             commands::tools::accept_change_request,
             commands::tools::clone_tool,

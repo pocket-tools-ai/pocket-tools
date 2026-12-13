@@ -136,7 +136,6 @@ impl Tools {
     }
 
     /// The zip the tool runs.
-    #[cfg(test)]
     pub async fn zip(&self, tool_id: &str) -> Result<Vec<u8>, ToolsError> {
         let record = self.record(tool_id)?;
         self.blobs

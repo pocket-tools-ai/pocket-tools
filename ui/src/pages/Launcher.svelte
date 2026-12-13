@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { mdiPlus, mdiViewGridPlusOutline } from '@mdi/js';
+	import { save } from '@tauri-apps/plugin-dialog';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import {
 		BlockFooter,
@@ -177,6 +178,18 @@
 		});
 	}
 
+	/** Saves the tool as a `.tool` file, which another computer opens with
+	 * the app; nothing is uploaded. */
+	async function saveAsFile(tool: Tool) {
+		const path = await save({
+			defaultPath: `${tool.name}.tool`,
+			filters: [{ name: m.tool_file_kind(), extensions: ['tool'] }],
+		});
+		if (!path) return;
+		await backend.saveToolFile(tool.id, path);
+		toast(m.tool_saved_file());
+	}
+
 	const isToolFile = (path: string) => path.endsWith('.tool');
 
 	// Tool files dragged onto the window, on desktops.
@@ -282,6 +295,20 @@
 				data-testid="tool-menu-share"
 				onClick={() => toolOfTheMenu && share(toolOfTheMenu)}
 			/>
+			{#if f7.device.desktop}
+				<ListItem
+					link="#"
+					noChevron
+					popoverClose
+					title={m.tool_save_file()}
+					data-testid="tool-menu-save-file"
+					onClick={() =>
+						toolOfTheMenu &&
+						saveAsFile(toolOfTheMenu).catch(error =>
+							f7.dialog.alert(escapeHtml(String(error)), m.tool_save_failed()),
+						)}
+				/>
+			{/if}
 			<ListItem
 				link="#"
 				noChevron

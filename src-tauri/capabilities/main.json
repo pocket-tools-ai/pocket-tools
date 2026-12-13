@@ -9,6 +9,7 @@
 	"permissions": [
 		"core:default",
 		"deep-link:default",
+		"dialog:allow-save",
 		"google-auth:default",
 		"iap:default"
 	]

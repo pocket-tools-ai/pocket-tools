@@ -134,6 +134,18 @@ pub async fn share_tool(tools: State<'_, Tools>, tool_id: String) -> Result<Stri
     Ok(links::share_link(&hash))
 }
 
+/// Writes an installed tool as a `.tool` file at `path`, for someone to open
+/// with the app. Nothing leaves the device but the file.
+#[tauri::command]
+pub async fn save_tool_file(
+    tools: State<'_, Tools>,
+    tool_id: String,
+    path: std::path::PathBuf,
+) -> Result<(), CommandError> {
+    std::fs::write(path, tools.zip(&tool_id).await?)?;
+    Ok(())
+}
+
 /// The changes people asked the tool's author for that no version took in.
 #[tauri::command]
 pub async fn change_requests(

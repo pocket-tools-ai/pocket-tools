@@ -25,6 +25,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 tauri = { version = "2.12.4", features = ["devtools"] }
 tauri-plugin-deep-link = "2"
+tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-log = "2"
 tauri-plugin-subscriptions = { git = "https://github.com/dash-chat/tauri-plugin-subscriptions", rev = "30d1a889a4d7fca0a28bc9d77a7662b6f95cec29" }

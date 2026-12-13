@@ -17,6 +17,7 @@
 		"@mdi/js": "^7.4.47",
 		"@tauri-apps/api": "^2.12.4",
 		"@tauri-apps/plugin-deep-link": "^2.6.3",
+		"@tauri-apps/plugin-dialog": "^2.9.0",
 		"framework7": "^9.4.0",
 		"framework7-svelte": "^9.4.0",
 		"signalium": "^4.1.0",

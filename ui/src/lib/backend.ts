@@ -148,6 +148,10 @@ export class Backend {
 		return invoke<string>('share_tool', { toolId });
 	}
 
+	saveToolFile(toolId: string, path: string) {
+		return invoke<void>('save_tool_file', { toolId, path });
+	}
+
 	/** Starts editing the tool, on a draft of its files and a copy of its
 	 * data; resolves with the editor's id. */
 	openEditor(toolId: string) {
