@@ -4,6 +4,7 @@ import type { EphemeralMessage, ToolLog, ToolMember } from './backend';
 import { backend } from './backend';
 import { installFrom } from './links';
 import { setTheme } from './theme';
+import { standInVoice } from './voice/voice';
 
 declare global {
 	interface Window {
@@ -49,6 +50,20 @@ const toolApiForTests = {
 	openLink: installFrom,
 	/** Starts the interface again in another platform's look. */
 	setTheme,
+	/** A voice that never answers, where there is no voice model to talk
+	 * to: it hears someone talk, and shows `heard` as what they said. */
+	standInVoice: (heard = '') =>
+		standInVoice(async (_session, options) => {
+			if (heard) options.onHeard(heard);
+			return {
+				setListening: () => {},
+				levels: () => ({
+					person: 0.45 + 0.25 * Math.sin(performance.now() / 180),
+					model: 0,
+				}),
+				close: () => {},
+			};
+		}),
 	/** The link the person gets when they share the tool. */
 	shareLink: () => backend.shareTool(onlyToolId()),
 	call: (method: string, args: unknown[]) =>

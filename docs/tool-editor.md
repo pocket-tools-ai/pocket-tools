@@ -16,9 +16,22 @@ editor on a new tool at once.
 - They talk. "Make the title bigger." The tool greys out for the seconds the
   change takes, with a **Stop** button over it, and then reloads changed.
 - They ask. "Where do I add an item?" The voice answers; nothing changes.
-- A line of text under the tool says what was last answered, and a text box
-  takes a change or a question typed instead of spoken, for when there is no
-  microphone, no voice, or no wish to talk.
+- Under the tool, the bottom of the screen is for talking or for typing,
+  never both:
+  - **Talking**, the default: no text box, a circle in the middle that moves
+    with whoever talks. A ring swells with the person's voice while they are
+    heard; the circle fills, with bars that move with the voice, while the
+    voice answers; an arc turns while a change or a question runs. Tapping
+    it mutes the microphone, and the circle greys. What the person says
+    shows as they say it, on the right, and what the voice says under it, so
+    they see they were understood. **Stop** sits on the right while a
+    request runs.
+  - **Typing**: a text box that takes a change or a question, and no voice:
+    the microphone is let go.
+  - A keyboard button switches to typing, a microphone button back to
+    talking. The device remembers which. With no microphone, no voice, or
+    no plan, the editor starts typing, and switching to talking says why it
+    can't, or offers the plan.
 - Tapping the name renames the tool. So does saying "call it Compra".
 
 ## The two models
@@ -171,10 +184,13 @@ Live talks.
 ## The voice module
 
 `ui/src/lib/voice`. The editor knows one interface: start, stop listening,
-close, and the three calls a voice model may make. `gemini-live.ts` is the one
+close, how loud the person and the voice are now, what each of them says as
+text, and the three calls a voice model may make. `gemini-live.ts` is the one
 implementation: a WebSocket through the agent gateway to the Live API, the
 microphone as 16 kHz PCM going up, 24 kHz PCM coming down, the three calls
-declared as functions. `startVoice` starts it directly: another provider
+declared as functions, and both sides transcribed by the Live API. How loud
+each side is comes from an analyser on the microphone and one on what is
+played. `startVoice` starts it directly: another provider
 would be another file, and a choice between them there.
 
 The voice model is told to speak the person's language, Catalan unless they

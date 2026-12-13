@@ -31,6 +31,24 @@ registerProcessor('microphone-chunks', MicrophoneChunks);
 
 export interface Microphone {
 	stop(): void;
+	/** How loud what it hears is now, from 0 to 1. */
+	level(): number;
+}
+
+/** How loud the sound out of `node` is at each call, from 0 to 1: speech
+ * reaches the top, a quiet room stays near the bottom. What is measured
+ * goes on to `onwards`. */
+function loudnessOf(node: AudioNode, onwards: AudioNode): () => number {
+	const analyser = node.context.createAnalyser();
+	analyser.fftSize = 512;
+	node.connect(analyser).connect(onwards);
+	const samples = new Float32Array(analyser.fftSize);
+	return () => {
+		analyser.getFloatTimeDomainData(samples);
+		let sum = 0;
+		for (const sample of samples) sum += sample * sample;
+		return Math.min(1, Math.sqrt(sum / samples.length) * 6);
+	};
 }
 
 /** Asks for the microphone and calls `onChunk` with what it hears, as
@@ -67,17 +85,20 @@ export async function openMicrophone(
 		const chunks = new AudioWorkletNode(context, 'microphone-chunks');
 		chunks.port.onmessage = ({ data }: MessageEvent<Float32Array>) =>
 			onChunk(toPcm16(downsample(data, context.sampleRate, MICROPHONE_RATE)));
-		context.createMediaStreamSource(stream).connect(chunks);
+		const heard = context.createMediaStreamSource(stream);
+		heard.connect(chunks);
 		// A node is only run if it leads to the output: through silence.
 		const silence = context.createGain();
 		silence.gain.value = 0;
 		chunks.connect(silence).connect(context.destination);
+		const loudness = loudnessOf(heard, silence);
 		await context.resume();
 		return {
 			stop() {
 				stop();
 				context.close().catch(() => {});
 			},
+			level: loudness,
 		};
 	} catch (error) {
 		stop();
@@ -88,6 +109,9 @@ export async function openMicrophone(
 /** Plays what a voice model says, piece after piece without gaps. */
 export class Speaker {
 	private context = new AudioContext();
+	// Every piece goes out through it, so how loud they are can be heard.
+	private out = this.context.createGain();
+	private loudness = loudnessOf(this.out, this.context.destination);
 	private playing = new Set<AudioBufferSourceNode>();
 	private nextStart = 0;
 	private onSpeaking: (speaking: boolean) => void;
@@ -96,13 +120,18 @@ export class Speaker {
 		this.onSpeaking = onSpeaking;
 	}
 
+	/** How loud what it plays is now, from 0 to 1. */
+	level(): number {
+		return this.playing.size > 0 ? this.loudness() : 0;
+	}
+
 	play(samples: Float32Array<ArrayBuffer>, rate: number) {
 		if (samples.length === 0) return;
 		const buffer = this.context.createBuffer(1, samples.length, rate);
 		buffer.copyToChannel(samples, 0);
 		const source = this.context.createBufferSource();
 		source.buffer = buffer;
-		source.connect(this.context.destination);
+		source.connect(this.out);
 		const start = Math.max(this.context.currentTime + 0.02, this.nextStart);
 		source.start(start);
 		this.nextStart = start + buffer.duration;

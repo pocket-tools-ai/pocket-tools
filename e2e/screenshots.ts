@@ -63,6 +63,7 @@ async function screensIn(theme: 'md' | 'ios') {
 	};
 	try {
 		await shot('3-launcher-empty');
+		await app.browser.execute(() => window.toolApiForTests.standInVoice());
 		await app.browser.$('[data-testid="launcher-make"]').click();
 		await app.page('tool-editor-page');
 		await shotInBothModes('4-new-tool-editor');
@@ -94,9 +95,16 @@ async function screensIn(theme: 'md' | 'ios') {
 		app = await App.launch(device, mailbox.url);
 		await app.page('launcher-page');
 		await shotInBothModes('7-launcher');
+		await app.browser.execute(() =>
+			window.toolApiForTests.standInVoice('Fes el títol més gran'),
+		);
 		await toolAction(app, 'edit');
 		await app.page('tool-editor-page');
+		await app.$('editor-heard').waitForDisplayed();
 		await shotInBothModes('10-tool-editor');
+		await app.$('editor-to-text').click();
+		await app.$('editor-typed').waitForDisplayed();
+		await shotInBothModes('11-tool-editor-typing');
 	} finally {
 		await app.quit();
 	}

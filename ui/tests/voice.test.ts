@@ -33,6 +33,7 @@ class Phone {
 	played: { samples: number; rate: number }[] = [];
 	hushed = 0;
 	denyMicrophone = false;
+	loudness = { microphone: 0, speaker: 0 };
 
 	parts: LiveParts = {
 		socket: url => {
@@ -51,7 +52,10 @@ class Phone {
 			openMicrophone: async onChunk => {
 				if (this.denyMicrophone) throw new Error('no microphone');
 				this.hear = onChunk;
-				return { stop: () => (this.microphoneStopped = true) };
+				return {
+					stop: () => (this.microphoneStopped = true),
+					level: () => this.loudness.microphone,
+				};
 			},
 			speaker: () => ({
 				play: (samples, rate) =>
@@ -59,6 +63,7 @@ class Phone {
 				hush: () => this.hushed++,
 				wake: () => {},
 				close: () => {},
+				level: () => this.loudness.speaker,
 			}),
 		},
 	};
@@ -77,12 +82,14 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 		questions: [] as string[],
 		names: [] as string[],
 		said: [] as string[],
+		heardSaid: [] as string[],
 		stops: 0,
 		closed: [] as string[],
 	};
 	const options: VoiceOptions = {
 		instructions: 'You are the voice of the tool editor.',
 		opening: '(Greet the person.)',
+		language: 'ca-ES',
 		calls: {
 			requestChange: async request => {
 				heard.changes.push(request);
@@ -100,6 +107,7 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 			...overrides,
 		},
 		onSaid: text => heard.said.push(text),
+		onHeard: text => heard.heardSaid.push(text),
 		onSpeaking: () => {},
 		onClosed: why => heard.closed.push(why),
 	};
@@ -309,4 +317,53 @@ test('a session that cannot start says why, and one that ends tells the editor',
 	await started(usedUp, paying.options);
 	usedUp.socket.onclose?.({ code: 4402, reason: 'the credits are used up' });
 	assert.deepEqual(paying.heard.closed, ['unpaid']);
+});
+
+test('what the person says is shown as it is heard, a turn at a time', async () => {
+	const phone = new Phone();
+	const { heard, options } = editor();
+	await started(phone, options);
+	const { setup } = phone.sent[1];
+	assert.deepEqual(setup.inputAudioTranscription, {
+		languageCodes: ['ca-ES'],
+	});
+	const hears = (text: string) => ({
+		serverContent: { inputTranscription: { text } },
+	});
+	const guesses = (text: string) => ({
+		serverContent: { interimInputTranscription: { text } },
+	});
+
+	phone.receive(guesses('Vull'));
+	phone.receive(guesses('Vull un'));
+	phone.receive(hears('Vull una '));
+	phone.receive(guesses('lista'));
+	phone.receive(hears('llista'));
+	phone.receive({
+		serverContent: { outputTranscription: { text: 'Molt bé.' } },
+	});
+	phone.receive({ serverContent: { turnComplete: true } });
+	phone.receive(hears('Més gran'));
+
+	// What seems to be said shows at once, and gives way to what surely was.
+	assert.deepEqual(heard.heardSaid, [
+		'Vull',
+		'Vull un',
+		'Vull una ',
+		'Vull una lista',
+		'Vull una llista',
+		'Més gran',
+	]);
+	assert.deepEqual(heard.said, ['Molt bé.']);
+});
+
+test('how loud each of them is, the person only while listened to', async () => {
+	const phone = new Phone();
+	const { options } = editor();
+	const voice = await started(phone, options);
+	phone.loudness = { microphone: 0.6, speaker: 0.3 };
+
+	assert.deepEqual(voice.levels(), { person: 0.6, model: 0.3 });
+	voice.setListening(false);
+	assert.deepEqual(voice.levels(), { person: 0, model: 0.3 });
 });

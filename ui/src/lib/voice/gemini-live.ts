@@ -38,6 +38,7 @@ export interface LiveSound {
 		hush(): void;
 		wake(): void;
 		close(): void;
+		level(): number;
 	};
 }
 
@@ -116,6 +117,9 @@ interface ServerMessage {
 		interrupted?: boolean;
 		turnComplete?: boolean;
 		outputTranscription?: { text?: string };
+		inputTranscription?: { text?: string };
+		/** What the person seems to be saying now, before it is sure. */
+		interimInputTranscription?: { text?: string };
 	};
 	toolCall?: { functionCalls?: FunctionCall[] };
 	toolCallCancellation?: { ids?: string[] };
@@ -167,6 +171,10 @@ export function startGeminiLive(
 		// What the model says in its turn so far, and whether that turn ended.
 		let said = '';
 		let turnEnded = false;
+		// What the person surely said in their turn so far, and whether the
+		// model answered it.
+		let heard = '';
+		let answered = false;
 		// Calls the model gave up on: their answers are not sent.
 		const cancelled = new Set<string>();
 
@@ -186,6 +194,12 @@ export function startGeminiLive(
 				if (listening && !wanted)
 					send({ realtimeInput: { audioStreamEnd: true } });
 				listening = wanted;
+			},
+			levels() {
+				return {
+					person: listening ? (microphone?.level() ?? 0) : 0,
+					model: speaker.level(),
+				};
 			},
 			close() {
 				if (over) return;
@@ -259,6 +273,7 @@ export function startGeminiLive(
 					tools: [{ functionDeclarations: FUNCTIONS }],
 					outputAudioTranscription: {},
 					realtimeInputConfig: INPUT,
+					inputAudioTranscription: { languageCodes: [options.language] },
 				},
 			});
 		};
@@ -278,13 +293,27 @@ export function startGeminiLive(
 					);
 				}
 			}
+			const heardPiece = content?.inputTranscription?.text;
+			const guess = content?.interimInputTranscription?.text;
+			if (heardPiece || guess) {
+				if (answered) heard = '';
+				answered = false;
+				// A sure piece takes the place of what was guessed of it.
+				if (heardPiece) heard += heardPiece;
+				const guessed = heardPiece ? '' : (guess ?? '');
+				options.onHeard(heard + guessed);
+			}
 			const piece = content?.outputTranscription?.text;
 			if (piece) {
 				said = turnEnded ? piece : said + piece;
 				turnEnded = false;
+				answered = true;
 				options.onSaid(said);
 			}
-			if (content?.turnComplete) turnEnded = true;
+			if (content?.turnComplete) {
+				turnEnded = true;
+				answered = true;
+			}
 			for (const call of message.toolCall?.functionCalls ?? []) answer(call);
 			const givenUp = message.toolCallCancellation?.ids ?? [];
 			givenUp.forEach(id => cancelled.add(id));

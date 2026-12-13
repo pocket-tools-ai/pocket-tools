@@ -21,9 +21,14 @@ export interface VoiceOptions {
 	instructions: string;
 	/** Said to the model as the session starts, for it to speak first. */
 	opening: string;
+	/** The language the person is likeliest to speak, such as `ca-ES`: a
+	 * hint for hearing them. */
+	language: string;
 	calls: VoiceCalls;
 	/** What the model is saying, as text: all of its turn so far. */
 	onSaid(text: string): void;
+	/** What the person is saying, as text: all of their turn so far. */
+	onHeard(text: string): void;
 	onSpeaking(speaking: boolean): void;
 	/** The session ended without `close` being called. `signed-out` if
 	 * nobody is signed in any more; `unpaid` if no plan pays for it, or the
@@ -34,7 +39,22 @@ export interface VoiceOptions {
 export interface Voice {
 	/** Whether the microphone is listened to. It starts listened to. */
 	setListening(listening: boolean): void;
+	/** How loud the person and the model are now, from 0 to 1. The person
+	 * counts only while the model is sent what they say. */
+	levels(): { person: number; model: number };
 	close(): void;
+}
+
+type StartVoice = (
+	session: VoiceSession,
+	options: VoiceOptions,
+) => Promise<Voice>;
+
+let start: StartVoice = startGeminiLive;
+
+/** For the end-to-end tests, which have no voice model to talk to. */
+export function standInVoice(standIn: StartVoice) {
+	start = standIn;
 }
 
 /** What it takes to talk to the voice model: the agent gateway's socket the
@@ -50,7 +70,7 @@ export function startVoice(
 	session: VoiceSession,
 	options: VoiceOptions,
 ): Promise<Voice> {
-	return startGeminiLive(session, options);
+	return start(session, options);
 }
 
 /** What the voice model is told. `fresh` for a tool that is still blank,
