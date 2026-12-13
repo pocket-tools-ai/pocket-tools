@@ -31,6 +31,8 @@ registerProcessor('microphone-chunks', MicrophoneChunks);
 
 export interface Microphone {
 	stop(): void;
+	/** Whether it keeps what the phone plays out of what it hears. */
+	cancelsEcho: boolean;
 }
 
 /** Asks for the microphone and calls `onChunk` with what it hears, as
@@ -48,6 +50,13 @@ export async function openMicrophone(
 		},
 	});
 	const stop = () => stream.getTracks().forEach(track => track.stop());
+	// Only a phone's own echo cancelling keeps up with a voice that talks
+	// back: a computer's webview may say it cancels, and still hear its
+	// speakers.
+	const settings = stream.getAudioTracks()[0]?.getSettings();
+	const cancelsEcho =
+		settings?.echoCancellation === true &&
+		/Android|iPhone|iPad/.test(navigator.userAgent);
 	try {
 		let context: AudioContext;
 		try {
@@ -78,6 +87,7 @@ export async function openMicrophone(
 				stop();
 				context.close().catch(() => {});
 			},
+			cancelsEcho,
 		};
 	} catch (error) {
 		stop();

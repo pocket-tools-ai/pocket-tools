@@ -130,6 +130,9 @@ function rateOf(mimeType: string | undefined) {
 /** Starts a session through the agent gateway. Resolves once the model
  * listens to the microphone; rejects if the session or the microphone
  * can't be had. */
+/** How long the room may still carry the model's voice after it stops. */
+const ECHO_TAIL_MS = 300;
+
 export function startGeminiLive(
 	session: VoiceSession,
 	options: VoiceOptions,
@@ -138,7 +141,19 @@ export function startGeminiLive(
 	return new Promise((resolve, reject) => {
 		const socket = parts.socket(session.url);
 		socket.binaryType = 'arraybuffer';
-		const speaker = parts.sound.speaker(options.onSpeaking);
+		let speaking = false;
+		let quietSince = -Infinity;
+		const speaker = parts.sound.speaker(now => {
+			speaking = now;
+			if (!now) quietSince = performance.now();
+			options.onSpeaking(now);
+		});
+		// Without echo cancelling, the microphone hears the model, which takes
+		// itself for the person and cuts itself off after a word: what it
+		// hears meanwhile, and a moment after, stays here.
+		const hearsOnlyThePerson = () =>
+			microphone?.cancelsEcho ||
+			(!speaking && performance.now() - quietSince > ECHO_TAIL_MS);
 		let microphone: Microphone | undefined;
 		let started = false;
 		let over = false;
@@ -204,7 +219,7 @@ export function startGeminiLive(
 		async function listen() {
 			try {
 				const opened = await parts.sound.openMicrophone(chunk => {
-					if (!listening) return;
+					if (!listening || !hearsOnlyThePerson()) return;
 					send({
 						realtimeInput: {
 							audio: {
