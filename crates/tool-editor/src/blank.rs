@@ -1,6 +1,6 @@
 //! What a tool is before anything was asked of it: a name, an icon with its
-//! first letter, and an empty screen for a phone with the name on top. The
-//! first change request makes it into something.
+//! first letter, and an empty Framework7 page: the name in a navbar over a
+//! list. The first change request makes it into something.
 
 use std::collections::BTreeMap;
 
@@ -43,46 +43,45 @@ pub fn blank(name: &str) -> ToolBundle {
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<title>{shown}</title>
-		<style>
-			:root {{
-				color-scheme: light dark;
-				font-family: system-ui, sans-serif;
-			}}
-			body {{
-				margin: 0;
-				min-height: 100dvh;
-				display: flex;
-				flex-direction: column;
-			}}
-			header {{
-				padding: calc(env(safe-area-inset-top) + 16px) 16px 16px;
-				font-size: 20px;
-				font-weight: 600;
-			}}
-			main {{
-				flex: 1;
-				padding: 16px;
-			}}
-		</style>
+		<link rel="stylesheet" href="__framework7/framework7.css" />
 	</head>
 	<body>
-		<header>{shown}</header>
-		<main></main>
-		<script type="module">
-			import * as tool from './__api.js';
-
-			// The person renames the tool in the app, without this file.
-			const manifest = await (await fetch('./manifest.json')).json();
-			document.querySelector('header').textContent = manifest.name;
-		</script>
+		<div id="app">
+			<div class="view view-main">
+				<div class="page">
+					<div class="navbar">
+						<div class="navbar-bg"></div>
+						<div class="navbar-inner">
+							<div class="title" id="title">{shown}</div>
+						</div>
+					</div>
+					<div class="page-content">
+						<div class="list list-strong inset list-dividers">
+							<ul id="list"></ul>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+		<script type="module" src="app.js"></script>
 	</body>
 </html>
 "#
     );
+    let app = r#"import Framework7 from './__framework7/framework7.js';
+
+const app = new Framework7();
+
+// The person renames the tool in the app, without this file.
+const manifest = await (await fetch('./manifest.json')).json();
+document.getElementById('title').textContent = manifest.name;
+"#
+    .to_string();
     let files: BTreeMap<String, Vec<u8>> = [
         ("manifest.json", format!("{manifest:#}\n")),
         ("icon.svg", icon),
         ("index.html", index),
+        ("app.js", app),
     ]
     .into_iter()
     .map(|(path, contents)| (path.to_string(), contents.into_bytes()))

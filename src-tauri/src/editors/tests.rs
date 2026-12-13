@@ -336,7 +336,10 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     let marta = Device::new(&url).await;
     let (model, editors) = editors();
     let editor = editors.create(&marta.tools, "  Compra ").await.unwrap();
-    assert!(draft(&editors, &editor, "index.html").contains("<header>Compra</header>"));
+    assert!(
+        draft(&editors, &editor, "index.html")
+            .contains(r#"<div class="title" id="title">Compra</div>"#)
+    );
     assert!(marta.tools.recorded().is_empty());
 
     // The first request gives it rules, which the draft runs on at once.

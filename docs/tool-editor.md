@@ -122,7 +122,9 @@ change.
 
 **+** opens the editor on a blank tool (`tool_editor::blank`): a name that
 only holds the place of one, "Eina nova", an icon with its first letter, and
-an empty screen with the name on top. Its stand-in backend starts empty.
+a Framework7 page with the name in a navbar over an empty list: an
+`index.html`, and an `app.js` that starts Framework7. Its stand-in backend
+starts empty.
 
 The voice opens asking "Quina eina fem avui?"; with no voice, the line under
 the tool and the text box ask it. Once the person says what they want, the
@@ -132,6 +134,35 @@ for the change. What is typed instead goes to the coding model alone, which
 is told, with the first change, to give the tool a working name too. Either
 way the name is for now: renaming is a word or a tap away. An icon that is
 still the blank's letter follows the name.
+
+### Framework7 in every tool
+
+Tools look like the app because they are made of the same thing: the app
+serves its own Framework7 inside every tool's folder, as it does the tool
+API (`__api.js`), so the strict policy of the frame lets it load.
+
+- `__framework7/framework7.css`: Framework7's whole stylesheet, with the
+  icon fonts its docs use (Framework7 Icons for iOS, Material Icons for
+  Android), and one fix: Framework7 pushes an inline calendar's toolbar
+  below the page's navbar, over the calendar's first weeks.
+- `__framework7/framework7.js`: a module whose default export is
+  Framework7's class with the app's defaults. A tool writes
+  `new Framework7()` and gets the theme the app runs in (the platform's,
+  or the one chosen in the app, which the app passes in the frame's
+  address as `?theme=`), dark mode when the phone is dark, and the app's
+  colour unless it asks for another. It also hides
+  `navigator.serviceWorker` from Framework7, which the sandbox would make
+  throw.
+
+A tool carries no copy, so it weighs a few kilobytes, and takes the app's
+Framework7 as it changes. That is version 9; a new major version of
+Framework7 in the app would change how old tools look, and must be tried
+on them first.
+
+The coding agent is told to build the screen only from Framework7's
+components, to keep one small data model, short rules and two files of
+code, and is shown one whole small tool as the example to follow
+(`crates/tool-editor/src/instructions.md`).
 
 It is nobody's and nowhere until **Save**, which installs it as any tool
 that is nobody's yet: this device becomes its author, and its genesis names

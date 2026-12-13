@@ -254,7 +254,12 @@ fn a_blank_tool_is_a_tool() {
     assert_eq!(tool.manifest.name, "Llista <de> la \"compra\"");
     assert!(tool.genesis().is_none());
     let index = String::from_utf8(tool.files()["index.html"].clone()).unwrap();
-    assert!(index.contains("<header>Llista &lt;de&gt; la &quot;compra&quot;</header>"));
+    assert!(index.contains(
+        r#"<div class="title" id="title">Llista &lt;de&gt; la &quot;compra&quot;</div>"#
+    ));
+    assert!(index.contains("__framework7/framework7.css"));
+    let app = String::from_utf8(tool.files()["app.js"].clone()).unwrap();
+    assert!(app.contains("new Framework7()"));
     let icon = String::from_utf8(tool.files()["icon.svg"].clone()).unwrap();
     assert!(icon.contains(">L</text>"));
 }
