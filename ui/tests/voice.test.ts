@@ -11,8 +11,10 @@ import {
 import {
 	type LiveParts,
 	type LiveSocket,
+	soundFor,
 	startGeminiLive,
 } from '../src/lib/voice/gemini-live.ts';
+import { loudnessOfPcm16, nativeSound } from '../src/lib/voice/native-sound.ts';
 import {
 	downsample,
 	fromBase64,
@@ -54,6 +56,7 @@ class Phone {
 			return this.socket;
 		},
 		sound: {
+			cancelsEcho: false,
 			openMicrophone: async onChunk => {
 				if (this.denyMicrophone) throw new Error('no microphone');
 				this.hear = onChunk;
@@ -163,8 +166,8 @@ test('a session starts with who is signed in, the instructions and the calls', a
 	const { setup } = phone.sent[0];
 	assert.equal(setup.model, undefined);
 	assert.deepEqual(setup.generationConfig.responseModalities, ['AUDIO']);
-	// Here, as on a computer: what the microphone hears of the model's voice
-	// must not cut it off.
+	// This sound cancels no echo: what the microphone hears of the model's
+	// voice must not cut it off.
 	assert.deepEqual(setup.realtimeInputConfig, {
 		activityHandling: 'NO_INTERRUPTION',
 	});
@@ -197,6 +200,48 @@ test('a session starts with who is signed in, the instructions and the calls', a
 
 	voice.close();
 	assert.ok(phone.closed && phone.microphoneStopped);
+});
+
+test('where the sound cancels its echo, the person can talk over the model', async () => {
+	const phone = new Phone();
+	phone.parts.sound.cancelsEcho = true;
+	const { options } = editor();
+
+	await started(phone, options);
+
+	assert.deepEqual(phone.sent[1].setup.realtimeInputConfig, {});
+});
+
+test('Linux talks through the app’s own sound, a phone and other computers through the webview', () => {
+	const linux =
+		'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+	const android =
+		'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+	const iphone =
+		'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+	const mac =
+		'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)';
+	const windows =
+		'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36 Edg/131.0';
+
+	assert.equal(soundFor(linux), nativeSound);
+	assert.ok(nativeSound.cancelsEcho);
+	for (const phone of [android, iphone]) {
+		assert.notEqual(soundFor(phone), nativeSound);
+		assert.ok(soundFor(phone).cancelsEcho);
+	}
+	for (const computer of [mac, windows]) {
+		assert.notEqual(soundFor(computer), nativeSound);
+		assert.ok(!soundFor(computer).cancelsEcho);
+	}
+});
+
+test('how loud the app’s own microphone is, from its 16-bit samples', () => {
+	assert.equal(loudnessOfPcm16(new Uint8Array()), 0);
+	assert.equal(loudnessOfPcm16(toPcm16(new Float32Array(160))), 0);
+	assert.equal(loudnessOfPcm16(toPcm16(new Float32Array(160).fill(0.5))), 1);
+	const quiet = loudnessOfPcm16(toPcm16(new Float32Array(160).fill(0.05)));
+	assert.ok(Math.abs(quiet - 0.3) < 0.001, `${quiet}`);
 });
 
 test("the model's calls reach the editor and are answered", async () => {

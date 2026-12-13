@@ -8,6 +8,7 @@ import {
 	Speaker,
 	openMicrophone,
 } from './audio';
+import { nativeSound } from './native-sound';
 import { fromBase64, fromPcm16, toBase64 } from './pcm';
 import type { Voice, VoiceOptions, VoiceSession } from './voice';
 
@@ -32,6 +33,10 @@ export interface LiveSocket {
 
 /** The phone's sound, so a test can stand in for it. */
 export interface LiveSound {
+	/** Whether what the microphone hears comes without the echo of what the
+	 * speaker plays. Where it does not, the model's own voice must not cut
+	 * off what it is saying, and the person can't talk over it. */
+	cancelsEcho: boolean;
 	openMicrophone(onChunk: (pcm16: Uint8Array) => void): Promise<Microphone>;
 	speaker(onSpeaking: (speaking: boolean) => void): {
 		play(samples: Float32Array<ArrayBuffer>, rate: number): void;
@@ -47,12 +52,25 @@ export interface LiveParts {
 	sound: LiveSound;
 }
 
+const webviewSound = (cancelsEcho: boolean): LiveSound => ({
+	cancelsEcho,
+	openMicrophone,
+	speaker: onSpeaking => new Speaker(onSpeaking),
+});
+
+/** The sound to talk with on the device `userAgent` names. A phone's
+ * webview cancels the echo of what it plays. WebKitGTK, on Linux, cancels
+ * none, so there the app plays and hears through its own sound, which
+ * does. Other computers' webviews are not known to. */
+export function soundFor(userAgent: string): LiveSound {
+	if (/Android|iPhone|iPad/.test(userAgent)) return webviewSound(true);
+	if (/Linux/.test(userAgent)) return nativeSound;
+	return webviewSound(false);
+}
+
 export const thisPhone: LiveParts = {
 	socket: url => new WebSocket(url) as unknown as LiveSocket,
-	sound: {
-		openMicrophone,
-		speaker: onSpeaking => new Speaker(onSpeaking),
-	},
+	sound: soundFor(globalThis.navigator?.userAgent ?? ''),
 };
 
 /** Opens a socket to the Live API through the agent gateway, which is told
@@ -173,14 +191,6 @@ function rateOf(mimeType: string | undefined) {
 	const rate = Number(mimeType?.match(/rate=(\d+)/)?.[1]);
 	return rate > 0 ? rate : VOICE_RATE;
 }
-
-/** Only a phone's webview cancels the echo of what it plays: on a computer
- * the microphone hears the model, and the model's own voice must not cut
- * off what it is saying. */
-const hearsItself = !/Android|iPhone|iPad/.test(
-	globalThis.navigator?.userAgent ?? '',
-);
-const INPUT = hearsItself ? { activityHandling: 'NO_INTERRUPTION' } : {};
 
 /** Starts a session through the agent gateway. Resolves once the model
  * listens to the microphone; rejects if the session or the microphone
@@ -383,7 +393,9 @@ export function startGeminiLive(
 				systemInstruction: { parts: [{ text: options.instructions }] },
 				tools: [{ functionDeclarations: FUNCTIONS }],
 				outputAudioTranscription: {},
-				realtimeInputConfig: INPUT,
+				realtimeInputConfig: parts.sound.cancelsEcho
+					? {}
+					: { activityHandling: 'NO_INTERRUPTION' },
 				inputAudioTranscription: { languageCodes: [options.language] },
 				// Past fifteen minutes of sound a talk is cut short, unless
 				// its oldest turns are let go.

@@ -12,6 +12,8 @@ mod tool_protocol;
 #[cfg(desktop)]
 mod tool_windows;
 mod tools;
+#[cfg(target_os = "linux")]
+mod voice_sound;
 
 use std::sync::Arc;
 
@@ -143,6 +145,8 @@ pub fn run() {
             })?;
             let node = Arc::new(node);
             app.manage(pending_installs::PendingInstalls::default());
+            #[cfg(target_os = "linux")]
+            app.manage(voice_sound::VoiceSound::default());
             #[cfg(desktop)]
             app.manage(tool_windows::ToolWindows::default());
             let events = app.handle().clone();
@@ -227,6 +231,18 @@ pub fn run() {
             commands::data::tool_call,
             commands::data::subscribe_to_logs,
             commands::data::subscribe_to_members,
+            #[cfg(target_os = "linux")]
+            commands::voice::open_microphone,
+            #[cfg(target_os = "linux")]
+            commands::voice::close_microphone,
+            #[cfg(target_os = "linux")]
+            commands::voice::open_speaker,
+            #[cfg(target_os = "linux")]
+            commands::voice::play_voice,
+            #[cfg(target_os = "linux")]
+            commands::voice::hush_voice,
+            #[cfg(target_os = "linux")]
+            commands::voice::close_speaker,
         ])
         .build(tauri::generate_context!())
         .expect("the app could not start")

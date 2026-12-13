@@ -46,6 +46,12 @@ tauri-plugin-sharekit = "=0.4.0-rc.8"
 tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
 tauri-plugin-wdio-webdriver = { version = "1.5", optional = true }
 
+# The tool editor's voice on Linux, where the webview cancels no echo.
+[target."cfg(target_os = \"linux\")".dependencies]
+cpal = "0.18"
+rubato = "5.0"
+webrtc-audio-processing = "2.1"
+
 # Phones have no system OpenSSL to link: it is built from source for them.
 [target."cfg(any(target_os = \"android\", target_os = \"ios\"))".dependencies]
 openssl-sys = { version = "0.9", features = ["vendored"] }

@@ -8,5 +8,7 @@ mod error;
 pub mod gateway;
 pub mod personal;
 pub mod tools;
+#[cfg(target_os = "linux")]
+pub mod voice;
 
 pub use error::CommandError;
