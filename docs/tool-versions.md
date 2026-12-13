@@ -18,10 +18,10 @@ byte for byte from then on.
 - **The tool's network is the hash of that file.** Any version's bundle is
   enough to work it out, the same way.
 - **The tool's id is its network's**, written as 64 lowercase hex: the same
-  on every device that has it. Its folder, its record in the personal
-  space and its URLs (`tool://localhost/<id>/…`) go by it. A tool and its
-  network are one: a device can't install the same network twice, and a
-  clone has a network of its own.
+  on every device that has it. Its data's folder, its record in the
+  personal space and its URLs (`tool://localhost/<id>/…`) go by it. A
+  tool and its network are one: a device can't install the same network
+  twice, and a clone has a network of its own.
 - `author` is the device that made the tool. Only the author publishes its
   versions.
 - `nonce` tells apart two tools the same author makes with the same rules.
@@ -41,7 +41,9 @@ Every tool's network has one topic the tool doesn't declare, `$versions`
 (no topic type of a tool can have that name). Its rules are the app's own, the
 same for every tool:
 
-- The author writes `version`: `{ "bundle": <hash of the zip>, "rules": <hash of the files under topics/> }`.
+- The author writes `version`: `{ "bundle": <hash of the bundle>, "rules": <hash of the files under topics/> }`,
+  naming the bundle as its one blob (see [Blobs](blobs.md)): the bundle travels
+  with the version.
 - Anyone else writes `change-request` (see [Change requests](#change-requests)).
 
 The author's device writes the first one when the tool is made. **The first
@@ -119,9 +121,10 @@ history/<rules hash>/topics/<type>/...   each earlier set of rules
 
 ## Installing
 
-The link is the hash of the bundle in the mailbox, as before.
+The link is the hash of a bundle, which reached the mailbox with the version
+that names it.
 
-1. Fetch the bundle and compile it.
+1. Fetch the bundle from the mailbox, file by file, and compile it.
 2. Join its network and sync `$versions`.
 3. Install only if a version from the author the genesis names pins exactly
    this bundle. Otherwise it is refused: anybody can put any look around
@@ -141,7 +144,10 @@ decides, it waits under a number that means nothing else.
 When a tool is opened, before it shows, the device looks at the author's
 versions it has. If the newest isn't the bundle the device runs:
 
-1. Fetch the bundle that version names.
+1. Take the bundle that version names, which the tool's node fetched when the
+   version arrived, like any blob an operation names: only the files that
+   changed travel, since the others keep their hash. If it hasn't arrived yet,
+   the device stays on what it has and looks again the next time.
 2. Check it: same genesis, its rules are the ones the version states, and it carries every set of rules there has been before
    it.
 3. Swap it in, and start the tool's network on it.
@@ -169,9 +175,10 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 They live in `$versions`, next to the versions:
 
 - `change-request`, from anyone but the author:
-  `{ "bundle": <hash of the edited zip>, "rules": <hash of its rules files>, "basedOn": <hash of the version it was made on>, "summary": <up to 500 characters> }`.
-  It must build on the version it names. The edited zip goes to the mailbox
-  for the author to fetch.
+  `{ "bundle": <hash of the edited bundle>, "rules": <hash of its rules files>, "basedOn": <hash of the version it was made on>, "summary": <up to 500 characters> }`,
+  naming the edited bundle as its one blob. It must build on the version it
+  names. The bundle travels with the request: the author's device fetches it
+  as the request arrives, from whoever asked or from the mailbox.
 - A `version` may say `"accepts": <hash of a change request>`. It must build
   on that request. A request is open until a version accepts it.
 - The author publishes versions and doesn't ask; nobody else publishes
@@ -182,8 +189,9 @@ arrived from the author yet, the edit is refused straight away, and the
 person tries again in a moment.
 
 The author sees open requests in the launcher's menu and accepts one, which
-publishes it as the newest version. Before that the app fetches the zip and
-checks it is the one the request names, with the rules it names.
+publishes it as the newest version. Before that the app waits for the bundle and
+checks it has the rules the request names: a bundle's hash says which files it
+is, so the files that arrived are the ones named.
 
 **A request made on the newest version can always be accepted. One made on an
 older version only if the rules haven't changed since**: otherwise accepting
@@ -217,8 +225,9 @@ Long-press a tool in the launcher → **Clone**, and give it a name.
 - **Declining a change request**, and any limit on how many strangers can
   send to a tool anyone can install.
 - **Keeping the newest bundle fetchable.** The mailbox keeps a blob for about
-  a week. Somebody who installs or updates later than that, with the author
-  offline, can't fetch it.
+  a week. Somebody who installs later than that, with the author offline,
+  can't fetch it, until the author shares the tool again; one who updates
+  can also fetch it from anyone else in the network.
 - **Blocking and spam.** Comes with p2panda's own blocking.
 - **A lost author key.** The tool can't have new versions; it can be cloned.
 - **Carrying data into a clone.** Writing the original's operations again

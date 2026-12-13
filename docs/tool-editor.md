@@ -114,6 +114,9 @@ change.
 - When a change alters the rules, what was written in the editor is gone.
   The copy always stays: it is what really exists, valid by the rules of its
   day. Topics started and members added in the editor stay too.
+- Pictures and files the draft stores (`storeBlob`) stay in the stand-in
+  backend, in memory, and are shown from there; those the copied data
+  names are shown from the device's blobs.
 - Nobody else is there. Short-lived messages are checked and go nowhere. A
   private topic can be started and members added to it, by any text given
   as their key bundle; one started elsewhere can't be joined.
