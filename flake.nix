@@ -87,9 +87,6 @@
                 gst_all_1.gstreamer
                 gst_all_1.gst-plugins-base
                 gst_all_1.gst-plugins-good
-                # webrtcdsp: without it the webview asks for echo cancelling
-                # and gets none, and the voice model hears itself.
-                gst_all_1.gst-plugins-bad
                 pipewire
               ]
             );
