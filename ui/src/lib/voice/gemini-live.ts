@@ -130,8 +130,13 @@ function rateOf(mimeType: string | undefined) {
 /** Starts a session through the agent gateway. Resolves once the model
  * listens to the microphone; rejects if the session or the microphone
  * can't be had. */
-/** How long the room may still carry the model's voice after it stops. */
-const ECHO_TAIL_MS = 300;
+/** Only a phone's webview cancels the echo of what it plays: on a computer
+ * the microphone hears the model, and the model's own voice must not cut
+ * off what it is saying. */
+const hearsItself = !/Android|iPhone|iPad/.test(
+	globalThis.navigator?.userAgent ?? '',
+);
+const INPUT = hearsItself ? { activityHandling: 'NO_INTERRUPTION' } : {};
 
 export function startGeminiLive(
 	session: VoiceSession,
@@ -141,19 +146,7 @@ export function startGeminiLive(
 	return new Promise((resolve, reject) => {
 		const socket = parts.socket(session.url);
 		socket.binaryType = 'arraybuffer';
-		let speaking = false;
-		let quietSince = -Infinity;
-		const speaker = parts.sound.speaker(now => {
-			speaking = now;
-			if (!now) quietSince = performance.now();
-			options.onSpeaking(now);
-		});
-		// Without echo cancelling, the microphone hears the model, which takes
-		// itself for the person and cuts itself off after a word: what it
-		// hears meanwhile, and a moment after, stays here.
-		const hearsOnlyThePerson = () =>
-			microphone?.cancelsEcho ||
-			(!speaking && performance.now() - quietSince > ECHO_TAIL_MS);
+		const speaker = parts.sound.speaker(options.onSpeaking);
 		let microphone: Microphone | undefined;
 		let started = false;
 		let over = false;
@@ -219,7 +212,7 @@ export function startGeminiLive(
 		async function listen() {
 			try {
 				const opened = await parts.sound.openMicrophone(chunk => {
-					if (!listening || !hearsOnlyThePerson()) return;
+					if (!listening) return;
 					send({
 						realtimeInput: {
 							audio: {
@@ -250,6 +243,7 @@ export function startGeminiLive(
 					systemInstruction: { parts: [{ text: options.instructions }] },
 					tools: [{ functionDeclarations: FUNCTIONS }],
 					outputAudioTranscription: {},
+					realtimeInputConfig: INPUT,
 				},
 			});
 		};

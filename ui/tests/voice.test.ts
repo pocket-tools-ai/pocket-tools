@@ -33,7 +33,6 @@ class Phone {
 	played: { samples: number; rate: number }[] = [];
 	hushed = 0;
 	denyMicrophone = false;
-	cancelsEcho = true;
 
 	parts: LiveParts = {
 		socket: url => {
@@ -52,20 +51,12 @@ class Phone {
 			openMicrophone: async onChunk => {
 				if (this.denyMicrophone) throw new Error('no microphone');
 				this.hear = onChunk;
-				return {
-					stop: () => (this.microphoneStopped = true),
-					cancelsEcho: this.cancelsEcho,
-				};
+				return { stop: () => (this.microphoneStopped = true) };
 			},
-			speaker: onSpeaking => ({
-				play: (samples, rate) => {
-					this.played.push({ samples: samples.length, rate });
-					onSpeaking(true);
-				},
-				hush: () => {
-					this.hushed++;
-					onSpeaking(false);
-				},
+			speaker: () => ({
+				play: (samples, rate) =>
+					this.played.push({ samples: samples.length, rate }),
+				hush: () => this.hushed++,
 				wake: () => {},
 				close: () => {},
 			}),
@@ -134,37 +125,6 @@ test('sound goes back and forth as 16-bit samples in base64', () => {
 	assert.equal(downsample(untouched, 16000, 16000), untouched);
 });
 
-test('a microphone that hears the speakers stays quiet while the model talks', async () => {
-	const phone = new Phone();
-	phone.cancelsEcho = false;
-	const { options } = editor();
-	await started(phone, options);
-	const audioSent = () =>
-		phone.sent.filter(message => message.realtimeInput?.audio).length;
-
-	phone.hear(new Uint8Array([1, 2]));
-	assert.equal(audioSent(), 1);
-
-	phone.receive({
-		serverContent: {
-			modelTurn: {
-				parts: [
-					{ inlineData: { mimeType: 'audio/pcm;rate=24000', data: 'AAA=' } },
-				],
-			},
-		},
-	});
-	phone.hear(new Uint8Array([1, 2]));
-	assert.equal(audioSent(), 1, 'nothing while the model talks');
-
-	phone.receive({ serverContent: { interrupted: true } });
-	phone.hear(new Uint8Array([1, 2]));
-	assert.equal(audioSent(), 1, 'nor right after');
-	await new Promise(resolve => setTimeout(resolve, 350));
-	phone.hear(new Uint8Array([1, 2]));
-	assert.equal(audioSent(), 2);
-});
-
 test('a session starts with who is signed in, the instructions and the two calls', async () => {
 	const phone = new Phone();
 	const { options } = editor();
@@ -177,6 +137,11 @@ test('a session starts with who is signed in, the instructions and the two calls
 	const { setup } = phone.sent[0];
 	assert.equal(setup.model, undefined);
 	assert.deepEqual(setup.generationConfig.responseModalities, ['AUDIO']);
+	// Here, as on a computer: what the microphone hears of the model's voice
+	// must not cut it off.
+	assert.deepEqual(setup.realtimeInputConfig, {
+		activityHandling: 'NO_INTERRUPTION',
+	});
 	assert.equal(setup.systemInstruction.parts[0].text, options.instructions);
 	const functions = setup.tools[0].functionDeclarations;
 	assert.deepEqual(
