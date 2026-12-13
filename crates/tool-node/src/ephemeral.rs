@@ -1,6 +1,6 @@
 //! Short-lived messages: what a tool sends to whoever has it open right now,
 //! such as a game's moves while both play. Never stored, never through the
-//! mailbox, and checked against the schema of their type on both ends.
+//! relay, and checked against the schema of their type on both ends.
 
 use std::sync::Arc;
 

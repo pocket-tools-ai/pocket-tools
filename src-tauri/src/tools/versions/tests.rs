@@ -1,4 +1,4 @@
-//! Between devices that only meet through a mailbox: making a tool, sharing
+//! Between devices that only meet through a relay: making a tool, sharing
 //! it by link, and its author publishing newer versions, with a new look or
 //! with new rules. A new version stands in for what a coding agent would
 //! hand over: a whole edited bundle.
@@ -13,15 +13,15 @@ use tool_node::Update;
 use crate::tools::{
     ToolsError,
     test_device::{
-        Device, add, add_item, bundle, file_of, items, mailbox, record, reopen_on_newer_version,
+        Device, MemRelay, add, add_item, bundle, file_of, items, record, reopen_on_newer_version,
         restyled, shopping_list, until, until_items, with_quantities,
     },
 };
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_whose_rules_break_its_scenarios_is_not_installed() {
-    let (_mailbox, url) = mailbox().await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let joan = Device::new(&relay).await;
     let mut files = shopping_list("Compra");
     let removes_nothing =
         r#"{ "items": [{ "type": "remove-item", "payload": { "item": "nothing" } }] }"#;
@@ -37,8 +37,8 @@ async fn a_tool_whose_rules_break_its_scenarios_is_not_installed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn making_a_tool_makes_this_device_its_author() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let tool = marta.tools.get(&compra).await.unwrap();
     // Its genesis says who made it and the rules it began with, and the
@@ -72,9 +72,9 @@ async fn making_a_tool_makes_this_device_its_author() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let link = marta.share(&compra).await;
     let joans = joan.install_link(&link).await;
@@ -120,9 +120,9 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     add_item(&joan, &joans, "pa").await;
@@ -169,9 +169,9 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn new_rules_leave_what_was_written_as_it_was() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     add_item(&marta, &compra, "pomes").await;
@@ -272,8 +272,8 @@ async fn new_rules_leave_what_was_written_as_it_was() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn rules_that_were_replaced_do_not_come_back() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     marta
         .tools
@@ -297,9 +297,9 @@ async fn rules_that_were_replaced_do_not_come_back() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn only_the_author_publishes_versions() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
 
@@ -339,9 +339,9 @@ async fn until_refused(device: &Device, tool_id: &str, count: usize) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_version_that_forgets_the_rules_before_it_is_refused() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     marta
@@ -415,9 +415,9 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     let before = record(&joan, &joans);
@@ -458,9 +458,9 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_version_with_another_genesis_is_refused() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     let before = record(&joan, &joans);
@@ -512,9 +512,9 @@ async fn a_version_with_another_genesis_is_refused() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_bundle_its_author_never_published_is_not_installed() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let pere = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let pere = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     marta.share(&compra).await;
     let real = marta.tools.get(&compra).await.unwrap();
@@ -560,8 +560,8 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn uninstalling_takes_the_tool_and_its_data_away() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     add_item(&marta, &compra, "pomes").await;
     marta.tools.close(&compra).await;
@@ -594,9 +594,9 @@ fn networks_on(device: &Device) -> Vec<String> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let pere = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let pere = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     marta.share(&compra).await;
     let files = marta.tools.bundle(&compra).await.unwrap();

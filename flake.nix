@@ -56,7 +56,7 @@
               pkgs.pnpm
               pkgs.cargo-nextest
               pkgs.sccache
-              pkgs.doctl
+              pkgs.supabase-cli
               pkgs.jq
               pkgs.pkg-config
               # openssl-sys is built from source and its configure step is a perl script.

@@ -27,9 +27,13 @@ macro_rules! run_or_build_env {
     };
 }
 
-/// Set by `just dev` to the local mailbox server, until there is a deployed one.
-pub fn mailbox_url() -> Option<String> {
-    run_or_build_env!("MAILBOX_URL")
+/// The Supabase project tools sync and share through: its URL and its
+/// publishable key. Set by `just dev` to the local one, and when the app is
+/// built, to the deployed one.
+pub fn supabase() -> Option<supabase::Supabase> {
+    let url = run_or_build_env!("SUPABASE_URL").filter(|url| !url.is_empty())?;
+    let key = run_or_build_env!("SUPABASE_KEY").filter(|key| !key.is_empty())?;
+    Some(supabase::Supabase::new(&url, &key))
 }
 
 /// Where the agent gateway that holds the tool editor's models answers. Set by
@@ -134,14 +138,17 @@ pub fn run() {
                 }
             }
             let files = FileSystem::new(app.handle())?;
-            let (node, blobs, sharing) = tauri::async_runtime::block_on(async {
+            let relays = supabase().map(|supabase| supabase.relays());
+            let (node, blobs) = tauri::async_runtime::block_on(async {
                 let node =
                     app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
                 let blobs = tool_node::Blobs::open(&files.blob_store_dir()).await?;
-                let sharing =
-                    sharing::Sharing::new(node.endpoint().await?, blobs.clone(), mailbox_url());
-                Ok::<_, Box<dyn std::error::Error>>((node, blobs, sharing))
+                Ok::<_, Box<dyn std::error::Error>>((node, blobs))
             })?;
+            let sharing = sharing::Sharing::new(
+                blobs.clone(),
+                relays.as_ref().map(|relays| relays.blobs.clone()),
+            );
             let node = Arc::new(node);
             app.manage(pending_installs::PendingInstalls::default());
             #[cfg(target_os = "linux")]
@@ -153,7 +160,7 @@ pub fn run() {
                 files: files.clone(),
                 blobs: blobs.clone(),
                 node: node.clone(),
-                mailbox_url: mailbox_url(),
+                relays,
                 deliver_ephemeral: Arc::new(move |tool_id, message| {
                     commands::data::emit_ephemeral(&events, tool_id, message)
                 }),

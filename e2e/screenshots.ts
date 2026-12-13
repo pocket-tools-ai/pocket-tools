@@ -8,18 +8,18 @@ import { App } from './setup/app.ts';
 import { startCodingModel } from './setup/coding-model.ts';
 import {
 	agreeToInstall,
-	linkTo,
 	openToolMenu,
 	toolAction,
+	toolFile,
 	toolMenuItem,
 	toolWindow,
 	untilToolShown,
 } from './setup/flows.ts';
-import { startMailbox } from './setup/mailbox.ts';
+import { localRelay } from './setup/relay.ts';
 
 const root = path.resolve(process.argv[2] ?? 'screenshots');
 const dir = await mkdtemp(path.join(tmpdir(), 'eines-shots-'));
-const mailbox = await startMailbox(dir);
+const relay = localRelay();
 // The tool editor opens only where there is an agent gateway. This one's
 // coding model answers in words, and keeps a change to green running.
 const model = await startCodingModel(asked =>
@@ -37,7 +37,7 @@ async function screensIn(theme: 'md' | 'ios') {
 	const device = path.join(dir, theme);
 	await mkdir(device);
 
-	let app = await App.launch(device, mailbox.url);
+	let app = await App.launch(device, relay);
 	await app.page('launcher-empty');
 	await app.browser.execute(
 		theme => window.toolApiForTests.setTheme(theme),
@@ -75,9 +75,7 @@ async function screensIn(theme: 'md' | 'ios') {
 		await app.quit();
 
 		for (const tool of ['shopping-list', 'secret-lists']) {
-			app = await App.launch(device, mailbox.url, [
-				await linkTo(mailbox, tool),
-			]);
+			app = await App.launch(device, relay, [toolFile(tool, dir)]);
 			if (tool === 'shopping-list') await shot('5-install-dialog');
 			await agreeToInstall(app);
 			await untilToolShown(app, 60_000);
@@ -87,7 +85,7 @@ async function screensIn(theme: 'md' | 'ios') {
 			}
 			await app.quit();
 		}
-		app = await App.launch(device, mailbox.url);
+		app = await App.launch(device, relay);
 		await app.page('launcher-page');
 		await shot('7-launcher');
 		await openToolMenu(app);
@@ -97,7 +95,7 @@ async function screensIn(theme: 'md' | 'ios') {
 		await shot('9-share-dialog');
 		await app.quit();
 
-		app = await App.launch(device, mailbox.url);
+		app = await App.launch(device, relay);
 		await app.page('launcher-page');
 		await shotInBothModes('7-launcher');
 		await standInVoice(app, { said: 'Hola! Què hi vols canviar?' });
@@ -154,7 +152,6 @@ try {
 	await screensIn('md');
 	await screensIn('ios');
 } finally {
-	mailbox.stop();
 	model.stop();
 }
 console.log(`Screenshots are in ${root}`);

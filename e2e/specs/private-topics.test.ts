@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -7,23 +6,23 @@ import { after, before, describe, it } from 'node:test';
 
 import { App } from '../setup/app.ts';
 import {
+	SYNC_TIMEOUT,
 	addItem,
 	agreeToInstall,
 	callTool,
-	linkTo,
-	SYNC_TIMEOUT,
 	sharedLink,
 	texts,
+	toolFile,
 	untilHeard,
 	untilMembers,
 	untilTexts,
 	untilToolShown,
 } from '../setup/flows.ts';
-import { type Mailbox, startMailbox } from '../setup/mailbox.ts';
+import { type Relay, holdsInTheClear, localRelay } from '../setup/relay.ts';
 
 describe('a private topic, between the people in it', () => {
 	let dir: string;
-	let mailbox: Mailbox;
+	let relay: Relay;
 	let marta: App | undefined;
 	let joan: App | undefined;
 	let martasList: string;
@@ -58,7 +57,7 @@ describe('a private topic, between the people in it', () => {
 	async function personWithTheTool(name: string, link: string): Promise<App> {
 		const device = path.join(dir, name.toLowerCase());
 		await mkdir(device);
-		const withTool = await App.launch(device, mailbox.url, [link]);
+		const withTool = await App.launch(device, relay, [link]);
 		await agreeToInstall(withTool, SYNC_TIMEOUT);
 		await untilToolShown(withTool, 60_000);
 		return withTool;
@@ -66,18 +65,17 @@ describe('a private topic, between the people in it', () => {
 
 	before(async () => {
 		dir = await mkdtemp(path.join(tmpdir(), 'eines-e2e-'));
-		mailbox = await startMailbox(dir);
+		relay = localRelay();
 		console.log(`Logs and data are in ${dir}`);
 	});
 
 	after(async () => {
 		await marta?.quit();
 		await joan?.quit();
-		mailbox?.stop();
 	});
 
 	step('two people get a tool with private lists', async () => {
-		marta = await personWithTheTool('Marta', await linkTo(mailbox, 'secret-lists'));
+		marta = await personWithTheTool('Marta', toolFile('secret-lists', dir));
 		joan = await personWithTheTool('Joan', await sharedLink(marta));
 	});
 
@@ -134,13 +132,12 @@ describe('a private topic, between the people in it', () => {
 		]);
 	});
 
-	step('the mailbox never holds what was written', async () => {
-		const stored = readFileSync(path.join(dir, 'mailbox.redb'));
+	step('the relay never holds what was written', async () => {
 		for (const text of ['regal per la Laia', 'pastís', 'només per a mi']) {
 			assert.equal(
-				stored.includes(Buffer.from(text)),
+				await holdsInTheClear(relay, text),
 				false,
-				`the mailbox holds "${text}" in the clear`,
+				`the relay holds "${text}" in the clear`,
 			);
 		}
 	});

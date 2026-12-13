@@ -2,16 +2,20 @@ mod fixtures;
 
 use std::{path::Path, time::Duration};
 
-use fixtures::{open_list, until_writable};
-use mailbox_client::backends::mem::MemMailbox;
+use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
 use tool_node::{
-    Credentials, MailboxOperation, NodeError, Op, Rejection, ToolNode, ToolNodeError, TopicId,
+    Credentials, NodeError, Op, Rejection, ToolNode, ToolNodeError, TopicId, testing::MemRelay,
 };
 
 /// The list on its author's device.
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
     open_list(dir, credentials, credentials).await
+}
+
+/// The list on its author's device, kept in step with the relay.
+async fn open_through(dir: &Path, credentials: &Credentials, relay: &MemRelay) -> ToolNode {
+    open_list_through(dir, credentials, credentials, Some(relay.relays())).await
 }
 
 /// What `author` published in the topic, as this node has it now.
@@ -188,15 +192,19 @@ async fn everything_is_still_there_after_reopening() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn two_devices_catch_up_through_a_mailbox() {
-    let mailbox = MemMailbox::<MailboxOperation>::new();
+async fn two_devices_catch_up_through_the_relay() {
+    let relay = MemRelay::default();
     let martas_dir = tempfile::tempdir().unwrap();
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
-    let marta = open(martas_dir.path(), &martas).await;
-    let joan = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
-    marta.add_mailbox(mailbox.client()).await;
-    joan.add_mailbox(mailbox.client()).await;
+    let marta = open_through(martas_dir.path(), &martas, &relay).await;
+    let joan = open_list_through(
+        joans_dir.path(),
+        &Credentials::generate(),
+        &martas,
+        Some(relay.relays()),
+    )
+    .await;
     until_writable(&joan).await;
 
     let items = marta.topic("items", "").await.unwrap();
@@ -227,12 +235,12 @@ async fn two_devices_catch_up_through_a_mailbox() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
-    let mailbox = MemMailbox::<MailboxOperation>::new();
+async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
+    let relay = MemRelay::default();
     let martas_dir = tempfile::tempdir().unwrap();
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
-    let marta = open(martas_dir.path(), &martas).await;
+    let marta = open_through(martas_dir.path(), &martas, &relay).await;
     let items = marta.topic("items", "").await.unwrap();
     marta
         .publish(
@@ -243,12 +251,20 @@ async fn what_was_published_reaches_the_mailbox_before_the_tool_closes() {
         )
         .await
         .unwrap();
-    // Reached only after publishing, and left at once.
-    marta.add_mailbox(mailbox.client()).await;
+    // Left at once.
     marta.close_once_delivered(Duration::from_secs(10)).await;
+    assert!(
+        relay.held_by(&marta.author()) >= 2,
+        "her version and her item"
+    );
 
-    let joan = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
-    joan.add_mailbox(mailbox.client()).await;
+    let joan = open_list_through(
+        joans_dir.path(),
+        &Credentials::generate(),
+        &martas,
+        Some(relay.relays()),
+    )
+    .await;
     joan.topic("items", "").await.unwrap();
     let seen = until_ops_by(&joan, &items.id, &marta.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
@@ -285,15 +301,24 @@ async fn until_members(node: &ToolNode, topic: &TopicId, expected: usize) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_private_topic_reaches_only_its_members() {
-    let mailbox = MemMailbox::<MailboxOperation>::new();
+    let relay = MemRelay::default();
     let dirs = [(); 3].map(|_| tempfile::tempdir().unwrap());
     let martas = Credentials::generate();
-    let marta = open(dirs[0].path(), &martas).await;
-    let joan = open_list(dirs[1].path(), &Credentials::generate(), &martas).await;
-    let pere = open_list(dirs[2].path(), &Credentials::generate(), &martas).await;
-    for node in [&marta, &joan, &pere] {
-        node.add_mailbox(mailbox.client()).await;
-    }
+    let marta = open_through(dirs[0].path(), &martas, &relay).await;
+    let joan = open_list_through(
+        dirs[1].path(),
+        &Credentials::generate(),
+        &martas,
+        Some(relay.relays()),
+    )
+    .await;
+    let pere = open_list_through(
+        dirs[2].path(),
+        &Credentials::generate(),
+        &martas,
+        Some(relay.relays()),
+    )
+    .await;
     until_writable(&joan).await;
     until_writable(&pere).await;
 
@@ -353,36 +378,4 @@ async fn private_and_public_topics_are_reached_differently() {
         Err(ToolNodeError::Node(NodeError::PrivateTopicType(_)))
     ));
     node.close().await;
-}
-
-/// Needs a running Dash Chat mailbox server: `MAILBOX_URL=http://127.0.0.1:3000
-/// cargo test -p node --test network -- --ignored`.
-#[tokio::test(flavor = "multi_thread")]
-#[ignore = "needs a mailbox server at MAILBOX_URL"]
-async fn two_devices_catch_up_through_a_mailbox_server() {
-    let url = std::env::var("MAILBOX_URL").expect("MAILBOX_URL is set");
-    let martas_dir = tempfile::tempdir().unwrap();
-    let joans_dir = tempfile::tempdir().unwrap();
-    let martas = Credentials::generate();
-    let marta = open(martas_dir.path(), &martas).await;
-    let joan = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
-    marta.connect_mailbox(&url).await;
-    joan.connect_mailbox(&url).await;
-
-    let items = marta.topic("items", "").await.unwrap();
-    marta
-        .publish(
-            &items.id,
-            "add-item",
-            json!({ "text": "pomes" }),
-            Vec::new(),
-        )
-        .await
-        .unwrap();
-
-    joan.topic("items", "").await.unwrap();
-    let seen = until_ops_by(&joan, &items.id, &marta.author()).await;
-    assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
-    marta.close().await;
-    joan.close().await;
 }

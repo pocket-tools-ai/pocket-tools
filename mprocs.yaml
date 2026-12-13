@@ -10,7 +10,5 @@ procs:
   logcat:
     shell: just android logcat
     autostart: false
-  mailbox:
-    shell: just dev mailbox
   agent-gateway:
     shell: just dev agent-gateway

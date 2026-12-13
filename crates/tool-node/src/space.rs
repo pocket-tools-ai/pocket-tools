@@ -167,9 +167,7 @@ impl ToolNode {
             .await
             .map_err(space_error)?;
         space.refresh_members().await;
-        self.mailboxes
-            .request_sync(Some(p2panda_topic(topic_id)))
-            .await;
+        self.nudge_relay(Some(&p2panda_topic(topic_id))).await;
         Ok(member_id.to_hex())
     }
 
@@ -188,9 +186,7 @@ impl ToolNode {
             .await
             .map_err(space_error)?;
         space.refresh_members().await;
-        self.mailboxes
-            .request_sync(Some(p2panda_topic(topic_id)))
-            .await;
+        self.nudge_relay(Some(&p2panda_topic(topic_id))).await;
         Ok(())
     }
 

@@ -1,4 +1,4 @@
-//! Between devices that only meet through a mailbox: anyone who has a tool
+//! Between devices that only meet through a relay: anyone who has a tool
 //! edits it, with the whole edited bundle a coding agent would hand back.
 //! The author's edit is a version; anyone else's goes to the author, and
 //! runs nowhere until the author accepts it, on the newest version, or
@@ -11,7 +11,7 @@ use tool_node::RequestState;
 use crate::tools::{
     EditOutcome, RequestBundles, ToolChangeRequests, ToolsError,
     test_device::{
-        Device, add_item, bundle, file_of, mailbox, record, reopen_on_newer_version, restyled,
+        Device, MemRelay, add_item, bundle, file_of, record, reopen_on_newer_version, restyled,
         shopping_list, until, until_items, with_quantities,
     },
 };
@@ -94,10 +94,10 @@ async fn accept(author: &Device, tool_id: &str, change_request: &str) {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
-    let pere = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
+    let pere = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let link = marta.share(&compra).await;
     let joans = joan.install_link(&link).await;
@@ -191,9 +191,9 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn someone_elses_change_of_the_rules_waits_for_the_author() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     add_item(&joan, &joans, "pa").await;
@@ -225,9 +225,9 @@ async fn someone_elses_change_of_the_rules_waits_for_the_author() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
@@ -262,9 +262,9 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_file_both_changed_is_left_for_the_coding_agent() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
@@ -297,9 +297,9 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_declined_request_is_closed_for_everyone() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
@@ -352,8 +352,8 @@ async fn a_declined_request_is_closed_for_everyone() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_authors_edit_of_an_open_tool_applies_at_once() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     add_item(&marta, &compra, "pomes").await;
 

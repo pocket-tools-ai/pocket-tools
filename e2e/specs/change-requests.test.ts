@@ -11,14 +11,14 @@ import {
 	agreeToInstall,
 	dialog,
 	leaveTool,
-	linkTo,
 	openTool,
 	openToolMenu,
 	sharedLink,
 	toolAction,
+	toolFile,
 	untilToolShown,
 } from '../setup/flows.ts';
-import { type Mailbox, startMailbox } from '../setup/mailbox.ts';
+import { localRelay, type Relay } from '../setup/relay.ts';
 
 /** What the stand-in coding agent tells the author a change request does. */
 const DESCRIBED = "Canvia el nom de l'eina i la salutació.";
@@ -27,7 +27,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	let dir: string;
 	let martasDevice: string;
 	let joansDevice: string;
-	let mailbox: Mailbox;
+	let relay: Relay;
 	let model: CodingModel;
 	/** The tool's author: the first to install it. */
 	let marta: App | undefined;
@@ -39,7 +39,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		joansDevice = path.join(dir, 'joan');
 		await mkdir(martasDevice);
 		await mkdir(joansDevice);
-		mailbox = await startMailbox(dir);
+		relay = localRelay();
 		model = await startCodingModel(asked => {
 			// The author's coding agent says what a request does, from its files.
 			if (asked.includes('asks you, its author, to take in a change'))
@@ -95,13 +95,12 @@ describe('a change someone asks the author for, from editing to everyone having 
 	after(async () => {
 		await marta?.quit();
 		await joan?.quit();
-		mailbox?.stop();
 		model?.stop();
 	});
 
 	const relaunch = async (app: App, device: string) => {
 		await app.quit();
-		const again = await App.launch(device, mailbox.url);
+		const again = await App.launch(device, relay);
 		await again.page('launcher-page');
 		return again;
 	};
@@ -196,8 +195,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 	}
 
 	step('the author installs a tool, which makes it theirs', async () => {
-		marta = await App.launch(martasDevice, mailbox.url, [
-			await linkTo(mailbox, 'shopping-list'),
+		marta = await App.launch(martasDevice, relay, [
+			toolFile('shopping-list', dir),
 		]);
 		await agreeToInstall(marta);
 		await untilToolShown(marta, 30_000);
@@ -206,7 +205,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	});
 
 	step('someone else installs it from the author', async () => {
-		joan = await App.launch(joansDevice, mailbox.url, [
+		joan = await App.launch(joansDevice, relay, [
 			await sharedLink(marta!),
 		]);
 		await agreeToInstall(joan, SYNC_TIMEOUT);

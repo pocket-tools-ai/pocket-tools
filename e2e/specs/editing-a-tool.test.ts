@@ -6,18 +6,18 @@ import { after, before, describe, it } from 'node:test';
 
 import { App } from '../setup/app.ts';
 import { type CodingModel, startCodingModel } from '../setup/coding-model.ts';
-import { type Mailbox, startMailbox } from '../setup/mailbox.ts';
+import { type Relay, localRelay } from '../setup/relay.ts';
 
 describe('the tool editor, talked and typed to', () => {
 	let dir: string;
-	let mailbox: Mailbox;
+	let relay: Relay;
 	let model: CodingModel;
 	let app: App | undefined;
 
 	before(async () => {
 		dir = await mkdtemp(path.join(tmpdir(), 'eines-e2e-'));
 		await mkdir(path.join(dir, 'device'));
-		mailbox = await startMailbox(dir);
+		relay = localRelay();
 		// A change asked for in green keeps running, for it to be stopped.
 		model = await startCodingModel(asked =>
 			asked.includes('verd') ? undefined : 'De moment no he canviat res.',
@@ -47,7 +47,6 @@ describe('the tool editor, talked and typed to', () => {
 
 	after(async () => {
 		await app?.quit();
-		mailbox?.stop();
 		model?.stop();
 	});
 
@@ -76,15 +75,14 @@ describe('the tool editor, talked and typed to', () => {
 
 	const untilLines = (expected: string[][]) =>
 		app!.browser.waitUntil(
-			async () =>
-				JSON.stringify(await lines()) === JSON.stringify(expected),
+			async () => JSON.stringify(await lines()) === JSON.stringify(expected),
 			{
 				timeoutMsg: `the conversation never was ${JSON.stringify(expected)}`,
 			},
 		);
 
 	step('a new tool starts in a live talk, asking which tool', async () => {
-		app = await App.launch(path.join(dir, 'device'), mailbox.url);
+		app = await App.launch(path.join(dir, 'device'), relay);
 		await app.page('launcher-empty');
 		await standInVoice({ said: 'Quina eina fem avui?' });
 		await app.$('launcher-make').click();

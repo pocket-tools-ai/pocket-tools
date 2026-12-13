@@ -1,5 +1,5 @@
 //! Devices for tests: each with its own folder, personal space, blobs and
-//! tools, all reaching one mailbox server running in the test. And what
+//! tools, all reaching one relay held in memory. And what
 //! tests do with them: write to a tool, wait for what was written, hand in
 //! the edited bundle a coding agent would.
 
@@ -46,33 +46,7 @@ pub fn shopping_list(name: &str) -> BTreeMap<String, Vec<u8>> {
     .collect()
 }
 
-/// A mailbox server for the test, at the URL it gives.
-pub async fn mailbox() -> (tempfile::TempDir, String) {
-    let dir = tempfile::tempdir().unwrap();
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    let db_path = dir.path().join("mailbox.redb");
-    tokio::spawn(async move {
-        let served = mailbox_server::spawn_server(
-            db_path,
-            listener,
-            *dashchat_utils::NETWORK_ID,
-            None,
-            std::future::pending(),
-        )
-        .await;
-        served.is_ok()
-    });
-    // Up once it answers.
-    let http = reqwest::Client::new();
-    for _ in 0..100 {
-        if http.get(format!("{url}/health")).send().await.is_ok() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    (dir, url)
-}
+pub use tool_node::testing::MemRelay;
 
 pub struct Device {
     _folder: tempfile::TempDir,
@@ -84,7 +58,7 @@ pub struct Device {
 }
 
 impl Device {
-    pub async fn new(mailbox_url: &str) -> Device {
+    pub async fn new(relay: &MemRelay) -> Device {
         let (folder, files) = FileSystem::temporary();
         let node = Arc::new(
             AppNode::open(files.credentials().unwrap(), &files.node_dir().unwrap())
@@ -94,16 +68,13 @@ impl Device {
         let blobs = tool_node::Blobs::open(&files.blob_store_dir())
             .await
             .unwrap();
-        let sharing = Sharing::new(
-            node.endpoint().await.unwrap(),
-            blobs.clone(),
-            Some(mailbox_url.to_string()),
-        );
+        let relays = relay.relays();
+        let sharing = Sharing::new(blobs.clone(), Some(relays.blobs.clone()));
         let tools = Tools::new(ToolsParts {
             files: files.clone(),
             blobs: blobs.clone(),
             node: node.clone(),
-            mailbox_url: Some(mailbox_url.to_string()),
+            relays: Some(relays),
             deliver_ephemeral: Arc::new(|_, _| {}),
         });
         Device {

@@ -2,37 +2,10 @@ mod fixtures;
 
 use std::time::Duration;
 
-use fixtures::{open_list, until_writable};
+use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
 use tool::BlobHash;
-use tool_node::{Credentials, ToolNode};
-
-/// A mailbox server for the test, at the URL it gives.
-async fn mailbox() -> (tempfile::TempDir, String) {
-    let dir = tempfile::tempdir().unwrap();
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url = format!("http://{}", listener.local_addr().unwrap());
-    let db_path = dir.path().join("mailbox.redb");
-    tokio::spawn(async move {
-        let served = mailbox_server::spawn_server(
-            db_path,
-            listener,
-            *dashchat_utils::NETWORK_ID,
-            None,
-            std::future::pending(),
-        )
-        .await;
-        served.is_ok()
-    });
-    let http = reqwest::Client::new();
-    for _ in 0..100 {
-        if http.get(format!("{url}/health")).send().await.is_ok() {
-            break;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    (dir, url)
-}
+use tool_node::{Credentials, ToolNode, testing::MemRelay};
 
 async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> T {
     tokio::time::timeout(Duration::from_secs(60), async {
@@ -53,14 +26,13 @@ fn picture() -> Vec<u8> {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_picture_named_by_an_operation_reaches_another_device_through_the_mailbox() {
-    let (_mailbox, url) = mailbox().await;
+async fn a_picture_named_by_an_operation_reaches_another_device_through_the_relay() {
+    let relay = MemRelay::default();
     let martas_dir = tempfile::tempdir().unwrap();
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
 
-    let marta = open_list(martas_dir.path(), &martas, &martas).await;
-    marta.connect_mailbox(&url).await;
+    let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
     let items = marta.topic("items", "").await.unwrap();
     let picture_hash = marta.store_blob(picture(), "image/png").await.unwrap();
     assert_eq!(picture_hash, BlobHash::of(&picture()));
@@ -73,12 +45,19 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_mail
         )
         .await
         .unwrap();
-    // Marta is gone before Joan comes: only the mailbox has the picture.
+    // Marta is gone before Joan comes: only the relay has the picture, which
+    // reached it before the operation that names it.
     marta.close_once_delivered(Duration::from_secs(60)).await;
+    assert!(relay.holds_blob(&picture_hash));
 
-    let joan = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
+    let joan = open_list_through(
+        joans_dir.path(),
+        &Credentials::generate(),
+        &martas,
+        Some(relay.relays()),
+    )
+    .await;
     let mut arrived = joan.blobs_arrived();
-    joan.connect_mailbox(&url).await;
     until_writable(&joan).await;
     joan.topic("items", "").await.unwrap();
     let op = until("the operation arrives", async || {
@@ -193,17 +172,21 @@ fn restyled_list(previous: &tool::Tool) -> tool::Tool {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_new_version_brings_only_the_files_that_changed() {
-    let (_mailbox, url) = mailbox().await;
+    let relay = MemRelay::default();
     let martas_dir = tempfile::tempdir().unwrap();
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
-    let marta = open_list(martas_dir.path(), &martas, &martas).await;
-    marta.connect_mailbox(&url).await;
+    let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
     let first = marta.store().tool().clone();
     let first_bundle = first.bundle().hash();
 
-    let joan = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
-    joan.connect_mailbox(&url).await;
+    let joan = open_list_through(
+        joans_dir.path(),
+        &Credentials::generate(),
+        &martas,
+        Some(relay.relays()),
+    )
+    .await;
     until("Joan has the first version's bundle", async || {
         joan.blobs().read_bundle(first_bundle).await.unwrap()
     })
@@ -239,17 +222,6 @@ async fn a_new_version_brings_only_the_files_that_changed() {
     joan.close().await;
 }
 
-/// Whether the mailbox at `url` holds the blob.
-async fn mailbox_holds(url: &str, blob: BlobHash) -> bool {
-    let stored: serde_json::Value = reqwest::get(format!("{url}/blobs/{blob}/stored"))
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
-    stored["stored"] == json!(true)
-}
-
 /// The blob, as whoever in the tool's network who asks the node for it gets
 /// it.
 async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
@@ -271,14 +243,17 @@ async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
-    let (_mailbox, url) = mailbox().await;
+    let relay = MemRelay::default();
     let dirs = [(); 2].map(|_| tempfile::tempdir().unwrap());
     let martas = Credentials::generate();
-    let marta = open_list(dirs[0].path(), &martas, &martas).await;
-    let joan = open_list(dirs[1].path(), &Credentials::generate(), &martas).await;
-    for node in [&marta, &joan] {
-        node.connect_mailbox(&url).await;
-    }
+    let marta = open_list_through(dirs[0].path(), &martas, &martas, Some(relay.relays())).await;
+    let joan = open_list_through(
+        dirs[1].path(),
+        &Credentials::generate(),
+        &martas,
+        Some(relay.relays()),
+    )
+    .await;
     until_writable(&joan).await;
     let secrets = marta.create_space("secrets").await.unwrap();
     let topic = &secrets.id;
@@ -318,17 +293,56 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
     .await;
     assert_eq!(joans.bytes, picture());
 
-    // Anyone else in the network, and the mailbox, only ever get ciphertext.
+    // Anyone else in the network, and the relay, only ever get ciphertext.
     let served = as_served(&marta, encrypted).await;
     assert_ne!(served, picture());
     let whole = picture();
     let start = &whole[..64];
     assert!(!served.windows(64).any(|window| window == start));
-    until("the mailbox holds the encrypted picture", async || {
-        mailbox_holds(&url, encrypted).await.then_some(())
+    until("the relay holds the encrypted picture", async || {
+        relay.holds_blob(&encrypted).then_some(())
     })
     .await;
-    assert!(!mailbox_holds(&url, plain).await);
+    assert!(!relay.holds_blob(&plain));
+    assert!(
+        relay
+            .blob_encodings()
+            .iter()
+            .all(|encoded| !encoded.windows(64).any(|window| window == start))
+    );
     marta.close().await;
     joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_relay_holds_under_another_hash_is_refused() {
+    use tool_node::BlobRelay;
+    let relay = MemRelay::default();
+    let dir = tempfile::tempdir().unwrap();
+    let credentials = Credentials::generate();
+    let node =
+        open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
+    let bundle = node.store().tool().bundle().hash();
+    node.upload_bundle(bundle).await.unwrap();
+    node.close().await;
+    let real = BlobHash::from(*bundle.as_bytes());
+    let encoded = relay.get(&real, u64::MAX).await.unwrap().unwrap();
+    let claimed = BlobHash::of(b"something else");
+    relay.put(&claimed, encoded).await.unwrap();
+
+    let elsewhere = tempfile::tempdir().unwrap();
+    let blobs = tool_node::Blobs::open(elsewhere.path()).await.unwrap();
+    let refused = tool_node::fetch_bundle_from_relay(
+        &blobs,
+        &relay,
+        tool::BundleHash::from(*claimed.as_bytes()),
+    )
+    .await;
+    assert!(refused.is_err());
+    assert!(!blobs.has(claimed).await);
+    assert!(
+        tool_node::fetch_bundle_from_relay(&blobs, &relay, bundle)
+            .await
+            .is_ok()
+    );
 }

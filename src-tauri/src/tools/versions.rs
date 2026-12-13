@@ -18,8 +18,6 @@ use crate::app_node::ToolRecord;
 
 /// How long installing waits for the author's versions to arrive.
 const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
-/// How long sharing waits for the mailbox to hold the tool.
-const SHARING_TIMEOUT: Duration = Duration::from_secs(60);
 
 impl Tools {
     /// Checks a tool's bundle before it is installed: its rules must keep
@@ -54,7 +52,7 @@ impl Tools {
             self.files.credentials()?,
             self.blobs.clone(),
             &self.files.network_dir(&scratch)?,
-            self.mailbox_url.as_deref(),
+            self.relays.clone(),
             VERSIONS_TIMEOUT,
         )
         .await?;
@@ -131,27 +129,19 @@ impl Tools {
         .await?
     }
 
-    /// Makes sure the mailbox holds the bundle the tool runs; gives the
-    /// hash a link names it by.
+    /// Makes sure the relay holds the bundle the tool runs; gives the hash a
+    /// link names it by.
     pub async fn share(&self, tool_id: &str) -> Result<BundleHash, ToolsError> {
         let record = self.record(tool_id)?;
-        if self.mailbox_url.is_none() {
+        if self.relays.is_none() {
             return Err(ToolsError::Refused(
-                "there is no mailbox to share tools through".to_string(),
+                "there is no relay to share tools through".to_string(),
             ));
         }
         let tool = self.get(tool_id).await?;
         let bundle = record.bundle_hash;
-        let held = self
-            .with_node(tool, async |node| {
-                node.hand_bundle_to_mailboxes(bundle, SHARING_TIMEOUT).await
-            })
-            .await?;
-        if !held {
-            return Err(ToolsError::Refused(
-                "the mailbox could not be handed the tool: try again in a moment".to_string(),
-            ));
-        }
+        self.with_node(tool, async |node| node.upload_bundle(bundle).await)
+            .await??;
         Ok(bundle)
     }
 

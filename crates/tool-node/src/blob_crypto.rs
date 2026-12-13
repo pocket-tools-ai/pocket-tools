@@ -1,6 +1,6 @@
 //! A blob named in a private topic is encrypted to the topic's space before
 //! it is stored, as Dash Chat does with media: its hash is the ciphertext's,
-//! so only members can read it, and the mailbox and everyone else in the
+//! so only members can read it, and the relay and everyone else in the
 //! network only ever hold ciphertext. What decrypts it travels at its front:
 //! the id of the space's secret it was encrypted with, and the nonce.
 

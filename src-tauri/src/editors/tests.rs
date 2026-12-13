@@ -14,7 +14,7 @@ use tool_editor::{
 
 use super::{Editors, EditorsError, Finished};
 use crate::tools::test_device::{
-    Device, add_item, file_of, items, mailbox, shopping_list, until, until_items,
+    Device, MemRelay, add_item, file_of, items, shopping_list, until, until_items,
 };
 
 /// What a coding model does after "make the title say Llista".
@@ -73,8 +73,8 @@ async fn write_shown(
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_draft_hears_all_its_logs_first_and_then_what_each_call_added() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     add_item(&marta, &compra, "pomes").await;
     marta.tools.close(&compra).await;
@@ -106,8 +106,8 @@ async fn the_draft_hears_all_its_logs_first_and_then_what_each_call_added() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let (model, editors) = editors();
     let editor = editors.open(&marta.tools, &compra).await.unwrap();
@@ -155,9 +155,9 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     marta.tools.close(&compra).await;
@@ -208,8 +208,8 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_stopped_change_leaves_the_draft_as_it_was() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let (model, editors) = editors();
     let editors = Arc::new(editors);
@@ -256,8 +256,8 @@ async fn a_stopped_change_leaves_the_draft_as_it_was() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_discarded_draft_is_gone() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let (model, editors) = editors();
     let editor = editors.open(&marta.tools, &compra).await.unwrap();
@@ -296,8 +296,8 @@ fn longer_names(said: &str) -> Vec<Vec<Block>> {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     add_item(&marta, &compra, "pomes").await;
     marta.tools.close(&compra).await;
@@ -338,8 +338,8 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let (model, editors) = editors();
     let editor = editors.create(&marta.tools, "  Compra ").await.unwrap();
     assert!(
@@ -395,8 +395,8 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_made_from_nothing_and_left_alone_never_exists() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let (_model, editors) = editors();
     assert!(editors.create(&marta.tools, " ").await.is_err());
     let editor = editors.create(&marta.tools, "Compra").await.unwrap();
@@ -410,8 +410,8 @@ async fn a_tool_made_from_nothing_and_left_alone_never_exists() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
     let (_model, editors) = editors();
     let editor = editors.create(&marta.tools, "Eina nova").await.unwrap();
 
@@ -431,9 +431,9 @@ async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     marta.tools.close(&compra).await;

@@ -6,27 +6,26 @@ import { after, before, describe, it } from 'node:test';
 
 import { App } from '../setup/app.ts';
 import {
+	SYNC_TIMEOUT,
 	addItem,
 	agreeToInstall,
 	dialog,
 	leaveTool,
-	linkTo,
-	SYNC_TIMEOUT,
-	sharedLink,
 	openTool,
+	sharedLink,
 	toolAction,
 	toolFile,
 	topicRef,
 	untilTexts,
 	untilToolShown,
 } from '../setup/flows.ts';
-import { type Mailbox, startMailbox } from '../setup/mailbox.ts';
+import { type Relay, localRelay } from '../setup/relay.ts';
 
 describe('a tool, from its link to everyone using it', () => {
 	let dir: string;
 	let martasDevice: string;
 	let joansDevice: string;
-	let mailbox: Mailbox;
+	let relay: Relay;
 	let marta: App | undefined;
 	let joan: App | undefined;
 
@@ -36,7 +35,7 @@ describe('a tool, from its link to everyone using it', () => {
 		joansDevice = path.join(dir, 'joan');
 		await mkdir(martasDevice);
 		await mkdir(joansDevice);
-		mailbox = await startMailbox(dir);
+		relay = localRelay();
 		console.log(`Logs and data are in ${dir}`);
 	});
 
@@ -67,7 +66,6 @@ describe('a tool, from its link to everyone using it', () => {
 	after(async () => {
 		await marta?.quit();
 		await joan?.quit();
-		mailbox?.stop();
 	});
 
 	/** As a person opens a tool's link while the app runs. */
@@ -79,12 +77,12 @@ describe('a tool, from its link to everyone using it', () => {
 	}
 
 	step('a new person gets an empty launcher', async () => {
-		marta = await App.launch(martasDevice, mailbox.url);
+		marta = await App.launch(martasDevice, relay);
 		await marta.page('launcher-empty');
 	});
 
-	step('adds a tool from its link', async () => {
-		await openLink(marta!, await linkTo(mailbox, 'shopping-list'));
+	step('adds a tool from its file', async () => {
+		await openLink(marta!, toolFile('shopping-list', dir));
 		await agreeToInstall(marta!);
 		await untilToolShown(marta!, 30_000);
 		await leaveTool(marta!);
@@ -107,9 +105,7 @@ describe('a tool, from its link to everyone using it', () => {
 
 	step('someone else opening the same link sees what is in it', async () => {
 		// As the system passes a link it hands to the app.
-		joan = await App.launch(joansDevice, mailbox.url, [
-			await sharedLink(marta!),
-		]);
+		joan = await App.launch(joansDevice, relay, [await sharedLink(marta!)]);
 		await agreeToInstall(joan, SYNC_TIMEOUT);
 		await untilToolShown(joan, 60_000);
 		await untilTexts(joan, await topicRef(joan, 'items'), ['pomes']);
@@ -123,7 +119,7 @@ describe('a tool, from its link to everyone using it', () => {
 
 	step('everything is still there after reopening the app', async () => {
 		await marta!.quit();
-		marta = await App.launch(martasDevice, mailbox.url);
+		marta = await App.launch(martasDevice, relay);
 		await marta.page('launcher-page');
 		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');
 		await openTool(marta);
@@ -138,9 +134,9 @@ describe('a tool, from its link to everyone using it', () => {
 	});
 
 	step(
-		'a link to something that is not a working tool is refused',
+		'a file of something that is not a working tool is refused',
 		async () => {
-			await openLink(marta!, await linkTo(mailbox, 'broken-list'));
+			await openLink(marta!, toolFile('broken-list', dir));
 			// The "getting the tool" dialog is still fading out when the refusal opens.
 			await marta!.browser.waitUntil(
 				() =>
@@ -166,14 +162,14 @@ describe('a tool, from its link to everyone using it', () => {
 		await dialog(marta!).$$('.dialog-button')[1].click();
 		await marta!.page('launcher-empty');
 		await marta!.quit();
-		marta = await App.launch(martasDevice, mailbox.url);
+		marta = await App.launch(martasDevice, relay);
 		await marta.page('launcher-empty');
 	});
 
 	step('a tool file opened with the app is installed', async () => {
 		await marta!.quit();
 		// As the system passes a file it opens with the app.
-		marta = await App.launch(martasDevice, mailbox.url, [
+		marta = await App.launch(martasDevice, relay, [
 			toolFile('shopping-list', dir),
 		]);
 		await agreeToInstall(marta);

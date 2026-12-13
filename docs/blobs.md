@@ -17,13 +17,12 @@ store. A blob belongs to the operations that name it, and travels with them.
 
 ## How blobs travel
 
-- **Writing.** Publishing an operation tags its blobs with it, then hands
-  them to the tool's mailbox with Dash Chat's blob delivery: it announces the
-  hashes, pushes the bytes the mailbox lacks, and the mailbox can fetch them
-  from the device as a backstop.
+- **Writing.** Publishing an operation tags its blobs with it. The node hands
+  the relay the blobs an operation names before the operation itself, so
+  whoever finds an operation on the relay finds its blobs there too.
 - **Reading.** A device that receives an operation fetches its blobs: from
   the operation's author, from others in the tool's network, and from the
-  mailbox. Each blob is capped at 16 MiB, checked before it is downloaded.
+  relay. Each blob is capped at 16 MiB, checked before it is downloaded.
 - **Serving.** A tool's node serves only the blobs its operations name, and
   only to people in its network.
 
@@ -31,7 +30,7 @@ store. A blob belongs to the operations that name it, and travels with them.
 
 A blob named by an operation in a private topic is encrypted to the topic's
 space before it is stored, as Dash Chat does for media. Its hash is the
-ciphertext's; only members can read it, and the mailbox and everyone else in
+ciphertext's; only members can read it, and the relay and everyone else in
 the network only ever hold ciphertext.
 
 ## A tool's files are blobs too
@@ -44,7 +43,7 @@ the network only ever hold ciphertext.
   version is its bundle arriving like any blob, and since files that did not
   change keep their hash, only the changed ones travel.
 - A link names a bundle. Installing from one fetches it like any blob, with
-  the mailbox as the provider.
+  the relay as the provider.
 - A `.tool` zip is only a way to carry a bundle outside the app: opening one
   stores its files as blobs.
 
@@ -74,17 +73,18 @@ above:
   every protocol: whoever doesn't know the network doesn't even reach it.
   Within it, only blobs an operation names are served, and nothing is taken
   from anyone who pushes.
-- **The mailbox can't fetch from the device as a backstop.** Dash Chat's
-  mailboxes fetch in their own network, which a tool's node is not in. So a
-  device pushes its blobs to the mailbox over iroh and uploads them when that
-  fails, through Dash Chat's blob delivery and the mailboxes' own blob sync,
-  which reads what each operation names from the tool's store.
+- **The relay** is a Supabase project (`crates/supabase`): operations in a
+  table, blobs in a public bucket named by their hash. The app hands a
+  tool's node the relay when it opens it; the node knows only its traits. A
+  blob is kept there in its verified streaming (BAO) encoding, which the
+  node makes and checks against the hash as it takes it in, so the relay is
+  trusted with nothing. Each sync round hands the relay the blobs this
+  device holds of the operations it lacks, then those operations. Nothing
+  expires.
 - **Fetching.** Each blob is fetched over one connection at a time, asking
-  its size before anything else: from the mailbox first, as Dash Chat does,
-  then the operation's author, then everyone else who wrote in the topic; a
-  bundle's files over the same connection while it serves them. Dash
-  Chat's downloader can't do that here: it speaks one protocol name, and the
-  mailbox's differs from the tool's network's. A blob still missing is
+  its size before anything else: from the relay first, then the operation's
+  author, then everyone else who wrote in the topic; a bundle's files from
+  the same one while it serves them. A blob still missing is
   tried again, waiting longer each time, up to half a minute.
 - **Kept for a while** is an hour, while the tool's node runs.
 - **Which bundles a device fetches.** A device fetches the bundle of its
@@ -93,5 +93,5 @@ above:
   whoever asked.
 - **Tools have no folders of their own any more.** The app compiles a tool,
   and serves its files, straight from the bundle it runs, in the blob store.
-- **Sharing a link** hands the bundle the tool runs to the mailbox again, and
-  waits until it holds it, since the mailbox keeps a blob for a week.
+- **Sharing a link** makes sure the relay holds every blob of the bundle the
+  tool runs.

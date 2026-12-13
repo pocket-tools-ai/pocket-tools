@@ -20,7 +20,7 @@ use tool_node::{ChangeRequest, RequestState, ToolNode, Version};
 
 use super::{Tools, ToolsError, off_the_runtime, versions::next_version};
 
-/// How long a catch-up keeps each tool's network open, for the mailbox to
+/// How long a catch-up keeps each tool's network open, for the relay to
 /// hand over what it holds.
 const CATCH_UP: Duration = Duration::from_secs(10);
 /// How many networks a catch-up opens at once.
@@ -207,7 +207,7 @@ impl Tools {
     }
 
     /// Opens every tool's network for a moment, a few at a time, so that
-    /// change requests and their answers come in from the mailbox. One
+    /// change requests and their answers come in from the relay. One
     /// catch-up at a time: asking for another meanwhile does nothing.
     pub async fn catch_up(&self) {
         if self.catching_up.swap(true, Ordering::SeqCst) {
@@ -328,7 +328,7 @@ impl Tools {
 
     /// The files of a bundle a version or a request names, once they are on
     /// this device: the tool's node fetches them as the operation arrives,
-    /// from whoever wrote it or from the mailbox.
+    /// from whoever wrote it or from the relay.
     async fn bundle_arrived(
         &self,
         tool: &Arc<Tool>,

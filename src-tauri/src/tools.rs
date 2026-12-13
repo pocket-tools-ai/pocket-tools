@@ -12,7 +12,7 @@ use std::{
 };
 
 use tool::{BlobHash, BundleError, NetworkId, Tool, ToolError};
-use tool_node::Blobs;
+use tool_node::{Blobs, Relays};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests};
 pub use editing::EditOutcome;
@@ -62,7 +62,7 @@ pub struct Tools {
     files: FileSystem,
     blobs: Blobs,
     node: Arc<AppNode>,
-    mailbox_url: Option<String>,
+    relays: Option<Relays>,
     networks: Arc<tokio::sync::Mutex<Networks>>,
     deliver_ephemeral: DeliverEphemeral,
     compiled: Arc<Mutex<HashMap<String, Arc<Tool>>>>,
@@ -77,7 +77,7 @@ pub struct ToolsParts {
     pub files: FileSystem,
     pub blobs: Blobs,
     pub node: Arc<AppNode>,
-    pub mailbox_url: Option<String>,
+    pub relays: Option<Relays>,
     pub deliver_ephemeral: DeliverEphemeral,
 }
 
@@ -87,7 +87,7 @@ impl Tools {
             files: parts.files,
             blobs: parts.blobs,
             node: parts.node,
-            mailbox_url: parts.mailbox_url,
+            relays: parts.relays,
             networks: Arc::default(),
             deliver_ephemeral: parts.deliver_ephemeral,
             compiled: Arc::default(),

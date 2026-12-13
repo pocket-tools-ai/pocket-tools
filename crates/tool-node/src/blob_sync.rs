@@ -1,9 +1,8 @@
-//! A tool's blobs on the move, as Dash Chat moves media: its node serves the
-//! blobs the tool's operations name to whoever is in its network, and
-//! fetches those named by what it receives, from the operation's author,
-//! from others in the network and from the mailbox. Handing them to the
-//! mailbox is the mailboxes' own blob sync, which reads what each operation
-//! names from `ToolMailboxStore`.
+//! A tool's blobs on the move: its node serves the blobs the tool's
+//! operations name to whoever is in its network, and fetches those named by
+//! what it receives, from the relay, from the operation's author and from
+//! others in the network. Handing them to the relay goes with the
+//! operations that name them (`relay.rs`).
 
 use std::{
     collections::{HashMap, HashSet},
@@ -11,7 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use iroh::{EndpointAddr, address_lookup::memory::MemoryLookup, endpoint::Connection};
+use iroh::{EndpointAddr, endpoint::Connection};
 use iroh_blobs::{
     BlobsProtocol, Hash,
     api::TempTag,
@@ -26,12 +25,9 @@ use tool::{BlobHash, BundleHash, ToolBundle, TopicId, VERSIONS_TOPIC_TYPE};
 use crate::{
     Blobs, ToolNode, ToolNodeError, ToolStore,
     blobs::{MAX_BLOB_BYTES, blob_hash, collection_root, iroh_hash, op_tag},
+    relay::{BlobRelay, Missed, download_blob},
     versions::{CHANGE_REQUEST_OP_TYPE, VERSION_OP_TYPE},
 };
-
-/// The network Dash Chat's mailboxes serve blobs in: they are started
-/// without a network id of their own.
-pub(crate) const MAILBOX_NETWORK_ID: [u8; 32] = *dashchat_utils::NETWORK_ID;
 
 /// How long a blob a tool stored waits for an operation to name it.
 const UNNAMED_FOR: Duration = Duration::from_secs(60 * 60);
@@ -41,13 +37,6 @@ const FIRST_RETRY: Duration = Duration::from_secs(2);
 const LAST_RETRY: Duration = Duration::from_secs(30);
 /// A blob still missing is tried again at least this often.
 const PASS_INTERVAL: Duration = Duration::from_secs(5);
-
-/// The blobs protocol on another network: the mailbox's.
-pub(crate) fn mailbox_alpn() -> Vec<u8> {
-    p2panda_core::Hash::digest([iroh_blobs::ALPN, &MAILBOX_NETWORK_ID].concat())
-        .as_bytes()
-        .to_vec()
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Shape {
@@ -59,8 +48,14 @@ enum Shape {
 
 /// Someone who may have a blob.
 enum Provider {
-    Mailbox(EndpointAddr),
+    Relay(Arc<dyn BlobRelay>),
     Peer(p2panda::NodeId),
+}
+
+/// Someone who may have a blob, reached.
+enum Source {
+    Relay(Arc<dyn BlobRelay>),
+    Peer(Connection),
 }
 
 struct Wanted {
@@ -71,13 +66,6 @@ struct Wanted {
     wait: Duration,
 }
 
-/// Why a blob could not be fetched from someone.
-enum Missed {
-    /// Larger than any blob may be: nobody is asked for it again.
-    TooLarge(u64),
-    Failed(String),
-}
-
 #[derive(Default)]
 struct State {
     wanted: HashMap<Hash, Wanted>,
@@ -85,7 +73,6 @@ struct State {
     unnamed: HashMap<Hash, (TempTag, Instant)>,
     /// What a bundle holds besides itself: served with it.
     in_bundles: HashSet<Hash>,
-    mailbox: Option<EndpointAddr>,
 }
 
 /// The node's side of its blobs. Cheap to clone.
@@ -95,8 +82,7 @@ pub(crate) struct BlobSync {
     store: ToolStore,
     endpoint: p2panda::Endpoint,
     iroh: iroh::Endpoint,
-    /// Where the mailbox is, for its endpoint to dial it by its id.
-    mailbox_addresses: MemoryLookup,
+    relay: Option<Arc<dyn BlobRelay>>,
     me: String,
     state: Arc<Mutex<State>>,
     want_more: Arc<Notify>,
@@ -112,13 +98,10 @@ impl BlobSync {
         blobs: Blobs,
         store: ToolStore,
         endpoint: p2panda::Endpoint,
+        relay: Option<Arc<dyn BlobRelay>>,
         me: String,
     ) -> Result<(Self, tokio::task::JoinHandle<()>), String> {
         let iroh = endpoint.endpoint().await.map_err(|e| e.to_string())?;
-        let mailbox_addresses = MemoryLookup::new();
-        iroh.address_lookup()
-            .map_err(|e| e.to_string())?
-            .add(mailbox_addresses.clone());
         let mask = EventMask {
             connected: ConnectMode::None,
             get: RequestMode::Intercept,
@@ -139,7 +122,7 @@ impl BlobSync {
             store,
             endpoint,
             iroh,
-            mailbox_addresses,
+            relay,
             me,
             state: Arc::default(),
             want_more: Arc::default(),
@@ -259,13 +242,6 @@ impl BlobSync {
         self.state().in_bundles.extend(held);
     }
 
-    /// The mailbox blobs can come from, once it has been reached.
-    pub fn reach_mailbox(&self, mailbox: EndpointAddr) {
-        self.mailbox_addresses.add_endpoint_info(mailbox.clone());
-        self.state().mailbox = Some(mailbox);
-        self.want_more.notify_one();
-    }
-
     /// Wants every blob the operations on this device name, that it may
     /// need: all of them in the tool's own topics; in its versions, the
     /// newest version's bundle, and the bundles of change requests if this
@@ -380,9 +356,9 @@ impl BlobSync {
         }
     }
 
-    /// Those who may have a blob of the topic, as Dash Chat asks them: the
-    /// mailbox first, then the author of the operation that names it, then
-    /// everyone else who wrote there.
+    /// Those who may have a blob of the topic: the relay first, then the
+    /// author of the operation that names it, then everyone else who wrote
+    /// there.
     fn providers(&self, topic: TopicId, author: &str) -> Vec<Provider> {
         let mut peers = vec![author.to_string()];
         if let Ok(logs) = self.store.logs(&topic) {
@@ -394,37 +370,30 @@ impl BlobSync {
             .filter(|peer| *peer != self.me && seen.insert(peer.clone()))
             .filter_map(|peer| peer.parse().ok())
             .map(Provider::Peer);
-        let mailbox = self.state().mailbox.clone();
-        mailbox
-            .map(Provider::Mailbox)
+        self.relay
+            .clone()
+            .map(Provider::Relay)
             .into_iter()
             .chain(peers)
             .collect()
     }
 
-    async fn connect(&self, provider: Provider) -> Option<Connection> {
-        let dialing = async {
-            match provider {
-                Provider::Peer(peer) => self
-                    .endpoint
-                    .connect(peer, iroh_blobs::ALPN)
+    async fn reach(&self, provider: Provider) -> Option<Source> {
+        match provider {
+            Provider::Relay(relay) => Some(Source::Relay(relay)),
+            Provider::Peer(peer) => {
+                let dialing = self.endpoint.connect(peer, iroh_blobs::ALPN);
+                let connection = tokio::time::timeout(CONNECT_TIMEOUT, dialing)
                     .await
-                    .map_err(|error| error.to_string()),
-                Provider::Mailbox(mailbox) => self
-                    .iroh
-                    .connect(mailbox, &mailbox_alpn())
-                    .await
-                    .map_err(|error| error.to_string()),
+                    .ok()?
+                    .ok()?;
+                Some(Source::Peer(connection))
             }
-        };
-        tokio::time::timeout(CONNECT_TIMEOUT, dialing)
-            .await
-            .ok()?
-            .ok()
+        }
     }
 
     /// Fetches the blobs this device lacks, in order, from whoever has them,
-    /// over one connection for as long as it serves them.
+    /// from each for as long as it serves them.
     async fn fetch(&self, hashes: &[Hash], topic: TopicId, author: &str) -> Result<(), Missed> {
         let mut missing = Vec::new();
         for hash in hashes {
@@ -437,11 +406,17 @@ impl BlobSync {
         }
         let mut missed = Missed::Failed("nobody who has it could be reached".to_string());
         for provider in self.providers(topic, author) {
-            let Some(connection) = self.connect(provider).await else {
+            let Some(source) = self.reach(provider).await else {
                 continue;
             };
             while let Some(hash) = missing.first().copied() {
-                match fetch_capped(&self.blobs, connection.clone(), hash).await {
+                let fetched = match &source {
+                    Source::Relay(relay) => download_blob(&self.blobs, relay.as_ref(), hash).await,
+                    Source::Peer(connection) => {
+                        fetch_capped(&self.blobs, connection.clone(), hash).await
+                    }
+                };
+                match fetched {
                     Ok(()) => {
                         let _ = self.arrived.send(blob_hash(hash));
                         missing.remove(0);
@@ -474,16 +449,6 @@ impl BlobSync {
             }
         }
         fetched
-    }
-
-    /// Pushes blobs to the mailbox over iroh, as Dash Chat does before
-    /// falling back to uploading them.
-    pub fn pusher(&self) -> mailbox_client::IrohPusher {
-        mailbox_client::IrohPusher::new(
-            self.iroh.clone(),
-            self.blobs.store().clone(),
-            mailbox_alpn(),
-        )
     }
 
     /// Wants the blobs an operation just received names.
@@ -585,35 +550,24 @@ impl ToolNode {
     }
 }
 
-/// The bundle a link names, fetched from the mailbox at `mailbox` over
-/// `endpoint`: its list, then each file this device lacks, each asked its
-/// size first.
-pub async fn fetch_bundle_from_mailbox(
+/// The bundle a link names, fetched from the relay: its list, then each file
+/// this device lacks, each asked its size first.
+pub async fn fetch_bundle_from_relay(
     blobs: &Blobs,
-    endpoint: &iroh::Endpoint,
-    mailbox: EndpointAddr,
+    relay: &dyn BlobRelay,
     bundle: BundleHash,
 ) -> Result<ToolBundle, String> {
-    let alpn = mailbox_alpn();
-    let connection = tokio::time::timeout(CONNECT_TIMEOUT, endpoint.connect(mailbox, &alpn))
-        .await
-        .map_err(|_| "the mailbox took too long to answer".to_string())?
-        .map_err(|error| error.to_string())?;
     let root = iroh_hash(bundle);
     let missed = |missed: Missed| match missed {
         Missed::TooLarge(size) => format!("a blob of it weighs {size} bytes"),
         Missed::Failed(reason) => reason,
     };
     if !blobs.has(root).await {
-        fetch_capped(blobs, connection.clone(), root)
-            .await
-            .map_err(missed)?;
+        download_blob(blobs, relay, root).await.map_err(missed)?;
     }
     for link in links(blobs, root).await.map_err(missed)? {
         if !blobs.has(link).await {
-            fetch_capped(blobs, connection.clone(), link)
-                .await
-                .map_err(missed)?;
+            download_blob(blobs, relay, link).await.map_err(missed)?;
         }
     }
     blobs
@@ -647,48 +601,6 @@ impl ToolNode {
             ))),
             Err(error) => Err(ToolNodeError::Blobs(error.to_string())),
         }
-    }
-
-    /// Hands every blob of the bundle to the mailboxes this node reaches,
-    /// and waits until they hold it, up to `patience`. False if they don't
-    /// by then.
-    pub async fn hand_bundle_to_mailboxes(&self, bundle: BundleHash, patience: Duration) -> bool {
-        let blobs = self.blobs().bundle_blobs(bundle).await;
-        let handed = async {
-            let mut announced = HashSet::new();
-            loop {
-                let mailboxes = self.mailboxes.active_mailbox_ids().borrow().clone();
-                let mut all_held = !mailboxes.is_empty();
-                for mailbox in mailboxes {
-                    let Some(tracked) = self.mailboxes.tracked_mailbox(&mailbox).await else {
-                        all_held = false;
-                        continue;
-                    };
-                    let client = tracked.client().await;
-                    if announced.insert(mailbox.clone()) {
-                        let delivery = mailbox_client::blobs::blob_delivery::BlobDelivery::new(
-                            client.clone(),
-                            Some(Arc::new(crate::mailbox::BlobsReader(self.blobs().clone()))),
-                            self.mailboxes.blob_tracker().clone(),
-                            self.mailboxes.upload_tracker(),
-                        );
-                        if delivery.publish(blobs.clone()).await.is_err() {
-                            announced.remove(&mailbox);
-                        }
-                    }
-                    for blob in &blobs {
-                        if !client.has_blob(*blob).await.unwrap_or(false) {
-                            all_held = false;
-                        }
-                    }
-                }
-                if all_held {
-                    return;
-                }
-                tokio::time::sleep(Duration::from_millis(250)).await;
-            }
-        };
-        tokio::time::timeout(patience, handed).await.is_ok()
     }
 }
 

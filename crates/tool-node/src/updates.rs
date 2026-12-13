@@ -14,7 +14,7 @@ use std::{path::Path, sync::Arc, time::Duration};
 use futures::StreamExt;
 use tool::{BundleHash, Tool};
 
-use crate::{Blobs, Credentials, ToolNode, ToolNodeError, Version};
+use crate::{Blobs, Credentials, Relays, ToolNode, ToolNodeError, Version};
 
 /// Where a device stands with the author's newest version.
 #[derive(Clone, Debug, PartialEq)]
@@ -106,16 +106,13 @@ pub async fn published_by_its_author(
     credentials: Credentials,
     blobs: Blobs,
     dir: &Path,
-    mailbox_url: Option<&str>,
+    relays: Option<Relays>,
     patience: Duration,
 ) -> Result<bool, ToolNodeError> {
     let bundle = tool.bundle().hash();
     let network = tool.network_id();
     let published = async {
-        let node = ToolNode::open(tool, credentials, blobs.clone(), dir).await?;
-        if let Some(url) = mailbox_url {
-            node.connect_mailbox(url).await;
-        }
+        let node = ToolNode::open(tool, credentials, blobs.clone(), relays, dir).await?;
         let mut versions = std::pin::pin!(node.store().watch_versions());
         let arrived = async {
             while let Some(arrived) = versions.next().await {

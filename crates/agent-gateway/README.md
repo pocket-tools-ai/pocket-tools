@@ -14,7 +14,7 @@ ANTHROPIC_API_KEY=… GEMINI_API_KEY=… cargo run -p agent-gateway -- --free --
 With `--free` nobody is charged and anybody may call: never where strangers
 can reach it.
 
-`ENV=local just dev` runs it next to the local mailbox, with
+`ENV=local just dev` runs it next to the local Supabase, with
 the keys in `.env.local` (see `.env.local.example`), and starts the app with
 `AGENT_GATEWAY_URL` pointing at it. A key left out turns that half off.
 

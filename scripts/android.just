@@ -1,14 +1,15 @@
 set working-directory := '..'
 
 # --host makes Tauri serve the dev URL on the LAN IP so the phone reaches Vite
-# and its hot reload. The mailbox and the agent gateway of `just dev` listen on
+# and its hot reload. Supabase and the agent gateway of `just dev` listen on
 # this computer only: adb reverse lets the phone reach them at the same address.
 #
 # run the app on a connected phone, reloading as the code changes
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
-    for port in "${MAILBOX_PORT:-}" "${AGENT_GATEWAY_PORT:-}"; do
+    supabase="${SUPABASE_URL:-}"
+    for port in "${supabase##*:}" "${AGENT_GATEWAY_PORT:-}"; do
         if [ -n "$port" ]; then
             nix develop git+file:.#androidDev --command adb reverse "tcp:$port" "tcp:$port"
         fi

@@ -59,6 +59,16 @@ pub async fn open_list(
     credentials: &tool_node::Credentials,
     author: &tool_node::Credentials,
 ) -> tool_node::ToolNode {
+    open_list_through(dir, credentials, author, None).await
+}
+
+/// As `open_list`, kept in step with `relays`.
+pub async fn open_list_through(
+    dir: &std::path::Path,
+    credentials: &tool_node::Credentials,
+    author: &tool_node::Credentials,
+    relays: Option<tool_node::Relays>,
+) -> tool_node::ToolNode {
     let author = author.verifying_key().to_hex();
     let tool = list_tool_of(&author, "");
     let rules = tool.rules_hash();
@@ -66,7 +76,7 @@ pub async fn open_list(
     // As on a device that has the tool installed.
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
     blobs.keep_running(tool.network_id(), bundle).await.unwrap();
-    let node = tool_node::ToolNode::open(tool, credentials.clone(), blobs, dir)
+    let node = tool_node::ToolNode::open(tool, credentials.clone(), blobs, relays, dir)
         .await
         .unwrap();
     if node.author() == author && node.store().versions().unwrap().is_empty() {

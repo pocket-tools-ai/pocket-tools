@@ -1,16 +1,17 @@
-//! Between devices that only meet through a mailbox: someone clones a tool
+//! Between devices that only meet through a relay: someone clones a tool
 //! they have, and the clone is a tool of their own from then on.
 
 use crate::tools::test_device::{
-    Device, add_item, bundle, file_of, items, mailbox, record, restyled, shopping_list, until_items,
+    Device, MemRelay, add_item, bundle, file_of, items, record, restyled, shopping_list,
+    until_items,
 };
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
-    let (_mailbox, url) = mailbox().await;
-    let marta = Device::new(&url).await;
-    let joan = Device::new(&url).await;
-    let pere = Device::new(&url).await;
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
+    let pere = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     let joans = joan.install_link(&marta.share(&compra).await).await;
     add_item(&marta, &compra, "pomes").await;

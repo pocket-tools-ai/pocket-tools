@@ -121,16 +121,16 @@ history/<rules hash>/topics/<type>/...   each earlier set of rules
 
 ## Installing
 
-The link is the hash of a bundle, which reached the mailbox with the version
+The link is the hash of a bundle, which reached the relay with the version
 that names it.
 
-1. Fetch the bundle from the mailbox, file by file, and compile it.
+1. Fetch the bundle from the relay, file by file, and compile it.
 2. Join its network and sync `$versions`.
 3. Install only if a version from the author the genesis names pins exactly
    this bundle. Otherwise it is refused: anybody can put any look around
    someone's genesis, and only the author can publish the version that makes
    it theirs. This is the one place that waits for the author's versions, a
-   few seconds at most: they come from the mailbox into a network that was
+   few seconds at most: they come from the relay into a network that was
    only just joined.
 
 Looking at a tool and not installing it leaves nothing behind.
@@ -177,7 +177,7 @@ They live in `$versions`, next to the versions:
   `{ "bundle": <hash of the edited bundle>, "rules": <hash of its rules files>, "basedOn": <hash of the version it was made on> }`,
   naming the edited bundle as its one blob. It must build on the version it
   names. The bundle travels with the request: the author's device fetches it
-  as the request arrives, from whoever asked or from the mailbox.
+  as the request arrives, from whoever asked or from the relay.
   **It says nothing of what it changes in words**: those would be a
   stranger's, and could say one thing while the files do another. The
   author's own coding agent tells them what it does, from its files (see
@@ -204,7 +204,7 @@ by itself: **when it starts, and each time it comes back to the
 foreground**, it opens for a moment the network of every tool it has, a
 few at a time: which ones have requests waiting, or answers to its own, it
 can't know before. Each one closes once `$versions` has caught up from
-the mailbox, or after a few seconds.
+the relay, or after a few seconds.
 
 What it hears this way, and whatever an open tool's network hears, goes
 into one live list per tool, which the launcher subscribes to:
@@ -297,10 +297,6 @@ Long-press a tool in the launcher → **Clone**, and give it a name.
 - **Hearing of requests while the app is closed.** The author hears of them
   when the app starts or comes back to the foreground. Anything sooner
   needs a push service.
-- **Keeping the newest bundle fetchable.** The mailbox keeps a blob for about
-  a week. Somebody who installs later than that, with the author offline,
-  can't fetch it, until the author shares the tool again; one who updates
-  can also fetch it from anyone else in the network.
 - **Blocking and spam**, and any limit on how many strangers can send
   requests to a tool anyone can install. Comes with p2panda's own blocking.
 - **A lost author key.** The tool can't have new versions; it can be cloned.

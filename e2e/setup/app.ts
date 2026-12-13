@@ -4,6 +4,7 @@ import path from 'node:path';
 import { remote } from 'webdriverio';
 
 import { freePort, untilListening } from './ports.ts';
+import type { Relay } from './relay.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const TARGET = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, 'target');
@@ -25,7 +26,7 @@ export class App {
 	 * `args` are what the system passes, such as a link the person opened. */
 	static async launch(
 		dataDir: string,
-		mailboxUrl: string,
+		relay: Relay,
 		args: string[] = [],
 	): Promise<App> {
 		const port = await freePort();
@@ -34,7 +35,8 @@ export class App {
 			env: {
 				...process.env,
 				DATA_DIR: dataDir,
-				MAILBOX_URL: mailboxUrl,
+				SUPABASE_URL: relay.url,
+				SUPABASE_KEY: relay.key,
 				TAURI_WEBDRIVER_PORT: String(port),
 				// Software rendering, as there is no GPU under xvfb.
 				WEBKIT_DISABLE_COMPOSITING_MODE: '1',

@@ -1,6 +1,6 @@
 //! The networks of the tools open right now. A network's node runs while its
 //! tool is open (and briefly after, to deliver); closed tools catch up
-//! through mailboxes when opened.
+//! through the relay when opened.
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
@@ -11,7 +11,7 @@ use tool_node::{EphemeralMessage, ToolNode, Update};
 use super::{Tools, ToolsError, network_of};
 
 /// How long a closed tool's node may keep running to hand what this device
-/// published to its mailboxes.
+/// published to the relay.
 const DELIVERY_LIMIT: Duration = Duration::from_secs(30);
 
 /// Hands a short-lived message to an open tool: the id of the tool and the
@@ -39,7 +39,7 @@ enum Holder {
 #[derive(Default)]
 pub(super) struct Networks {
     open: HashMap<NetworkId, OpenNetwork>,
-    /// Nodes handing what they published to mailboxes before closing.
+    /// Nodes handing what they published to the relay before closing.
     leaving: HashMap<NetworkId, JoinHandle<()>>,
 }
 
@@ -100,11 +100,14 @@ impl Tools {
             }
             let dir = self.files.network_dir(&network.to_string())?;
             let credentials = self.files.credentials()?;
-            let opening = ToolNode::open(tool.clone(), credentials, self.blobs.clone(), &dir);
+            let opening = ToolNode::open(
+                tool.clone(),
+                credentials,
+                self.blobs.clone(),
+                self.relays.clone(),
+                &dir,
+            );
             let node = Arc::new(opening.await?);
-            if let Some(url) = &self.mailbox_url {
-                node.connect_mailbox(url).await;
-            }
             self.deliver_ephemeral_of(&node, network);
             let open = OpenNetwork {
                 listening: self.listen_for_change_requests(&node),
@@ -159,10 +162,10 @@ impl Tools {
         let Some(open) = networks.open.remove(&network) else {
             return;
         };
-        let has_mailbox = self.mailbox_url.is_some();
+        let has_relay = self.relays.is_some();
         let leaving = tokio::spawn(async move {
-            // Without a mailbox, there is nobody to deliver to.
-            if has_mailbox {
+            // Without a relay, there is nobody to deliver to.
+            if has_relay {
                 open.node.close_once_delivered(DELIVERY_LIMIT).await;
             } else {
                 open.node.close().await;
@@ -205,12 +208,12 @@ impl Tools {
 mod tests {
     use std::sync::Arc;
 
-    use crate::tools::test_device::{Device, mailbox, shopping_list};
+    use crate::tools::test_device::{Device, MemRelay, shopping_list};
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_app_works_on_a_tools_network_open_or_closed() {
-        let (_mailbox, url) = mailbox().await;
-        let device = Device::new(&url).await;
+        let relay = MemRelay::default();
+        let device = Device::new(&relay).await;
         // Same files, two tools: each is its own, with its own data.
         let compra = device.create(shopping_list("Compra")).await;
         let mercat = device.create(shopping_list("Compra")).await;

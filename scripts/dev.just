@@ -1,16 +1,14 @@
 set working-directory := '..'
 
-import 'mailbox.just'
-
-# start an app instance, a local mailbox server and a local agent gateway (a second instance from mprocs)
+# start an app instance, the local Supabase and a local agent gateway (a second instance from mprocs)
 [default]
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
+    supabase_env=$(just _supabase-env)
+    eval "$supabase_env"
+    echo "SUPABASE_URL=$SUPABASE_URL"
     # A free port keeps concurrent `just dev` runs in different folders apart.
-    export MAILBOX_PORT=$(pnpm --silent exec get-port)
-    export MAILBOX_URL="http://127.0.0.1:$MAILBOX_PORT"
-    echo "MAILBOX_URL=$MAILBOX_URL"
     export AGENT_GATEWAY_PORT=$(pnpm --silent exec get-port)
     export AGENT_GATEWAY_URL="http://127.0.0.1:$AGENT_GATEWAY_PORT"
     echo "AGENT_GATEWAY_URL=$AGENT_GATEWAY_URL"
@@ -25,11 +23,6 @@ tauri:
     export UI_PORT=$(pnpm --silent exec get-port)
     pnpm tauri dev --config "{\"build\":{\"devUrl\":\"http://localhost:$UI_PORT\",\"beforeDevCommand\":\"pnpm dev --bypass-lock\"}}"
 
-# the mailbox server alone, on MAILBOX_PORT (3000 if unset)
-mailbox:
-    mkdir -p .dbs/dev
-    nix run {{ mailbox-server }} -- --db-path .dbs/dev/mailbox.redb --addr 127.0.0.1:${MAILBOX_PORT:-3000}
-
 # the agent gateway alone, on AGENT_GATEWAY_PORT (3002 if unset): the tool editor's models, with the keys in .env.local, charging nobody
 agent-gateway:
     #!/usr/bin/env bash
@@ -39,6 +32,7 @@ agent-gateway:
     if [ -f .env.local ]; then set -a; . ./.env.local; set +a; fi
     exec cargo run -p agent-gateway -- --free --addr 127.0.0.1:${AGENT_GATEWAY_PORT:-3002}
 
-# remove every instance's data and the mailbox's
+# remove every instance's data and what the local Supabase holds
 clean:
     rm -rf .dbs/dev
+    supabase db reset

@@ -1,6 +1,6 @@
 set dotenv-filename := x'.env.${ENV:-}'
 
-import 'scripts/mailbox.just'
+import 'scripts/supabase.just'
 
 # start the app with its dev tools
 mod dev 'scripts/dev.just'
@@ -8,8 +8,9 @@ mod dev 'scripts/dev.just'
 # run and build the app on an android phone
 mod android 'scripts/android.just'
 
-# build, publish and run the mailbox server on a digital ocean droplet
-mod infra 'scripts/infra.just'
+# apply supabase/migrations to the Supabase project linked with `supabase link` (e.g. ENV=production just deploy)
+deploy:
+    supabase db push
 
 # Show available recipes.
 _default:
@@ -37,9 +38,10 @@ e2e *ARGS:
     exec 9>"$target/e2e-build.lock"
     flock 9
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
-    export MAILBOX_SERVER="$(nix build --no-link --print-out-paths {{ mailbox-server }})/bin/mailbox-server"
+    supabase_env=$(just _supabase-env)
+    eval "$supabase_env"
     cd e2e
-    nix shell nixpkgs#xvfb-run nixpkgs#zip -c xvfb-run -a -s "-screen 0 420x820x24" pnpm test {{ ARGS }}
+    nix shell nixpkgs#xvfb-run nixpkgs#zip nixpkgs#postgresql -c xvfb-run -a -s "-screen 0 420x820x24" pnpm test {{ ARGS }}
 
 # screenshot every screen of an e2e build in each platform's look, to work on
 # how the app looks
@@ -53,6 +55,7 @@ screenshots OUT="../target/screenshots":
     exec 9>"$target/e2e-build.lock"
     flock 9
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
-    export MAILBOX_SERVER="$(nix build --no-link --print-out-paths {{ mailbox-server }})/bin/mailbox-server"
+    supabase_env=$(just _supabase-env)
+    eval "$supabase_env"
     cd e2e
     nix shell nixpkgs#xvfb-run nixpkgs#zip -c xvfb-run -a -s "-screen 0 420x820x24" node screenshots.ts {{ OUT }}

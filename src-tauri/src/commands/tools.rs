@@ -129,7 +129,7 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
     pending.take(&pending_id);
 }
 
-/// Makes sure the mailbox holds the tool and gives the link that installs
+/// Makes sure the relay holds the tool and gives the link that installs
 /// it, for a week.
 #[tauri::command]
 pub async fn share_tool(tools: State<'_, Tools>, tool_id: String) -> Result<String, CommandError> {

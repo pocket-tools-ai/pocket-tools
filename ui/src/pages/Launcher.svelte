@@ -102,7 +102,7 @@
 		);
 	}
 
-	/** Hands the tool to the mailbox, then offers its link to copy or to scan,
+	/** Hands the tool to the relay, then offers its link to copy or to scan,
 	 * with how to pass it on, and on a phone to hand to the system's share
 	 * sheet: Android's WebView has no `navigator.share`. */
 	async function share(tool: Tool) {

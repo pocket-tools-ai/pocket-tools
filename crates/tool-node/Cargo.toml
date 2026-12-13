@@ -16,10 +16,6 @@ futures-core = "0.3"
 iroh = { workspace = true }
 iroh-blobs = { workspace = true }
 bytes = "1"
-dashchat-utils = { workspace = true }
-mailbox-client = { workspace = true }
-mailboxes-manager = { workspace = true }
-sqlite-gate = { workspace = true }
 p2panda = { workspace = true }
 p2panda-core = { workspace = true }
 p2panda-store = { workspace = true }
@@ -30,10 +26,12 @@ tokio = { version = "1", features = ["sync", "rt", "macros", "time"] }
 tokio-stream = "0.1"
 tool = { workspace = true }
 
+[features]
+# MemRelay, for tests of devices that only meet through a relay.
+testing = []
+
 [dev-dependencies]
-mailbox-server = { workspace = true }
-reqwest = { version = "0.12", features = ["json"] }
-mailbox-client = { workspace = true, features = ["testing"] }
+tool-node = { path = ".", features = ["testing"] }
 futures = "0.3"
 tempfile = "3.27.0"
 tokio = { version = "1", features = ["macros", "rt", "time"] }

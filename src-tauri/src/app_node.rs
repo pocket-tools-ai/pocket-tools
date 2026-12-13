@@ -27,8 +27,6 @@ pub enum AppNodeError {
     PersonalSpace(String),
     #[error("the operation could not be published: {0}")]
     Publish(String),
-    #[error("the app's node could not be reached: {0}")]
-    Endpoint(String),
 }
 
 /// Enough for any of the person's devices to fetch the tool's bundle by
@@ -167,17 +165,6 @@ impl AppNode {
             personal,
             applying,
         })
-    }
-
-    /// The iroh endpoint this device is known by, which fetches shared tools
-    /// too.
-    pub async fn endpoint(&self) -> Result<iroh::Endpoint, AppNodeError> {
-        self.p2panda
-            .endpoint()
-            .map_err(|error| AppNodeError::Endpoint(error.to_string()))?
-            .endpoint()
-            .await
-            .map_err(|error| AppNodeError::Endpoint(error.to_string()))
     }
 
     pub fn personal(&self) -> watch::Receiver<Personal> {

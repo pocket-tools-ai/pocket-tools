@@ -20,6 +20,7 @@ infer = "0.22"
 mime_guess = "2"
 p2panda = { workspace = true }
 tool-node = { workspace = true }
+supabase = { workspace = true }
 reqwest = { version = "0.12", features = ["json"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 serde = { workspace = true }
@@ -35,7 +36,6 @@ tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread"
 tokio-stream = "0.1"
 tool = { workspace = true }
 tool-editor = { workspace = true }
-iroh = { workspace = true }
 iroh-blobs = { workspace = true }
 p2panda-core = { workspace = true }
 uuid = { version = "1", features = ["v4"] }
@@ -64,8 +64,7 @@ e2e-tests = ["dep:tauri-plugin-wdio-webdriver"]
 
 [dev-dependencies]
 async-trait = "0.1"
-mailbox-server = { workspace = true }
-dashchat-utils = { workspace = true }
+tool-node = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"
 tool-editor = { workspace = true, features = ["test-support"] }
 

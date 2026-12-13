@@ -5,10 +5,12 @@ mod blobs;
 mod database;
 mod ephemeral;
 mod error;
-mod mailbox;
 pub mod processors;
+mod relay;
 mod space;
 mod status;
+#[cfg(feature = "testing")]
+pub mod testing;
 mod tool_store;
 mod topic;
 mod updates;
@@ -16,12 +18,16 @@ mod versions;
 
 pub use async_trait::async_trait;
 pub use blob_sync::ShownBlob;
-pub use blob_sync::fetch_bundle_from_mailbox;
+pub use blob_sync::fetch_bundle_from_relay;
 pub use blobs::{Blobs, MAX_BLOB_BYTES, NamesBlob};
 pub use database::{Database, DatabaseError, StoredOp};
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use error::{NodeError, Rejection};
 pub use p2panda::Credentials;
+pub use p2panda_core::SeqNum;
+pub use relay::{
+    AuthorLog, BlobRelay, Heights, OperationRelay, RelayedOperation, Relays, Synced, encoded_length,
+};
 pub use status::Status;
 pub use tool::Op;
 pub use tool::TopicId;
@@ -38,13 +44,10 @@ pub use versions::{
 use std::{collections::HashMap, path::Path, sync::Arc, time::Duration};
 
 use futures::Stream;
-use mailbox_client::MailboxesConfig;
-use mailboxes_manager::Mailboxes;
 use p2panda::{
     network::MdnsDiscoveryMode,
     node::AckPolicy,
-    operation::LogId,
-    spaces::{Space, SpaceSubscription, application_log_id},
+    spaces::{Space, SpaceSubscription},
     streams::{StreamEvent, StreamFrom, StreamPublisher},
 };
 use p2panda_store::SqliteStore;
@@ -57,15 +60,8 @@ use tokio_stream::StreamExt;
 use processors::Envelope;
 use tool::{BlobHash, BundleHash, RulesHash, Tool};
 
-use mailbox::ToolMailboxStore;
-pub use mailbox::{AuthorLog, MailboxOperation};
-
 const DATA_DATABASE: &str = "data.db";
 const NETWORK_DATABASE: &str = "network.db";
-const MAILBOXES_DATABASE: &str = "mailboxes.db";
-/// How often the mailboxes are offered the blobs they may lack, besides
-/// right after each publish.
-const BLOB_SYNC_INTERVAL: Duration = Duration::from_secs(30);
 
 #[derive(thiserror::Error, Debug)]
 pub enum ToolNodeError {
@@ -75,8 +71,8 @@ pub enum ToolNodeError {
     Database(String),
     #[error("the operation could not be published: {0}")]
     Publish(String),
-    #[error("the mailbox at {url} could not be reached: {reason}")]
-    Mailbox { url: String, reason: String },
+    #[error("the relay could not be reached: {0}")]
+    Relay(String),
     #[error("{0}")]
     Space(String),
     #[error("the tool's blobs could not be kept or fetched: {0}")]
@@ -96,20 +92,20 @@ fn space_error(error: impl std::fmt::Display) -> ToolNodeError {
     ToolNodeError::Space(error.to_string())
 }
 
-type ToolMailboxes = Mailboxes<MailboxOperation, ToolMailboxStore>;
-
 /// Everything one tool has on this device, running while the tool is open:
-/// its data and rules, its p2panda node and its mailboxes, all in the tool's
-/// folder. Everything it receives, from peers or mailboxes, goes through the
-/// tool's rules before anyone sees it.
+/// its data and rules and its p2panda node, all in the tool's folder, kept in
+/// step with the relay. Everything it receives, from peers or the relay, goes
+/// through the tool's rules before anyone sees it.
 pub struct ToolNode {
     p2panda: p2panda::Node,
-    mailboxes: ToolMailboxes,
+    relays: Option<Relays>,
+    relayed: Mutex<HashMap<p2panda::Topic, relay::RelayedTopic>>,
     store: ToolStore,
     credentials: Credentials,
     subscriptions: Mutex<HashMap<TopicId, Subscription>>,
     tasks: Mutex<Vec<JoinHandle<()>>>,
-    published: ToolMailboxStore,
+    /// p2panda's own store of the tool's logs, as signed.
+    logs: SqliteStore,
     pool: sqlx::SqlitePool,
     ephemeral: ephemeral::Ephemeral,
     blob_sync: blob_sync::BlobSync,
@@ -152,17 +148,19 @@ pub async fn close_connection(node: &p2panda::Node) {
 }
 
 impl ToolNode {
-    /// Opens the tool's node and looks for others in its network. `dir` holds
-    /// this tool's databases; the blobs its operations name are kept in, and
-    /// served from, `blobs`, which every tool on the device shares.
+    /// Opens the tool's node and looks for others in its network, and keeps
+    /// it in step with `relays`, if given. `dir` holds this tool's databases;
+    /// the blobs its operations name are kept in, and served from, `blobs`,
+    /// which every tool on the device shares.
     pub async fn open(
         tool: Arc<Tool>,
         credentials: Credentials,
         blobs: Blobs,
+        relays: Option<Relays>,
         dir: &Path,
     ) -> Result<Self, ToolNodeError> {
         let store = open_store(tool, dir)?;
-        // Shared with p2panda so the mailbox store can read its logs.
+        // Shared with p2panda so the relay sync can read its logs.
         let pool = open_pool(&dir.join(NETWORK_DATABASE)).await?;
         let p2panda = p2panda::Node::builder()
             .network_id(*store.tool().network_id().as_bytes())
@@ -175,24 +173,6 @@ impl ToolNode {
             .spawn()
             .await
             .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-        let published = ToolMailboxStore {
-            store: SqliteStore::from_pool(pool.clone()),
-            tool_store: store.clone(),
-            blobs: blobs.clone(),
-        };
-        let mailboxes = Mailboxes::spawn_with_db(
-            dir.join(MAILBOXES_DATABASE),
-            &sqlite_gate::SqliteGate::new(),
-            published.clone(),
-            MailboxesConfig::default(),
-        )
-        .await
-        .map_err(|error| ToolNodeError::Database(error.to_string()))?;
-        mailboxes.start_blob_sync(
-            Arc::new(mailbox::NoBackstop),
-            Arc::new(mailbox::BlobsReader(blobs.clone())),
-            BLOB_SYNC_INTERVAL,
-        );
         let endpoint = p2panda
             .endpoint()
             .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
@@ -200,6 +180,7 @@ impl ToolNode {
             blobs,
             store.clone(),
             endpoint,
+            relays.as_ref().map(|relays| relays.blobs.clone()),
             credentials.verifying_key().to_hex(),
         )
         .await
@@ -208,12 +189,13 @@ impl ToolNode {
 
         let network = ToolNode {
             p2panda,
-            mailboxes,
+            relays,
+            relayed: Mutex::new(HashMap::new()),
             store,
             credentials,
             subscriptions: Mutex::new(HashMap::new()),
             tasks: Mutex::new(vec![serving, fetching]),
-            published,
+            logs: SqliteStore::from_pool(pool.clone()),
             pool,
             ephemeral: ephemeral::Ephemeral::default(),
             blob_sync,
@@ -262,7 +244,8 @@ impl ToolNode {
         drop(subscriptions);
         self.listen_ephemeral(topic, None).await?;
         self.take_in(&topic.id, subscription, None).await;
-        self.take_in_from_mailboxes(p2panda_topic, publisher).await
+        self.relay_topic(p2panda_topic, publisher).await;
+        Ok(())
     }
 
     /// Subscribes to a private topic: one this device has just `created`,
@@ -307,7 +290,8 @@ impl ToolNode {
         drop(subscriptions);
         self.listen_ephemeral(topic, Some(space.clone())).await?;
         self.take_in(&topic.id, events, Some(space)).await;
-        self.take_in_from_mailboxes(p2panda_topic, importer).await
+        self.relay_topic(p2panda_topic, importer).await;
+        Ok(())
     }
 
     pub(crate) async fn take_in(
@@ -452,50 +436,39 @@ impl ToolNode {
         let publish_error = |error: String| ToolNodeError::Publish(error);
         let named = envelope.blobs.clone();
         let subscriptions = self.subscriptions.lock().await;
-        let (hash, log_id) = match subscriptions.get(topic_id) {
+        let hash = match subscriptions.get(topic_id) {
             None => return Err(NodeError::UnknownTopic(topic_id.to_string()).into()),
-            Some(Subscription::Topic(publisher)) => {
-                let published = publisher
-                    .publish(envelope)
-                    .await
-                    .map_err(|error| publish_error(error.to_string()))?;
-                (published.hash().to_hex(), LogId::from_topic(topic))
-            }
-            Some(Subscription::Space(space)) => {
-                let published = space
-                    .joined()
-                    .await?
-                    .publish(envelope)
-                    .await
-                    .map_err(|error| publish_error(error.to_string()))?;
-                (
-                    published.hash().to_hex(),
-                    application_log_id((*topic.as_bytes()).into()),
-                )
-            }
+            Some(Subscription::Topic(publisher)) => publisher
+                .publish(envelope)
+                .await
+                .map_err(|error| publish_error(error.to_string()))?
+                .hash()
+                .to_hex(),
+            Some(Subscription::Space(space)) => space
+                .joined()
+                .await?
+                .publish(envelope)
+                .await
+                .map_err(|error| publish_error(error.to_string()))?
+                .hash()
+                .to_hex(),
         };
         drop(subscriptions);
         self.store.wait_until_final(&hash).await;
         if let Ok(Some(topic_type)) = self.store.topic_type(topic_id) {
             self.blob_sync.keep_named(&hash, &topic_type, &named).await;
         }
-
-        let log = AuthorLog {
-            author: self.credentials.verifying_key(),
-            log_id,
-        };
-        self.mailboxes.publish_fast_push(topic, log).await;
+        self.nudge_relay(Some(&topic)).await;
         Ok(hash)
     }
 
-    /// Ends its subscriptions, leaves the mailboxes and closes the connection. The
-    /// node itself goes away with the last reference to it.
+    /// Ends its subscriptions and closes the connection. The node itself goes
+    /// away with the last reference to it.
     pub async fn close(&self) {
         for task in self.tasks.lock().await.drain(..) {
             task.abort();
         }
         self.ephemeral.close().await;
-        self.mailboxes.close().await;
         for subscription in self
             .subscriptions
             .lock()

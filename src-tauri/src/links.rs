@@ -1,5 +1,5 @@
 //! Getting a tool from a link. A link names the tool by the hash of its
-//! bundle, which the mailbox keeps (`einesdebutxaca://install?tool=<hash>`);
+//! bundle, which the relay keeps (`einesdebutxaca://install?tool=<hash>`);
 //! the same works on the website for phones without the app yet.
 
 use reqwest::Url;
