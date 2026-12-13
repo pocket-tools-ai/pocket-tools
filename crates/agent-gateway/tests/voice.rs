@@ -81,9 +81,15 @@ async fn voice_config(model: &VoiceModel) -> Config {
     config
 }
 
-/// The setup a phone begins a talk with, asking for a model of its own.
+/// The setup a phone begins a talk with, asking for a model of its own, and
+/// resuming a talk that went before.
 fn usual_setup() -> Value {
-    json!({ "setup": { "model": "models/the-dearest", "generationConfig": {} } })
+    json!({ "setup": {
+        "model": "models/the-dearest",
+        "generationConfig": {},
+        "contextWindowCompression": { "slidingWindow": {} },
+        "sessionResumption": { "handle": "the-handle" },
+    } })
 }
 
 /// Begins a talk as a phone does: whose session it is, then the setup.
@@ -139,11 +145,17 @@ async fn a_talk_is_passed_along_both_ways_with_the_gateways_key_and_model() {
     let searching = json!({ "setup": { "tools": [{ "googleSearch": {} }] } });
     let mut searching = begin(&gateway, None, searching).await;
     assert_eq!(hear(&mut searching).await, Err(4400));
-    // The model is the gateway's to say; who the phone is stays here.
+    // The model is the gateway's to say; who the phone is stays here; the
+    // rest of the setup goes as it is.
     assert_eq!(
         *model.heard.lock().unwrap(),
         [
-            json!({ "setup": { "model": "models/gemini-3.8-live", "generationConfig": {} } }),
+            json!({ "setup": {
+                "model": "models/gemini-3.8-live",
+                "generationConfig": {},
+                "contextWindowCompression": { "slidingWindow": {} },
+                "sessionResumption": { "handle": "the-handle" },
+            } }),
             json!({ "realtimeInput": { "text": "Hola" } }),
         ]
     );

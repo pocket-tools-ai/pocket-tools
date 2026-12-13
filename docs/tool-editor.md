@@ -195,8 +195,20 @@ would be another file, and a choice between them there.
 
 The voice model is told to speak the person's language, Catalan unless they
 speak another, to say a few words before it calls, and never to describe a
-tool it cannot see. A session lasts as long as the provider lets it; one
-that ends is started again, and one that can't be had leaves the text box.
+tool it cannot see. A talk is not cut short:
+
+- Its oldest turns are let go as it grows (`contextWindowCompression`):
+  without that the Live API ends a talk after fifteen minutes of sound.
+- One socket lasts about ten minutes. The Live API says so before it ends
+  (`goAway`), and keeps handing out a handle to resume by
+  (`sessionResumption`). The talk then moves to a new socket through the
+  gateway, which resumes it with the last handle, with the microphone and
+  the speaker as they are. A call being answered is waited for first: no
+  handle is given while one runs. A socket that closes unexpectedly is
+  resumed the same way.
+- Only a talk that can't be resumed ends for the editor, which starts
+  another; one that can't be had at all leaves the text box. Each socket
+  is a talk of its own for the gateway, admitted and paid for as any.
 
 ## Left out on purpose
 

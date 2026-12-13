@@ -367,3 +367,84 @@ test('how loud each of them is, the person only while listened to', async () => 
 	voice.setListening(false);
 	assert.deepEqual(voice.levels(), { person: 0, model: 0.3 });
 });
+
+test('before its socket ends, a talk moves to a new one and goes on where it was', async () => {
+	const phone = new Phone();
+	const { heard, options } = editor();
+	await started(phone, options);
+	const first = phone.socket;
+	assert.deepEqual(phone.sent[1].setup.contextWindowCompression, {
+		slidingWindow: {},
+	});
+	assert.deepEqual(phone.sent[1].setup.sessionResumption, {});
+	phone.receive({
+		sessionResumptionUpdate: { newHandle: 'h1', resumable: true },
+	});
+	// Mid-call there is no handle to resume by.
+	phone.receive({ sessionResumptionUpdate: { resumable: false } });
+	phone.sent.length = 0;
+
+	phone.receive({ goAway: { timeLeft: '10s' } });
+
+	assert.notEqual(phone.socket, first);
+	assert.ok(phone.closed);
+	phone.socket.onopen?.({});
+	assert.deepEqual(phone.sent[0], { session: 'the-session' });
+	assert.deepEqual(phone.sent[1].setup.sessionResumption, { handle: 'h1' });
+	// The microphone stays open, and is heard again once the new socket is
+	// set up. Nobody is greeted again.
+	phone.hear(new Uint8Array([1, 2]));
+	assert.equal(phone.sent.length, 2);
+	phone.receive({ setupComplete: {} });
+	phone.hear(new Uint8Array([1, 2]));
+	assert.deepEqual(Object.keys(phone.sent[2].realtimeInput), ['audio']);
+	assert.equal(phone.sent.length, 3);
+	assert.ok(!phone.microphoneStopped);
+	assert.deepEqual(heard.closed, []);
+});
+
+test('a talk moves only once what is being answered was answered', async () => {
+	const phone = new Phone();
+	let finish = (_answer: string) => {};
+	const { options } = editor({
+		requestChange: () => new Promise(resolve => (finish = resolve)),
+	});
+	await started(phone, options);
+	const first = phone.socket;
+	phone.receive({
+		sessionResumptionUpdate: { newHandle: 'h1', resumable: true },
+	});
+	phone.receive({
+		toolCall: {
+			functionCalls: [
+				{ id: 'a', name: 'request_change', args: { request: 'verd' } },
+			],
+		},
+	});
+
+	phone.receive({ goAway: { timeLeft: '10s' } });
+	assert.equal(phone.socket, first);
+	finish('Ja és verd.');
+	await settle();
+
+	assert.ok(phone.sent.some(message => message.toolResponse));
+	assert.notEqual(phone.socket, first);
+});
+
+test('a talk that cannot be resumed tells the editor it closed', async () => {
+	const phone = new Phone();
+	const { heard, options } = editor();
+	await started(phone, options);
+	phone.receive({
+		sessionResumptionUpdate: { newHandle: 'h1', resumable: true },
+	});
+	const first = phone.socket;
+
+	first.onclose?.({ code: 1011, reason: 'the connection broke' });
+	assert.notEqual(phone.socket, first);
+	assert.deepEqual(heard.closed, []);
+	phone.socket.onclose?.({ code: 1011, reason: 'no model' });
+
+	assert.deepEqual(heard.closed, ['no model']);
+	assert.ok(phone.microphoneStopped);
+});

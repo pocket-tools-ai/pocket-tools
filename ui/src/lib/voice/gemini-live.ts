@@ -123,6 +123,9 @@ interface ServerMessage {
 	};
 	toolCall?: { functionCalls?: FunctionCall[] };
 	toolCallCancellation?: { ids?: string[] };
+	/** The socket closes soon. */
+	goAway?: { timeLeft?: string };
+	sessionResumptionUpdate?: { newHandle?: string; resumable?: boolean };
 }
 
 function parse(data: unknown): ServerMessage | undefined {
@@ -144,9 +147,6 @@ function rateOf(mimeType: string | undefined) {
 	return rate > 0 ? rate : VOICE_RATE;
 }
 
-/** Starts a session through the agent gateway. Resolves once the model
- * listens to the microphone; rejects if the session or the microphone
- * can't be had. */
 /** Only a phone's webview cancels the echo of what it plays: on a computer
  * the microphone hears the model, and the model's own voice must not cut
  * off what it is saying. */
@@ -155,14 +155,21 @@ const hearsItself = !/Android|iPhone|iPad/.test(
 );
 const INPUT = hearsItself ? { activityHandling: 'NO_INTERRUPTION' } : {};
 
+/** Starts a session through the agent gateway. Resolves once the model
+ * listens to the microphone; rejects if the session or the microphone
+ * can't be had.
+ *
+ * One socket lasts about ten minutes. Before it ends the Live API says so,
+ * and the talk moves to a new socket that resumes it where it was, with the
+ * microphone and the speaker as they are: the editor never hears of it
+ * unless the talk can't be resumed. */
 export function startGeminiLive(
 	session: VoiceSession,
 	options: VoiceOptions,
 	parts: LiveParts = thisPhone,
 ): Promise<Voice> {
 	return new Promise((resolve, reject) => {
-		const socket = parts.socket(session.url);
-		socket.binaryType = 'arraybuffer';
+		let socket: LiveSocket;
 		const speaker = parts.sound.speaker(options.onSpeaking);
 		let microphone: Microphone | undefined;
 		let started = false;
@@ -177,9 +184,19 @@ export function startGeminiLive(
 		let answered = false;
 		// Calls the model gave up on: their answers are not sent.
 		const cancelled = new Set<string>();
+		// Calls being answered: the Live API gives no handle to resume by
+		// while one is.
+		const answering = new Set<string>();
+		/** What resumes the talk on a new socket, as of the last moment it
+		 * could be. */
+		let handle: string | undefined;
+		/** The Live API said this socket ends soon. */
+		let ending = false;
+		/** A new socket was opened to resume on, and is not set up yet. */
+		let resuming = false;
 
 		const send = (message: object) => {
-			if (!over) socket.send(JSON.stringify(message));
+			if (!over && !resuming) socket.send(JSON.stringify(message));
 		};
 
 		const end = () => {
@@ -210,6 +227,7 @@ export function startGeminiLive(
 
 		async function answer(call: FunctionCall) {
 			let response: { result: string } | { error: string };
+			answering.add(call.id);
 			try {
 				const asked = (name: string) => String(call.args?.[name] ?? '');
 				if (call.name === 'request_change') {
@@ -229,13 +247,17 @@ export function startGeminiLive(
 				response = {
 					error: error instanceof Error ? error.message : String(error),
 				};
+			} finally {
+				answering.delete(call.id);
 			}
-			if (cancelled.delete(call.id)) return;
-			send({
-				toolResponse: {
-					functionResponses: [{ id: call.id, name: call.name, response }],
-				},
-			});
+			if (!cancelled.delete(call.id)) {
+				send({
+					toolResponse: {
+						functionResponses: [{ id: call.id, name: call.name, response }],
+					},
+				});
+			}
+			if (ending && answering.size === 0) resume();
 		}
 
 		async function listen() {
@@ -262,26 +284,32 @@ export function startGeminiLive(
 			}
 		}
 
-		socket.onopen = () => {
-			// The gateway is told whose talk it is first. Which model talks
-			// is the gateway's to say.
-			send({ session: session.session });
-			send({
-				setup: {
-					generationConfig: { responseModalities: ['AUDIO'] },
-					systemInstruction: { parts: [{ text: options.instructions }] },
-					tools: [{ functionDeclarations: FUNCTIONS }],
-					outputAudioTranscription: {},
-					realtimeInputConfig: INPUT,
-					inputAudioTranscription: { languageCodes: [options.language] },
-				},
-			});
-		};
+		/** Moves the talk to a new socket, where it goes on from `handle`.
+		 * What was being answered on the old one is not heard on the new. */
+		function resume() {
+			const old = socket;
+			old.onclose = null;
+			old.onmessage = null;
+			old.close();
+			answering.forEach(id => cancelled.add(id));
+			ending = false;
+			resuming = true;
+			connect();
+		}
 
-		socket.onmessage = ({ data }) => {
-			const message = parse(data);
-			if (!message || over) return;
-			if (message.setupComplete) listen();
+		function onMessage(message: ServerMessage) {
+			if (message.setupComplete) {
+				if (resuming) resuming = false;
+				else listen();
+			}
+			const resumable = message.sessionResumptionUpdate;
+			if (resumable?.resumable && resumable.newHandle) {
+				handle = resumable.newHandle;
+			}
+			if (message.goAway && !ending) {
+				ending = true;
+				if (answering.size === 0) resume();
+			}
 			const content = message.serverContent;
 			if (content?.interrupted) speaker.hush();
 			for (const part of content?.modelTurn?.parts ?? []) {
@@ -318,17 +346,54 @@ export function startGeminiLive(
 			const givenUp = message.toolCallCancellation?.ids ?? [];
 			givenUp.forEach(id => cancelled.add(id));
 			if (givenUp.length > 0) options.calls.stop();
-		};
+		}
 
-		socket.onclose = event => {
-			if (over) return;
-			end();
-			const why =
-				WHY_REFUSED[event.code ?? 0] ||
-				event.reason ||
-				`the voice session closed (${event.code ?? '?'})`;
-			if (started) options.onClosed(why);
-			else reject(new Error(why));
-		};
+		function connect() {
+			const opened = parts.socket(session.url);
+			socket = opened;
+			opened.binaryType = 'arraybuffer';
+
+			opened.onopen = () => {
+				// The gateway is told whose talk it is first. Which model
+				// talks is the gateway's to say.
+				opened.send(JSON.stringify({ session: session.session }));
+				const setup = {
+					generationConfig: { responseModalities: ['AUDIO'] },
+					systemInstruction: { parts: [{ text: options.instructions }] },
+					tools: [{ functionDeclarations: FUNCTIONS }],
+					outputAudioTranscription: {},
+					realtimeInputConfig: INPUT,
+					inputAudioTranscription: { languageCodes: [options.language] },
+					// Past fifteen minutes of sound a talk is cut short, unless
+					// its oldest turns are let go.
+					contextWindowCompression: { slidingWindow: {} },
+					sessionResumption: resuming && handle ? { handle } : {},
+				};
+				opened.send(JSON.stringify({ setup }));
+			};
+
+			opened.onmessage = ({ data }) => {
+				const message = parse(data);
+				if (message && !over) onMessage(message);
+			};
+
+			opened.onclose = event => {
+				if (over) return;
+				const why =
+					WHY_REFUSED[event.code ?? 0] ||
+					event.reason ||
+					`the voice session closed (${event.code ?? '?'})`;
+				// A talk that was going is resumed, once: a new socket that
+				// closes before it is set up has failed.
+				const resumable =
+					started && handle && !resuming && !WHY_REFUSED[event.code ?? 0];
+				if (resumable) return resume();
+				end();
+				if (started) options.onClosed(why);
+				else reject(new Error(why));
+			};
+		}
+
+		connect();
 	});
 }
