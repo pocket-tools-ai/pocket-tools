@@ -53,6 +53,7 @@ impl Tools {
             self.blobs.clone(),
             &self.files.network_dir(&scratch)?,
             self.relays.clone(),
+            self.iroh_relay.clone(),
             VERSIONS_TIMEOUT,
         )
         .await?;

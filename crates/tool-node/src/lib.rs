@@ -5,6 +5,7 @@ mod blobs;
 mod database;
 mod ephemeral;
 mod error;
+mod peers;
 pub mod processors;
 mod relay;
 mod space;
@@ -23,7 +24,7 @@ pub use blobs::{Blobs, MAX_BLOB_BYTES, NamesBlob};
 pub use database::{Database, DatabaseError, StoredOp};
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use error::{NodeError, Rejection};
-pub use p2panda::Credentials;
+pub use p2panda::{Credentials, RelayUrl};
 pub use p2panda_core::SeqNum;
 pub use relay::{
     AuthorLog, BlobRelay, Heights, OperationRelay, RelayedOperation, Relays, Synced, encoded_length,
@@ -97,8 +98,9 @@ fn space_error(error: impl std::fmt::Display) -> ToolNodeError {
 /// step with the relay. Everything it receives, from peers or the relay, goes
 /// through the tool's rules before anyone sees it.
 pub struct ToolNode {
-    p2panda: p2panda::Node,
+    p2panda: Arc<p2panda::Node>,
     relays: Option<Relays>,
+    peers: Option<Arc<peers::Peers>>,
     relayed: Mutex<HashMap<p2panda::Topic, relay::RelayedTopic>>,
     store: ToolStore,
     credentials: Credentials,
@@ -148,8 +150,9 @@ pub async fn close_connection(node: &p2panda::Node) {
 }
 
 impl ToolNode {
-    /// Opens the tool's node and looks for others in its network, and keeps
-    /// it in step with `relays`, if given. `dir` holds this tool's databases;
+    /// Opens the tool's node and looks for others in its network: on the
+    /// local network, and through `iroh_relay`, if given, over the internet.
+    /// Keeps it in step with `relays`, if given. `dir` holds this tool's databases;
     /// the blobs its operations name are kept in, and served from, `blobs`,
     /// which every tool on the device shares.
     pub async fn open(
@@ -157,12 +160,17 @@ impl ToolNode {
         credentials: Credentials,
         blobs: Blobs,
         relays: Option<Relays>,
+        iroh_relay: Option<RelayUrl>,
         dir: &Path,
     ) -> Result<Self, ToolNodeError> {
         let store = open_store(tool, dir)?;
         // Shared with p2panda so the relay sync can read its logs.
         let pool = open_pool(&dir.join(NETWORK_DATABASE)).await?;
-        let p2panda = p2panda::Node::builder()
+        let mut builder = p2panda::Node::builder();
+        if let Some(url) = &iroh_relay {
+            builder = builder.relay_url(url.clone());
+        }
+        let p2panda = builder
             .network_id(*store.tool().network_id().as_bytes())
             .credentials(credentials.clone())
             .database_pool(pool.clone())
@@ -173,6 +181,14 @@ impl ToolNode {
             .spawn()
             .await
             .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
+        let p2panda = Arc::new(p2panda);
+        let peers = iroh_relay.map(|url| {
+            Arc::new(peers::Peers::new(
+                p2panda.clone(),
+                url,
+                credentials.verifying_key(),
+            ))
+        });
         let endpoint = p2panda
             .endpoint()
             .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
@@ -190,6 +206,7 @@ impl ToolNode {
         let network = ToolNode {
             p2panda,
             relays,
+            peers,
             relayed: Mutex::new(HashMap::new()),
             store,
             credentials,
@@ -200,6 +217,16 @@ impl ToolNode {
             ephemeral: ephemeral::Ephemeral::default(),
             blob_sync,
         };
+        // The author is the one everyone who has the tool hears from.
+        if let Some(peers) = &network.peers
+            && let Some(author) = network
+                .store
+                .tool()
+                .genesis()
+                .and_then(|g| g.author.parse().ok())
+        {
+            peers.meet(author).await;
+        }
         // The author's versions first: everything else is judged by them.
         network.subscribe(&network.store.versions_topic()).await?;
         for topic in network.store.topics()? {

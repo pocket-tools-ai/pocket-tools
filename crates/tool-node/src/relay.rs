@@ -22,6 +22,7 @@ use tool::{BlobHash, BundleHash, TopicId};
 use crate::{
     Blobs, ToolNode, ToolNodeError, ToolStore,
     blobs::{MAX_BLOB_BYTES, blob_hash, iroh_hash},
+    peers::Peers,
     processors::Envelope,
 };
 
@@ -265,6 +266,7 @@ pub(crate) struct RelayedTopic {
 
 struct TopicSync {
     relays: Relays,
+    peers: Option<Arc<Peers>>,
     logs: SqliteStore,
     store: ToolStore,
     blobs: Blobs,
@@ -287,6 +289,10 @@ impl TopicSync {
             for operation in &synced.operations {
                 let height = ours.entry(operation.log()).or_default();
                 *height = (*height).max(operation.seq());
+                // Whoever wrote in the topic may be online now.
+                if let Some(peers) = &self.peers {
+                    peers.meet(operation.header.verifying_key).await;
+                }
             }
             // p2panda checks what arrives and drops what it already has.
             let operations = synced.operations.into_iter().map(Operation::from);
@@ -375,6 +381,7 @@ impl ToolNode {
         let wake = Arc::new(Notify::new());
         let sync = TopicSync {
             relays,
+            peers: self.peers.clone(),
             logs: self.logs.clone(),
             store: self.store.clone(),
             blobs: self.blobs().clone(),

@@ -105,6 +105,7 @@ impl Tools {
                 credentials,
                 self.blobs.clone(),
                 self.relays.clone(),
+                self.iroh_relay.clone(),
                 &dir,
             );
             let node = Arc::new(opening.await?);

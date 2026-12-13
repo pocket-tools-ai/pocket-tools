@@ -107,6 +107,7 @@ async fn open_list(
         credentials.clone(),
         blobs.clone(),
         Some(supabase().relays()),
+        None,
         dir,
     )
     .await

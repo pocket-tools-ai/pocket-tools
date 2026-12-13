@@ -75,6 +75,8 @@ impl Device {
             blobs: blobs.clone(),
             node: node.clone(),
             relays: Some(relays),
+            // Devices in a test reach each other on this computer.
+            iroh_relay: None,
             deliver_ephemeral: Arc::new(|_, _| {}),
         });
         Device {

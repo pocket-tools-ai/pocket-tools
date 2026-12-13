@@ -379,3 +379,32 @@ async fn private_and_public_topics_are_reached_differently() {
     ));
     node.close().await;
 }
+
+/// Needs the internet: `cargo test -p tool-node --test network -- --ignored`.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs n0's relay on the internet"]
+async fn a_node_homes_on_the_iroh_relay_it_is_given() {
+    let relay: tool_node::RelayUrl = "https://euc1-1.relay.n0.iroh.link.".parse().unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let credentials = Credentials::generate();
+    let tool = fixtures::list_tool_of(&credentials.verifying_key().to_hex(), "");
+    let blobs = fixtures::blobs_in(dir.path()).await;
+    let node = ToolNode::open(
+        tool,
+        credentials,
+        blobs,
+        None,
+        Some(relay.clone()),
+        dir.path(),
+    )
+    .await
+    .unwrap();
+    tokio::time::timeout(Duration::from_secs(30), async {
+        while !node.endpoint_addr().relay_urls().any(|url| *url == relay) {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+        }
+    })
+    .await
+    .expect("the node reached the relay in time");
+    node.close().await;
+}

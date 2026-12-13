@@ -18,6 +18,15 @@ You need the `supabase` CLI, which the dev shell has.
 
 Nothing the relay keeps expires: an install link keeps working.
 
+Devices that are online together also reach each other directly: on the
+local network through mDNS, and over the internet through an iroh relay,
+which gets them through NATs. Every device homes on the same one, n0's
+public relay in Europe, so a device is reached by its key alone, and a
+tool's node dials everyone whose operations it has. `IROH_RELAY_URL`,
+when the app is built or run, names another. n0 runs its public relays
+for development and limits them: a relay of n0's paid service, or our own
+`iroh-relay`, takes its place by that setting.
+
 Locally, `just dev` and `just e2e` start Supabase's own stack in docker
 (`supabase start`) and point the app at it; it keeps running between runs,
 and `just dev clean` empties it.

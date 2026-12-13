@@ -36,6 +36,19 @@ pub fn supabase() -> Option<supabase::Supabase> {
     Some(supabase::Supabase::new(&url, &key))
 }
 
+/// The iroh relay every device homes on, so that tools' nodes reach each
+/// other over the internet: n0's public one in Europe, unless IROH_RELAY_URL
+/// names another. One relay for everyone means a device is reached by its
+/// key alone.
+pub fn iroh_relay() -> Option<tool_node::RelayUrl> {
+    let url = run_or_build_env!("IROH_RELAY_URL")
+        .filter(|url| !url.is_empty())
+        .unwrap_or_else(|| "https://euc1-1.relay.n0.iroh.link.".to_string());
+    url.parse()
+        .inspect_err(|error| eprintln!("The iroh relay {url} is no URL: {error}"))
+        .ok()
+}
+
 /// Where the agent gateway that holds the tool editor's models answers. Set by
 /// `just dev` to the local one, until there is a deployed one.
 pub fn agent_gateway_url() -> Option<String> {
@@ -161,6 +174,7 @@ pub fn run() {
                 blobs: blobs.clone(),
                 node: node.clone(),
                 relays,
+                iroh_relay: iroh_relay(),
                 deliver_ephemeral: Arc::new(move |tool_id, message| {
                     commands::data::emit_ephemeral(&events, tool_id, message)
                 }),
