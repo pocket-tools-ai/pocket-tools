@@ -337,6 +337,20 @@ impl Database {
         )?)
     }
 
+    /// The topic of an operation the rules have not refused that names the
+    /// blob.
+    pub fn topic_naming_blob(&self, blob: &BlobHash) -> Result<Option<TopicId>, DatabaseError> {
+        Ok(self
+            .connection
+            .query_row(
+                "SELECT topic FROM operations, json_each(operations.blobs)
+                 WHERE status != ?1 AND json_each.value = ?2 LIMIT 1",
+                params![Status::Rejected.as_column(), blob.to_string()],
+                |row| topic_column(row, 0),
+            )
+            .optional()?)
+    }
+
     /// Every valid operation that names blobs, in the order they arrived.
     pub fn naming_blobs(&self) -> Result<Vec<StoredOp>, DatabaseError> {
         let mut query = self.connection.prepare(

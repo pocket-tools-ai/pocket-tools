@@ -116,7 +116,10 @@ impl ToolNode {
         Ok(topic)
     }
 
-    async fn private_space(&self, topic_id: &TopicId) -> Result<Arc<PrivateSpace>, ToolNodeError> {
+    pub(crate) async fn private_space(
+        &self,
+        topic_id: &TopicId,
+    ) -> Result<Arc<PrivateSpace>, ToolNodeError> {
         match self.subscriptions.lock().await.get(topic_id) {
             Some(Subscription::Space(space)) => Ok(space.clone()),
             Some(Subscription::Topic(_)) => Err(space_error(format!("{topic_id} is not private"))),

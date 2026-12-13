@@ -238,3 +238,97 @@ async fn a_new_version_brings_only_the_files_that_changed() {
     marta.close().await;
     joan.close().await;
 }
+
+/// Whether the mailbox at `url` holds the blob.
+async fn mailbox_holds(url: &str, blob: BlobHash) -> bool {
+    let stored: serde_json::Value = reqwest::get(format!("{url}/blobs/{blob}/stored"))
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    stored["stored"] == json!(true)
+}
+
+/// The blob, as whoever in the tool's network who asks the node for it gets
+/// it.
+async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
+    let folder = tempfile::tempdir().unwrap();
+    let theirs = tool_node::Blobs::open(folder.path()).await.unwrap();
+    let endpoint = outsider().await;
+    let alpn = alpn_in(node.store().tool().network_id().as_bytes());
+    let connection = endpoint.connect(node.endpoint_addr(), &alpn).await.unwrap();
+    let hash = iroh_blobs::Hash::from_bytes(*blob.as_bytes());
+    theirs
+        .store()
+        .remote()
+        .fetch(connection, hash)
+        .complete()
+        .await
+        .unwrap();
+    theirs.read(blob).await.unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
+    let (_mailbox, url) = mailbox().await;
+    let dirs = [(); 2].map(|_| tempfile::tempdir().unwrap());
+    let martas = Credentials::generate();
+    let marta = open_list(dirs[0].path(), &martas, &martas).await;
+    let joan = open_list(dirs[1].path(), &Credentials::generate(), &martas).await;
+    for node in [&marta, &joan] {
+        node.connect_mailbox(&url).await;
+    }
+    until_writable(&joan).await;
+    let secrets = marta.create_space("secrets").await.unwrap();
+    let topic = &secrets.id;
+    joan.join_space("secrets", *topic).await.unwrap();
+    let joans_bundle = joan.key_bundle().await.unwrap();
+    marta
+        .add_member(topic, &joans_bundle, "read")
+        .await
+        .unwrap();
+
+    let plain = marta.store_blob(picture(), "image/png").await.unwrap();
+    let named = marta
+        .publish(topic, "add-item", json!({ "text": "foto" }), vec![plain])
+        .await
+        .unwrap();
+    let op = marta
+        .store()
+        .logs(topic)
+        .unwrap()
+        .into_iter()
+        .flat_map(|log| log.ops)
+        .find(|op| op.hash == named)
+        .unwrap();
+    // The operation names the encrypted blob.
+    let [encrypted] = op.blobs[..] else {
+        panic!("it names one blob: {:?}", op.blobs)
+    };
+    assert_ne!(encrypted, plain);
+    let shown = marta.blob(&encrypted).await.unwrap().unwrap();
+    assert_eq!(shown.bytes, picture());
+    assert_eq!(shown.mime.as_deref(), Some("image/png"));
+
+    // A member reads it.
+    let joans = until("the picture reaches Joan", async || {
+        joan.blob(&encrypted).await.ok().flatten()
+    })
+    .await;
+    assert_eq!(joans.bytes, picture());
+
+    // Anyone else in the network, and the mailbox, only ever get ciphertext.
+    let served = as_served(&marta, encrypted).await;
+    assert_ne!(served, picture());
+    let whole = picture();
+    let start = &whole[..64];
+    assert!(!served.windows(64).any(|window| window == start));
+    until("the mailbox holds the encrypted picture", async || {
+        mailbox_holds(&url, encrypted).await.then_some(())
+    })
+    .await;
+    assert!(!mailbox_holds(&url, plain).await);
+    marta.close().await;
+    joan.close().await;
+}

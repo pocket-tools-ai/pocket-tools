@@ -1,4 +1,5 @@
 mod api;
+mod blob_crypto;
 mod blob_sync;
 mod blobs;
 mod database;
@@ -327,7 +328,8 @@ impl ToolNode {
     /// Publishes an operation as this device's author, once the tool's rules
     /// accept it. Resolves with its hash after it has been taken in here.
     /// Refused until the author's version with the rules of the bundle this
-    /// device runs has arrived. Every blob it names must be on this device.
+    /// device runs has arrived. Every blob it names must be on this device;
+    /// in a private topic, it names them encrypted to the topic's space.
     pub async fn publish(
         &self,
         topic_id: &TopicId,
@@ -342,6 +344,10 @@ impl ToolNode {
                 )));
             }
         }
+        let blobs = match self.private_space(topic_id).await {
+            Ok(space) => self.encrypted(&space, blobs).await?,
+            Err(_) => blobs,
+        };
         let deps = self
             .store
             .prepare(topic_id, &self.author(), op_type, &payload, &blobs)?;

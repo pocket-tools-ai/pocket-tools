@@ -197,6 +197,11 @@ impl ToolStore {
         Ok(self.database().names_blob(blob)?)
     }
 
+    /// The topic of an operation that names the blob, if one does.
+    pub fn topic_naming_blob(&self, blob: &BlobHash) -> Result<Option<TopicId>, NodeError> {
+        Ok(self.database().topic_naming_blob(blob)?)
+    }
+
     /// Every valid operation that names blobs, with its topic and the
     /// topic's type.
     pub fn ops_naming_blobs(&self) -> Result<Vec<(TopicId, String, Op)>, NodeError> {
