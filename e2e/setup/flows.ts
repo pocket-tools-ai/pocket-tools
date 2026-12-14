@@ -26,7 +26,7 @@ export async function openToolMenu(app: App) {
 	);
 }
 
-type ToolAction = 'delete' | 'share' | 'edit' | 'change-requests';
+type ToolAction = 'delete' | 'share' | 'edit' | 'manage';
 
 // The WebDriver server clicks the element itself, and a menu item is tapped
 // on its link.

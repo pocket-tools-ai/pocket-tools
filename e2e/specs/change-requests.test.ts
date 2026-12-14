@@ -12,7 +12,6 @@ import {
 	dialog,
 	leaveTool,
 	openTool,
-	openToolMenu,
 	sharedLink,
 	toolAction,
 	toolFile,
@@ -196,16 +195,19 @@ describe('a change someone asks the author for, from editing to everyone having 
 				(await marta!.$('tool-tile-badge').getText()).trim() === '1',
 			{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the request never arrived' },
 		);
-		await toolAction(marta, 'change-requests');
-		await marta.page('change-requests-page');
+		await toolAction(marta, 'manage');
+		await marta.page('tool-manage-page');
 	}
 
+	/** What the tool's manage page says of the suggestion Joan made. */
 	async function joansRequestState() {
-		await openToolMenu(joan!);
+		await toolAction(joan!, 'manage');
+		await joan!.page('tool-manage-page');
 		const state = await joan!
-			.$('tool-menu-my-request')
+			.$('tool-manage-my-request')
 			.getAttribute('data-state');
-		await joan!.browser.$('.popover-backdrop').click();
+		await joan!.browser.back();
+		await joan!.page('launcher-page');
 		return state;
 	}
 
@@ -271,7 +273,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 
 	step('accepting it publishes it, and the page has nothing left', async () => {
 		await finishEditing(marta!, 'editor-accept');
-		await marta!.page('change-requests-page');
+		await marta!.page('tool-manage-page');
 		await marta!.$('change-requests-empty').waitForDisplayed();
 		await marta!.browser.back();
 		await marta!.page('launcher-page');
@@ -309,7 +311,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			// The draft is the request on the newest version: her name stays, as
 			// the tile says once it is accepted.
 			await finishEditing(marta!, 'editor-accept');
-			await marta!.page('change-requests-page');
+			await marta!.page('tool-manage-page');
 			await marta!.browser.back();
 			await marta!.page('launcher-page');
 
@@ -325,7 +327,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await martaOpensChangeRequests();
 		await openEditorAtHome(marta!, () => tapRequest(marta!));
 		await marta!.$('editor-decline').click();
-		await marta!.page('change-requests-page');
+		await marta!.page('tool-manage-page');
 		await marta!.$('change-requests-empty').waitForDisplayed();
 
 		joan = await relaunch(joan!, joansDevice);

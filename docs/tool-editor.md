@@ -187,7 +187,7 @@ discarded, it never existed.
 
 ## A change request
 
-The author opens one by tapping it on the tool's change requests page (see
+The author opens one by tapping it on the tool's manage page (see
 [Change requests](tool-versions.md#change-requests)), and gets the same
 editor as for any edit, with three differences. Closing it, accepting or
 declining goes back to that page:

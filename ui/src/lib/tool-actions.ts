@@ -1,0 +1,105 @@
+// What can be done with a tool on this device, from its menu on the
+// launcher and from its info page alike.
+import { save } from '@tauri-apps/plugin-dialog';
+import { f7 } from 'framework7-svelte';
+
+import { type Tool, backend } from './backend';
+import { offerToCopy } from './copyable-dialog';
+import { orTellWhy, toast, withPreloader } from './dialogs';
+import { escapeHtml } from './html';
+import { m } from './paraglide/messages.js';
+import { openShareSheet } from './share-sheet';
+import { showEditor } from './show-editor';
+
+/** Opens the tool in the tool editor, to change it by talking. Anyone but
+ * its author suggests what they change there. */
+export async function editTool(tool: Tool) {
+	const editorId = await orTellWhy(m.editor_open_failed(), () =>
+		backend.openEditor(tool.id),
+	);
+	const suggest = !backend.changeRequests.value[tool.id]?.isAuthor;
+	if (editorId) showEditor(editorId, tool.name, { suggest });
+}
+
+/** Hands the tool to the relay, then offers its link to copy or to scan,
+ * with how to pass it on, and on a phone to hand to the system's share
+ * sheet: Android's WebView has no `navigator.share`. */
+export async function shareTool(tool: Tool) {
+	const link = await withPreloader(
+		m.tool_sharing(),
+		m.tool_share_failed(),
+		() => backend.shareTool(tool.id),
+	);
+	if (!link) return;
+	const isPhone = f7.device.android || f7.device.ios;
+	offerToCopy({
+		title: m.tool_share_title({ name: tool.name }),
+		explanation: m.tool_share_explanation(),
+		copyable: link,
+		scannable: true,
+		buttons: isPhone
+			? [
+					{
+						text: m.tool_share_sheet(),
+						strong: true,
+						onClick: () => {
+							openShareSheet(link).catch(error =>
+								f7.dialog.alert(
+									escapeHtml(String(error)),
+									m.tool_share_failed(),
+								),
+							);
+						},
+					},
+				]
+			: [],
+	});
+}
+
+/** Saves the tool as a `.tool` file, which another computer opens with the
+ * app; nothing is uploaded. Only desktops have files to save to. */
+export async function exportTool(tool: Tool) {
+	const path = await save({
+		defaultPath: `${tool.name}.tool`,
+		filters: [{ name: m.tool_file_kind(), extensions: ['tool'] }],
+	});
+	if (!path) return;
+	await orTellWhy(m.tool_save_failed(), async () => {
+		await backend.saveToolFile(tool.id, path);
+		toast(m.tool_saved_file());
+	});
+}
+
+/** A new tool of this device's from this one, under a name of its own. */
+export function cloneTool(tool: Tool) {
+	f7.dialog.prompt(
+		m.tool_clone_name(),
+		m.tool_clone(),
+		async name => {
+			if (!name.trim()) return;
+			await withPreloader(m.tool_cloning(), m.tool_clone_failed(), async () => {
+				await backend.cloneTool(tool.id, name);
+				toast(m.tool_cloned());
+			});
+		},
+		undefined,
+		m.tool_clone_default({ name: tool.name }),
+	);
+}
+
+/** Asks first; `deleted` runs once it is gone. */
+export function deleteTool(tool: Tool, deleted?: () => void) {
+	f7.dialog.confirm(
+		m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
+		m.tool_delete(),
+		async () => {
+			await backend.deleteTool(tool.id);
+			deleted?.();
+		},
+	);
+}
+
+/** The page with everything about the tool and what can be done with it. */
+export function showToolManagement(tool: Tool) {
+	f7.views.main.router.navigate(`/tool/${tool.id}/manage/`);
+}

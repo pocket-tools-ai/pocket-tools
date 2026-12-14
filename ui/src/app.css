@@ -51,6 +51,34 @@ body,
 	-webkit-user-select: text;
 }
 
+/* On a phone, the same in a sheet from the bottom, as tall as it holds. */
+.copyable-sheet {
+	--f7-sheet-height: auto;
+	height: auto;
+	border-radius: 16px 16px 0 0;
+}
+
+.copyable-sheet .block {
+	margin: 0;
+	padding-block: 20px calc(16px + var(--f7-safe-area-bottom));
+}
+
+.copyable-title {
+	margin: 0;
+	font-size: 20px;
+	text-align: center;
+}
+
+.copyable-explanation {
+	margin: 8px 0 0;
+	text-align: center;
+	color: var(--f7-block-footer-text-color);
+}
+
+.copyable-sheet .button {
+	margin-block-start: 16px;
+}
+
 .install-dialog-tool {
 	display: flex;
 	flex-direction: column;

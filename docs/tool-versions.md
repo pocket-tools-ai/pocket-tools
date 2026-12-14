@@ -210,19 +210,19 @@ What it hears this way, and whatever an open tool's network hears, goes
 into one live list per tool, which the launcher subscribes to:
 
 - **For the author, the open requests.** The tool's tile has a badge with
-  how many there are, and its menu a **Suggested changes (n)** entry that
-  opens the tool's **change requests page**: a list with one item per open
-  request, newest first, each with what the app can tell from it for
+  how many there are, and so does the **Manage** entry of its menu, which
+  opens the tool's **manage page**. Under **Suggested changes** it lists
+  one item per open request, newest first, each with what the app can tell from it for
   sure: when it was sent, which files it touches, and whether it changes
   the rules or was made on an older version. The list
   is live: a request that arrives shows up, and one that is answered goes.
 - **For anyone else, their own newest request** and whether it is waiting,
-  accepted or declined, as an entry of the tool's menu. An accepted one
+  accepted or declined, on the tool's manage page. An accepted one
   reaches them as any version does, the next time they open the tool.
 
 #### Looking at one
 
-Tapping an item of the change requests page opens that request in the tool
+Tapping a request on the manage page opens that request in the tool
 editor, once its bundle has arrived
 (see [A change request](tool-editor.md#a-change-request)). It opens there
 the way any edit does, with the request on the newest version as the draft
@@ -276,7 +276,8 @@ be rules the tool had before, Accept is refused, as for any edit.
 
 ## Cloning
 
-Long-press a tool in the launcher → **Clone**, and give it a name.
+Long-press a tool in the launcher → **Manage** → **Clone**, and give it a
+name.
 
 - The clone is made from the version this device runs: the author's, or the
   one kept after an update was refused.

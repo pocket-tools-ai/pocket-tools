@@ -1,16 +1,12 @@
 <script lang="ts">
 	import {
-		mdiContentCopy,
-		mdiContentSaveOutline,
 		mdiDeleteOutline,
-		mdiInboxArrowDownOutline,
+		mdiCogOutline,
 		mdiPencilOutline,
 		mdiPlus,
-		mdiSendClockOutline,
 		mdiShareVariantOutline,
 		mdiViewGridPlusOutline,
 	} from '@mdi/js';
-	import { save } from '@tauri-apps/plugin-dialog';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import {
 		BlockFooter,
@@ -28,25 +24,25 @@
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import type { Tool } from '../lib/backend';
-	import { offerToCopy } from '../lib/copyable-dialog';
-	import { orTellWhy, toast, withPreloader } from '../lib/dialogs';
-	import { escapeHtml } from '../lib/html';
+	import { orTellWhy } from '../lib/dialogs';
 	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
-	import { openShareSheet } from '../lib/share-sheet';
 	import { showEditor } from '../lib/show-editor';
 	import { showTool } from '../lib/show-tool';
 	import { tapHold } from '../lib/tap-hold';
+	import {
+		deleteTool,
+		editTool,
+		shareTool,
+		showToolManagement,
+	} from '../lib/tool-actions';
 	import { useSignal } from '../lib/use-signal';
 
 	const tools = useSignal(() => backend.tools.value);
 	const changeRequests = useSignal(() => backend.changeRequests.value);
 
 	let toolOfTheMenu = $state<Tool>();
-	const requestsOfTheMenu = $derived(
-		toolOfTheMenu && $changeRequests[toolOfTheMenu.id],
-	);
 
 	let tileOfTheMenu: HTMLElement | undefined;
 
@@ -67,20 +63,6 @@
 		menu.el.style.transformOrigin = `${x}px ${y}`;
 	}
 
-	/** Opens the tool in the tool editor, to change it by talking. Anyone
-	 * but its author suggests what they change there. */
-	async function openEditor(tool: Tool) {
-		const editorId = await orTellWhy(m.editor_open_failed(), () =>
-			backend.openEditor(tool.id),
-		);
-		const suggest = !$changeRequests[tool.id]?.isAuthor;
-		if (editorId) showEditor(editorId, tool.name, { suggest });
-	}
-
-	function showChangeRequests(tool: Tool) {
-		f7.views.main.router.navigate(`/change-requests/${tool.id}/`);
-	}
-
 	/** A tool is made in the tool editor, by talking: it begins there from
 	 * nothing, under a name that holds its place until it has one. */
 	async function createByTalking() {
@@ -89,74 +71,6 @@
 			backend.createInEditor(name),
 		);
 		if (editorId) showEditor(editorId, name, { fresh: true });
-	}
-
-	/** A new tool of this device's from this one, under a name of its own. */
-	function cloneTool(tool: Tool) {
-		f7.dialog.prompt(
-			m.tool_clone_name(),
-			m.tool_clone(),
-			async name => {
-				if (!name.trim()) return;
-				await withPreloader(
-					m.tool_cloning(),
-					m.tool_clone_failed(),
-					async () => {
-						await backend.cloneTool(tool.id, name);
-						toast(m.tool_cloned());
-					},
-				);
-			},
-			undefined,
-			m.tool_clone_default({ name: tool.name }),
-		);
-	}
-
-	/** Hands the tool to the relay, then offers its link to copy or to scan,
-	 * with how to pass it on, and on a phone to hand to the system's share
-	 * sheet: Android's WebView has no `navigator.share`. */
-	async function share(tool: Tool) {
-		const link = await withPreloader(
-			m.tool_sharing(),
-			m.tool_share_failed(),
-			() => backend.shareTool(tool.id),
-		);
-		if (!link) return;
-		const isPhone = f7.device.android || f7.device.ios;
-		offerToCopy({
-			title: m.tool_share_title({ name: tool.name }),
-			explanation: m.tool_share_explanation(),
-			copyable: link,
-			scannable: true,
-			buttons: isPhone
-				? [
-						{
-							text: m.tool_share_sheet(),
-							strong: true,
-							onClick: () => {
-								openShareSheet(link).catch(error =>
-									f7.dialog.alert(
-										escapeHtml(String(error)),
-										m.tool_share_failed(),
-									),
-								);
-							},
-						},
-					]
-				: [],
-		});
-	}
-
-	/** Saves the tool as a `.tool` file, which another computer opens with
-	 * the app; nothing is uploaded. */
-	async function saveAsFile(tool: Tool) {
-		const path = await save({
-			defaultPath: `${tool.name}.tool`,
-			filters: [{ name: m.tool_file_kind(), extensions: ['tool'] }],
-		});
-		if (!path) return;
-		await backend.saveToolFile(tool.id, path);
-		toast(m.tool_saved_file());
 	}
 
 	const isToolFile = (path: string) => path.endsWith('.tool');
@@ -179,14 +93,6 @@
 			stopListening.then(stop => stop());
 		};
 	});
-
-	function confirmDelete(tool: Tool) {
-		f7.dialog.confirm(
-			m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
-			m.tool_delete(),
-			() => backend.deleteTool(tool.id),
-		);
-	}
 </script>
 
 <!-- The tool menu goes with the launcher: in Material it has no backdrop, and
@@ -273,39 +179,9 @@
 				link="#"
 				noChevron
 				popoverClose
-				title={m.tool_share()}
-				data-testid="tool-menu-share"
-				onClick={() => toolOfTheMenu && share(toolOfTheMenu)}
-			>
-				{#snippet media()}
-					<MdiIcon path={mdiShareVariantOutline} size={22} />
-				{/snippet}
-			</ListItem>
-			{#if f7.device.desktop}
-				<ListItem
-					link="#"
-					noChevron
-					popoverClose
-					title={m.tool_save_file()}
-					data-testid="tool-menu-save-file"
-					onClick={() =>
-						toolOfTheMenu &&
-						saveAsFile(toolOfTheMenu).catch(error =>
-							f7.dialog.alert(escapeHtml(String(error)), m.tool_save_failed()),
-						)}
-				>
-					{#snippet media()}
-						<MdiIcon path={mdiContentSaveOutline} size={22} />
-					{/snippet}
-				</ListItem>
-			{/if}
-			<ListItem
-				link="#"
-				noChevron
-				popoverClose
 				title={m.tool_edit()}
 				data-testid="tool-menu-edit"
-				onClick={() => toolOfTheMenu && openEditor(toolOfTheMenu)}
+				onClick={() => toolOfTheMenu && editTool(toolOfTheMenu)}
 			>
 				{#snippet media()}
 					<MdiIcon path={mdiPencilOutline} size={22} />
@@ -315,51 +191,37 @@
 				link="#"
 				noChevron
 				popoverClose
-				title={m.tool_clone()}
-				data-testid="tool-menu-clone"
-				onClick={() => toolOfTheMenu && cloneTool(toolOfTheMenu)}
+				title={m.tool_share()}
+				data-testid="tool-menu-share"
+				onClick={() => toolOfTheMenu && shareTool(toolOfTheMenu)}
 			>
 				{#snippet media()}
-					<MdiIcon path={mdiContentCopy} size={22} />
+					<MdiIcon path={mdiShareVariantOutline} size={22} />
 				{/snippet}
 			</ListItem>
-			{#if requestsOfTheMenu?.isAuthor}
-				<ListItem
-					link="#"
-					noChevron
-					popoverClose
-					title={m.tool_change_requests({
-						count: requestsOfTheMenu.waiting.length,
-					})}
-					data-testid="tool-menu-change-requests"
-					onClick={() => toolOfTheMenu && showChangeRequests(toolOfTheMenu)}
-				>
-					{#snippet media()}
-						<MdiIcon path={mdiInboxArrowDownOutline} size={22} />
-					{/snippet}
-				</ListItem>
-			{/if}
-			{#if requestsOfTheMenu?.mine}
-				<ListItem
-					title={{
-						waiting: m.tool_my_request_waiting(),
-						accepted: m.tool_my_request_accepted(),
-						declined: m.tool_my_request_declined(),
-					}[requestsOfTheMenu.mine.state]}
-					data-testid="tool-menu-my-request"
-					data-state={requestsOfTheMenu.mine.state}
-				>
-					{#snippet media()}
-						<MdiIcon path={mdiSendClockOutline} size={22} />
-					{/snippet}
-				</ListItem>
-			{/if}
+			<!-- Everything else, and the changes suggested, are on its page. -->
+			<ListItem
+				link="#"
+				noChevron
+				popoverClose
+				title={m.tool_manage()}
+				after={toolOfTheMenu &&
+				$changeRequests[toolOfTheMenu.id]?.waiting.length
+					? String($changeRequests[toolOfTheMenu.id].waiting.length)
+					: undefined}
+				data-testid="tool-menu-manage"
+				onClick={() => toolOfTheMenu && showToolManagement(toolOfTheMenu)}
+			>
+				{#snippet media()}
+					<MdiIcon path={mdiCogOutline} size={22} />
+				{/snippet}
+			</ListItem>
 			<ListItem
 				link="#"
 				noChevron
 				popoverClose
 				data-testid="tool-menu-delete"
-				onClick={() => toolOfTheMenu && confirmDelete(toolOfTheMenu)}
+				onClick={() => toolOfTheMenu && deleteTool(toolOfTheMenu)}
 			>
 				{#snippet media()}
 					<span class="text-color-red"
