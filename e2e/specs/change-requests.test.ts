@@ -18,7 +18,7 @@ import {
 	toolFile,
 	untilToolShown,
 } from '../setup/flows.ts';
-import { localRelay, type Relay } from '../setup/relay.ts';
+import { type Relay, localRelay } from '../setup/relay.ts';
 
 /** What the stand-in coding agent tells the author a change request does. */
 const DESCRIBED = "Canvia el nom de l'eina i la salutació.";
@@ -132,22 +132,40 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await opening();
 		await app.page('tool-editor-page');
 		await app.$('editor-end-talk').click();
-		await app.$('editor-typed').waitForDisplayed();
+		await typed(app).waitForDisplayed();
 	}
 
+	// Framework7's own text box, which takes an id and no test id.
+	const typed = (app: App) => app.browser.$('#editor-typed');
+
+	/** Says the tool is called `name`, in a talk, as nothing else renames it
+	 * in the editor, and goes back to typing. */
 	async function rename(app: App, name: string) {
-		await app.$('editor-name').click();
-		await dialog(app).$('input').setValue(name);
-		await dialog(app).$$('.dialog-button')[1].click();
+		await app.browser.execute(
+			named => window.toolApiForTests.standInVoice({ named }),
+			name,
+		);
+		await app.$('editor-talk').click();
 		await app.browser.waitUntil(
-			async () => (await app.$('editor-name').getText()).trim() === name,
+			async () =>
+				(await app.browser.execute(() =>
+					window.toolApiForTests.lastNamed(),
+				)) === name,
 			{ timeoutMsg: `the tool was never called ${name}` },
 		);
+		await app.$('editor-end-talk').click();
+		await typed(app).waitForDisplayed();
+	}
+
+	/** Taps the bottom right button that ends editing, and says yes to it. */
+	async function finishEditing(app: App, testId: string) {
+		await app.$(testId).click();
+		await dialog(app).$$('.dialog-button')[1].click();
 	}
 
 	/** Types a change and waits for the editor to answer it. */
 	async function ask(app: App, change: string, answer: string) {
-		await app.$('editor-typed').setValue(change);
+		await typed(app).setValue(change);
 		await app.$('editor-send').click();
 		await app.browser.waitUntil(
 			async () =>
@@ -161,14 +179,11 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await openEditorAtHome(joan!, () => toolAction(joan!, 'edit'));
 		await edit(joan!);
 		assert.equal(
-			(await joan!.$('editor-done').getText()).trim(),
+			await joan!.$('editor-done').getAttribute('aria-label'),
 			'Proposa el canvi',
 		);
-		await joan!.$('editor-done').click();
+		await finishEditing(joan!, 'editor-done');
 		await joan!.page('launcher-page');
-		// He is told it went to the author.
-		await dialog(joan!).$('.dialog-button').click();
-		await dialog(joan!).waitForExist({ reverse: true });
 	}
 
 	/** Marta's app starts, hears of the request on its own, and she opens
@@ -205,9 +220,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	});
 
 	step('someone else installs it from the author', async () => {
-		joan = await App.launch(joansDevice, relay, [
-			await sharedLink(marta!),
-		]);
+		joan = await App.launch(joansDevice, relay, [await sharedLink(marta!)]);
 		await agreeToInstall(joan, SYNC_TIMEOUT);
 		await untilToolShown(joan, 60_000);
 		await leaveTool(joan);
@@ -249,10 +262,6 @@ describe('a change someone asks the author for, from editing to everyone having 
 		"opening it shows the change in the editor, as the author's agent describes it",
 		async () => {
 			await openEditorAtHome(marta!, () => tapRequest(marta!));
-			assert.equal(
-				(await marta!.$('editor-name').getText()).trim(),
-				'Compra de la setmana',
-			);
 			assert.match(
 				await marta!.$('editor-conversation').getText(),
 				new RegExp(DESCRIBED),
@@ -261,7 +270,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	);
 
 	step('accepting it publishes it, and the page has nothing left', async () => {
-		await marta!.$('editor-accept').click();
+		await finishEditing(marta!, 'editor-accept');
 		await marta!.page('change-requests-page');
 		await marta!.$('change-requests-empty').waitForDisplayed();
 		await marta!.browser.back();
@@ -290,19 +299,16 @@ describe('a change someone asks the author for, from editing to everyone having 
 			// Meanwhile the author changes the tool herself.
 			await openEditorAtHome(marta!, () => toolAction(marta!, 'edit'));
 			await rename(marta!, 'Compra i sopar');
-			await marta!.$('editor-done').click();
+			await finishEditing(marta!, 'editor-done');
 			await marta!.page('launcher-page');
 
 			await martaOpensChangeRequests();
 			const request = marta!.$('change-request');
 			assert.equal(await request.getAttribute('data-outdated'), 'true');
 			await openEditorAtHome(marta!, () => tapRequest(marta!));
-			// The draft is the request on the newest version: her name stays.
-			assert.equal(
-				(await marta!.$('editor-name').getText()).trim(),
-				'Compra i sopar',
-			);
-			await marta!.$('editor-accept').click();
+			// The draft is the request on the newest version: her name stays, as
+			// the tile says once it is accepted.
+			await finishEditing(marta!, 'editor-accept');
 			await marta!.page('change-requests-page');
 			await marta!.browser.back();
 			await marta!.page('launcher-page');

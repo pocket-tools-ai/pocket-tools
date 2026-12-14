@@ -19,6 +19,7 @@ interface Watched {
 
 // A tool's subscriptions end with its node, so they are kept per opening.
 const watchedByTool = new Map<string, Map<string, Watched>>();
+let lastNamed = '';
 
 function watch<T>(
 	toolId: string,
@@ -58,15 +59,26 @@ const toolApiForTests = {
 	setTheme,
 	/** A voice and a dictation where there is no voice model to talk to.
 	 * The voice hears someone talk, shows `heard` as what they said and
-	 * `said` as its answer, and asks for the change `requested`. Dictation
+	 * `said` as its answer, and asks for the change `requested`. It names
+	 * the tool `named`, as when someone says what it is called. Dictation
 	 * hears `heard`. */
-	standInVoice: ({ heard = '', said = '', requested = '' } = {}) => {
+	standInVoice: ({
+		heard = '',
+		said = '',
+		requested = '',
+		named = '',
+	} = {}) => {
 		const talking = () => 0.45 + 0.25 * Math.sin(performance.now() / 180);
 		standInVoice(async (_session, options) => {
 			setTimeout(() => {
 				if (heard) options.onHeard(heard, true);
 				if (said) options.onSaid(said, true);
 				if (requested) options.calls.requestChange(requested).catch(() => {});
+				if (named)
+					options.calls
+						.nameTool(named)
+						.then(() => (lastNamed = named))
+						.catch(() => {});
 			});
 			return {
 				setListening: () => {},
@@ -83,6 +95,8 @@ const toolApiForTests = {
 			};
 		});
 	},
+	/** The name the stand-in voice last gave a tool, once it was given. */
+	lastNamed: () => lastNamed,
 	/** The link the person gets when they share the tool. */
 	shareLink: () => backend.shareTool(onlyToolId()),
 	call: (method: string, args: unknown[]) =>

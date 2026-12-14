@@ -93,13 +93,15 @@ describe('the tool editor, talked and typed to', () => {
 
 	step('ending the talk leaves the text box, and what was said', async () => {
 		await app!.$('editor-end-talk').click();
-		await app!.$('editor-typed').waitForDisplayed();
+		await app!.browser.$('#editor-typed').waitForDisplayed();
 		assert.ok(!(await app!.$('editor-end-talk').isExisting()));
 		await untilLines([['agent', 'Quina eina fem avui?']]);
 	});
 
 	step('the text box takes what is typed', async () => {
-		await app!.$('editor-typed').setValue('Una llista de la compra amb preus');
+		await app!.browser
+			.$('#editor-typed')
+			.setValue('Una llista de la compra amb preus');
 	});
 
 	step('what is sent is answered in the same conversation', async () => {
@@ -109,7 +111,7 @@ describe('the tool editor, talked and typed to', () => {
 			['person', 'Una llista de la compra amb preus'],
 			['agent', 'De moment no he canviat res.'],
 		]);
-		assert.equal(await app!.$('editor-typed').getValue(), '');
+		assert.equal(await app!.browser.$('#editor-typed').getValue(), '');
 	});
 
 	step('a change asked for by voice runs until it is stopped', async () => {
@@ -118,9 +120,10 @@ describe('the tool editor, talked and typed to', () => {
 			requested: 'Fes el fons verd',
 		});
 		await app!.$('editor-talk').click();
-		await app!.$('editor-changing').waitForDisplayed();
+		// While it runs, the mic is what stops it.
+		await app!.$('editor-stop').waitForDisplayed();
 		await app!.$('editor-stop').click();
-		await app!.$('editor-changing').waitForDisplayed({ reverse: true });
+		await app!.$('editor-stop').waitForExist({ reverse: true });
 		await untilLines([
 			['agent', 'Quina eina fem avui?'],
 			['person', 'Una llista de la compra amb preus'],
