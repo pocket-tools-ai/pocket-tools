@@ -102,6 +102,9 @@
 	// The editor opens in its first talk, shown getting ready from the start
 	// rather than at home for the moment before it begins.
 	let firstTalkPending = true;
+	// The bars grow into each other only once the person switches, not as the
+	// editor first shows one.
+	let switched = $state(false);
 
 	/** Whether the phone's store has a plan for the models. */
 	let hasPlan = false;
@@ -324,6 +327,7 @@
 	}
 
 	async function typeInstead() {
+		switched = true;
 		endTalk();
 		await tick();
 		document.querySelector<HTMLElement>('#editor-typed')?.focus();
@@ -509,7 +513,7 @@
 
 <Page
 	name="tool-editor"
-	class="tool-editor"
+	class={switched ? 'tool-editor switched' : 'tool-editor'}
 	pageContent={false}
 	data-testid="tool-editor-page"
 >
@@ -595,7 +599,10 @@
 						<Link
 							iconOnly
 							class="talk"
-							onclick={() => talk(true)}
+							onclick={() => {
+								switched = true;
+								talk(true);
+							}}
 							aria-label={m.editor_talk()}
 							data-testid="editor-talk"
 						>
@@ -1008,7 +1015,11 @@
 	/* The way back to talking sits inside the text box, at its end. */
 	:global(.page.tool-editor .messagebar-area) {
 		position: relative;
-		/* It grows out of the switch, which sits where its middle is. */
+	}
+
+	/* Once the person switches, the box grows out of the switch, which sits
+	   where its middle is: not as the editor opens. */
+	:global(.page.tool-editor.switched .messagebar-area) {
 		animation: grow-from-switch 0.2s ease-out;
 	}
 
@@ -1025,7 +1036,7 @@
 	}
 
 	/* And the switch comes back where the box was. */
-	.switch {
+	:global(.switched) .switch {
 		animation: switch-returns 0.2s ease-out;
 	}
 
@@ -1044,8 +1055,8 @@
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		:global(.page.tool-editor .messagebar-area),
-		.switch {
+		:global(.page.tool-editor.switched .messagebar-area),
+		:global(.switched) .switch {
 			animation: none;
 		}
 	}
