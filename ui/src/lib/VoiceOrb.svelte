@@ -9,7 +9,7 @@
 	import MdiIcon from './MdiIcon.svelte';
 	import type { Voice } from './voice/voice';
 
-	/** Who is talking, as a circle that moves with their voice: a ring that
+	/** Who is talking, as an icon that moves with their voice: a halo that
 	 * swells with the person's while they are listened to, bars that move
 	 * with the model's while it speaks, and a turning arc while a request
 	 * runs. */
@@ -73,15 +73,16 @@
 </div>
 
 <style>
+	/* Drawn as the bar's other icons are, in its colour on its ground, and
+	   only the halo and the bars move. */
 	.orb {
 		--level: 0;
-		--size: 56px;
+		--size: 44px;
 		position: relative;
 		display: grid;
 		place-items: center;
 		width: var(--size);
 		height: var(--size);
-		color: var(--f7-theme-color);
 	}
 
 	.halo,
@@ -101,15 +102,6 @@
 		display: grid;
 		place-items: center;
 		inset: 6px;
-		background: var(--f7-page-bg-color, #fff);
-		box-shadow: inset 0 0 0 2px var(--f7-theme-color);
-	}
-
-	/* The model speaks: the circle fills, and its bars move with it. */
-	.speaking .core {
-		background: var(--f7-theme-color);
-		color: var(--f7-page-bg-color, #fff);
-		box-shadow: none;
 	}
 
 	.bars {
@@ -127,9 +119,8 @@
 		transition: height 60ms linear;
 	}
 
-	/* Nobody is heard: the circle is grey and still. */
+	/* Nobody is heard: it is still and faded. */
 	.muted {
-		color: var(--f7-text-color, currentColor);
 		opacity: 0.5;
 	}
 
@@ -137,22 +128,18 @@
 		background: none;
 	}
 
-	.muted .core {
-		box-shadow: inset 0 0 0 2px currentColor;
-	}
-
 	/* Getting ready: it breathes. */
 	.connecting .halo {
 		animation: breathe 1.6s ease-in-out infinite;
 	}
 
-	/* A request runs: an arc turns around the circle. */
+	/* A request runs: an arc turns around it. */
 	.working .halo {
 		background: conic-gradient(
 			var(--f7-theme-color) 0 25%,
-			rgb(from var(--f7-theme-color) r g b / 15%) 25% 100%
+			transparent 25% 100%
 		);
-		mask: radial-gradient(circle, transparent 62%, #000 63%);
+		mask: radial-gradient(circle, transparent 90%, #000 91%);
 		animation: turn 1.1s linear infinite;
 	}
 

@@ -26,7 +26,7 @@
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import VoiceOrb, { type Talk } from '../lib/VoiceOrb.svelte';
 	import { backend } from '../lib/backend';
-	import { toast } from '../lib/dialogs';
+	import { orTellWhy, toast } from '../lib/dialogs';
 	import { escapeHtml } from '../lib/html';
 	import { m } from '../lib/paraglide/messages.js';
 	import { getLocale } from '../lib/paraglide/runtime.js';
@@ -415,19 +415,14 @@
 	 * the screen. */
 	let settling = $state(false);
 
-	/** Hands the draft in, or drops it, by `work`. If it fails, the person is
-	 * told why under `failedTitle`, and it gives `undefined`. */
+	/** Hands the draft in, or drops it, by `work`, as `orTellWhy`. */
 	async function settle<T>(
 		failedTitle: string,
 		work: () => Promise<T>,
 	): Promise<T | undefined> {
 		settling = true;
 		try {
-			return await work();
-		} catch (error) {
-			const why = error instanceof Error ? error.message : String(error);
-			f7.dialog.alert(escapeHtml(why), failedTitle);
-			return undefined;
+			return await orTellWhy(failedTitle, work);
 		} finally {
 			settling = false;
 		}
@@ -500,7 +495,12 @@
 	}
 </script>
 
-<Page name="tool-editor" pageContent={false} data-testid="tool-editor-page">
+<Page
+	name="tool-editor"
+	class="tool-editor"
+	pageContent={false}
+	data-testid="tool-editor-page"
+>
 	<div class="editor">
 		<!-- The tool takes the screen: that is where changes show. -->
 		<div class={running === 'change' ? 'tool changing' : 'tool'}>
@@ -515,40 +515,38 @@
 		</div>
 
 		<div class="dock">
-			<div class="said">
-				<div
-					class="conversation"
-					bind:this={scroller}
-					aria-live="polite"
-					data-testid="editor-conversation"
-				>
-					<Messages init={false}>
-						<!-- Until anything is said, what the editor would ask. -->
-						{#if conversation.length === 0}
-							<Message
-								type="received"
-								text={begins ? m.editor_new_tool_question() : m.editor_hint()}
-								first
-								last
-								tail
-							/>
-						{/if}
-						{#each conversation as line, at (line.id)}
-							<Message
-								type={line.from === 'person' ? 'sent' : 'received'}
-								text={line.text}
-								typing={line.awaiting !== undefined}
-								first={!sameAsBefore(at)}
-								last={!sameAsAfter(at)}
-								tail={!sameAsAfter(at)}
-								class={line.awaiting ? 'awaiting' : ''}
-								data-testid={line.from === 'person'
-									? 'editor-person-line'
-									: 'editor-agent-line'}
-							/>
-						{/each}
-					</Messages>
-				</div>
+			<div
+				class="conversation"
+				bind:this={scroller}
+				aria-live="polite"
+				data-testid="editor-conversation"
+			>
+				<Messages init={false}>
+					<!-- Until anything is said, what the editor would ask. -->
+					{#if conversation.length === 0}
+						<Message
+							type="received"
+							text={begins ? m.editor_new_tool_question() : m.editor_hint()}
+							first
+							last
+							tail
+						/>
+					{/if}
+					{#each conversation as line, at (line.id)}
+						<Message
+							type={line.from === 'person' ? 'sent' : 'received'}
+							text={line.text}
+							typing={line.awaiting !== undefined}
+							first={!sameAsBefore(at)}
+							last={!sameAsAfter(at)}
+							tail={!sameAsAfter(at)}
+							class={line.awaiting ? 'awaiting' : ''}
+							data-testid={line.from === 'person'
+								? 'editor-person-line'
+								: 'editor-agent-line'}
+						/>
+					{/each}
+				</Messages>
 			</div>
 		</div>
 
@@ -742,11 +740,6 @@
 			calc(var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px));
 	}
 
-	.said {
-		display: flex;
-		align-items: center;
-	}
-
 	/* Only the last of what was said shows: the tool is what matters here,
 	   and the rest is a scroll up. */
 	.conversation {
@@ -801,7 +794,7 @@
 	}
 
 	/* Both bars as tall, in voice and in text: room for the circle's halo. */
-	:global(.page[data-name='tool-editor']) {
+	:global(.page.tool-editor) {
 		--f7-toolbar-height: 76px;
 		--f7-messagebar-height: 76px;
 		--f7-messagebar-textarea-height: 48px;
@@ -809,7 +802,7 @@
 
 	/* Every button the same, in both bars: each bar would size its own from
 	   its height. */
-	:global(.page[data-name='tool-editor'] .toolbar-pane) {
+	:global(.page.tool-editor .toolbar-pane) {
 		/* A row of its own in every look: Material lays panes out as nothing. */
 		display: flex;
 		align-items: center;
@@ -819,17 +812,17 @@
 	}
 
 	/* Material has no glass: a tonal pill in its place. */
-	:global(.md .page[data-name='tool-editor'] .toolbar-pane) {
+	:global(.md .page.tool-editor .toolbar-pane) {
 		background: color-mix(in srgb, var(--f7-theme-color) 18%, transparent);
 	}
 
-	:global(.page[data-name='tool-editor'] .toolbar .toolbar-inner),
-	:global(.page[data-name='tool-editor'] .messagebar .toolbar-inner) {
+	:global(.page.tool-editor .toolbar .toolbar-inner),
+	:global(.page.tool-editor .messagebar .toolbar-inner) {
 		padding-left: 16px;
 		padding-right: 16px;
 	}
 
-	:global(.page[data-name='tool-editor'] .toolbar-pane .link) {
+	:global(.page.tool-editor .toolbar-pane .link) {
 		width: 48px;
 		min-width: 48px;
 		height: 48px;
@@ -838,7 +831,7 @@
 
 	/* The buttons on one line in both bars, the middle of a one-line bar: the
 	   text bar grows up from there. */
-	:global(.page[data-name='tool-editor'] .toolbar.talking .toolbar-inner) {
+	:global(.page.tool-editor .toolbar.talking .toolbar-inner) {
 		justify-content: space-between;
 		top: 0;
 		height: 100%;
@@ -857,6 +850,7 @@
 
 	/* As big as the other buttons, the circle in it a little smaller. */
 	.mic {
+		position: relative;
 		display: grid;
 		place-items: center;
 		/* Framework7 stretches every button across its row. */
@@ -868,23 +862,9 @@
 		cursor: pointer;
 	}
 
-	/* On the glass as the other buttons' icons are, without a ring or a fill:
-	   the bars of its voice too, as it speaks. */
-	.mic :global(.orb) {
-		--size: 44px;
-		color: inherit;
-	}
-
-	.mic :global(.orb .core),
-	.mic :global(.orb.speaking .core) {
-		background: none;
-		box-shadow: none;
-		color: inherit;
-	}
-
 	/* Readable over the conversation it grows into: some webviews barely
 	   blur the glass. */
-	:global(.page[data-name='tool-editor'] .messagebar textarea) {
+	:global(.page.tool-editor .messagebar textarea) {
 		/* Three lines, and then it scrolls: Framework7 sizes it inline, and a
 		   maximum still holds over that. */
 		max-height: 88px;
@@ -895,23 +875,23 @@
 	}
 
 	/* Material's own rules for these outrank the ones above. */
-	:global(.page[data-name='tool-editor'] .messagebar .toolbar-inner),
-	:global(.md .page[data-name='tool-editor'] .messagebar .toolbar-inner) {
+	:global(.page.tool-editor .messagebar .toolbar-inner),
+	:global(.md .page.tool-editor .messagebar .toolbar-inner) {
 		padding: 14px 16px;
 		align-items: flex-end;
 	}
 
-	:global(.md .page[data-name='tool-editor'] .messagebar .toolbar-inner) {
+	:global(.md .page.tool-editor .messagebar .toolbar-inner) {
 		gap: 16px;
 	}
 
-	:global(.md .page[data-name='tool-editor'] .messagebar-area) {
+	:global(.md .page.tool-editor .messagebar-area) {
 		margin-top: 0;
 		margin-bottom: 0;
 	}
 
 	/* Filled as the panes are, or it fades into the panel. */
-	:global(.md .page[data-name='tool-editor'] .messagebar textarea) {
+	:global(.md .page.tool-editor .messagebar textarea) {
 		background-color: color-mix(
 			in srgb,
 			var(--f7-theme-color) 18%,
@@ -920,8 +900,8 @@
 	}
 
 	/* The panel's tint under both bars, not a ground of their own. */
-	:global(.page[data-name='tool-editor'] .toolbar),
-	:global(.page[data-name='tool-editor'] .messagebar) {
+	:global(.page.tool-editor .toolbar),
+	:global(.page.tool-editor .messagebar) {
 		--f7-toolbar-bg-color: transparent;
 		--f7-bars-bg-color: transparent;
 		--f7-messagebar-bg-color: transparent;
@@ -930,7 +910,7 @@
 
 	/* Send, and quit and save, make room for each other: the pane and the text
 	   box grow and shrink with them. */
-	:global(.page[data-name='tool-editor'] .toolbar-pane .link.swap) {
+	:global(.page.tool-editor .toolbar-pane .link.swap) {
 		overflow: hidden;
 		transition:
 			width 0.2s ease,
@@ -938,36 +918,32 @@
 			opacity 0.2s ease;
 	}
 
-	:global(.page[data-name='tool-editor'] .toolbar-pane .link.swap.away) {
+	:global(.page.tool-editor .toolbar-pane .link.swap.away) {
 		width: 0;
 		min-width: 0;
 		opacity: 0;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
-		:global(.page[data-name='tool-editor'] .toolbar-pane .link.swap) {
+		:global(.page.tool-editor .toolbar-pane .link.swap) {
 			transition: none;
 		}
 	}
 
 	/* In the text bar the buttons keep to the box's last line as it grows. */
-	:global(.page[data-name='tool-editor'] .messagebar .toolbar-pane) {
+	:global(.page.tool-editor .messagebar .toolbar-pane) {
 		align-self: flex-end;
 	}
 
 	/* iOS blurs and fades what is under its bars: here that is the
 	   conversation, which the panel already sets apart. */
-	:global(.page[data-name='tool-editor'] .toolbar::before),
-	:global(.page[data-name='tool-editor'] .toolbar::after) {
+	:global(.page.tool-editor .toolbar::before),
+	:global(.page.tool-editor .toolbar::after) {
 		display: none;
 	}
 
 	/* The stop square in the mic's place, while a change runs. */
-	.mic {
-		position: relative;
-	}
-
-	:global(.page[data-name='tool-editor'] .toolbar-pane .link.working) {
+	:global(.page.tool-editor .toolbar-pane .link.working) {
 		position: relative;
 		overflow: visible;
 	}
