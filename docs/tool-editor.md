@@ -28,20 +28,23 @@ what matters, so it takes the screen.
   open.
 - At the bottom, **one bar**, Framework7's own, so each platform's look
   draws it its way (glass on iOS). Its buttons are all one size, on one
-  line, in both modes:
-  - **Voice**: the keyboard on the left, the mic in the middle of the
-    screen, and **Quit** (✕) and **Save** (a floppy disk) together on the
-    right. The mic moves with whoever talks: a halo swells with the
-    person's voice, bars move with the voice's, it breathes while the
-    voice gets ready, and fades while muted. Tapping it mutes. The
+  line, in both modes. **Quit** (✕) is always at the bottom left and
+  **Save** (a floppy disk) at the bottom right.
+  - **Voice**: in the middle of the screen, a switch: the mic, and the
+    keyboard beside it. The mic moves with whoever talks: a halo swells
+    with the person's voice, bars move with the voice's, it breathes while
+    the voice gets ready, and fades while muted. Tapping it mutes. The
     keyboard ends the talk.
-  - **Text**: the waveform on the left starts a talk, then the text box,
-    then Quit and Save. Once something is typed, Quit and Save make room
-    for a round **Send**; Enter sends too. The box grows up to three lines,
-    over the conversation, and the tool keeps its room.
+  - **Text**: the text box between Quit and Save, with a waveform inside
+    it at its end, which starts a talk. Once something is typed, the
+    waveform goes and Save makes room for a round **Send**; Enter sends
+    too. The box grows up to three lines, over the conversation, and the
+    tool keeps its room.
+  - The two cross-fade into each other, the box growing out of the switch
+    and the switch back out of the box.
 - **While a change runs**, the tool stays as it is until it reloads
   changed. In voice the mic becomes **Stop**, an arc turning round a stop
-  square; in text Stop is the only button on the right. Stop throws the
+  square; in text Stop takes Save's place. Stop throws the
   change away.
 - **Save** asks first, saying who gets it ("Tothom qui té l'eina els
   rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
@@ -49,8 +52,8 @@ what matters, so it takes the screen.
   name is given by voice ("call it Compra").
 - **Opening the editor** starts a live talk, the same for a new tool as
   for one that exists: the voice asks "Quina eina fem avui?" for a new
-  one, and what to change for one that exists. The person can switch to
-  typing at any time.
+  one, and what to change for one that exists. It opens showing the talk
+  getting ready, and the person can switch to typing at any time.
 - With no microphone, no voice, or no plan, the waveform says why it can't,
   or offers the sign-in or the plan, and typing works as ever.
 
