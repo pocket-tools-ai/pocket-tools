@@ -11,43 +11,48 @@ Long-press a tool in the launcher → **Edit**. Or **+**, which opens the
 editor on a new tool at once.
 
 It works as the chat apps with a voice do (ChatGPT, Claude, Gemini Live):
-text is home, and a live talk is a moment in the same conversation.
+talking and typing are two ways into the same conversation. The tool is
+what matters, so it takes the screen.
 
-- A bar on top with **Close** (✕), the tool's name and **Save** (for
-  anyone but the tool's author, **Suggest change**), and the
-  tool under it, inset with rounded corners, running as it would outside
-  the editor. Tapping the name renames the tool. So does saying "call it
-  Compra".
-- Under the tool, **the conversation**: what the person typed or said, on
-  the right, and what the editor answered, on the left, in one history that
-  scrolls. While a request runs its answer is three dots and what it is
-  doing ("Canviant l'eina…"), and then the coding model's sentence on what
-  changed, or its answer to a question. It lasts while the editor is open.
-- A change greys the tool out for the seconds it takes, with "Canviant
-  l'eina…" over it and a **Stop** button under that, and the tool then
-  reloads changed. Stop throws the change away.
-- At the bottom, **home**: a text box with two buttons.
-  - **Send** takes what is typed to the coding model as a change request;
-    one that is a question is answered without a change. Enter sends too.
-  - **Dictate** (a microphone) writes down what the person says into the
-    text box, after what is there, for them to change before sending. A
-    check ends it.
-  - **Talk** (a waveform), in Send's place while the box is empty, starts a
-    live talk.
-- **A live talk**: the bottom becomes a circle that moves with whoever
-  talks, between **Mute** and **End** (✕). A ring swells with the person's
-  voice while they are heard; the circle fills, with bars that move with
-  the voice, while the voice answers; an arc turns while a change or a
-  question runs; it breathes while the voice gets ready, and greys while
-  muted. What the person says shows in the conversation as they say it,
-  and what the voice says under it. Ending goes back home, and what was
-  said stays.
+- **The tool** fills the top of the screen, edge to edge, running as it
+  would outside the editor, its bottom corners rounded over the editor's
+  tinted ground. A new tool shows nothing until a change makes it
+  something.
+- Under it, **the conversation**: a strip of bubbles a couple of lines
+  tall, what the person typed or said on the right and what the editor
+  answered on the left. It follows the newest and scrolls up for the rest.
+  Before anything is said, it shows what the editor would ask ("Quina eina
+  fem avui?" for a new tool). While a request runs its bubble says
+  "Canviant l'eina…" with dots, and then the coding model's sentence on
+  what changed, or its answer to a question. It lasts while the editor is
+  open.
+- At the bottom, **one bar**, Framework7's own, so each platform's look
+  draws it its way (glass on iOS). Its buttons are all one size, on one
+  line, in both modes:
+  - **Voice**: the keyboard on the left, the mic in the middle of the
+    screen, and **Quit** (✕) and **Save** (a floppy disk) together on the
+    right. The mic moves with whoever talks: a halo swells with the
+    person's voice, bars move with the voice's, it breathes while the
+    voice gets ready, and fades while muted. Tapping it mutes. The
+    keyboard ends the talk.
+  - **Text**: the waveform on the left starts a talk, then the text box,
+    then Quit and Save. Once something is typed, Quit and Save make room
+    for a round **Send**; Enter sends too. The box grows up to three lines,
+    over the conversation, and the tool keeps its room.
+- **While a change runs**, the tool stays as it is until it reloads
+  changed. In voice the mic becomes **Stop**, an arc turning round a stop
+  square; in text Stop is the only button on the right. Stop throws the
+  change away.
+- **Save** asks first, saying who gets it ("Tothom qui té l'eina els
+  rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
+  or "Acceptat". **Quit** asks first only if something changed. A tool's
+  name is given by voice ("call it Compra").
 - **Opening the editor** starts a live talk, the same for a new tool as
   for one that exists: the voice asks "Quina eina fem avui?" for a new
-  one, and what to change for one that exists. The person can end it and
-  type instead.
-- With no microphone, no voice, or no plan, Talk and Dictate say why they
-  can't, or offer the sign-in or the plan, and typing works as ever.
+  one, and what to change for one that exists. The person can switch to
+  typing at any time.
+- With no microphone, no voice, or no plan, the waveform says why it can't,
+  or offers the sign-in or the plan, and typing works as ever.
 
 ## The two models
 
@@ -55,8 +60,9 @@ A voice model in front, a coding model behind. The voice model is fast and
 knows nothing about the tool. The coding model is slow and knows it all. The
 voice model reaches the coding model through exactly two typed calls:
 
-- **`request_change(request)`** always edits. The tool greys out, and it
-  reloads when the call comes back with a sentence on what changed.
+- **`request_change(request)`** always edits. Stop takes the mic's place,
+  and the tool reloads when the call comes back with a sentence on what
+  changed.
 - **`ask_question(question)`** never edits: the coding model gets the same
   files but only the tools that read them, and comes back with an answer.
 
@@ -64,8 +70,8 @@ So the app knows, before the coding model has done anything, whether the
 tool is about to change.
 
 A third call never reaches the coding model: **`name_tool(name)`** writes
-`name` in the draft's `manifest.json` at once, and the bar shows it. Tapping
-the name in the bar does the same. A name given while a change runs is
+`name` in the draft's `manifest.json` at once; it is the only way to rename a
+tool in the editor, which shows no name. A name given while a change runs is
 written once the change is over. Since a name changes without the coding
 model, a tool that shows its own name reads it from `manifest.json`.
 
@@ -86,12 +92,10 @@ without `genesis.json` and `history/`, which are the app's to write.
   [Editing](tool-versions.md)): the author's becomes the tool's newest
   version; anyone else's goes to the author as a change request. It changes nothing
   on their device until the author accepts it. So for anyone but the
-  author the button doesn't say Save: it is **Suggest change** ("Proposa
-  el canvi"), in words, the counterpart of the author's Suggested changes,
-  and while it goes it says "Sending…" rather than "Saving…". The editor
-  knows which one to show from the tool: whether this device is its
-  author.
-- **Close**, or leaving the editor, drops the draft.
+  author Save is **Suggest change** ("Proposa el canvi"): its confirm says
+  the author gets it, and its toast "Enviat a l'autor". The editor knows
+  which one it is from the tool: whether this device is its author.
+- **Quit**, or leaving the editor, drops the draft.
 
 ### What the draft runs on
 
@@ -326,6 +330,10 @@ A talk is not cut short:
   any.
 
 ### Dictation
+
+The editor no longer offers it: the mic is the one microphone on its
+screen, for a live talk. It is kept for whenever typing wants a voice
+again.
 
 There is no speech recognition in the webview on Linux, so dictation is a
 talk with the Live API of its own (`gemini-dictation.ts`), through the same
