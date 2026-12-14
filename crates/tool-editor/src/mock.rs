@@ -33,6 +33,7 @@ pub struct MockTopic {
     pub key: String,
 }
 
+#[derive(Clone)]
 struct Held {
     topic: MockTopic,
     ops: Vec<Op>,
@@ -44,6 +45,9 @@ struct Held {
     members: Vec<Member>,
 }
 
+/// Cloned for a render of a draft mid-change, which runs on a copy of its own:
+/// whatever the page writes as it loads stays in the copy.
+#[derive(Clone)]
 pub struct MockBackend {
     me: String,
     /// What the tool stored in the editor, with what it said each is.
@@ -126,6 +130,10 @@ impl MockBackend {
 
     /// The draft changed. With other rules, what was written here under the
     /// ones before is gone; the copied data stays.
+    pub fn tool(&self) -> &Arc<Tool> {
+        &self.tool
+    }
+
     pub fn use_tool(&mut self, tool: Arc<Tool>) {
         if tool.rules_hash() != self.tool.rules_hash() {
             for held in &mut self.topics {

@@ -12,7 +12,7 @@ use tool_editor::{
     scripted::{Scripted, asks, says},
 };
 
-use super::{Editors, EditorsError, Finished};
+use super::{Editors, EditorsError, Finished, StandIn};
 use crate::tools::test_device::{
     Device, MemRelay, add_item, file_of, items, shopping_list, until, until_items,
 };
@@ -39,7 +39,9 @@ fn draft(editors: &Editors, editor_id: &str, path: &str) -> String {
 }
 
 async fn items_topic(editors: &Editors, editor_id: &str) -> String {
-    let topic = editors.call(editor_id, "topic", &[json!("items")]).await;
+    let topic = editors
+        .call(editor_id, StandIn::Shown, "topic", &[json!("items")])
+        .await;
     topic.unwrap().as_str().unwrap().to_string()
 }
 
@@ -56,7 +58,12 @@ fn texts(logs: &[Log]) -> Vec<String> {
 /// What the draft on show sees in its shopping list: every item's text.
 async fn shown_items(editors: &Editors, editor_id: &str) -> Vec<String> {
     let topic = items_topic(editors, editor_id).await;
-    let mut logs = Box::pin(editors.watch_logs(editor_id, topic).unwrap());
+    let mut logs = Box::pin(
+        editors
+            .watch_logs(editor_id, StandIn::Shown, topic)
+            .await
+            .unwrap(),
+    );
     texts(&logs.next().await.unwrap())
 }
 
@@ -68,7 +75,9 @@ async fn write_shown(
 ) -> Result<Value, EditorsError> {
     let topic = items_topic(editors, editor_id).await;
     let args = [json!(topic), json!("add-item"), payload];
-    editors.call(editor_id, "createOperation", &args).await
+    editors
+        .call(editor_id, StandIn::Shown, "createOperation", &args)
+        .await
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -81,7 +90,12 @@ async fn the_draft_hears_all_its_logs_first_and_then_what_each_call_added() {
     let (_model, editors) = editors();
     let editor = editors.open(&marta.tools, &compra).await.unwrap();
     let topic = items_topic(&editors, &editor).await;
-    let mut logs = Box::pin(editors.watch_logs(&editor, topic).unwrap());
+    let mut logs = Box::pin(
+        editors
+            .watch_logs(&editor, StandIn::Shown, topic)
+            .await
+            .unwrap(),
+    );
 
     assert_eq!(texts(&logs.next().await.unwrap()), ["pomes"]);
     write_shown(&editors, &editor, json!({ "text": "llet" }))
@@ -518,4 +532,56 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     .await;
     marta.close().await;
     joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    add_item(&marta, &compra, "pomes").await;
+    marta.tools.close(&compra).await;
+    let (asked, mut requests) = tokio::sync::mpsc::unbounded_channel();
+    let editors =
+        Editors::new(Some(Scripted::saying(Vec::new()))).rendering_in(Box::new(move |render| {
+            asked
+                .send(render.clone())
+                .map_err(|error| error.to_string())
+        }));
+    let editor = editors.open(&marta.tools, &compra).await.unwrap();
+    let items = [json!("items")];
+    editors
+        .call(&editor, StandIn::Rendered, "topic", &items)
+        .await
+        .unwrap_err();
+
+    let files = (*super::locked(&editors.session(&editor).unwrap().shown)).clone();
+    let renderer = editors.renders.for_editor(&editor);
+    let rendering = tokio::spawn(async move { renderer.render(&files).await });
+    let render = requests.recv().await.unwrap();
+    let topic = editors
+        .call(&editor, StandIn::Rendered, "topic", &items)
+        .await
+        .unwrap();
+    let args = [topic.clone(), json!("add-item"), json!({ "text": "llet" })];
+    editors
+        .call(&editor, StandIn::Rendered, "createOperation", &args)
+        .await
+        .unwrap();
+    let topic = topic.as_str().unwrap().to_string();
+    let mut rendered = Box::pin(
+        editors
+            .watch_logs(&editor, StandIn::Rendered, topic)
+            .await
+            .unwrap(),
+    );
+    assert_eq!(texts(&rendered.next().await.unwrap()), ["llet", "pomes"]);
+    assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
+
+    editors.render_answered(
+        render.request,
+        crate::renders::PageShown::NotRendered("seen".to_string()),
+    );
+    rendering.await.unwrap().unwrap_err();
+    marta.close().await;
 }

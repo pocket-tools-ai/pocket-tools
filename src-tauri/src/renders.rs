@@ -73,6 +73,11 @@ impl Renders {
         })
     }
 
+    /// What the editor's check renders now, and the request rendering it.
+    pub fn being_rendered(&self, editor_id: &str) -> Option<(u64, Arc<ToolBundle>)> {
+        locked(&self.being_rendered).get(editor_id).cloned()
+    }
+
     /// One file of what the editor's check renders now.
     pub fn file(&self, editor_id: &str, path: &str) -> Option<Vec<u8>> {
         let files = locked(&self.being_rendered).get(editor_id)?.1.clone();

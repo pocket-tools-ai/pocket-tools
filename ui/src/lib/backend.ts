@@ -278,6 +278,13 @@ export class Backend {
 		return this.toolUrl(`${editorId}.render`, path);
 	}
 
+	/** What answers the calls of the page a check renders: a copy of the
+	 * editor's stand-in backend, on the files rendered, apart from the draft
+	 * on show. */
+	renderApi(editorId: string) {
+		return new ToolApi({ render: editorId });
+	}
+
 	/** Hands the check what came of rendering the draft it asked for. */
 	draftRendered(request: number, page: PageShown) {
 		return invoke<void>('draft_rendered', { request, page });

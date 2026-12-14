@@ -5,9 +5,11 @@ import type { EphemeralMessage, ToolLog, ToolMember, ToolOp } from './backend';
 import { subscribe } from './subscriptions';
 
 /** Whose calls these are: those of an open tool, answered from its
- * network, or of the draft on show in a tool editor, answered from the
- * editor's stand-in backend. */
-export type ToolApiTarget = { tool: string } | { editor: string };
+ * network; of the draft on show in a tool editor, answered from the
+ * editor's stand-in backend; or of the page a tool editor's check renders,
+ * answered from a copy of it on the files rendered. */
+export type ToolApiTarget =
+	{ tool: string } | { editor: string } | { render: string };
 
 /** What the app answers when a tool in its sandbox calls the tool API.
  * Which calls there are is the app's to know: they go through as made. */

@@ -254,9 +254,11 @@ Its tools:
   errors from the start, waits for the page to load and settle for a
   second, measures it, and posts what it found to the interface, which
   hands it back with `draft_rendered`.
-- The rendered page's calls through the tool API reach the editor's
-  stand-in backend, as the draft on show does: what it writes as it loads
-  is kept there as anything written in the editor is.
+- The rendered page's calls through the tool API reach a copy of the
+  editor's stand-in backend, made for each render on the rules of the files
+  rendered: the draft on show still runs on the last finished change, whose
+  rules a change may be replacing. The copy has what was written in the
+  editor so far, and what the page writes as it loads stays in it.
 - **Only a draft is checked so.** The fuzzer is the author's check on
   rules while they are written. A device plays a tool's scenarios once,
   before installing it; updating or opening it only compiles it, and it

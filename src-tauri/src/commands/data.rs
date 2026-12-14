@@ -13,15 +13,19 @@ use tokio_stream::wrappers::WatchStream;
 use tool::api::{self, Log, Member};
 use tool_node::{EphemeralMessage, TopicId};
 
-use crate::{editors::Editors, tools::Tools};
+use crate::{
+    editors::{Editors, StandIn},
+    tools::Tools,
+};
 
-/// Whose calls these are: those of an open tool, or of the draft on show in
-/// a tool editor.
+/// Whose calls these are: those of an open tool, of the draft on show in a
+/// tool editor, or of the page a tool editor's check renders.
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Target {
     Tool(String),
     Editor(String),
+    Render(String),
 }
 
 /// Starts the tool's network; it runs until the tool is closed.
@@ -52,7 +56,12 @@ pub async fn tool_call(
             let node = tools.node(&tool_id).await?;
             Ok(api::call(&mut &*node, &method, &args).await?)
         }
-        Target::Editor(editor_id) => Ok(editors.call(&editor_id, &method, &args).await?),
+        Target::Editor(editor_id) => Ok(editors
+            .call(&editor_id, StandIn::Shown, &method, &args)
+            .await?),
+        Target::Render(editor_id) => Ok(editors
+            .call(&editor_id, StandIn::Rendered, &method, &args)
+            .await?),
     }
 }
 
@@ -86,7 +95,16 @@ pub async fn subscribe_to_logs(
             logs.map(|logs| logs.map_err(|error| error.to_string()))
                 .boxed()
         }
-        Target::Editor(editor_id) => editors.watch_logs(&editor_id, topic)?.map(Ok).boxed(),
+        Target::Editor(editor_id) => editors
+            .watch_logs(&editor_id, StandIn::Shown, topic)
+            .await?
+            .map(Ok)
+            .boxed(),
+        Target::Render(editor_id) => editors
+            .watch_logs(&editor_id, StandIn::Rendered, topic)
+            .await?
+            .map(Ok)
+            .boxed(),
     };
     Ok(logs)
 }
@@ -105,7 +123,16 @@ pub async fn subscribe_to_members(
             let members = tools.node(&tool_id).await?.members(&topic).await?;
             WatchStream::new(members).map(Ok).boxed()
         }
-        Target::Editor(editor_id) => editors.watch_members(&editor_id, topic)?.map(Ok).boxed(),
+        Target::Editor(editor_id) => editors
+            .watch_members(&editor_id, StandIn::Shown, topic)
+            .await?
+            .map(Ok)
+            .boxed(),
+        Target::Render(editor_id) => editors
+            .watch_members(&editor_id, StandIn::Rendered, topic)
+            .await?
+            .map(Ok)
+            .boxed(),
     };
     Ok(members)
 }

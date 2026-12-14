@@ -68,7 +68,7 @@
 	<!-- Not inert: that could keep the probe's hit tests from finding anything. -->
 	<div class="screen" aria-hidden="true">
 		<ToolFrame
-			api={backend.draftApi(editorId)}
+			api={backend.renderApi(editorId)}
 			src={backend.renderUrl(editorId, 'index.html')}
 			bind:frame={frames[request]}
 		/>
