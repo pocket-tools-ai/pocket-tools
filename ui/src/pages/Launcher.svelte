@@ -189,7 +189,13 @@
 	}
 </script>
 
-<Page name="launcher" data-testid="launcher-page">
+<!-- The tool menu goes with the launcher: in Material it has no backdrop, and
+     + could open the editor under it. -->
+<Page
+	name="launcher"
+	data-testid="launcher-page"
+	onPageBeforeOut={() => f7.popover.close('.tool-menu')}
+>
 	<Navbar title={m.launcher_title()}>
 		{#if theme.ios}
 			<NavRight>
