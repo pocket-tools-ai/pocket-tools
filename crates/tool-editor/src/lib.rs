@@ -13,6 +13,7 @@ mod gateway;
 mod merge;
 mod mock;
 mod model;
+mod render;
 #[cfg(feature = "test-support")]
 pub mod scripted;
 mod tools;
@@ -26,6 +27,7 @@ pub use gateway::{GatewayModel, Session};
 pub use merge::{Conflict, Merged, merge};
 pub use mock::{MockBackend, MockTopic};
 pub use model::{Block, Message, Model, ModelError, Request, Role, ToolSpec};
+pub use render::{NotRendered, PageFinding, RenderReport, Renderer};
 use tools::{Draft, Mode};
 
 const INSTRUCTIONS: &str = include_str!("instructions.md");
@@ -82,6 +84,7 @@ impl Exchange {
 /// One session of editing a tool: the draft, and the conversation so far.
 pub struct Editor {
     model: Arc<dyn Model>,
+    renderer: Arc<dyn Renderer>,
     /// The version the draft began as, and comes after.
     running: Arc<Tool>,
     /// The draft before any change.
@@ -95,7 +98,8 @@ pub struct Editor {
 
 impl Editor {
     /// Starts editing `running`, the version of the tool this device runs.
-    pub fn new(model: Arc<dyn Model>, running: Arc<Tool>) -> Self {
+    /// `renderer` shows the draft each time it is checked.
+    pub fn new(model: Arc<dyn Model>, renderer: Arc<dyn Renderer>, running: Arc<Tool>) -> Self {
         let files = running
             .files()
             .iter()
@@ -105,6 +109,7 @@ impl Editor {
         let began = ToolBundle::new(files).expect("a tool's files are inside the tool");
         Editor {
             model,
+            renderer,
             running,
             draft: began.clone(),
             began,
@@ -360,7 +365,8 @@ impl Editor {
                 let Block::ToolUse { id, name, input } = block else {
                     continue;
                 };
-                let outcome = tools::run(name, input, draft, &self.running, mode).await;
+                let outcome =
+                    tools::run(name, input, draft, &self.running, &*self.renderer, mode).await;
                 let is_error = outcome.is_err();
                 results.push(Block::ToolResult {
                     tool_use_id: id.clone(),
@@ -382,12 +388,12 @@ impl Editor {
             }
             // It says it is done. It is, once what it changed passes.
             if !draft.checked {
-                let report = tools::check(&draft.files, &self.running).await;
-                draft.checked = report.valid;
-                if !report.valid {
+                let checked = tools::check(&draft.files, &self.running, &*self.renderer).await;
+                draft.checked = checked.report.valid;
+                if !checked.report.valid {
                     messages.push(Message::user(format!(
                         "The check does not pass, so the person cannot see this change yet. Fix every problem and check again.\n{}",
-                        tools::told(&report)
+                        tools::told(&checked)
                     )));
                     continue;
                 }

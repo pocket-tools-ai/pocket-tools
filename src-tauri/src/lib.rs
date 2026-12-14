@@ -6,6 +6,7 @@ mod filesystem;
 mod links;
 mod opened_files;
 mod pending_installs;
+mod renders;
 mod sharing;
 mod tool_protocol;
 #[cfg(desktop)]
@@ -180,7 +181,16 @@ pub fn run() {
                 }),
             }));
             let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
-            app.manage(editors::Editors::new(gateway.model()));
+            let renders_in = app.handle().clone();
+            // Only the launcher's window renders: a tool's own window runs
+            // the same interface, and would render each draft again.
+            let ask_to_render: renders::AskToRender = Box::new(move |asked| {
+                use tauri::Emitter;
+                renders_in
+                    .emit_to("main", renders::RENDER_EVENT, asked)
+                    .map_err(|error| error.to_string())
+            });
+            app.manage(editors::Editors::new(gateway.model()).rendering_in(ask_to_render));
             app.manage(gateway);
             app.manage(node);
             app.manage(sharing);
@@ -227,6 +237,7 @@ pub fn run() {
             commands::editor::stop_request,
             commands::editor::finish_editing,
             commands::editor::discard_editing,
+            commands::editor::draft_rendered,
             commands::gateway::voice_session,
             commands::gateway::google_client,
             commands::gateway::sign_in,

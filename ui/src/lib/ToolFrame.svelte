@@ -3,13 +3,16 @@
 	import type { ToolApi } from './tool-api';
 
 	/** Shows the tool at `src`, and answers its calls with `api`. */
-	let { api, src }: { api: ToolApi; src: string } = $props();
+	let {
+		api,
+		src,
+		frame = $bindable(),
+	}: { api: ToolApi; src: string; frame?: HTMLIFrameElement } = $props();
 
 	// The frame keeps none of the app's storage, so the app's Framework7 in
 	// the tool learns the chosen look from its address.
 	const themedSrc = $derived(`${src}?theme=${chosenTheme()}`);
 
-	let frame = $state<HTMLIFrameElement>();
 	const stopUpdates = new Map<number, () => void>();
 
 	interface ToolMessage {

@@ -43,6 +43,12 @@ const TOOL_BLOBS_PREFIX: &str = "__blobs/";
 /// After the id of a tool editor, where a tool's id would be: the files of
 /// its draft.
 const DRAFT_SUFFIX: &str = ".draft";
+/// After the id of a tool editor: the files its check renders, which may be
+/// mid-change and other than the draft on show.
+const RENDER_SUFFIX: &str = ".render";
+/// Runs first in the page a check renders, to tell the app what it found.
+const RENDER_PROBE: &str = include_str!("../../toolkit/render-probe.js");
+const RENDERED_PAGE: &str = "index.html";
 
 // Android and Windows serve custom schemes as http://<scheme>.localhost.
 #[cfg(any(windows, target_os = "android"))]
@@ -121,9 +127,40 @@ fn blob_response(shown: Option<ShownBlob>) -> Response<Vec<u8>> {
     }
 }
 
+/// Puts the probe in a page before anything of the tool's: after the start
+/// of its `<head>`, or else of its `<html>`, or else after its doctype, so
+/// the page does not fall into quirks mode.
+fn with_probe(page: &[u8]) -> Vec<u8> {
+    fn after_tag(lowercase: &str, name: &str) -> Option<usize> {
+        let mut from = 0;
+        while let Some(found) = lowercase[from..].find(name) {
+            let start = from + found;
+            let next = lowercase[start + name.len()..].chars().next();
+            if matches!(next, Some(c) if c == '>' || c.is_ascii_whitespace()) {
+                return Some(start + lowercase[start..].find('>')? + 1);
+            }
+            from = start + name.len();
+        }
+        None
+    }
+    let page = String::from_utf8_lossy(page);
+    let lowercase = page.to_ascii_lowercase();
+    let at = after_tag(&lowercase, "<head")
+        .or_else(|| after_tag(&lowercase, "<html"))
+        .or_else(|| after_tag(&lowercase, "<!doctype"))
+        .unwrap_or(0);
+    format!(
+        "{}<script>{RENDER_PROBE}</script>{}",
+        &page[..at],
+        &page[at..]
+    )
+    .into_bytes()
+}
+
 /// Answers `tool://localhost/<tool id>/<file path>` from the tool's files,
-/// and `tool://localhost/<editor id>.draft/<file path>` from the draft of a
-/// tool editor.
+/// `tool://localhost/<editor id>.draft/<file path>` from the draft of a
+/// tool editor, and `tool://localhost/<editor id>.render/<file path>` from
+/// what its check renders.
 pub async fn respond(
     tools: &impl ToolBlobs,
     editors: &Editors,
@@ -132,7 +169,8 @@ pub async fn respond(
     let Some((id, file_path)) = uri_path.trim_start_matches('/').split_once('/') else {
         return status(StatusCode::NOT_FOUND);
     };
-    let draft_of = id.strip_suffix(DRAFT_SUFFIX);
+    let rendered_by = id.strip_suffix(RENDER_SUFFIX);
+    let draft_of = id.strip_suffix(DRAFT_SUFFIX).or(rendered_by);
     if file_path == TOOL_API_PATH {
         return file_response(file_path, TOOL_API.as_bytes().to_vec());
     }
@@ -156,9 +194,17 @@ pub async fn respond(
             None => status(StatusCode::NOT_FOUND),
         };
     }
-    let contents = match draft_of {
-        Some(editor_id) => editors.draft_file(editor_id, file_path),
-        None => tools.tool_file(id, file_path).await,
+    let contents = match (rendered_by, draft_of) {
+        (Some(editor_id), _) => {
+            editors
+                .rendered_file(editor_id, file_path)
+                .map(|contents| match file_path {
+                    RENDERED_PAGE => with_probe(&contents),
+                    _ => contents,
+                })
+        }
+        (None, Some(editor_id)) => editors.draft_file(editor_id, file_path),
+        (None, None) => tools.tool_file(id, file_path).await,
     };
     match contents {
         Some(contents) => file_response(file_path, contents),
@@ -245,6 +291,42 @@ mod tests {
         }
         let missing = respond(&device, &format!("/{TOOL_ID}/__framework7/nope.js")).await;
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn the_probe_goes_before_anything_of_the_tools() {
+        let probed = |page: &str| String::from_utf8(with_probe(page.as_bytes())).unwrap();
+        let probe = format!("<script>{RENDER_PROBE}</script>");
+
+        let page = probed(
+            "<!DOCTYPE html>\n<HTML lang=\"ca\"><Head>\n<script type=\"module\" src=\"app.js\"></script></head><body><header>x</header></body></HTML>",
+        );
+        assert!(page.starts_with(&format!(
+            "<!DOCTYPE html>\n<HTML lang=\"ca\"><Head>{probe}\n<script"
+        )));
+
+        let page = probed("<!doctype html><html><header>x</header><body></body></html>");
+        assert!(page.starts_with(&format!("<!doctype html><html>{probe}<header>")));
+
+        assert!(
+            probed("<!doctype html><h1>Hola</h1>")
+                .starts_with(&format!("<!doctype html>{probe}<h1>"))
+        );
+        assert_eq!(probed("<h1>Hola</h1>"), format!("{probe}<h1>Hola</h1>"));
+    }
+
+    #[test]
+    fn the_probe_never_ends_its_own_script() {
+        assert!(!RENDER_PROBE.to_ascii_lowercase().contains("</script"));
+    }
+
+    #[tokio::test]
+    async fn what_no_check_renders_is_not_found() {
+        let response = respond(&with_tool(), "/some-editor.render/index.html").await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        // The tool API and Framework7 are there as in any tool.
+        let api = respond(&with_tool(), "/some-editor.render/__api.js").await;
+        assert_eq!(api.status(), StatusCode::OK);
     }
 
     #[tokio::test]

@@ -21,7 +21,10 @@ use tool::{
 };
 use tool_editor::{Change, Conflict, Editor, EditorError, MockBackend, MockTopic, Model, blank};
 
-use crate::tools::{EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
+use crate::{
+    renders::{AskToRender, PageShown, Renders},
+    tools::{EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime},
+};
 
 /// What a new tool's name may be.
 const MAX_NAME_CHARS: usize = 80;
@@ -115,10 +118,15 @@ pub struct Editors {
     /// through.
     model: Option<Arc<dyn Model>>,
     sessions: Mutex<HashMap<String, Arc<Session>>>,
+    renders: Arc<Renders>,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().expect("nothing panics while holding it")
+}
+
+fn new_editor_id() -> String {
+    uuid::Uuid::new_v4().to_string()
 }
 
 fn tool_name(asked: &str) -> Result<String, EditorsError> {
@@ -151,11 +159,29 @@ async fn show(session: &Session, editor: &Editor, change: &Change) -> Result<(),
 }
 
 impl Editors {
+    /// Without `rendering_in`, a check renders nothing, and says so.
     pub fn new(model: Option<Arc<dyn Model>>) -> Self {
         Editors {
             model,
             sessions: Mutex::default(),
+            renders: Renders::new(None),
         }
+    }
+
+    /// Has each check render the draft through `ask`.
+    pub fn rendering_in(mut self, ask: AskToRender) -> Self {
+        self.renders = Renders::new(Some(ask));
+        self
+    }
+
+    /// One file of what a check of the editor renders now.
+    pub fn rendered_file(&self, editor_id: &str, path: &str) -> Option<Vec<u8>> {
+        self.renders.file(editor_id, path)
+    }
+
+    /// What the interface found when it rendered a draft.
+    pub fn render_answered(&self, request: u64, page: PageShown) {
+        self.renders.answered(request, page);
     }
 
     fn session(&self, editor_id: &str) -> Result<Arc<Session>, EditorsError> {
@@ -169,6 +195,7 @@ impl Editors {
 
     fn start(
         &self,
+        editor_id: String,
         tool_id: Option<String>,
         editor: Editor,
         backend: MockBackend,
@@ -185,7 +212,6 @@ impl Editors {
             backend_changed: watch::Sender::new(()),
             stop: Notify::new(),
         };
-        let editor_id = uuid::Uuid::new_v4().to_string();
         locked(&self.sessions).insert(editor_id.clone(), Arc::new(session));
         editor_id
     }
@@ -246,7 +272,9 @@ impl Editors {
             }
             backend.copy_in(topic, data.ops, members);
         }
-        let mut editor = Editor::new(model, running.clone());
+        let editor_id = new_editor_id();
+        let renderer = self.renders.for_editor(&editor_id);
+        let mut editor = Editor::new(model, renderer, running.clone());
         let change_request = match change_request {
             None => None,
             Some(tried) => {
@@ -262,7 +290,7 @@ impl Editors {
             }
         };
         let tool_id = Some(tool_id.to_string());
-        Ok(self.start(tool_id, editor, backend, change_request))
+        Ok(self.start(editor_id, tool_id, editor, backend, change_request))
     }
 
     /// Starts editing a tool that does not exist yet: a blank one called
@@ -273,8 +301,10 @@ impl Editors {
         let running = compiled(blank(&tool_name(name)?)).await?;
         let backend = MockBackend::new(tools.me()?, running.clone());
         // A tool made from nothing begins with a name for the time being.
-        let editor = Editor::new(model, running).with_placeholder_name();
-        Ok(self.start(None, editor, backend, None))
+        let editor_id = new_editor_id();
+        let renderer = self.renders.for_editor(&editor_id);
+        let editor = Editor::new(model, renderer, running).with_placeholder_name();
+        Ok(self.start(editor_id, None, editor, backend, None))
     }
 
     /// Calls the draft `name`, at once, also while a change runs: then it is

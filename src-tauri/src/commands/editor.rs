@@ -6,6 +6,7 @@ use tauri::State;
 use super::CommandError;
 use crate::{
     editors::{Editors, Finished, Resolved},
+    renders::PageShown,
     tools::Tools,
 };
 
@@ -130,4 +131,11 @@ pub async fn describe_change_request(
     editor_id: String,
 ) -> Result<String, CommandError> {
     Ok(editors.describe(&editor_id).await?)
+}
+
+/// What the interface found when it rendered a draft for the coding
+/// agent's check, as `request` asked.
+#[tauri::command]
+pub fn draft_rendered(editors: State<'_, Editors>, request: u64, page: PageShown) {
+    editors.render_answered(request, page);
 }

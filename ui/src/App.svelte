@@ -5,6 +5,7 @@
 	import { installSharedTools } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
 	import { chosenTheme } from './lib/theme';
+	import ToolRenderer from './lib/ToolRenderer.svelte';
 	import routes from './routes';
 
 	const THEME_COLOR = '#2f6f5e';
@@ -53,3 +54,6 @@
 <App {...params}>
 	<View main url={firstPage} mdSwipeBack />
 </App>
+{#if !toolOfThisWindow}
+	<ToolRenderer />
+{/if}

@@ -3,8 +3,8 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use serde_json::{Value, json};
 use tool::{Tool, ToolBundle};
 use tool_editor::{
-    Block, Editor, EditorError, Role,
-    scripted::{Scripted, Sent, asks, says},
+    Block, Editor, EditorError, NotRendered, PageFinding, RenderReport, Role,
+    scripted::{Scripted, ScriptedRenderer, Sent, asks, says},
 };
 
 const AUTHOR: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -69,7 +69,11 @@ async fn a_change_edits_the_draft_and_says_what_changed() {
         asks("check", json!({})),
         says("El títol ara diu Llista."),
     ]);
-    let mut editor = Editor::new(model.clone(), shopping_list());
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        shopping_list(),
+    );
 
     let change = editor.request_change("que el títol digui Llista").await;
 
@@ -117,7 +121,11 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
         ),
         says("Ara cal més d'una lletra."),
     ]);
-    let mut editor = Editor::new(model.clone(), shopping_list());
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        shopping_list(),
+    );
 
     let change = editor.request_change("cal més d'una lletra").await.unwrap();
 
@@ -127,6 +135,63 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
     let told = model.sent()[2].messages.last().unwrap().text();
     assert!(told.starts_with("The check does not pass"));
     assert!(told.contains(VALIDATE));
+}
+
+#[tokio::test]
+async fn an_error_on_the_page_keeps_a_change_from_being_done() {
+    let model = Scripted::saying(vec![
+        retitle(),
+        asks("check", json!({})),
+        says("Fet."),
+        says("Ara sí."),
+    ]);
+    let broken = RenderReport {
+        errors: vec![PageFinding {
+            kind: "uncaught-exception".to_string(),
+            at: "app.js:1".to_string(),
+            message: "items is not defined".to_string(),
+        }],
+        layout: vec![PageFinding {
+            kind: "covers-text".to_string(),
+            at: "a.fab".to_string(),
+            message: "it covers \"Res encara\"".to_string(),
+        }],
+        outline: vec!["h1 \"Llista\" 0,0 390×44".to_string()],
+    };
+    let renderer = ScriptedRenderer::showing(Ok(broken));
+    let mut editor = Editor::new(model.clone(), renderer.clone(), shopping_list());
+
+    let checking = editor.request_change("que el títol digui Llista");
+    // The model's own check sees the page as the change has it so far.
+    let check_seen = async {
+        while model.sent().len() < 3 {
+            tokio::task::yield_now().await;
+        }
+        renderer.from_now_on(Ok(RenderReport::default()));
+    };
+    let (change, ()) = tokio::join!(checking, check_seen);
+
+    assert_eq!(change.unwrap().said, "Ara sí.");
+    let rendered = renderer.rendered();
+    assert_eq!(rendered[0].read("index.html").unwrap(), "<h1>Llista</h1>");
+    let sent = model.sent();
+    let (report, _) = &results(&sent[2])[0];
+    let report: Value = serde_json::from_str(report).unwrap();
+    assert_eq!(report["valid"], false);
+    assert_eq!(report["problems"][0]["kind"], "uncaught-exception");
+    assert_eq!(report["notes"][0]["kind"], "covers-text");
+    assert_eq!(report["on_screen"][0], "h1 \"Llista\" 0,0 390×44");
+}
+
+#[tokio::test]
+async fn a_tool_that_could_not_be_rendered_still_passes() {
+    let model = Scripted::saying(vec![retitle(), says("Fet.")]);
+    let renderer = ScriptedRenderer::showing(Err(NotRendered("it took too long".to_string())));
+    let mut editor = Editor::new(model.clone(), renderer, shopping_list());
+
+    let change = editor.request_change("que el títol digui Llista").await;
+
+    assert!(change.unwrap().changed);
 }
 
 /// The files of an operation that ticks an item off, with this rule.
@@ -157,7 +222,11 @@ async fn the_check_tries_the_rules_on_made_up_operations() {
     ));
     script.push(says("Ara es poden marcar les coses com a fetes."));
     let model = Scripted::saying(script);
-    let mut editor = Editor::new(model.clone(), shopping_list());
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        shopping_list(),
+    );
 
     let change = editor.request_change("vull marcar coses com a fetes").await;
 
@@ -181,7 +250,7 @@ async fn a_change_that_never_passes_changes_nothing() {
     )];
     script.extend((0..40).map(|_| says("Fet.")));
     let model = Scripted::saying(script);
-    let mut editor = Editor::new(model, shopping_list());
+    let mut editor = Editor::new(model, ScriptedRenderer::finding_nothing(), shopping_list());
 
     let change = editor.request_change("trenca-ho").await;
 
@@ -202,7 +271,11 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
         asks("check", json!({})),
         says("Fet."),
     ]);
-    let mut editor = Editor::new(model.clone(), running.clone());
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        running.clone(),
+    );
 
     editor.request_change("cal més d'una lletra").await.unwrap();
 
@@ -226,7 +299,11 @@ async fn a_question_reads_and_cannot_change() {
         asks("read_file", json!({ "path": "index.html" })),
         says("Diu Hola."),
     ]);
-    let mut editor = Editor::new(model.clone(), shopping_list());
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        shopping_list(),
+    );
 
     let answer = editor.ask("què diu el títol?").await.unwrap();
 
@@ -261,7 +338,7 @@ async fn what_the_app_keeps_is_out_of_reach() {
     ]);
     let running = shopping_list();
     assert!(running.files().contains_key("genesis.json"));
-    let mut editor = Editor::new(model.clone(), running);
+    let mut editor = Editor::new(model.clone(), ScriptedRenderer::finding_nothing(), running);
 
     let change = editor.request_change("fes-te teu aquesta eina").await;
 
@@ -280,7 +357,11 @@ async fn what_the_app_keeps_is_out_of_reach() {
 async fn a_change_dropped_midway_leaves_nothing() {
     // After its edit the model never answers: the person stops the change.
     let model = Scripted::saying(vec![retitle()]);
-    let mut editor = Editor::new(model.clone(), shopping_list());
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        shopping_list(),
+    );
 
     let stopped = tokio::time::timeout(
         Duration::from_millis(100),
@@ -308,7 +389,11 @@ async fn it_remembers_what_was_asked_before() {
         says("Diu Llista."),
         says("Res a canviar."),
     ]);
-    let mut editor = Editor::new(model.clone(), shopping_list());
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        shopping_list(),
+    );
 
     editor
         .request_change("que el títol digui Llista")
@@ -340,7 +425,11 @@ async fn it_remembers_what_was_asked_before() {
 
 #[test]
 fn renaming_writes_the_name_and_keeps_an_icon_of_its_own() {
-    let mut editor = Editor::new(Scripted::saying(Vec::new()), shopping_list());
+    let mut editor = Editor::new(
+        Scripted::saying(Vec::new()),
+        ScriptedRenderer::finding_nothing(),
+        shopping_list(),
+    );
 
     editor.rename("Llista de la compra").unwrap();
 
@@ -357,7 +446,11 @@ fn renaming_writes_the_name_and_keeps_an_icon_of_its_own() {
 #[test]
 fn a_blank_tools_letter_follows_its_name() {
     let blank = Arc::new(tool_editor::blank("Eina nova").compile().unwrap());
-    let mut editor = Editor::new(Scripted::saying(Vec::new()), blank);
+    let mut editor = Editor::new(
+        Scripted::saying(Vec::new()),
+        ScriptedRenderer::finding_nothing(),
+        blank,
+    );
 
     editor.rename("compra").unwrap();
 
@@ -371,7 +464,12 @@ async fn the_first_change_names_a_tool_whose_name_holds_its_place() {
         says("El títol ara diu Llista."),
         says("Res a canviar."),
     ]);
-    let mut editor = Editor::new(model.clone(), shopping_list()).with_placeholder_name();
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        shopping_list(),
+    )
+    .with_placeholder_name();
 
     editor.request_change("una llista").await.unwrap();
     editor.request_change("deixa-ho així").await.unwrap();
@@ -385,7 +483,12 @@ async fn the_first_change_names_a_tool_whose_name_holds_its_place() {
 #[tokio::test]
 async fn a_tool_renamed_first_is_not_named_again() {
     let model = Scripted::saying(vec![retitle(), says("El títol ara diu Llista.")]);
-    let mut editor = Editor::new(model.clone(), shopping_list()).with_placeholder_name();
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        shopping_list(),
+    )
+    .with_placeholder_name();
 
     editor.rename("Compres").unwrap();
     let change = editor.request_change("una llista").await.unwrap();

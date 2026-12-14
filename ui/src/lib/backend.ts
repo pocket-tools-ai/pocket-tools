@@ -104,6 +104,23 @@ export interface Change {
 	name: string;
 }
 
+/** Something the render probe found on the page. */
+export interface PageFinding {
+	kind: string;
+	at: string;
+	message: string;
+}
+
+/** What a draft's page showed once it loaded and settled, as the probe in
+ * it measured. */
+export interface RenderReport {
+	errors: PageFinding[];
+	layout: PageFinding[];
+	outline: string[];
+}
+
+export type PageShown = { rendered: RenderReport } | { notRendered: string };
+
 /** What became of a tool editor's draft when the person was done. */
 /** The author's draft is published; anyone else's goes to the author. */
 export type Finished =
@@ -253,6 +270,17 @@ export class Backend {
 	/** What answers the draft's calls: the editor's stand-in backend. */
 	draftApi(editorId: string) {
 		return new ToolApi({ editor: editorId });
+	}
+
+	/** Where the files a tool editor's check renders are served from, with a
+	 * probe in `index.html` that reports what the page shows. */
+	renderUrl(editorId: string, path: string) {
+		return this.toolUrl(`${editorId}.render`, path);
+	}
+
+	/** Hands the check what came of rendering the draft it asked for. */
+	draftRendered(request: number, page: PageShown) {
+		return invoke<void>('draft_rendered', { request, page });
 	}
 
 	/** Opens every tool's network for a moment, so that change requests and

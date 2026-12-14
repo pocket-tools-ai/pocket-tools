@@ -84,7 +84,7 @@ Everyone who has the tool runs the same rules on every operation, so that nobody
 
 `scenarios.json` is `{ "<topic-type>": [ { "name": "milk", "author": "anna", "type": "add-item", "payload": { "text": "Llet" } }, { "type": "remove-item", "payload": { "item": "nothing" }, "refused": true } ] }`: steps played in order, each expected to be accepted unless it says `"refused": true`. A step's `name` stands for its hash in later payloads. When you change rules, keep it true to them.
 
-`check` reports `problems`, which must all be fixed before a change can be shown, and `notes`, which are worth a look.
+`check` reports `problems`, which must all be fixed before a change can be shown, and `notes`, which are worth a look. It also loads the tool on a phone-sized screen: errors on the page are problems; layout findings are notes, so fix those that are mistakes and leave those you meant; `on_screen` lists what the person would see.
 
 # Writing a tool well
 

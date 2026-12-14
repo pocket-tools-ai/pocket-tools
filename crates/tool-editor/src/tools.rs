@@ -10,7 +10,10 @@ use tool_fuzzer::{
     report::{self, Report},
 };
 
-use crate::model::ToolSpec;
+use crate::{
+    model::ToolSpec,
+    render::{self, CheckReport, Renderer},
+};
 
 /// What the draft's own files may weigh together. The app's limits on a
 /// version are looser; this keeps a model from filling the phone.
@@ -99,7 +102,7 @@ pub(crate) fn specs(mode: Mode) -> Vec<ToolSpec> {
         },
         ToolSpec {
             name: "check",
-            description: "Runs every check the tool must pass before the person can see the change: its files make a tool, its rules compile, its scenarios hold, and made-up operations do not trip its rules. Answers { valid, problems, notes }.",
+            description: "Runs every check the tool must pass before the person can see the change: its files make a tool, its rules compile, its scenarios hold, made-up operations do not trip its rules, and its page loads on a phone-sized screen without errors. Answers { valid, problems, notes, on_screen }: errors on the page are problems; what the layout looks like (text something covers, the page wider than the screen, text cut short, small tap targets) are notes, since some are on purpose; on_screen lists the visible elements with their boxes.",
             input_schema: json!({ "type": "object", "properties": {} }),
         },
     ]);
@@ -133,21 +136,28 @@ fn own_path(input: &Value) -> Result<&str, String> {
     Ok(path)
 }
 
-/// Every check on the draft as the version it would become after `running`.
-pub(crate) async fn check(files: &ToolBundle, running: &Arc<Tool>) -> Report {
+/// Every check on the draft as the version it would become after `running`,
+/// and the draft rendered as it is now, mid-change.
+pub(crate) async fn check(
+    files: &ToolBundle,
+    running: &Arc<Tool>,
+    renderer: &dyn Renderer,
+) -> CheckReport {
     let next = files.clone().as_version_after(running);
-    let checked = tokio::task::spawn_blocking(move || report::check(next, CHECK_SEED)).await;
-    checked.unwrap_or_else(|error| {
+    let checked = tokio::task::spawn_blocking(move || report::check(next, CHECK_SEED));
+    let (checked, rendered) = tokio::join!(checked, renderer.render(files));
+    let report = checked.unwrap_or_else(|error| {
         Report::refusing(Finding::new(
             "check-crashed",
             "",
             format!("checking the tool failed: {error}"),
         ))
-    })
+    });
+    render::fold(report, rendered)
 }
 
-pub(crate) fn told(report: &Report) -> String {
-    serde_json::to_string_pretty(report).expect("a report is plain data")
+pub(crate) fn told(checked: &CheckReport) -> String {
+    serde_json::to_string_pretty(checked).expect("a report is plain data")
 }
 
 /// Does what the model asked for. What it answers goes back to the model,
@@ -157,6 +167,7 @@ pub(crate) async fn run(
     input: &Value,
     draft: &mut Draft,
     running: &Arc<Tool>,
+    renderer: &dyn Renderer,
     mode: Mode,
 ) -> Result<String, String> {
     let told_why = |error: tool::BundleError| error.to_string();
@@ -167,9 +178,9 @@ pub(crate) async fn run(
             return Err("this is a question: nothing can change while it is answered".to_string());
         }
         "check" => {
-            let report = check(&draft.files, running).await;
-            draft.checked = report.valid;
-            return Ok(told(&report));
+            let checked = check(&draft.files, running, renderer).await;
+            draft.checked = checked.report.valid;
+            return Ok(told(&checked));
         }
         "write_file" | "edit_file" | "delete_file" => {}
         _ => return Err(format!("there is no tool called {name}")),

@@ -215,7 +215,7 @@ Its tools:
 | `write_file` | writes a whole file, new or not | |
 | `edit_file` | replaces the one place some text appears in a file | |
 | `delete_file` | removes a file | |
-| `check` | everything a draft must pass: it compiles, its scenarios hold, and made-up operations against its rules | |
+| `check` | everything a draft must pass: it compiles, its scenarios hold, made-up operations against its rules, and its page rendered on a phone-sized screen | |
 
 - **`check` runs on the phone**, on the draft as the version it would become
   (`tool_fuzzer::report`): the rules compiling and the scenarios holding,
@@ -223,6 +223,36 @@ Its tools:
   every `validate.js` on made-up operations.
   A change is not done until the check passes: if the model stops with edits
   it has not checked, the loop checks for it and hands back what failed.
+- **`check` also renders the draft**, as it is at that moment of the change,
+  not as last shown, while the rest of the check runs. It answers
+  `{ valid, problems, notes, on_screen }`:
+  - Uncaught exceptions, unhandled rejections, `console.error` and
+    resources that failed to load are **problems**: the change is not done
+    until there are none.
+  - What the layout looks like is only **notes**, since much of it is on
+    purpose (a floating button over a list): text something is drawn over,
+    the page reaching past the screen's width, text cut short, and tap
+    targets under 32 px.
+  - `on_screen` lists the visible elements, one per line: tag and classes,
+    box, and the first words of their text, up to 80 lines.
+  - A draft that could not be rendered, or took more than ten seconds, is a
+    note that says so. It never fails the check.
+- **How it is rendered.** The editor's renderer is behind a trait
+  (`Renderer`), handed to it with the model; tests give one that finds
+  nothing. In the app the files being checked are served apart from the
+  draft on show, at `<editor id>.render`, and the app asks the interface
+  for them with an event (`render-draft`) carrying a request id. The
+  interface (`ToolRenderer.svelte`, once, at the root, in the launcher's
+  window only) loads them in a frame of 390×844 out of sight, sandboxed and
+  answered as the draft on show is. The interface can't look into the
+  frame, so the page looks at itself: at that address alone, `index.html`
+  gets a probe (`toolkit/render-probe.js`) as its first script, which notes
+  errors from the start, waits for the page to load and settle for a
+  second, measures it, and posts what it found to the interface, which
+  hands it back with `draft_rendered`.
+- The rendered page's calls through the tool API reach the editor's
+  stand-in backend, as the draft on show does: what it writes as it loads
+  is kept there as anything written in the editor is.
 - **Only a draft is checked so.** The fuzzer is the author's check on
   rules while they are written. A device plays a tool's scenarios once,
   before installing it; updating or opening it only compiles it, and it
@@ -323,6 +353,10 @@ of the person (`inputAudioTranscription`) is wanted:
 - **Undo.** A finished change stays in the draft; the only way back is
   asking for it, or discarding everything.
 - **Templates.** A new tool begins blank, whatever it will be.
+- **A picture of the rendered draft for the coding model.** It is told what
+  is on screen in words only. A screenshot would go back with the render's
+  report, from the interface, and to the model as an image in the check's
+  answer.
 - **Deploying the agent gateway.** It runs next to the local servers in
   development; it has no droplet recipe yet.
 - **How good the voice is in Catalan.** Nobody measured it. Catalan is on
