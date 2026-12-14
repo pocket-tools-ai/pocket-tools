@@ -4,7 +4,7 @@ import type { EphemeralMessage, ToolLog, ToolMember } from './backend';
 import { backend } from './backend';
 import { installFrom } from './links';
 import { setTheme } from './theme';
-import { standInDictation, standInVoice } from './voice/voice';
+import { standInVoice } from './voice/voice';
 
 declare global {
 	interface Window {
@@ -57,11 +57,10 @@ const toolApiForTests = {
 	},
 	/** Starts the interface again in another platform's look. */
 	setTheme,
-	/** A voice and a dictation where there is no voice model to talk to.
+	/** A voice where there is no voice model to talk to.
 	 * The voice hears someone talk, shows `heard` as what they said and
 	 * `said` as its answer, and asks for the change `requested`. It names
-	 * the tool `named`, as when someone says what it is called. Dictation
-	 * hears `heard`. */
+	 * the tool `named`, as when someone says what it is called. */
 	standInVoice: ({
 		heard = '',
 		said = '',
@@ -84,14 +83,6 @@ const toolApiForTests = {
 				setListening: () => {},
 				levels: () => ({ person: talking(), model: 0 }),
 				close: () => {},
-			};
-		});
-		standInDictation(async (_session, options) => {
-			setTimeout(() => heard && options.onHeard(heard));
-			return {
-				level: talking,
-				finish: async () => heard,
-				cancel: () => {},
 			};
 		});
 	},

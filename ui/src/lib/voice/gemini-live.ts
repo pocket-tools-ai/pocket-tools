@@ -68,7 +68,7 @@ export function soundFor(userAgent: string): LiveSound {
 	return webviewSound(false);
 }
 
-export const thisPhone: LiveParts = {
+const thisPhone: LiveParts = {
 	socket: url => new WebSocket(url) as unknown as LiveSocket,
 	sound: soundFor(globalThis.navigator?.userAgent ?? ''),
 };
@@ -76,7 +76,7 @@ export const thisPhone: LiveParts = {
 /** Opens a socket to the Live API through the agent gateway, which is told
  * whose talk it is first and then the talk's `setup`, as it is once the
  * socket opens. Which model talks is the gateway's to say. */
-export function openThroughGateway(
+function openThroughGateway(
 	parts: LiveParts,
 	session: VoiceSession,
 	setup: () => object,
@@ -92,7 +92,7 @@ export function openThroughGateway(
 
 /** Why a socket closed, as the editor knows it: one word for a talk the
  * gateway refused. */
-export function whyClosed(event: { code?: number; reason?: string }): string {
+function whyClosed(event: { code?: number; reason?: string }): string {
 	return (
 		WHY_REFUSED[event.code ?? 0] ||
 		event.reason ||

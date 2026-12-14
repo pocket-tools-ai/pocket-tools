@@ -331,29 +331,6 @@ A talk is not cut short:
   socket is a talk of its own for the gateway, admitted and paid for as
   any.
 
-### Dictation
-
-The editor no longer offers it: the mic is the one microphone on its
-screen, for a live talk. It is kept for whenever typing wants a voice
-again.
-
-There is no speech recognition in the webview on Linux, so dictation is a
-talk with the Live API of its own (`gemini-dictation.ts`), through the same
-gateway socket, admitted and paid for as any talk. Only its transcription
-of the person (`inputAudioTranscription`) is wanted:
-
-- It offers no functions, and the model is told to say nothing.
-- The Live API's own voice detection is off
-  (`automaticActivityDetection.disabled`): the person's turn begins with
-  `activityStart` and lasts however long they pause, so the model is never
-  let answer while they dictate.
-- What the person seems to say (`interimInputTranscription`), and then
-  what they surely said (`inputTranscription`), fills the text box as it
-  comes.
-- Done ends the turn (`activityEnd`), lets go of the microphone, and waits
-  for the last of the words, until none comes for a moment. Then the socket
-  closes, before the model's answer, if any, is heard. Nothing of the
-  model's is ever played.
 
 ## Left out on purpose
 

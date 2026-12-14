@@ -1,8 +1,6 @@
 // The voice of the tool editor. The editor knows only this: a voice listens
-// and talks, and may ask for the things below; and dictation writes down
-// what the person says. Gemini Live, in the files next to this one, does
-// both.
-import { startGeminiDictation } from './gemini-dictation';
+// and talks, and may ask for the things below. Gemini Live, in the files
+// next to this one, does it.
 import { startGeminiLive } from './gemini-live';
 
 /** What a voice model may ask of the tool editor. Both resolve with what to
@@ -75,45 +73,6 @@ export function startVoice(
 	options: VoiceOptions,
 ): Promise<Voice> {
 	return start(session, options);
-}
-
-export interface DictationOptions {
-	/** The language the person is likeliest to speak, such as `ca-ES`. */
-	language: string;
-	/** All they said so far, as text. */
-	onHeard(text: string): void;
-	/** It ended before they were done: `signed-out`, `unpaid`, or why. */
-	onClosed(why: string): void;
-}
-
-export interface Dictation {
-	/** How loud the person is now, from 0 to 1. */
-	level(): number;
-	/** Stops listening, and resolves with all they said once the last of it
-	 * is written out. */
-	finish(): Promise<string>;
-	cancel(): void;
-}
-
-type StartDictation = (
-	session: VoiceSession,
-	options: DictationOptions,
-) => Promise<Dictation>;
-
-let dictate: StartDictation = startGeminiDictation;
-
-/** For the end-to-end tests, which have no voice model to talk to. */
-export function standInDictation(standIn: StartDictation) {
-	dictate = standIn;
-}
-
-/** Starts writing down what the person says: resolves once they are
- * listened to. Rejects with `signed-out` or `unpaid` as a voice does. */
-export function startDictation(
-	session: VoiceSession,
-	options: DictationOptions,
-): Promise<Dictation> {
-	return dictate(session, options);
 }
 
 /** One line of the editor's conversation, typed or spoken. */
