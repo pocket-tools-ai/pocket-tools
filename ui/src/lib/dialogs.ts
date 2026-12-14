@@ -21,6 +21,22 @@ export async function withPreloader<T>(
 	}
 }
 
+/** Runs `work` with nothing over the screen, for what is over at once. If
+ * it fails, the person is told why under `failedTitle`, and it gives
+ * `undefined`. */
+export async function orTellWhy<T>(
+	failedTitle: string,
+	work: () => Promise<T>,
+): Promise<T | undefined> {
+	try {
+		return await work();
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		f7.dialog.alert(escapeHtml(message), failedTitle);
+		return undefined;
+	}
+}
+
 export function toast(text: string, closeTimeout = 2000) {
 	f7.toast.show({ text, closeTimeout });
 }

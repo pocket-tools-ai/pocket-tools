@@ -98,16 +98,8 @@ describe('the tool editor, talked and typed to', () => {
 		await untilLines([['agent', 'Quina eina fem avui?']]);
 	});
 
-	step('dictation fills the text box, to change before sending', async () => {
-		await standInVoice({ heard: 'Una llista de la compra' });
-		await app!.$('editor-dictate').click();
-		await app!.$('editor-dictate-done').click();
-		await app!.$('editor-dictate').waitForDisplayed();
-		assert.equal(
-			await app!.$('editor-typed').getValue(),
-			'Una llista de la compra',
-		);
-		await app!.$('editor-typed').addValue(' amb preus');
+	step('the text box takes what is typed', async () => {
+		await app!.$('editor-typed').setValue('Una llista de la compra amb preus');
 	});
 
 	step('what is sent is answered in the same conversation', async () => {

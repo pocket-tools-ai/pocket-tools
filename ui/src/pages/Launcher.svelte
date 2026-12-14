@@ -29,7 +29,7 @@
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import type { Tool } from '../lib/backend';
 	import { offerToCopy } from '../lib/copyable-dialog';
-	import { toast, withPreloader } from '../lib/dialogs';
+	import { orTellWhy, toast, withPreloader } from '../lib/dialogs';
 	import { escapeHtml } from '../lib/html';
 	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
@@ -48,18 +48,30 @@
 		toolOfTheMenu && $changeRequests[toolOfTheMenu.id],
 	);
 
+	let tileOfTheMenu: HTMLElement | undefined;
+
 	function offerToolActions(tool: Tool, tile: EventTarget | null) {
 		toolOfTheMenu = tool;
-		f7.popover.open('.tool-menu', tile as HTMLElement);
+		tileOfTheMenu = tile as HTMLElement;
+		f7.popover.open('.tool-menu', tileOfTheMenu);
+	}
+
+	// The menu grows out of the tool it is for: Framework7 grows it from its
+	// own middle, wherever the tool is.
+	function growFromTile(menu?: { el: HTMLElement }) {
+		if (!menu || !tileOfTheMenu) return;
+		const tile = tileOfTheMenu.getBoundingClientRect();
+		const menuLeft = parseFloat(menu.el.style.left) || 0;
+		const x = tile.left + tile.width / 2 - menuLeft;
+		const y = menu.el.classList.contains('popover-on-top') ? '100%' : '0';
+		menu.el.style.transformOrigin = `${x}px ${y}`;
 	}
 
 	/** Opens the tool in the tool editor, to change it by talking. Anyone
 	 * but its author suggests what they change there. */
 	async function openEditor(tool: Tool) {
-		const editorId = await withPreloader(
-			m.editor_opening(),
-			m.editor_open_failed(),
-			() => backend.openEditor(tool.id),
+		const editorId = await orTellWhy(m.editor_open_failed(), () =>
+			backend.openEditor(tool.id),
 		);
 		const suggest = !$changeRequests[tool.id]?.isAuthor;
 		if (editorId) showEditor(editorId, tool.name, { suggest });
@@ -73,10 +85,8 @@
 	 * nothing, under a name that holds its place until it has one. */
 	async function createByTalking() {
 		const name = m.editor_new_tool_name();
-		const editorId = await withPreloader(
-			m.editor_opening(),
-			m.editor_open_failed(),
-			() => backend.createInEditor(name),
+		const editorId = await orTellWhy(m.editor_open_failed(), () =>
+			backend.createInEditor(name),
 		);
 		if (editorId) showEditor(editorId, name, { fresh: true });
 	}
@@ -251,7 +261,7 @@
 
 	<!-- Handlers go in as onClick: an onclick would also land on the list
 	     item, and run twice. -->
-	<Popover class="tool-menu">
+	<Popover class="tool-menu" onPopoverOpen={growFromTile}>
 		<List>
 			<ListItem
 				link="#"
@@ -307,7 +317,7 @@
 					<MdiIcon path={mdiContentCopy} size={22} />
 				{/snippet}
 			</ListItem>
-			{#if requestsOfTheMenu && requestsOfTheMenu.waiting.length > 0}
+			{#if requestsOfTheMenu?.isAuthor}
 				<ListItem
 					link="#"
 					noChevron

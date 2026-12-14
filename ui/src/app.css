@@ -76,3 +76,27 @@ body,
 .md.dark {
 	--f7-md-surface-variant: var(--f7-md-surface-5);
 }
+
+/* A toast as wide as what it says, not the screen. Centred by its margins:
+ * Framework7 animates its transform. */
+.toast.toast-top,
+.toast.toast-bottom,
+.toast.toast-center {
+	left: 0;
+	right: 0;
+	margin-left: auto;
+	margin-right: auto;
+	width: fit-content;
+	max-width: calc(100% - 32px);
+	border-radius: var(--f7-toast-border-radius, 12px);
+}
+
+.toast.toast-bottom {
+	margin-bottom: calc(16px + var(--f7-safe-area-bottom));
+}
+
+/* Solid: the iOS look's glass leaves its words over whatever is behind it,
+ * where some webviews barely blur it. */
+.toast {
+	background-color: rgb(from var(--f7-toast-bg-color) r g b / 100%);
+}

@@ -89,6 +89,7 @@
 		height: 100%;
 		border: 0;
 		display: block;
-		background: Canvas;
+		/* Dark as the app while the tool loads, or if it shows nothing. */
+		background: var(--f7-page-bg-color, Canvas);
 	}
 </style>
