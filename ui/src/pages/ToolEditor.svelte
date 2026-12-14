@@ -20,6 +20,7 @@
 		f7,
 	} from 'framework7-svelte';
 	import { tick, untrack } from 'svelte';
+	import { fade } from 'svelte/transition';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import PlanSheet from '../lib/PlanSheet.svelte';
@@ -94,10 +95,13 @@
 	let voiceTurn: ConversationLine | undefined;
 
 	/** `off` at home, with the text box; `muted` by the person. */
-	let live = $state<'off' | 'connecting' | 'listening' | 'muted'>('off');
+	let live = $state<'off' | 'connecting' | 'listening' | 'muted'>('connecting');
 	let speaking = $state(false);
 	let voice = $state.raw<Voice>();
 	let talkedBefore = false;
+	// The editor opens in its first talk, shown getting ready from the start
+	// rather than at home for the moment before it begins.
+	let firstTalkPending = true;
 
 	/** Whether the phone's store has a plan for the models. */
 	let hasPlan = false;
@@ -227,6 +231,11 @@
 		});
 	}
 
+	// Voice and text cross-fade, standing still for whoever asked so.
+	const switching = matchMedia('(prefers-reduced-motion: reduce)').matches
+		? 0
+		: 200;
+
 	const stop = () => backend.stopRequest(editorId);
 	const changing = $derived(running === 'change');
 
@@ -241,7 +250,8 @@
 	/** Starts a live talk. `asked` when the person asked for it, and is told
 	 * if it can't be had; otherwise the editor stays at home quietly. */
 	async function talk(asked = false) {
-		if (voice || live !== 'off') return;
+		if (voice || (live !== 'off' && !firstTalkPending)) return;
+		firstTalkPending = false;
 		live = 'connecting';
 		const startedAt = Date.now();
 		try {
@@ -304,6 +314,8 @@
 
 	/** Back home, to the text box: what was said stays in the conversation. */
 	function endTalk() {
+		// Typing before the first talk began: it does not begin.
+		firstTalkPending = false;
 		live = 'off';
 		voice?.close();
 		voice = undefined;
@@ -402,7 +414,7 @@
 			await resumeSession();
 			hasPlan = await findPlan();
 			if (!left && tryingRequest) await introduceRequest();
-			if (!left) talk();
+			if (!left && firstTalkPending) talk();
 		});
 		return () => {
 			left = true;
@@ -559,110 +571,115 @@
 	     As tall in both modes, and the text box grows up, over the
 	     conversation: the tool keeps its room. -->
 	{#if live === 'off'}
-		<Messagebar
-			value={typed}
-			placeholder={begins ? m.editor_type_here() : m.editor_placeholder()}
-			textareaId="editor-typed"
-			resizePage={false}
-			onInput={(event: Event) =>
-				(typed = (event.target as HTMLTextAreaElement).value)}
-			onkeydown={(event: KeyboardEvent) => {
-				if (event.key !== 'Enter' || event.shiftKey || event.isComposing)
-					return;
-				event.preventDefault();
-				send();
-			}}
-			data-testid="editor-messagebar"
-		>
-			{#snippet innerStart()}
-				<Link
-					iconOnly
-					onclick={() => talk(true)}
-					aria-label={m.editor_talk()}
-					data-testid="editor-talk"
-				>
-					<MdiIcon path={mdiWaveform} />
-				</Link>
-			{/snippet}
-			<!-- Send, or quit and save: whichever is the next step, by whether
-			     something is typed. -->
-			{#snippet innerEnd()}
-				<Link
-					iconOnly
-					class={typing && !changing ? 'swap' : 'swap away'}
-					inert={!typing || changing}
-					onclick={send}
-					disabled={running !== undefined || settling}
-					aria-label={m.editor_send()}
-					data-testid="editor-send"
-				>
-					<MdiIcon path={mdiSend} />
-				</Link>
-				{@render quitAndSave(typing || changing)}
-				<!-- Alone while a change runs: nothing else is for then. -->
-				<Link
-					iconOnly
-					class={changing ? 'swap working' : 'swap away'}
-					inert={!changing}
-					onclick={stop}
-					aria-label={m.editor_stop()}
-					data-testid="editor-stop"
-				>
-					<MdiIcon path={mdiStop} />
-					<span class="arc" aria-hidden="true"></span>
-				</Link>
-			{/snippet}
-		</Messagebar>
-	{:else}
-		<Toolbar bottom class="talking">
-			<ToolbarPane>
-				<Link
-					iconOnly
-					onclick={typeInstead}
-					aria-label={m.editor_type_instead()}
-					data-testid="editor-end-talk"
-				>
-					<MdiIcon path={mdiKeyboardOutline} />
-				</Link>
-			</ToolbarPane>
-			<!-- The circle is the one microphone: touching it mutes. A pane as the
-			     other buttons', by hand: ToolbarPane drops its own class when given
-			     one. -->
-			<div class="toolbar-pane mic-pane">
-				<!-- While a change runs it stops it, its arc turning around a stop
-				     square. -->
-				<button
-					type="button"
-					class="mic"
-					class:stopping={changing}
-					onclick={changing ? stop : toggleMute}
-					disabled={live === 'connecting'}
-					aria-label={changing
-						? m.editor_stop()
-						: live === 'muted'
-							? m.editor_unmute()
-							: m.editor_mute()}
-					data-testid={changing ? 'editor-stop' : 'editor-mute'}
-				>
-					<VoiceOrb {voice} talk={talking} label={orbLabel} />
-					{#if changing}
-						<span class="stop-icon"><MdiIcon path={mdiStop} /></span>
-						<span class="arc" aria-hidden="true"></span>
+		<div class="bar" transition:fade={{ duration: switching }}>
+			<Messagebar
+				value={typed}
+				placeholder={begins ? m.editor_type_here() : m.editor_placeholder()}
+				textareaId="editor-typed"
+				resizePage={false}
+				onInput={(event: Event) =>
+					(typed = (event.target as HTMLTextAreaElement).value)}
+				onkeydown={(event: KeyboardEvent) => {
+					if (event.key !== 'Enter' || event.shiftKey || event.isComposing)
+						return;
+					event.preventDefault();
+					send();
+				}}
+				data-testid="editor-messagebar"
+			>
+				{#snippet innerStart()}{@render quit()}{/snippet}
+				<!-- Back to talking, inside the box at its end as chat apps have it,
+			     until something is typed and send takes over. -->
+				{#snippet afterArea()}
+					{#if !typing}
+						<Link
+							iconOnly
+							class="talk"
+							onclick={() => talk(true)}
+							aria-label={m.editor_talk()}
+							data-testid="editor-talk"
+						>
+							<MdiIcon path={mdiWaveform} />
+						</Link>
 					{/if}
-				</button>
-			</div>
-			<ToolbarPane>
-				{@render quitAndSave()}
-			</ToolbarPane>
-		</Toolbar>
+				{/snippet}
+				<!-- Save, send or stop, whichever is the next step: send once
+			     something is typed, stop alone while a change runs. -->
+				{#snippet innerEnd()}
+					<Link
+						iconOnly
+						class={typing && !changing ? 'swap' : 'swap away'}
+						inert={!typing || changing}
+						onclick={send}
+						disabled={running !== undefined || settling}
+						aria-label={m.editor_send()}
+						data-testid="editor-send"
+					>
+						<MdiIcon path={mdiSend} />
+					</Link>
+					{@render save(typing || changing)}
+					<Link
+						iconOnly
+						class={changing ? 'swap working' : 'swap away'}
+						inert={!changing}
+						onclick={stop}
+						aria-label={m.editor_stop()}
+						data-testid="editor-stop"
+					>
+						<MdiIcon path={mdiStop} />
+						<span class="arc" aria-hidden="true"></span>
+					</Link>
+				{/snippet}
+			</Messagebar>
+		</div>
+	{:else}
+		<div class="bar" transition:fade={{ duration: switching }}>
+			<Toolbar bottom class="talking">
+				<ToolbarPane>{@render quit()}</ToolbarPane>
+				<!-- The switch: the circle, the one microphone, which mutes when
+			     touched, and the keyboard beside it. A pane as the others, by
+			     hand: ToolbarPane drops its own class when given one. -->
+				<div class="toolbar-pane switch">
+					<!-- While a change runs it stops it, its arc turning around a stop
+				     square. -->
+					<button
+						type="button"
+						class="mic"
+						class:stopping={changing}
+						onclick={changing ? stop : toggleMute}
+						disabled={live === 'connecting'}
+						aria-label={changing
+							? m.editor_stop()
+							: live === 'muted'
+								? m.editor_unmute()
+								: m.editor_mute()}
+						data-testid={changing ? 'editor-stop' : 'editor-mute'}
+					>
+						<VoiceOrb {voice} talk={talking} label={orbLabel} />
+						{#if changing}
+							<span class="stop-icon"><MdiIcon path={mdiStop} /></span>
+							<span class="arc" aria-hidden="true"></span>
+						{/if}
+					</button>
+					<Link
+						iconOnly
+						onclick={typeInstead}
+						aria-label={m.editor_type_instead()}
+						data-testid="editor-end-talk"
+					>
+						<MdiIcon path={mdiKeyboardOutline} />
+					</Link>
+				</div>
+				<ToolbarPane>{@render save()}</ToolbarPane>
+			</Toolbar>
+		</div>
 	{/if}
 </Page>
 
-{#snippet quitAndSave(away = false)}
+<!-- Quit, or decline a request being tried: always at the bottom left. -->
+{#snippet quit()}
 	<Link
 		iconOnly
-		class={away ? 'swap away' : 'swap'}
-		inert={away}
 		onclick={tryingRequest ? decline : discard}
 		disabled={running !== undefined || settling}
 		aria-label={tryingRequest ? m.editor_decline() : m.editor_close()}
@@ -670,6 +687,10 @@
 	>
 		<MdiIcon path={mdiClose} />
 	</Link>
+{/snippet}
+
+<!-- Save, suggest or accept: always at the bottom right. -->
+{#snippet save(away = false)}
 	<Link
 		iconOnly
 		class={away ? 'save swap away' : 'save swap'}
@@ -841,7 +862,7 @@
 	}
 
 	/* In the middle of the screen, however wide the panes on either side. */
-	.mic-pane {
+	.switch {
 		position: absolute;
 		top: 50%;
 		left: 50%;
@@ -982,5 +1003,70 @@
 		inset: 0;
 		display: grid;
 		place-items: center;
+	}
+
+	/* The way back to talking sits inside the text box, at its end. */
+	:global(.page.tool-editor .messagebar-area) {
+		position: relative;
+		/* It grows out of the switch, which sits where its middle is. */
+		animation: grow-from-switch 0.2s ease-out;
+	}
+
+	:global(.page.tool-editor .messagebar-area .link.talk) {
+		position: absolute;
+		right: 0;
+		bottom: 0;
+		width: 48px;
+		height: 48px;
+	}
+
+	:global(.page.tool-editor .messagebar-area:has(.link.talk) textarea) {
+		padding-right: 48px;
+	}
+
+	/* And the switch comes back where the box was. */
+	.switch {
+		animation: switch-returns 0.2s ease-out;
+	}
+
+	@keyframes -global-grow-from-switch {
+		from {
+			opacity: 0;
+			transform: scaleX(0.2);
+		}
+	}
+
+	@keyframes -global-switch-returns {
+		from {
+			opacity: 0;
+			transform: translate(-50%, -50%) scaleX(2);
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		:global(.page.tool-editor .messagebar-area),
+		.switch {
+			animation: none;
+		}
+	}
+
+	/* Each bar fades in a wrapper of its own, which Framework7 does not know
+	   to put at the bottom of the page: the wrapper is put there, and the bar
+	   at the bottom of it, growing up from there. */
+	.bar {
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: 0;
+		height: calc(var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px));
+		z-index: 1;
+	}
+
+	.bar > :global(.toolbar) {
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: auto;
+		bottom: 0;
 	}
 </style>
