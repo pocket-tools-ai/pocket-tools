@@ -21,7 +21,10 @@ tauri:
     #!/usr/bin/env bash
     set -euo pipefail
     export UI_PORT=$(pnpm --silent exec get-port)
-    pnpm tauri dev --config "{\"build\":{\"devUrl\":\"http://localhost:$UI_PORT\",\"beforeDevCommand\":\"pnpm dev --bypass-lock\"}}"
+    # WebDriver on a free port too, to drive and inspect this instance.
+    export TAURI_WEBDRIVER_PORT=$(pnpm --silent exec get-port)
+    echo "TAURI_WEBDRIVER_PORT=$TAURI_WEBDRIVER_PORT"
+    pnpm tauri dev --features webdriver --config "{\"build\":{\"devUrl\":\"http://localhost:$UI_PORT\",\"beforeDevCommand\":\"pnpm dev --bypass-lock\"}}"
 
 # the agent gateway alone, on AGENT_GATEWAY_PORT (3002 if unset): the tool editor's models, with the keys in .env.local, charging nobody
 agent-gateway:

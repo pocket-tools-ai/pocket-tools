@@ -58,9 +58,11 @@ webrtc-audio-processing = "2.1"
 openssl-sys = { version = "0.9", features = ["vendored"] }
 
 [features]
-# Serves WebDriver on TAURI_WEBDRIVER_PORT for the end-to-end tests, and
-# leaves the coding model out.
-e2e-tests = ["dep:tauri-plugin-wdio-webdriver"]
+# Serves WebDriver on TAURI_WEBDRIVER_PORT, to drive the app from outside:
+# the end-to-end tests and `just dev tauri`.
+webdriver = ["dep:tauri-plugin-wdio-webdriver"]
+# Also leaves the coding model out.
+e2e-tests = ["webdriver"]
 
 [dev-dependencies]
 async-trait = "0.1"

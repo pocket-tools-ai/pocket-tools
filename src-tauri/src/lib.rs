@@ -97,7 +97,7 @@ pub fn run() {
             })
             .build(),
     );
-    #[cfg(all(not(mobile), feature = "e2e-tests"))]
+    #[cfg(all(not(mobile), feature = "webdriver"))]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     // A link opened while the app runs reaches the running app instead of
     // starting another. Development and the e2e tests run several side by
