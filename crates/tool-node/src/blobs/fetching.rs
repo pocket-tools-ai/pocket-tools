@@ -162,14 +162,14 @@ impl BlobSync {
                 match fetched {
                     Ok(()) | Err(Missed::TooLarge(_)) => {
                         if let Err(Missed::TooLarge(size)) = fetched {
-                            eprintln!("Refused blob {hash}: it weighs {size} bytes");
+                            log::warn!("Refused blob {hash}: it weighs {size} bytes");
                         }
                         state.wanted.remove(&hash);
                     }
                     Err(Missed::Failed(reason)) => {
                         if let Some(wanted) = state.wanted.get_mut(&hash) {
                             if wanted.wait < LAST_RETRY && wanted.wait * 2 >= LAST_RETRY {
-                                eprintln!("Blob {hash} is still missing: {reason}");
+                                log::warn!("Blob {hash} is still missing: {reason}");
                             }
                             wanted.next_try = Instant::now() + wanted.wait;
                             wanted.wait = (wanted.wait * 2).min(LAST_RETRY);

@@ -9609,6 +9609,7 @@ dependencies = [
  "futures-core",
  "iroh",
  "iroh-blobs",
+ "log",
  "p2panda",
  "p2panda-core",
  "p2panda-store",

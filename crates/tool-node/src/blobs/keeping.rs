@@ -42,7 +42,7 @@ impl BlobSync {
                 iroh_hash(*blob).into()
             };
             if let Err(error) = self.blobs.tag(op_tag(network, op, *blob), content).await {
-                eprintln!("Could not keep blob {blob}: {error}");
+                log::warn!("Could not keep blob {blob}: {error}");
             }
             if names_bundles {
                 self.serve_bundle(BundleHash::from(*blob.as_bytes())).await;
