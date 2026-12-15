@@ -103,14 +103,23 @@ without `genesis.json` and `history/`, which are the app's to write.
 ### What the draft runs on
 
 Not the tool's network: a **stand-in backend** in memory
-(`tool_editor::MockBackend`), which answers every call of the tool API.
+(`tool_editor::StandIn`), which answers every call of the tool API. It is
+the tool's own store (`tool_store::ToolStore`) on a database in memory, so
+what the draft writes is validated by the code that validates what the
+tool's node writes and receives. Only what a store does not hold is made up
+beside it: who is in each private topic, key bundles, and the bytes of
+blobs.
 
-The tool API is written out once, in `tool::api`: the calls a tool can
-make, by name, what each takes and what each gives. Both the tool's node
-and the stand-in backend are a `ToolBackend`, and `tool::api::call` answers
-a call from either. The app has one command for it, `tool_call`, aimed at
-a tool or at an editor. The UI's `ToolApi` passes calls on without knowing
-their names, and the page that shows a tool only chooses which of the two
+The tool API is written out once, in `tool_store::api`: the calls a tool
+can make, by name, and what each takes, in order. A call is read from its
+name and arguments there (`Call::parse`), which is also where a malformed
+one is refused. The calls the store answers alone (`StoreCall`: the topics
+and their logs) are answered there too, the same for a tool's node and for
+the stand-in backend. The rest (`HostCall`) take someone to write as and a
+network or its stand-in: `ToolNode::answer` and `StandIn::answer` each
+answer them. The app has one command for it, `tool_call`, aimed at a tool
+or at an editor. The UI's `ToolApi` passes calls on without knowing their
+names, and the page that shows a tool only chooses which of the two
 answers it.
 
 A tool reads its logs with calls (`allLogsForTopic`, `getLog`,
@@ -130,9 +139,11 @@ again after every change to the draft, which it does.
   by topic under the ids they really have, private topics with their
   members too. The copy never leaves the device: the coding model sees the
   tool's files, never its data.
-- What the person writes in the editor is judged by **the draft's rules**,
-  as the version it would become, and kept next to the copy. So new rules
-  are tried by hand before anybody else has them.
+- What the person writes in the editor is validated by **the draft's
+  rules**, as the version it would become, and kept next to the copy. So
+  new rules are tried by hand before anybody else has them. In the stand-in
+  the tool's author has published that version, which is what makes its
+  rules ones to write under; nowhere else.
 - **Nothing written in the editor is kept.** Save publishes files; the
   tool's real data is what it was.
 - When a change alters the rules, what was written in the editor is gone.

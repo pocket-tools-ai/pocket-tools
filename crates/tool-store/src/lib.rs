@@ -1,19 +1,24 @@
 //! One tool's data on this device, with no network in it: what arrives is
 //! handed to it, and it says what became valid.
 
+pub mod api;
 mod database;
+mod ephemeral;
 mod error;
 pub mod operations;
 mod status;
 mod stored_blobs;
 mod topic;
+mod unsigned;
 pub mod versions;
 
+pub use api::{Call, HostCall, StoreCall};
 pub use database::{Database, DatabaseError};
+pub use ephemeral::{EphemeralBody, MAX_EPHEMERAL_BYTES};
 pub use error::{Rejection, StoreError};
 pub use operations::{NamedBlob, OperationsStore};
 pub use status::Status;
-pub use stored_blobs::{StoredBlob, StoredBlobs};
+pub use stored_blobs::{MAX_BLOB_BYTES, StoredBlob, StoredBlobs};
 pub use topic::Topic;
 pub use versions::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, RequestState, VERSION_OP_TYPE, Version,
@@ -29,7 +34,7 @@ pub use tool::{
 
 use database::SharedDatabase;
 use tokio::sync::watch;
-use tool::Tool;
+use tool::{Genesis, Tool};
 
 /// The tool's versions, the operations of its own topics, and what this
 /// device knows of the blobs it stored.
@@ -37,6 +42,7 @@ use tool::Tool;
 #[derive(Clone)]
 pub struct ToolStore {
     tool: Arc<Tool>,
+    database: SharedDatabase,
     pub versions: VersionsStore,
     pub operations: OperationsStore,
     pub stored_blobs: StoredBlobs,
@@ -58,13 +64,26 @@ impl ToolStore {
             tool,
             versions,
             operations,
-            stored_blobs: StoredBlobs::new(database),
+            stored_blobs: StoredBlobs::new(database.clone()),
+            database,
             taken_in: Arc::new(watch::Sender::new(0)),
         })
     }
 
-    pub fn tool(&self) -> &Tool {
+    pub fn tool(&self) -> &Arc<Tool> {
         &self.tool
+    }
+
+    pub(crate) fn genesis(&self) -> &Genesis {
+        self.tool
+            .genesis()
+            .expect("a store is only made for a tool that is someone's")
+    }
+
+    /// Everything the store holds, copied to a database in memory: a store
+    /// opened on it has this one's data and shares none of it.
+    pub fn copy_in_memory(&self) -> Result<Database, StoreError> {
+        Ok(self.database.lock().copy_in_memory()?)
     }
 
     /// The topic where the tool's author publishes its versions.

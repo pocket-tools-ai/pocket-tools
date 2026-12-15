@@ -46,6 +46,15 @@ impl Database {
         Self::prepared(Connection::open_in_memory()?)
     }
 
+    /// Everything in it, copied to a database in memory: what is written
+    /// to either from then on is not in the other.
+    pub fn copy_in_memory(&self) -> Result<Self, DatabaseError> {
+        let mut copy = Connection::open_in_memory()?;
+        // Every page in one step: nothing else writes here meanwhile.
+        rusqlite::backup::Backup::new(&self.connection, &mut copy)?.step(-1)?;
+        Ok(Database { connection: copy })
+    }
+
     fn prepared(connection: Connection) -> Result<Self, DatabaseError> {
         connection.execute_batch(operations::queries::SCHEMA)?;
         connection.execute_batch(versions::store::SCHEMA)?;
