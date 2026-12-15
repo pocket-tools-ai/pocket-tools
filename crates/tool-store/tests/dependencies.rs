@@ -45,7 +45,8 @@ fn valid(store: &ToolStore, topic: &TopicId) -> Vec<String> {
 }
 
 fn is_refused(store: &ToolStore, hash: &str) -> bool {
-    !store.names_blob(&blob_of(hash)).unwrap()
+    let named = store.operations.blobs_named().unwrap();
+    !named.iter().any(|named| named.blob == blob_of(hash))
 }
 
 #[test]

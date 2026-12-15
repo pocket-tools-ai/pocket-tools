@@ -85,13 +85,6 @@ impl<M: Serialize + Send + Sync + 'static> Imports for StreamPublisher<M> {
 
 /// What the rest of the node does as the relay sync goes.
 pub(crate) struct RelayHooks {
-    /// Called before a log's operations from this one on are handed to the
-    /// relay: whoever finds an operation there finds its blobs there.
-    pub before_upload: Box<
-        dyn Fn(Topic, AuthorLog, SeqNum) -> BoxFuture<'static, Result<(), anyhow::Error>>
-            + Send
-            + Sync,
-    >,
     /// Called for whoever wrote an operation that came from the relay: they
     /// may be online now.
     pub heard_from: Box<dyn Fn(VerifyingKey) -> BoxFuture<'static, ()> + Send + Sync>,
@@ -241,8 +234,6 @@ impl Syncing {
                 if relay_height.is_some_and(|relay_height| relay_height >= height) {
                     continue;
                 }
-                let from = relay_height.map_or(0, |height| height + 1);
-                (self.hooks.before_upload)(*topic, log, from).await?;
                 missing_of_topic.extend(operations_after(&self.logs, &log, relay_height).await?);
                 held_of_topic.insert(log, height);
             }

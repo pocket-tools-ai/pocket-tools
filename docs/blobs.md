@@ -9,29 +9,46 @@ store. A blob belongs to the operations that name it, and travels with them.
 - Every operation carries `blobs: [hash]` beside its `deps` and `rules`,
   signed with it. The node knows what an operation needs without reading its
   payload, and a tool's rules see `op.blobs` like the rest of the operation.
-- A tool stores bytes with `storeBlob(bytes, mime)`, which gives their hash,
-  and names them in `createOperation(topic, type, payload, { blobs })`.
-  `blobUrl(hash)` shows one, once it is on the device.
-- A blob nobody names yet is kept only for a while: publishing the
-  operation that names it is what keeps it.
+- A tool stores bytes with `storeBlob(bytes, mime, { topic })`, which gives
+  their hash, and names them in
+  `createOperation(topic, type, payload, { blobs })`. `blobUrl(hash)` shows
+  one, once it is on the device.
+- A blob nobody names yet is kept only while the tool is open: publishing
+  the operation that names it is what keeps it.
 
-## How blobs travel
+## What a device holds
 
-- **Writing.** Publishing an operation tags its blobs with it. The node hands
-  the relay the blobs an operation names before the operation itself, so
-  whoever finds an operation on the relay finds its blobs there too.
-- **Reading.** A device that receives an operation fetches its blobs: from
-  the operation's author, from others in the tool's network, and from the
-  relay. Each blob is capped at 16 MiB, checked before it is downloaded.
-- **Serving.** A tool's node serves only the blobs its operations name, and
+What a device should hold for a tool is worked out from what it knows, each
+time it is needed, with nothing remembered in between:
+
+- every blob named by an operation of the tool's own topics that has not
+  been refused;
+- the bundles its versions want there: the newest version's, and a change
+  request's only on the device of the tool's author and of whoever asked;
+- for a bundle whose list is already there, each file the list names.
+
+One loop makes the device match it. It wakes whenever an operation is taken
+in, and now and then:
+
+- **Keeping.** Each needed blob is tagged once for the tool, before it is
+  fetched. What was tagged and is needed no more is let go.
+- **Reading.** What is missing is fetched: from the relay first, then from
+  others in the tool's network. Each blob is capped at 16 MiB, checked
+  before it is downloaded.
+- **Writing.** What is there and the relay lacks is handed to it.
+- **Serving.** A tool's node serves a blob if and only if it is needed, and
   only to people in its network.
+
+There is one kind of thing throughout: a blob. A bundle is its list, and
+then, once the list is there, the files it names.
 
 ## Private topics
 
-A blob named by an operation in a private topic is encrypted to the topic's
-space before it is stored, as Dash Chat does for media. Its hash is the
-ciphertext's; only members can read it, and the relay and everyone else in
-the network only ever hold ciphertext.
+A blob for a private topic is encrypted to the topic's space as it is
+stored, as Dash Chat does for media: `storeBlob` is told the topic. Its hash
+is the ciphertext's; only members can read it, and the relay and everyone
+else in the network only ever hold ciphertext. An operation in a private
+topic that names a blob not stored for that topic is refused.
 
 ## A tool's files are blobs too
 
@@ -49,9 +66,10 @@ the network only ever hold ciphertext.
 
 ## Keeping and letting go
 
-Blobs are tagged per tool and operation. Uninstalling a tool drops its tags,
-and the store's garbage collector frees what nothing else keeps. A tool
-keeps the bundle it runs; earlier bundles go once nothing names them.
+Blobs are tagged per tool: one tag for each blob it needs, and one for the
+bundle it runs, which the app sets. Uninstalling a tool drops its tags, and
+the store's garbage collector frees what nothing else keeps. A tool keeps
+the bundle it runs; earlier bundles go once a newer version arrives.
 
 ## How it turned out
 
@@ -59,39 +77,43 @@ Some details had to be settled while building it, and some differ from the
 above:
 
 - **What kind of bytes a blob is.** An operation names hashes and nothing
-  else, so the type `storeBlob` is given stays on the device that stored it.
-  Elsewhere the app works out the type from the bytes (and SVG from its
-  text) when it shows the blob.
-- **A blob in a private topic** is encrypted when the operation that names it
-  is published, since `storeBlob` doesn't know where the bytes will go. So in
-  a private topic the operation names the encrypted blob, not the hash
-  `storeBlob` gave: tools show blobs through `op.blobs`. What decrypts it, the
-  id of the space's secret and the nonce, travels at the front of the
-  encrypted blob, where Dash Chat keeps them in the message instead.
+  else, so the type `storeBlob` is given stays on the device that stored it,
+  beside the private topic it was encrypted for, if any. Elsewhere the app
+  works out the type from the bytes (and SVG from its text) when it shows
+  the blob.
+- **A blob in a private topic** is encrypted once, when it is stored: the
+  hash `storeBlob` gives is the one the operation names, and publishing
+  never touches blobs. A device that stored a blob knows which topic
+  decrypts it; one that received it finds the topic from the operation that
+  names it. What decrypts it, the id of the space's secret and the nonce,
+  travels at the front of the encrypted blob, where Dash Chat keeps them in
+  the message instead.
 - **Who is in the network.** A tool's node serves blobs on its own endpoint
   under the blobs protocol named after the tool's network, as p2panda names
   every protocol: whoever doesn't know the network doesn't even reach it.
-  Within it, only blobs an operation names are served, and nothing is taken
-  from anyone who pushes.
+  Within it, only blobs the tool needs are served, each asked for by
+  itself: a request for a list with all it names is refused, since it would
+  bring along whatever the list names. Nothing is taken from anyone who
+  pushes.
 - **The relay** is a Supabase project (`crates/supabase`): operations in a
   table, blobs in a public bucket named by their hash. The app hands a
   tool's node the relay when it opens it; the node knows only its traits. A
   blob is kept there in its verified streaming (BAO) encoding, which the
   node makes and checks against the hash as it takes it in, so the relay is
-  trusted with nothing. Each sync round hands the relay the blobs this
-  device holds of the operations it lacks, then those operations. Nothing
-  expires.
-- **Fetching.** Each blob is fetched over one connection at a time, asking
-  its size before anything else: from the relay first, then the operation's
-  author, then everyone else who wrote in the topic; a bundle's files from
-  the same one while it serves them. A blob still missing is
-  tried again, waiting longer each time, up to half a minute.
-- **Kept for a while** is an hour, while the tool's node runs.
-- **Which bundles a device fetches.** A device fetches the bundle of its
-  author's newest version, and lets go of the earlier ones' when a newer one
-  arrives. The bundle of a change request only reaches the tool's author, and
-  whoever asked.
+  trusted with nothing. Operations and blobs reach it apart, so an
+  operation may be there a moment before the blobs it names; a node that is
+  closing waits for both. The node asks the relay about each blob once while
+  it runs, and remembers which ones it holds. Nothing expires.
+- **Fetching.** A few blobs are fetched at a time, each asking its size
+  before anything else: from the relay first, then, through iroh-blobs' own
+  downloader, from the operation's author and everyone else who wrote in
+  the topic. From a peer the size is the blob's last chunk, checked against
+  the hash. A blob still missing is tried again, waiting longer each time,
+  up to half a minute; that is all the loop remembers.
+- **Which bundles a device wants** is the versions' to say, not the blobs':
+  the bundle of the author's newest version, and that of a change request
+  only on the device of the tool's author and of whoever asked.
 - **Tools have no folders of their own any more.** The app compiles a tool,
   and serves its files, straight from the bundle it runs, in the blob store.
 - **Sharing a link** makes sure the relay holds every blob of the bundle the
-  tool runs.
+  tool runs, which may not be the newest version's.

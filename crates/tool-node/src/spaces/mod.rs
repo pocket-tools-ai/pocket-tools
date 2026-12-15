@@ -1,7 +1,6 @@
 //! The tool's own private topics: the ones its rules mark private, which
 //! only their members read and write.
 
-pub(crate) mod blob_crypto;
 mod open_space;
 
 pub(crate) use open_space::{OpenSpace, OpenSpaces};
@@ -19,12 +18,14 @@ use tokio::{
     task::AbortHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BlobHash, api::Member};
+use tool::{
+    BlobHash,
+    api::{Member, not_stored_for_private_topic},
+};
 
 use crate::{
-    Envelope, StoreError, ToolNodeError, ToolStore, Topic, TopicId,
-    blobs::sync::BlobSync,
-    envelope::{draft, take_in},
+    Blobs, Envelope, StoreError, ToolNodeError, ToolStore, Topic, TopicId,
+    envelope::{draft, publish_error, take_in},
     ephemeral::Ephemeral,
     open_topic::Payload,
     relay::NodeRelay,
@@ -126,13 +127,14 @@ pub(crate) fn from_hex(hex: &str) -> Option<Vec<u8>> {
 /// The tool's own private topics that this device syncs, with what it has
 /// of them.
 pub(crate) struct ToolSpaces {
-    /// Shared with the node's blobs, which reads what a space encrypted.
+    /// Shared with the node's blobs, which encrypts to a space what is
+    /// stored for it, and reads it.
     pub(crate) open_spaces: Arc<OpenSpaces<Envelope>>,
     pub(crate) p2panda: Arc<p2panda::Node>,
     /// p2panda's own store of the tool's logs, as signed.
     pub(crate) logs: SqliteStore,
     pub(crate) store: ToolStore,
-    pub(crate) blobs: BlobSync,
+    pub(crate) blobs: Blobs,
     pub(crate) relay: NodeRelay,
     pub(crate) ephemeral: Ephemeral,
     pub(crate) me: String,
@@ -227,7 +229,7 @@ impl ToolSpaces {
         space: Arc<PrivateSpace<Envelope>>,
         mut events: SpaceSubscription<Envelope>,
     ) -> AbortHandle {
-        let (store, blobs) = (self.store.clone(), self.blobs.clone());
+        let store = self.store.clone();
         let receiving = tokio::spawn(async move {
             while let Some(event) = events.next().await {
                 let operation = match event {
@@ -244,9 +246,7 @@ impl ToolSpaces {
                 };
                 let header = operation.processed().header();
                 // Left unacknowledged, so it comes again at the next start.
-                if let Err(error) =
-                    take_in(&store, &blobs, space.topic, header, operation.message())
-                {
+                if let Err(error) = take_in(&store, space.topic, header, operation.message()) {
                     let (hash, topic_id) = (header.hash(), space.topic);
                     eprintln!("Could not take in {hash} of {topic_id}: {error}");
                     continue;
@@ -288,8 +288,8 @@ impl SpaceTopic {
     /// accept it. Resolves with its hash after it has been taken in here, so
     /// whoever reads right after sees it. Refused until the author's version
     /// with the rules of the bundle this device runs has arrived. Every blob
-    /// it names must be on this device, and it names them encrypted to the
-    /// topic's space.
+    /// it names must be on this device, stored for this topic: encrypted to
+    /// its space.
     pub async fn publish(
         &self,
         op_type: &str,
@@ -298,18 +298,21 @@ impl SpaceTopic {
     ) -> Result<String, ToolNodeError> {
         let spaces = &self.spaces;
         spaces.blobs.has_all(&blobs).await?;
-        let blobs = spaces.encrypted(&self.open.space, blobs).await?;
+        for blob in &blobs {
+            let stored = spaces.store.stored_blobs.get(blob)?;
+            if stored.and_then(|stored| stored.private_topic) != Some(self.id) {
+                return Err(publish_error(not_stored_for_private_topic(blob)));
+            }
+        }
         let envelope = draft(&spaces.store, &spaces.me, &self.id, op_type, payload, blobs)?;
         let header = {
             let _one_at_a_time = self.open.publishing.lock().await;
             let header = self.open.publish(envelope.clone()).await?;
-            take_in(&spaces.store, &spaces.blobs, self.id, &header, &envelope)?;
+            take_in(&spaces.store, self.id, &header, &envelope)?;
             header
         };
-        let hash = header.hash().to_hex();
-        spaces.blobs.keep_named(&hash, false, &envelope.blobs).await;
         spaces.relay.nudge();
-        Ok(hash)
+        Ok(header.hash().to_hex())
     }
 
     /// Sends a short-lived message to whoever has the tool open on the

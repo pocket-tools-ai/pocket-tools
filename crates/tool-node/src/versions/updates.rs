@@ -71,7 +71,6 @@ impl VersionsTopic {
         }
         let bundle = self
             .blobs
-            .blobs
             .read_bundle(newest.bundle)
             .await
             .map_err(|error| ToolNodeError::Blobs(error.to_string()))?;

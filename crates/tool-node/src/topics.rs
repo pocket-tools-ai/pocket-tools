@@ -10,9 +10,8 @@ use tokio_stream::StreamExt;
 use tool::{BlobHash, TopicId};
 
 use crate::{
-    Envelope, Log, LoggedOp, OperationsStore, StoreError, ToolNodeError, ToolStore, Topic,
+    Blobs, Envelope, Log, LoggedOp, OperationsStore, StoreError, ToolNodeError, ToolStore, Topic,
     TopicLog,
-    blobs::sync::BlobSync,
     envelope::{draft, take_in},
     ephemeral::Ephemeral,
     open_topic::{OpenTopic, OpenTopics},
@@ -25,7 +24,7 @@ pub(crate) struct ToolTopics {
     pub(crate) open_topics: OpenTopics<Envelope>,
     pub(crate) p2panda: Arc<p2panda::Node>,
     pub(crate) store: ToolStore,
-    pub(crate) blobs: BlobSync,
+    pub(crate) blobs: Blobs,
     pub(crate) relay: NodeRelay,
     pub(crate) ephemeral: Ephemeral,
     pub(crate) me: String,
@@ -73,7 +72,7 @@ impl ToolTopics {
         topic_id: TopicId,
         mut operations: StreamSubscription<Envelope>,
     ) -> AbortHandle {
-        let (store, blobs) = (self.store.clone(), self.blobs.clone());
+        let store = self.store.clone();
         let receiving = tokio::spawn(async move {
             while let Some(event) = operations.next().await {
                 let StreamEvent::Processed { operation, .. } = event else {
@@ -81,7 +80,7 @@ impl ToolTopics {
                 };
                 let header = operation.processed().header();
                 // Left unacknowledged, so it comes again at the next start.
-                if let Err(error) = take_in(&store, &blobs, topic_id, header, operation.message()) {
+                if let Err(error) = take_in(&store, topic_id, header, operation.message()) {
                     let hash = header.hash();
                     eprintln!("Could not take in {hash} of {topic_id}: {error}");
                     continue;
@@ -173,13 +172,11 @@ impl ToolTopic {
         let header = {
             let _one_at_a_time = self.open.publishing.lock().await;
             let header = self.open.publish(envelope.clone()).await?;
-            take_in(&topics.store, &topics.blobs, self.id, &header, &envelope)?;
+            take_in(&topics.store, self.id, &header, &envelope)?;
             header
         };
-        let hash = header.hash().to_hex();
-        topics.blobs.keep_named(&hash, false, &envelope.blobs).await;
         topics.relay.nudge();
-        Ok(hash)
+        Ok(header.hash().to_hex())
     }
 
     /// Sends a short-lived message to whoever has the tool open on the topic.

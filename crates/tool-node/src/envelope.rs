@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tool::{BlobHash, Op, TopicId};
 
-use crate::{StoreError, ToolNodeError, ToolStore, blobs::sync::BlobSync};
+use crate::{StoreError, ToolNodeError, ToolStore};
 
 /// The body of every operation, in every topic. Author, sequence number,
 /// timestamp and hash come from the signed header around it.
@@ -63,20 +63,17 @@ pub(crate) fn draft(
 }
 
 /// The store takes in and validates an operation of one of the tool's own
-/// topics, whoever wrote it, and the blobs it names are wanted. The same
-/// operation can come more than once: when it is published and again when
-/// it comes back through the topic, and again after a crash. A second time
-/// changes nothing.
+/// topics, whoever wrote it. The same operation can come more than once:
+/// when it is published and again when it comes back through the topic, and
+/// again after a crash. A second time changes nothing.
 pub(crate) fn take_in(
     store: &ToolStore,
-    blobs: &BlobSync,
     topic_id: TopicId,
     header: &Header,
     envelope: &Envelope,
 ) -> Result<(), ToolNodeError> {
     let (seq, op) = signed_op(header, envelope.clone());
     store.receive(&topic_id, seq, &op)?;
-    blobs.received(topic_id, &op);
     Ok(())
 }
 

@@ -1,8 +1,9 @@
 mod fixtures;
 
-use std::time::Duration;
+use std::{collections::HashSet, time::Duration};
 
 use fixtures::{open_list, open_list_through, until_writable};
+use futures::TryStreamExt;
 use serde_json::json;
 use tool::BlobHash;
 use tool_node::{Credentials, ToolNode, testing::MemRelay};
@@ -34,7 +35,12 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
 
     let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
     let items = marta.topic("items", "").await.unwrap();
-    let picture_hash = marta.blobs().store(picture(), "image/png").await.unwrap();
+    let picture_hash = marta
+        .blobs()
+        .store(picture(), "image/png", Some(items.id()))
+        .await
+        .unwrap();
+    // In a topic in the open, the bytes are kept as they are.
     assert_eq!(picture_hash, BlobHash::of(&picture()));
     let named = items
         .publish(
@@ -44,9 +50,11 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
         )
         .await
         .unwrap();
-    // Marta is gone before Joan comes: only the relay has the picture, which
-    // reached it before the operation that names it.
+    // Marta is gone before Joan comes: only the relay has the picture. She
+    // did not leave before both the operation and the picture it names were
+    // there.
     marta.close_once_delivered(Duration::from_secs(60)).await;
+    assert_eq!(relay.held_by(&marta.author()), 2);
     assert!(relay.holds_blob(&picture_hash));
 
     let joan = open_list_through(
@@ -83,6 +91,64 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     joan.close().await;
 }
 
+/// A relay that keeps no blobs: whatever is handed to it is lost.
+struct NoBlobs;
+
+#[tool_node::async_trait]
+impl tool_node::BlobRelay for NoBlobs {
+    async fn size(&self, _: &BlobHash) -> Result<Option<u64>, anyhow::Error> {
+        Ok(None)
+    }
+
+    async fn get(&self, _: &BlobHash, _: u64) -> Result<Option<bytes::Bytes>, anyhow::Error> {
+        Ok(None)
+    }
+
+    async fn put(&self, _: &BlobHash, _: bytes::Bytes) -> Result<(), anyhow::Error> {
+        Ok(())
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
+    let relay = MemRelay::default();
+    let operations_only = || tool_node::Relays {
+        operations: relay.relays().operations,
+        blobs: std::sync::Arc::new(NoBlobs),
+    };
+    let martas_dir = tempfile::tempdir().unwrap();
+    let joans_dir = tempfile::tempdir().unwrap();
+    let martas = Credentials::generate();
+    let marta =
+        open_list_through(martas_dir.path(), &martas, &martas, Some(operations_only())).await;
+    let items = marta.topic("items", "").await.unwrap();
+    let picture_hash = marta
+        .blobs()
+        .store(picture(), "image/png", Some(items.id()))
+        .await
+        .unwrap();
+    items
+        .publish("add-item", json!({ "text": "pomes" }), vec![picture_hash])
+        .await
+        .unwrap();
+
+    let joans = Credentials::generate();
+    let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(operations_only())).await;
+    joan.meet_at(marta.endpoint_addr()).await.unwrap();
+    let mut arrived = joan.blobs().arrived();
+    until_writable(&joan).await;
+    joan.topic("items", "").await.unwrap();
+    let shown = until("the picture arrives", async || {
+        joan.blobs().read(&picture_hash).await.unwrap()
+    })
+    .await;
+    assert_eq!(shown.bytes, picture());
+    assert_eq!(arrived.recv().await.unwrap(), picture_hash);
+    assert!(!relay.holds_blob(&picture_hash));
+    marta.close().await;
+    joan.close().await;
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn an_operation_can_only_name_blobs_on_the_device() {
     let dir = tempfile::tempdir().unwrap();
@@ -96,7 +162,10 @@ async fn an_operation_can_only_name_blobs_on_the_device() {
     assert!(refused.is_err());
 
     let too_large = vec![0u8; tool_node::MAX_BLOB_BYTES as usize + 1];
-    assert!(node.blobs().store(too_large, "").await.is_err());
+    assert!(node.blobs().store(too_large, "", None).await.is_err());
+    let nowhere = tool_node::TopicId::from([7; 32]);
+    let for_no_topic = node.blobs().store(b"pa".to_vec(), "", Some(nowhere));
+    assert!(for_no_topic.await.is_err());
     node.close().await;
 }
 
@@ -127,18 +196,39 @@ async fn size_from(node: &ToolNode, alpn: &[u8], hash: BlobHash) -> Result<u64, 
         .map_err(|error| error.to_string())
 }
 
+/// Asks the node for the bundle as a list with everything it names, in one
+/// request.
+async fn whole_bundle_from(node: &ToolNode, alpn: &[u8], bundle: BlobHash) -> Result<(), String> {
+    let folder = tempfile::tempdir().unwrap();
+    let theirs = tool_node::Blobs::open(folder.path()).await.unwrap();
+    let endpoint = outsider().await;
+    let connection = endpoint
+        .connect(node.endpoint_addr(), alpn)
+        .await
+        .map_err(|error| error.to_string())?;
+    let list =
+        iroh_blobs::HashAndFormat::hash_seq(iroh_blobs::Hash::from_bytes(*bundle.as_bytes()));
+    let fetching = theirs.store().remote().fetch(connection, list);
+    fetching
+        .complete()
+        .await
+        .map(|_| ())
+        .map_err(|error| error.to_string())
+}
+
 #[tokio::test(flavor = "multi_thread")]
-async fn only_the_network_gets_blobs_and_only_those_operations_name() {
+async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
     let items = node.topic("items", "").await.unwrap();
-    let named = node.blobs().store(picture(), "image/png").await.unwrap();
+    let blobs = node.blobs();
+    let named = blobs.store(picture(), "image/png", None).await.unwrap();
     items
         .publish("add-item", json!({ "text": "pa" }), vec![named])
         .await
         .unwrap();
-    let unnamed = node.blobs().store(b"not yet".to_vec(), "").await.unwrap();
+    let unnamed = blobs.store(b"not yet".to_vec(), "", None).await.unwrap();
     let network = *node.tool().network_id().as_bytes();
 
     let in_the_network = alpn_in(&network);
@@ -147,6 +237,18 @@ async fn only_the_network_gets_blobs_and_only_those_operations_name() {
         Ok(picture().len() as u64)
     );
     assert!(size_from(&node, &in_the_network, unnamed).await.is_err());
+    // The newest version's bundle is needed too: its list, and the files
+    // the list names. Asked as a list, though, a blob would bring along
+    // whatever it names, so nothing is served that way.
+    let bundle = BlobHash::from(*node.tool().bundle().hash().as_bytes());
+    let manifest = BlobHash::of(&node.tool().files()["manifest.json"]);
+    assert!(size_from(&node, &in_the_network, bundle).await.is_ok());
+    assert!(size_from(&node, &in_the_network, manifest).await.is_ok());
+    assert!(
+        whole_bundle_from(&node, &in_the_network, bundle)
+            .await
+            .is_err()
+    );
     // Anyone outside it does not even speak the tool's protocol.
     let elsewhere = alpn_in(&[7; 32]);
     assert!(size_from(&node, &elsewhere, named).await.is_err());
@@ -269,9 +371,18 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
     let joans_bundle = joan.key_bundle().await.unwrap();
     secrets.add_member(&joans_bundle, "read").await.unwrap();
 
-    let plain = marta.blobs().store(picture(), "image/png").await.unwrap();
+    // Stored for the private topic, the picture is encrypted to it: its
+    // hash is that of what travels, and what the operation names.
+    let encrypted = marta
+        .blobs()
+        .store(picture(), "image/png", Some(secrets.id()))
+        .await
+        .unwrap();
+    let plain = BlobHash::of(&picture());
+    assert_ne!(encrypted, plain);
+    assert!(!marta.blobs().device().has(plain).await);
     let named = secrets
-        .publish("add-item", json!({ "text": "foto" }), vec![plain])
+        .publish("add-item", json!({ "text": "foto" }), vec![encrypted])
         .await
         .unwrap();
     let op = secrets
@@ -281,11 +392,7 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
         .flat_map(|log| log.ops)
         .find(|op| op.hash == named)
         .unwrap();
-    // The operation names the encrypted blob.
-    let [encrypted] = op.blobs[..] else {
-        panic!("it names one blob: {:?}", op.blobs)
-    };
-    assert_ne!(encrypted, plain);
+    assert_eq!(op.blobs, vec![encrypted]);
     let shown = marta.blobs().read(&encrypted).await.unwrap().unwrap();
     assert_eq!(shown.bytes, picture());
     assert_eq!(shown.mime.as_deref(), Some("image/png"));
@@ -316,6 +423,108 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
     );
     marta.close().await;
     joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let credentials = Credentials::generate();
+    let node = open_list(dir.path(), &credentials, &credentials).await;
+    let secrets = node.create_space("secrets").await.unwrap();
+    let others = node.create_space("secrets").await.unwrap();
+    let items = node.topic("items", "").await.unwrap();
+    let blobs = node.blobs();
+    let in_secrets = async |blob: BlobHash| {
+        secrets
+            .publish("add-item", json!({ "text": "foto" }), vec![blob])
+            .await
+    };
+
+    // Stored for no topic, or for one in the open, the picture is not
+    // encrypted: naming it here would hand it to everyone.
+    let plain = blobs.store(picture(), "image/png", None).await.unwrap();
+    let refused = in_secrets(plain).await.unwrap_err().to_string();
+    assert!(refused.contains("was not stored for this private topic"));
+    assert!(refused.contains("storeBlob(bytes, mime, { topic })"));
+    let for_items = blobs.store(picture(), "image/png", Some(items.id()));
+    assert_eq!(for_items.await.unwrap(), plain);
+    assert!(in_secrets(plain).await.is_err());
+
+    // Encrypted for another private topic, nobody here could read it.
+    let for_others = blobs.store(picture(), "image/png", Some(others.id()));
+    let for_others = for_others.await.unwrap();
+    assert!(in_secrets(for_others).await.is_err());
+    assert!(secrets.logs().unwrap().is_empty());
+
+    let for_secrets = blobs.store(picture(), "image/png", Some(secrets.id()));
+    let for_secrets = for_secrets.await.unwrap();
+    assert_ne!(for_secrets, for_others);
+    in_secrets(for_secrets).await.unwrap();
+    node.close().await;
+}
+
+/// The blobs the node keeps for its tool, whatever else keeps them.
+async fn kept_for_the_tool(node: &ToolNode) -> HashSet<BlobHash> {
+    let tags = node.blobs().device().store().tags();
+    let prefix = format!("tool/{}/needed/", node.tool().network_id());
+    let kept: Vec<_> = tags
+        .list_prefix(prefix)
+        .await
+        .unwrap()
+        .try_collect()
+        .await
+        .unwrap();
+    kept.into_iter()
+        .map(|kept| BlobHash::from(*kept.hash.as_bytes()))
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
+    let dir = tempfile::tempdir().unwrap();
+    let credentials = Credentials::generate();
+    let node = open_list(dir.path(), &credentials, &credentials).await;
+    let alpn = alpn_in(node.tool().network_id().as_bytes());
+    let first = node.tool().clone();
+    let first_list = BlobHash::from(*first.bundle().hash().as_bytes());
+    let manifest = BlobHash::of(&first.files()["manifest.json"]);
+    until("the first version's bundle is kept", async || {
+        let kept = kept_for_the_tool(&node).await;
+        (kept.contains(&first_list) && kept.contains(&manifest)).then_some(())
+    })
+    .await;
+    assert!(size_from(&node, &alpn, first_list).await.is_ok());
+
+    let next = restyled_list(&first);
+    let (next_bundle, _kept) = node
+        .blobs()
+        .device()
+        .put_bundle(next.bundle())
+        .await
+        .unwrap();
+    node.versions()
+        .publish_version(next_bundle, next.rules_hash(), None)
+        .await
+        .unwrap();
+    let next_list = BlobHash::from(*next_bundle.as_bytes());
+    let style = BlobHash::of(b"h1 { color: teal }");
+    // Only the newest version's bundle is needed: the earlier one's list is
+    // no longer kept or served, and the files both have still are.
+    until("only the new version's bundle is kept", async || {
+        let kept = kept_for_the_tool(&node).await;
+        (kept.contains(&next_list) && !kept.contains(&first_list)).then_some(kept)
+    })
+    .await;
+    let kept = kept_for_the_tool(&node).await;
+    assert!(kept.contains(&style) && kept.contains(&manifest));
+    assert!(size_from(&node, &alpn, next_list).await.is_ok());
+    assert!(size_from(&node, &alpn, style).await.is_ok());
+    assert!(size_from(&node, &alpn, first_list).await.is_err());
+    // The app keeps the bundle the tool runs, which is not the node's to
+    // let go of.
+    let running = node.blobs().device().read_bundle(first.bundle().hash());
+    assert!(running.await.unwrap().is_some());
+    node.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

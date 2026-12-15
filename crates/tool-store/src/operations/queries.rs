@@ -29,10 +29,6 @@ CREATE TABLE IF NOT EXISTS operations (
     UNIQUE (topic, author, seq)
 );
 CREATE INDEX IF NOT EXISTS operations_by_time ON operations (topic, author, timestamp);
-CREATE TABLE IF NOT EXISTS blob_types (
-    blob TEXT PRIMARY KEY,
-    mime TEXT NOT NULL
-);
 ";
 
 /// The topic id in column `index`, which only this database wrote.
@@ -337,37 +333,6 @@ pub(super) fn valid_op(
     Ok(op(connection, hash)?.filter(|stored| stored.status == Status::Valid))
 }
 
-/// The operation at `seq` in the author's log, whatever its status.
-pub(super) fn op_in_log(
-    connection: &Connection,
-    topic: &TopicId,
-    author: &str,
-    seq: u64,
-) -> Result<Option<Op>, DatabaseError> {
-    let hash: Option<String> = connection
-        .query_row(
-            "SELECT hash FROM operations WHERE topic = ?1 AND author = ?2 AND seq = ?3",
-            params![topic.to_string(), author, seq],
-            |row| row.get(0),
-        )
-        .optional()?;
-    match hash {
-        Some(hash) => Ok(op(connection, &hash)?.map(|stored| stored.op)),
-        None => Ok(None),
-    }
-}
-
-/// Whether an operation the rules have not refused names the blob.
-pub(super) fn names_blob(connection: &Connection, blob: &BlobHash) -> Result<bool, DatabaseError> {
-    Ok(connection.query_row(
-        "SELECT EXISTS (
-            SELECT 1 FROM operations, json_each(operations.blobs)
-            WHERE status != ?1 AND json_each.value = ?2)",
-        params![Status::Rejected.as_column(), blob.to_string()],
-        |row| row.get(0),
-    )?)
-}
-
 /// The topic of an operation the rules have not refused that names the
 /// blob.
 pub(super) fn topic_naming_blob(
@@ -384,46 +349,20 @@ pub(super) fn topic_naming_blob(
         .optional()?)
 }
 
-/// Every valid operation that names blobs, in the order they arrived.
-pub(super) fn naming_blobs(connection: &Connection) -> Result<Vec<StoredOp>, DatabaseError> {
+/// Each blob an operation the rules have not refused names, with the
+/// operation's topic and author, in the order they arrived.
+pub(super) fn blobs_named(
+    connection: &Connection,
+) -> Result<Vec<(TopicId, String, String)>, DatabaseError> {
     let mut query = connection.prepare(
-        "SELECT hash FROM operations
-         WHERE status = ?1 AND blobs != '[]' ORDER BY position",
+        "SELECT topic, author, json_each.value
+         FROM operations, json_each(operations.blobs)
+         WHERE status != ?1 ORDER BY position",
     )?;
-    let hashes: Vec<String> = query
-        .query_map([Status::Valid.as_column()], |row| row.get(0))?
-        .collect::<Result<_, _>>()?;
-    let mut ops = Vec::new();
-    for hash in hashes {
-        ops.extend(op(connection, &hash)?);
-    }
-    Ok(ops)
-}
-
-/// Remembers what kind of bytes a blob this device stored holds.
-pub(super) fn set_blob_type(
-    connection: &Connection,
-    blob: &BlobHash,
-    mime: &str,
-) -> Result<(), DatabaseError> {
-    connection.execute(
-        "INSERT OR REPLACE INTO blob_types (blob, mime) VALUES (?1, ?2)",
-        params![blob.to_string(), mime],
-    )?;
-    Ok(())
-}
-
-pub(super) fn blob_type(
-    connection: &Connection,
-    blob: &BlobHash,
-) -> Result<Option<String>, DatabaseError> {
-    Ok(connection
-        .query_row(
-            "SELECT mime FROM blob_types WHERE blob = ?1",
-            [blob.to_string()],
-            |row| row.get(0),
-        )
-        .optional()?)
+    let rows = query.query_map([Status::Rejected.as_column()], |row| {
+        Ok((topic_column(row, 0)?, row.get(1)?, row.get(2)?))
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 pub(crate) struct StoredOp {

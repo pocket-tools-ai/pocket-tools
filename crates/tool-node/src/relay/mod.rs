@@ -14,8 +14,8 @@ pub use tool_relay::{
 };
 
 use crate::{
-    Blobs, ToolNodeError, ToolStore,
-    blobs::{MAX_BLOB_BYTES, blob_hash, upload::upload_named_in_log},
+    Blobs, ToolNodeError,
+    blobs::{MAX_BLOB_BYTES, blob_hash},
     envelope::p2panda_topic,
     peers::Peers,
 };
@@ -81,25 +81,16 @@ pub(crate) async fn download_blob(
 pub(crate) struct NodeRelay(Option<Arc<RelaySync>>);
 
 impl NodeRelay {
-    /// Starts keeping the tool in step with `relays`, if given: a log's
-    /// blobs reach the relay before its operations do, and whoever wrote
-    /// what comes from it is dialed through `peers`.
+    /// Starts keeping the tool's operations in step with `relays`, if
+    /// given: whoever wrote what comes from it is dialed through `peers`.
+    /// The blobs they name reach it apart, from the node's blobs.
     pub(crate) fn start(
         relays: Option<Relays>,
-        store: &ToolStore,
-        blobs: &Blobs,
         logs: &SqliteStore,
         peers: Option<Arc<Peers>>,
     ) -> Self {
         NodeRelay(relays.map(|relays| {
-            let (store, blobs, blob_relay) = (store.clone(), blobs.clone(), relays.blobs);
             let hooks = RelayHooks {
-                before_upload: Box::new(move |topic, log, from| {
-                    let (store, blobs, relay) = (store.clone(), blobs.clone(), blob_relay.clone());
-                    Box::pin(async move {
-                        upload_named_in_log(&store, &blobs, relay.as_ref(), topic, log, from).await
-                    })
-                }),
                 heard_from: Box::new(move |author| {
                     let peers = peers.clone();
                     Box::pin(async move {
@@ -127,8 +118,8 @@ impl NodeRelay {
         }
     }
 
-    /// Whether the relay holds all `author` published in the tool, and with
-    /// it the blobs it names. False without a relay.
+    /// Whether the relay holds every operation `author` published in the
+    /// tool. False without a relay.
     pub(crate) async fn holds_all_of(&self, author: VerifyingKey) -> Result<bool, ToolNodeError> {
         match &self.0 {
             Some(relay) => relay.holds_all_of(author).await,

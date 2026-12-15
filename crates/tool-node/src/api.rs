@@ -84,8 +84,14 @@ impl ToolBackend for &ToolNode {
             .get_log_by_timestamp(&topic_id(topic)?, log_id, start, end)?)
     }
 
-    async fn store_blob(&mut self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, ToolNodeError> {
-        self.blobs().store(bytes, mime).await
+    async fn store_blob(
+        &mut self,
+        bytes: Vec<u8>,
+        mime: &str,
+        topic: Option<&str>,
+    ) -> Result<BlobHash, ToolNodeError> {
+        let topic = topic.map(topic_id).transpose()?;
+        self.blobs().store(bytes, mime, topic).await
     }
 
     async fn create_operation(

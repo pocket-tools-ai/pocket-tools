@@ -60,7 +60,9 @@ export const listTopics = () => call('listTopics');
  * `ctx.get`, since everything this device had seen is in its causal past.
  * To carry pictures or files, store each with `storeBlob` and name their
  * hashes in `blobs`: they travel with the operation, and its rules see them
- * as `op.blobs`. Rejects if the tool's rules refuse it.
+ * as `op.blobs`. In a private topic, each must have been stored for it:
+ * `storeBlob(bytes, mime, { topic: topicId })`. Rejects if the tool's rules
+ * refuse it.
  */
 export const createOperation = (
 	topicId,
@@ -72,13 +74,17 @@ export const createOperation = (
 /**
  * Keeps bytes on this device (a `Uint8Array`, an `ArrayBuffer` or a `Blob`),
  * `mime` saying what they are, such as 'image/jpeg', and resolves with
- * their hash. They are kept only for a while, until an operation names them
- * in its `blobs`: from then on they last as long as it does, and reach
- * everyone who gets it. A blob may weigh 16 MB.
+ * their hash. They are kept while the tool is open, until an operation
+ * names them in its `blobs`: from then on they last as long as it does, and
+ * reach everyone who gets it. A blob may weigh 16 MB.
+ *
+ * `topic` is the id of the topic whose operation will name them. A private
+ * topic needs it: the bytes are encrypted for its members before they are
+ * kept, and only an operation in that topic can name them.
  */
-export async function storeBlob(bytes, mime = '') {
+export async function storeBlob(bytes, mime = '', { topic } = {}) {
 	if (bytes instanceof Blob) bytes = await bytes.arrayBuffer();
-	return call('storeBlob', toBase64(new Uint8Array(bytes)), mime);
+	return call('storeBlob', toBase64(new Uint8Array(bytes)), mime, { topic });
 }
 
 function toBase64(bytes) {

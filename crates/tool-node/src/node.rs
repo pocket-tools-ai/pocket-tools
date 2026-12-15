@@ -152,16 +152,16 @@ impl ToolNode {
             open_spaces.clone(),
         )
         .await?;
-        let relay = NodeRelay::start(relays, &store, blobs.device(), &logs, peers.clone());
+        let relay = NodeRelay::start(relays, &logs, peers.clone());
         let ephemeral = Ephemeral::new(store.clone(), me.clone());
         // The author's versions first: everything else is validated by them.
         let versions =
-            VersionsTopic::open(&p2panda, &store, &blobs.sync, &relay, &ephemeral, &me).await?;
+            VersionsTopic::open(&p2panda, &store, blobs.device(), &relay, &ephemeral, &me).await?;
         let topics = Arc::new(ToolTopics {
             open_topics: OpenTopics::default(),
             p2panda: p2panda.clone(),
             store: store.clone(),
-            blobs: blobs.sync.clone(),
+            blobs: blobs.device().clone(),
             relay: relay.clone(),
             ephemeral: ephemeral.clone(),
             me: me.clone(),
@@ -171,7 +171,7 @@ impl ToolNode {
             p2panda: p2panda.clone(),
             logs,
             store: store.clone(),
-            blobs: blobs.sync.clone(),
+            blobs: blobs.device().clone(),
             relay: relay.clone(),
             ephemeral: ephemeral.clone(),
             me,
@@ -325,6 +325,14 @@ impl ToolNode {
         self.blobs.endpoint_addr()
     }
 
+    /// Tells this node where another one of the tool's network is, as
+    /// finding it on the local network would.
+    #[cfg(feature = "testing")]
+    pub async fn meet_at(&self, addr: EndpointAddr) -> Result<(), ToolNodeError> {
+        let met = self.p2panda.insert_node_addr(addr).await;
+        met.map_err(|error| ToolNodeError::Spawn(error.to_string()))
+    }
+
     /// Closes every topic and the connection. The node itself goes away with
     /// the last reference to it.
     pub async fn close(&self) {
@@ -337,18 +345,18 @@ impl ToolNode {
         self.pool.close().await;
     }
 
-    /// Closes once the relay holds all this device published, and with it
-    /// the blobs it names, so whoever the tool is shared with gets it even
-    /// if the person left right away; after `limit`, closes anyway and the
-    /// rest goes next time.
+    /// Closes once the relay holds every operation this device published
+    /// and every blob the tool needs that is here, so whoever the tool is
+    /// shared with gets it even if the person left right away; after
+    /// `limit`, closes anyway and the rest goes next time.
     pub async fn close_once_delivered(&self, limit: Duration) {
         self.relay.nudge();
         let me = self.credentials.verifying_key();
         let deadline = tokio::time::Instant::now() + limit;
         while tokio::time::Instant::now() < deadline {
             match self.relay.holds_all_of(me).await {
-                Ok(true) => break,
-                Ok(false) => tokio::time::sleep(Duration::from_millis(200)).await,
+                Ok(true) if self.blobs.has_nothing_left_to_send().await => break,
+                Ok(_) => tokio::time::sleep(Duration::from_millis(200)).await,
                 Err(error) => {
                     eprintln!("{error}");
                     break;
