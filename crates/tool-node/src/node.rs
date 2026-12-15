@@ -13,7 +13,7 @@ use crate::{
     ephemeral::Ephemeral,
     open_topic::OpenTopics,
     peers::Peers,
-    relay::NodeRelay,
+    relay::{NodeRelay, SyncedTopics},
     spaces::{OpenSpaces, ToolSpaces, space_error, to_hex},
     topics::ToolTopics,
 };
@@ -152,17 +152,26 @@ impl ToolNode {
             open_spaces.clone(),
         )
         .await?;
-        let relay = NodeRelay::start(relays, &logs, peers.clone());
+        let relay = NodeRelay::new(relays.as_ref(), &logs);
         let ephemeral = Ephemeral::new(store.clone(), me.clone());
         // The author's versions first: everything else is validated by them.
-        let versions =
-            VersionsTopic::open(&p2panda, &store, blobs.device(), &relay, &ephemeral, &me).await?;
+        let versions = VersionsTopic::open(
+            &p2panda,
+            &store,
+            blobs.device(),
+            &relay,
+            &peers,
+            &ephemeral,
+            &me,
+        )
+        .await?;
         let topics = Arc::new(ToolTopics {
             open_topics: OpenTopics::default(),
             p2panda: p2panda.clone(),
             store: store.clone(),
             blobs: blobs.device().clone(),
             relay: relay.clone(),
+            peers: peers.clone(),
             ephemeral: ephemeral.clone(),
             me: me.clone(),
         });
@@ -173,9 +182,15 @@ impl ToolNode {
             store: store.clone(),
             blobs: blobs.device().clone(),
             relay: relay.clone(),
+            peers: peers.clone(),
             ephemeral: ephemeral.clone(),
             me,
             members_changed: broadcast::channel(MEMBER_CHANGES_KEPT).0,
+        });
+        relay.start(SyncedTopics {
+            versions: versions.importer(),
+            topics: topics.clone(),
+            spaces: spaces.clone(),
         });
         let node = ToolNode {
             p2panda,
@@ -354,7 +369,10 @@ impl ToolNode {
         let me = self.credentials.verifying_key();
         let deadline = tokio::time::Instant::now() + limit;
         while tokio::time::Instant::now() < deadline {
-            match self.relay.holds_all_of(me).await {
+            let mut open = vec![self.store.versions_topic_id()];
+            open.extend(self.topics.open_topics.ids().await);
+            open.extend(self.spaces.open_spaces.ids().await);
+            match self.relay.holds_all_of(&open, me).await {
                 Ok(true) if self.blobs.has_nothing_left_to_send().await => break,
                 Ok(_) => tokio::time::sleep(Duration::from_millis(200)).await,
                 Err(error) => {

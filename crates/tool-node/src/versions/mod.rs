@@ -6,9 +6,11 @@ mod updates;
 
 pub use updates::{Update, published_by_its_author};
 
+use std::sync::Arc;
+
 use p2panda::{
     operation::Header,
-    streams::{StreamEvent, StreamSubscription},
+    streams::{StreamEvent, StreamPublisher, StreamSubscription},
 };
 use tokio::{sync::broadcast, task::AbortHandle};
 use tokio_stream::StreamExt;
@@ -16,7 +18,7 @@ use tool::{Op, VERSIONS_TOPIC_TYPE};
 
 use crate::{
     Blobs, ChangeRequest, StoreError, ToolNodeError, ToolStore, Topic, Version, VersionOp,
-    VersionsEvent, ephemeral::Ephemeral, open_topic::OpenTopic, relay::NodeRelay,
+    VersionsEvent, ephemeral::Ephemeral, open_topic::OpenTopic, peers::Peers, relay::NodeRelay,
 };
 
 /// The topic where the tool's author publishes its versions, and anyone
@@ -35,6 +37,7 @@ impl VersionsTopic {
         store: &ToolStore,
         blobs: &Blobs,
         relay: &NodeRelay,
+        peers: &Option<Arc<Peers>>,
         ephemeral: &Ephemeral,
         me: &str,
     ) -> Result<Self, ToolNodeError> {
@@ -42,7 +45,7 @@ impl VersionsTopic {
         let topic_id = store.versions_topic_id();
         let (mut topic, operations, ephemeral_messages) =
             OpenTopic::open(p2panda, topic_id).await?;
-        topic.attach(receive(store.clone(), operations));
+        topic.attach(receive(store.clone(), peers.clone(), operations));
         // No short-lived message is of the versions topic's type, so none
         // is ever accepted there.
         let without_message_types = Topic {
@@ -51,7 +54,6 @@ impl VersionsTopic {
             key: String::new(),
         };
         topic.attach(ephemeral.listen(without_message_types, None, ephemeral_messages));
-        relay.add(topic_id, topic.importer());
         Ok(VersionsTopic {
             topic,
             store,
@@ -87,6 +89,12 @@ impl VersionsTopic {
         self.store.versions.can_write()
     }
 
+    /// What takes in operations of the versions topic that came some other
+    /// way than p2panda's own sync.
+    pub(crate) fn importer(&self) -> StreamPublisher<VersionOp> {
+        self.topic.importer()
+    }
+
     pub(crate) async fn close(&self) {
         self.topic.close().await;
     }
@@ -117,7 +125,11 @@ fn take_in(
 /// Takes in every operation p2panda delivers for the versions topic, then
 /// tells p2panda it has been dealt with, so it is not replayed at the next
 /// start. Until the task it gives is aborted.
-fn receive(store: ToolStore, mut operations: StreamSubscription<VersionOp>) -> AbortHandle {
+fn receive(
+    store: ToolStore,
+    peers: Option<Arc<Peers>>,
+    mut operations: StreamSubscription<VersionOp>,
+) -> AbortHandle {
     let receiving = tokio::spawn(async move {
         while let Some(event) = operations.next().await {
             let StreamEvent::Processed { operation, .. } = event else {
@@ -129,6 +141,10 @@ fn receive(store: ToolStore, mut operations: StreamSubscription<VersionOp>) -> A
                 let (hash, topic_id) = (header.hash(), store.versions_topic_id());
                 eprintln!("Could not take in {hash} of {topic_id}: {error}");
                 continue;
+            }
+            // Whoever wrote in the tool may be online now.
+            if let Some(peers) = &peers {
+                peers.meet(header.verifying_key).await;
             }
             if let Err(error) = operation.ack().await {
                 eprintln!("Could not acknowledge {}: {error}", header.hash());

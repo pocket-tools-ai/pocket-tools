@@ -28,6 +28,7 @@ use crate::{
     envelope::{draft, publish_error, take_in},
     ephemeral::Ephemeral,
     open_topic::Payload,
+    peers::Peers,
     relay::NodeRelay,
     topics::TopicLogs,
 };
@@ -136,6 +137,7 @@ pub(crate) struct ToolSpaces {
     pub(crate) store: ToolStore,
     pub(crate) blobs: Blobs,
     pub(crate) relay: NodeRelay,
+    pub(crate) peers: Option<Arc<Peers>>,
     pub(crate) ephemeral: Ephemeral,
     pub(crate) me: String,
     pub(crate) members_changed: broadcast::Sender<TopicId>,
@@ -163,7 +165,7 @@ impl ToolSpaces {
             .open_spaces
             .get_or_open(topic.id, async { Ok(open) })
             .await?;
-        self.relay.add(topic.id, open.importer());
+        self.relay.nudge();
         Ok(self.handle(open))
     }
 
@@ -182,7 +184,7 @@ impl ToolSpaces {
             )
             .await?;
             self.attach_what_arrives(&mut open, topic, operations, ephemeral_messages);
-            self.relay.add(topic.id, open.importer());
+            self.relay.nudge();
             Ok(open)
         };
         let open = self.open_spaces.get_or_open(topic.id, opening).await?;
@@ -229,7 +231,7 @@ impl ToolSpaces {
         space: Arc<PrivateSpace<Envelope>>,
         mut events: SpaceSubscription<Envelope>,
     ) -> AbortHandle {
-        let store = self.store.clone();
+        let (store, peers) = (self.store.clone(), self.peers.clone());
         let receiving = tokio::spawn(async move {
             while let Some(event) = events.next().await {
                 let operation = match event {
@@ -250,6 +252,10 @@ impl ToolSpaces {
                     let (hash, topic_id) = (header.hash(), space.topic);
                     eprintln!("Could not take in {hash} of {topic_id}: {error}");
                     continue;
+                }
+                // Whoever wrote in the tool may be online now.
+                if let Some(peers) = &peers {
+                    peers.meet(header.verifying_key).await;
                 }
                 if let Err(error) = operation.ack().await {
                     eprintln!("Could not acknowledge {}: {error}", header.hash());

@@ -185,6 +185,10 @@ impl<M: Payload> OpenSpaces<M> {
         Ok(opened)
     }
 
+    pub(crate) async fn ids(&self) -> Vec<TopicId> {
+        self.0.lock().await.keys().copied().collect()
+    }
+
     pub(crate) async fn take_all(&self) -> Vec<Arc<OpenSpace<M>>> {
         self.0.lock().await.drain().map(|(_, open)| open).collect()
     }
