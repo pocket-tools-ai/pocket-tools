@@ -54,7 +54,7 @@ async fn making_a_tool_makes_this_device_its_author() {
 
     // Its first version is published: it pins the bundle the tool runs.
     let node = marta.tools.open(&compra).await.unwrap();
-    let versions = node.store().versions.published().unwrap();
+    let versions = node.versions().list_versions().unwrap();
     assert_eq!(versions.len(), 1);
     assert_eq!(versions[0].bundle, record(&marta, &compra).bundle_hash);
     assert_eq!(versions[0].rules, tool.rules_hash());
@@ -228,10 +228,8 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     {
         let node = marta.tools.open(&compra).await.unwrap();
         let topic = node.topic("items", "").await.unwrap();
-        let ous = node
-            .store()
-            .operations
-            .logs(&topic.id)
+        let ous = topic
+            .logs()
             .unwrap()
             .into_iter()
             .flat_map(|log| log.ops)
@@ -247,7 +245,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     // Joan's old interface never reads what the new rules made.
     until("Marta's new version reaches Joan", async || {
         let node = joan.tools.node(&joans).await.unwrap();
-        (node.store().versions.published().unwrap().len() == 2).then_some(())
+        (node.versions().list_versions().unwrap().len() == 2).then_some(())
     })
     .await;
     let read_by_old = items(&joan, &joans).await;
@@ -292,7 +290,7 @@ async fn rules_that_were_replaced_do_not_come_back() {
     assert!(undone.is_err(), "{undone:?}");
     assert_eq!(record(&marta, &compra), with_quantities);
     let node = marta.tools.open(&compra).await.unwrap();
-    assert_eq!(node.store().versions.published().unwrap().len(), 2);
+    assert_eq!(node.versions().list_versions().unwrap().len(), 2);
     marta.close().await;
 }
 
@@ -308,6 +306,7 @@ async fn only_the_author_publishes_versions() {
     // signed.
     let node = joan.tools.open(&joans).await.unwrap();
     let forged = node
+        .versions()
         .publish_version(
             "ab".repeat(32).parse().unwrap(),
             "cd".repeat(32).parse().unwrap(),
@@ -316,10 +315,10 @@ async fn only_the_author_publishes_versions() {
         .await;
     assert!(forged.is_err());
     until("Marta's version reaches Joan", async || {
-        (!node.store().versions.published().unwrap().is_empty()).then_some(())
+        (!node.versions().list_versions().unwrap().is_empty()).then_some(())
     })
     .await;
-    assert_eq!(node.store().versions.published().unwrap().len(), 1);
+    assert_eq!(node.versions().list_versions().unwrap().len(), 1);
     assert_eq!(file_of(&joan, &joans, "index.html").await, "<h1>Hola</h1>");
     marta.close().await;
     joan.close().await;
@@ -330,9 +329,12 @@ async fn only_the_author_publishes_versions() {
 async fn until_refused(device: &Device, tool_id: &str, count: usize) {
     until("the version is refused", async || {
         let node = device.tools.node(tool_id).await.unwrap();
-        let arrived = node.store().versions.published().unwrap().len() == count;
+        let arrived = node.versions().list_versions().unwrap().len() == count;
         let running = record(device, tool_id).bundle_hash;
-        let refused = matches!(node.update(running).await.unwrap(), Update::Refused(_));
+        let refused = matches!(
+            node.versions().update(running).await.unwrap(),
+            Update::Refused(_)
+        );
         (arrived && refused).then_some(())
     })
     .await;
@@ -398,7 +400,10 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let rules = forgetful.clone().compile().unwrap().rules_hash();
     let (hash, _kept) = marta.blobs.put_bundle(&forgetful).await.unwrap();
     let node = marta.tools.open(&compra).await.unwrap();
-    node.publish_version(hash, rules, None).await.unwrap();
+    node.versions()
+        .publish_version(hash, rules, None)
+        .await
+        .unwrap();
 
     joan.tools.open(&joans).await.unwrap();
     until_refused(&joan, &joans, 3).await;
@@ -430,7 +435,10 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     let (hash, _kept) = marta.blobs.put_bundle(&relabelled).await.unwrap();
     {
         let node = marta.tools.open(&compra).await.unwrap();
-        node.publish_version(hash, old_rules, None).await.unwrap();
+        node.versions()
+            .publish_version(hash, old_rules, None)
+            .await
+            .unwrap();
     }
     joan.tools.open(&joans).await.unwrap();
     until_refused(&joan, &joans, 2).await;
@@ -483,7 +491,10 @@ async fn a_version_with_another_genesis_is_refused() {
     let (hash, _kept) = marta.blobs.put_bundle(&bundle(files)).await.unwrap();
     {
         let node = marta.tools.open(&compra).await.unwrap();
-        node.publish_version(hash, rules, None).await.unwrap();
+        node.versions()
+            .publish_version(hash, rules, None)
+            .await
+            .unwrap();
     }
     joan.tools.open(&joans).await.unwrap();
     until_refused(&joan, &joans, 2).await;

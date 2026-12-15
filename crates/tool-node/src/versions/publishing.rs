@@ -1,45 +1,9 @@
-use std::sync::Arc;
+use tool::{BundleHash, RulesHash};
 
-use p2panda::operation::Header;
-use tool::{BundleHash, Op, RulesHash, TopicId, VERSIONS_TOPIC_TYPE};
+use super::{VersionsTopic, take_in};
+use crate::{ToolNodeError, VersionOp};
 
-use crate::{
-    ToolNode, ToolNodeError, ToolStore, Topic, VersionOp, blobs::sync::BlobSync,
-    open_topic::OnOperation,
-};
-
-/// The versions topic as short-lived messages know it: none of them is of
-/// its type, so none is ever accepted there.
-pub(crate) fn versions_topic(topic_id: TopicId) -> Topic {
-    Topic {
-        id: topic_id,
-        topic_type: VERSIONS_TOPIC_TYPE.to_string(),
-        key: String::new(),
-    }
-}
-
-/// What is done with each operation of the versions topic: the store takes
-/// it in and validates it, and the bundle it names may be wanted.
-pub(crate) fn takes_in_versions(store: ToolStore, blob_sync: BlobSync) -> OnOperation<VersionOp> {
-    Arc::new(move |header: &Header, version_op: &VersionOp| {
-        let topic_id = store.versions_topic_id();
-        let op = Op {
-            hash: header.hash().to_hex(),
-            author: header.verifying_key.to_hex(),
-            timestamp: header.extensions.timestamp().into(),
-            op_type: version_op.op_type().to_string(),
-            payload: version_op.payload(),
-            deps: Vec::new(),
-            blobs: version_op.blobs(),
-            rules: String::new(),
-        };
-        store.receive(&topic_id, u64::from(header.seq_num), &op)?;
-        blob_sync.received(topic_id, &op);
-        Ok(())
-    })
-}
-
-impl ToolNode {
+impl VersionsTopic {
     /// Publishes a version of the tool, as its author: this bundle, whose
     /// rules files have this hash, taking in the change request `accepts`
     /// if it does. The bundle must be on this device: the version names it,
@@ -52,7 +16,7 @@ impl ToolNode {
         accepts: Option<&str>,
     ) -> Result<String, ToolNodeError> {
         self.has_bundle(bundle).await?;
-        self.publish_version_op(VersionOp::Version {
+        self.publish(VersionOp::Version {
             bundle,
             rules,
             accepts: accepts.map(str::to_string),
@@ -64,14 +28,14 @@ impl ToolNode {
     /// rules files have this hash, made on the version `based_on`. The bundle
     /// must be on this device, and travels with the request. Resolves with
     /// the request's hash.
-    pub async fn publish_change_request(
+    pub async fn request_change(
         &self,
         bundle: BundleHash,
         rules: RulesHash,
         based_on: &str,
     ) -> Result<String, ToolNodeError> {
         self.has_bundle(bundle).await?;
-        self.publish_version_op(VersionOp::ChangeRequest {
+        self.publish(VersionOp::ChangeRequest {
             bundle,
             rules,
             based_on: based_on.to_string(),
@@ -82,21 +46,38 @@ impl ToolNode {
     /// Turns down a change request, as the tool's author. Resolves with the
     /// decline's hash.
     pub async fn decline_change_request(&self, request: &str) -> Result<String, ToolNodeError> {
-        self.publish_version_op(VersionOp::Decline {
+        self.publish(VersionOp::Decline {
             declines: request.to_string(),
         })
         .await
     }
 
-    async fn publish_version_op(&self, version_op: VersionOp) -> Result<String, ToolNodeError> {
-        self.store()
-            .versions
-            .validate_draft(&self.author(), &version_op)?;
-        let named = version_op.blobs();
-        let header = self.versions.publish(version_op).await?;
+    /// Publishes the operation and takes it in before returning, so whoever
+    /// reads right after sees it.
+    async fn publish(&self, version_op: VersionOp) -> Result<String, ToolNodeError> {
+        self.store.versions.validate_draft(&self.me, &version_op)?;
+        let header = {
+            let _one_at_a_time = self.publishing.lock().await;
+            let header = self.topic.publish(version_op.clone()).await?;
+            take_in(&self.store, &self.blobs, &header, &version_op)?;
+            header
+        };
         let hash = header.hash().to_hex();
-        self.blob_sync.keep_named(&hash, true, &named).await;
-        self.nudge_relay();
+        self.blobs
+            .keep_named(&hash, true, &version_op.blobs())
+            .await;
+        self.relay.nudge();
         Ok(hash)
+    }
+
+    /// Refused unless the whole bundle is on this device.
+    async fn has_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
+        match self.blobs.blobs.read_bundle(bundle).await {
+            Ok(Some(_)) => Ok(()),
+            Ok(None) => Err(ToolNodeError::Blobs(format!(
+                "the bundle {bundle} is not on this device"
+            ))),
+            Err(error) => Err(ToolNodeError::Blobs(error.to_string())),
+        }
     }
 }

@@ -166,10 +166,8 @@ async fn opened(device: &Device, tool_id: &str) -> Arc<tool_node::ToolNode> {
 pub async fn items(device: &Device, tool_id: &str) -> Vec<(String, String)> {
     let node = opened(device, tool_id).await;
     let topic = node.topic("items", "").await.unwrap();
-    let mut items: Vec<(String, String)> = node
-        .store()
-        .operations
-        .logs(&topic.id)
+    let mut items: Vec<(String, String)> = topic
+        .logs()
         .unwrap()
         .into_iter()
         .flat_map(|log| log.ops)
@@ -191,10 +189,11 @@ pub async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<Strin
     let node = opened(device, tool_id).await;
     let topic = node.topic("items", "").await.unwrap();
     until("the tool can be written to", async || {
-        node.store().versions.can_write().unwrap().then_some(())
+        node.versions().can_write().unwrap().then_some(())
     })
     .await;
-    node.publish(&topic.id, "add-item", payload, Vec::new())
+    topic
+        .publish("add-item", payload, Vec::new())
         .await
         .map_err(|error| error.to_string())
 }

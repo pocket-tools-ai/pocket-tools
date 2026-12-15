@@ -1,25 +1,21 @@
 use std::{path::Path, sync::Arc, time::Duration};
 
+use iroh::EndpointAddr;
 use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy};
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use tokio::{
-    sync::{Mutex, broadcast},
-    task::JoinHandle,
-};
+use tokio::sync::{Mutex, broadcast};
 use tool::{Tool, TopicId};
 
 use crate::{
-    Blobs, Database, Envelope, Relays, StoreError, ToolStore, VersionOp,
-    blobs::sync::BlobSync,
-    blobs::upload::upload_named_in_log,
-    envelope::p2panda_topic,
+    Blobs, Database, Envelope, EphemeralMessage, NewOperations, Relays, SpaceTopic, StoreError,
+    ToolBlobs, ToolStore, ToolTopic, Topic, VersionsTopic,
     ephemeral::Ephemeral,
-    open_topic::{OpenTopic, OpenTopics},
+    open_topic::OpenTopics,
     peers::Peers,
-    relay::sync::{Imports, RelayHooks, RelaySync},
-    spaces::OpenSpaces,
-    versions::publishing::{takes_in_versions, versions_topic},
+    relay::NodeRelay,
+    spaces::{OpenSpaces, ToolSpaces, space_error, to_hex},
+    topics::ToolTopics,
 };
 
 const DATA_DATABASE: &str = "data.db";
@@ -48,24 +44,15 @@ pub enum ToolNodeError {
 /// step with the relay. Everything it receives, from peers or the relay, goes
 /// through the tool's rules before anyone sees it.
 pub struct ToolNode {
-    pub(crate) p2panda: Arc<p2panda::Node>,
-    pub(crate) credentials: Credentials,
+    p2panda: Arc<p2panda::Node>,
+    credentials: Credentials,
     pub(crate) store: ToolStore,
-    /// p2panda's own store of the tool's logs, as signed.
-    pub(crate) logs: SqliteStore,
-    /// Where the tool's author publishes its versions.
-    pub(crate) versions: OpenTopic<VersionOp>,
-    /// The tool's own topics in the open.
-    pub(crate) topics: OpenTopics<Envelope>,
-    /// The tool's own private topics.
-    pub(crate) spaces: OpenSpaces<Envelope>,
-    pub(crate) relay: Option<RelaySync>,
-    pub(crate) blob_sync: BlobSync,
-    pub(crate) relays: Option<Relays>,
-    pub(crate) ephemeral: Ephemeral,
-    pub(crate) members_changed: broadcast::Sender<TopicId>,
-    /// Serving and fetching blobs, for as long as the node runs.
-    tasks: Mutex<Vec<JoinHandle<()>>>,
+    versions: VersionsTopic,
+    topics: ToolTopics,
+    pub(crate) spaces: ToolSpaces,
+    blobs: ToolBlobs,
+    relay: NodeRelay,
+    ephemeral: Ephemeral,
     pool: sqlx::SqlitePool,
 }
 
@@ -96,6 +83,32 @@ async fn open_pool(path: &Path) -> Result<sqlx::SqlitePool, ToolNodeError> {
     Ok(pool)
 }
 
+/// Looks for others in the tool's network on the local network, and through
+/// `iroh_relay`, if given, over the internet.
+async fn spawn_p2panda(
+    tool: &Tool,
+    credentials: &Credentials,
+    pool: &sqlx::SqlitePool,
+    iroh_relay: Option<&RelayUrl>,
+) -> Result<Arc<p2panda::Node>, ToolNodeError> {
+    let mut builder = p2panda::Node::builder();
+    if let Some(url) = iroh_relay {
+        builder = builder.relay_url(url.clone());
+    }
+    let p2panda = builder
+        .network_id(*tool.network_id().as_bytes())
+        .credentials(credentials.clone())
+        .database_pool(pool.clone())
+        .mdns_mode(MdnsDiscoveryMode::Active)
+        // An operation counts as handled once it went through the tool's
+        // rules, not as soon as p2panda hands it over.
+        .ack_policy(AckPolicy::Explicit)
+        .spawn()
+        .await
+        .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
+    Ok(Arc::new(p2panda))
+}
+
 /// Dropping a p2panda node leaves its connection open.
 pub async fn close_connection(node: &p2panda::Node) {
     if let Ok(endpoint) = node.endpoint()
@@ -122,93 +135,60 @@ impl ToolNode {
         let store = open_store(tool, dir)?;
         // Shared with p2panda so the relay sync can read its logs.
         let pool = open_pool(&dir.join(NETWORK_DATABASE)).await?;
-        let mut builder = p2panda::Node::builder();
-        if let Some(url) = &iroh_relay {
-            builder = builder.relay_url(url.clone());
-        }
-        let p2panda = builder
-            .network_id(*store.tool().network_id().as_bytes())
-            .credentials(credentials.clone())
-            .database_pool(pool.clone())
-            .mdns_mode(MdnsDiscoveryMode::Active)
-            // An operation counts as handled once it went through the tool's
-            // rules, not as soon as p2panda hands it over.
-            .ack_policy(AckPolicy::Explicit)
-            .spawn()
-            .await
-            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-        let p2panda = Arc::new(p2panda);
+        let p2panda = spawn_p2panda(store.tool(), &credentials, &pool, iroh_relay.as_ref()).await?;
+        let logs = SqliteStore::from_pool(pool.clone());
         let me = credentials.verifying_key();
         let peers = iroh_relay.map(|url| Arc::new(Peers::new(p2panda.clone(), url, me)));
-        let endpoint = p2panda
-            .endpoint()
-            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-        let (blob_sync, serving) = BlobSync::start(
-            blobs.clone(),
-            store.clone(),
-            endpoint,
-            relays.as_ref().map(|relays| relays.blobs.clone()),
-            me.to_hex(),
-        )
-        .await
-        .map_err(ToolNodeError::Spawn)?;
-        let fetching = tokio::spawn(blob_sync.clone().fetch_wanted());
+        let me = me.to_hex();
 
-        let logs = SqliteStore::from_pool(pool.clone());
-        let relay = relays.clone().map(|relays| {
-            let (store, blob_relay) = (store.clone(), relays.blobs.clone());
-            let hooks = RelayHooks {
-                before_upload: Box::new(move |topic, log, from| {
-                    let (store, blobs, relay) = (store.clone(), blobs.clone(), blob_relay.clone());
-                    Box::pin(async move {
-                        upload_named_in_log(&store, &blobs, relay.as_ref(), topic, log, from).await
-                    })
-                }),
-                heard_from: Box::new({
-                    let peers = peers.clone();
-                    move |author| {
-                        let peers = peers.clone();
-                        Box::pin(async move {
-                            if let Some(peers) = peers {
-                                peers.meet(author).await;
-                            }
-                        })
-                    }
-                }),
-            };
-            RelaySync::start(relays.operations, logs.clone(), hooks)
-        });
-        let ephemeral = Ephemeral::new(store.clone(), me.to_hex());
-        let members_changed = broadcast::channel(MEMBER_CHANGES_KEPT).0;
-        // The author's versions first: everything else is validated by them.
-        let versions_topic = versions_topic(store.versions_topic_id());
-        let (versions_ephemeral, listening) =
-            ephemeral.listen(&p2panda, &versions_topic, None).await?;
-        let versions = OpenTopic::open(
+        let open_spaces = Arc::<OpenSpaces<Envelope>>::default();
+        let blob_relay = relays.as_ref().map(|relays| relays.blobs.clone());
+        let blobs = ToolBlobs::start(
+            blobs,
+            &store,
             &p2panda,
-            versions_topic.id,
-            takes_in_versions(store.clone(), blob_sync.clone()),
-            versions_ephemeral,
-            listening,
+            blob_relay,
+            &me,
+            open_spaces.clone(),
         )
         .await?;
-        if let Some(relay) = &relay {
-            relay.add(p2panda_topic(&versions_topic.id), versions.importer());
-        }
+        let relay = NodeRelay::start(relays, &store, blobs.device(), &logs, peers.clone());
+        let ephemeral = Ephemeral::new(store.clone(), me.clone());
+        // The author's versions first: everything else is validated by them.
+        let versions =
+            VersionsTopic::open(&p2panda, &store, &blobs.sync, &relay, &ephemeral, &me).await?;
+        let topics = ToolTopics {
+            open_topics: OpenTopics::default(),
+            p2panda: p2panda.clone(),
+            store: store.clone(),
+            blobs: blobs.sync.clone(),
+            relay: relay.clone(),
+            ephemeral: ephemeral.clone(),
+            me: me.clone(),
+            publishing: Mutex::default(),
+        };
+        let spaces = ToolSpaces {
+            open_spaces,
+            p2panda: p2panda.clone(),
+            logs,
+            store: store.clone(),
+            blobs: blobs.sync.clone(),
+            relay: relay.clone(),
+            ephemeral: ephemeral.clone(),
+            me,
+            members_changed: broadcast::channel(MEMBER_CHANGES_KEPT).0,
+            publishing: Mutex::default(),
+        };
         let node = ToolNode {
             p2panda,
             credentials,
             store,
-            logs,
             versions,
-            topics: OpenTopics::default(),
-            spaces: OpenSpaces::default(),
+            topics,
+            spaces,
+            blobs,
             relay,
-            blob_sync,
-            relays,
             ephemeral,
-            members_changed,
-            tasks: Mutex::new(vec![serving, fetching]),
             pool,
         };
         // The author is the one everyone who has the tool hears from.
@@ -222,7 +202,11 @@ impl ToolNode {
             peers.meet(author).await;
         }
         for topic in node.store.operations.topics()? {
-            node.open_topic(&topic).await?;
+            if node.store.operations.is_private(&topic.topic_type)? {
+                node.spaces.wait_to_join(&topic).await?;
+            } else {
+                node.topics.open(&topic).await?;
+            }
         }
         Ok(node)
     }
@@ -232,35 +216,147 @@ impl ToolNode {
         self.credentials.verifying_key().to_hex()
     }
 
-    pub fn store(&self) -> &ToolStore {
-        &self.store
+    /// What someone else needs to add this device to a private topic.
+    pub async fn key_bundle(&self) -> Result<String, ToolNodeError> {
+        // The bundle is made when the node starts, and may not be ready yet.
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+        loop {
+            match self.p2panda.me().await {
+                Ok(me) => return Ok(to_hex(&me.to_bytes())),
+                Err(error) if tokio::time::Instant::now() > deadline => {
+                    return Err(space_error(error));
+                }
+                Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
+            }
+        }
     }
 
-    /// From now on the topic is kept in step with the relay too, if there
-    /// is one.
-    pub(crate) fn relay_topic(&self, topic_id: TopicId, importer: impl Imports + 'static) {
-        if let Some(relay) = &self.relay {
-            relay.add(p2panda_topic(&topic_id), importer);
+    /// The tool as this device runs it.
+    pub fn tool(&self) -> &Tool {
+        self.store.tool()
+    }
+
+    pub fn versions(&self) -> &VersionsTopic {
+        &self.versions
+    }
+
+    pub fn blobs(&self) -> &ToolBlobs {
+        &self.blobs
+    }
+
+    /// The tool's own topics this device is subscribed to, private or not.
+    pub fn list_topics(&self) -> Result<Vec<Topic>, StoreError> {
+        self.store.operations.topics()
+    }
+
+    /// Opens the topic of this type and key, the same one on every device.
+    pub async fn topic(&self, topic_type: &str, key: &str) -> Result<ToolTopic<'_>, ToolNodeError> {
+        let topic = self.store.operations.topic(topic_type, key)?;
+        self.topics.open(&topic).await
+    }
+
+    /// A topic in the open that this device already syncs.
+    pub async fn open_topic(&self, topic_id: &TopicId) -> Result<ToolTopic<'_>, ToolNodeError> {
+        let open = self.topics.get(topic_id).await;
+        open.ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()).into())
+    }
+
+    /// Starts a private topic of this type, with this device as its first
+    /// member, able to add others. p2panda gives it its ref.
+    pub async fn create_space(&self, topic_type: &str) -> Result<SpaceTopic<'_>, ToolNodeError> {
+        self.spaces.create(topic_type).await
+    }
+
+    /// Subscribes to the private topic someone shared, pending until someone in it
+    /// adds this device.
+    pub async fn join_space(
+        &self,
+        topic_type: &str,
+        topic_id: TopicId,
+    ) -> Result<SpaceTopic<'_>, ToolNodeError> {
+        let topic = self.store.operations.space(topic_type, topic_id)?;
+        self.spaces.wait_to_join(&topic).await
+    }
+
+    /// A private topic that this device already syncs.
+    pub async fn open_space(&self, topic_id: &TopicId) -> Result<SpaceTopic<'_>, ToolNodeError> {
+        if let Some(open) = self.spaces.get(topic_id).await {
+            return Ok(open);
         }
+        Err(match self.topics.get(topic_id).await {
+            Some(_) => space_error(format!("{topic_id} is not private")),
+            None => StoreError::UnknownTopic(topic_id.to_string()).into(),
+        })
+    }
+
+    /// Each log of the tool's own topics that gets new valid operations from
+    /// now on, with its length then. Whoever listens too slowly to hear them
+    /// all reads `log_lengths` instead.
+    pub fn new_operations(&self) -> broadcast::Receiver<NewOperations> {
+        self.store.operations.new_operations()
+    }
+
+    /// Every log of the tool's own topics, with its length now.
+    pub fn log_lengths(&self) -> Result<Vec<NewOperations>, StoreError> {
+        let mut logs = Vec::new();
+        for topic in self.list_topics()? {
+            for log in self.store.operations.all_logs_for_topic(&topic.id)? {
+                logs.push(NewOperations {
+                    topic_id: topic.id.to_string(),
+                    log_id: log.log_id,
+                    author: log.author,
+                    length: log.length,
+                });
+            }
+        }
+        Ok(logs)
+    }
+
+    /// Each private topic whose members change, from now on.
+    pub fn members_changed(&self) -> broadcast::Receiver<TopicId> {
+        self.spaces.members_changed.subscribe()
+    }
+
+    /// Every short-lived message this node accepts from now on, from any topic.
+    pub fn ephemeral_messages(&self) -> broadcast::Receiver<EphemeralMessage> {
+        self.ephemeral.messages()
+    }
+
+    /// Where others in the tool's network dial this node.
+    pub fn endpoint_addr(&self) -> EndpointAddr {
+        self.blobs.endpoint_addr()
     }
 
     /// Closes every topic and the connection. The node itself goes away with
     /// the last reference to it.
     pub async fn close(&self) {
-        for task in self.tasks.lock().await.drain(..) {
-            task.abort();
-        }
-        if let Some(relay) = &self.relay {
-            relay.stop();
-        }
+        self.blobs.stop();
+        self.relay.stop();
         self.versions.close().await;
-        for open in self.topics.take_all().await {
-            open.close().await;
-        }
-        for open in self.spaces.take_all().await {
-            open.close().await;
-        }
+        self.topics.close().await;
+        self.spaces.close().await;
         close_connection(&self.p2panda).await;
         self.pool.close().await;
+    }
+
+    /// Closes once the relay holds all this device published, and with it
+    /// the blobs it names, so whoever the tool is shared with gets it even
+    /// if the person left right away; after `limit`, closes anyway and the
+    /// rest goes next time.
+    pub async fn close_once_delivered(&self, limit: Duration) {
+        self.relay.nudge();
+        let me = self.credentials.verifying_key();
+        let deadline = tokio::time::Instant::now() + limit;
+        while tokio::time::Instant::now() < deadline {
+            match self.relay.holds_all_of(me).await {
+                Ok(true) => break,
+                Ok(false) => tokio::time::sleep(Duration::from_millis(200)).await,
+                Err(error) => {
+                    eprintln!("{error}");
+                    break;
+                }
+            }
+        }
+        self.close().await;
     }
 }

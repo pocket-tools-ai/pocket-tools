@@ -17,11 +17,18 @@ use iroh_blobs::{
     api::TempTag,
     provider::events::{ConnectMode, EventMask, EventSender, ObserveMode, RequestMode},
 };
-use tokio::sync::{Notify, broadcast};
+use tokio::{
+    sync::{Notify, broadcast},
+    task::AbortHandle,
+};
 use tool::{BlobHash, BundleHash};
 
 use super::{MAX_BLOB_BYTES, fetching::Wanted};
-use crate::{Blobs, ToolNode, ToolNodeError, ToolStore, relay::BlobRelay};
+use crate::{
+    Blobs, Envelope, OperationsStore, ToolNodeError, ToolStore,
+    relay::{BlobRelay, upload_blob},
+    spaces::OpenSpaces,
+};
 
 #[derive(Default)]
 pub(super) struct State {
@@ -100,6 +107,18 @@ impl BlobSync {
     pub fn arrived(&self) -> broadcast::Receiver<BlobHash> {
         self.arrived.subscribe()
     }
+
+    /// Refused unless every one of the blobs is on this device.
+    pub async fn has_all(&self, blobs: &[BlobHash]) -> Result<(), ToolNodeError> {
+        for blob in blobs {
+            if !self.blobs.has(*blob).await {
+                return Err(ToolNodeError::Blobs(format!(
+                    "the blob {blob} is not on this device"
+                )));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A blob as a tool shows it.
@@ -110,11 +129,55 @@ pub struct ShownBlob {
     pub mime: Option<String>,
 }
 
-impl ToolNode {
+/// The blobs of one tool: what it stores and shows, and what its
+/// operations name, kept and fetched while its node runs.
+pub struct ToolBlobs {
+    pub(crate) sync: BlobSync,
+    pub(crate) operations: OperationsStore,
+    /// The node's private topics: what one of them names is encrypted to
+    /// its space.
+    pub(crate) open_spaces: Arc<OpenSpaces<Envelope>>,
+    serving_and_fetching: [AbortHandle; 2],
+}
+
+impl ToolBlobs {
+    /// Serves the tool's blobs on the node's endpoint and fetches the ones
+    /// its operations name, until stopped.
+    pub(crate) async fn start(
+        blobs: Blobs,
+        store: &ToolStore,
+        p2panda: &p2panda::Node,
+        relay: Option<Arc<dyn BlobRelay>>,
+        me: &str,
+        open_spaces: Arc<OpenSpaces<Envelope>>,
+    ) -> Result<Self, ToolNodeError> {
+        let endpoint = p2panda
+            .endpoint()
+            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
+        let operations = store.operations.clone();
+        let (sync, serving) =
+            BlobSync::start(blobs, store.clone(), endpoint, relay, me.to_string())
+                .await
+                .map_err(ToolNodeError::Spawn)?;
+        let fetching = tokio::spawn(sync.clone().fetch_wanted());
+        Ok(ToolBlobs {
+            sync,
+            operations,
+            open_spaces,
+            serving_and_fetching: [serving.abort_handle(), fetching.abort_handle()],
+        })
+    }
+
+    pub(crate) fn stop(&self) {
+        for task in &self.serving_and_fetching {
+            task.abort();
+        }
+    }
+
     /// Keeps bytes the tool stored, `mime` saying what they are; gives
     /// their hash. They are kept for a while, and for good once an
     /// operation names them.
-    pub async fn store_blob(&self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, ToolNodeError> {
+    pub async fn store(&self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, ToolNodeError> {
         // Room for it to be encrypted, if it goes to a private topic.
         let room = MAX_BLOB_BYTES as usize - crate::spaces::blob_crypto::ENCRYPTION_OVERHEAD;
         if bytes.len() > room {
@@ -123,48 +186,54 @@ impl ToolNode {
             )));
         }
         let hash = self
-            .blob_sync
+            .sync
             .keep_unnamed(bytes)
             .await
             .map_err(|error| ToolNodeError::Blobs(error.to_string()))?;
-        self.store().operations.set_blob_type(&hash, mime)?;
+        self.operations.set_blob_type(&hash, mime)?;
         Ok(hash)
     }
 
     /// A blob the tool shows: one it stored, or one an operation names,
     /// once it is on this device.
-    pub async fn blob(&self, hash: &BlobHash) -> Result<Option<ShownBlob>, ToolNodeError> {
-        let Some(bytes) = self.blob_sync.blobs.read(hash).await else {
+    pub async fn read(&self, hash: &BlobHash) -> Result<Option<ShownBlob>, ToolNodeError> {
+        let Some(bytes) = self.sync.blobs.read(hash).await else {
             return Ok(None);
         };
         let bytes = self.readable(hash, bytes).await?;
-        let mime = self.store().operations.blob_type(hash)?;
+        let mime = self.operations.blob_type(hash)?;
         Ok(Some(ShownBlob { bytes, mime }))
     }
 
     /// Each blob that arrives on this device from someone else.
-    pub fn blobs_arrived(&self) -> broadcast::Receiver<BlobHash> {
-        self.blob_sync.arrived()
+    pub fn arrived(&self) -> broadcast::Receiver<BlobHash> {
+        self.sync.arrived()
+    }
+
+    /// The blob store every tool on the device shares, where this tool's
+    /// blobs and bundles are.
+    pub fn device(&self) -> &Blobs {
+        &self.sync.blobs
+    }
+
+    /// Hands every blob of the bundle to the relay. Refused without a relay.
+    pub async fn upload_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
+        let relay = self
+            .sync
+            .relay
+            .as_ref()
+            .ok_or_else(|| ToolNodeError::Relay("there is no relay".to_string()))?;
+        let blobs = self.device();
+        for hash in blobs.bundle_blobs(bundle).await {
+            upload_blob(blobs, relay.as_ref(), hash)
+                .await
+                .map_err(|error| ToolNodeError::Relay(error.to_string()))?;
+        }
+        Ok(())
     }
 
     /// Where others in the tool's network dial this node.
-    pub fn endpoint_addr(&self) -> EndpointAddr {
-        self.blob_sync.iroh.addr()
-    }
-
-    /// The device's blob store.
-    pub fn blobs(&self) -> &Blobs {
-        &self.blob_sync.blobs
-    }
-
-    /// Refused unless the whole bundle is on this device.
-    pub(crate) async fn has_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
-        match self.blobs().read_bundle(bundle).await {
-            Ok(Some(_)) => Ok(()),
-            Ok(None) => Err(ToolNodeError::Blobs(format!(
-                "the bundle {bundle} is not on this device"
-            ))),
-            Err(error) => Err(ToolNodeError::Blobs(error.to_string())),
-        }
+    pub(crate) fn endpoint_addr(&self) -> EndpointAddr {
+        self.sync.iroh.addr()
     }
 }

@@ -63,7 +63,7 @@ impl Tools {
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
         let node = self.hold(&self.get(tool_id).await?, Holder::Person).await?;
-        let (newer, bundle) = match node.update(record.bundle_hash).await? {
+        let (newer, bundle) = match node.versions().update(record.bundle_hash).await? {
             Update::Ready { tool, bundle } => (tool, bundle),
             Update::Refused(reason) => {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
@@ -199,9 +199,13 @@ impl Tools {
 
     /// Each log of the node's that gets new operations is told to its tool,
     /// until the task this gives is aborted, as its network closes.
-    fn announce_new_operations_of(&self, node: &ToolNode, network: NetworkId) -> JoinHandle<()> {
-        let mut new_operations = node.store().operations.new_operations();
-        let store = node.store().clone();
+    fn announce_new_operations_of(
+        &self,
+        node: &Arc<ToolNode>,
+        network: NetworkId,
+    ) -> JoinHandle<()> {
+        let mut new_operations = node.new_operations();
+        let node = node.clone();
         let announce = self.announce_new_operations.clone();
         let tool_id = network.to_string();
         tokio::spawn(async move {
@@ -210,7 +214,7 @@ impl Tools {
                 match new_operations.recv().await {
                     Ok(new) => announce(&tool_id, &new),
                     // Some were missed: every log is told with its length now.
-                    Err(RecvError::Lagged(_)) => match every_log(&store) {
+                    Err(RecvError::Lagged(_)) => match node.log_lengths() {
                         Ok(logs) => logs.iter().for_each(|log| announce(&tool_id, log)),
                         Err(error) => {
                             log::warn!("The logs of {tool_id} can't be read: {error}");
@@ -262,22 +266,6 @@ impl Tools {
     }
 }
 
-/// Every log of the tool's own topics, with its length now.
-fn every_log(store: &tool_node::ToolStore) -> Result<Vec<NewOperations>, tool_node::StoreError> {
-    let mut logs = Vec::new();
-    for topic in store.operations.topics()? {
-        for log in store.operations.all_logs_for_topic(&topic.id)? {
-            logs.push(NewOperations {
-                topic_id: topic.id.to_string(),
-                log_id: log.log_id,
-                author: log.author,
-                length: log.length,
-            });
-        }
-    }
-    Ok(logs)
-}
-
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -311,7 +299,7 @@ mod tests {
         let versions = device
             .tools
             .with_node(tool, async |node| {
-                node.store().versions.published().unwrap().len()
+                node.versions().list_versions().unwrap().len()
             })
             .await
             .unwrap();

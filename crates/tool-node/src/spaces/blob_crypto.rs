@@ -9,8 +9,8 @@ use std::time::Duration;
 use p2panda::spaces::Space;
 use tool::BlobHash;
 
-use super::PrivateSpace;
-use crate::{Envelope, ToolNode, ToolNodeError};
+use super::{PrivateSpace, ToolSpaces};
+use crate::{Envelope, ToolBlobs, ToolNodeError};
 
 /// Keeps blobs apart from the space's own messages, which share its secrets.
 const BLOB_AUX_INFO: &[u8] = b"einesdebutxaca/blob/v1";
@@ -65,7 +65,7 @@ fn failed(error: impl std::fmt::Display) -> ToolNodeError {
     ToolNodeError::Blobs(error.to_string())
 }
 
-impl ToolNode {
+impl ToolSpaces {
     /// The blobs, encrypted to the private topic's space: what an operation
     /// there names. Each keeps the type the tool said the bytes are.
     pub(crate) async fn encrypted(
@@ -76,26 +76,25 @@ impl ToolNode {
         let mut encrypted = Vec::with_capacity(blobs.len());
         for blob in blobs {
             let plaintext = self
-                .blobs()
+                .blobs
+                .blobs
                 .read(blob)
                 .await
                 .ok_or_else(|| failed(format!("the blob {blob} is not on this device")))?;
             let ciphertext = encrypt(&*space.joined().await?, &plaintext)
                 .await
                 .map_err(failed)?;
-            let hash = self
-                .blob_sync
-                .keep_unnamed(ciphertext)
-                .await
-                .map_err(failed)?;
-            if let Some(mime) = self.store().operations.blob_type(&blob)? {
-                self.store().operations.set_blob_type(&hash, &mime)?;
+            let hash = self.blobs.keep_unnamed(ciphertext).await.map_err(failed)?;
+            if let Some(mime) = self.store.operations.blob_type(&blob)? {
+                self.store.operations.set_blob_type(&hash, &mime)?;
             }
             encrypted.push(hash);
         }
         Ok(encrypted)
     }
+}
 
+impl ToolBlobs {
     /// The blob as the tool reads it: decrypted, if an operation in a
     /// private topic names it.
     pub(crate) async fn readable(
@@ -103,10 +102,10 @@ impl ToolNode {
         blob: &BlobHash,
         bytes: Vec<u8>,
     ) -> Result<Vec<u8>, ToolNodeError> {
-        let Some(topic) = self.store().operations.topic_naming_blob(blob)? else {
+        let Some(topic) = self.operations.topic_naming_blob(blob)? else {
             return Ok(bytes);
         };
-        let Some(open) = self.spaces.get(&topic).await else {
+        let Some(open) = self.open_spaces.get(&topic).await else {
             return Ok(bytes);
         };
         decrypt(&*open.space.joined().await?, &bytes)

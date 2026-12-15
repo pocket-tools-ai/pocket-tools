@@ -34,11 +34,10 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
 
     let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
     let items = marta.topic("items", "").await.unwrap();
-    let picture_hash = marta.store_blob(picture(), "image/png").await.unwrap();
+    let picture_hash = marta.blobs().store(picture(), "image/png").await.unwrap();
     assert_eq!(picture_hash, BlobHash::of(&picture()));
-    let named = marta
+    let named = items
         .publish(
-            &items.id,
             "add-item",
             json!({ "text": "pomes", "picture": picture_hash }),
             vec![picture_hash],
@@ -57,11 +56,11 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
         Some(relay.relays()),
     )
     .await;
-    let mut arrived = joan.blobs_arrived();
+    let mut arrived = joan.blobs().arrived();
     until_writable(&joan).await;
-    joan.topic("items", "").await.unwrap();
+    let joans_items = joan.topic("items", "").await.unwrap();
     let op = until("the operation arrives", async || {
-        let logs = joan.store().operations.logs(&items.id).unwrap();
+        let logs = joans_items.logs().unwrap();
         logs.into_iter()
             .flat_map(|log| log.ops)
             .find(|op| op.hash == named)
@@ -70,7 +69,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     assert_eq!(op.blobs, vec![picture_hash]);
 
     let shown = until("the picture arrives", async || {
-        joan.blob(&picture_hash).await.unwrap()
+        joan.blobs().read(&picture_hash).await.unwrap()
     })
     .await;
     assert_eq!(shown.bytes, picture());
@@ -91,18 +90,13 @@ async fn an_operation_can_only_name_blobs_on_the_device() {
     let node = open_list(dir.path(), &credentials, &credentials).await;
     let items = node.topic("items", "").await.unwrap();
     let nowhere = BlobHash::of(b"never stored");
-    let refused = node
-        .publish(
-            &items.id,
-            "add-item",
-            json!({ "text": "pa" }),
-            vec![nowhere],
-        )
+    let refused = items
+        .publish("add-item", json!({ "text": "pa" }), vec![nowhere])
         .await;
     assert!(refused.is_err());
 
     let too_large = vec![0u8; tool_node::MAX_BLOB_BYTES as usize + 1];
-    assert!(node.store_blob(too_large, "").await.is_err());
+    assert!(node.blobs().store(too_large, "").await.is_err());
     node.close().await;
 }
 
@@ -139,12 +133,13 @@ async fn only_the_network_gets_blobs_and_only_those_operations_name() {
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
     let items = node.topic("items", "").await.unwrap();
-    let named = node.store_blob(picture(), "image/png").await.unwrap();
-    node.publish(&items.id, "add-item", json!({ "text": "pa" }), vec![named])
+    let named = node.blobs().store(picture(), "image/png").await.unwrap();
+    items
+        .publish("add-item", json!({ "text": "pa" }), vec![named])
         .await
         .unwrap();
-    let unnamed = node.store_blob(b"not yet".to_vec(), "").await.unwrap();
-    let network = *node.store().tool().network_id().as_bytes();
+    let unnamed = node.blobs().store(b"not yet".to_vec(), "").await.unwrap();
+    let network = *node.tool().network_id().as_bytes();
 
     let in_the_network = alpn_in(&network);
     assert_eq!(
@@ -177,7 +172,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
-    let first = marta.store().tool().clone();
+    let first = marta.tool().clone();
     let first_bundle = first.bundle().hash();
 
     let joan = open_list_through(
@@ -188,19 +183,33 @@ async fn a_new_version_brings_only_the_files_that_changed() {
     )
     .await;
     until("Joan has the first version's bundle", async || {
-        joan.blobs().read_bundle(first_bundle).await.unwrap()
+        joan.blobs()
+            .device()
+            .read_bundle(first_bundle)
+            .await
+            .unwrap()
     })
     .await;
 
-    let mut arrived = joan.blobs_arrived();
+    let mut arrived = joan.blobs().arrived();
     let next = restyled_list(&first);
-    let (next_bundle, _kept) = marta.blobs().put_bundle(next.bundle()).await.unwrap();
+    let (next_bundle, _kept) = marta
+        .blobs()
+        .device()
+        .put_bundle(next.bundle())
+        .await
+        .unwrap();
     marta
+        .versions()
         .publish_version(next_bundle, next.rules_hash(), None)
         .await
         .unwrap();
     let bundle = until("Joan has the new version's bundle", async || {
-        joan.blobs().read_bundle(next_bundle).await.unwrap()
+        joan.blobs()
+            .device()
+            .read_bundle(next_bundle)
+            .await
+            .unwrap()
     })
     .await;
     assert_eq!(bundle.files()["style.css"], b"h1 { color: teal }");
@@ -228,7 +237,7 @@ async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
     let folder = tempfile::tempdir().unwrap();
     let theirs = tool_node::Blobs::open(folder.path()).await.unwrap();
     let endpoint = outsider().await;
-    let alpn = alpn_in(node.store().tool().network_id().as_bytes());
+    let alpn = alpn_in(node.tool().network_id().as_bytes());
     let connection = endpoint.connect(node.endpoint_addr(), &alpn).await.unwrap();
     let hash = iroh_blobs::Hash::from_bytes(*blob.as_bytes());
     theirs
@@ -256,23 +265,17 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
     .await;
     until_writable(&joan).await;
     let secrets = marta.create_space("secrets").await.unwrap();
-    let topic = &secrets.id;
-    joan.join_space("secrets", *topic).await.unwrap();
+    joan.join_space("secrets", secrets.id()).await.unwrap();
     let joans_bundle = joan.key_bundle().await.unwrap();
-    marta
-        .add_member(topic, &joans_bundle, "read")
-        .await
-        .unwrap();
+    secrets.add_member(&joans_bundle, "read").await.unwrap();
 
-    let plain = marta.store_blob(picture(), "image/png").await.unwrap();
-    let named = marta
-        .publish(topic, "add-item", json!({ "text": "foto" }), vec![plain])
+    let plain = marta.blobs().store(picture(), "image/png").await.unwrap();
+    let named = secrets
+        .publish("add-item", json!({ "text": "foto" }), vec![plain])
         .await
         .unwrap();
-    let op = marta
-        .store()
-        .operations
-        .logs(topic)
+    let op = secrets
+        .logs()
         .unwrap()
         .into_iter()
         .flat_map(|log| log.ops)
@@ -283,13 +286,13 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
         panic!("it names one blob: {:?}", op.blobs)
     };
     assert_ne!(encrypted, plain);
-    let shown = marta.blob(&encrypted).await.unwrap().unwrap();
+    let shown = marta.blobs().read(&encrypted).await.unwrap().unwrap();
     assert_eq!(shown.bytes, picture());
     assert_eq!(shown.mime.as_deref(), Some("image/png"));
 
     // A member reads it.
     let joans = until("the picture reaches Joan", async || {
-        joan.blob(&encrypted).await.ok().flatten()
+        joan.blobs().read(&encrypted).await.ok().flatten()
     })
     .await;
     assert_eq!(joans.bytes, picture());
@@ -323,8 +326,8 @@ async fn what_the_relay_holds_under_another_hash_is_refused() {
     let credentials = Credentials::generate();
     let node =
         open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
-    let bundle = node.store().tool().bundle().hash();
-    node.upload_bundle(bundle).await.unwrap();
+    let bundle = node.tool().bundle().hash();
+    node.blobs().upload_bundle(bundle).await.unwrap();
     node.close().await;
     let real = BlobHash::from(*bundle.as_bytes());
     let encoded = relay.get(&real, u64::MAX).await.unwrap().unwrap();
