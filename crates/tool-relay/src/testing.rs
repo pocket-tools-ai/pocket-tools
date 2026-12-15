@@ -10,7 +10,8 @@ use p2panda::Topic;
 use tool::BlobHash;
 
 use crate::{
-    AuthorLog, BlobRelay, Heights, OperationRelay, RelayedOperation, Relays, SeqNum, Synced,
+    AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, SeqNum, Synced,
+    encoded_length, size_at_front,
 };
 
 type Logs = BTreeMap<Topic, BTreeMap<AuthorLog, BTreeMap<SeqNum, RelayedOperation>>>;
@@ -61,6 +62,7 @@ impl OperationRelay for MemRelay {
         Ok(ours
             .iter()
             .map(|(topic, ours)| (*topic, self.sync_topic(topic, ours)))
+            .filter(|(_, synced)| !synced.is_empty())
             .collect())
     }
 
@@ -85,15 +87,14 @@ impl OperationRelay for MemRelay {
 impl MemRelay {
     fn sync_topic(&self, topic: &Topic, ours: &Heights) -> Synced {
         let logs = self.logs.lock().unwrap();
-        let Some(logs) = logs.get(topic) else {
-            return Synced {
-                heights: Heights::new(),
-                operations: Vec::new(),
-            };
-        };
-        let heights = logs
-            .iter()
-            .filter_map(|(log, operations)| Some((*log, *operations.keys().next_back()?)))
+        let no_logs = BTreeMap::new();
+        let logs = logs.get(topic).unwrap_or(&no_logs);
+        let held = |log: &AuthorLog| logs.get(log)?.keys().next_back().copied();
+        let differing = logs
+            .keys()
+            .chain(ours.keys())
+            .map(|log| (*log, held(log)))
+            .filter(|(log, held)| *held != ours.get(log).copied())
             .collect();
         // Few at a time, so the node asks again as it does of a real relay.
         let operations = logs
@@ -108,7 +109,7 @@ impl MemRelay {
             .take(2)
             .collect();
         Synced {
-            heights,
+            differing,
             operations,
         }
     }
@@ -117,21 +118,23 @@ impl MemRelay {
 #[async_trait::async_trait]
 impl BlobRelay for MemRelay {
     async fn size(&self, blob: &BlobHash) -> Result<Option<u64>, anyhow::Error> {
-        Ok(self.blobs.lock().unwrap().get(blob).and_then(|encoded| {
-            encoded
-                .first_chunk::<8>()
-                .map(|size| u64::from_le_bytes(*size))
-        }))
+        let blobs = self.blobs.lock().unwrap();
+        Ok(blobs.get(blob).and_then(|encoded| size_at_front(encoded)))
     }
 
-    async fn get(&self, blob: &BlobHash, max_encoded: u64) -> Result<Option<Bytes>, anyhow::Error> {
-        let encoded = self.blobs.lock().unwrap().get(blob).cloned();
-        if let Some(encoded) = &encoded
-            && encoded.len() as u64 > max_encoded
-        {
+    async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error> {
+        let Some(encoded) = self.blobs.lock().unwrap().get(blob).cloned() else {
+            return Ok(Got::Missing);
+        };
+        let size =
+            size_at_front(&encoded).ok_or_else(|| anyhow::anyhow!("its encoding has no size"))?;
+        if size > max_size {
+            return Ok(Got::TooLarge(size));
+        }
+        if encoded.len() as u64 > encoded_length(size) {
             anyhow::bail!("its encoding has {} bytes", encoded.len());
         }
-        Ok(encoded)
+        Ok(Got::Encoded(encoded))
     }
 
     async fn put(&self, blob: &BlobHash, encoded: Bytes) -> Result<(), anyhow::Error> {

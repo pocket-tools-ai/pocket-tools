@@ -81,11 +81,20 @@ above:
   trusted with nothing. Each sync round hands the relay the blobs this
   device holds of the operations it lacks, then those operations. Nothing
   expires.
-- **Fetching.** Each blob is fetched over one connection at a time, asking
-  its size before anything else: from the relay first, then the operation's
-  author, then everyone else who wrote in the topic; a bundle's files from
-  the same one while it serves them. A blob still missing is
-  tried again, waiting longer each time, up to half a minute.
+- **Asking the relay.** A node asks about every topic it has open in one
+  request, saying how far it holds each log, and the relay answers only
+  where it differs. It asks every two seconds while operations come or go,
+  and less and less often while none do, down to every half minute;
+  publishing asks at once.
+- **Fetching.** Each blob is fetched over one connection at a time: from the
+  relay first, then the operation's author, then everyone else who wrote in
+  the topic; a bundle's files from the same one while it serves them. A
+  device is asked a blob's size before anything else. The relay is asked for
+  the blob in one request, which starts with its size and stops there if it
+  is over the cap. A blob still missing is tried again, waiting longer each
+  time, up to half a minute.
+- **Installing from a link** fetches the bundle's files from the relay a few
+  at a time.
 - **Kept for a while** is an hour, while the tool's node runs.
 - **Which bundles a device fetches.** A device fetches the bundle of its
   author's newest version, and lets go of the earlier ones' when a newer one

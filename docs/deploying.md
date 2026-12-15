@@ -2,8 +2,9 @@
 
 The app runs no server of its own for syncing. Its relay, which holds
 operations and the blobs they name for devices that are not online at the
-same time, is a Supabase project: a table of operations, two functions to
-store and read them, and a public bucket of blobs, all in
+same time, is a Supabase project: a table of operations, one of how far each
+log goes, two functions to store and read them, and a public bucket of
+blobs, all in
 `supabase/migrations`. Supabase checks nothing: every device checks what it
 takes in, and blobs in private topics are encrypted before they leave it.
 

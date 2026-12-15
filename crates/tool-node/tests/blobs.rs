@@ -317,7 +317,7 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn what_the_relay_holds_under_another_hash_is_refused() {
-    use tool_node::BlobRelay;
+    use tool_node::{BlobRelay, Got};
     let relay = MemRelay::default();
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
@@ -327,7 +327,9 @@ async fn what_the_relay_holds_under_another_hash_is_refused() {
     node.upload_bundle(bundle).await.unwrap();
     node.close().await;
     let real = BlobHash::from(*bundle.as_bytes());
-    let encoded = relay.get(&real, u64::MAX).await.unwrap().unwrap();
+    let Got::Encoded(encoded) = relay.get(&real, tool_node::MAX_BLOB_BYTES).await.unwrap() else {
+        panic!("the relay holds the bundle")
+    };
     let claimed = BlobHash::of(b"something else");
     relay.put(&claimed, encoded).await.unwrap();
 

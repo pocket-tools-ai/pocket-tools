@@ -22,12 +22,13 @@ use tokio::{
     task::AbortHandle,
 };
 use tool::BundleHash;
+use tool_relay::held_by_relay;
 
 use super::{AuthorLog, Heights, OperationRelay, RelayedOperation, upload_blob};
 use crate::{ToolNode, ToolNodeError};
 
-const POLL_EVERY: Duration = Duration::from_secs(2);
-const MAX_WAIT_AFTER_ERRORS: Duration = Duration::from_secs(30);
+const SHORTEST_WAIT: Duration = Duration::from_secs(2);
+const LONGEST_WAIT: Duration = Duration::from_secs(30);
 
 /// What this device holds of a topic's logs, in its p2panda store.
 async fn our_heights(store: &SqliteStore, topic: &Topic) -> Result<Heights, anyhow::Error> {
@@ -119,6 +120,11 @@ struct Syncing {
     held: watch::Sender<Held>,
 }
 
+struct Exchanged {
+    held: Held,
+    anything_came_or_went: bool,
+}
+
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     mutex
         .lock()
@@ -195,25 +201,30 @@ impl Syncing {
     /// beyond this device, then hands it what this device has beyond it,
     /// each in one request. Ours are read before what arrives is taken in,
     /// so what arrived counts by what came, not by the store. Gives what
-    /// the relay holds of each topic now.
+    /// the relay holds of each topic now, of every log: the relay itself
+    /// only says where it differs from the heights it is sent.
     async fn exchange(
         &self,
         importers: &BTreeMap<Topic, Arc<dyn Imports>>,
-    ) -> Result<Held, anyhow::Error> {
+    ) -> Result<Exchanged, anyhow::Error> {
         let mut ours = BTreeMap::new();
         for topic in importers.keys() {
             ours.insert(*topic, our_heights(&self.logs, topic).await?);
         }
-        let mut theirs: BTreeMap<Topic, Heights> = BTreeMap::new();
+        let mut anything_came_or_went = false;
         // The relay gives a topic's operations some at a time: it is asked
         // again from where they end, until none come.
-        loop {
+        let mut theirs: BTreeMap<Topic, Heights> = loop {
+            let synced = self.relay.sync(&ours).await?;
+            let theirs = ours
+                .iter()
+                .map(|(topic, sent)| (*topic, held_by_relay(sent, synced.get(topic))))
+                .collect();
             let mut any_came = false;
-            for (topic, synced) in self.relay.sync(&ours).await? {
+            for (topic, synced) in synced {
                 let Some(importer) = importers.get(&topic) else {
                     continue;
                 };
-                theirs.insert(topic, synced.heights);
                 if synced.operations.is_empty() {
                     continue;
                 }
@@ -228,9 +239,10 @@ impl Syncing {
                 importer.import(operations.collect()).await?;
             }
             if !any_came {
-                break;
+                break theirs;
             }
-        }
+            anything_came_or_went = true;
+        };
         let mut missing = BTreeMap::new();
         let mut held = Held::new();
         for topic in importers.keys() {
@@ -254,28 +266,43 @@ impl Syncing {
         }
         if !missing.is_empty() {
             self.relay.store(missing).await?;
+            anything_came_or_went = true;
         }
-        Ok(held)
+        Ok(Exchanged {
+            held,
+            anything_came_or_went,
+        })
     }
 
+    /// Asks the relay again soon while operations come or go, and less and
+    /// less often while none do. A nudge, which is this device publishing
+    /// or opening a topic, asks at once.
     async fn run(self, wake: Arc<Notify>) {
-        let mut wait = POLL_EVERY;
+        let mut wait = SHORTEST_WAIT;
         loop {
             let importers: BTreeMap<Topic, Arc<dyn Imports>> = locked(&self.importers)
                 .iter()
                 .map(|(topic, importer)| (*topic, importer.clone()))
                 .collect();
-            match self.exchange(&importers).await {
-                Ok(held) => {
-                    self.held.send_replace(held);
-                    wait = POLL_EVERY;
+            let anything_came_or_went = match self.exchange(&importers).await {
+                Ok(exchanged) => {
+                    self.held.send_replace(exchanged.held);
+                    exchanged.anything_came_or_went
                 }
                 Err(error) => {
                     log::warn!("Could not sync with the relay: {error}");
-                    wait = (wait * 2).min(MAX_WAIT_AFTER_ERRORS);
+                    false
                 }
+            };
+            wait = if anything_came_or_went {
+                SHORTEST_WAIT
+            } else {
+                (wait * 2).min(LONGEST_WAIT)
+            };
+            let nudged = tokio::time::timeout(wait, wake.notified()).await.is_ok();
+            if nudged {
+                wait = SHORTEST_WAIT;
             }
-            let _ = tokio::time::timeout(wait, wake.notified()).await;
         }
     }
 }
