@@ -60,10 +60,16 @@ export class App {
 		return new App(app, browser);
 	}
 
-	/** Waits for the page with this test id to be current, and for the
-	 * transition to it to end: the router ignores taps until then. */
+	/** Waits for the page with this test id, or holding what has it, to be
+	 * current, and for the transition to it to end: the router ignores taps
+	 * until then. */
 	async page(testId: string, timeout = UI_TIMEOUT) {
-		await this.$(testId).waitForDisplayed({ timeout });
+		// The page under the current one counts as displayed to the driver, so
+		// only the router's own mark tells the two apart.
+		const onPage = `[data-testid="${testId}"]`;
+		await this.browser
+			.$(`.page-current${onPage}, .page-current ${onPage}`)
+			.waitForDisplayed({ timeout });
 		await this.browser.waitUntil(
 			() =>
 				this.browser.execute(

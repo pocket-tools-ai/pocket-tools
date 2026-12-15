@@ -10,6 +10,7 @@ import {
 	SYNC_TIMEOUT,
 	agreeToInstall,
 	dialog,
+	goBack,
 	leaveTool,
 	openTool,
 	sharedLink,
@@ -206,7 +207,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		const state = await joan!
 			.$('tool-manage-my-request')
 			.getAttribute('data-state');
-		await joan!.browser.back();
+		await goBack(joan!);
 		await joan!.page('launcher-page');
 		return state;
 	}
@@ -275,7 +276,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await finishEditing(marta!, 'editor-accept');
 		await marta!.page('tool-manage-page');
 		await marta!.$('change-requests-empty').waitForDisplayed();
-		await marta!.browser.back();
+		await goBack(marta!);
 		await marta!.page('launcher-page');
 		assert.equal(await tileName(marta!), 'Compra de la setmana');
 		assert.ok(!(await marta!.$('tool-tile-badge').isExisting()));
@@ -312,7 +313,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			// the tile says once it is accepted.
 			await finishEditing(marta!, 'editor-accept');
 			await marta!.page('tool-manage-page');
-			await marta!.browser.back();
+			await goBack(marta!);
 			await marta!.page('launcher-page');
 
 			assert.equal(await tileName(marta!), 'Compra i sopar');
