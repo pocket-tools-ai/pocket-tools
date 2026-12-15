@@ -103,19 +103,44 @@ impl From<RelayedOperation> for Operation {
     }
 }
 
+/// What the relay answers about one topic.
 pub struct Synced {
-    pub heights: Heights,
+    /// Only the logs the relay holds to another height than the device sent:
+    /// `None` is a log it holds nothing of. Every other log the device
+    /// named, the relay holds up to the height sent.
+    pub differing: BTreeMap<AuthorLog, Option<SeqNum>>,
     /// Ordered by log, then sequence number. May be only the first of them: the
     /// node asks again from where they end.
     pub operations: Vec<RelayedOperation>,
+}
+
+impl Synced {
+    pub fn is_empty(&self) -> bool {
+        self.differing.is_empty() && self.operations.is_empty()
+    }
+}
+
+/// What the relay holds of a topic, from the heights `sent` to it and what
+/// it `answered`: no answer is a topic it holds exactly as sent.
+pub fn held_by_relay(sent: &Heights, answered: Option<&Synced>) -> Heights {
+    let mut held = sent.clone();
+    for (log, height) in answered.iter().flat_map(|synced| &synced.differing) {
+        match height {
+            Some(height) => held.insert(*log, *height),
+            None => held.remove(log),
+        };
+    }
+    held
 }
 
 /// Where every topic's logs are kept. It is asked about several topics at
 /// once, so a node makes one request however many it has open.
 #[async_trait::async_trait]
 pub trait OperationRelay: Send + Sync + 'static {
-    /// For each topic asked about, the relay's heights for every log in it,
-    /// and what it holds above `ours`: logs missing from `ours` come whole.
+    /// For each topic the relay holds otherwise than `ours` says: where it
+    /// differs, and what it holds above `ours`, logs missing from `ours`
+    /// whole. A topic it holds exactly as `ours` says is left out, so asking
+    /// again while nothing changes is answered with nothing.
     async fn sync(
         &self,
         ours: &BTreeMap<Topic, Heights>,
@@ -138,12 +163,29 @@ pub trait BlobRelay: Send + Sync + 'static {
     /// it.
     async fn size(&self, blob: &BlobHash) -> Result<Option<u64>, anyhow::Error>;
 
-    /// The blob's encoding, if the relay has it. Refuses more than
-    /// `max_encoded` bytes.
-    async fn get(&self, blob: &BlobHash, max_encoded: u64) -> Result<Option<Bytes>, anyhow::Error>;
+    /// The blob's encoding, unless the size at its front is over `max_size`:
+    /// then only that front is taken. An encoding longer than a blob of that
+    /// size has is refused.
+    async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error>;
 
     /// Keeps the blob's encoding; one the relay has stays as it is.
     async fn put(&self, blob: &BlobHash, encoded: Bytes) -> Result<(), anyhow::Error>;
+}
+
+/// What came of asking the relay for a blob.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Got {
+    Missing,
+    /// The blob weighs this many bytes, more than was asked for.
+    TooLarge(u64),
+    Encoded(Bytes),
+}
+
+/// The size of the blob an encoding starts with.
+pub fn size_at_front(encoded: &[u8]) -> Option<u64> {
+    encoded
+        .first_chunk::<8>()
+        .map(|size| u64::from_le_bytes(*size))
 }
 
 /// The relay the app hands a node.
@@ -156,5 +198,5 @@ pub struct Relays {
 /// How long a blob of `size` bytes is encoded: its size, then a pair of
 /// hashes for every 16 KiB chunk group, then the data.
 pub fn encoded_length(size: u64) -> u64 {
-    8 + size + size.div_ceil(16 * 1024) * 64
+    size.saturating_add(8 + size.div_ceil(16 * 1024) * 64)
 }

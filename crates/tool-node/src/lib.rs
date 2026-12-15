@@ -18,7 +18,7 @@ pub use node::{ToolNode, ToolNodeError, close_connection};
 pub use p2panda::{Credentials, RelayUrl};
 pub use p2panda_core::SeqNum;
 pub use relay::{
-    AuthorLog, BlobRelay, Heights, OperationRelay, RelayedOperation, Relays, Synced, encoded_length,
+    AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, Synced,
 };
 pub use spaces::SpaceTopic;
 pub use tool::Op;

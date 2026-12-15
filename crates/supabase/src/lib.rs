@@ -13,7 +13,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tool::BlobHash;
 use tool_relay::{
-    AuthorLog, BlobRelay, Heights, OperationRelay, RelayedOperation, Relays, SeqNum, Synced,
+    AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, SeqNum, Synced,
+    encoded_length, size_at_front,
 };
 
 const BUCKET: &str = "blobs";
@@ -22,8 +23,10 @@ const BUCKET: &str = "blobs";
 pub enum SupabaseError {
     #[error("supabase answered {status}: {answer}")]
     Refused { status: StatusCode, answer: String },
-    #[error("the blob's encoding has more than {0} bytes")]
-    TooLarge(u64),
+    #[error("the blob's encoding has no size")]
+    NoSize,
+    #[error("the blob's encoding is longer than a blob of its size has")]
+    LongerThanItsSize,
 }
 
 /// One Supabase project, reached with its publishable key. Cheap to clone.
@@ -44,7 +47,7 @@ struct StoredOperation {
 
 #[derive(Deserialize)]
 struct SyncAnswer {
-    heights: BTreeMap<String, SeqNum>,
+    differing: BTreeMap<String, Option<SeqNum>>,
     operations: Vec<StoredOperation>,
 }
 
@@ -148,9 +151,9 @@ impl OperationRelay for Supabase {
             let Some(topic) = by_hex.get(&topic) else {
                 continue;
             };
-            let mut heights = Heights::new();
-            for (log, height) in answer.heights {
-                heights.insert(log.parse::<AuthorLog>()?, height);
+            let mut differing = BTreeMap::new();
+            for (log, height) in answer.differing {
+                differing.insert(log.parse::<AuthorLog>()?, height);
             }
             // Anyone may store anything: what does not even decode is left
             // out, and every device checks the rest.
@@ -162,7 +165,7 @@ impl OperationRelay for Supabase {
             synced.insert(
                 *topic,
                 Synced {
-                    heights,
+                    differing,
                     operations,
                 },
             );
@@ -206,33 +209,37 @@ impl BlobRelay for Supabase {
             return Ok(None);
         };
         let front = response.bytes().await?;
-        let size = front
-            .first_chunk::<8>()
-            .ok_or_else(|| anyhow::anyhow!("its encoding has no size"))?;
-        Ok(Some(u64::from_le_bytes(*size)))
+        Ok(Some(size_at_front(&front).ok_or(SupabaseError::NoSize)?))
     }
 
-    async fn get(&self, blob: &BlobHash, max_encoded: u64) -> Result<Option<Bytes>, anyhow::Error> {
+    async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error> {
         let Some(mut response) = self
             .blob_object(self.http.get(self.public_blob_url(blob)))
             .await?
         else {
-            return Ok(None);
+            return Ok(Got::Missing);
         };
-        if response
-            .content_length()
-            .is_some_and(|length| length > max_encoded)
-        {
-            return Err(SupabaseError::TooLarge(max_encoded).into());
-        }
         let mut encoded = Vec::new();
+        let mut longest = None;
         while let Some(chunk) = response.chunk().await? {
-            if (encoded.len() + chunk.len()) as u64 > max_encoded {
-                return Err(SupabaseError::TooLarge(max_encoded).into());
-            }
             encoded.extend_from_slice(&chunk);
+            if longest.is_none()
+                && let Some(size) = size_at_front(&encoded)
+            {
+                // Dropping the response leaves the rest where it is.
+                if size > max_size {
+                    return Ok(Got::TooLarge(size));
+                }
+                longest = Some(encoded_length(size));
+            }
+            if longest.is_some_and(|longest| encoded.len() as u64 > longest) {
+                return Err(SupabaseError::LongerThanItsSize.into());
+            }
         }
-        Ok(Some(encoded.into()))
+        if longest.is_none() {
+            return Err(SupabaseError::NoSize.into());
+        }
+        Ok(Got::Encoded(encoded.into()))
     }
 
     async fn put(&self, blob: &BlobHash, encoded: Bytes) -> Result<(), anyhow::Error> {

@@ -2,12 +2,13 @@
 //! `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_KEY=<publishable key>
 //! cargo test -p supabase -- --ignored`.
 
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
 
+use p2panda::Topic;
 use serde_json::json;
 use supabase::Supabase;
 use tool::{BlobHash, Tool, ToolBundle};
-use tool_node::{BlobRelay, Blobs, Credentials, ToolNode};
+use tool_node::{AuthorLog, BlobRelay, Blobs, Credentials, Got, Heights, OperationRelay, ToolNode};
 
 fn supabase() -> Supabase {
     let url = std::env::var("SUPABASE_URL").expect("SUPABASE_URL is set");
@@ -45,19 +46,79 @@ async fn the_bucket_keeps_a_blob_once_and_reads_its_size_from_the_front() {
     // An encoding starts with the size of what it encodes; the bucket only
     // keeps the bytes.
     let mut encoded = 70_000u64.to_le_bytes().to_vec();
-    encoded.extend(unique_bytes(100_000));
+    encoded.extend(unique_bytes(70_320));
     let blob = BlobHash::of(&encoded);
 
     assert_eq!(supabase.size(&blob).await.unwrap(), None);
-    assert_eq!(supabase.get(&blob, 1 << 20).await.unwrap(), None);
+    assert_eq!(supabase.get(&blob, 1 << 20).await.unwrap(), Got::Missing);
     supabase.put(&blob, encoded.clone().into()).await.unwrap();
     // Again is fine, and changes nothing.
     supabase.put(&blob, vec![0; 16].into()).await.unwrap();
 
     assert_eq!(supabase.size(&blob).await.unwrap(), Some(70_000));
-    let got = supabase.get(&blob, 1 << 20).await.unwrap().unwrap();
-    assert_eq!(got.to_vec(), encoded);
-    assert!(supabase.get(&blob, 1000).await.is_err());
+    let got = supabase.get(&blob, 1 << 20).await.unwrap();
+    assert_eq!(got, Got::Encoded(encoded.into()));
+    assert_eq!(
+        supabase.get(&blob, 1000).await.unwrap(),
+        Got::TooLarge(70_000)
+    );
+
+    // Longer than a blob of the size it says can be.
+    let mut padded = 10u64.to_le_bytes().to_vec();
+    padded.extend(unique_bytes(100_000));
+    let blob = BlobHash::of(&padded);
+    supabase.put(&blob, padded.into()).await.unwrap();
+    assert!(supabase.get(&blob, 1 << 20).await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a local Supabase"]
+async fn supabase_answers_only_where_it_differs_from_the_device() {
+    let martas_dir = tempfile::tempdir().unwrap();
+    let martas = Credentials::generate();
+    let (marta, _) = open_list(martas_dir.path(), &martas, &martas).await;
+    let items = marta.topic("items", "").await.unwrap();
+    for text in ["pomes", "peres"] {
+        items
+            .publish("add-item", json!({ "text": text }), vec![])
+            .await
+            .unwrap();
+    }
+    marta.close_once_delivered(Duration::from_secs(10)).await;
+
+    let supabase = supabase();
+    let topic = Topic::from(*items.id().as_bytes());
+    let ask = async |ours: Heights| {
+        let asked = BTreeMap::from([(topic, ours)]);
+        supabase.sync(&asked).await.unwrap().remove(&topic)
+    };
+
+    let whole = ask(Heights::new()).await.unwrap();
+    let [(log, Some(height))] = whole.differing.into_iter().collect::<Vec<_>>()[..] else {
+        panic!("Marta wrote one log there")
+    };
+    assert_eq!(whole.operations.len(), 2);
+    assert_eq!(whole.operations[1].seq(), height);
+
+    assert!(ask(Heights::from([(log, height)])).await.is_none());
+
+    let behind = ask(Heights::from([(log, height - 1)])).await.unwrap();
+    assert_eq!(behind.differing, BTreeMap::from([(log, Some(height))]));
+    assert_eq!(behind.operations.len(), 1);
+
+    let ahead = ask(Heights::from([(log, height + 3)])).await.unwrap();
+    assert_eq!(ahead.differing, BTreeMap::from([(log, Some(height))]));
+    assert!(ahead.operations.is_empty());
+
+    let only_here = AuthorLog {
+        author: Credentials::generate().verifying_key(),
+        log_id: log.log_id,
+    };
+    let lacking = ask(Heights::from([(log, height), (only_here, 4)]))
+        .await
+        .unwrap();
+    assert_eq!(lacking.differing, BTreeMap::from([(only_here, None)]));
+    assert!(lacking.operations.is_empty());
 }
 
 fn list_tool_of(author: &str) -> Arc<Tool> {
