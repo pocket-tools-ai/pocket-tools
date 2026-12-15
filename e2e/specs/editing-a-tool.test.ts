@@ -94,7 +94,8 @@ describe('the tool editor, talked and typed to', () => {
 	step('ending the talk leaves the text box, and what was said', async () => {
 		await app!.$('editor-end-talk').click();
 		await app!.browser.$('#editor-typed').waitForDisplayed();
-		assert.ok(!(await app!.$('editor-end-talk').isExisting()));
+		// The voice bar fades out while the text box fades in.
+		await app!.$('editor-end-talk').waitForExist({ reverse: true });
 		await untilLines([['agent', 'Quina eina fem avui?']]);
 	});
 
@@ -120,6 +121,8 @@ describe('the tool editor, talked and typed to', () => {
 			requested: 'Fes el fons verd',
 		});
 		await app!.$('editor-talk').click();
+		// The text bar has a stop of its own, there until it has faded out.
+		await app!.browser.$('#editor-typed').waitForExist({ reverse: true });
 		// While it runs, the mic is what stops it.
 		await app!.$('editor-stop').waitForDisplayed();
 		await app!.$('editor-stop').click();
