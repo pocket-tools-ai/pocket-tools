@@ -11,45 +11,18 @@ use std::{
 
 use axum::http::StatusCode;
 use serde::Deserialize;
-use serde_json::{Value, json};
 
 use crate::{
     ApiError,
+    error::Error,
+    revenuecat::RevenueCat,
     signin::{Sessions, SignIn},
 };
 
 /// How long what RevenueCat said an account has left is believed.
 const BELIEVED: Duration = Duration::from_secs(60);
-const PATIENCE: Duration = Duration::from_secs(15);
 /// Past this many remembered accounts, the ones no longer believed go.
 const REMEMBERED: usize = 10_000;
-/// The code of the RevenueCat currency a credit is.
-const CURRENCY: &str = "CRD";
-
-/// The RevenueCat project the plans' credits are kept in.
-#[derive(Clone, Debug)]
-pub struct RevenueCat {
-    pub api_url: String,
-    /// A secret key of the project's, for its v2 API.
-    pub secret_key: String,
-    pub project: String,
-    /// The public keys of the project's App Store and Play Store apps,
-    /// which a purchase is handed over with.
-    pub apple_key: Option<String>,
-    pub google_key: Option<String>,
-}
-
-impl RevenueCat {
-    pub fn new(secret_key: String, project: String) -> Self {
-        RevenueCat {
-            api_url: "https://api.revenuecat.com".to_string(),
-            secret_key,
-            project,
-            apple_key: None,
-            google_key: None,
-        }
-    }
-}
 
 /// Who pays for the models: whoever signs in and holds a plan, with its
 /// credits in this RevenueCat project.
@@ -69,19 +42,20 @@ pub(crate) struct Purchase {
     product: Option<String>,
 }
 
-/// The plans that pay, and what each has left.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(crate) enum Call {
+    Coding,
+    Voice,
+}
+
 pub(crate) struct Plans {
     pub sessions: Sessions,
     revenuecat: RevenueCat,
-    http: reqwest::Client,
     /// What each account had left, and when RevenueCat said so.
     left: Mutex<HashMap<String, (u64, Instant)>>,
-    /// The accounts a call of each kind is being made for.
-    calling: Mutex<HashSet<(String, &'static str)>>,
+    being_made: Mutex<HashSet<(String, Call)>>,
 }
 
-/// Who pays for one call, for as long as it lasts.
-/// What came of taking what a call cost.
 pub(crate) enum Charged {
     CreditsLeft,
     UsedUp,
@@ -89,15 +63,15 @@ pub(crate) enum Charged {
     NotTaken,
 }
 
+/// Who pays for one call, for as long as it lasts.
 pub(crate) struct Payer {
     plans: Arc<Plans>,
     account: String,
-    kind: &'static str,
+    call: Call,
 }
 
 impl Payer {
-    /// Takes what the call cost so far. Says whether the account has
-    /// anything left.
+    /// Takes what the call cost so far.
     pub async fn charge(&self, credits: u64) -> Charged {
         self.plans.charge(&self.account, credits).await
     }
@@ -105,48 +79,45 @@ impl Payer {
 
 impl Drop for Payer {
     fn drop(&mut self) {
-        let mut calling = self
+        let mut being_made = self
             .plans
-            .calling
+            .being_made
             .lock()
             .expect("nothing panics while holding it");
-        calling.remove(&(self.account.clone(), self.kind));
+        being_made.remove(&(self.account.clone(), self.call));
     }
 }
 
 impl Plans {
     pub fn new(paying: Paying, http: reqwest::Client) -> Self {
         Plans {
-            sessions: Sessions::new(paying.signin, http.clone()),
+            sessions: Sessions::new(paying.signin, http),
             revenuecat: paying.revenuecat,
-            http,
             left: Mutex::default(),
-            calling: Mutex::default(),
+            being_made: Mutex::default(),
         }
     }
 
-    /// The account a call's session is for.
     fn account(&self, session: Option<&str>) -> Result<String, ApiError> {
         let account = session.and_then(|session| self.sessions.account(session));
         account.ok_or_else(|| ApiError(StatusCode::UNAUTHORIZED, "sign in first".to_string()))
     }
 
-    /// Who pays for a call of this `kind` that comes with this session, if
-    /// their plan has credits left. One call of a kind at a time: a call is
-    /// paid for once it is made, so calls made side by side would all be
-    /// let in on the last credit.
+    /// Who pays for a call that comes with this session, if their plan has
+    /// credits left. One call of a kind at a time: a call is paid for once
+    /// it is made, so calls made side by side would all be let in on the
+    /// last credit.
     pub async fn admit(
         self: &Arc<Self>,
         session: Option<&str>,
-        kind: &'static str,
+        call: Call,
     ) -> Result<Payer, ApiError> {
         let account = self.account(session)?;
-        let calling = (account.clone(), kind);
         if !self
-            .calling
+            .being_made
             .lock()
             .expect("nothing panics while holding it")
-            .insert(calling)
+            .insert((account.clone(), call))
         {
             return Err(ApiError(
                 StatusCode::TOO_MANY_REQUESTS,
@@ -156,7 +127,7 @@ impl Plans {
         let payer = Payer {
             plans: self.clone(),
             account,
-            kind,
+            call,
         };
         let left = self.left(&payer.account).await.map_err(|why| {
             tracing::warn!("RevenueCat did not say what an account has left: {why}");
@@ -175,43 +146,28 @@ impl Plans {
     }
 
     /// Passes on to RevenueCat the plan a phone bought, for the account its
-    /// session is for: RevenueCat checks it with the store, follows it
-    /// there from then on, and gives the account the plan's credits.
+    /// session is for.
     pub async fn hand_over(&self, session: Option<&str>, plan: Purchase) -> Result<(), ApiError> {
         let account = self.account(session)?;
-        let key = match plan.platform.as_str() {
-            "ios" => &self.revenuecat.apple_key,
-            "android" => &self.revenuecat.google_key,
-            _ => &None,
+        let handed_over = async {
+            let store = plan.platform.parse()?;
+            let product = plan.product.as_deref();
+            self.revenuecat
+                .hand_over(store, &account, &plan.token, product)
+                .await
         };
-        let refused = |why: &str| ApiError(StatusCode::BAD_REQUEST, why.to_string());
-        let key = key
-            .as_ref()
-            .ok_or_else(|| refused("no plans from that store here"))?;
-        let purchase = json!({
-            "app_user_id": account,
-            "fetch_token": plan.token,
-            "product_id": plan.product,
-        });
-        let answer = self
-            .http
-            .post(format!("{}/v1/receipts", self.revenuecat.api_url))
-            .bearer_auth(key)
-            .header("X-Platform", &plan.platform)
-            .timeout(PATIENCE)
-            .json(&purchase)
-            .send()
-            .await;
-        let taken = match answer {
-            Ok(answer) => told(answer).await,
-            Err(error) => Err(error.to_string()),
-        };
-        if let Err(why) = taken {
-            tracing::warn!("RevenueCat did not take a purchase: {why}");
-            return Err(ApiError(
-                StatusCode::BAD_GATEWAY,
-                "the purchase was not taken".to_string(),
-            ));
+        match handed_over.await {
+            Ok(()) => {}
+            Err(why @ Error::NoPlansFromThatStore) => {
+                return Err(ApiError(StatusCode::BAD_REQUEST, why.to_string()));
+            }
+            Err(why) => {
+                tracing::warn!("RevenueCat did not take a purchase: {why}");
+                return Err(ApiError(
+                    StatusCode::BAD_GATEWAY,
+                    "the purchase was not taken".to_string(),
+                ));
+            }
         }
         // What the account had before the plan is no longer what it has.
         let mut remembered = self.left.lock().expect("nothing panics while holding it");
@@ -223,7 +179,7 @@ impl Plans {
         if credits == 0 {
             return Charged::CreditsLeft;
         }
-        let left = match self.take(account, credits).await {
+        let left = match self.revenuecat.take(account, credits).await {
             Ok(Some(left)) => left,
             // Fewer than that are left: they all go.
             Ok(None) => {
@@ -250,10 +206,10 @@ impl Plans {
         }
     }
 
-    async fn take_the_rest(&self, account: &str) -> Result<(), String> {
-        let rest = self.balance(account).await?;
+    async fn take_the_rest(&self, account: &str) -> Result<(), Error> {
+        let rest = self.revenuecat.balance(account).await?;
         if rest > 0 {
-            self.take(account, rest).await?;
+            self.revenuecat.take(account, rest).await?;
         }
         Ok(())
     }
@@ -266,7 +222,7 @@ impl Plans {
         remembered.insert(account.to_string(), (left, Instant::now()));
     }
 
-    async fn left(&self, account: &str) -> Result<u64, String> {
+    async fn left(&self, account: &str) -> Result<u64, Error> {
         let remembered = self
             .left
             .lock()
@@ -278,74 +234,8 @@ impl Plans {
         {
             return Ok(left);
         }
-        let left = self.balance(account).await?;
+        let left = self.revenuecat.balance(account).await?;
         self.remember(account, left);
         Ok(left)
     }
-
-    fn currencies(&self, account: &str, path: &str) -> String {
-        let RevenueCat {
-            api_url, project, ..
-        } = &self.revenuecat;
-        format!("{api_url}/v2/projects/{project}/customers/{account}/virtual_currencies{path}")
-    }
-
-    /// The credits in a list of an account's balances.
-    fn credits_in(&self, balances: &Value) -> Option<u64> {
-        let balances = balances.get("items")?.as_array()?;
-        let credits = balances
-            .iter()
-            .find(|balance| balance["currency_code"] == CURRENCY)?;
-        Some(credits["balance"].as_u64().unwrap_or(0))
-    }
-
-    async fn balance(&self, account: &str) -> Result<u64, String> {
-        let answer = self
-            .http
-            .get(self.currencies(account, "?include_empty_balances=true"))
-            .bearer_auth(&self.revenuecat.secret_key)
-            .timeout(PATIENCE)
-            .send()
-            .await
-            .map_err(|error| error.to_string())?;
-        // An account RevenueCat never heard of has nothing.
-        if answer.status() == StatusCode::NOT_FOUND {
-            return Ok(0);
-        }
-        let balances = told(answer).await?;
-        Ok(self.credits_in(&balances).unwrap_or(0))
-    }
-
-    /// Takes credits from an account. `None` if it has fewer than that, and
-    /// nothing was taken.
-    async fn take(&self, account: &str, credits: u64) -> Result<Option<u64>, String> {
-        let taking = json!({ "adjustments": { CURRENCY: -(credits as i64) } });
-        let answer = self
-            .http
-            .post(self.currencies(account, "/transactions"))
-            .bearer_auth(&self.revenuecat.secret_key)
-            .timeout(PATIENCE)
-            .json(&taking)
-            .send()
-            .await
-            .map_err(|error| error.to_string())?;
-        if answer.status() == StatusCode::UNPROCESSABLE_ENTITY {
-            return Ok(None);
-        }
-        let balances = told(answer).await?;
-        match self.credits_in(&balances) {
-            Some(left) => Ok(Some(left)),
-            None => self.balance(account).await.map(Some),
-        }
-    }
-}
-
-/// What RevenueCat answered, if it did not refuse.
-async fn told(answer: reqwest::Response) -> Result<Value, String> {
-    let status = answer.status();
-    let body = answer.text().await.map_err(|error| error.to_string())?;
-    if !status.is_success() {
-        return Err(format!("{status}: {body}"));
-    }
-    serde_json::from_str(&body).map_err(|error| error.to_string())
 }

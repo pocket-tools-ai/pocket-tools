@@ -1,6 +1,6 @@
-//! What a call costs. A credit is a hundredth of a cent of what the models
-//! cost us; a price is what a provider lists, in dollars for a million
-//! tokens.
+//! The models, each with what its tokens cost: they change here, without a
+//! new app. A credit is a hundredth of a cent of what the models cost us; a
+//! price is what a provider lists, in dollars for a million tokens.
 
 use serde_json::Value;
 
@@ -14,34 +14,35 @@ fn count(usage: &Value, field: &str) -> f64 {
     usage.get(field).and_then(Value::as_f64).unwrap_or(0.0)
 }
 
-/// What the coding model's tokens cost.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct CodingPrices {
+pub(crate) struct CodingModel {
+    pub name: &'static str,
     input: f64,
     cache_write: f64,
     cache_read: f64,
     output: f64,
 }
 
-/// Claude Sonnet 5.5's, with the cache written for five minutes.
-pub(crate) const CODING_PRICES: CodingPrices = CodingPrices {
+/// The cache is written for five minutes.
+pub(crate) const CODING: CodingModel = CodingModel {
+    name: "claude-sonnet-5-5",
     input: 2.0,
     cache_write: 2.5,
     cache_read: 0.1,
     output: 10.0,
 };
 
-/// Gemini 3.8 Live's.
-pub(crate) const VOICE_PRICES: VoicePrices = VoicePrices {
+pub(crate) const VOICE: VoiceModel = VoiceModel {
+    name: "gemini-3.8-live",
     text_in: 0.75,
     audio_in: 3.0,
     text_out: 4.5,
     audio_out: 12.0,
 };
 
-impl CodingPrices {
+impl CodingModel {
     /// The credits one answer of the Messages API cost.
-    pub(crate) fn of(&self, answer: &Value) -> u64 {
+    pub(crate) fn credits_for(&self, answer: &Value) -> u64 {
         let usage = &answer["usage"];
         credits(
             count(usage, "input_tokens") * self.input
@@ -52,9 +53,10 @@ impl CodingPrices {
     }
 }
 
-/// What the voice model's tokens cost: sound costs more than text.
+/// Sound costs more than text.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct VoicePrices {
+pub(crate) struct VoiceModel {
+    pub name: &'static str,
     text_in: f64,
     audio_in: f64,
     text_out: f64,
@@ -71,9 +73,9 @@ fn audio(usage: &Value, details: &str) -> f64 {
     audio.map(|one| count(one, "tokenCount")).sum()
 }
 
-impl VoicePrices {
+impl VoiceModel {
     /// The credits the tokens in one `usageMetadata` of the Live API cost.
-    pub(crate) fn of(&self, usage: &Value) -> u64 {
+    pub(crate) fn credits_for(&self, usage: &Value) -> u64 {
         let audio_in = audio(usage, "promptTokensDetails");
         let audio_out = audio(usage, "responseTokensDetails");
         let all_in = count(usage, "promptTokenCount") + count(usage, "toolUsePromptTokenCount");
