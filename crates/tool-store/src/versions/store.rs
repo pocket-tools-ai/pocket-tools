@@ -120,7 +120,7 @@ fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
             timestamp: row.get(3)?,
             op,
         },
-        status: Status::from_column(&row.get::<_, String>(4)?),
+        status: row.get(4)?,
     })
 }
 
@@ -157,14 +157,13 @@ fn status_in_log(
     author: &Author,
     seq: u64,
 ) -> Result<Option<Status>, DatabaseError> {
-    let column: Option<String> = connection
+    Ok(connection
         .query_row(
             "SELECT status FROM version_ops WHERE author = ?1 AND seq = ?2",
             params![author.to_string(), seq],
             |row| row.get(0),
         )
-        .optional()?;
-    Ok(column.as_deref().map(Status::from_column))
+        .optional()?)
 }
 
 /// Every version the author published that this device has, oldest first. One
@@ -175,7 +174,7 @@ fn published(connection: &Connection, genesis: &Genesis) -> Result<Vec<Version>,
         "author = ?1 AND status = ?2 AND kind = ?3 ORDER BY seq",
         params![
             genesis.author.to_string(),
-            Status::Valid.as_column(),
+            Status::Valid,
             VERSION_OP_TYPE
         ],
     )?;
@@ -214,7 +213,7 @@ fn answers(
     let answered = list(
         connection,
         "author = ?1 AND status = ?2 AND refers_to IS NOT NULL",
-        params![genesis.author.to_string(), Status::Valid.as_column()],
+        params![genesis.author.to_string(), Status::Valid],
     )?;
     Ok(answered
         .into_iter()
@@ -347,7 +346,7 @@ fn validate_pending(
         let pending = list(
             connection,
             "status = ?1 ORDER BY position",
-            params![Status::Received.as_column()],
+            params![Status::Received],
         )?;
         for Stored { received, .. } in pending {
             let Some(status) = final_status(connection, genesis, &received)? else {
@@ -355,7 +354,7 @@ fn validate_pending(
             };
             connection.execute(
                 "UPDATE version_ops SET status = ?1 WHERE hash = ?2",
-                params![status.as_column(), received.hash.to_string()],
+                params![status, received.hash.to_string()],
             )?;
             any_became_final = true;
             if status == Status::Valid {
@@ -366,6 +365,50 @@ fn validate_pending(
             return Ok(became_valid);
         }
     }
+}
+
+/// Takes in an operation of the versions topic, whoever published it and in
+/// whatever order it arrives, and validates everything that was waiting for
+/// it. Gives those that became valid, in the order they did, for
+/// `VersionsStore::announce`. An operation this device already has changes
+/// nothing.
+pub(crate) fn receive(
+    connection: &Connection,
+    genesis: &Genesis,
+    received: &ReceivedVersionOp,
+) -> Result<Vec<ReceivedVersionOp>, DatabaseError> {
+    let op = &received.op;
+    let (bundle, rules) = match op {
+        VersionOp::Version { bundle, rules, .. }
+        | VersionOp::ChangeRequest { bundle, rules, .. } => {
+            (Some(bundle.to_string()), Some(rules.to_string()))
+        }
+        VersionOp::Decline { .. } => (None, None),
+    };
+    let inserted = connection.execute(
+        "INSERT OR IGNORE INTO version_ops
+         (hash, author, seq, timestamp, status, kind, bundle, rules, refers_to)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+        params![
+            received.hash.to_string(),
+            received.author.to_string(),
+            received.seq,
+            received.timestamp,
+            Status::Received,
+            op.op_type(),
+            bundle,
+            rules,
+            op.refers_to().map(|referred| referred.to_string()),
+        ],
+    )?;
+    if inserted == 0 {
+        return Ok(Vec::new());
+    }
+    let became_valid = validate_pending(connection, genesis)?;
+    Ok(became_valid
+        .into_iter()
+        .map(|stored| stored.received)
+        .collect())
 }
 
 fn event(became_valid: ReceivedVersionOp) -> VersionsEvent {
@@ -413,9 +456,6 @@ impl VersionsStore {
             database,
             events: broadcast::channel(EVENTS_KEPT).0,
         };
-        // The app may have stopped with operations half validated. Nobody
-        // listens yet: what becomes valid here is read like the rest.
-        validate_pending(&store.database.lock().connection, store.genesis())?;
         Ok(store)
     }
 
@@ -437,7 +477,7 @@ impl VersionsStore {
         let requests = list(
             &database.connection,
             "status = ?1 AND kind = ?2 ORDER BY timestamp, hash",
-            params![Status::Valid.as_column(), CHANGE_REQUEST_OP_TYPE],
+            params![Status::Valid, CHANGE_REQUEST_OP_TYPE],
         )?;
         Ok(requests
             .into_iter()
@@ -486,47 +526,11 @@ impl VersionsStore {
         Ok(next)
     }
 
-    /// Takes in an operation of the versions topic, whoever published it and
-    /// in whatever order it arrives, and validates everything that was
-    /// waiting for it. What becomes valid is announced. Says whether the
-    /// author's versions changed. An operation this device already has
-    /// changes nothing.
-    pub(crate) fn receive(&self, received: &ReceivedVersionOp) -> Result<bool, StoreError> {
-        let became_valid = {
-            let database = self.database.lock();
-            let op = &received.op;
-            let (bundle, rules) = match op {
-                VersionOp::Version { bundle, rules, .. }
-                | VersionOp::ChangeRequest { bundle, rules, .. } => {
-                    (Some(bundle.to_string()), Some(rules.to_string()))
-                }
-                VersionOp::Decline { .. } => (None, None),
-            };
-            database.connection.execute(
-                "INSERT OR IGNORE INTO version_ops
-                 (hash, author, seq, timestamp, status, kind, bundle, rules, refers_to)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
-                params![
-                    received.hash.to_string(),
-                    received.author.to_string(),
-                    received.seq,
-                    received.timestamp,
-                    Status::Received.as_column(),
-                    op.op_type(),
-                    bundle,
-                    rules,
-                    op.refers_to().map(|referred| referred.to_string()),
-                ],
-            )?;
-            validate_pending(&database.connection, self.genesis())?
-        };
-        let mut versions_changed = false;
-        for Stored { received, .. } in became_valid {
-            versions_changed |= matches!(received.op, VersionOp::Version { .. });
+    pub(crate) fn announce(&self, became_valid: Vec<ReceivedVersionOp>) {
+        for received in became_valid {
             // Nobody may be listening.
             let _ = self.events.send(event(received));
         }
-        Ok(versions_changed)
     }
 
     /// The bundles this device fetches and keeps: the one of the author's
@@ -545,7 +549,7 @@ impl VersionsStore {
         let requests = list(
             &database.connection,
             "status = ?1 AND kind = ?2 ORDER BY position",
-            params![Status::Valid.as_column(), CHANGE_REQUEST_OP_TYPE],
+            params![Status::Valid, CHANGE_REQUEST_OP_TYPE],
         )?;
         let requested = requests
             .into_iter()
@@ -568,7 +572,7 @@ impl VersionsStore {
              GROUP BY author ORDER BY MIN(position)",
         )?;
         let authors = query
-            .query_map([Status::Valid.as_column()], |row| hex_column(row, 0))?
+            .query_map([Status::Valid], |row| hex_column(row, 0))?
             .collect::<Result<_, _>>()
             .map_err(DatabaseError::from)?;
         Ok(authors)

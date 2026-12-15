@@ -16,17 +16,19 @@ pub struct CausalPast<'a> {
 
 impl CausalPast<'_> {
     fn reachable(&self, hash: &OpHash) -> Option<StoredOp> {
+        // Only a valid operation is ever reached, so nothing is walked for
+        // one that is not.
+        let sought = queries::valid_op(self.connection, hash).ok()??;
         let mut to_visit: Vec<OpHash> = self.deps.to_vec();
         let mut visited = BTreeSet::new();
         while let Some(visiting) = to_visit.pop() {
             if !visited.insert(visiting) {
                 continue;
             }
-            let stored = queries::valid_op(self.connection, &visiting).ok()??;
             if visiting == *hash {
-                return Some(stored);
+                return Some(sought);
             }
-            to_visit.extend(stored.received.deps);
+            to_visit.extend(queries::deps_of_valid(self.connection, &visiting).ok()??);
         }
         None
     }
@@ -34,24 +36,24 @@ impl CausalPast<'_> {
 
 impl TopicContext for CausalPast<'_> {
     fn get(&self, hash: &OpHash) -> Option<Value> {
-        self.reachable(hash).map(|stored| json!(stored.received.op))
+        self.reachable(hash).map(|stored| json!(stored.op))
     }
 
     fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<Value> {
-        let Some(StoredOp {
-            topic,
-            received: newest,
-            ..
-        }) = self.reachable(hash)
-        else {
+        let Some(newest) = self.reachable(hash) else {
             return Vec::new();
         };
         let from_seq = (newest.seq + 1).saturating_sub(max_ops as u64);
-        queries::log_from(self.connection, &topic, &newest.op.author, from_seq)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|(seq, _)| *seq <= newest.seq)
-            .map(|(_, op)| json!(op))
-            .collect()
+        queries::log_range(
+            self.connection,
+            &newest.topic,
+            &newest.op.author,
+            from_seq,
+            newest.seq + 1,
+        )
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(_, op)| json!(op))
+        .collect()
     }
 }

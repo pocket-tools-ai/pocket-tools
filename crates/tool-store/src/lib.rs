@@ -107,10 +107,21 @@ impl ToolStore {
     /// the versions store. An operation this device already has changes
     /// nothing.
     pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
-        if self.versions.receive(received)? {
-            // A new version may be the one whose rules some operations name.
-            self.operations.validate_waiting()?;
-        }
+        let (versions, operations) = self.database.in_one_transaction(|connection| {
+            let versions = versions::store::receive(connection, self.genesis(), received)?;
+            let published_one = versions
+                .iter()
+                .any(|became_valid| matches!(became_valid.op, VersionOp::Version { .. }));
+            let operations = if published_one {
+                // A new version may be the one whose rules some operations name.
+                self.operations.validate_pending(connection)?
+            } else {
+                Vec::new()
+            };
+            Ok((versions, operations))
+        })?;
+        self.versions.announce(versions);
+        self.operations.announce(operations);
         self.taken_in.send_modify(|taken_in| *taken_in += 1);
         Ok(())
     }

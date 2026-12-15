@@ -6,15 +6,17 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+use rusqlite::Connection;
 use serde_json::Value;
 use tokio::sync::broadcast;
 use tool::{
-    Author, BlobHash, Genesis, LogId, Op, OpHash, Tool, TopicId, UnknownOpType,
+    Author, BlobHash, LogId, Op, OpHash, Tool, TopicId, UnknownOpType,
     api::{Log, LoggedOp, NewOperations, TopicLog},
 };
 
 use super::{Database, Rejection, StoreError, Topic, database::SharedDatabase, versions};
 use queries::StoredOp;
+use validation::ByTheToolsRules;
 
 /// Past these, whoever listens too slowly misses some: it then reads every
 /// log's length again.
@@ -50,17 +52,23 @@ impl OperationsStore {
             database,
             new_operations: broadcast::channel(NEW_OPERATIONS_KEPT).0,
         };
-        // The app may have stopped with operations half validated, or come
-        // back with a newer bundle, whose rules some were waiting for.
-        // Nobody listens yet: what becomes valid here is read like the rest.
-        store.validate_pending(&store.database().connection)?;
+        // The app may have come back with a newer bundle, whose rules some
+        // were waiting for. Nobody listens yet: what becomes valid here is
+        // read like the rest.
+        store
+            .database
+            .in_one_transaction(|connection| store.validate_pending(connection))?;
         Ok(store)
     }
 
-    fn genesis(&self) -> &Genesis {
-        self.tool
-            .genesis()
-            .expect("a store is only made for a tool that is someone's")
+    /// Validates whatever waits and no longer has to, as after a version
+    /// of the tool arrives: the one with the rules some name. Gives those
+    /// that became valid, for `announce`.
+    pub(crate) fn validate_pending(
+        &self,
+        connection: &Connection,
+    ) -> Result<Vec<StoredOp>, StoreError> {
+        ByTheToolsRules::new(&self.tool, connection)?.validate_pending(connection)
     }
 
     fn database(&self) -> MutexGuard<'_, Database> {
@@ -175,30 +183,23 @@ impl OperationsStore {
     /// everything that was waiting for it. What becomes valid is announced.
     /// An operation this device already has changes nothing.
     pub(crate) fn receive(&self, topic: &TopicId, received: &ReceivedOp) -> Result<(), StoreError> {
-        let became_valid = {
-            let database = self.database();
+        let became_valid = self.database.in_one_transaction(|connection| {
             // A topic is only subscribed to after working its id out from its
             // type and key, so an operation can't make a topic count as
             // another type.
-            if queries::topic_type(&database.connection, topic)?.is_none() {
+            if queries::topic_type(connection, topic)?.is_none() {
                 return Err(StoreError::UnknownTopic(topic.to_string()));
             }
-            queries::insert_received(&database.connection, topic, received)?;
-            self.validate_pending(&database.connection)?
-        };
+            if !queries::insert_received(connection, topic, received)? {
+                return Ok(Vec::new());
+            }
+            self.validate_pending(connection)
+        })?;
         self.announce(became_valid);
         Ok(())
     }
 
-    /// Validates what was waiting for a version of the tool that has just
-    /// arrived: the one with the rules it names.
-    pub(crate) fn validate_waiting(&self) -> Result<(), StoreError> {
-        let became_valid = self.validate_pending(&self.database().connection)?;
-        self.announce(became_valid);
-        Ok(())
-    }
-
-    fn announce(&self, became_valid: Vec<StoredOp>) {
+    pub(crate) fn announce(&self, became_valid: Vec<StoredOp>) {
         // A log that got several is told once, with the length it has now.
         let mut grown: Vec<NewOperations> = Vec::new();
         for stored in became_valid {
@@ -254,11 +255,10 @@ impl OperationsStore {
     /// whatever builds on a refused operation is refused too, so an
     /// operation's position in its log is its sequence number.
     pub fn all_logs_for_topic(&self, topic: &TopicId) -> Result<Vec<TopicLog>, StoreError> {
-        let lengths = queries::log_lengths(&self.database().connection)?;
+        let lengths = queries::log_lengths(&self.database().connection, topic)?;
         Ok(lengths
             .into_iter()
-            .filter(|(of_topic, _, _)| of_topic == topic)
-            .map(|(_, author, length)| TopicLog::of_author(author, length))
+            .map(|(author, length)| TopicLog::of_author(author, length))
             .collect())
     }
 
@@ -302,8 +302,8 @@ impl OperationsStore {
     /// What the operation builds on: the topic's heads its author had seen.
     /// Nothing for one this device does not have.
     pub fn builds_on(&self, op: &OpHash) -> Result<Vec<OpHash>, StoreError> {
-        let stored = queries::op(&self.database().connection, op)?;
-        Ok(stored.map_or_else(Vec::new, |stored| stored.received.deps))
+        let deps = queries::deps(&self.database().connection, op)?;
+        Ok(deps.into_iter().map(|(dep, _)| dep).collect())
     }
 
     /// The topic of an operation that names the blob, if one does.
@@ -339,12 +339,12 @@ pub struct NamedBlob {
 /// A valid log has no gaps, so the log of an operation that just became
 /// valid ends with it.
 fn new_operations(became_valid: &StoredOp) -> NewOperations {
-    let author = became_valid.received.op.author;
+    let author = became_valid.op.author;
     NewOperations {
         topic_id: became_valid.topic,
         log_id: LogId::of_author(author),
         author,
-        length: became_valid.received.seq + 1,
+        length: became_valid.seq + 1,
     }
 }
 
@@ -369,7 +369,6 @@ mod tests {
     use tool::ToolBundle;
 
     use super::*;
-    use crate::versions::VersionsStore;
 
     use crate::ReceivedVersionOp;
 
@@ -474,39 +473,5 @@ mod tests {
             store.every_author().unwrap(),
             vec![author(), Author::stand_in("pau"), Author::stand_in("joan")]
         );
-    }
-
-    // Here and not with the other tests: through `receive` nothing is left
-    // unvalidated, so only the queries can leave what a stopped app leaves.
-    #[test]
-    fn work_left_unfinished_is_finished_on_opening() {
-        let tool = list_tool();
-        let database = SharedDatabase::new(Database::open_in_memory().unwrap());
-        let versions = VersionsStore::new(tool.clone(), database.clone()).unwrap();
-        versions.receive(&first_version(&tool)).unwrap();
-        let topic = Topic {
-            id: tool.topic_id("items", "").unwrap(),
-            topic_type: "items".to_string(),
-            key: String::new(),
-        };
-        {
-            let database = database.lock();
-            let connection = &database.connection;
-            queries::insert_topic(connection, &topic).unwrap();
-            let first = from_peer(&tool, 0, "pomes", &[]);
-            queries::insert_received(connection, &topic.id, &first).unwrap();
-            let second = from_peer(&tool, 1, "pa", &["j0"]);
-            queries::insert_received(connection, &topic.id, &second).unwrap();
-        }
-
-        let reopened = OperationsStore::new(tool, database).unwrap();
-        let texts: Vec<_> = reopened
-            .logs(&topic.id)
-            .unwrap()
-            .into_iter()
-            .flat_map(|log| log.ops)
-            .map(|op| op.payload["text"].clone())
-            .collect();
-        assert_eq!(texts, vec![json!("pomes"), json!("pa")]);
     }
 }

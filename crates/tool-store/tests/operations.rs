@@ -335,3 +335,38 @@ async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
     );
     assert!(matches!(prepared, Err(StoreError::UnknownTopic(_))));
 }
+
+#[tokio::test]
+async fn a_draft_builds_on_the_valid_operations_nothing_valid_builds_on() {
+    let tool = list();
+    let topic = tool.operations.topic("items", "").unwrap().id;
+    let adds = |by: &str, seq: u64, text: &str, deps: &[&str]| {
+        let op = published(by, seq, "add-item", json!({ "text": text }), deps);
+        tool.receive(&topic, &op).unwrap();
+    };
+    let heads = || {
+        let payload = json!({ "text": "pa" });
+        tool.operations
+            .prepare(&topic, &author("me"), "add-item", &payload, &[])
+            .unwrap()
+    };
+    let ops = |names: &[&str]| -> Vec<OpHash> { names.iter().map(|name| op_hash(name)).collect() };
+    assert_eq!(heads(), Vec::new());
+
+    adds("marta", 0, "pomes", &[]);
+    adds("joan", 0, "pa", &[]);
+    assert_eq!(heads(), ops(&["marta-0", "joan-0"]));
+
+    adds("anna", 0, "oli", &["marta-0"]);
+    assert_eq!(heads(), ops(&["joan-0", "anna-0"]));
+
+    // One that waits takes nothing from the heads until it is valid.
+    adds("pau", 1, "sal", &["joan-0"]);
+    assert_eq!(heads(), ops(&["joan-0", "anna-0"]));
+    adds("pau", 0, "ous", &["anna-0"]);
+    assert_eq!(heads(), ops(&["pau-1", "pau-0"]));
+
+    // Nor does one the rules refuse.
+    adds("berta", 0, " ", &["pau-0"]);
+    assert_eq!(heads(), ops(&["pau-1", "pau-0"]));
+}
