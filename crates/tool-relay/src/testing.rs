@@ -54,13 +54,42 @@ impl MemRelay {
 
 #[async_trait::async_trait]
 impl OperationRelay for MemRelay {
-    async fn sync(&self, topic: &Topic, ours: &Heights) -> Result<Synced, anyhow::Error> {
+    async fn sync(
+        &self,
+        ours: &BTreeMap<Topic, Heights>,
+    ) -> Result<BTreeMap<Topic, Synced>, anyhow::Error> {
+        Ok(ours
+            .iter()
+            .map(|(topic, ours)| (*topic, self.sync_topic(topic, ours)))
+            .collect())
+    }
+
+    async fn store(
+        &self,
+        operations: BTreeMap<Topic, Vec<RelayedOperation>>,
+    ) -> Result<(), anyhow::Error> {
+        let mut logs = self.logs.lock().unwrap();
+        for (topic, operations) in operations {
+            let logs = logs.entry(topic).or_default();
+            for operation in operations {
+                logs.entry(operation.log())
+                    .or_default()
+                    .entry(operation.seq())
+                    .or_insert(operation);
+            }
+        }
+        Ok(())
+    }
+}
+
+impl MemRelay {
+    fn sync_topic(&self, topic: &Topic, ours: &Heights) -> Synced {
         let logs = self.logs.lock().unwrap();
         let Some(logs) = logs.get(topic) else {
-            return Ok(Synced {
+            return Synced {
                 heights: Heights::new(),
                 operations: Vec::new(),
-            });
+            };
         };
         let heights = logs
             .iter()
@@ -78,26 +107,10 @@ impl OperationRelay for MemRelay {
             })
             .take(2)
             .collect();
-        Ok(Synced {
+        Synced {
             heights,
             operations,
-        })
-    }
-
-    async fn store(
-        &self,
-        topic: &Topic,
-        operations: Vec<RelayedOperation>,
-    ) -> Result<(), anyhow::Error> {
-        let mut logs = self.logs.lock().unwrap();
-        let logs = logs.entry(*topic).or_default();
-        for operation in operations {
-            logs.entry(operation.log())
-                .or_default()
-                .entry(operation.seq())
-                .or_insert(operation);
         }
-        Ok(())
     }
 }
 

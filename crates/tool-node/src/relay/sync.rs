@@ -191,44 +191,69 @@ impl RelaySync {
 }
 
 impl Syncing {
-    /// Takes in what the relay has of the topic beyond this device, then
-    /// hands it what this device has beyond the relay. Ours are read before
-    /// what arrives is taken in, so what arrived counts by what came, not by
-    /// the store. Gives what the relay holds of it now.
-    async fn sync_topic(
+    /// One exchange with the relay over every topic: takes in what it has
+    /// beyond this device, then hands it what this device has beyond it,
+    /// each in one request. Ours are read before what arrives is taken in,
+    /// so what arrived counts by what came, not by the store. Gives what
+    /// the relay holds of each topic now.
+    async fn exchange(
         &self,
-        topic: &Topic,
-        importer: &dyn Imports,
-    ) -> Result<Heights, anyhow::Error> {
-        let mut ours = our_heights(&self.logs, topic).await?;
-        let theirs = loop {
-            let synced = self.relay.sync(topic, &ours).await?;
-            if synced.operations.is_empty() {
-                break synced.heights;
+        importers: &BTreeMap<Topic, Arc<dyn Imports>>,
+    ) -> Result<Held, anyhow::Error> {
+        let mut ours = BTreeMap::new();
+        for topic in importers.keys() {
+            ours.insert(*topic, our_heights(&self.logs, topic).await?);
+        }
+        let mut theirs: BTreeMap<Topic, Heights> = BTreeMap::new();
+        // The relay gives a topic's operations some at a time: it is asked
+        // again from where they end, until none come.
+        loop {
+            let mut any_came = false;
+            for (topic, synced) in self.relay.sync(&ours).await? {
+                let Some(importer) = importers.get(&topic) else {
+                    continue;
+                };
+                theirs.insert(topic, synced.heights);
+                if synced.operations.is_empty() {
+                    continue;
+                }
+                any_came = true;
+                let ours = ours.entry(topic).or_default();
+                for operation in &synced.operations {
+                    let height = ours.entry(operation.log()).or_default();
+                    *height = (*height).max(operation.seq());
+                    (self.hooks.heard_from)(operation.header.verifying_key).await;
+                }
+                let operations = synced.operations.into_iter().map(Operation::from);
+                importer.import(operations.collect()).await?;
             }
-            for operation in &synced.operations {
-                let height = ours.entry(operation.log()).or_default();
-                *height = (*height).max(operation.seq());
-                (self.hooks.heard_from)(operation.header.verifying_key).await;
+            if !any_came {
+                break;
             }
-            let operations = synced.operations.into_iter().map(Operation::from);
-            importer.import(operations.collect()).await?;
-        };
-        let mine = our_heights(&self.logs, topic).await?;
-        let mut missing = Vec::new();
-        let mut held = theirs.clone();
-        for (log, height) in mine {
-            let relay_height = theirs.get(&log).copied();
-            if relay_height.is_some_and(|relay_height| relay_height >= height) {
-                continue;
+        }
+        let mut missing = BTreeMap::new();
+        let mut held = Held::new();
+        for topic in importers.keys() {
+            let theirs = theirs.remove(topic).unwrap_or_default();
+            let mut held_of_topic = theirs.clone();
+            let mut missing_of_topic = Vec::new();
+            for (log, height) in our_heights(&self.logs, topic).await? {
+                let relay_height = theirs.get(&log).copied();
+                if relay_height.is_some_and(|relay_height| relay_height >= height) {
+                    continue;
+                }
+                let from = relay_height.map_or(0, |height| height + 1);
+                (self.hooks.before_upload)(*topic, log, from).await?;
+                missing_of_topic.extend(operations_after(&self.logs, &log, relay_height).await?);
+                held_of_topic.insert(log, height);
             }
-            let from = relay_height.map_or(0, |height| height + 1);
-            (self.hooks.before_upload)(*topic, log, from).await?;
-            missing.extend(operations_after(&self.logs, &log, relay_height).await?);
-            held.insert(log, height);
+            if !missing_of_topic.is_empty() {
+                missing.insert(*topic, missing_of_topic);
+            }
+            held.insert(*topic, held_of_topic);
         }
         if !missing.is_empty() {
-            self.relay.store(topic, missing).await?;
+            self.relay.store(missing).await?;
         }
         Ok(held)
     }
@@ -236,28 +261,20 @@ impl Syncing {
     async fn run(self, wake: Arc<Notify>) {
         let mut wait = POLL_EVERY;
         loop {
-            let topics: Vec<(Topic, Arc<dyn Imports>)> = locked(&self.importers)
+            let importers: BTreeMap<Topic, Arc<dyn Imports>> = locked(&self.importers)
                 .iter()
                 .map(|(topic, importer)| (*topic, importer.clone()))
                 .collect();
-            let mut all_synced = true;
-            for (topic, importer) in topics {
-                match self.sync_topic(&topic, importer.as_ref()).await {
-                    Ok(held) => self.held.send_modify(|all| {
-                        all.insert(topic, held);
-                    }),
-                    Err(error) => {
-                        eprintln!("Could not sync {topic} with the relay: {error}");
-                        all_synced = false;
-                    }
+            match self.exchange(&importers).await {
+                Ok(held) => {
+                    self.held.send_replace(held);
+                    wait = POLL_EVERY;
+                }
+                Err(error) => {
+                    log::warn!("Could not sync with the relay: {error}");
+                    wait = (wait * 2).min(MAX_WAIT_AFTER_ERRORS);
                 }
             }
-            // It is one relay: when it fails for a topic, all wait longer.
-            wait = if all_synced {
-                POLL_EVERY
-            } else {
-                (wait * 2).min(MAX_WAIT_AFTER_ERRORS)
-            };
             let _ = tokio::time::timeout(wait, wake.notified()).await;
         }
     }

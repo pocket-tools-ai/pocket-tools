@@ -110,18 +110,22 @@ pub struct Synced {
     pub operations: Vec<RelayedOperation>,
 }
 
-/// Where every topic's logs are kept.
+/// Where every topic's logs are kept. It is asked about several topics at
+/// once, so a node makes one request however many it has open.
 #[async_trait::async_trait]
 pub trait OperationRelay: Send + Sync + 'static {
-    /// The relay's heights for every log in the topic, and what it holds above
-    /// `ours`: logs missing from `ours` come whole.
-    async fn sync(&self, topic: &Topic, ours: &Heights) -> Result<Synced, anyhow::Error>;
+    /// For each topic asked about, the relay's heights for every log in it,
+    /// and what it holds above `ours`: logs missing from `ours` come whole.
+    async fn sync(
+        &self,
+        ours: &BTreeMap<Topic, Heights>,
+    ) -> Result<BTreeMap<Topic, Synced>, anyhow::Error>;
 
-    /// Keeps the operations; what the relay holds already stays as it is.
+    /// Keeps the operations of each topic; what the relay holds already
+    /// stays as it is.
     async fn store(
         &self,
-        topic: &Topic,
-        operations: Vec<RelayedOperation>,
+        operations: BTreeMap<Topic, Vec<RelayedOperation>>,
     ) -> Result<(), anyhow::Error>;
 }
 

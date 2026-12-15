@@ -122,55 +122,75 @@ fn decode(stored: StoredOperation) -> Result<RelayedOperation, anyhow::Error> {
 
 #[async_trait::async_trait]
 impl OperationRelay for Supabase {
-    async fn sync(&self, topic: &Topic, ours: &Heights) -> Result<Synced, anyhow::Error> {
-        let ours: BTreeMap<String, SeqNum> = ours
+    async fn sync(
+        &self,
+        ours: &BTreeMap<Topic, Heights>,
+    ) -> Result<BTreeMap<Topic, Synced>, anyhow::Error> {
+        let by_hex: BTreeMap<String, Topic> =
+            ours.keys().map(|topic| (topic.to_hex(), *topic)).collect();
+        let ours: BTreeMap<String, BTreeMap<String, SeqNum>> = ours
             .iter()
-            .map(|(log, height)| (log.to_string(), *height))
+            .map(|(topic, heights)| {
+                let heights = heights
+                    .iter()
+                    .map(|(log, height)| (log.to_string(), *height))
+                    .collect();
+                (topic.to_hex(), heights)
+            })
             .collect();
-        let answer: SyncAnswer = self
-            .rpc(
-                "sync_operations",
-                json!({ "topic": topic.to_hex(), "ours": ours }),
-            )
+        let answers: BTreeMap<String, SyncAnswer> = self
+            .rpc("sync_operations", json!({ "ours": ours }))
             .await?
             .json()
             .await?;
-        let mut heights = Heights::new();
-        for (log, height) in answer.heights {
-            heights.insert(log.parse::<AuthorLog>()?, height);
+        let mut synced = BTreeMap::new();
+        for (topic, answer) in answers {
+            let Some(topic) = by_hex.get(&topic) else {
+                continue;
+            };
+            let mut heights = Heights::new();
+            for (log, height) in answer.heights {
+                heights.insert(log.parse::<AuthorLog>()?, height);
+            }
+            // Anyone may store anything: what does not even decode is left
+            // out, and every device checks the rest.
+            let operations = answer
+                .operations
+                .into_iter()
+                .filter_map(|stored| decode(stored).ok())
+                .collect();
+            synced.insert(
+                *topic,
+                Synced {
+                    heights,
+                    operations,
+                },
+            );
         }
-        // Anyone may store anything: what does not even decode is left out,
-        // and every device checks the rest.
-        let operations = answer
-            .operations
-            .into_iter()
-            .filter_map(|stored| decode(stored).ok())
-            .collect();
-        Ok(Synced {
-            heights,
-            operations,
-        })
+        Ok(synced)
     }
 
     async fn store(
         &self,
-        topic: &Topic,
-        operations: Vec<RelayedOperation>,
+        operations: BTreeMap<Topic, Vec<RelayedOperation>>,
     ) -> Result<(), anyhow::Error> {
-        let operations: Vec<StoredOperation> = operations
+        let operations: BTreeMap<String, Vec<StoredOperation>> = operations
             .iter()
-            .map(|operation| StoredOperation {
-                log: operation.log().to_string(),
-                seq: operation.seq(),
-                header: BASE64.encode(operation.header_bytes()),
-                body: operation.body_bytes().map(|body| BASE64.encode(body)),
+            .map(|(topic, operations)| {
+                let operations = operations
+                    .iter()
+                    .map(|operation| StoredOperation {
+                        log: operation.log().to_string(),
+                        seq: operation.seq(),
+                        header: BASE64.encode(operation.header_bytes()),
+                        body: operation.body_bytes().map(|body| BASE64.encode(body)),
+                    })
+                    .collect();
+                (topic.to_hex(), operations)
             })
             .collect();
-        self.rpc(
-            "store_operations",
-            json!({ "topic": topic.to_hex(), "operations": operations }),
-        )
-        .await?;
+        self.rpc("store_operations", json!({ "operations": operations }))
+            .await?;
         Ok(())
     }
 }
