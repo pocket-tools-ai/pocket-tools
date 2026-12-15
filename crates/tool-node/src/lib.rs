@@ -13,8 +13,7 @@ mod topics;
 mod versions;
 
 pub use async_trait::async_trait;
-pub use blobs::sync::{ShownBlob, fetch_bundle_from_relay};
-pub use blobs::{Blobs, MAX_BLOB_BYTES, NamesBlob};
+pub use blobs::{Blobs, MAX_BLOB_BYTES, NamesBlob, ShownBlob, fetch_bundle_from_relay};
 pub use envelope::Envelope;
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use node::{ToolNode, ToolNodeError, close_connection};
