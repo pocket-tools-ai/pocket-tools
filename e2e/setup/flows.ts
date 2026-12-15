@@ -39,6 +39,12 @@ export async function toolAction(app: App, action: ToolAction) {
 	await toolMenuItem(app, action).click();
 }
 
+/** Taps the arrow at the top of the page, as a person does: the app keeps
+ * no browser history, so the driver's own back goes nowhere. */
+export async function goBack(app: App) {
+	await app.browser.$('.page-current .navbar .back').click();
+}
+
 export function dialog(app: App) {
 	return app.browser.$('.dialog.modal-in');
 }

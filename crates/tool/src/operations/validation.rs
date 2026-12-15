@@ -1,9 +1,8 @@
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Op, OpRules, OpType, OpTypeLookup, RulesHash, Tool, UnknownOpType,
-    sandbox::{SandboxError, TopicContext, VALIDATE_LIMITS},
-    schema::SchemaMismatch,
+    Op, OpRules, OpType, OpTypeLookup, RulesHash, SandboxError, SchemaMismatch, Tool, TopicContext,
+    UnknownOpType, rules::sandbox::VALIDATE_LIMITS,
 };
 
 /// Why a tool's rules refuse an operation or a short-lived message.
