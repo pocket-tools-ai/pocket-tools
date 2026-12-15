@@ -8471,6 +8471,7 @@ dependencies = [
  "tokio",
  "tool",
  "tool-node",
+ "tool-relay",
 ]
 
 [[package]]
@@ -9604,7 +9605,6 @@ dependencies = [
  "async-stream",
  "async-trait",
  "blake3",
- "bytes",
  "futures",
  "futures-core",
  "iroh",
@@ -9622,7 +9622,20 @@ dependencies = [
  "tokio-stream",
  "tool",
  "tool-node",
+ "tool-relay",
  "tool-store",
+]
+
+[[package]]
+name = "tool-relay"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "bytes",
+ "p2panda",
+ "p2panda-core",
+ "tool",
 ]
 
 [[package]]

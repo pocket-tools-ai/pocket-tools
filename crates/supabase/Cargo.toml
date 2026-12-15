@@ -14,9 +14,10 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 tool = { workspace = true }
-tool-node = { workspace = true }
+tool-relay = { workspace = true }
 
 [dev-dependencies]
+tool-node = { workspace = true }
 tempfile = "3.27.0"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 

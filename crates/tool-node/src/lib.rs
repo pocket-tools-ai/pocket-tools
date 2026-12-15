@@ -7,8 +7,6 @@ mod open_topics;
 mod peers;
 mod relay;
 mod spaces;
-#[cfg(feature = "testing")]
-pub mod testing;
 mod topics;
 mod versions;
 
@@ -26,6 +24,8 @@ pub use tool::Op;
 pub use tool::TopicId;
 pub use tool::api::{Log, LoggedOp, Member, NewOperations, TopicLog};
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
+#[cfg(feature = "testing")]
+pub use tool_relay::testing;
 pub use tool_store::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, Database, DatabaseError,
     OperationsStore, Rejection, RequestState, Status, StoreError, ToolStore, Topic,

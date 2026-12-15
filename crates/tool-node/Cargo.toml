@@ -11,11 +11,11 @@ serde_bytes = "0.11"
 async-stream = "0.3.6"
 blake3 = "1"
 tool-store = { workspace = true }
+tool-relay = { workspace = true }
 serde = { workspace = true }
 futures-core = "0.3"
 iroh = { workspace = true }
 iroh-blobs = { workspace = true }
-bytes = "1"
 p2panda = { workspace = true }
 p2panda-core = { workspace = true }
 p2panda-store = { workspace = true }
@@ -28,7 +28,7 @@ tool = { workspace = true }
 
 [features]
 # MemRelay, for tests of devices that only meet through a relay.
-testing = []
+testing = ["tool-relay/testing"]
 
 [dev-dependencies]
 tool-node = { path = ".", features = ["testing"] }

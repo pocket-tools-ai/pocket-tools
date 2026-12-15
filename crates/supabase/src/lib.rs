@@ -12,7 +12,7 @@ use reqwest::{StatusCode, header};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tool::BlobHash;
-use tool_node::{
+use tool_relay::{
     AuthorLog, BlobRelay, Heights, OperationRelay, RelayedOperation, Relays, SeqNum, Synced,
 };
 
