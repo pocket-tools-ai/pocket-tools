@@ -9,8 +9,8 @@
 		frame = $bindable(),
 	}: { api: ToolApi; src: string; frame?: HTMLIFrameElement } = $props();
 
-	// The frame keeps none of the app's storage, so the app's Framework7 in
-	// the tool learns the chosen look from its address.
+	// The frame keeps none of the app's storage, so a tool that follows the
+	// look chosen in the app learns it from its address.
 	const themedSrc = $derived(`${src}?theme=${chosenTheme()}`);
 
 	interface ToolMessage {

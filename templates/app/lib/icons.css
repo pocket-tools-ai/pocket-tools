@@ -1,14 +1,6 @@
-/* The app's own Framework7, for every tool at `./__framework7/framework7.css`,
-   with the icon fonts its docs use: Framework7 Icons 5.0.5 (MIT) for iOS and
-   Material Icons 1.13.14 (Apache 2.0) for Android. Licenses are in fonts/. */
-@import url('framework7-bundle.css');
-
-/* Framework7 moves every top toolbar below a page's navbar, an inline
-   calendar's own too, which then covers its first weeks. */
-.calendar.calendar-inline .toolbar.toolbar-top {
-	top: 0;
-}
-
+/* Framework7 Icons 5.0.5 (MIT) for iOS and Material Icons 1.13.14 (Apache
+   2.0) for Android, with the classes Framework7's docs use. Licenses are in
+   fonts/. */
 @font-face {
 	font-family: 'Framework7 Icons';
 	font-style: normal;

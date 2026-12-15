@@ -1,0 +1,23 @@
+{
+	"lobby": [
+		{ "author": "marta", "type": "set-name", "payload": { "name": "Marta" } },
+		{ "author": "joan", "type": "set-name", "payload": { "name": "  " }, "refused": true },
+		{ "author": "marta", "type": "announce", "payload": { "key": "3f9a1c0b7d2e4a68" } },
+		{ "author": "marta", "type": "announce", "payload": { "key": "no és una clau" }, "refused": true }
+	],
+	"game": [
+		{ "name": "start", "author": "marta", "type": "start", "payload": {} },
+		{ "author": "marta", "type": "join", "payload": { "start": "start" }, "refused": true },
+		{ "author": "joan", "type": "join", "payload": { "start": "no-existeix" }, "refused": true },
+		{ "name": "join", "author": "joan", "type": "join", "payload": { "start": "start" } },
+		{ "author": "joan", "type": "move", "payload": { "after": "join", "cell": 4 }, "refused": true },
+		{ "name": "m1", "author": "marta", "type": "move", "payload": { "after": "join", "cell": 4 } },
+		{ "author": "marta", "type": "move", "payload": { "after": "m1", "cell": 0 }, "refused": true },
+		{ "author": "joan", "type": "move", "payload": { "after": "m1", "cell": 4 }, "refused": true },
+		{ "name": "m2", "author": "joan", "type": "move", "payload": { "after": "m1", "cell": 0 } },
+		{ "name": "m3", "author": "marta", "type": "move", "payload": { "after": "m2", "cell": 2 } },
+		{ "name": "m4", "author": "joan", "type": "move", "payload": { "after": "m3", "cell": 8 } },
+		{ "name": "m5", "author": "marta", "type": "move", "payload": { "after": "m4", "cell": 6 } },
+		{ "author": "joan", "type": "move", "payload": { "after": "m5", "cell": 1 }, "refused": true }
+	]
+}

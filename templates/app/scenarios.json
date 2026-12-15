@@ -1,0 +1,21 @@
+{
+	"items": [
+		{ "author": "marta", "type": "set-name", "payload": { "name": "Marta" } },
+		{ "author": "joan", "type": "set-name", "payload": { "name": "  " }, "refused": true },
+		{ "name": "pomes", "author": "marta", "type": "add-item", "payload": { "text": "pomes" } },
+		{ "author": "joan", "type": "add-item", "payload": { "text": "   " }, "refused": true },
+		{ "author": "joan", "type": "add-item", "payload": { "text": 3 }, "refused": true },
+		{ "author": "joan", "type": "check-item", "payload": { "item": "pomes", "done": true } },
+		{ "author": "joan", "type": "check-item", "payload": { "item": "no-existeix", "done": true }, "refused": true },
+		{ "author": "marta", "type": "edit-item", "payload": { "item": "pomes", "text": "pomes vermelles" } },
+		{ "author": "joan", "type": "edit-item", "payload": { "item": "pomes", "text": "peres" }, "refused": true },
+		{ "author": "marta", "type": "edit-item", "payload": { "item": "pomes", "text": "  " }, "refused": true },
+		{ "author": "joan", "type": "remove-item", "payload": { "item": "pomes" }, "refused": true },
+		{ "author": "marta", "type": "remove-item", "payload": { "item": "pomes" } }
+	],
+	"comments": [
+		{ "author": "joan", "type": "add-comment", "payload": { "text": "Que siguin madures" } },
+		{ "author": "marta", "type": "add-comment", "payload": { "text": "   " }, "refused": true },
+		{ "author": "marta", "type": "add-comment", "payload": { "text": 3 }, "refused": true }
+	]
+}

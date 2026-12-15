@@ -89,6 +89,7 @@ async fn a_change_edits_the_draft_and_says_what_changed() {
         [
             "list_files",
             "read_file",
+            "start_from_template",
             "write_file",
             "edit_file",
             "delete_file",
@@ -495,4 +496,97 @@ async fn a_tool_renamed_first_is_not_named_again() {
 
     assert_eq!(change.name, "Compres");
     assert!(!model.sent()[0].messages[0].text().contains("working name"));
+}
+
+fn blank_tool() -> Arc<Tool> {
+    Arc::new(tool_editor::blank("Eina nova").compile().unwrap())
+}
+
+#[tokio::test]
+async fn a_blank_tool_starts_from_a_template_and_keeps_its_name() {
+    let model = Scripted::saying(vec![
+        asks("start_from_template", json!({ "template": "app" })),
+        says("Ara és una llista."),
+    ]);
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        blank_tool(),
+    );
+    editor.rename("Compra").unwrap();
+
+    let change = editor.request_change("una llista").await.unwrap();
+
+    assert!(change.changed);
+    assert_eq!(editor.name(), "Compra");
+    assert!(file(&editor, "icon.svg").contains(">C</text>"));
+    let template = tool_editor::template("app").unwrap();
+    let draft = editor.draft().files();
+    for path in ["app.js", "AGENTS.md", "lib/framework7-bundle.min.js"] {
+        assert_eq!(draft[path], template[path], "{path}");
+    }
+    assert_eq!(draft.len(), template.len());
+    let sent = model.sent();
+    let Block::Text(asked) = &sent[0].messages[0].content[0] else {
+        panic!("the request is text");
+    };
+    assert!(asked.contains("start_from_template"));
+    let (answered, is_error) = &results(&sent[1])[0];
+    assert!(!is_error);
+    assert!(answered.contains("- AGENTS.md ("));
+}
+
+#[tokio::test]
+async fn a_tool_that_is_something_already_starts_from_no_template() {
+    let model = Scripted::saying(vec![
+        asks("start_from_template", json!({ "template": "app" })),
+        says("No he canviat res."),
+    ]);
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        shopping_list(),
+    );
+
+    let change = editor.request_change("fes-la de nou").await.unwrap();
+
+    assert!(!change.changed);
+    let sent = model.sent();
+    let Block::Text(asked) = &sent[0].messages[0].content[0] else {
+        panic!("the request is text");
+    };
+    assert!(!asked.contains("start_from_template"));
+    let (refused, is_error) = &results(&sent[1])[0];
+    assert!(is_error);
+    assert!(refused.contains("no longer blank"));
+}
+
+#[tokio::test]
+async fn there_is_no_template_but_the_ones_offered() {
+    let model = Scripted::saying(vec![
+        asks("start_from_template", json!({ "template": "../crates" })),
+        says("No n’hi ha cap."),
+    ]);
+    let mut editor = Editor::new(
+        model.clone(),
+        ScriptedRenderer::finding_nothing(),
+        blank_tool(),
+    );
+
+    let change = editor.request_change("una llista").await.unwrap();
+
+    assert!(!change.changed);
+    let (refused, is_error) = &results(&model.sent()[1])[0];
+    assert!(is_error);
+    assert!(refused.contains("app, game, page"));
+}
+
+#[test]
+fn every_template_passes_the_check_a_tool_must_pass() {
+    for name in tool_editor::TEMPLATE_NAMES {
+        let files = ToolBundle::new(tool_editor::template(name).unwrap()).unwrap();
+        assert!(files.files().contains_key("AGENTS.md"), "{name}");
+        let checked = tool_fuzzer::report::check(files, 1);
+        assert!(checked.valid, "{name}: {:?}", checked.problems);
+    }
 }

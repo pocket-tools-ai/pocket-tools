@@ -182,14 +182,39 @@ export async function agreeToInstall(app: App, timeout = UI_TIMEOUT) {
 	await buttons()[1].click();
 }
 
+function zipped(folder: string, file: string): string {
+	execFileSync('zip', ['-q', '-X', '-r', file, '.'], { cwd: folder });
+	return file;
+}
+
 /** Zips the fixture into `<dir>/<name>.tool`, as an agent publishes a tool,
  * and returns the file's path. */
 export function toolFile(name: string, dir: string): string {
-	const file = path.join(dir, `${name}.tool`);
-	execFileSync('zip', ['-q', '-X', '-r', file, '.'], {
-		cwd: path.join(import.meta.dirname, '..', 'fixtures', name),
-	});
-	return file;
+	return zipped(
+		path.join(import.meta.dirname, '..', 'fixtures', name),
+		path.join(dir, `${name}.tool`),
+	);
+}
+
+/** A template as it is, zipped into `<dir>/template-<name>.tool`. */
+export function templateFile(name: string, dir: string): string {
+	return zipped(
+		path.join(import.meta.dirname, '..', '..', 'templates', name),
+		path.join(dir, `template-${name}.tool`),
+	);
+}
+
+/** Does `use` inside the tool itself, as a person touching its screen, and
+ * goes back to driving the launcher's window. */
+export async function inTool<T>(app: App, use: () => Promise<T>): Promise<T> {
+	await app.browser.switchToWindow((await toolWindow(app))!);
+	await app.browser.switchFrame(app.$('tool-frame'));
+	try {
+		return await use();
+	} finally {
+		await app.browser.switchFrame(null);
+		await app.browser.switchToWindow(LAUNCHER_WINDOW);
+	}
 }
 
 /** The link to the app's tool, as sharing it from the launcher gives it and

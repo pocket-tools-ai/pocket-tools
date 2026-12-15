@@ -9,35 +9,6 @@ pub const SCHEME: &str = "tool";
 /// Every tool finds the tool API at this path inside its own folder.
 const TOOL_API_PATH: &str = "__api.js";
 const TOOL_API: &str = include_str!("../../toolkit/api.js");
-/// Every tool finds the app's own Framework7 in this folder inside its own,
-/// so it looks like the app without carrying a copy.
-const FRAMEWORK7_PREFIX: &str = "__framework7/";
-const FRAMEWORK7_FILES: [(&str, &[u8]); 6] = [
-    (
-        "framework7.js",
-        include_bytes!("../../toolkit/framework7/framework7.js"),
-    ),
-    (
-        "framework7.css",
-        include_bytes!("../../toolkit/framework7/framework7.css"),
-    ),
-    (
-        "framework7-bundle.js",
-        include_bytes!("../../ui/node_modules/framework7/framework7-bundle.min.js"),
-    ),
-    (
-        "framework7-bundle.css",
-        include_bytes!("../../ui/node_modules/framework7/framework7-bundle.min.css"),
-    ),
-    (
-        "fonts/Framework7Icons-Regular.woff2",
-        include_bytes!("../../toolkit/framework7/fonts/Framework7Icons-Regular.woff2"),
-    ),
-    (
-        "fonts/material-icons.woff2",
-        include_bytes!("../../toolkit/framework7/fonts/material-icons.woff2"),
-    ),
-];
 /// A tool shows a blob through its own folder, since it can load nothing else.
 const TOOL_BLOBS_PREFIX: &str = "__blobs/";
 /// After the id of a tool editor, where a tool's id would be: the files of
@@ -188,12 +159,6 @@ pub async fn respond(
         };
         return blob_response(shown);
     }
-    if let Some(name) = file_path.strip_prefix(FRAMEWORK7_PREFIX) {
-        return match FRAMEWORK7_FILES.iter().find(|(file, _)| *file == name) {
-            Some((_, contents)) => file_response(name, contents.to_vec()),
-            None => status(StatusCode::NOT_FOUND),
-        };
-    }
     let contents = match (rendered_by, draft_of) {
         (Some(editor_id), _) => {
             editors
@@ -274,23 +239,6 @@ mod tests {
         let response = respond(&with_tool(), &format!("/{TOOL_ID}/__api.js")).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.body().as_slice(), TOOL_API.as_bytes());
-    }
-
-    #[tokio::test]
-    async fn serves_framework7_inside_every_tool() {
-        let device = with_tool();
-        for (name, content_type) in [
-            ("framework7.js", "text/javascript"),
-            ("framework7-bundle.js", "text/javascript"),
-            ("framework7.css", "text/css"),
-            ("fonts/material-icons.woff2", "font/woff2"),
-        ] {
-            let response = respond(&device, &format!("/{TOOL_ID}/__framework7/{name}")).await;
-            assert_eq!(response.status(), StatusCode::OK, "{name}");
-            assert_eq!(response.headers()[header::CONTENT_TYPE], content_type);
-        }
-        let missing = respond(&device, &format!("/{TOOL_ID}/__framework7/nope.js")).await;
-        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
     }
 
     #[test]

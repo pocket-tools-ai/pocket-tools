@@ -1,11 +1,17 @@
 //! What a tool is before anything was asked of it: a name, an icon with its
-//! first letter, and an empty Framework7 page: the name in a navbar over a
-//! list. The first change request makes it into something.
+//! first letter, and a page that shows the name. The first change request
+//! starts it from a template.
 
 use std::collections::BTreeMap;
 
 use serde_json::json;
 use tool::ToolBundle;
+
+const MANIFEST: &str = "manifest.json";
+const ICON: &str = "icon.svg";
+/// The files that say what the tool is called, which starting from a
+/// template keeps.
+pub(crate) const NAMING: [&str; 2] = [MANIFEST, ICON];
 
 fn escaped(text: &str) -> String {
     text.replace('&', "&amp;")
@@ -31,60 +37,61 @@ pub(crate) fn letter_icon(name: &str) -> String {
     )
 }
 
-/// The files of a new tool called `name`. It is nobody's until installed.
-pub fn blank(name: &str) -> ToolBundle {
-    let shown = escaped(name);
-    let manifest = json!({ "name": name, "icon": "icon.svg" });
-    let icon = letter_icon(name);
-    let index = format!(
-        r#"<!doctype html>
+// Neither names the tool, so that a renamed blank tool is still blank.
+const INDEX: &str = r#"<!doctype html>
 <html>
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<title>{shown}</title>
-		<link rel="stylesheet" href="__framework7/framework7.css" />
+		<style>
+			:root {
+				color-scheme: light dark;
+				font-family: system-ui, sans-serif;
+			}
+			body {
+				margin: 0;
+				min-height: 100vh;
+				display: grid;
+				place-items: center;
+			}
+		</style>
 	</head>
 	<body>
-		<div id="app">
-			<div class="view view-main">
-				<div class="page">
-					<div class="navbar">
-						<div class="navbar-bg"></div>
-						<div class="navbar-inner">
-							<div class="title" id="title">{shown}</div>
-						</div>
-					</div>
-					<div class="page-content">
-						<div class="list list-strong inset list-dividers">
-							<ul id="list"></ul>
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
+		<h1 id="title"></h1>
 		<script type="module" src="app.js"></script>
 	</body>
 </html>
-"#
-    );
-    let app = r#"import Framework7 from './__framework7/framework7.js';
-
-const app = new Framework7();
-
-// The person renames the tool in the app, without this file.
+"#;
+const APP: &str = r#"// The person renames the tool in the app, without this file.
 const manifest = await (await fetch('./manifest.json')).json();
+document.title = manifest.name;
 document.getElementById('title').textContent = manifest.name;
-"#
-    .to_string();
+"#;
+
+/// The files of a new tool called `name`. It is nobody's until installed.
+pub fn blank(name: &str) -> ToolBundle {
+    let manifest = json!({ "name": name, "icon": ICON });
     let files: BTreeMap<String, Vec<u8>> = [
-        ("manifest.json", format!("{manifest:#}\n")),
-        ("icon.svg", icon),
-        ("index.html", index),
-        ("app.js", app),
+        (MANIFEST, format!("{manifest:#}\n")),
+        (ICON, letter_icon(name)),
+        ("index.html", INDEX.to_string()),
+        ("app.js", APP.to_string()),
     ]
     .into_iter()
     .map(|(path, contents)| (path.to_string(), contents.into_bytes()))
     .collect();
     ToolBundle::new(files).expect("its paths are plain")
+}
+
+/// Whether nothing was made of the tool yet, whatever it was named since.
+pub(crate) fn is_blank(files: &ToolBundle) -> bool {
+    let made = |files: &ToolBundle| -> Vec<(String, Vec<u8>)> {
+        files
+            .files()
+            .iter()
+            .filter(|(path, _)| !NAMING.contains(&path.as_str()))
+            .map(|(path, contents)| (path.clone(), contents.clone()))
+            .collect()
+    };
+    made(files) == made(&blank(""))
 }

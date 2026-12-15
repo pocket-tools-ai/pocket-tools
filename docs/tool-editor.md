@@ -149,9 +149,7 @@ again after every change to the draft, which it does.
 
 **+** opens the editor on a blank tool (`tool_editor::blank`): a name that
 only holds the place of one, "Eina nova", an icon with its first letter, and
-a Framework7 page with the name in a navbar over an empty list: an
-`index.html`, and an `app.js` that starts Framework7. Its stand-in backend
-starts empty.
+a plain page that shows the name. Its stand-in backend starts empty.
 
 The voice opens asking "Quina eina fem avui?"; with no voice, the line under
 the tool and the text box ask it. Once the person says what they want, the
@@ -162,34 +160,34 @@ is told, with the first change, to give the tool a working name too. Either
 way the name is for now: renaming is a word or a tap away. An icon that is
 still the blank's letter follows the name.
 
-### Framework7 in every tool
+### Templates
 
-Tools look like the app because they are made of the same thing: the app
-serves its own Framework7 inside every tool's folder, as it does the tool
-API (`__api.js`), so the strict policy of the frame lets it load.
+A blank tool becomes something by starting from a template: a small whole
+tool of a kind, in `templates/` of this repository.
 
-- `__framework7/framework7.css`: Framework7's whole stylesheet, with the
-  icon fonts its docs use (Framework7 Icons for iOS, Material Icons for
-  Android), and one fix: Framework7 pushes an inline calendar's toolbar
-  below the page's navbar, over the calendar's first weeks.
-- `__framework7/framework7.js`: a module whose default export is
-  Framework7's class with the app's defaults. A tool writes
-  `new Framework7()` and gets the theme the app runs in (the platform's,
-  or the one chosen in the app, which the app passes in the frame's
-  address as `?theme=`), dark mode when the phone is dark, and the app's
-  colour unless it asks for another. It also hides
-  `navigator.serviceWorker` from Framework7, which the sandbox would make
-  throw.
+- `app`: lists, trackers and everyday tools, made of Framework7.
+- `game`: something playful on a canvas, with a lobby and turns.
+- `page`: plain HTML and CSS, with no libraries.
 
-A tool carries no copy, so it weighs a few kilobytes, and takes the app's
-Framework7 as it changes. That is version 9; a new major version of
-Framework7 in the app would change how old tools look, and must be tried
-on them first.
+The app carries them (`tool_editor::template`), so they reach a coding
+model that has no network and always match the app's tool API: a change to
+the API and to the templates is one commit. With the first change of a blank
+tool the coding model is told to call `start_from_template`, which copies
+the template over the draft and keeps the tool's name and icon. It is
+refused once the tool is anything other than blank.
 
-The coding agent is told to build the screen only from Framework7's
-components, to keep one small data model, short rules and two files of
-code, and is shown one whole small tool as the example to follow
-(`crates/tool-editor/src/instructions.md`).
+The app says nothing about how a tool is built beyond what is true of every
+tool (`crates/tool-editor/src/instructions.md`: the files, the rules, the
+tool API, the frame). Each template says the rest in its `AGENTS.md`, which
+stays in the tool for whoever changes it next, and the coding model is told
+to read it first and keep it true.
+
+The app serves a tool nothing but the tool API (`__api.js`) and its blobs.
+A tool carries the libraries it uses in its own `lib/`, Framework7
+included: the `app` template's copy weighs about 1.5 MB. So a tool keeps
+looking as it was made whatever Framework7 the app moves to. The one thing
+the app passes is the look chosen in it, in the frame's address as
+`?theme=`, which the `app` template starts Framework7 with.
 
 It is nobody's and nowhere until **Save**, which installs it as any tool
 that is nobody's yet: this device becomes its author, and its genesis names
@@ -353,7 +351,6 @@ A talk is not cut short:
   not seen in the editor.
 - **Undo.** A finished change stays in the draft; the only way back is
   asking for it, or discarding everything.
-- **Templates.** A new tool begins blank, whatever it will be.
 - **A picture of the rendered draft for the coding model.** It is told what
   is on screen in words only. A screenshot would go back with the render's
   report, from the interface, and to the model as an image in the check's

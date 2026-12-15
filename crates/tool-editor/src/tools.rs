@@ -11,8 +11,10 @@ use tool_fuzzer::{
 };
 
 use crate::{
+    blank,
     model::ToolSpec,
     render::{self, CheckReport, Renderer},
+    templates::{self, TEMPLATE_NAMES},
 };
 
 /// What the draft's own files may weigh together. The app's limits on a
@@ -70,6 +72,15 @@ pub(crate) fn specs(mode: Mode) -> Vec<ToolSpec> {
         return specs;
     }
     specs.extend([
+        ToolSpec {
+            name: "start_from_template",
+            description: "Only for a tool that is still blank: makes it a copy of a template, a small whole tool of that kind to change into what was asked, and answers its files. It keeps the tool's name and icon. `app`: lists, trackers and everyday tools, made of Framework7 so they look native on the phone; what most tools start as. `game`: something playful drawn on a canvas, with a lobby and turns. `page`: plain HTML and CSS with no libraries, for a simple page that shares little or no data. Each has an AGENTS.md that says how it is built: read it before changing anything.",
+            input_schema: json!({
+                "type": "object",
+                "properties": { "template": { "type": "string", "enum": TEMPLATE_NAMES } },
+                "required": ["template"],
+            }),
+        },
         ToolSpec {
             name: "write_file",
             description: "Writes a whole text file, whether it is new or replaces one. For a small change to a large file use edit_file.",
@@ -174,13 +185,41 @@ pub(crate) async fn run(
     match name {
         "list_files" => return Ok(listing(&draft.files)),
         "read_file" => return draft.files.read(own_path(input)?).map_err(told_why),
-        "write_file" | "edit_file" | "delete_file" | "check" if mode == Mode::Question => {
+        "start_from_template" | "write_file" | "edit_file" | "delete_file" | "check"
+            if mode == Mode::Question =>
+        {
             return Err("this is a question: nothing can change while it is answered".to_string());
         }
         "check" => {
             let checked = check(&draft.files, running, renderer).await;
             draft.checked = checked.report.valid;
             return Ok(told(&checked));
+        }
+        "start_from_template" => {
+            let name = text(input, "template")?;
+            if !blank::is_blank(&draft.files) {
+                return Err(
+                    "the tool is no longer blank: change it as it is, file by file".to_string(),
+                );
+            }
+            let mut files = templates::template(name).ok_or_else(|| {
+                format!(
+                    "there is no template called {name}: there are {}",
+                    TEMPLATE_NAMES.join(", ")
+                )
+            })?;
+            for naming in blank::NAMING {
+                match draft.files.files().get(naming) {
+                    Some(kept) => files.insert(naming.to_string(), kept.clone()),
+                    None => files.remove(naming),
+                };
+            }
+            draft.files = ToolBundle::new(files).map_err(told_why)?;
+            draft.checked = false;
+            return Ok(format!(
+                "The tool is now a copy of the {name} template. Read AGENTS.md before changing it. Its files:\n{}",
+                listing(&draft.files)
+            ));
         }
         "write_file" | "edit_file" | "delete_file" => {}
         _ => return Err(format!("there is no tool called {name}")),

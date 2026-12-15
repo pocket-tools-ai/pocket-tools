@@ -1,0 +1,16 @@
+/* Room under the last item, so the floating + button never covers it. */
+.page-content {
+	padding-bottom: 88px;
+}
+
+#items:empty {
+	display: none;
+}
+
+#my-name {
+	margin-left: 4px;
+	max-width: 120px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
