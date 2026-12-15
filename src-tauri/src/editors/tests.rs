@@ -4,9 +4,7 @@
 
 use std::sync::Arc;
 
-use futures::StreamExt;
 use serde_json::{Value, json};
-use tool::api::Log;
 use tool_editor::{
     Block,
     scripted::{Scripted, asks, says},
@@ -45,12 +43,34 @@ async fn items_topic(editors: &Editors, editor_id: &str) -> String {
     topic.unwrap().as_str().unwrap().to_string()
 }
 
-fn texts(logs: &[Log]) -> Vec<String> {
-    let mut texts: Vec<String> = logs
-        .iter()
-        .flat_map(|log| &log.ops)
-        .map(|op| op.payload["text"].as_str().unwrap().to_string())
-        .collect();
+/// Every item's text in the topic, read as a tool reads it: each log's
+/// length, then all of each log.
+async fn items_in(
+    editors: &Editors,
+    editor_id: &str,
+    stand_in: StandIn,
+    topic: &str,
+) -> Vec<String> {
+    let logs = editors
+        .call(editor_id, stand_in, "allLogsForTopic", &[json!(topic)])
+        .await
+        .unwrap();
+    let mut texts = Vec::new();
+    for log in logs.as_array().unwrap() {
+        let whole_log = [
+            json!(topic),
+            log["logId"].clone(),
+            json!(0),
+            log["length"].clone(),
+        ];
+        let ops = editors
+            .call(editor_id, stand_in, "getLog", &whole_log)
+            .await
+            .unwrap();
+        for op in ops.as_array().unwrap() {
+            texts.push(op["payload"]["text"].as_str().unwrap().to_string());
+        }
+    }
     texts.sort();
     texts
 }
@@ -58,13 +78,7 @@ fn texts(logs: &[Log]) -> Vec<String> {
 /// What the draft on show sees in its shopping list: every item's text.
 async fn shown_items(editors: &Editors, editor_id: &str) -> Vec<String> {
     let topic = items_topic(editors, editor_id).await;
-    let mut logs = Box::pin(
-        editors
-            .watch_logs(editor_id, StandIn::Shown, topic)
-            .await
-            .unwrap(),
-    );
-    texts(&logs.next().await.unwrap())
+    items_in(editors, editor_id, StandIn::Shown, &topic).await
 }
 
 /// Writes an item as the draft on show would.
@@ -81,7 +95,7 @@ async fn write_shown(
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_draft_hears_all_its_logs_first_and_then_what_each_call_added() {
+async fn the_draft_reads_what_the_tool_had_and_what_each_call_added() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
@@ -89,32 +103,25 @@ async fn the_draft_hears_all_its_logs_first_and_then_what_each_call_added() {
     marta.tools.close(&compra).await;
     let (_model, editors) = editors();
     let editor = editors.open(&marta.tools, &compra).await.unwrap();
-    let topic = items_topic(&editors, &editor).await;
-    let mut logs = Box::pin(
-        editors
-            .watch_logs(&editor, StandIn::Shown, topic)
-            .await
-            .unwrap(),
-    );
 
-    assert_eq!(texts(&logs.next().await.unwrap()), ["pomes"]);
+    assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
     write_shown(&editors, &editor, json!({ "text": "llet" }))
         .await
         .unwrap();
-    assert_eq!(texts(&logs.next().await.unwrap()), ["llet"]);
+    assert_eq!(shown_items(&editors, &editor).await, ["llet", "pomes"]);
 
-    // A call that adds nothing is not heard.
+    // What the rules refuse adds nothing.
     write_shown(&editors, &editor, json!({ "text": "" }))
         .await
         .unwrap_err();
-    write_shown(&editors, &editor, json!({ "text": "pa" }))
-        .await
-        .unwrap();
-    assert_eq!(texts(&logs.next().await.unwrap()), ["pa"]);
+    assert_eq!(shown_items(&editors, &editor).await, ["llet", "pomes"]);
 
-    // Once the editor is gone, so is what was watched.
+    // Once the editor is gone, so is what could be read.
+    let topic = items_topic(&editors, &editor).await;
     editors.discard(&editor);
-    assert!(logs.next().await.is_none());
+    let topic = [json!(topic)];
+    let gone = editors.call(&editor, StandIn::Shown, "allLogsForTopic", &topic);
+    gone.await.unwrap_err();
     marta.close().await;
 }
 
@@ -568,14 +575,14 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
         .call(&editor, StandIn::Rendered, "createOperation", &args)
         .await
         .unwrap();
-    let topic = topic.as_str().unwrap().to_string();
-    let mut rendered = Box::pin(
-        editors
-            .watch_logs(&editor, StandIn::Rendered, topic)
-            .await
-            .unwrap(),
-    );
-    assert_eq!(texts(&rendered.next().await.unwrap()), ["llet", "pomes"]);
+    let rendered = items_in(
+        &editors,
+        &editor,
+        StandIn::Rendered,
+        topic.as_str().unwrap(),
+    )
+    .await;
+    assert_eq!(rendered, ["llet", "pomes"]);
     assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
 
     editors.render_answered(

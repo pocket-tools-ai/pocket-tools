@@ -102,10 +102,8 @@ export async function addItem(app: App, topicId: string, text: string) {
 /** Every item's text in the topic, by anyone, sorted. */
 export async function texts(app: App, topicId: string): Promise<string[]> {
 	return app.browser.execute(
-		topicId =>
-			window.toolApiForTests
-				.logs(topicId)
-				.flatMap(log => log.ops)
+		async topicId =>
+			(await window.toolApiForTests.ops(topicId))
 				.filter(op => op.type === 'add-item')
 				.map(op => (op.payload as ShoppingListPayload).text)
 				.sort(),

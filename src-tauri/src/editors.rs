@@ -11,13 +11,12 @@ use std::{
     sync::{Arc, Mutex, MutexGuard},
 };
 
-use futures::{Stream, StreamExt};
 use serde::Serialize;
 use serde_json::Value;
-use tokio::sync::{Notify, watch};
+use tokio::sync::Notify;
 use tool::{
     Tool, ToolBundle,
-    api::{self, Log, Member},
+    api::{self, Member},
 };
 use tool_editor::{Change, Conflict, Editor, EditorError, MockBackend, MockTopic, Model, blank};
 
@@ -93,14 +92,10 @@ struct Session {
     /// Apart from the editor, which is held for as long as a request runs.
     shown: Mutex<Arc<ToolBundle>>,
     backend: tokio::sync::Mutex<MockBackend>,
-    /// Told each time the stand-in backend may have changed, so whatever
-    /// watches it reads it again.
-    backend_changed: watch::Sender<()>,
     /// A copy of the stand-in backend for the render a check asked for, on
     /// the files it renders, and the request it is for: what the draft on
     /// show runs on is the last finished change.
     rendered: tokio::sync::Mutex<Option<(u64, MockBackend)>>,
-    rendered_changed: watch::Sender<()>,
     stop: Notify,
 }
 
@@ -166,7 +161,6 @@ async fn show(session: &Session, editor: &Editor, change: &Change) -> Result<(),
         // It passed the check as this version, so it compiles.
         let next = compiled(editor.next_version()).await?;
         session.backend.lock().await.use_tool(next);
-        session.backend_changed.send_replace(());
     }
     Ok(())
 }
@@ -222,9 +216,7 @@ impl Editors {
             shown: Mutex::new(Arc::new(editor.draft().clone())),
             editor: tokio::sync::Mutex::new(editor),
             backend: tokio::sync::Mutex::new(backend),
-            backend_changed: watch::Sender::new(()),
             rendered: tokio::sync::Mutex::default(),
-            rendered_changed: watch::Sender::new(()),
             stop: Notify::new(),
         };
         locked(&self.sessions).insert(editor_id.clone(), Arc::new(session));
@@ -513,17 +505,11 @@ impl Editors {
     ) -> Result<Value, EditorsError> {
         let session = self.session(editor_id)?;
         let answer = match stand_in {
-            StandIn::Shown => {
-                let answer = api::call(&mut *session.backend.lock().await, method, args).await;
-                session.backend_changed.send_replace(());
-                answer
-            }
+            StandIn::Shown => api::call(&mut *session.backend.lock().await, method, args).await,
             StandIn::Rendered => {
                 let mut rendered = self.rendered(&session, editor_id).await?;
                 let (_, backend) = rendered.as_mut().expect("it was just made");
-                let answer = api::call(backend, method, args).await;
-                session.rendered_changed.send_replace(());
-                answer
+                api::call(backend, method, args).await
             }
         };
         answer.map_err(EditorsError::Refused)
@@ -548,113 +534,8 @@ impl Editors {
             let next = compiled((*files).clone().as_version_after(copy.tool())).await?;
             copy.use_tool(next);
             *rendered = Some((request, copy));
-            session.rendered_changed.send_replace(());
         }
         Ok(rendered)
-    }
-
-    /// Every author's log in a topic of the editor's stand-in backend, the
-    /// way the app watches a tool's network: all of them first, then only
-    /// what each author added since.
-    pub async fn watch_logs(
-        &self,
-        editor_id: &str,
-        stand_in: StandIn,
-        topic: String,
-    ) -> Result<impl Stream<Item = Vec<Log>> + Send + use<>, EditorsError> {
-        let logs = self
-            .watch(editor_id, stand_in, move |backend| backend.logs(&topic))
-            .await?;
-        let mut sent_ops: HashMap<String, usize> = HashMap::new();
-        let mut sent_any = false;
-        Ok(logs.filter_map(move |logs| {
-            let added: Vec<Log> = logs
-                .into_iter()
-                .filter_map(|log| {
-                    let sent = sent_ops.entry(log.author.clone()).or_default();
-                    let ops = log.ops.get(*sent..).unwrap_or_default().to_vec();
-                    *sent = (*sent).max(log.ops.len());
-                    let author = log.author;
-                    (!ops.is_empty()).then_some(Log { author, ops })
-                })
-                .collect();
-            let worth_sending = !sent_any || !added.is_empty();
-            sent_any = true;
-            std::future::ready(worth_sending.then_some(added))
-        }))
-    }
-
-    /// Who is in a private topic of the editor's stand-in backend, now and
-    /// each time it changes.
-    pub async fn watch_members(
-        &self,
-        editor_id: &str,
-        stand_in: StandIn,
-        topic: String,
-    ) -> Result<impl Stream<Item = Vec<Member>> + Send + use<>, EditorsError> {
-        let members = self
-            .watch(editor_id, stand_in, move |backend| backend.members(&topic))
-            .await?;
-        let mut sent: Option<Vec<Member>> = None;
-        Ok(members.filter_map(move |members| {
-            let changed = sent.as_ref() != Some(&members);
-            sent = Some(members.clone());
-            std::future::ready(changed.then_some(members))
-        }))
-    }
-
-    /// What `read` finds in the editor's stand-in backend, now and each time
-    /// it may have changed, until the editor closes. A read that fails is
-    /// left out: what it looks for may be there after the next call.
-    async fn watch<T, F>(
-        &self,
-        editor_id: &str,
-        stand_in: StandIn,
-        read: F,
-    ) -> Result<impl Stream<Item = T> + Send + use<T, F>, EditorsError>
-    where
-        T: Send + 'static,
-        F: Fn(&MockBackend) -> Result<T, String> + Send + 'static,
-    {
-        let session = self.session(editor_id)?;
-        let mut changed = match stand_in {
-            StandIn::Shown => session.backend_changed.subscribe(),
-            StandIn::Rendered => {
-                // A render's page may watch before it calls anything.
-                drop(self.rendered(&session, editor_id).await?);
-                session.rendered_changed.subscribe()
-            }
-        };
-        // The editor may close while this is watched.
-        let session = Arc::downgrade(&session);
-        Ok(async_stream::stream! {
-            loop {
-                let Some(open) = session.upgrade() else {
-                    break;
-                };
-                let found = match stand_in {
-                    StandIn::Shown => {
-                        let backend = open.backend.lock().await;
-                        read(&backend)
-                    }
-                    StandIn::Rendered => {
-                        let rendered = open.rendered.lock().await;
-                        match &*rendered {
-                            Some((_, backend)) => read(backend),
-                            None => Err("the render is over".to_string()),
-                        }
-                    }
-                };
-                drop(open);
-                match found {
-                    Ok(value) => yield value,
-                    Err(error) => log::warn!("Something the draft watches could not be read: {error}"),
-                }
-                if changed.changed().await.is_err() {
-                    break;
-                }
-            }
-        })
     }
 }
 

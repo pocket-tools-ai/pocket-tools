@@ -22,7 +22,7 @@ use crate::{
     filesystem::FileSystem,
     sharing::SharingError,
     tool_protocol::{ShownBlob, ToolBlobs},
-    tools::networks::{DeliverEphemeral, Networks},
+    tools::networks::{AnnounceMembersChanged, AnnounceNewOperations, DeliverEphemeral, Networks},
 };
 
 /// How long the personal space may take to show a record just published.
@@ -66,6 +66,8 @@ pub struct Tools {
     iroh_relay: Option<RelayUrl>,
     networks: Arc<tokio::sync::Mutex<Networks>>,
     deliver_ephemeral: DeliverEphemeral,
+    announce_new_operations: AnnounceNewOperations,
+    announce_members_changed: AnnounceMembersChanged,
     compiled: Arc<Mutex<HashMap<String, Arc<Tool>>>>,
     /// One change to a tool's files or record at a time.
     changing: Arc<tokio::sync::Mutex<()>>,
@@ -82,6 +84,8 @@ pub struct ToolsParts {
     /// Where tools' nodes reach each other over the internet.
     pub iroh_relay: Option<RelayUrl>,
     pub deliver_ephemeral: DeliverEphemeral,
+    pub announce_new_operations: AnnounceNewOperations,
+    pub announce_members_changed: AnnounceMembersChanged,
 }
 
 impl Tools {
@@ -94,6 +98,8 @@ impl Tools {
             iroh_relay: parts.iroh_relay,
             networks: Arc::default(),
             deliver_ephemeral: parts.deliver_ephemeral,
+            announce_new_operations: parts.announce_new_operations,
+            announce_members_changed: parts.announce_members_changed,
             compiled: Arc::default(),
             changing: Arc::default(),
             change_requests: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),

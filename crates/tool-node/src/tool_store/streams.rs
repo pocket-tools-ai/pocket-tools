@@ -1,9 +1,12 @@
 use std::collections::HashMap;
 
 use futures_core::Stream;
-use tool::TopicId;
+use tool::{
+    TopicId,
+    api::{NewOperations, TopicLog},
+};
 
-use super::{Log, ToolStore};
+use super::ToolStore;
 use crate::{Database, NodeError, Status};
 
 impl ToolStore {
@@ -54,32 +57,39 @@ impl ToolStore {
         })
     }
 
-    /// Every author's log in the topic: all of them first, then only what
-    /// each author added since the previous item.
-    pub fn watch_logs(
+    /// Each log of the tool's own topics that gets new operations from now
+    /// on, with its length then. What is there already is not announced: it
+    /// is read with `all_logs_for_topic`. It lasts as long as it is polled.
+    pub fn watch_new_operations(
         &self,
-        topic: &TopicId,
-    ) -> impl Stream<Item = Result<Vec<Log>, NodeError>> + Send + use<> {
+    ) -> impl Stream<Item = Result<NewOperations, NodeError>> + Send + use<> {
         let store = self.clone();
-        let topic = *topic;
         // Subscribed before the first read, so a write in between is not missed.
         let mut writes = store.writes.subscribe();
         async_stream::stream! {
-            let mut next_seqs = HashMap::new();
-            let mut sent_snapshot = false;
+            let mut lengths: HashMap<(TopicId, String), u64> = HashMap::new();
+            let mut there_already = true;
             loop {
-                match store.logs_since(&topic, &mut next_seqs) {
+                let now = match store.log_lengths() {
+                    Ok(now) => now,
                     Err(error) => {
                         yield Err(error);
                         break;
                     }
-                    Ok(added) => {
-                        if !added.is_empty() || !sent_snapshot {
-                            sent_snapshot = true;
-                            yield Ok(added);
-                        }
+                };
+                for (topic, author, length) in now {
+                    let before = lengths.insert((topic, author.clone()), length);
+                    if !there_already && before != Some(length) {
+                        let log = TopicLog::of_author(&author, length);
+                        yield Ok(NewOperations {
+                            topic_id: topic.to_string(),
+                            log_id: log.log_id,
+                            author,
+                            length,
+                        });
                     }
                 }
+                there_already = false;
                 if writes.changed().await.is_err() {
                     break;
                 }

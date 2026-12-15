@@ -2,7 +2,6 @@ mod processing;
 mod streams;
 
 use std::{
-    collections::HashMap,
     sync::{Arc, Mutex, MutexGuard},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -10,7 +9,8 @@ use std::{
 use serde_json::Value;
 use tokio::sync::watch;
 use tool::{
-    BlobHash, BundleHash, Genesis, Tool, TopicId, UnknownOpType, VERSIONS_TOPIC_TYPE, api::Log,
+    BlobHash, BundleHash, Genesis, Tool, TopicId, UnknownOpType, VERSIONS_TOPIC_TYPE,
+    api::{Log, LoggedOp, TopicLog, log_author},
 };
 
 use crate::{
@@ -351,32 +351,65 @@ impl ToolStore {
 
     /// Every author's log in the topic, as they are now.
     pub fn logs(&self, topic: &TopicId) -> Result<Vec<Log>, NodeError> {
-        self.logs_since(topic, &mut HashMap::new())
-    }
-
-    /// What each author added from the sequence number in `next_seqs` on,
-    /// moving each past what it returns. A valid log has no gaps: whatever
-    /// builds on a refused operation is refused too.
-    fn logs_since(
-        &self,
-        topic: &TopicId,
-        next_seqs: &mut HashMap<String, u64>,
-    ) -> Result<Vec<Log>, NodeError> {
         let database = self.database();
         let mut logs = Vec::new();
         for author in database.authors(topic)? {
-            let from = next_seqs.get(&author).copied().unwrap_or(0);
-            let added = database.log_from(topic, &author, from)?;
-            let Some((newest_seq, _)) = added.last() else {
-                continue;
-            };
-            next_seqs.insert(author.clone(), newest_seq + 1);
+            let ops = database.log_from(topic, &author, 0)?;
             logs.push(Log {
                 author,
-                ops: added.into_iter().map(|(_, op)| op).collect(),
+                ops: ops.into_iter().map(|(_, op)| op).collect(),
             });
         }
         Ok(logs)
+    }
+
+    /// Every log of the topic with its length. A valid log has no gaps:
+    /// whatever builds on a refused operation is refused too, so an
+    /// operation's position in its log is its sequence number.
+    pub fn all_logs_for_topic(&self, topic: &TopicId) -> Result<Vec<TopicLog>, NodeError> {
+        let lengths = self.database().log_lengths()?;
+        Ok(lengths
+            .into_iter()
+            .filter(|(of_topic, _, _)| of_topic == topic)
+            .map(|(_, author, length)| TopicLog::of_author(&author, length))
+            .collect())
+    }
+
+    /// The log's operations at positions `start` up to, not including, `end`.
+    pub fn get_log(
+        &self,
+        topic: &TopicId,
+        log_id: &str,
+        start: u64,
+        end: u64,
+    ) -> Result<Vec<LoggedOp>, NodeError> {
+        let ops = self
+            .database()
+            .log_range(topic, log_author(log_id), start, end)?;
+        Ok(logged(ops))
+    }
+
+    /// The log's operations whose timestamp is `start` or later and before
+    /// `end`, in the log's order. Without a bound, that side is open.
+    pub fn get_log_by_timestamp(
+        &self,
+        topic: &TopicId,
+        log_id: &str,
+        start: Option<u64>,
+        end: Option<u64>,
+    ) -> Result<Vec<LoggedOp>, NodeError> {
+        let ops = self
+            .database()
+            .log_between_timestamps(topic, log_author(log_id), start, end)?;
+        Ok(logged(ops))
+    }
+
+    /// How long each log of the tool's own topics is now.
+    fn log_lengths(&self) -> Result<Vec<(TopicId, String, u64)>, NodeError> {
+        let versions = self.tool.versions_topic_id();
+        let mut lengths = self.database().log_lengths()?;
+        lengths.retain(|(topic, _, _)| *topic != versions);
+        Ok(lengths)
     }
 
     /// The tool's own topics this device is subscribed to, as they are now:
@@ -403,6 +436,12 @@ impl ToolStore {
         self.announce_write();
         Ok(())
     }
+}
+
+fn logged(ops: Vec<(u64, Op)>) -> Vec<LoggedOp> {
+    ops.into_iter()
+        .map(|(seq, op)| LoggedOp::at(seq, op))
+        .collect()
 }
 
 fn now_micros() -> u64 {

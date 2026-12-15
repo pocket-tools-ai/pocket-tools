@@ -31,18 +31,18 @@ It runs in a locked frame on a phone screen. It can load only the tool's own fil
 The only way out is the tool API, a module every tool finds next to its files:
 
 ```js
-import { topic, createOperation, subscribeLogs, me } from './__api.js';
+import { topic, createOperation, topicLogs, me } from './__api.js';
 
 const items = await topic('items');            // the one shared topic of that type; topic('comments', key) makes one per key
-subscribeLogs(items, logs => { /* logs: [{ author, ops: [{ hash, author, timestamp, type, payload, blobs, rules }] }] */ });
+topicLogs(items, logs => { /* now and after each change. logs: [{ logId, author, ops: [{ hash, author, timestamp, type, payload, blobs, rules }] }] */ });
 await createOperation(items, 'add-item', { text: 'Llet' });   // rejects if the rules refuse it
 ```
 
 Pictures and files are blobs: `const hash = await storeBlob(file, file.type)` keeps the bytes (a `File`, `Blob`, `Uint8Array` or `ArrayBuffer`, up to 16 MB) for a while, and `createOperation(items, 'add-photo', { caption }, { blobs: [hash] })` names them, which keeps them and makes them travel with the operation. Show one with `<img src={blobUrl(op.blobs[0])}>`, using the hashes in `op.blobs`: in a private topic the operation names the encrypted blob, not the hash `storeBlob` gave. A blob that has not reached the device yet fails to load; show a placeholder and try again in a moment.
 
-Also there: `listTopics()`, `me()` (this person's id, the `author` of what they write), `blobUrl(hash)`, `sendEphemeral(topicId, type, payload)` and `onEphemeral(topicId, handler)` for messages that are never stored, and for private topics `createSpace(topicType)`, `joinSpace(topicType, topicId)`, `myKeyBundle()`, `addMember(topicId, keyBundle, access)`, `removeMember(topicId, member)`, `subscribeMembers(topicId, handler)`.
+Also there: `listTopics()`, `me()` (this person's id, the `author` of what they write), `blobUrl(hash)`, `sendEphemeral(topicId, type, payload)` and `onEphemeral(topicId, handler)` for messages that are never stored, and for private topics `createSpace(topicType)`, `joinSpace(topicType, topicId)`, `myKeyBundle()`, `addMember(topicId, keyBundle, access)`, `removeMember(topicId, member)`, `topicMembers(topicId, handler)` to follow who is in one (`getMembers(topicId)` and `onMembersChanged(({ topicId }) => …)` are what it is made of).
 
-There is one log per author and no server: the tool builds what it shows from everyone's operations. To edit or delete something, write an operation whose payload names the hash of the operation it is about.
+There is no server: each person's operations are kept in logs of their own, a log being one author's operations oldest first, and the tool builds what it shows from everyone's. `topicLogs` follows all of a topic, which is what a tool that works its state out from the operations needs. Only for a topic too long to hold whole, such as a chat's history, read part of it: `allLogsForTopic(topicId)` answers `{ logId, author, length }[]`, `getLog(topicId, logId, start, end)` a log's operations at those positions (each with its `logId` and `position`), `getLogByTimestamp(topicId, logId, startTimestamp, endTimestamp)` those in that time (microseconds, as `op.timestamp`; `null` for no limit), and `onNewOperations(({ topicId, logId, author, length }) => …)` says when a log has grown. To edit or delete something, write an operation whose payload names the hash of the operation it is about.
 
 The person renames the tool in the app, which changes only `name` in `manifest.json`. So where the tool shows its own name, it reads it from there: `(await (await fetch('./manifest.json')).json()).name`. A name is one to three words.
 
@@ -94,7 +94,7 @@ Someone will read and change this tool after you, most likely another model on a
 - **Short rules.** A `validate.js` is a few lines: the payload's own limits that a schema can't say (text not blank after trimming), and for a reference, that `ctx.get` finds an operation of the right type. Put limits a schema can say (types, required fields, `maxLength`, `minimum`, `pattern`, `enum`) in `schema.json`, with `"additionalProperties": false`.
 - **No frameworks, no build step, no libraries** beyond Framework7: plain modules the frame runs as they are. Two files of code at most, `index.html` and `app.js`, until the tool is truly large.
 - **Plain names** in English for code, topics and operations (`add-event`, `eventsOn(day)`), and comments only for why, never for what.
-- **Draw from the operations, every time.** Keep no second copy of the data: on each new set of logs, work out what to show from all the operations and redraw. After writing an operation, change nothing by hand: it comes back through `subscribeLogs`.
+- **Draw from the operations, every time.** Keep no second copy of the data: on each new set of logs, work out what to show from all the operations and redraw. After writing an operation, change nothing by hand: it comes back through `topicLogs`.
 - Dates the person picks are days, not moments: keep them as `"2026-03-14"` text (schema `"pattern": "^\\d{4}-\\d{2}-\\d{2}$"`), made from a `Date`'s local year, month and day, never from `toISOString()`.
 
 ## An example
@@ -165,7 +165,7 @@ export function validate(op, ctx) {
 
 ```js
 import Framework7 from './__framework7/framework7.js';
-import { createOperation, subscribeLogs, topic } from './__api.js';
+import { createOperation, topicLogs, topic } from './__api.js';
 
 const app = new Framework7({ dialog: { buttonOk: 'D’acord', buttonCancel: 'Cancel·la' } });
 const items = await topic('items');
@@ -201,7 +201,7 @@ function draw() {
 	document.getElementById('empty').hidden = shown.length > 0;
 }
 
-subscribeLogs(items, logs => {
+topicLogs(items, logs => {
 	shown = itemsFrom(inOrder(logs));
 	draw();
 });

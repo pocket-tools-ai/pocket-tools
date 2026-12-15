@@ -32,7 +32,7 @@ pub use relay::{
 pub use status::Status;
 pub use tool::Op;
 pub use tool::TopicId;
-pub use tool::api::{Log, Member};
+pub use tool::api::{Log, LoggedOp, Member, NewOperations, TopicLog};
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use tool_store::ToolStore;
 pub use topic::Topic;
@@ -110,8 +110,13 @@ pub struct ToolNode {
     logs: SqliteStore,
     pool: sqlx::SqlitePool,
     ephemeral: ephemeral::Ephemeral,
+    members_changed: tokio::sync::broadcast::Sender<TopicId>,
     blob_sync: blob_sync::BlobSync,
 }
+
+/// Past these, whoever listens too slowly misses some: it then reads the
+/// members again the next time it is told.
+const MEMBER_CHANGES_KEPT: usize = 64;
 
 fn p2panda_topic(topic_id: &TopicId) -> p2panda::Topic {
     p2panda::Topic::from(*topic_id.as_bytes())
@@ -215,6 +220,7 @@ impl ToolNode {
             logs: SqliteStore::from_pool(pool.clone()),
             pool,
             ephemeral: ephemeral::Ephemeral::default(),
+            members_changed: tokio::sync::broadcast::channel(MEMBER_CHANGES_KEPT).0,
             blob_sync,
         };
         // The author is the one everyone who has the tool hears from.
@@ -285,7 +291,7 @@ impl ToolNode {
         created: Option<(Space<Envelope>, SpaceSubscription<Envelope>)>,
     ) -> Result<(), ToolNodeError> {
         let p2panda_topic = p2panda_topic(&topic.id);
-        let space = Arc::new(PrivateSpace::default());
+        let space = Arc::new(PrivateSpace::new(topic.id, self.members_changed.clone()));
         let (importer, events) = match created {
             Some((created, events)) => {
                 let importer = created.publisher().clone();

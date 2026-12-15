@@ -16,7 +16,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tool::{
     BlobHash, Op, Playground, Tool,
-    api::{Log, Member, ToolBackend},
+    api::{Log, LoggedOp, Member, ToolBackend, TopicLog, log_author},
 };
 
 /// What a short-lived message may weigh as JSON, as in the app.
@@ -134,6 +134,9 @@ impl MockBackend {
         &self.tool
     }
 
+    // A tool on show holds the operations it has read and is only ever told
+    // of new ones: whoever calls this with other rules must load the tool
+    // again, or it goes on showing what is gone.
     pub fn use_tool(&mut self, tool: Arc<Tool>) {
         if tool.rules_hash() != self.tool.rules_hash() {
             for held in &mut self.topics {
@@ -156,6 +159,16 @@ impl MockBackend {
             }
         }
         Ok(logs)
+    }
+
+    /// One log of the topic, each operation with its position in it.
+    fn log(&self, topic_id: &str, log_id: &str) -> Result<Vec<LoggedOp>, String> {
+        let of_author = self.found(topic_id)?.ops.iter();
+        let of_author = of_author.filter(|op| op.author == log_author(log_id));
+        Ok(of_author
+            .zip(0..)
+            .map(|(op, position)| LoggedOp::at(position, op.clone()))
+            .collect())
     }
 
     /// A blob the tool stored in the editor, and what it said it is.
@@ -188,6 +201,41 @@ impl ToolBackend for MockBackend {
 
     async fn list_topics(&mut self) -> Result<Vec<MockTopic>, String> {
         Ok(self.topics.iter().map(|held| held.topic.clone()).collect())
+    }
+
+    async fn all_logs_for_topic(&mut self, topic: &str) -> Result<Vec<TopicLog>, String> {
+        let logs = self.logs(topic)?;
+        Ok(logs
+            .iter()
+            .map(|log| TopicLog::of_author(&log.author, log.ops.len() as u64))
+            .collect())
+    }
+
+    async fn get_log(
+        &mut self,
+        topic: &str,
+        log_id: &str,
+        start: u64,
+        end: u64,
+    ) -> Result<Vec<LoggedOp>, String> {
+        let mut log = self.log(topic, log_id)?;
+        log.retain(|op| (start..end).contains(&op.position));
+        Ok(log)
+    }
+
+    async fn get_log_by_timestamp(
+        &mut self,
+        topic: &str,
+        log_id: &str,
+        start: Option<u64>,
+        end: Option<u64>,
+    ) -> Result<Vec<LoggedOp>, String> {
+        let mut log = self.log(topic, log_id)?;
+        log.retain(|logged| {
+            let timestamp = logged.op.timestamp;
+            start.is_none_or(|start| timestamp >= start) && end.is_none_or(|end| timestamp < end)
+        });
+        Ok(log)
     }
 
     /// It keeps its id while the editor is open, whatever the draft's rules
@@ -319,6 +367,10 @@ impl ToolBackend for MockBackend {
             self.copy_in(topic, Vec::new(), Vec::new());
         }
         Ok(topic_id.to_string())
+    }
+
+    async fn get_members(&mut self, topic: &str) -> Result<Vec<Member>, String> {
+        self.members(topic)
     }
 
     async fn my_key_bundle(&mut self) -> Result<String, String> {

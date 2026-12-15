@@ -1,17 +1,22 @@
-/* global window, Blob, btoa */
+/* global window, Blob, btoa, console */
 // The only way out of a tool's sandbox: every call is a message to the app
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
-const listeners = new Map();
+const membersChangedHandlers = new Set();
 const ephemeralHandlers = new Set();
+const newOperationsHandlers = new Set();
 let lastId = 0;
 
 window.addEventListener('message', event => {
 	if (event.source !== window.parent) return;
 	const message = event.data;
 	if (message.kind === 'result') settleCall(message);
-	if (message.kind === 'update')
-		listeners.get(message.subscription)?.(message.value);
+	if (message.kind === 'membersChanged') {
+		for (const handler of membersChangedHandlers) handler({ topicId: message.topicId });
+	}
+	if (message.kind === 'newOperations') {
+		for (const handler of newOperationsHandlers) handler(message.grown);
+	}
 	if (message.kind === 'ephemeral') {
 		for (const { topicId, handler } of ephemeralHandlers) {
 			if (topicId === message.message.topicId) handler(message.message);
@@ -99,10 +104,18 @@ export const me = () => call('me');
 export const blobUrl = blobHash => `./__blobs/${blobHash}`;
 
 /**
- * Calls `onLogs` with the topic's logs, now and after each change. There is
- * one log per author: `{ author, ops }[]`, each with that author's valid
- * operations, oldest first: `{ hash, author, timestamp, type, payload, blobs, rules }`.
- * Returns a function that stops listening.
+ * Resolves with every log of the topic and how many operations each holds:
+ * `{ logId, author, length }[]`. A log is one run of an author's valid
+ * operations, oldest first, and is named by its `logId`: an author may have
+ * more than one in a topic.
+ */
+export const allLogsForTopic = topicId => call('allLogsForTopic', topicId);
+
+/**
+ * Resolves with the log's operations at positions `start` up to, not
+ * including, `end`, counting from 0:
+ * `{ hash, author, timestamp, type, payload, blobs, rules, logId, position }`.
+ * Keeping them by `position` makes reading a range twice harmless.
  *
  * `rules` is how to tell data written before the tool's rules changed from
  * today's. Nothing already written is ever rewritten: each operation stays
@@ -114,8 +127,83 @@ export const blobUrl = blobHash => `./__blobs/${blobHash}`;
  * (`op.payload.quantity ?? 1`). The same goes for what `ctx.get` answers
  * inside the rules.
  */
-export const subscribeLogs = (topicId, onLogs) =>
-	listen('logs', topicId, onLogs);
+export const getLog = (topicId, logId, start, end) =>
+	call('getLog', topicId, logId, start, end);
+
+/**
+ * Resolves with the log's operations whose `timestamp` is `startTimestamp`
+ * or later and before `endTimestamp`, in the log's order. Leave either out
+ * (`null`) for no limit on that side. Timestamps are in microseconds, as
+ * each operation's own, and are what its author's device said: a clock that
+ * is wrong puts an operation at the wrong time.
+ */
+export const getLogByTimestamp = (
+	topicId,
+	logId,
+	startTimestamp = null,
+	endTimestamp = null,
+) => call('getLogByTimestamp', topicId, logId, startTimestamp, endTimestamp);
+
+/**
+ * Calls `onNew` with `{ topicId, logId, author, length }` each time a log
+ * has new operations, in any topic this device is subscribed to: `length` is
+ * how many it holds now, and `getLog` reads those not read yet. A `length`
+ * no greater than what was read says nothing new. Returns a function that
+ * stops listening.
+ */
+export function onNewOperations(onNew) {
+	newOperationsHandlers.add(onNew);
+	return () => newOperationsHandlers.delete(onNew);
+}
+
+/**
+ * Follows everything in a topic. Calls `onLogs` with all its logs,
+ * `{ logId, author, ops }[]`, each with every operation of that log, oldest
+ * first: once it has read them, and again after each change. There is no
+ * order between logs: to show everyone's operations in an order that is the
+ * same on every device, sort them by `timestamp`, then by `hash`. Returns a
+ * function that stops it.
+ *
+ * To read only part of a topic, use `allLogsForTopic`, `getLog`,
+ * `getLogByTimestamp` and `onNewOperations`, which this is made of.
+ */
+export function topicLogs(topicId, onLogs) {
+	const logs = new Map();
+	let following = true;
+	let readAll = false;
+
+	const tell = () => {
+		if (!following || !readAll) return;
+		onLogs([...logs.values()].map(log => ({ ...log, ops: [...log.ops] })));
+	};
+
+	async function read({ logId, author, length }) {
+		if (!logs.has(logId)) logs.set(logId, { logId, author, ops: [] });
+		const { ops } = logs.get(logId);
+		if (length <= ops.length) return;
+		for (const op of await getLog(topicId, logId, ops.length, length)) {
+			ops[op.position] = op;
+		}
+		tell();
+	}
+
+	// Listening before the first read, so nothing written in between is missed.
+	const stopListening = onNewOperations(grown => {
+		if (grown.topicId === topicId) read(grown).catch(console.error);
+	});
+	allLogsForTopic(topicId)
+		.then(all => Promise.all(all.map(read)))
+		.then(() => {
+			readAll = true;
+			tell();
+		})
+		.catch(console.error);
+
+	return () => {
+		following = false;
+		stopListening();
+	};
+}
 
 /**
  * Sends a short-lived message to everyone who has the tool open on the topic
@@ -138,16 +226,6 @@ export function onEphemeral(topicId, onMessage) {
 	const entry = { topicId, handler: onMessage };
 	ephemeralHandlers.add(entry);
 	return () => ephemeralHandlers.delete(entry);
-}
-
-function listen(what, topicId, onValue) {
-	const subscription = ++lastId;
-	listeners.set(subscription, onValue);
-	send({ kind: 'subscribe', what, subscription, topicId });
-	return () => {
-		listeners.delete(subscription);
-		send({ kind: 'unsubscribe', subscription });
-	};
 }
 
 /**
@@ -185,9 +263,44 @@ export const removeMember = (topicId, member) =>
 	call('removeMember', topicId, member);
 
 /**
- * Calls `onMembers` with `{ member, access }[]`, who is in the private topic,
- * now and after each change. It is empty until this device is in it. Returns a
- * function that stops listening.
+ * Resolves with `{ member, access }[]`: who is in the private topic now. It
+ * is empty until this device is in it.
  */
-export const subscribeMembers = (topicId, onMembers) =>
-	listen('members', topicId, onMembers);
+export const getMembers = topicId => call('getMembers', topicId);
+
+/**
+ * Calls `onChanged` with `{ topicId }` each time the members of a private
+ * topic change: `getMembers` then says who they are. Returns a function
+ * that stops listening.
+ */
+export function onMembersChanged(onChanged) {
+	membersChangedHandlers.add(onChanged);
+	return () => membersChangedHandlers.delete(onChanged);
+}
+
+/**
+ * Follows who is in a private topic. Calls `onMembers` with
+ * `{ member, access }[]` once it has read them, and again after each change.
+ * Returns a function that stops it.
+ */
+export function topicMembers(topicId, onMembers) {
+	let following = true;
+	let lastAsked = 0;
+
+	async function read() {
+		const asked = ++lastAsked;
+		const members = await getMembers(topicId);
+		// Two reads may answer out of order: only the newest counts.
+		if (following && asked === lastAsked) onMembers(members);
+	}
+
+	const stopListening = onMembersChanged(changed => {
+		if (changed.topicId === topicId) read().catch(console.error);
+	});
+	read().catch(console.error);
+
+	return () => {
+		following = false;
+		stopListening();
+	};
+}

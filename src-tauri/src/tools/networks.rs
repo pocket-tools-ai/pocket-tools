@@ -4,9 +4,10 @@
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
+use futures::StreamExt;
 use tokio::task::JoinHandle;
 use tool::{NetworkId, Tool};
-use tool_node::{EphemeralMessage, ToolNode, Update};
+use tool_node::{EphemeralMessage, NewOperations, ToolNode, TopicId, Update};
 
 use super::{Tools, ToolsError, network_of};
 
@@ -18,6 +19,14 @@ const DELIVERY_LIMIT: Duration = Duration::from_secs(30);
 /// message.
 pub type DeliverEphemeral = Arc<dyn Fn(&str, &EphemeralMessage) + Send + Sync>;
 
+/// Tells an open tool that one of its logs has new operations: the id of the
+/// tool, and which log.
+pub type AnnounceNewOperations = Arc<dyn Fn(&str, &NewOperations) + Send + Sync>;
+
+/// Tells an open tool that the members of one of its private topics changed:
+/// the id of the tool, and the topic.
+pub type AnnounceMembersChanged = Arc<dyn Fn(&str, &TopicId) + Send + Sync>;
+
 struct OpenNetwork {
     node: Arc<ToolNode>,
     on_screen: bool,
@@ -25,6 +34,7 @@ struct OpenNetwork {
     working: usize,
     /// Hands what it hears about change requests to the live list.
     listening: JoinHandle<()>,
+    announcing: JoinHandle<()>,
 }
 
 /// Who keeps a network running.
@@ -110,8 +120,10 @@ impl Tools {
             );
             let node = Arc::new(opening.await?);
             self.deliver_ephemeral_of(&node, network);
+            self.announce_members_changed_of(&node, network);
             let open = OpenNetwork {
                 listening: self.listen_for_change_requests(&node),
+                announcing: self.announce_new_operations_of(&node, network),
                 node,
                 on_screen: false,
                 working: 0,
@@ -173,6 +185,7 @@ impl Tools {
             }
             // Only now: until it closes, it may still hear of change requests.
             open.listening.abort();
+            open.announcing.abort();
         });
         networks.leaving.insert(network, leaving);
     }
@@ -183,6 +196,44 @@ impl Tools {
         if let Some(leaving) = leaving {
             let _ = leaving.await;
         }
+    }
+
+    /// Each log of the node's that gets new operations is told to its tool,
+    /// until the task this gives is aborted, as its network closes.
+    fn announce_new_operations_of(&self, node: &ToolNode, network: NetworkId) -> JoinHandle<()> {
+        let mut new_operations = Box::pin(node.store().watch_new_operations());
+        let announce = self.announce_new_operations.clone();
+        let tool_id = network.to_string();
+        tokio::spawn(async move {
+            while let Some(heard) = new_operations.next().await {
+                match heard {
+                    Ok(new) => announce(&tool_id, &new),
+                    Err(error) => {
+                        log::warn!("The logs of {tool_id} can't be read: {error}");
+                        return;
+                    }
+                }
+            }
+        })
+    }
+
+    /// Each private topic of the node's whose members change is told to its
+    /// tool, until the node goes away.
+    fn announce_members_changed_of(&self, node: &ToolNode, network: NetworkId) {
+        let mut changed = node.members_changed();
+        let announce = self.announce_members_changed.clone();
+        let tool_id = network.to_string();
+        tokio::spawn(async move {
+            use tokio::sync::broadcast::error::RecvError;
+            loop {
+                match changed.recv().await {
+                    Ok(topic) => announce(&tool_id, &topic),
+                    // The tool reads the members again the next time.
+                    Err(RecvError::Lagged(_)) => continue,
+                    Err(RecvError::Closed) => return,
+                }
+            }
+        });
     }
 
     /// Each short-lived message the node accepts goes to its tool, until the

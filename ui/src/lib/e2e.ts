@@ -1,6 +1,11 @@
 import { listen } from '@tauri-apps/api/event';
 
-import type { EphemeralMessage, ToolLog, ToolMember } from './backend';
+import type {
+	EphemeralMessage,
+	LoggedOp,
+	ToolMember,
+	TopicLog,
+} from './backend';
 import { backend } from './backend';
 import { installFrom } from './links';
 import { setTheme } from './theme';
@@ -92,12 +97,15 @@ const toolApiForTests = {
 	shareLink: () => backend.shareTool(onlyToolId()),
 	call: (method: string, args: unknown[]) =>
 		backend.toolApi(onlyToolId()).call(method, args),
-	/** What the topic's logs hold now; the first call starts watching them. */
-	logs: (topicId: string) => {
-		const toolId = onlyToolId();
-		return watch<ToolLog[]>(toolId, `logs ${topicId}`, onLogs =>
-			backend.toolApi(toolId).subscribeLogs(topicId, onLogs),
+	/** Every operation the topic's logs hold now. */
+	ops: async (topicId: string) => {
+		const api = backend.toolApi(onlyToolId());
+		const logs = (await api.call('allLogsForTopic', [topicId])) as TopicLog[];
+		const whole = logs.map(
+			({ logId, length }) =>
+				api.call('getLog', [topicId, logId, 0, length]) as Promise<LoggedOp[]>,
 		);
+		return (await Promise.all(whole)).flat();
 	},
 	/** The short-lived messages heard so far; the first call starts listening. */
 	ephemeral: () => {
@@ -110,13 +118,11 @@ const toolApiForTests = {
 			});
 		});
 	},
-	/** Who is in the private topic now; the first call starts watching. */
-	members: (topicId: string) => {
-		const toolId = onlyToolId();
-		return watch<ToolMember[]>(toolId, `members ${topicId}`, onMembers =>
-			backend.toolApi(toolId).subscribeMembers(topicId, onMembers),
-		);
-	},
+	/** Who is in the private topic now. */
+	members: (topicId: string) =>
+		backend.toolApi(onlyToolId()).call('getMembers', [topicId]) as Promise<
+			ToolMember[]
+		>,
 };
 
 export type ToolApiForTests = typeof toolApiForTests;

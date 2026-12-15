@@ -170,6 +170,8 @@ pub fn run() {
             #[cfg(desktop)]
             app.manage(tool_windows::ToolWindows::default());
             let events = app.handle().clone();
+            let announcements = app.handle().clone();
+            let member_changes = app.handle().clone();
             app.manage(tools::Tools::new(tools::ToolsParts {
                 files: files.clone(),
                 blobs: blobs.clone(),
@@ -178,6 +180,18 @@ pub fn run() {
                 iroh_relay: iroh_relay(),
                 deliver_ephemeral: Arc::new(move |tool_id, message| {
                     commands::data::emit_ephemeral(&events, tool_id, message)
+                }),
+                announce_new_operations: Arc::new(move |tool_id, new| {
+                    let target = commands::data::Target::Tool(tool_id.to_string());
+                    commands::data::emit_new_operations(&announcements, &target, new)
+                }),
+                announce_members_changed: Arc::new(move |tool_id, topic| {
+                    let target = commands::data::Target::Tool(tool_id.to_string());
+                    commands::data::emit_members_changed(
+                        &member_changes,
+                        &target,
+                        &topic.to_string(),
+                    )
                 }),
             }));
             let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
@@ -246,8 +260,6 @@ pub fn run() {
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::tool_call,
-            commands::data::subscribe_to_logs,
-            commands::data::subscribe_to_members,
             #[cfg(target_os = "linux")]
             commands::voice::open_microphone,
             #[cfg(target_os = "linux")]

@@ -112,6 +112,46 @@ fn what_is_written_is_judged_by_the_drafts_rules_and_kept_apart() {
 }
 
 #[test]
+fn a_tool_reads_each_log_by_position_and_by_time() {
+    let mut backend = MockBackend::new(ME.to_string(), tool(SOME_TEXT));
+    let items = call(&mut backend, "topic", &[json!("items")]).unwrap();
+    let items = items.as_str().unwrap();
+    for text in ["pomes", "pa", "oli"] {
+        add(&mut backend, items, text).unwrap();
+    }
+
+    let logs = call(&mut backend, "allLogsForTopic", &[json!(items)]).unwrap();
+    assert_eq!(logs, json!([{ "logId": ME, "author": ME, "length": 3 }]));
+    let texts_at = |ops: Value| -> Vec<(u64, String)> {
+        let ops = ops.as_array().unwrap().iter();
+        ops.map(|op| {
+            assert_eq!(op["logId"], ME);
+            let text = op["payload"]["text"].as_str().unwrap().to_string();
+            (op["position"].as_u64().unwrap(), text)
+        })
+        .collect()
+    };
+
+    let middle = [json!(items), json!(ME), json!(1), json!(2)];
+    let middle = call(&mut backend, "getLog", &middle).unwrap();
+    assert_eq!(texts_at(middle.clone()), [(1, "pa".to_string())]);
+
+    let at = middle[0]["timestamp"].clone();
+    let from_then = [json!(items), json!(ME), at.clone(), Value::Null];
+    let from_then = call(&mut backend, "getLogByTimestamp", &from_then).unwrap();
+    assert_eq!(
+        texts_at(from_then),
+        [(1, "pa".to_string()), (2, "oli".to_string())]
+    );
+    let before_then = [json!(items), json!(ME), Value::Null, at];
+    let before_then = call(&mut backend, "getLogByTimestamp", &before_then).unwrap();
+    assert_eq!(texts_at(before_then), [(0, "pomes".to_string())]);
+
+    let no_end = [json!(items), json!(ME), json!(0)];
+    assert!(call(&mut backend, "getLog", &no_end).is_err());
+}
+
+#[test]
 fn it_starts_with_a_copy_of_what_the_tool_has() {
     let running = tool(SOME_TEXT);
     let rules = running.rules_hash().to_string();

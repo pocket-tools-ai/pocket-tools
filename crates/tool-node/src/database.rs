@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS operations (
     blobs TEXT NOT NULL,
     UNIQUE (topic, author, seq)
 );
+CREATE INDEX IF NOT EXISTS operations_by_time ON operations (topic, author, timestamp);
 CREATE TABLE IF NOT EXISTS blob_types (
     blob TEXT PRIMARY KEY,
     mime TEXT NOT NULL
@@ -225,26 +226,85 @@ impl Database {
         author: &str,
         from_seq: u64,
     ) -> Result<Vec<(u64, Op)>, DatabaseError> {
-        let mut query = self.connection.prepare(
+        self.log_where(topic, author, "seq >= ?4", params![from_seq])
+    }
+
+    /// The author's valid operations with a sequence number from `start` up
+    /// to, not including, `end`, oldest first.
+    pub fn log_range(
+        &self,
+        topic: &TopicId,
+        author: &str,
+        start: u64,
+        end: u64,
+    ) -> Result<Vec<(u64, Op)>, DatabaseError> {
+        self.log_where(
+            topic,
+            author,
+            "seq >= ?4 AND seq < ?5",
+            // SQLite's integers are signed.
+            params![start, end.min(i64::MAX as u64)],
+        )
+    }
+
+    /// The author's valid operations whose timestamp is `start` or later and
+    /// before `end`, in the log's order. Without a bound, that side is open.
+    pub fn log_between_timestamps(
+        &self,
+        topic: &TopicId,
+        author: &str,
+        start: Option<u64>,
+        end: Option<u64>,
+    ) -> Result<Vec<(u64, Op)>, DatabaseError> {
+        self.log_where(
+            topic,
+            author,
+            "(?4 IS NULL OR timestamp >= ?4) AND (?5 IS NULL OR timestamp < ?5)",
+            params![start, end.map(|end| end.min(i64::MAX as u64))],
+        )
+    }
+
+    /// The author's valid operations that `also` holds for, oldest first.
+    /// `also` names its own parameters from `?4` on.
+    fn log_where(
+        &self,
+        topic: &TopicId,
+        author: &str,
+        also: &str,
+        also_params: &[&dyn rusqlite::ToSql],
+    ) -> Result<Vec<(u64, Op)>, DatabaseError> {
+        let mut query = self.connection.prepare(&format!(
             "SELECT seq, hash, author, timestamp, op_type, payload, deps, rules, blobs
              FROM operations
-             WHERE topic = ?1 AND author = ?2 AND seq >= ?3 AND status = ?4
-             ORDER BY seq",
-        )?;
-        let rows = query.query_map(
-            params![
-                topic.to_string(),
-                author,
-                from_seq,
-                Status::Valid.as_column()
-            ],
-            |row| Ok((row.get::<_, u64>(0)?, op_columns(row, 1)?)),
-        )?;
+             WHERE topic = ?1 AND author = ?2 AND status = ?3 AND {also}
+             ORDER BY seq"
+        ))?;
+        let topic = topic.to_string();
+        let valid = Status::Valid.as_column();
+        let mut all_params: Vec<&dyn rusqlite::ToSql> = vec![&topic, &author, &valid];
+        all_params.extend_from_slice(also_params);
+        let rows = query.query_map(all_params.as_slice(), |row| {
+            Ok((row.get::<_, u64>(0)?, op_columns(row, 1)?))
+        })?;
         rows.map(|row| {
             let (seq, columns) = row?;
             Ok((seq, columns.into_op()?))
         })
         .collect()
+    }
+
+    /// How many valid operations each author has in each topic. A valid log
+    /// has no gaps, so that is one past its highest sequence number.
+    pub fn log_lengths(&self) -> Result<Vec<(TopicId, String, u64)>, DatabaseError> {
+        let mut query = self.connection.prepare(
+            "SELECT topic, author, MAX(seq) + 1 FROM operations
+             WHERE status = ?1
+             GROUP BY topic, author ORDER BY MIN(position)",
+        )?;
+        let rows = query.query_map([Status::Valid.as_column()], |row| {
+            Ok((topic_column(row, 0)?, row.get(1)?, row.get(2)?))
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
     }
 
     /// Valid operations of the topic that no other valid operation depends

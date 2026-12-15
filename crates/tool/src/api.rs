@@ -6,7 +6,7 @@
 
 use std::fmt::Display;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use base64::Engine;
@@ -19,6 +19,64 @@ use crate::{BlobHash, Op};
 pub struct Log {
     pub author: String,
     pub ops: Vec<Op>,
+}
+
+/// One log of a topic, and how many valid operations it holds. An author
+/// has one log in a topic today, and may come to have several: a log is
+/// named by its id, never by its author.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TopicLog {
+    pub log_id: String,
+    pub author: String,
+    pub length: u64,
+}
+
+impl TopicLog {
+    pub fn of_author(author: &str, length: u64) -> Self {
+        TopicLog {
+            log_id: author.to_string(),
+            author: author.to_string(),
+            length,
+        }
+    }
+}
+
+/// Whose log it is. An author has one log in a topic for now, so the log's
+/// id is the author's.
+pub fn log_author(log_id: &str) -> &str {
+    log_id
+}
+
+/// What a tool is told when a log has new operations: how long it is now.
+/// The tool reads those it lacks with `getLog`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NewOperations {
+    pub topic_id: String,
+    pub log_id: String,
+    pub author: String,
+    pub length: u64,
+}
+
+impl LoggedOp {
+    pub fn at(position: u64, op: Op) -> Self {
+        LoggedOp {
+            log_id: op.author.clone(),
+            position,
+            op,
+        }
+    }
+}
+
+/// An operation with where it sits: its log, and its position there, from 0.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoggedOp {
+    #[serde(flatten)]
+    pub op: Op,
+    pub log_id: String,
+    pub position: u64,
 }
 
 /// Someone in a private topic, and what they may do there: "read", "write"
@@ -50,6 +108,28 @@ pub trait ToolBackend {
     /// device; gives its id.
     async fn topic(&mut self, topic_type: &str, key: &str) -> Result<String, Self::Error>;
 
+    /// Every log of the topic, with its length.
+    async fn all_logs_for_topic(&mut self, topic: &str) -> Result<Vec<TopicLog>, Self::Error>;
+
+    /// The log's operations at positions `start` up to, not including, `end`.
+    async fn get_log(
+        &mut self,
+        topic: &str,
+        log_id: &str,
+        start: u64,
+        end: u64,
+    ) -> Result<Vec<LoggedOp>, Self::Error>;
+
+    /// The log's operations whose timestamp is `start` or later and before
+    /// `end`, in the log's order. Without a bound, that side is open.
+    async fn get_log_by_timestamp(
+        &mut self,
+        topic: &str,
+        log_id: &str,
+        start: Option<u64>,
+        end: Option<u64>,
+    ) -> Result<Vec<LoggedOp>, Self::Error>;
+
     /// Keeps bytes the tool stored, `mime` saying what they are; gives
     /// their hash, for an operation to name.
     async fn store_blob(&mut self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, Self::Error>;
@@ -78,6 +158,9 @@ pub trait ToolBackend {
     /// Subscribes to a private topic someone else started; gives its id.
     async fn join_space(&mut self, topic_type: &str, topic: &str) -> Result<String, Self::Error>;
 
+    /// Who is in the private topic now. Empty until this device is in it.
+    async fn get_members(&mut self, topic: &str) -> Result<Vec<Member>, Self::Error>;
+
     /// What someone in a private topic needs to add this device.
     async fn my_key_bundle(&mut self) -> Result<String, Self::Error>;
 
@@ -96,6 +179,19 @@ fn text<'a>(args: &'a [Value], index: usize, what: &str) -> Result<&'a str, Stri
     args.get(index)
         .and_then(Value::as_str)
         .ok_or_else(|| format!("{what} must be text"))
+}
+
+fn whole_number(args: &[Value], index: usize, what: &str) -> Result<u64, String> {
+    args.get(index)
+        .and_then(Value::as_u64)
+        .ok_or_else(|| format!("{what} must be a whole number"))
+}
+
+fn timestamp_if_given(args: &[Value], index: usize, what: &str) -> Result<Option<u64>, String> {
+    match args.get(index) {
+        None | Some(Value::Null) => Ok(None),
+        Some(_) => whole_number(args, index, what).map(Some),
+    }
 }
 
 fn answer<T: Serialize, E: Display>(answered: Result<T, E>) -> Result<Value, String> {
@@ -120,6 +216,23 @@ pub async fn call<B: ToolBackend>(
         "topic" => {
             let key = args.get(1).and_then(Value::as_str).unwrap_or_default();
             answer(backend.topic(topic_type()?, key).await)
+        }
+        "allLogsForTopic" => answer(backend.all_logs_for_topic(topic(0)?).await),
+        "getLog" => {
+            let log_id = text(args, 1, "the log's id")?;
+            let start = whole_number(args, 2, "the start")?;
+            let end = whole_number(args, 3, "the end")?;
+            answer(backend.get_log(topic(0)?, log_id, start, end).await)
+        }
+        "getLogByTimestamp" => {
+            let log_id = text(args, 1, "the log's id")?;
+            let start = timestamp_if_given(args, 2, "the start timestamp")?;
+            let end = timestamp_if_given(args, 3, "the end timestamp")?;
+            answer(
+                backend
+                    .get_log_by_timestamp(topic(0)?, log_id, start, end)
+                    .await,
+            )
         }
         "storeBlob" => {
             let bytes = base64::engine::general_purpose::STANDARD
@@ -151,6 +264,7 @@ pub async fn call<B: ToolBackend>(
         }
         "createSpace" => answer(backend.create_space(topic_type()?).await),
         "joinSpace" => answer(backend.join_space(topic_type()?, topic(1)?).await),
+        "getMembers" => answer(backend.get_members(topic(0)?).await),
         "myKeyBundle" => answer(backend.my_key_bundle().await),
         "addMember" => {
             let key_bundle = text(args, 1, "the key bundle")?;

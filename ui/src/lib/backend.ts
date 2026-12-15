@@ -40,10 +40,23 @@ export interface ToolOp {
 	rules: string;
 }
 
-/** Everything one author published in a topic, oldest first. */
-export interface ToolLog {
+/** An operation as a tool reads it from a log: with the log it is in, and
+ * its position there. */
+export interface LoggedOp extends ToolOp {
+	logId: string;
+	position: number;
+}
+
+/** One log of a topic, and how many valid operations it holds. */
+export interface TopicLog {
+	logId: string;
 	author: string;
-	ops: ToolOp[];
+	length: number;
+}
+
+/** A log has new operations: how long it is now. */
+export interface NewOperations extends TopicLog {
+	topicId: string;
 }
 
 /** A short-lived message: it reaches only whoever has the tool open, and is

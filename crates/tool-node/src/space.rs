@@ -1,5 +1,5 @@
 use p2panda::spaces::{AccessLevel, ActorId, Space};
-use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, watch};
+use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast, watch};
 
 use std::{str::FromStr, sync::Arc, time::Duration};
 
@@ -12,13 +12,24 @@ use crate::{
 
 /// A private topic as this device is subscribed to it: p2panda's space once this
 /// device is in it, and who else is.
-#[derive(Default)]
 pub(crate) struct PrivateSpace {
+    topic: TopicId,
     pub joined: Mutex<Option<Space<Envelope>>>,
     pub members: watch::Sender<Vec<Member>>,
+    /// The node's: told this topic each time its members change.
+    members_changed: broadcast::Sender<TopicId>,
 }
 
 impl PrivateSpace {
+    pub fn new(topic: TopicId, members_changed: broadcast::Sender<TopicId>) -> Self {
+        PrivateSpace {
+            topic,
+            joined: Mutex::default(),
+            members: watch::Sender::default(),
+            members_changed,
+        }
+    }
+
     /// p2panda's space, once this device is in it.
     pub async fn joined(&self) -> Result<MappedMutexGuard<'_, Space<Envelope>>, ToolNodeError> {
         MutexGuard::try_map(self.joined.lock().await, Option::as_mut)
@@ -34,11 +45,15 @@ impl PrivateSpace {
             })
             .collect();
         members.sort_by(|a, b| a.member.cmp(&b.member));
-        self.members.send_if_modified(|shown| {
+        let changed = self.members.send_if_modified(|shown| {
             let changed = *shown != members;
             *shown = members;
             changed
         });
+        if changed {
+            // Nobody may be listening.
+            let _ = self.members_changed.send(self.topic);
+        }
     }
 
     pub async fn refresh_members(&self) {
@@ -188,6 +203,11 @@ impl ToolNode {
         space.refresh_members().await;
         self.nudge_relay(Some(&p2panda_topic(topic_id))).await;
         Ok(())
+    }
+
+    /// Each private topic whose members change, from now on.
+    pub fn members_changed(&self) -> broadcast::Receiver<TopicId> {
+        self.members_changed.subscribe()
     }
 
     /// Who is in the private topic, as it changes. Empty until this device is in it.

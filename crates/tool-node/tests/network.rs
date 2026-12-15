@@ -344,8 +344,14 @@ async fn a_private_topic_reaches_only_its_members() {
         .unwrap();
     until_texts(&marta, topic, &joan.author(), &["pastís"]).await;
 
+    let mut martas_changes = marta.members_changed();
     marta.remove_member(topic, &joan.author()).await.unwrap();
     until_members(&marta, topic, 1).await;
+    assert_eq!(
+        martas_changes.try_recv().ok(),
+        Some(*topic),
+        "the node tells which topic's members changed"
+    );
     marta
         .publish(topic, "add-item", json!({ "text": "només jo" }), Vec::new())
         .await

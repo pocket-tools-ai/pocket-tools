@@ -13,17 +13,12 @@
 	// the tool learns the chosen look from its address.
 	const themedSrc = $derived(`${src}?theme=${chosenTheme()}`);
 
-	const stopUpdates = new Map<number, () => void>();
-
 	interface ToolMessage {
 		toolApi?: true;
-		kind: 'call' | 'subscribe' | 'unsubscribe';
-		what: 'logs' | 'members';
+		kind: 'call';
 		id: number;
-		subscription: number;
 		method: string;
 		args: unknown[];
-		topicId: string;
 	}
 
 	function answer(message: object) {
@@ -44,24 +39,7 @@
 		if (event.source !== frame?.contentWindow || event.data.toolApi !== true) {
 			return;
 		}
-		const message = event.data;
-		if (message.kind === 'call') answerCall(message);
-		if (message.kind === 'subscribe') {
-			const { subscription, topicId, what } = message;
-			const update = (value: unknown) =>
-				answer({ kind: 'update', subscription, value });
-			const stop =
-				what === 'members'
-					? api.subscribeMembers(topicId, update)
-					: api.subscribeLogs(topicId, update);
-			stopUpdates.set(subscription, stop);
-		}
-		if (message.kind === 'unsubscribe') stopListening(message.subscription);
-	}
-
-	function stopListening(subscription: number) {
-		stopUpdates.get(subscription)?.();
-		stopUpdates.delete(subscription);
+		if (event.data.kind === 'call') answerCall(event.data);
 	}
 
 	$effect(() => {
@@ -69,10 +47,17 @@
 		const stopEphemeral = api.onEphemeral(message =>
 			answer({ kind: 'ephemeral', message }),
 		);
+		const stopNewOperations = api.onNewOperations(grown =>
+			answer({ kind: 'newOperations', grown }),
+		);
+		const stopMembersChanged = api.onMembersChanged(topicId =>
+			answer({ kind: 'membersChanged', topicId }),
+		);
 		return () => {
 			window.removeEventListener('message', onMessage);
 			stopEphemeral();
-			[...stopUpdates.keys()].forEach(stopListening);
+			stopNewOperations();
+			stopMembersChanged();
 		};
 	});
 </script>

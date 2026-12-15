@@ -1,8 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
-import type { EphemeralMessage, ToolLog, ToolMember, ToolOp } from './backend';
-import { subscribe } from './subscriptions';
+import type { EphemeralMessage, NewOperations } from './backend';
 
 /** Whose calls these are: those of an open tool, answered from its
  * network; of the draft on show in a tool editor, answered from the
@@ -20,31 +19,32 @@ export class ToolApi {
 		return invoke('tool_call', { target: this.target, method, args });
 	}
 
-	/** Calls `onLogs` with every author's log in the topic, now and after
-	 * each change, and returns a function that stops it. */
-	subscribeLogs(topicId: string, onLogs: (logs: ToolLog[]) => void) {
-		const opsByAuthor = new Map<string, ToolOp[]>();
-		return subscribe<ToolLog[]>(
-			'subscribe_to_logs',
-			{ target: this.target, topic: topicId },
-			added => {
-				for (const { author, ops } of added) {
-					opsByAuthor.set(author, [...(opsByAuthor.get(author) ?? []), ...ops]);
-				}
-				onLogs([...opsByAuthor].map(([author, ops]) => ({ author, ops })));
-			},
+	/** Calls `onNew` each time a log of the tool's, in any topic, has new
+	 * operations, and returns a function that stops it. */
+	onNewOperations(onNew: (grown: NewOperations) => void) {
+		return this.heard<NewOperations>('new-operations', onNew);
+	}
+
+	/** Calls `onChanged` with the id of each private topic of the tool's
+	 * whose members change, and returns a function that stops it. */
+	onMembersChanged(onChanged: (topicId: string) => void) {
+		return this.heard<{ topicId: string }>('members-changed', changed =>
+			onChanged(changed.topicId),
 		);
 	}
 
-	subscribeMembers(
-		topicId: string,
-		onMembers: (members: ToolMember[]) => void,
-	) {
-		return subscribe<ToolMember[]>(
-			'subscribe_to_members',
-			{ target: this.target, topic: topicId },
-			onMembers,
+	/** What the app says under `event` about this target, and nobody else's. */
+	private heard<T>(event: string, onHeard: (said: T) => void) {
+		const mine = JSON.stringify(this.target);
+		const stopListening = listen<T & { target: ToolApiTarget }>(
+			event,
+			({ payload: { target, ...said } }) => {
+				if (JSON.stringify(target) === mine) onHeard(said as unknown as T);
+			},
 		);
+		return () => {
+			stopListening.then(stop => stop()).catch(() => {});
+		};
 	}
 
 	/** Calls `onMessage` with each short-lived message the tool receives, in

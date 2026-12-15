@@ -1,7 +1,10 @@
 //! A tool's calls answered from its network.
 
 use serde_json::Value;
-use tool::{BlobHash, TopicId, api::ToolBackend};
+use tool::{
+    BlobHash, TopicId,
+    api::{LoggedOp, Member, ToolBackend, TopicLog},
+};
 
 use crate::{NodeError, ToolNode, ToolNodeError, Topic};
 
@@ -29,6 +32,33 @@ impl ToolBackend for &ToolNode {
     async fn topic(&mut self, topic_type: &str, key: &str) -> Result<String, ToolNodeError> {
         let node: &ToolNode = self;
         Ok(node.topic(topic_type, key).await?.id.to_string())
+    }
+
+    async fn all_logs_for_topic(&mut self, topic: &str) -> Result<Vec<TopicLog>, ToolNodeError> {
+        Ok(self.store().all_logs_for_topic(&topic_id(topic)?)?)
+    }
+
+    async fn get_log(
+        &mut self,
+        topic: &str,
+        log_id: &str,
+        start: u64,
+        end: u64,
+    ) -> Result<Vec<LoggedOp>, ToolNodeError> {
+        Ok(self
+            .store()
+            .get_log(&topic_id(topic)?, log_id, start, end)?)
+    }
+
+    async fn get_log_by_timestamp(
+        &mut self,
+        topic: &str,
+        log_id: &str,
+        start: Option<u64>,
+        end: Option<u64>,
+    ) -> Result<Vec<LoggedOp>, ToolNodeError> {
+        let store = self.store();
+        Ok(store.get_log_by_timestamp(&topic_id(topic)?, log_id, start, end)?)
     }
 
     async fn store_blob(&mut self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, ToolNodeError> {
@@ -67,6 +97,11 @@ impl ToolBackend for &ToolNode {
         let node: &ToolNode = self;
         let joined = node.join_space(topic_type, topic_id(topic)?).await?;
         Ok(joined.id.to_string())
+    }
+
+    async fn get_members(&mut self, topic: &str) -> Result<Vec<Member>, ToolNodeError> {
+        let members = self.members(&topic_id(topic)?).await?;
+        Ok(members.borrow().clone())
     }
 
     async fn my_key_bundle(&mut self) -> Result<String, ToolNodeError> {

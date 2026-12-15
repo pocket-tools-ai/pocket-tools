@@ -5,7 +5,10 @@ use std::time::Duration;
 use fixtures::{list_rules, list_tool, published, released};
 use futures::{Stream, StreamExt};
 use serde_json::json;
-use tool_node::{Database, Log, NodeError, Op, Rejection, ToolStore, Topic, TopicId};
+use tool_node::{
+    Database, Log, LoggedOp, NewOperations, NodeError, Op, Rejection, ToolStore, Topic, TopicId,
+    TopicLog,
+};
 
 fn list_with(database: Database) -> ToolStore {
     released(ToolStore::new(list_tool(""), database).unwrap())
@@ -22,9 +25,30 @@ async fn next<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> T {
         .expect("the stream is still open")
 }
 
-/// Every author's log in the topic: all first, then what was added.
-fn watch_logs(tool: &ToolStore, topic: &TopicId) -> impl Stream<Item = Vec<Log>> + Unpin {
-    Box::pin(tool.watch_logs(topic).map(Result::unwrap))
+fn new_operations(tool: &ToolStore) -> impl Stream<Item = NewOperations> + Unpin {
+    Box::pin(tool.watch_new_operations().map(Result::unwrap))
+}
+
+fn grown(topic: &TopicId, author: &str, length: u64) -> NewOperations {
+    NewOperations {
+        topic_id: topic.to_string(),
+        log_id: author.to_string(),
+        author: author.to_string(),
+        length,
+    }
+}
+
+fn marta_adds(tool: &ToolStore, topic: &TopicId, seq: u64, text: &str) {
+    let before = format!("marta-{}", seq.saturating_sub(1));
+    let deps: &[&str] = if seq == 0 { &[] } else { &[&before] };
+    let op = published("marta", seq, "add-item", json!({ "text": text }), deps);
+    tool.receive(topic, seq, &op).unwrap();
+}
+
+fn texts_at(ops: &[LoggedOp]) -> Vec<(u64, &str)> {
+    ops.iter()
+        .map(|logged| (logged.position, logged.op.payload["text"].as_str().unwrap()))
+        .collect()
 }
 
 fn hashes(logs: Vec<Log>) -> Vec<String> {
@@ -86,88 +110,66 @@ async fn a_topic_must_be_of_one_of_the_tools_types() {
 }
 
 #[tokio::test]
-async fn a_log_sends_everything_first_and_then_only_what_is_new() {
+async fn a_log_is_read_by_position() {
     let tool = list();
     let topic = tool.topic("items", "").unwrap().id;
-    tool.receive(
-        &topic,
-        0,
-        &published("marta", 0, "add-item", json!({ "text": "pomes" }), &[]),
-    )
-    .unwrap();
-    tool.receive(
-        &topic,
-        1,
-        &published(
-            "marta",
-            1,
-            "add-item",
-            json!({ "text": "pa" }),
-            &["marta-0"],
-        ),
-    )
-    .unwrap();
+    assert_eq!(tool.all_logs_for_topic(&topic).unwrap(), Vec::new());
+    for (seq, text) in ["pomes", "pa", "oli"].into_iter().enumerate() {
+        marta_adds(&tool, &topic, seq as u64, text);
+    }
 
-    let mut logs = watch_logs(&tool, &topic);
-    let first = next(&mut logs).await;
-    assert_eq!(first.len(), 1);
-    assert_eq!(first[0].author, "marta");
-    let texts: Vec<_> = first[0]
-        .ops
-        .iter()
-        .map(|op| op.payload["text"].clone())
-        .collect();
-    assert_eq!(texts, vec![json!("pomes"), json!("pa")]);
-
-    tool.receive(
-        &topic,
-        2,
-        &published(
-            "marta",
-            2,
-            "add-item",
-            json!({ "text": "oli" }),
-            &["marta-1"],
-        ),
-    )
-    .unwrap();
-    let added = next(&mut logs).await;
-    assert_eq!(added.len(), 1);
-    assert_eq!(added[0].ops.len(), 1);
-    assert_eq!(added[0].ops[0].payload, json!({ "text": "oli" }));
+    let logs = tool.all_logs_for_topic(&topic).unwrap();
+    assert_eq!(logs, vec![TopicLog::of_author("marta", 3)]);
+    let log = &logs[0].log_id;
+    let read = |start, end| tool.get_log(&topic, log, start, end).unwrap();
+    assert_eq!(texts_at(&read(0, 3)), [(0, "pomes"), (1, "pa"), (2, "oli")]);
+    assert_eq!(texts_at(&read(1, 2)), [(1, "pa")]);
+    assert_eq!(texts_at(&read(2, 100)), [(2, "oli")]);
+    assert_eq!(read(3, 3), Vec::new());
+    assert_eq!(read(0, 3)[0].log_id, *log);
 }
 
 #[tokio::test]
-async fn an_empty_topic_still_sends_its_empty_snapshot() {
+async fn a_log_is_read_by_timestamp_with_either_side_open() {
     let tool = list();
     let topic = tool.topic("items", "").unwrap().id;
-    let mut logs = watch_logs(&tool, &topic);
-    assert_eq!(next(&mut logs).await, Vec::new());
-    assert!(stays_quiet(&mut logs).await);
+    // The fixture stamps each operation with its sequence number.
+    for (seq, text) in ["pomes", "pa", "oli"].into_iter().enumerate() {
+        marta_adds(&tool, &topic, seq as u64, text);
+    }
+
+    let read = |start, end| {
+        tool.get_log_by_timestamp(&topic, "marta", start, end)
+            .unwrap()
+    };
+    assert_eq!(texts_at(&read(Some(1), Some(2))), [(1, "pa")]);
+    assert_eq!(texts_at(&read(Some(1), None)), [(1, "pa"), (2, "oli")]);
+    assert_eq!(texts_at(&read(None, Some(2))), [(0, "pomes"), (1, "pa")]);
+    assert_eq!(read(None, None).len(), 3);
 }
 
 #[tokio::test]
-async fn a_write_elsewhere_sends_nothing() {
+async fn a_log_that_gets_new_operations_is_told_with_its_length() {
     let tool = list();
     let topic = tool.topic("items", "").unwrap().id;
+    marta_adds(&tool, &topic, 0, "pomes");
+
+    // What was there before is read, not told.
+    let mut told = new_operations(&tool);
+    assert!(stays_quiet(&mut told).await);
+
+    marta_adds(&tool, &topic, 1, "pa");
+    assert_eq!(next(&mut told).await, grown(&topic, "marta", 2));
+
     let other_topic = tool.topic("items", "other").unwrap().id;
-    tool.receive(
-        &topic,
-        0,
-        &published("marta", 0, "add-item", json!({ "text": "pomes" }), &[]),
-    )
-    .unwrap();
-
-    let mut logs = watch_logs(&tool, &topic);
-    next(&mut logs).await;
-
     tool.receive(
         &other_topic,
         0,
         &published("joan", 0, "add-item", json!({ "text": "pa" }), &[]),
     )
     .unwrap();
-    assert!(stays_quiet(&mut logs).await);
+    assert_eq!(next(&mut told).await, grown(&other_topic, "joan", 1));
+    assert!(stays_quiet(&mut told).await);
 }
 
 #[tokio::test]
@@ -262,16 +264,16 @@ fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {
 async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
     let tool = list();
     let topic = tool.topic("items", "").unwrap().id;
-    let mut logs = watch_logs(&tool, &topic);
-    assert_eq!(next(&mut logs).await, Vec::new());
+    let mut told = new_operations(&tool);
 
     tool.receive(&topic, 1, &from_peer("j1", 1, "pa", &["j0"]))
         .unwrap();
-    assert!(stays_quiet(&mut logs).await);
+    assert!(stays_quiet(&mut told).await);
 
     tool.receive(&topic, 0, &from_peer("j0", 0, "pomes", &[]))
         .unwrap();
-    assert_eq!(hashes(next(&mut logs).await), ["j0", "j1"]);
+    assert_eq!(next(&mut told).await, grown(&topic, "joan", 2));
+    assert_eq!(hashes(tool.logs(&topic).unwrap()), ["j0", "j1"]);
 }
 
 #[tokio::test]

@@ -108,12 +108,23 @@ Not the tool's network: a **stand-in backend** in memory
 The tool API is written out once, in `tool::api`: the calls a tool can
 make, by name, what each takes and what each gives. Both the tool's node
 and the stand-in backend are a `ToolBackend`, and `tool::api::call` answers
-a call from either. The app has one command for it, `tool_call`, and one
-subscription each for logs and members, all of them aimed at a tool or at
-an editor. The UI's `ToolApi` passes calls on without knowing their names,
-and the page that shows a tool only chooses which of the two answers it.
-What the draft watches is read again after each of its calls and each
-change.
+a call from either. The app has one command for it, `tool_call`, aimed at
+a tool or at an editor. The UI's `ToolApi` passes calls on without knowing
+their names, and the page that shows a tool only chooses which of the two
+answers it.
+
+A tool reads its logs with calls (`allLogsForTopic`, `getLog`,
+`getLogByTimestamp`) and hears of new operations through one app event,
+`new-operations`, which names whose it is, the log and its length now. A
+tool's node sends it for each log that grows, whoever wrote. In an editor
+nobody else writes, so it is sent after each operation the draft writes.
+`topicLogs` in `toolkit/api.js` follows a whole topic with those. The
+members of a private topic go the same way: a call, `getMembers`, an
+event, `members-changed`, and `topicMembers` to follow them.
+
+The stand-in backend drops what was written under rules a change replaced,
+and a tool is only ever told of new operations: so the editor loads the tool
+again after every change to the draft, which it does.
 
 - It starts as a **copy of everything the tool has on this device**, topic
   by topic under the ids they really have, private topics with their
