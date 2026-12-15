@@ -7,11 +7,11 @@ use futures::{StreamExt, TryStreamExt};
 use iroh_blobs::{Hash, hashseq::HashSeq};
 use tool::{BundleHash, ToolBundle};
 
-use super::iroh_hash;
-use crate::{
-    Blobs,
-    relay::{BlobRelay, Missed, download_blob},
+use super::{
+    iroh_hash,
+    relay::{Missed, download_blob},
 };
+use crate::{Blobs, relay::BlobRelay};
 
 /// Each may weigh as much as a blob may, all in memory until it is checked.
 const FILES_FETCHED_AT_ONCE: usize = 6;

@@ -5,11 +5,13 @@
 mod crypto;
 mod fetching;
 mod needed;
+mod relay;
 mod serving;
 mod sync;
+mod tool_blobs;
 
 pub use fetching::fetch_bundle_from_relay;
-pub use sync::{ShownBlob, ToolBlobs};
+pub use tool_blobs::{ShownBlob, ToolBlobs};
 
 use std::{
     collections::{BTreeMap, HashSet},
