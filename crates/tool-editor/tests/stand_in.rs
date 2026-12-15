@@ -120,7 +120,7 @@ fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
     let running = Arc::new(running);
     let real = ToolStore::new(running.clone(), Database::open_in_memory().unwrap()).unwrap();
     real.publish_unsigned_versions().unwrap();
-    let items = real.operations.topic("items", "").unwrap().id;
+    let items = real.topics.topic("items", "").unwrap().id;
     real.write_unsigned(
         &items,
         &anna(),
@@ -217,7 +217,7 @@ fn it_starts_with_a_copy_of_what_the_tool_has_and_nothing_written_leaves_it() {
     add(&mut stand_in, &items, "pomes").unwrap();
 
     assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
-    let really_there = real.operations.logs(&real_items).unwrap();
+    let really_there = real.logs.whole_logs(&real_items).unwrap();
     assert_eq!(really_there.len(), 1);
     assert_eq!(really_there[0].ops.len(), 1);
 }

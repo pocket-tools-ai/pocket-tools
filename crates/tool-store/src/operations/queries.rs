@@ -2,17 +2,11 @@ use rusqlite::{Connection, OptionalExtension, params};
 use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
 
 use crate::{
-    ReceivedOp, Status, Topic,
+    ReceivedOp, Status,
     database::{DatabaseError, hex_column, hex_column_if_written, not_as_written},
 };
 
 pub(crate) const SCHEMA: &str = "
-CREATE TABLE IF NOT EXISTS topics (
-    position INTEGER PRIMARY KEY AUTOINCREMENT,
-    topic TEXT NOT NULL UNIQUE,
-    topic_type TEXT NOT NULL,
-    key TEXT NOT NULL
-);
 CREATE TABLE IF NOT EXISTS operations (
     position INTEGER PRIMARY KEY AUTOINCREMENT,
     topic TEXT NOT NULL,
@@ -59,38 +53,7 @@ CREATE TABLE IF NOT EXISTS heads (
 ) WITHOUT ROWID;
 ";
 
-pub(super) fn insert_topic(connection: &Connection, topic: &Topic) -> Result<(), DatabaseError> {
-    connection.execute(
-        "INSERT OR IGNORE INTO topics (topic, topic_type, key) VALUES (?1, ?2, ?3)",
-        params![topic.id.to_string(), topic.topic_type, topic.key],
-    )?;
-    Ok(())
-}
-
-pub(super) fn topics(connection: &Connection) -> Result<Vec<Topic>, DatabaseError> {
-    let mut query =
-        connection.prepare("SELECT topic, topic_type, key FROM topics ORDER BY position")?;
-    let rows = query.query_map([], |row| {
-        Ok(Topic {
-            id: hex_column(row, 0)?,
-            topic_type: row.get(1)?,
-            key: row.get(2)?,
-        })
-    })?;
-    Ok(rows.collect::<Result<_, _>>()?)
-}
-
-pub(super) fn topic_type(
-    connection: &Connection,
-    topic: &TopicId,
-) -> Result<Option<String>, DatabaseError> {
-    Ok(connection
-        .prepare_cached("SELECT topic_type FROM topics WHERE topic = ?1")?
-        .query_row([topic.to_string()], |row| row.get(0))
-        .optional()?)
-}
-
-pub(super) fn authors(
+pub(crate) fn authors(
     connection: &Connection,
     topic: &TopicId,
 ) -> Result<Vec<Author>, DatabaseError> {
@@ -107,7 +70,7 @@ pub(super) fn authors(
     Ok(authors)
 }
 
-pub(super) fn authors_of_every_topic(
+pub(crate) fn authors_of_every_topic(
     connection: &Connection,
 ) -> Result<Vec<Author>, DatabaseError> {
     let mut query = connection.prepare(
@@ -122,7 +85,7 @@ pub(super) fn authors_of_every_topic(
 
 /// Whether it was taken in: not one this device already has, nor another
 /// at the same place in its author's log.
-pub(super) fn insert_received(
+pub(crate) fn insert_received(
     connection: &Connection,
     topic: &TopicId,
     received: &ReceivedOp,
@@ -163,14 +126,14 @@ pub(super) fn insert_received(
 }
 
 /// What validating whatever builds on an operation takes of it.
-pub(super) struct BuiltOn {
+pub(crate) struct BuiltOn {
     pub status: Status,
     pub rules: RulesHash,
 }
 
 /// The one before `stored` in its author's log, with nothing in it if it
 /// has not arrived. Nothing at all for the first of a log.
-pub(super) fn previous_in_log(
+pub(crate) fn previous_in_log(
     connection: &Connection,
     stored: &StoredOp,
 ) -> Result<Option<Option<BuiltOn>>, DatabaseError> {
@@ -200,7 +163,7 @@ pub(super) fn previous_in_log(
 
 /// Each operation `op` depends on, in the order its author gave them, with
 /// nothing beside one that has not arrived.
-pub(super) fn deps(
+pub(crate) fn deps(
     connection: &Connection,
     op: &OpHash,
 ) -> Result<Vec<(OpHash, Option<BuiltOn>)>, DatabaseError> {
@@ -224,7 +187,7 @@ pub(super) fn deps(
 }
 
 /// What a valid operation depends on. Nothing for one that is not valid.
-pub(super) fn deps_of_valid(
+pub(crate) fn deps_of_valid(
     connection: &Connection,
     op: &OpHash,
 ) -> Result<Option<Vec<OpHash>>, DatabaseError> {
@@ -246,7 +209,7 @@ pub(super) fn deps_of_valid(
 
 /// Writes the final status of an operation that was waiting for it, which
 /// nothing else writes.
-pub(super) fn set_final_status(
+pub(crate) fn set_final_status(
     connection: &Connection,
     hash: &OpHash,
     status: Status,
@@ -278,7 +241,7 @@ pub(super) fn set_final_status(
 
 /// Operations that still wait for their final status and name these rules,
 /// in the order they arrived.
-pub(super) fn held_naming(
+pub(crate) fn held_naming(
     connection: &Connection,
     rules: &RulesHash,
 ) -> Result<Vec<OpHash>, DatabaseError> {
@@ -295,7 +258,7 @@ pub(super) fn held_naming(
 
 /// The operations that build on `stored`, in the order they arrived: the
 /// next in its author's log, and those that depend on it.
-pub(super) fn building_on(
+pub(crate) fn building_on(
     connection: &Connection,
     stored: &StoredOp,
 ) -> Result<Vec<OpHash>, DatabaseError> {
@@ -323,7 +286,7 @@ pub(super) fn building_on(
 }
 
 /// The author's valid operations from `from_seq` on, oldest first.
-pub(super) fn log_from(
+pub(crate) fn log_from(
     connection: &Connection,
     topic: &TopicId,
     author: &Author,
@@ -334,7 +297,7 @@ pub(super) fn log_from(
 
 /// The author's valid operations with a sequence number from `start` up
 /// to, not including, `end`, oldest first.
-pub(super) fn log_range(
+pub(crate) fn log_range(
     connection: &Connection,
     topic: &TopicId,
     author: &Author,
@@ -353,7 +316,7 @@ pub(super) fn log_range(
 
 /// The author's valid operations whose timestamp is `start` or later and
 /// before `end`, in the log's order. Without a bound, that side is open.
-pub(super) fn log_between_timestamps(
+pub(crate) fn log_between_timestamps(
     connection: &Connection,
     topic: &TopicId,
     author: &Author,
@@ -393,7 +356,7 @@ fn log_where(
 
 /// Each author with a valid operation in the topic and how many they have.
 /// A valid log has no gaps, so that is one past its highest sequence number.
-pub(super) fn log_lengths(
+pub(crate) fn log_lengths(
     connection: &Connection,
     topic: &TopicId,
 ) -> Result<Vec<(Author, u64)>, DatabaseError> {
@@ -408,7 +371,7 @@ pub(super) fn log_lengths(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-pub(super) fn heads(
+pub(crate) fn heads(
     connection: &Connection,
     topic: &TopicId,
 ) -> Result<Vec<OpHash>, DatabaseError> {
@@ -421,7 +384,7 @@ pub(super) fn heads(
 }
 
 /// The operation with this hash, whatever its status.
-pub(super) fn op(
+pub(crate) fn op(
     connection: &Connection,
     hash: &OpHash,
 ) -> Result<Option<StoredOp>, DatabaseError> {
@@ -441,7 +404,7 @@ pub(super) fn op(
         .optional()?)
 }
 
-pub(super) fn valid_op(
+pub(crate) fn valid_op(
     connection: &Connection,
     hash: &OpHash,
 ) -> Result<Option<StoredOp>, DatabaseError> {
@@ -450,7 +413,7 @@ pub(super) fn valid_op(
 
 /// The topic of the first operation to arrive that names the blob and the
 /// rules have not refused.
-pub(super) fn topic_naming_blob(
+pub(crate) fn topic_naming_blob(
     connection: &Connection,
     blob: &BlobHash,
 ) -> Result<Option<TopicId>, DatabaseError> {
@@ -469,7 +432,7 @@ pub(super) fn topic_naming_blob(
 
 /// Each blob an operation the rules have not refused names, with the
 /// operation's topic and author, in the order they arrived.
-pub(super) fn blobs_named(
+pub(crate) fn blobs_named(
     connection: &Connection,
 ) -> Result<Vec<(TopicId, Author, BlobHash)>, DatabaseError> {
     let mut query = connection.prepare_cached(
@@ -522,4 +485,17 @@ fn logged_op(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<(u64, Op
             .collect::<Result<_, _>>()?,
     };
     Ok((row.get(first)?, op))
+}
+
+/// Where the author's next operation goes in their log of the topic.
+pub(crate) fn next_seq(
+    connection: &Connection,
+    topic: &TopicId,
+    author: &Author,
+) -> Result<u64, DatabaseError> {
+    Ok(connection.query_row(
+        "SELECT COALESCE(MAX(seq) + 1, 0) FROM operations WHERE topic = ?1 AND author = ?2",
+        [topic.to_string(), author.to_string()],
+        |row| row.get(0),
+    )?)
 }

@@ -2,7 +2,7 @@ use p2panda::operation::Header;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
-use tool_store::ReceivedOp;
+use tool_store::{Draft, ReceivedOp};
 
 use crate::{
     StoreError, ToolNodeError, ToolStore,
@@ -55,15 +55,22 @@ pub(crate) fn draft(
     payload: Value,
     blobs: Vec<BlobHash>,
 ) -> Result<Envelope, StoreError> {
-    let deps = store
-        .operations
-        .prepare(topic_id, author, op_type, &payload, &blobs)?;
-    Ok(Envelope {
+    let Draft {
         deps,
-        op_type: op_type.to_string(),
+        // Not signed with the rest: p2panda's publisher stamps the header
+        // with its own clock as it signs, and takes no timestamp.
+        timestamp: _,
+        op_type,
         payload,
         blobs,
-        rules: store.tool().rules_hash(),
+        rules,
+    } = store.draft(topic_id, author, op_type, payload, blobs)?;
+    Ok(Envelope {
+        deps,
+        op_type,
+        payload,
+        blobs,
+        rules,
     })
 }
 

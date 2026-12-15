@@ -7,7 +7,7 @@ use std::{
 
 use rusqlite::{Connection, Row};
 
-use super::{StoreError, operations, stored_blobs, versions};
+use super::{StoreError, operations, stored_blobs, topics, versions};
 
 #[derive(thiserror::Error, Debug)]
 pub enum DatabaseError {
@@ -75,6 +75,7 @@ impl Database {
     }
 
     fn prepared(connection: Connection) -> Result<Self, DatabaseError> {
+        connection.execute_batch(topics::SCHEMA)?;
         connection.execute_batch(operations::queries::SCHEMA)?;
         connection.execute_batch(versions::store::SCHEMA)?;
         connection.execute_batch(stored_blobs::SCHEMA)?;

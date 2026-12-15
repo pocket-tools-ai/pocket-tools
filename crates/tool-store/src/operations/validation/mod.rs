@@ -12,7 +12,7 @@ use super::queries::{self, BuiltOn, StoredOp};
 use crate::{
     DatabaseError, Status, StoreError,
     held::{HeldOps, Verdict, validate_woken},
-    versions,
+    topics, versions,
 };
 pub use causal_past::CausalPast;
 
@@ -118,7 +118,7 @@ impl HeldOps for ByTheToolsRules<'_> {
         if stored.status.is_final() {
             return Ok(None);
         }
-        let Some(topic_type) = queries::topic_type(connection, &stored.topic)? else {
+        let Some(topic_type) = topics::topic_type(connection, &stored.topic)? else {
             return Ok(None);
         };
         let status = match self.validate(connection, &topic_type, &stored)? {

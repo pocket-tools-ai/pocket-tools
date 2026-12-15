@@ -442,13 +442,12 @@ fn event(became_valid: ReceivedVersionOp) -> VersionsEvent {
 }
 
 impl VersionsStore {
-    pub(crate) fn new(tool: Arc<Tool>, database: SharedDatabase) -> Result<Self, StoreError> {
-        let store = VersionsStore {
+    pub(crate) fn new(tool: Arc<Tool>, database: SharedDatabase) -> Self {
+        VersionsStore {
             tool,
             database,
             events: broadcast::channel(EVENTS_KEPT).0,
-        };
-        Ok(store)
+        }
     }
 
     fn genesis(&self) -> &Genesis {

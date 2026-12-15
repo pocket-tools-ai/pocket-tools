@@ -163,13 +163,13 @@ fn add_item(hash: &str, seq: u64, text: &str, under: RulesHash, deps: &[&str]) -
 }
 
 fn items(store: &ToolStore) -> TopicId {
-    store.operations.topic("items", "").unwrap().id
+    store.topics.topic("items", "").unwrap().id
 }
 
 fn hashes(store: &ToolStore, topic: &TopicId) -> Vec<OpHash> {
     let mut hashes: Vec<OpHash> = store
-        .operations
-        .logs(topic)
+        .logs
+        .whole_logs(topic)
         .unwrap()
         .into_iter()
         .flat_map(|log| log.ops)
@@ -276,8 +276,8 @@ fn the_versions_topic_is_not_one_of_the_tools() {
     release(&store, "v1", 0, &first());
     items(&store);
     let listed: Vec<String> = store
-        .operations
-        .topics()
+        .topics
+        .subscribed()
         .unwrap()
         .into_iter()
         .map(|t| t.topic_type)
@@ -285,23 +285,21 @@ fn the_versions_topic_is_not_one_of_the_tools() {
     assert_eq!(listed, vec!["items"]);
     let versions = store.versions_topic_id();
     // A tool can't write a version as if it were one of its operations.
-    let forged = store
-        .operations
-        .prepare(&versions, &author(AUTHOR), "version", &json!({}), &[]);
+    let forged = store.draft(&versions, &author(AUTHOR), "version", json!({}), Vec::new());
     assert!(matches!(forged, Err(StoreError::UnknownTopic(_))));
-    assert!(store.operations.topic("$versions", "").is_err());
+    assert!(store.topics.topic("$versions", "").is_err());
 }
 
 #[test]
 fn nothing_is_written_or_read_until_a_version_has_its_rules() {
     let store = store(first());
     let topic = items(&store);
-    let unready = store.operations.prepare(
+    let unready = store.draft(
         &topic,
         &author(ANNA),
         "add-item",
-        &json!({ "text": "pa" }),
-        &[],
+        json!({ "text": "pa" }),
+        Vec::new(),
     );
     assert!(matches!(unready, Err(StoreError::NoVersion)));
 
@@ -314,16 +312,15 @@ fn nothing_is_written_or_read_until_a_version_has_its_rules() {
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
 
     let prepared = store
-        .operations
-        .prepare(
+        .draft(
             &topic,
             &author(ANNA),
             "add-item",
-            &json!({ "text": "ous" }),
-            &[],
+            json!({ "text": "ous" }),
+            Vec::new(),
         )
         .unwrap();
-    assert_eq!(prepared, op_hashes(&["a1"]));
+    assert_eq!(prepared.deps, op_hashes(&["a1"]));
 }
 
 #[test]
@@ -363,8 +360,8 @@ fn each_operation_is_validated_by_the_rules_it_names() {
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
     // A tool tells them apart by the rules each was written under.
     let read = store
-        .operations
-        .logs(&topic)
+        .logs
+        .whole_logs(&topic)
         .unwrap()
         .remove(0)
         .ops
@@ -375,12 +372,12 @@ fn each_operation_is_validated_by_the_rules_it_names() {
         vec![read.rules]
     );
     // What this device writes is under its own bundle's rules.
-    let refused = store.operations.prepare(
+    let refused = store.draft(
         &topic,
         &author(ANNA),
         "add-item",
-        &json!({ "text": long }),
-        &[],
+        json!({ "text": long }),
+        Vec::new(),
     );
     assert!(matches!(
         refused,
@@ -388,13 +385,12 @@ fn each_operation_is_validated_by_the_rules_it_names() {
     ));
     assert!(
         store
-            .operations
-            .prepare(
+            .draft(
                 &topic,
                 &author(ANNA),
                 "add-item",
-                &json!({ "text": "pa" }),
-                &[]
+                json!({ "text": "pa" }),
+                Vec::new(),
             )
             .is_ok()
     );
@@ -439,16 +435,15 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
         assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
         // It keeps writing under its own rules, building on what it reads.
         let prepared = store
-            .operations
-            .prepare(
+            .draft(
                 &topic,
                 &author(ANNA),
                 "add-item",
-                &json!({ "text": "un text llarg" }),
-                &[],
+                json!({ "text": "un text llarg" }),
+                Vec::new(),
             )
             .unwrap();
-        assert_eq!(prepared, op_hashes(&["a1"]));
+        assert_eq!(prepared.deps, op_hashes(&["a1"]));
         topic
     };
     // The device moves to the new version's bundle: what waited is
@@ -773,10 +768,10 @@ fn a_topic_type_the_rules_dropped_can_not_be_opened() {
     );
     let reopened = ToolStore::new(things, database()).unwrap();
     assert!(matches!(
-        reopened.operations.topic("items", ""),
+        reopened.topics.topic("items", ""),
         Err(StoreError::UnknownTopicType(_))
     ));
-    assert!(reopened.operations.topics().unwrap().is_empty());
+    assert!(reopened.topics.subscribed().unwrap().is_empty());
 }
 
 #[test]

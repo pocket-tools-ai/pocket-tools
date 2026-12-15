@@ -30,9 +30,8 @@ pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use tool_relay::testing;
 pub use tool_store::{
     CHANGE_REQUEST_OP_TYPE, Call, ChangeRequest, DECLINE_OP_TYPE, Database, DatabaseError,
-    HostCall, OperationsStore, Rejection, RequestState, Status, StoreCall, StoreError, StoredBlob,
-    ToolStore, Topic, VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsEvent,
-    VersionsStore,
+    HostCall, Logs, Rejection, RequestState, Status, StoreCall, StoreError, StoredBlob, ToolStore,
+    Topic, VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsEvent, VersionsStore,
 };
 pub use topics::{ToolTopic, TopicLogs};
 pub use versions::{Update, VersionsTopic, published_by_its_author};

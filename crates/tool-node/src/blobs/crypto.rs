@@ -78,7 +78,7 @@ impl ToolBlobs {
         if let Some(open) = self.open_spaces.get(&topic).await {
             return Ok(Some(open));
         }
-        match self.sync.store.operations.topic_type(&topic)? {
+        match self.sync.store.topics.topic_type(&topic)? {
             Some(_) => Ok(None),
             None => Err(StoreError::UnknownTopic(topic.to_string()).into()),
         }
@@ -130,7 +130,7 @@ impl ToolBlobs {
             Some(stored) => stored.private_topic,
             // It arrived from someone else: the operation that names it
             // says where it belongs.
-            None => store.operations.topic_naming_blob(hash)?,
+            None => store.topic_naming_blob(hash)?,
         };
         let bytes = match self.space_of(private_topic).await {
             Ok(Some(open)) => decrypt(&*open.space.joined().await?, &bytes)

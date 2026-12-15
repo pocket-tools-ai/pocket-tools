@@ -28,7 +28,7 @@ fn nth_in_turns(nth: usize) -> ReceivedOp {
 }
 
 fn items(store: &ToolStore) -> TopicId {
-    store.operations.topic("items", "").unwrap().id
+    store.topics.topic("items", "").unwrap().id
 }
 
 fn timed<T>(work: impl FnOnce() -> T) -> (T, Duration) {
@@ -69,15 +69,13 @@ fn how_long_a_growing_topic_takes() {
 
         let (draft, took) = timed(|| {
             let payload = json!({ "text": "pa" });
-            store
-                .operations
-                .prepare(&topic, &author("marta"), "add-item", &payload, &[])
+            store.draft(&topic, &author("marta"), "add-item", payload, Vec::new())
         });
         draft.unwrap();
         report(&format!("draft, the topic holding {checkpoint}"), took);
     }
 
-    let logs = &store.operations;
+    let logs = &store.logs;
     let all_logs = average(20, || {
         assert_eq!(
             logs.all_logs_for_topic(&topic).unwrap().len(),
@@ -143,7 +141,7 @@ fn how_long_held_operations_take() {
         held / (HELD as u32 - 1),
     );
     let ((), woke) = timed(|| store.receive(&topic, &nth(0)).unwrap());
-    let logs = store.operations.all_logs_for_topic(&topic).unwrap();
+    let logs = store.logs.all_logs_for_topic(&topic).unwrap();
     assert_eq!(logs[0].length, HELD);
     report(
         &format!("receive the one that wakes all {}", HELD - 1),
