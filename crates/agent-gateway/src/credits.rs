@@ -81,6 +81,14 @@ pub(crate) struct Plans {
 }
 
 /// Who pays for one call, for as long as it lasts.
+/// What came of taking what a call cost.
+pub(crate) enum Charged {
+    CreditsLeft,
+    UsedUp,
+    /// RevenueCat could not be reached, or refused the gateway.
+    NotTaken,
+}
+
 pub(crate) struct Payer {
     plans: Arc<Plans>,
     account: String,
@@ -90,7 +98,7 @@ pub(crate) struct Payer {
 impl Payer {
     /// Takes what the call cost so far. Says whether the account has
     /// anything left.
-    pub async fn charge(&self, credits: u64) -> bool {
+    pub async fn charge(&self, credits: u64) -> Charged {
         self.plans.charge(&self.account, credits).await
     }
 }
@@ -211,9 +219,9 @@ impl Plans {
         Ok(())
     }
 
-    async fn charge(&self, account: &str, credits: u64) -> bool {
+    async fn charge(&self, account: &str, credits: u64) -> Charged {
         if credits == 0 {
-            return true;
+            return Charged::CreditsLeft;
         }
         let left = match self.take(account, credits).await {
             Ok(Some(left)) => left,
@@ -225,13 +233,21 @@ impl Plans {
                 0
             }
             Err(why) => {
-                // The call is made: it went unpaid.
                 tracing::warn!("RevenueCat took nothing for a call: {why}");
-                return true;
+                // The call is made and went unpaid. Nothing more is served on
+                // what was remembered of the account: the next call asks
+                // RevenueCat, and is refused for as long as it is down.
+                let mut remembered = self.left.lock().expect("nothing panics while holding it");
+                remembered.remove(account);
+                return Charged::NotTaken;
             }
         };
         self.remember(account, left);
-        left > 0
+        if left > 0 {
+            Charged::CreditsLeft
+        } else {
+            Charged::UsedUp
+        }
     }
 
     async fn take_the_rest(&self, account: &str) -> Result<(), String> {

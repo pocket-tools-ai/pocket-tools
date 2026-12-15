@@ -208,6 +208,7 @@ pub struct Ledger {
     plan_gives: i64,
     /// The purchases handed over: the headers and the body of each.
     pub purchases: Arc<Mutex<Vec<Call>>>,
+    down: Arc<std::sync::atomic::AtomicBool>,
 }
 
 pub const CURRENCY: &str = "CRD";
@@ -218,6 +219,22 @@ impl Ledger {
             plan_gives: credits,
             ..Ledger::default()
         }
+    }
+
+    /// From now on RevenueCat answers nothing, until it is `up` again.
+    pub fn go_down(&self) {
+        self.down.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn come_back_up(&self) {
+        self.down.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    fn is_down(&self) -> Result<(), (StatusCode, Json<Value>)> {
+        if self.down.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err((StatusCode::SERVICE_UNAVAILABLE, Json(json!({}))));
+        }
+        Ok(())
     }
 
     /// What a customer has, if RevenueCat ever heard of them.
@@ -253,6 +270,7 @@ impl Ledger {
             Path((project, customer)): Path<(String, String)>,
             headers: HeaderMap,
         ) -> Result<Json<Value>, Refused> {
+            ledger.is_down()?;
             secret(&headers)?;
             assert_eq!(project, "the-project");
             let credits = ledger.credits(&customer);
@@ -265,6 +283,7 @@ impl Ledger {
             headers: HeaderMap,
             Json(body): Json<Value>,
         ) -> Result<Json<Value>, Refused> {
+            ledger.is_down()?;
             secret(&headers)?;
             let by = body["adjustments"][CURRENCY].as_i64().unwrap();
             let mut credits = ledger.credits.lock().unwrap();
