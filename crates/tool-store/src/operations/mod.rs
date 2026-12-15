@@ -207,6 +207,13 @@ impl OperationsStore {
         Ok(queries::authors(&self.database().connection, topic)?)
     }
 
+    /// Everyone with a valid operation in any of the tool's own topics.
+    pub(crate) fn authors_of_every_topic(&self) -> Result<Vec<String>, StoreError> {
+        Ok(queries::authors_of_every_topic(
+            &self.database().connection,
+        )?)
+    }
+
     /// Every author's log in the topic, as they are now.
     pub fn logs(&self, topic: &TopicId) -> Result<Vec<Log>, StoreError> {
         let database = self.database();
@@ -389,6 +396,53 @@ mod tests {
             blobs: Vec::new(),
             rules: tool.rules_hash().to_string(),
         }
+    }
+
+    #[test]
+    fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
+        let tool = list_tool();
+        let database = Database::open_in_memory().unwrap();
+        let store = crate::ToolStore::new(tool.clone(), database).unwrap();
+        assert_eq!(store.every_author().unwrap(), vec![AUTHOR]);
+
+        let versions_topic = store.versions_topic_id();
+        store
+            .receive(&versions_topic, 0, &version_op(&tool))
+            .unwrap();
+        let asks = versions::VersionOp::ChangeRequest {
+            bundle: tool.bundle().hash(),
+            rules: tool.rules_hash(),
+            based_on: "version-1".to_string(),
+        };
+        let change_request = Op {
+            hash: "request-1".to_string(),
+            author: "pau".to_string(),
+            timestamp: 1,
+            op_type: asks.op_type().to_string(),
+            payload: asks.payload(),
+            deps: Vec::new(),
+            blobs: asks.blobs(),
+            rules: String::new(),
+        };
+        store.receive(&versions_topic, 0, &change_request).unwrap();
+        let items = store.operations.topic("items", "").unwrap();
+        let from_joan = from_peer(&tool, 0, "pomes", &[]);
+        store.receive(&items.id, 0, &from_joan).unwrap();
+        let refused_by_the_rules = Op {
+            hash: "n0".to_string(),
+            author: "nobody".to_string(),
+            ..from_peer(&tool, 0, " ", &[])
+        };
+        store.receive(&items.id, 0, &refused_by_the_rules).unwrap();
+        // The tool's author writes in its own topics too, and is there once.
+        let from_the_author = Op {
+            hash: "a0".to_string(),
+            author: AUTHOR.to_string(),
+            ..from_peer(&tool, 0, "pa", &[])
+        };
+        store.receive(&items.id, 0, &from_the_author).unwrap();
+
+        assert_eq!(store.every_author().unwrap(), vec![AUTHOR, "pau", "joan"]);
     }
 
     // Here and not with the other tests: through `receive` nothing is left

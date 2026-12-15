@@ -103,4 +103,22 @@ impl ToolStore {
             self.operations.authors(topic)
         }
     }
+
+    /// Everyone who has written in the tool: its author, and whoever has a
+    /// valid operation in the versions topic or in any of the tool's own.
+    pub fn every_author(&self) -> Result<Vec<String>, StoreError> {
+        let genesis = self.tool.genesis();
+        let mut authors: Vec<String> = genesis
+            .map(|genesis| genesis.author.clone())
+            .into_iter()
+            .collect();
+        let in_the_versions_topic = self.versions.authors()?;
+        let in_its_own_topics = self.operations.authors_of_every_topic()?;
+        for author in in_the_versions_topic.into_iter().chain(in_its_own_topics) {
+            if !authors.contains(&author) {
+                authors.push(author);
+            }
+        }
+        Ok(authors)
+    }
 }

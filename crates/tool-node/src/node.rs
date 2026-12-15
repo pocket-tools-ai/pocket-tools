@@ -4,7 +4,7 @@ use iroh::EndpointAddr;
 use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy};
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use tokio::sync::broadcast;
+use tokio::{sync::broadcast, task::AbortHandle};
 use tool::{Tool, TopicId};
 
 use crate::{
@@ -12,7 +12,7 @@ use crate::{
     ToolBlobs, ToolStore, ToolTopic, Topic, VersionsTopic,
     ephemeral::Ephemeral,
     open_topic::OpenTopics,
-    peers::Peers,
+    peers::dial_authors,
     relay::{NodeRelay, SyncedTopics},
     spaces::{OpenSpaces, ToolSpaces, space_error, to_hex},
     topics::ToolTopics,
@@ -53,6 +53,8 @@ pub struct ToolNode {
     blobs: ToolBlobs,
     relay: NodeRelay,
     ephemeral: Ephemeral,
+    /// Only with an iroh relay to dial them through.
+    dialing_authors: Option<AbortHandle>,
     pool: sqlx::SqlitePool,
 }
 
@@ -137,9 +139,7 @@ impl ToolNode {
         let pool = open_pool(&dir.join(NETWORK_DATABASE)).await?;
         let p2panda = spawn_p2panda(store.tool(), &credentials, &pool, iroh_relay.as_ref()).await?;
         let logs = SqliteStore::from_pool(pool.clone());
-        let me = credentials.verifying_key();
-        let peers = iroh_relay.map(|url| Arc::new(Peers::new(p2panda.clone(), url, me)));
-        let me = me.to_hex();
+        let me = credentials.verifying_key().to_hex();
 
         let open_spaces = Arc::<OpenSpaces<Envelope>>::default();
         let blob_relay = relays.as_ref().map(|relays| relays.blobs.clone());
@@ -155,23 +155,14 @@ impl ToolNode {
         let relay = NodeRelay::new(relays.as_ref(), &logs);
         let ephemeral = Ephemeral::new(store.clone(), me.clone());
         // The author's versions first: everything else is validated by them.
-        let versions = VersionsTopic::open(
-            &p2panda,
-            &store,
-            blobs.device(),
-            &relay,
-            &peers,
-            &ephemeral,
-            &me,
-        )
-        .await?;
+        let versions =
+            VersionsTopic::open(&p2panda, &store, blobs.device(), &relay, &ephemeral, &me).await?;
         let topics = Arc::new(ToolTopics {
             open_topics: OpenTopics::default(),
             p2panda: p2panda.clone(),
             store: store.clone(),
             blobs: blobs.device().clone(),
             relay: relay.clone(),
-            peers: peers.clone(),
             ephemeral: ephemeral.clone(),
             me: me.clone(),
         });
@@ -182,7 +173,6 @@ impl ToolNode {
             store: store.clone(),
             blobs: blobs.device().clone(),
             relay: relay.clone(),
-            peers: peers.clone(),
             ephemeral: ephemeral.clone(),
             me,
             members_changed: broadcast::channel(MEMBER_CHANGES_KEPT).0,
@@ -191,6 +181,10 @@ impl ToolNode {
             versions: versions.importer(),
             topics: topics.clone(),
             spaces: spaces.clone(),
+        });
+        let dialing_authors = iroh_relay.map(|url| {
+            let me = credentials.verifying_key();
+            dial_authors(p2panda.clone(), url, me, store.clone())
         });
         let node = ToolNode {
             p2panda,
@@ -202,18 +196,9 @@ impl ToolNode {
             blobs,
             relay,
             ephemeral,
+            dialing_authors,
             pool,
         };
-        // The author is the one everyone who has the tool hears from.
-        if let Some(peers) = &peers
-            && let Some(author) = node
-                .store
-                .tool()
-                .genesis()
-                .and_then(|g| g.author.parse().ok())
-        {
-            peers.meet(author).await;
-        }
         for topic in node.store.operations.topics()? {
             if node.store.operations.is_private(&topic.topic_type)? {
                 node.spaces.wait_to_join(&topic).await?;
@@ -353,6 +338,9 @@ impl ToolNode {
     pub async fn close(&self) {
         self.blobs.stop();
         self.relay.stop();
+        if let Some(dialing_authors) = &self.dialing_authors {
+            dialing_authors.abort();
+        }
         self.versions.close().await;
         self.topics.close().await;
         self.spaces.close().await;
