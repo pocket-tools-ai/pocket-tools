@@ -8,7 +8,7 @@ pub mod rules;
 mod causal_past;
 
 use super::OperationsStore;
-use crate::store::{Database, Status, StoreError, StoredOp, versions};
+use crate::{Database, Status, StoreError, StoredOp, versions};
 pub use causal_past::CausalPast;
 
 /// What one step decides about an operation.

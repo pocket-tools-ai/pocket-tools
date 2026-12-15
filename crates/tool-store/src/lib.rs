@@ -13,12 +13,20 @@ pub use error::{Rejection, StoreError};
 pub use operations::{OperationsStore, validation};
 pub use status::Status;
 pub use topic::Topic;
-pub use versions::VersionsStore;
+pub use versions::{
+    CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, RequestState, VERSION_OP_TYPE, Version,
+    VersionOp, VersionRejection, VersionsEvent, VersionsStore,
+};
 
 use std::sync::Arc;
 
+pub use tool::{
+    Op, TopicId,
+    api::{Log, LoggedOp, NewOperations, TopicLog},
+};
+
 use database::SharedDatabase;
-use tool::{BlobHash, Op, Tool, TopicId};
+use tool::{BlobHash, Tool};
 
 /// The tool's versions and the operations of its own topics.
 /// Cheap to clone: every clone is the same data.

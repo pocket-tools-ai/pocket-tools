@@ -272,7 +272,7 @@ impl OperationsStore {
     }
 
     /// Every valid operation that names blobs, with its topic.
-    pub(crate) fn ops_naming_blobs(&self) -> Result<Vec<(TopicId, Op)>, StoreError> {
+    pub fn ops_naming_blobs(&self) -> Result<Vec<(TopicId, Op)>, StoreError> {
         let naming = self.database().naming_blobs()?;
         Ok(naming
             .into_iter()

@@ -8,7 +8,7 @@ use super::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, RequestState, VERSION_OP_TYPE, Version,
     VersionOp, VersionRejection, VersionsEvent,
 };
-use crate::store::{
+use crate::{
     Rejection, Status, StoreError,
     database::{DatabaseError, SharedDatabase},
 };
@@ -541,7 +541,7 @@ impl VersionsStore {
 
     /// Every valid version and change request, with who wrote it: each
     /// names a bundle.
-    pub(crate) fn naming_bundles(&self) -> Result<Vec<NamesBundle>, StoreError> {
+    pub fn naming_bundles(&self) -> Result<Vec<NamesBundle>, StoreError> {
         let database = self.database.lock();
         let valid = list(
             &database.connection,
@@ -578,7 +578,7 @@ impl VersionsStore {
 }
 
 /// A valid operation of the versions topic that names a bundle.
-pub(crate) struct NamesBundle {
+pub struct NamesBundle {
     pub hash: String,
     pub author: String,
     pub bundle: BundleHash,

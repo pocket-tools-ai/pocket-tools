@@ -54,7 +54,7 @@ async fn making_a_tool_makes_this_device_its_author() {
 
     // Its first version is published: it pins the bundle the tool runs.
     let node = marta.tools.open(&compra).await.unwrap();
-    let versions = node.store().versions().unwrap();
+    let versions = node.store().versions.published().unwrap();
     assert_eq!(versions.len(), 1);
     assert_eq!(versions[0].bundle, record(&marta, &compra).bundle_hash);
     assert_eq!(versions[0].rules, tool.rules_hash());
@@ -230,6 +230,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
         let topic = node.topic("items", "").await.unwrap();
         let ous = node
             .store()
+            .operations
             .logs(&topic.id)
             .unwrap()
             .into_iter()
@@ -246,7 +247,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     // Joan's old interface never reads what the new rules made.
     until("Marta's new version reaches Joan", async || {
         let node = joan.tools.node(&joans).await.unwrap();
-        (node.store().versions().unwrap().len() == 2).then_some(())
+        (node.store().versions.published().unwrap().len() == 2).then_some(())
     })
     .await;
     let read_by_old = items(&joan, &joans).await;
@@ -291,7 +292,7 @@ async fn rules_that_were_replaced_do_not_come_back() {
     assert!(undone.is_err(), "{undone:?}");
     assert_eq!(record(&marta, &compra), with_quantities);
     let node = marta.tools.open(&compra).await.unwrap();
-    assert_eq!(node.store().versions().unwrap().len(), 2);
+    assert_eq!(node.store().versions.published().unwrap().len(), 2);
     marta.close().await;
 }
 
@@ -315,10 +316,10 @@ async fn only_the_author_publishes_versions() {
         .await;
     assert!(forged.is_err());
     until("Marta's version reaches Joan", async || {
-        (!node.store().versions().unwrap().is_empty()).then_some(())
+        (!node.store().versions.published().unwrap().is_empty()).then_some(())
     })
     .await;
-    assert_eq!(node.store().versions().unwrap().len(), 1);
+    assert_eq!(node.store().versions.published().unwrap().len(), 1);
     assert_eq!(file_of(&joan, &joans, "index.html").await, "<h1>Hola</h1>");
     marta.close().await;
     joan.close().await;
@@ -329,7 +330,7 @@ async fn only_the_author_publishes_versions() {
 async fn until_refused(device: &Device, tool_id: &str, count: usize) {
     until("the version is refused", async || {
         let node = device.tools.node(tool_id).await.unwrap();
-        let arrived = node.store().versions().unwrap().len() == count;
+        let arrived = node.store().versions.published().unwrap().len() == count;
         let running = record(device, tool_id).bundle_hash;
         let refused = matches!(node.update(running).await.unwrap(), Update::Refused(_));
         (arrived && refused).then_some(())

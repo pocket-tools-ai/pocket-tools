@@ -118,14 +118,15 @@ impl Tools {
     ) -> tokio::task::JoinHandle<()> {
         let tool_id = node.store().tool().network_id().to_string();
         // Listening before the first read, so nothing in between is missed.
-        let mut events = node.store().versions_events();
+        let mut events = node.store().versions.events();
         let store = node.store().clone();
         let list = self.change_requests.clone();
         let blobs = self.blobs.clone();
         tokio::spawn(async move {
             let mut awaited = HashSet::new();
             loop {
-                let (Ok(versions), Ok(requests)) = (store.versions(), store.change_requests())
+                let (Ok(versions), Ok(requests)) =
+                    (store.versions.published(), store.versions.change_requests())
                 else {
                     return;
                 };

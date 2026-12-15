@@ -13,7 +13,7 @@
 //! every version of it: only the author publishes versions and answers
 //! requests, and only others ask for changes.
 
-pub(crate) mod store;
+pub mod store;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};

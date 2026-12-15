@@ -2,7 +2,10 @@
 //! it, and publishing to it. Everything a topic runs while it is open is
 //! kept in one place, and ends with it.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::{HashMap, hash_map::Entry},
+    sync::Arc,
+};
 
 use futures::Stream;
 use p2panda::{
@@ -114,8 +117,8 @@ impl OpenTopics {
     pub(crate) async fn open_versions(&self) -> Result<(), ToolNodeError> {
         let mut open = self.open.lock().await;
         let topic_id = self.store.versions_topic_id();
-        if !open.contains_key(&topic_id) {
-            open.insert(topic_id, self.open_stream(topic_id, None).await?);
+        if let Entry::Vacant(closed) = open.entry(topic_id) {
+            closed.insert(self.open_stream(topic_id, None).await?);
         }
         Ok(())
     }

@@ -23,7 +23,7 @@ async fn ask_for(device: &Device, tool_id: &str, files: BTreeMap<String, Vec<u8>
     // to have arrived from the author.
     let node = device.tools.open(tool_id).await.unwrap();
     until("the author's version reaches the device", async || {
-        node.store().can_write().unwrap().then_some(())
+        node.store().versions.can_write().unwrap().then_some(())
     })
     .await;
     device.tools.close(tool_id).await;

@@ -265,8 +265,8 @@ impl Tools {
 /// Every log of the tool's own topics, with its length now.
 fn every_log(store: &tool_node::ToolStore) -> Result<Vec<NewOperations>, tool_node::StoreError> {
     let mut logs = Vec::new();
-    for topic in store.topics()? {
-        for log in store.all_logs_for_topic(&topic.id)? {
+    for topic in store.operations.topics()? {
+        for log in store.operations.all_logs_for_topic(&topic.id)? {
             logs.push(NewOperations {
                 topic_id: topic.id.to_string(),
                 log_id: log.log_id,
@@ -310,7 +310,9 @@ mod tests {
         assert!(device.tools.node(&compra).await.is_err());
         let versions = device
             .tools
-            .with_node(tool, async |node| node.store().versions.published().unwrap().len())
+            .with_node(tool, async |node| {
+                node.store().versions.published().unwrap().len()
+            })
             .await
             .unwrap();
         assert_eq!(versions, 1);

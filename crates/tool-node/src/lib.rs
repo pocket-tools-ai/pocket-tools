@@ -7,7 +7,6 @@ mod open_topics;
 mod peers;
 mod relay;
 mod spaces;
-mod store;
 #[cfg(feature = "testing")]
 pub mod testing;
 mod topics;
@@ -24,16 +23,14 @@ pub use p2panda_core::SeqNum;
 pub use relay::{
     AuthorLog, BlobRelay, Heights, OperationRelay, RelayedOperation, Relays, Synced, encoded_length,
 };
-pub use store::{
-    Database, DatabaseError, OperationsStore, Rejection, Status, StoreError, StoredOp, ToolStore,
-    Topic, VersionsStore, validation,
-    versions::{
-        CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, RequestState, VERSION_OP_TYPE,
-        Version, VersionOp, VersionRejection, VersionsEvent,
-    },
-};
 pub use tool::Op;
 pub use tool::TopicId;
 pub use tool::api::{Log, LoggedOp, Member, NewOperations, TopicLog};
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
+pub use tool_store::{
+    CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, Database, DatabaseError,
+    OperationsStore, Rejection, RequestState, Status, StoreError, StoredOp, ToolStore, Topic,
+    VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsEvent, VersionsStore,
+    validation,
+};
 pub use versions::{Update, published_by_its_author};

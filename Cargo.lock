@@ -9612,7 +9612,6 @@ dependencies = [
  "p2panda",
  "p2panda-core",
  "p2panda-store",
- "rusqlite",
  "serde",
  "serde_bytes",
  "serde_json",
@@ -9623,6 +9622,22 @@ dependencies = [
  "tokio-stream",
  "tool",
  "tool-node",
+ "tool-store",
+]
+
+[[package]]
+name = "tool-store"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "futures",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tool",
 ]
 
 [[package]]

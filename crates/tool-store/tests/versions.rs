@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::json;
 use tool::{Tool, ToolBundle};
-use tool_node::{Database, Op, Rejection, RequestState, StoreError, ToolStore, TopicId};
+use tool_store::{Database, Op, Rejection, RequestState, StoreError, ToolStore, TopicId};
 
 const AUTHOR: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
 const ANNA: &str = "00000000000000000000000000000000000000000000000000000000000000bb";
@@ -147,7 +147,7 @@ fn only_the_author_publishes_versions() {
 
     // Nobody but the author can even prepare one.
     let fresh = self::store(first());
-    let mine = tool_node::VersionOp::Version {
+    let mine = tool_store::VersionOp::Version {
         bundle: "b".repeat(64).parse().unwrap(),
         rules: first().rules_hash(),
         accepts: None,
@@ -210,7 +210,7 @@ fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
 
     // The author's own device does not begin it another way either.
     let fresh = self::store(first());
-    let mut mine = tool_node::VersionOp::Version {
+    let mut mine = tool_store::VersionOp::Version {
         bundle: "b".repeat(64).parse().unwrap(),
         rules: stricter().rules_hash(),
         accepts: None,
@@ -219,7 +219,7 @@ fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
         fresh.versions.validate_draft(AUTHOR, &mine),
         Err(StoreError::Rejected(Rejection::Version(_)))
     ));
-    let tool_node::VersionOp::Version { rules, .. } = &mut mine else {
+    let tool_store::VersionOp::Version { rules, .. } = &mut mine else {
         unreachable!()
     };
     *rules = first().rules_hash();
@@ -458,7 +458,7 @@ fn rules_that_were_replaced_do_not_come_back() {
     let fresh = self::store(stricter());
     release(&fresh, "v1", 0, &first(), &[]);
     release(&fresh, "v2", 1, &stricter(), &["v1"]);
-    let mut mine = tool_node::VersionOp::Version {
+    let mut mine = tool_store::VersionOp::Version {
         bundle: "c".repeat(64).parse().unwrap(),
         rules: first().rules_hash(),
         accepts: None,
@@ -468,7 +468,7 @@ fn rules_that_were_replaced_do_not_come_back() {
         Err(StoreError::Rejected(Rejection::Version(_)))
     ));
     // The rules it has now, with another look, are no change of rules.
-    let tool_node::VersionOp::Version { rules, .. } = &mut mine else {
+    let tool_store::VersionOp::Version { rules, .. } = &mut mine else {
         unreachable!()
     };
     *rules = stricter().rules_hash();
@@ -540,13 +540,13 @@ fn anyone_but_the_author_asks_for_changes() {
     assert!(open().is_empty());
 
     // Before anything is signed, too.
-    let mut mine = tool_node::VersionOp::ChangeRequest {
+    let mut mine = tool_store::VersionOp::ChangeRequest {
         bundle: "c".repeat(64).parse().unwrap(),
         rules: first().rules_hash(),
         based_on: "v2".to_string(),
     };
     store.versions.validate_draft("ferran", &mine).unwrap();
-    let tool_node::VersionOp::ChangeRequest { based_on, .. } = &mut mine else {
+    let tool_store::VersionOp::ChangeRequest { based_on, .. } = &mut mine else {
         unreachable!()
     };
     *based_on = "r1".to_string();
@@ -566,7 +566,7 @@ fn the_author_publishes_versions_and_does_not_ask() {
         .unwrap();
 
     // A version can only accept a change request it builds on.
-    let mut nothing = tool_node::VersionOp::Version {
+    let mut nothing = tool_store::VersionOp::Version {
         bundle: restyled().bundle().hash(),
         rules: restyled().rules_hash(),
         accepts: Some("v1".to_string()),
@@ -575,7 +575,7 @@ fn the_author_publishes_versions_and_does_not_ask() {
         store.versions.validate_draft(AUTHOR, &nothing),
         Err(StoreError::Rejected(Rejection::Version(_)))
     ));
-    let tool_node::VersionOp::Version { accepts, .. } = &mut nothing else {
+    let tool_store::VersionOp::Version { accepts, .. } = &mut nothing else {
         unreachable!()
     };
     *accepts = Some("r1".to_string());
@@ -583,7 +583,7 @@ fn the_author_publishes_versions_and_does_not_ask() {
 
     // The author's own request is refused, and so is a version of theirs
     // that accepts what is not a request.
-    let own = tool_node::VersionOp::ChangeRequest {
+    let own = tool_store::VersionOp::ChangeRequest {
         bundle: "c".repeat(64).parse().unwrap(),
         rules: first().rules_hash(),
         based_on: "v1".to_string(),
@@ -634,7 +634,7 @@ fn the_author_answers_each_request_once() {
     assert!(matches!(
         store.versions.validate_draft(
             AUTHOR,
-            &tool_node::VersionOp::Decline {
+            &tool_store::VersionOp::Decline {
                 declines: "v1".to_string()
             }
         ),
@@ -654,7 +654,7 @@ fn the_author_answers_each_request_once() {
     assert!(matches!(
         store.versions.validate_draft(
             AUTHOR,
-            &tool_node::VersionOp::Decline {
+            &tool_store::VersionOp::Decline {
                 declines: "r1".to_string()
             }
         ),
