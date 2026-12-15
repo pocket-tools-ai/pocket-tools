@@ -223,7 +223,7 @@ impl ToolBlobs for Tools {
     /// open.
     async fn tool_blob(&self, tool_id: &str, blob: &BlobHash) -> Option<ShownBlob> {
         let node = self.node(tool_id).await.ok()?;
-        let shown = node.blob(blob).await.ok()??;
+        let shown = node.blobs().read(blob).await.ok()??;
         Some((shown.bytes, shown.mime))
     }
 

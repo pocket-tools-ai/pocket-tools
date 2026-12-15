@@ -124,7 +124,9 @@ impl Tools {
         let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
         let rules = next.rules_hash();
         self.with_node(running.clone(), async |node| {
-            node.publish_version(bundle_hash, rules, accepts).await?;
+            node.versions()
+                .publish_version(bundle_hash, rules, accepts)
+                .await?;
             Ok::<_, ToolsError>(bundle_hash)
         })
         .await?
@@ -141,7 +143,7 @@ impl Tools {
         }
         let tool = self.get(tool_id).await?;
         let bundle = record.bundle_hash;
-        self.with_node(tool, async |node| node.upload_bundle(bundle).await)
+        self.with_node(tool, async |node| node.blobs().upload_bundle(bundle).await)
             .await??;
         Ok(bundle)
     }

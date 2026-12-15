@@ -7,7 +7,7 @@
 use serde::Serialize;
 
 use tool::{BundleHash, ToolBundle};
-use tool_node::{Member, Op, StoreError, Topic};
+use tool_node::{Member, Op, ToolNodeError, Topic};
 
 use super::{Tools, ToolsError, versions::next_version};
 
@@ -49,7 +49,7 @@ impl Tools {
         let rules = next.rules_hash();
         let change_request = self
             .with_node(current, async |node| {
-                let versions = node.store().versions.published()?;
+                let versions = node.versions().list_versions()?;
                 let based_on = versions
                     .iter()
                     .rev()
@@ -63,7 +63,8 @@ impl Tools {
                 // Kept until the request names it, which takes it to the author.
                 let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
                 let request =
-                    node.publish_change_request(bundle_hash, rules, &based_on.hash);
+                    node.versions()
+                        .request_change(bundle_hash, rules, &based_on.hash);
                 Ok::<_, ToolsError>(request.await?)
             })
             .await??;
@@ -79,22 +80,21 @@ impl Tools {
         let tool = self.get(tool_id).await?;
         let read = self.with_node(tool, async |node| {
             let mut data = Vec::new();
-            for topic in node.store().operations.topics()? {
-                let logs = node.store().operations.logs(&topic.id)?;
+            for topic in node.list_topics()? {
+                let (logs, members) = match node.open_space(&topic.id).await {
+                    Ok(space) => (space.logs()?, space.members().borrow().clone()),
+                    Err(_) => (node.open_topic(&topic.id).await?.logs()?, Vec::new()),
+                };
                 let mut ops: Vec<Op> = logs.into_iter().flat_map(|log| log.ops).collect();
                 // Stable, so each author's operations keep their order.
                 ops.sort_by_key(|op| op.timestamp);
-                let members = match node.members(&topic.id).await {
-                    Ok(members) => members.borrow().clone(),
-                    Err(_) => Vec::new(),
-                };
                 data.push(TopicData {
                     topic,
                     ops,
                     members,
                 });
             }
-            Ok::<_, StoreError>(data)
+            Ok::<_, ToolNodeError>(data)
         });
         Ok(read.await??)
     }

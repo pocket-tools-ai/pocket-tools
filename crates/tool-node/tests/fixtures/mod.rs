@@ -34,8 +34,11 @@ pub async fn open_list_through(
     let node = tool_node::ToolNode::open(tool, credentials.clone(), blobs, relays, None, dir)
         .await
         .unwrap();
-    if node.author() == author && node.store().versions.published().unwrap().is_empty() {
-        node.publish_version(bundle, rules, None).await.unwrap();
+    if node.author() == author && node.versions().list_versions().unwrap().is_empty() {
+        node.versions()
+            .publish_version(bundle, rules, None)
+            .await
+            .unwrap();
     }
     node
 }
@@ -59,7 +62,7 @@ pub async fn blobs_in(dir: &std::path::Path) -> tool_node::Blobs {
 /// Waits until the author's version has reached the device, so it can write.
 pub async fn until_writable(node: &tool_node::ToolNode) {
     tokio::time::timeout(std::time::Duration::from_secs(30), async {
-        while !node.store().versions.can_write().unwrap() {
+        while !node.versions().can_write().unwrap() {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
     })

@@ -185,7 +185,7 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     // Marta's version has to reach Joan for a change to be made on it.
     let node = joan.tools.open(&joans).await.unwrap();
     until("Marta's version reaches Joan", async || {
-        node.store().versions.can_write().unwrap().then_some(())
+        node.versions().can_write().unwrap().then_some(())
     })
     .await;
     joan.tools.close(&joans).await;
@@ -457,7 +457,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     marta.tools.close(&compra).await;
     let node = joan.tools.open(&joans).await.unwrap();
     until("Marta's version reaches Joan", async || {
-        node.store().versions.can_write().unwrap().then_some(())
+        node.versions().can_write().unwrap().then_some(())
     })
     .await;
     joan.tools.close(&joans).await;

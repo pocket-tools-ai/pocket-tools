@@ -14,8 +14,8 @@ use std::{path::Path, sync::Arc, time::Duration};
 use tokio::sync::broadcast::error::RecvError;
 use tool::{BundleHash, Tool};
 
-use crate::Version;
-use crate::{Blobs, Credentials, RelayUrl, Relays, ToolNode, ToolNodeError};
+use super::VersionsTopic;
+use crate::{Blobs, Credentials, RelayUrl, Relays, ToolNode, ToolNodeError, Version};
 
 /// Where a device stands with the author's newest version.
 #[derive(Clone, Debug, PartialEq)]
@@ -56,13 +56,13 @@ fn sound(
     Ok(())
 }
 
-impl ToolNode {
+impl VersionsTopic {
     /// Looks at the versions the author published and, if the newest does
     /// not name the bundle this device runs, checks the one it names, once
     /// it has arrived: the same tool, with the rules the version names,
     /// carrying the rules of every version before it.
     pub async fn update(&self, running: BundleHash) -> Result<Update, ToolNodeError> {
-        let versions = self.store().versions.published()?;
+        let versions = self.list_versions()?;
         let Some(newest) = versions.last() else {
             return Ok(Update::UpToDate);
         };
@@ -70,7 +70,8 @@ impl ToolNode {
             return Ok(Update::UpToDate);
         }
         let bundle = self
-            .blobs()
+            .blobs
+            .blobs
             .read_bundle(newest.bundle)
             .await
             .map_err(|error| ToolNodeError::Blobs(error.to_string()))?;
@@ -88,7 +89,7 @@ impl ToolNode {
             Ok(tool) => tool,
             Err(problems) => return Ok(Update::Refused(problems.to_string())),
         };
-        if let Err(reason) = sound(&tool, self.store().tool(), newest, &versions) {
+        if let Err(reason) = sound(&tool, self.store.tool(), newest, &versions) {
             return Ok(Update::Refused(reason));
         }
         Ok(Update::Ready {
@@ -118,10 +119,10 @@ pub async fn published_by_its_author(
             ToolNode::open(tool, credentials, blobs.clone(), relays, iroh_relay, dir).await?;
         // Listening before the first read, so a version that arrives in between
         // is not missed.
-        let mut events = node.store().versions.events();
+        let mut events = node.versions().events();
         let arrived = async {
             loop {
-                let versions = node.store().versions.published();
+                let versions = node.versions().list_versions();
                 if versions.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
                     return true;
                 }

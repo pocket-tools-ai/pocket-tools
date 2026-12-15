@@ -21,10 +21,9 @@ use tokio::{
     sync::{Notify, watch},
     task::AbortHandle,
 };
-use tool::BundleHash;
 
-use super::{AuthorLog, Heights, OperationRelay, RelayedOperation, upload_blob};
-use crate::{ToolNode, ToolNodeError};
+use super::{AuthorLog, Heights, OperationRelay, RelayedOperation};
+use crate::ToolNodeError;
 
 const POLL_EVERY: Duration = Duration::from_secs(2);
 const MAX_WAIT_AFTER_ERRORS: Duration = Duration::from_secs(30);
@@ -277,55 +276,5 @@ impl Syncing {
             }
             let _ = tokio::time::timeout(wait, wake.notified()).await;
         }
-    }
-}
-
-impl ToolNode {
-    /// Whether the relay holds all this device published in the tool, and
-    /// with it the blobs it names. False without a relay.
-    pub async fn relay_has_all_ours(&self) -> Result<bool, ToolNodeError> {
-        match &self.relay {
-            Some(relay) => relay.holds_all_of(self.credentials.verifying_key()).await,
-            None => Ok(false),
-        }
-    }
-
-    /// Closes once the relay holds all this device published, so whoever the
-    /// tool is shared with gets it even if the person left right away; after
-    /// `limit`, closes anyway and the rest goes next time.
-    pub async fn close_once_delivered(&self, limit: Duration) {
-        self.nudge_relay();
-        let deadline = tokio::time::Instant::now() + limit;
-        while tokio::time::Instant::now() < deadline {
-            match self.relay_has_all_ours().await {
-                Ok(true) => break,
-                Ok(false) => tokio::time::sleep(Duration::from_millis(200)).await,
-                Err(error) => {
-                    eprintln!("{error}");
-                    break;
-                }
-            }
-        }
-        self.close().await;
-    }
-
-    pub(crate) fn nudge_relay(&self) {
-        if let Some(relay) = &self.relay {
-            relay.nudge();
-        }
-    }
-
-    /// Hands every blob of the bundle to the relay. Refused without a relay.
-    pub async fn upload_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
-        let relays = self
-            .relays
-            .as_ref()
-            .ok_or_else(|| ToolNodeError::Relay("there is no relay".to_string()))?;
-        for hash in self.blobs().bundle_blobs(bundle).await {
-            upload_blob(self.blobs(), relays.blobs.as_ref(), hash)
-                .await
-                .map_err(|error| ToolNodeError::Relay(error.to_string()))?;
-        }
-        Ok(())
     }
 }

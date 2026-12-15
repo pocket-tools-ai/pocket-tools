@@ -9,7 +9,7 @@ pub(crate) mod sync;
 pub(crate) mod upload;
 
 pub use fetching::fetch_bundle_from_relay;
-pub use sync::ShownBlob;
+pub use sync::{ShownBlob, ToolBlobs};
 
 use std::{collections::BTreeMap, fmt::Display, io, path::Path, time::Duration};
 

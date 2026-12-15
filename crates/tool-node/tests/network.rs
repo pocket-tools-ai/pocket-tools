@@ -5,7 +5,8 @@ use std::{path::Path, time::Duration};
 use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
 use tool_node::{
-    Credentials, Op, Rejection, StoreError, ToolNode, ToolNodeError, TopicId, testing::MemRelay,
+    Credentials, Op, Rejection, SpaceTopic, StoreError, ToolNode, ToolNodeError, TopicLogs,
+    testing::MemRelay,
 };
 
 /// The list on its author's device.
@@ -18,11 +19,10 @@ async fn open_through(dir: &Path, credentials: &Credentials, relay: &MemRelay) -
     open_list_through(dir, credentials, credentials, Some(relay.relays())).await
 }
 
-/// What `author` published in the topic, as this node has it now.
-fn ops_by(node: &ToolNode, topic: &TopicId, author: &str) -> Vec<Op> {
-    node.store()
-        .operations
-        .logs(topic)
+/// What `author` published in the topic, as the node has it now.
+fn ops_by(topic: &TopicLogs<'_>, author: &str) -> Vec<Op> {
+    topic
+        .logs()
         .unwrap()
         .into_iter()
         .find(|log| log.author == author)
@@ -30,11 +30,11 @@ fn ops_by(node: &ToolNode, topic: &TopicId, author: &str) -> Vec<Op> {
         .unwrap_or_default()
 }
 
-/// What `author` published in the topic, once this node has some of it.
-async fn until_ops_by(node: &ToolNode, topic: &TopicId, author: &str) -> Vec<Op> {
+/// What `author` published in the topic, once the node has some of it.
+async fn until_ops_by(topic: &TopicLogs<'_>, author: &str) -> Vec<Op> {
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            let ops = ops_by(node, topic, author);
+            let ops = ops_by(topic, author);
             if !ops.is_empty() {
                 return ops;
             }
@@ -51,17 +51,12 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
     let network = open(dir.path(), &Credentials::generate()).await;
     let items = network.topic("items", "").await.unwrap();
 
-    let hash = network
-        .publish(
-            &items.id,
-            "add-item",
-            json!({ "text": "pomes" }),
-            Vec::new(),
-        )
+    let hash = items
+        .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
         .unwrap();
 
-    let ops = ops_by(&network, &items.id, &network.author());
+    let ops = ops_by(&items, &network.author());
     assert_eq!(ops.len(), 1);
     assert_eq!(ops[0].hash, hash);
     assert_eq!(ops[0].author, network.author());
@@ -74,21 +69,16 @@ async fn each_operation_depends_on_the_previous_heads() {
     let dir = tempfile::tempdir().unwrap();
     let network = open(dir.path(), &Credentials::generate()).await;
     let items = network.topic("items", "").await.unwrap();
-    let first = network
-        .publish(
-            &items.id,
-            "add-item",
-            json!({ "text": "pomes" }),
-            Vec::new(),
-        )
+    let first = items
+        .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
         .unwrap();
-    network
-        .publish(&items.id, "add-item", json!({ "text": "pa" }), Vec::new())
+    items
+        .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
 
-    let ops = ops_by(&network, &items.id, &network.author());
+    let ops = ops_by(&items, &network.author());
     assert_eq!(ops[1].deps, vec![first]);
     network.close().await;
 }
@@ -98,32 +88,22 @@ async fn rules_reach_what_the_payload_refers_to_through_the_heads() {
     let dir = tempfile::tempdir().unwrap();
     let network = open(dir.path(), &Credentials::generate()).await;
     let items = network.topic("items", "").await.unwrap();
-    let pomes = network
-        .publish(
-            &items.id,
-            "add-item",
-            json!({ "text": "pomes" }),
-            Vec::new(),
-        )
+    let pomes = items
+        .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
         .unwrap();
-    network
-        .publish(&items.id, "add-item", json!({ "text": "pa" }), Vec::new())
+    items
+        .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
 
     // `pomes` is no longer a head: only `pa` is.
-    network
-        .publish(
-            &items.id,
-            "remove-item",
-            json!({ "item": pomes }),
-            Vec::new(),
-        )
+    items
+        .publish("remove-item", json!({ "item": pomes }), Vec::new())
         .await
         .unwrap();
 
-    let ops = ops_by(&network, &items.id, &network.author());
+    let ops = ops_by(&items, &network.author());
     assert_eq!(ops.len(), 3);
     let seen_by_tools = serde_json::to_value(&ops[2]).unwrap();
     assert!(seen_by_tools.get("deps").is_none());
@@ -136,8 +116,8 @@ async fn the_rules_refuse_before_anything_is_signed() {
     let network = open(dir.path(), &Credentials::generate()).await;
     let items = network.topic("items", "").await.unwrap();
 
-    let blank = network
-        .publish(&items.id, "add-item", json!({ "text": "  " }), Vec::new())
+    let blank = items
+        .publish("add-item", json!({ "text": "  " }), Vec::new())
         .await;
     assert!(matches!(
         blank,
@@ -145,8 +125,8 @@ async fn the_rules_refuse_before_anything_is_signed() {
             tool::Rejection::NotTrue(_)
         ))))
     ));
-    let wrong_shape = network
-        .publish(&items.id, "add-item", json!({ "text": 3 }), Vec::new())
+    let wrong_shape = items
+        .publish("add-item", json!({ "text": 3 }), Vec::new())
         .await;
     assert!(matches!(
         wrong_shape,
@@ -155,7 +135,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         ))))
     ));
 
-    assert_eq!(ops_by(&network, &items.id, &network.author()), Vec::new());
+    assert_eq!(ops_by(&items, &network.author()), Vec::new());
     network.close().await;
 }
 
@@ -163,28 +143,23 @@ async fn the_rules_refuse_before_anything_is_signed() {
 async fn everything_is_still_there_after_reopening() {
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
-    let items = {
+    {
         let network = open(dir.path(), &credentials).await;
         let items = network.topic("items", "").await.unwrap();
-        network
-            .publish(
-                &items.id,
-                "add-item",
-                json!({ "text": "pomes" }),
-                Vec::new(),
-            )
+        items
+            .publish("add-item", json!({ "text": "pomes" }), Vec::new())
             .await
             .unwrap();
         network.close().await;
-        items
     };
 
     let reopened = open(dir.path(), &credentials).await;
-    reopened
-        .publish(&items.id, "add-item", json!({ "text": "pa" }), Vec::new())
+    let items = reopened.topic("items", "").await.unwrap();
+    items
+        .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
-    let texts: Vec<_> = ops_by(&reopened, &items.id, &reopened.author())
+    let texts: Vec<_> = ops_by(&items, &reopened.author())
         .into_iter()
         .map(|op| op.payload["text"].clone())
         .collect();
@@ -209,25 +184,21 @@ async fn two_devices_catch_up_through_the_relay() {
     until_writable(&joan).await;
 
     let items = marta.topic("items", "").await.unwrap();
-    marta
-        .publish(
-            &items.id,
-            "add-item",
-            json!({ "text": "pomes" }),
-            Vec::new(),
-        )
+    items
+        .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
         .unwrap();
 
-    joan.topic("items", "").await.unwrap();
-    let seen = until_ops_by(&joan, &items.id, &marta.author()).await;
+    let joans_items = joan.topic("items", "").await.unwrap();
+    let seen = until_ops_by(&joans_items, &marta.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
     assert_eq!(seen[0].author, marta.author());
 
-    joan.publish(&items.id, "add-item", json!({ "text": "pa" }), Vec::new())
+    joans_items
+        .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
-    let seen = until_ops_by(&marta, &items.id, &joan.author()).await;
+    let seen = until_ops_by(&items, &joan.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pa" }));
     assert_eq!(seen[0].deps.len(), 1, "Joan's item builds on Marta's");
 
@@ -243,13 +214,8 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
     let martas = Credentials::generate();
     let marta = open_through(martas_dir.path(), &martas, &relay).await;
     let items = marta.topic("items", "").await.unwrap();
-    marta
-        .publish(
-            &items.id,
-            "add-item",
-            json!({ "text": "pomes" }),
-            Vec::new(),
-        )
+    items
+        .publish("add-item", json!({ "text": "pomes" }), Vec::new())
         .await
         .unwrap();
     // Left at once.
@@ -266,22 +232,22 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
         Some(relay.relays()),
     )
     .await;
-    joan.topic("items", "").await.unwrap();
-    let seen = until_ops_by(&joan, &items.id, &marta.author()).await;
+    let joans_items = joan.topic("items", "").await.unwrap();
+    let seen = until_ops_by(&joans_items, &marta.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
     joan.close().await;
 }
 
-async fn texts_by(node: &ToolNode, topic: &TopicId, author: &str) -> Vec<String> {
-    ops_by(node, topic, author)
+async fn texts_by(topic: &TopicLogs<'_>, author: &str) -> Vec<String> {
+    ops_by(topic, author)
         .iter()
         .map(|op| op.payload["text"].as_str().unwrap_or_default().to_string())
         .collect()
 }
 
-async fn until_texts(node: &ToolNode, topic: &TopicId, author: &str, expected: &[&str]) {
+async fn until_texts(topic: &TopicLogs<'_>, author: &str, expected: &[&str]) {
     tokio::time::timeout(Duration::from_secs(10), async {
-        while texts_by(node, topic, author).await != expected {
+        while texts_by(topic, author).await != expected {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     })
@@ -289,8 +255,8 @@ async fn until_texts(node: &ToolNode, topic: &TopicId, author: &str, expected: &
     .expect("the texts arrived in time");
 }
 
-async fn until_members(node: &ToolNode, topic: &TopicId, expected: usize) {
-    let mut members = node.members(topic).await.unwrap();
+async fn until_members(space: &SpaceTopic<'_>, expected: usize) {
+    let mut members = space.members();
     tokio::time::timeout(
         Duration::from_secs(10),
         members.wait_for(|members| members.len() == expected),
@@ -324,46 +290,46 @@ async fn a_private_topic_reaches_only_its_members() {
     until_writable(&pere).await;
 
     let secrets = marta.create_space("secrets").await.unwrap();
-    let topic = &secrets.id;
     // Marta shares the ref however the tool chooses to.
-    joan.join_space("secrets", *topic).await.unwrap();
-    pere.join_space("secrets", *topic).await.unwrap();
+    let joans_secrets = joan.join_space("secrets", secrets.id()).await.unwrap();
+    let peres_secrets = pere.join_space("secrets", secrets.id()).await.unwrap();
     let joans_bundle = joan.key_bundle().await.unwrap();
-    marta
-        .add_member(topic, &joans_bundle, "write")
-        .await
-        .unwrap();
-    marta
-        .publish(topic, "add-item", json!({ "text": "sorpresa" }), Vec::new())
+    secrets.add_member(&joans_bundle, "write").await.unwrap();
+    secrets
+        .publish("add-item", json!({ "text": "sorpresa" }), Vec::new())
         .await
         .unwrap();
 
-    until_texts(&joan, topic, &marta.author(), &["sorpresa"]).await;
-    until_members(&joan, topic, 2).await;
-    joan.publish(topic, "add-item", json!({ "text": "pastís" }), Vec::new())
+    until_texts(&joans_secrets, &marta.author(), &["sorpresa"]).await;
+    until_members(&joans_secrets, 2).await;
+    joans_secrets
+        .publish("add-item", json!({ "text": "pastís" }), Vec::new())
         .await
         .unwrap();
-    until_texts(&marta, topic, &joan.author(), &["pastís"]).await;
+    until_texts(&secrets, &joan.author(), &["pastís"]).await;
 
     let mut martas_changes = marta.members_changed();
-    marta.remove_member(topic, &joan.author()).await.unwrap();
-    until_members(&marta, topic, 1).await;
+    secrets.remove_member(&joan.author()).await.unwrap();
+    until_members(&secrets, 1).await;
     assert_eq!(
         martas_changes.try_recv().ok(),
-        Some(*topic),
+        Some(secrets.id()),
         "the node tells which topic's members changed"
     );
-    marta
-        .publish(topic, "add-item", json!({ "text": "només jo" }), Vec::new())
+    secrets
+        .publish("add-item", json!({ "text": "només jo" }), Vec::new())
         .await
         .unwrap();
 
     // Long enough for anything that could arrive to arrive.
     tokio::time::sleep(Duration::from_secs(3)).await;
-    assert_eq!(texts_by(&joan, topic, &marta.author()).await, ["sorpresa"]);
-    assert!(texts_by(&pere, topic, &marta.author()).await.is_empty());
+    assert_eq!(
+        texts_by(&joans_secrets, &marta.author()).await,
+        ["sorpresa"]
+    );
+    assert!(texts_by(&peres_secrets, &marta.author()).await.is_empty());
     assert!(
-        pere.members(topic).await.unwrap().borrow().is_empty(),
+        peres_secrets.members().borrow().is_empty(),
         "Pere was never let in"
     );
 

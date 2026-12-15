@@ -3,15 +3,23 @@
 
 pub(crate) mod sync;
 
+use std::sync::Arc;
+
 use iroh_blobs::{Hash as IrohHash, protocol::ChunkRanges};
+use p2panda::VerifyingKey;
+use p2panda_store::SqliteStore;
+use tool::TopicId;
 pub use tool_relay::{
     AuthorLog, BlobRelay, Heights, OperationRelay, RelayedOperation, Relays, Synced, encoded_length,
 };
 
 use crate::{
-    Blobs,
-    blobs::{MAX_BLOB_BYTES, blob_hash},
+    Blobs, ToolNodeError, ToolStore,
+    blobs::{MAX_BLOB_BYTES, blob_hash, upload::upload_named_in_log},
+    envelope::p2panda_topic,
+    peers::Peers,
 };
+use sync::{Imports, RelayHooks, RelaySync};
 
 /// Hands the blob to the relay, unless it has it.
 pub(crate) async fn upload_blob(
@@ -64,4 +72,73 @@ pub(crate) async fn download_blob(
         .import_bao_bytes(hash, ChunkRanges::all(), encoded)
         .await
         .map_err(|error| Missed::Failed(format!("it does not match its hash: {error}")))
+}
+
+/// The node's one sync with the relay, as each of its parts reaches it.
+/// Without a relay, nothing of this does anything. Cheap to clone: every
+/// clone is the same sync.
+#[derive(Clone)]
+pub(crate) struct NodeRelay(Option<Arc<RelaySync>>);
+
+impl NodeRelay {
+    /// Starts keeping the tool in step with `relays`, if given: a log's
+    /// blobs reach the relay before its operations do, and whoever wrote
+    /// what comes from it is dialed through `peers`.
+    pub(crate) fn start(
+        relays: Option<Relays>,
+        store: &ToolStore,
+        blobs: &Blobs,
+        logs: &SqliteStore,
+        peers: Option<Arc<Peers>>,
+    ) -> Self {
+        NodeRelay(relays.map(|relays| {
+            let (store, blobs, blob_relay) = (store.clone(), blobs.clone(), relays.blobs);
+            let hooks = RelayHooks {
+                before_upload: Box::new(move |topic, log, from| {
+                    let (store, blobs, relay) = (store.clone(), blobs.clone(), blob_relay.clone());
+                    Box::pin(async move {
+                        upload_named_in_log(&store, &blobs, relay.as_ref(), topic, log, from).await
+                    })
+                }),
+                heard_from: Box::new(move |author| {
+                    let peers = peers.clone();
+                    Box::pin(async move {
+                        if let Some(peers) = peers {
+                            peers.meet(author).await;
+                        }
+                    })
+                }),
+            };
+            Arc::new(RelaySync::start(relays.operations, logs.clone(), hooks))
+        }))
+    }
+
+    /// From now on the topic is kept in step with the relay too.
+    pub(crate) fn add(&self, topic_id: TopicId, importer: impl Imports + 'static) {
+        if let Some(relay) = &self.0 {
+            relay.add(p2panda_topic(&topic_id), importer);
+        }
+    }
+
+    /// Syncs without waiting for the next round.
+    pub(crate) fn nudge(&self) {
+        if let Some(relay) = &self.0 {
+            relay.nudge();
+        }
+    }
+
+    /// Whether the relay holds all `author` published in the tool, and with
+    /// it the blobs it names. False without a relay.
+    pub(crate) async fn holds_all_of(&self, author: VerifyingKey) -> Result<bool, ToolNodeError> {
+        match &self.0 {
+            Some(relay) => relay.holds_all_of(author).await,
+            None => Ok(false),
+        }
+    }
+
+    pub(crate) fn stop(&self) {
+        if let Some(relay) = &self.0 {
+            relay.stop();
+        }
+    }
 }

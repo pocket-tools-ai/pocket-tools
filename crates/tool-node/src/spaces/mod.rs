@@ -1,16 +1,35 @@
+//! The tool's own private topics: the ones its rules mark private, which
+//! only their members read and write.
+
 pub(crate) mod blob_crypto;
 mod open_space;
 
 pub(crate) use open_space::{OpenSpace, OpenSpaces};
 
-use p2panda::spaces::{AccessLevel, ActorId, Space};
-use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast, watch};
+use std::{ops::Deref, str::FromStr, sync::Arc};
 
-use std::{str::FromStr, sync::Arc, time::Duration};
+use p2panda::{
+    spaces::{AccessLevel, ActorId, Space, SpaceSubscription},
+    streams::StreamEvent,
+};
+use p2panda_store::SqliteStore;
+use serde_json::Value;
+use tokio::{
+    sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast, watch},
+    task::AbortHandle,
+};
+use tokio_stream::StreamExt;
+use tool::{BlobHash, api::Member};
 
-use tool::api::Member;
-
-use crate::{Envelope, StoreError, ToolNode, ToolNodeError, Topic, TopicId, open_topic::Payload};
+use crate::{
+    Envelope, StoreError, ToolNodeError, ToolStore, Topic, TopicId,
+    blobs::sync::BlobSync,
+    envelope::{draft, take_in},
+    ephemeral::Ephemeral,
+    open_topic::Payload,
+    relay::NodeRelay,
+    topics::TopicLogs,
+};
 
 pub(crate) fn space_error(error: impl std::fmt::Display) -> ToolNodeError {
     ToolNodeError::Space(error.to_string())
@@ -104,114 +123,218 @@ pub(crate) fn from_hex(hex: &str) -> Option<Vec<u8>> {
         .collect()
 }
 
-impl ToolNode {
+/// The tool's own private topics that this device syncs, with what it has
+/// of them.
+pub(crate) struct ToolSpaces {
+    /// Shared with the node's blobs, which reads what a space encrypted.
+    pub(crate) open_spaces: Arc<OpenSpaces<Envelope>>,
+    pub(crate) p2panda: Arc<p2panda::Node>,
+    /// p2panda's own store of the tool's logs, as signed.
+    pub(crate) logs: SqliteStore,
+    pub(crate) store: ToolStore,
+    pub(crate) blobs: BlobSync,
+    pub(crate) relay: NodeRelay,
+    pub(crate) ephemeral: Ephemeral,
+    pub(crate) me: String,
+    pub(crate) members_changed: broadcast::Sender<TopicId>,
+    /// Held while this device publishes, so its own operations reach the
+    /// store in the order of its log.
+    pub(crate) publishing: Mutex<()>,
+}
+
+impl ToolSpaces {
     /// Starts a private topic of this type, with this device as its first
     /// member, able to add others. p2panda gives it its ref.
-    pub async fn create_space(&self, topic_type: &str) -> Result<Topic, ToolNodeError> {
+    pub(crate) async fn create(&self, topic_type: &str) -> Result<SpaceTopic<'_>, ToolNodeError> {
         if !self.store.operations.is_private(topic_type)? {
             return Err(StoreError::PublicTopicType(topic_type.to_string()).into());
         }
-        let (created, events) = self
-            .p2panda
-            .create_space::<Envelope>()
-            .await
-            .map_err(space_error)?;
-        let topic = self
-            .store
-            .operations
-            .space(topic_type, TopicId::from(*created.id().as_bytes()))?;
-        let space = Arc::new(PrivateSpace::new(topic.id, self.members_changed.clone()));
-        let (ephemeral, listening) = self
-            .ephemeral
-            .listen(&self.p2panda, &topic, Some(space.clone()))
+        let (mut open, operations, ephemeral_messages) = OpenSpace::create(
+            &self.p2panda,
+            self.logs.clone(),
+            self.members_changed.clone(),
+        )
+        .await?;
+        let topic = self.store.operations.space(topic_type, open.space.topic)?;
+        self.attach_what_arrives(&mut open, &topic, operations, ephemeral_messages);
+        let open = self
+            .open_spaces
+            .get_or_open(topic.id, async { Ok(open) })
             .await?;
-        let opening = async {
-            Ok(OpenSpace::created(
-                space,
-                created,
-                events,
-                self.takes_in(topic.id),
-                self.logs.clone(),
-                ephemeral,
-                listening,
-            )
-            .await)
-        };
-        let open = self.spaces.get_or_open(topic.id, opening).await?;
-        self.relay_topic(topic.id, open.importer());
-        Ok(topic)
-    }
-
-    /// Subscribes to the private topic someone shared, pending until someone in it
-    /// adds this device.
-    pub async fn join_space(
-        &self,
-        topic_type: &str,
-        topic_id: TopicId,
-    ) -> Result<Topic, ToolNodeError> {
-        let topic = self.store.operations.space(topic_type, topic_id)?;
-        self.open_topic(&topic).await?;
-        Ok(topic)
+        self.relay.add(topic.id, open.importer());
+        Ok(self.handle(open))
     }
 
     /// Starts syncing a private topic someone shared, unless it is open
     /// already: pending until someone in it adds this device.
-    pub(crate) async fn wait_to_join(&self, topic: &Topic) -> Result<(), ToolNodeError> {
+    pub(crate) async fn wait_to_join(
+        &self,
+        topic: &Topic,
+    ) -> Result<SpaceTopic<'_>, ToolNodeError> {
         let opening = async {
-            let space = Arc::new(PrivateSpace::new(topic.id, self.members_changed.clone()));
-            let (ephemeral, listening) = self
-                .ephemeral
-                .listen(&self.p2panda, topic, Some(space.clone()))
-                .await?;
-            let open = OpenSpace::wait_to_join(
+            let (mut open, operations, ephemeral_messages) = OpenSpace::wait_to_join(
                 &self.p2panda,
-                space,
-                self.takes_in(topic.id),
+                topic.id,
                 self.logs.clone(),
-                ephemeral,
-                listening,
+                self.members_changed.clone(),
             )
             .await?;
-            self.relay_topic(topic.id, open.importer());
+            self.attach_what_arrives(&mut open, topic, operations, ephemeral_messages);
+            self.relay.add(topic.id, open.importer());
             Ok(open)
         };
-        self.spaces.get_or_open(topic.id, opening).await?;
-        Ok(())
+        let open = self.open_spaces.get_or_open(topic.id, opening).await?;
+        Ok(self.handle(open))
     }
 
-    async fn open_space(
+    pub(crate) async fn get(&self, topic_id: &TopicId) -> Option<SpaceTopic<'_>> {
+        let open = self.open_spaces.get(topic_id).await?;
+        Some(self.handle(open))
+    }
+
+    fn handle(&self, open: Arc<OpenSpace<Envelope>>) -> SpaceTopic<'_> {
+        SpaceTopic {
+            spaces: self,
+            logs: TopicLogs {
+                id: open.space.topic,
+                operations: &self.store.operations,
+            },
+            open,
+        }
+    }
+
+    fn attach_what_arrives(
         &self,
-        topic_id: &TopicId,
-    ) -> Result<Arc<OpenSpace<Envelope>>, ToolNodeError> {
-        if let Some(open) = self.spaces.get(topic_id).await {
-            return Ok(open);
-        }
-        Err(match self.topics.get(topic_id).await {
-            Some(_) => space_error(format!("{topic_id} is not private")),
-            None => StoreError::UnknownTopic(topic_id.to_string()).into(),
-        })
+        open: &mut OpenSpace<Envelope>,
+        topic: &Topic,
+        operations: SpaceSubscription<Envelope>,
+        ephemeral_messages: crate::open_topic::EphemeralSubscription,
+    ) {
+        let space = open.space.clone();
+        open.attach(self.receive(space.clone(), operations));
+        open.attach(
+            self.ephemeral
+                .listen(topic.clone(), Some(space), ephemeral_messages),
+        );
     }
 
-    /// What someone else needs to add this device to a private topic.
-    pub async fn key_bundle(&self) -> Result<String, ToolNodeError> {
-        // The bundle is made when the node starts, and may not be ready yet.
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
-        loop {
-            match self.p2panda.me().await {
-                Ok(me) => return Ok(to_hex(&me.to_bytes())),
-                Err(error) if tokio::time::Instant::now() > deadline => {
-                    return Err(space_error(error));
+    /// Takes in every operation p2panda delivers for the private topic,
+    /// then tells p2panda it has been dealt with, so it is not replayed at
+    /// the next start; and shows who is in it as that changes. Until the
+    /// task it gives is aborted.
+    fn receive(
+        &self,
+        space: Arc<PrivateSpace<Envelope>>,
+        mut events: SpaceSubscription<Envelope>,
+    ) -> AbortHandle {
+        let (store, blobs) = (self.store.clone(), self.blobs.clone());
+        let receiving = tokio::spawn(async move {
+            while let Some(event) = events.next().await {
+                let operation = match event {
+                    StreamEvent::Processed { operation, .. } => operation,
+                    StreamEvent::Space { members, .. } => {
+                        // Who is in a space reaches whoever is subscribed to
+                        // its topic; it is shown only to those in it.
+                        if space.joined.lock().await.is_some() {
+                            space.show_members(members);
+                        }
+                        continue;
+                    }
+                    _ => continue,
+                };
+                let header = operation.processed().header();
+                // Left unacknowledged, so it comes again at the next start.
+                if let Err(error) =
+                    take_in(&store, &blobs, space.topic, header, operation.message())
+                {
+                    let (hash, topic_id) = (header.hash(), space.topic);
+                    eprintln!("Could not take in {hash} of {topic_id}: {error}");
+                    continue;
                 }
-                Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
+                if let Err(error) = operation.ack().await {
+                    eprintln!("Could not acknowledge {}: {error}", header.hash());
+                }
             }
+        });
+        receiving.abort_handle()
+    }
+
+    pub(crate) async fn close(&self) {
+        for open in self.open_spaces.take_all().await {
+            open.close().await;
         }
+    }
+}
+
+/// One of the tool's own private topics, while this device syncs it: read
+/// and written like one in the open once this device is in it, and the only
+/// kind of topic that has members.
+pub struct SpaceTopic<'node> {
+    spaces: &'node ToolSpaces,
+    open: Arc<OpenSpace<Envelope>>,
+    logs: TopicLogs<'node>,
+}
+
+impl<'node> Deref for SpaceTopic<'node> {
+    type Target = TopicLogs<'node>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.logs
+    }
+}
+
+impl SpaceTopic<'_> {
+    /// Publishes an operation as this device's author, once the tool's rules
+    /// accept it. Resolves with its hash after it has been taken in here, so
+    /// whoever reads right after sees it. Refused until the author's version
+    /// with the rules of the bundle this device runs has arrived. Every blob
+    /// it names must be on this device, and it names them encrypted to the
+    /// topic's space.
+    pub async fn publish(
+        &self,
+        op_type: &str,
+        payload: Value,
+        blobs: Vec<BlobHash>,
+    ) -> Result<String, ToolNodeError> {
+        let spaces = self.spaces;
+        spaces.blobs.has_all(&blobs).await?;
+        let blobs = spaces.encrypted(&self.open.space, blobs).await?;
+        let envelope = draft(&spaces.store, &spaces.me, &self.id, op_type, payload, blobs)?;
+        let header = {
+            let _one_at_a_time = spaces.publishing.lock().await;
+            let header = self.open.publish(envelope.clone()).await?;
+            take_in(&spaces.store, &spaces.blobs, self.id, &header, &envelope)?;
+            header
+        };
+        let hash = header.hash().to_hex();
+        spaces.blobs.keep_named(&hash, false, &envelope.blobs).await;
+        spaces.relay.nudge();
+        Ok(hash)
+    }
+
+    /// Sends a short-lived message to whoever has the tool open on the
+    /// topic: only members who may write in it can.
+    pub async fn send_ephemeral(
+        &self,
+        message_type: &str,
+        payload: Value,
+    ) -> Result<(), ToolNodeError> {
+        let ephemeral = &self.spaces.ephemeral;
+        let space = Some(&*self.open.space);
+        let body = ephemeral.outgoing(&self.id, space, message_type, payload)?;
+        self.open.send_ephemeral(body).await
+    }
+
+    /// Who is in the private topic, as it changes. Empty until this device
+    /// is in it.
+    pub fn members(&self) -> watch::Receiver<Vec<Member>> {
+        self.open.space.members.subscribe()
     }
 
     /// Adds whoever this key bundle belongs to; `access` is "read", "write"
     /// or "manage".
     pub async fn add_member(
         &self,
-        topic_id: &TopicId,
         key_bundle: &str,
         access: &str,
     ) -> Result<String, ToolNodeError> {
@@ -220,51 +343,35 @@ impl ToolNode {
         let bytes = from_hex(key_bundle).ok_or_else(|| space_error("that is not a key bundle"))?;
         let member = p2panda::spaces::Member::from_bytes(&bytes).map_err(space_error)?;
         let member_id = member.id();
-        self.p2panda
+        self.spaces
+            .p2panda
             .register_member(member)
             .await
             .map_err(space_error)?;
-        let open = self.open_space(topic_id).await?;
-        open.space
+        let space = &self.open.space;
+        space
             .joined()
             .await?
             .add(member_id, access)
             .await
             .map_err(space_error)?;
-        open.space.refresh_members().await;
-        self.nudge_relay();
+        space.refresh_members().await;
+        self.spaces.relay.nudge();
         Ok(member_id.to_hex())
     }
 
     /// Removes the member: what is written from now on is out of their reach.
-    pub async fn remove_member(
-        &self,
-        topic_id: &TopicId,
-        member: &str,
-    ) -> Result<(), ToolNodeError> {
+    pub async fn remove_member(&self, member: &str) -> Result<(), ToolNodeError> {
         let member = p2panda_core::identity::VerifyingKey::from_str(member).map_err(space_error)?;
-        let open = self.open_space(topic_id).await?;
-        open.space
+        let space = &self.open.space;
+        space
             .joined()
             .await?
             .remove(member)
             .await
             .map_err(space_error)?;
-        open.space.refresh_members().await;
-        self.nudge_relay();
+        space.refresh_members().await;
+        self.spaces.relay.nudge();
         Ok(())
-    }
-
-    /// Each private topic whose members change, from now on.
-    pub fn members_changed(&self) -> broadcast::Receiver<TopicId> {
-        self.members_changed.subscribe()
-    }
-
-    /// Who is in the private topic, as it changes. Empty until this device is in it.
-    pub async fn members(
-        &self,
-        topic_id: &TopicId,
-    ) -> Result<watch::Receiver<Vec<Member>>, ToolNodeError> {
-        Ok(self.open_space(topic_id).await?.space.members.subscribe())
     }
 }

@@ -1,22 +1,24 @@
-//! Topics in the open that this device syncs, whatever they carry.
+//! Topics in the open that this device syncs, whatever they carry: only
+//! what p2panda does with them. What their operations mean is up to whoever
+//! opens them.
 
 use std::{collections::HashMap, fmt::Debug, sync::Arc};
 
-use futures::Stream;
 use p2panda::{
     operation::Header,
-    streams::{EphemeralStreamPublisher, StreamEvent, StreamFrom, StreamPublisher},
+    streams::{
+        EphemeralStreamPublisher, EphemeralStreamSubscription, StreamFrom, StreamPublisher,
+        StreamSubscription,
+    },
 };
 use serde::{Deserialize, Serialize};
 use serde_bytes::ByteBuf;
 use tokio::{sync::Mutex, task::AbortHandle};
-use tokio_stream::StreamExt;
 use tool::TopicId;
 
 use crate::{
     ToolNodeError,
     envelope::{p2panda_topic, publish_error},
-    spaces::PrivateSpace,
 };
 
 /// What p2panda carries in a topic.
@@ -30,47 +32,61 @@ impl<M> Payload for M where
 {
 }
 
-/// What is done with each operation of a topic, whoever wrote it: this
-/// device or another. The same operation can come more than once: when it
-/// is published and again when it comes back through the topic, and again
-/// after a crash. A second time must change nothing.
-pub(crate) type OnOperation<M> =
-    Arc<dyn Fn(&Header, &M) -> Result<(), ToolNodeError> + Send + Sync>;
+/// Raw bytes, since p2panda's subscription stalls on anything that does not
+/// decode into the type it expects.
+pub(crate) type EphemeralPublisher = EphemeralStreamPublisher<ByteBuf>;
+pub(crate) type EphemeralSubscription = EphemeralStreamSubscription<ByteBuf>;
+
+/// Apart from the topic's own, so short-lived messages never mix with the
+/// operations synced on it.
+fn gossip_topic(topic_id: &TopicId) -> p2panda::Topic {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"ephemeral");
+    hasher.update(topic_id.as_bytes());
+    p2panda::Topic::from(*hasher.finalize().as_bytes())
+}
+
+pub(crate) async fn ephemeral_stream(
+    p2panda: &p2panda::Node,
+    topic_id: &TopicId,
+) -> Result<(EphemeralPublisher, EphemeralSubscription), ToolNodeError> {
+    p2panda
+        .ephemeral_stream::<ByteBuf>(gossip_topic(topic_id))
+        .await
+        .map_err(|error| ToolNodeError::Spawn(error.to_string()))
+}
 
 /// A topic in the open, synced while this is kept.
 pub(crate) struct OpenTopic<M> {
     publisher: StreamPublisher<M>,
-    on_operation: OnOperation<M>,
-    /// Held while this device publishes, so its own operations are dealt
-    /// with in the order of its log.
-    publishing: Mutex<()>,
-    ephemeral: EphemeralStreamPublisher<ByteBuf>,
-    /// Receiving its operations, and listening to its short-lived messages.
+    ephemeral: EphemeralPublisher,
+    /// What whoever opened the topic runs on it, for as long as it is open.
     tasks: Vec<AbortHandle>,
 }
 
 impl<M: Payload> OpenTopic<M> {
-    /// Starts syncing the topic. `ephemeral` sends its short-lived messages,
-    /// which are heard for as long as `listening` runs.
+    /// Starts syncing the topic. Gives its operations and its short-lived
+    /// messages as they arrive, for whoever opened it to deal with.
     pub(crate) async fn open(
         p2panda: &p2panda::Node,
         topic_id: TopicId,
-        on_operation: OnOperation<M>,
-        ephemeral: EphemeralStreamPublisher<ByteBuf>,
-        listening: AbortHandle,
-    ) -> Result<Self, ToolNodeError> {
+    ) -> Result<(Self, StreamSubscription<M>, EphemeralSubscription), ToolNodeError> {
         let (publisher, operations) = p2panda
             .stream_from::<M>(p2panda_topic(&topic_id), StreamFrom::Frontier, None)
             .await
             .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-        let receiving = receive(topic_id, operations, on_operation.clone(), None);
-        Ok(OpenTopic {
+        let (ephemeral, ephemeral_messages) = ephemeral_stream(p2panda, &topic_id).await?;
+        let open = OpenTopic {
             publisher,
-            on_operation,
-            publishing: Mutex::default(),
             ephemeral,
-            tasks: vec![receiving, listening],
-        })
+            tasks: Vec::new(),
+        };
+        Ok((open, operations, ephemeral_messages))
+    }
+
+    /// From now on the task runs until the topic closes.
+    pub(crate) fn attach(&mut self, task: AbortHandle) {
+        self.tasks.push(task);
     }
 
     /// What takes in operations of the topic that came some other way than
@@ -79,14 +95,12 @@ impl<M: Payload> OpenTopic<M> {
         self.publisher.clone()
     }
 
-    /// Publishes the message as this device's author and deals with it
-    /// before returning, so whoever reads right after sees it. Gives the
-    /// header it was signed with.
+    /// Signs the message as this device's author and gives the header it
+    /// was signed with.
     pub(crate) async fn publish(&self, message: M) -> Result<Header, ToolNodeError> {
-        let _one_at_a_time = self.publishing.lock().await;
         let processed = self
             .publisher
-            .publish(message.clone())
+            .publish(message)
             .await
             .map_err(publish_error)?
             .await
@@ -94,7 +108,6 @@ impl<M: Payload> OpenTopic<M> {
         if processed.is_failed() {
             return Err(publish_error("p2panda could not process it"));
         }
-        (self.on_operation)(processed.header(), &message)?;
         Ok(processed.header().clone())
     }
 
@@ -111,47 +124,6 @@ impl<M: Payload> OpenTopic<M> {
         }
         let _ = self.publisher.close().await;
     }
-}
-
-/// Hands every operation p2panda delivers for the topic to `on_operation`,
-/// then tells p2panda it has been dealt with: so it is not replayed at the
-/// next start. For a private topic, also shows who is in it as that
-/// changes. Until the task it gives is aborted.
-pub(crate) fn receive<M: Payload>(
-    topic_id: TopicId,
-    mut events: impl Stream<Item = StreamEvent<M>> + Unpin + Send + 'static,
-    on_operation: OnOperation<M>,
-    space: Option<Arc<PrivateSpace<M>>>,
-) -> AbortHandle {
-    let receiving = tokio::spawn(async move {
-        while let Some(event) = events.next().await {
-            let operation = match event {
-                StreamEvent::Processed { operation, .. } => operation,
-                StreamEvent::Space { members, .. } => {
-                    // Who is in a space reaches whoever is subscribed to its
-                    // topic; it is shown only to those in it.
-                    if let Some(space) = &space
-                        && space.joined.lock().await.is_some()
-                    {
-                        space.show_members(members);
-                    }
-                    continue;
-                }
-                _ => continue,
-            };
-            let header = operation.processed().header();
-            // Left unacknowledged, so it comes again at the next start.
-            if let Err(error) = on_operation(header, operation.message()) {
-                let hash = header.hash();
-                eprintln!("Could not take in {hash} of {topic_id}: {error}");
-                continue;
-            }
-            if let Err(error) = operation.ack().await {
-                eprintln!("Could not acknowledge {}: {error}", header.hash());
-            }
-        }
-    });
-    receiving.abort_handle()
 }
 
 /// The topics in the open that this device syncs, by their id.

@@ -114,20 +114,21 @@ impl Tools {
     /// task this gives is aborted, as its network closes.
     pub(super) fn listen_for_change_requests(
         &self,
-        node: &ToolNode,
+        node: &Arc<ToolNode>,
     ) -> tokio::task::JoinHandle<()> {
-        let tool_id = node.store().tool().network_id().to_string();
+        let tool_id = node.tool().network_id().to_string();
         // Listening before the first read, so nothing in between is missed.
-        let mut events = node.store().versions.events();
-        let store = node.store().clone();
+        let mut events = node.versions().events();
+        let node = node.clone();
         let list = self.change_requests.clone();
         let blobs = self.blobs.clone();
         tokio::spawn(async move {
             let mut awaited = HashSet::new();
             loop {
-                let (Ok(versions), Ok(requests)) =
-                    (store.versions.published(), store.versions.change_requests())
-                else {
+                let (Ok(versions), Ok(requests)) = (
+                    node.versions().list_versions(),
+                    node.versions().list_change_requests(),
+                ) else {
                     return;
                 };
                 // Which files a request touches shows once its bundle is here:
@@ -300,7 +301,7 @@ impl Tools {
         let current = self.get(tool_id).await?;
         self.waiting_request(&current, change_request).await?;
         self.with_node(current, async |node| {
-            node.decline_change_request(change_request).await
+            node.versions().decline_change_request(change_request).await
         })
         .await??;
         Ok(())
@@ -321,8 +322,8 @@ impl Tools {
         let (versions, requests) = self
             .with_node(tool.clone(), async |node| {
                 Ok::<_, tool_node::StoreError>((
-                    node.store().versions.published()?,
-                    node.store().versions.change_requests()?,
+                    node.versions().list_versions()?,
+                    node.versions().list_change_requests()?,
                 ))
             })
             .await??;
@@ -349,7 +350,7 @@ impl Tools {
             .with_node(tool.clone(), async |node| {
                 let waiting = async {
                     loop {
-                        if let Ok(Some(files)) = node.blobs().read_bundle(bundle).await {
+                        if let Ok(Some(files)) = node.blobs().device().read_bundle(bundle).await {
                             return files;
                         }
                         tokio::time::sleep(Duration::from_millis(250)).await;

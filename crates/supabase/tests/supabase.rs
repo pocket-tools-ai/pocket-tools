@@ -113,7 +113,10 @@ async fn open_list(
     .await
     .unwrap();
     if node.author() == author.verifying_key().to_hex() {
-        node.publish_version(bundle, rules, None).await.unwrap();
+        node.versions()
+            .publish_version(bundle, rules, None)
+            .await
+            .unwrap();
     }
     (node, blobs)
 }
@@ -129,12 +132,13 @@ async fn devices_never_online_together_catch_up_through_supabase() {
     let items = marta.topic("items", "").await.unwrap();
     let picture = unique_bytes(300_000);
     let picture_hash = marta
-        .store_blob(picture.clone(), "image/png")
+        .blobs()
+        .store(picture.clone(), "image/png")
         .await
         .unwrap();
     for (text, blobs) in [("pomes", vec![picture_hash]), ("peres", vec![])] {
-        marta
-            .publish(&items.id, "add-item", json!({ "text": text }), blobs)
+        items
+            .publish("add-item", json!({ "text": text }), blobs)
             .await
             .unwrap();
     }
@@ -143,15 +147,13 @@ async fn devices_never_online_together_catch_up_through_supabase() {
 
     let (joan, _) = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
     until("Joan can write", async || {
-        joan.store().versions.can_write().unwrap().then_some(())
+        joan.versions().can_write().unwrap().then_some(())
     })
     .await;
-    joan.topic("items", "").await.unwrap();
+    let joans_items = joan.topic("items", "").await.unwrap();
     let texts = until("Marta's items arrive", async || {
-        let texts: Vec<String> = joan
-            .store()
-            .operations
-            .logs(&items.id)
+        let texts: Vec<String> = joans_items
+            .logs()
             .unwrap()
             .into_iter()
             .filter(|log| log.author == author)
@@ -163,7 +165,7 @@ async fn devices_never_online_together_catch_up_through_supabase() {
     .await;
     assert_eq!(texts, ["pomes", "peres"]);
     let shown = until("the picture arrives", async || {
-        joan.blob(&picture_hash).await.unwrap()
+        joan.blobs().read(&picture_hash).await.unwrap()
     })
     .await;
     assert_eq!(shown.bytes, picture);
@@ -176,8 +178,8 @@ async fn a_link_installs_a_bundle_from_the_bucket() {
     let martas_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let (marta, _) = open_list(martas_dir.path(), &martas, &martas).await;
-    let bundle = marta.store().tool().bundle().hash();
-    marta.upload_bundle(bundle).await.unwrap();
+    let bundle = marta.tool().bundle().hash();
+    marta.blobs().upload_bundle(bundle).await.unwrap();
     marta.close().await;
 
     let elsewhere = tempfile::tempdir().unwrap();

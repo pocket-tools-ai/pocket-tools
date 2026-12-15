@@ -5,7 +5,7 @@ use std::{path::Path, time::Duration};
 use fixtures::{open_list, until_writable};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::TryRecvError;
-use tool_node::{Credentials, EphemeralMessage, StoreError, ToolNode, ToolNodeError, TopicId};
+use tool_node::{Credentials, EphemeralMessage, StoreError, ToolNode, ToolNodeError};
 
 /// The list on its author's device.
 async fn open(dir: &Path) -> (ToolNode, Credentials) {
@@ -23,17 +23,14 @@ async fn open_of(dir: &Path, author: &Credentials) -> ToolNode {
 /// Sends until `to` hears it: peers take a moment to find each other, and a
 /// short-lived message reaches only those already connected.
 async fn until_heard(
-    from: &ToolNode,
+    send: impl AsyncFn(Value) -> Result<(), ToolNodeError>,
     to: &ToolNode,
-    topic: &TopicId,
     payload: Value,
 ) -> EphemeralMessage {
     let mut heard = to.ephemeral_messages();
     tokio::time::timeout(Duration::from_secs(30), async {
         loop {
-            from.send_ephemeral(topic, "typing", payload.clone())
-                .await
-                .unwrap();
+            send(payload.clone()).await.unwrap();
             tokio::time::sleep(Duration::from_millis(300)).await;
             match heard.try_recv() {
                 Ok(message) => return message,
@@ -52,17 +49,15 @@ async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept
     let (marta, martas) = open(dirs[0].path()).await;
     let joan = open_of(dirs[1].path(), &martas).await;
     let items = marta.topic("items", "").await.unwrap();
-    joan.topic("items", "").await.unwrap();
+    let joans_items = joan.topic("items", "").await.unwrap();
 
-    let heard = until_heard(&marta, &joan, &items.id, json!({ "text": "pom" })).await;
-    assert_eq!(heard.topic_id, items.id);
+    let typing = async |payload| items.send_ephemeral("typing", payload).await;
+    let heard = until_heard(typing, &joan, json!({ "text": "pom" })).await;
+    assert_eq!(heard.topic_id, items.id());
     assert_eq!(heard.author, marta.author());
     assert_eq!(heard.message_type, "typing");
     assert_eq!(heard.payload, json!({ "text": "pom" }));
-    assert!(
-        joan.store().operations.logs(&items.id).unwrap().is_empty(),
-        "nothing was stored"
-    );
+    assert!(joans_items.logs().unwrap().is_empty(), "nothing was stored");
 
     marta.close().await;
     joan.close().await;
@@ -74,20 +69,18 @@ async fn what_does_not_fit_its_type_is_not_sent() {
     let (marta, _) = open(dir.path()).await;
     let items = marta.topic("items", "").await.unwrap();
 
-    let wrong_shape = marta
-        .send_ephemeral(&items.id, "typing", json!({ "text": 3 }))
-        .await;
+    let wrong_shape = items.send_ephemeral("typing", json!({ "text": 3 })).await;
     assert!(matches!(
         wrong_shape,
         Err(ToolNodeError::Node(StoreError::EphemeralRefused(_)))
     ));
-    let unknown_type = marta.send_ephemeral(&items.id, "cursor", json!({})).await;
+    let unknown_type = items.send_ephemeral("cursor", json!({})).await;
     assert!(matches!(
         unknown_type,
         Err(ToolNodeError::Node(StoreError::UnknownTopicType(_)))
     ));
-    let too_big = marta
-        .send_ephemeral(&items.id, "typing", json!({ "text": "a".repeat(5000) }))
+    let too_big = items
+        .send_ephemeral("typing", json!({ "text": "a".repeat(5000) }))
         .await;
     assert!(matches!(
         too_big,
@@ -104,12 +97,11 @@ async fn in_a_private_topic_only_those_who_may_write_send() {
     let joan = open_of(dirs[1].path(), &martas).await;
     let pere = open_of(dirs[2].path(), &martas).await;
     let secrets = marta.create_space("secrets").await.unwrap();
-    let topic = &secrets.id;
-    joan.join_space("secrets", *topic).await.unwrap();
-    pere.join_space("secrets", *topic).await.unwrap();
+    let joans_secrets = joan.join_space("secrets", secrets.id()).await.unwrap();
+    let peres_secrets = pere.join_space("secrets", secrets.id()).await.unwrap();
 
-    let refused = pere
-        .send_ephemeral(topic, "typing", json!({ "text": "hola" }))
+    let refused = peres_secrets
+        .send_ephemeral("typing", json!({ "text": "hola" }))
         .await;
     assert!(
         matches!(
@@ -119,11 +111,11 @@ async fn in_a_private_topic_only_those_who_may_write_send() {
         "someone not let in cannot send"
     );
 
-    marta
-        .add_member(topic, &joan.key_bundle().await.unwrap(), "write")
+    secrets
+        .add_member(&joan.key_bundle().await.unwrap(), "write")
         .await
         .unwrap();
-    let mut joans_members = joan.members(topic).await.unwrap();
+    let mut joans_members = joans_secrets.members();
     tokio::time::timeout(
         Duration::from_secs(30),
         joans_members.wait_for(|members| members.len() == 2),
@@ -131,9 +123,11 @@ async fn in_a_private_topic_only_those_who_may_write_send() {
     .await
     .expect("Joan was let in in time")
     .unwrap();
-    let heard = until_heard(&marta, &joan, topic, json!({ "text": "sorpresa" })).await;
+    let martas_typing = async |payload| secrets.send_ephemeral("typing", payload).await;
+    let heard = until_heard(martas_typing, &joan, json!({ "text": "sorpresa" })).await;
     assert_eq!(heard.author, marta.author());
-    let answer = until_heard(&joan, &marta, topic, json!({ "text": "gràcies" })).await;
+    let joans_typing = async |payload| joans_secrets.send_ephemeral("typing", payload).await;
+    let answer = until_heard(joans_typing, &marta, json!({ "text": "gràcies" })).await;
     assert_eq!(answer.author, joan.author());
 
     for node in [&marta, &joan, &pere] {
