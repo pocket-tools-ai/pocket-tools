@@ -2,6 +2,8 @@
 //! those bytes, in one iroh-blobs store every tool shares. A tool's bundle is
 //! a collection there: one blob per file, and the list of names and hashes.
 
+pub(crate) mod sync;
+
 use std::{collections::BTreeMap, fmt::Display, io, path::Path, time::Duration};
 
 use iroh_blobs::{

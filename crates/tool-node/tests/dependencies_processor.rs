@@ -1,7 +1,7 @@
 use serde_json::json;
 use tool_node::{
     Database, Op, Status, StoredOp, Topic, TopicId,
-    processors::dependencies::{Rejection, Verdict, check},
+    validation::dependencies::{Rejection, Verdict, check},
 };
 
 const TOPIC: [u8; 32] = [1; 32];

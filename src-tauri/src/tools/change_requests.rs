@@ -117,12 +117,18 @@ impl Tools {
         node: &ToolNode,
     ) -> tokio::task::JoinHandle<()> {
         let tool_id = node.store().tool().network_id().to_string();
-        let mut heard = Box::pin(node.store().watch_change_requests());
+        // Listening before the first read, so nothing in between is missed.
+        let mut events = node.store().versions_events();
+        let store = node.store().clone();
         let list = self.change_requests.clone();
         let blobs = self.blobs.clone();
         tokio::spawn(async move {
             let mut awaited = HashSet::new();
-            while let Some(Ok((versions, requests))) = heard.next().await {
+            loop {
+                let (Ok(versions), Ok(requests)) = (store.versions(), store.change_requests())
+                else {
+                    return;
+                };
                 // Which files a request touches shows once its bundle is here:
                 // the list is sent again then.
                 for request in &requests {
@@ -143,6 +149,10 @@ impl Tools {
                 list.send_modify(|list| {
                     list.insert(tool_id.clone(), Heard { versions, requests });
                 });
+                // Whatever changed, or was missed, both are read again.
+                if let Err(tokio::sync::broadcast::error::RecvError::Closed) = events.recv().await {
+                    return;
+                }
             }
         })
     }

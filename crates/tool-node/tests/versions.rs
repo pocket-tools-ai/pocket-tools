@@ -146,17 +146,16 @@ fn only_the_author_publishes_versions() {
 
     // Nobody but the author can even prepare one.
     let fresh = self::store(first());
-    let mine = tool_node::Version {
-        hash: String::new(),
+    let mine = tool_node::VersionOp::Version {
         bundle: "b".repeat(64).parse().unwrap(),
         rules: first().rules_hash(),
         accepts: None,
     };
     assert!(matches!(
-        fresh.prepare_version(ANNA, &mine),
+        fresh.prepare_version_op(ANNA, &mine),
         Err(NodeError::Rejected(Rejection::Version(_)))
     ));
-    assert!(fresh.prepare_version(AUTHOR, &mine).is_ok());
+    assert!(fresh.prepare_version_op(AUTHOR, &mine).is_ok());
 }
 
 #[test]
@@ -209,18 +208,20 @@ fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
 
     // The author's own device does not begin it another way either.
     let fresh = self::store(first());
-    let mut mine = tool_node::Version {
-        hash: String::new(),
+    let mut mine = tool_node::VersionOp::Version {
         bundle: "b".repeat(64).parse().unwrap(),
         rules: stricter().rules_hash(),
         accepts: None,
     };
     assert!(matches!(
-        fresh.prepare_version(AUTHOR, &mine),
+        fresh.prepare_version_op(AUTHOR, &mine),
         Err(NodeError::Rejected(Rejection::Version(_)))
     ));
-    mine.rules = first().rules_hash();
-    assert!(fresh.prepare_version(AUTHOR, &mine).is_ok());
+    let tool_node::VersionOp::Version { rules, .. } = &mut mine else {
+        unreachable!()
+    };
+    *rules = first().rules_hash();
+    assert!(fresh.prepare_version_op(AUTHOR, &mine).is_ok());
 }
 
 #[test]
@@ -439,19 +440,21 @@ fn rules_that_were_replaced_do_not_come_back() {
     let fresh = self::store(stricter());
     release(&fresh, "v1", 0, &first(), &[]);
     release(&fresh, "v2", 1, &stricter(), &["v1"]);
-    let mut mine = tool_node::Version {
-        hash: String::new(),
+    let mut mine = tool_node::VersionOp::Version {
         bundle: "c".repeat(64).parse().unwrap(),
         rules: first().rules_hash(),
         accepts: None,
     };
     assert!(matches!(
-        fresh.prepare_version(AUTHOR, &mine),
+        fresh.prepare_version_op(AUTHOR, &mine),
         Err(NodeError::Rejected(Rejection::Version(_)))
     ));
     // The rules it has now, with another look, are no change of rules.
-    mine.rules = stricter().rules_hash();
-    assert!(fresh.prepare_version(AUTHOR, &mine).is_ok());
+    let tool_node::VersionOp::Version { rules, .. } = &mut mine else {
+        unreachable!()
+    };
+    *rules = stricter().rules_hash();
+    assert!(fresh.prepare_version_op(AUTHOR, &mine).is_ok());
     release(&fresh, "v3", 2, &stricter(), &["v2"]);
     let published = fresh.versions().unwrap();
     assert_eq!(published.len(), 3);
@@ -520,20 +523,19 @@ fn anyone_but_the_author_asks_for_changes() {
     assert!(open().is_empty());
 
     // Before anything is signed, too.
-    let mut mine = tool_node::ChangeRequest {
-        hash: String::new(),
-        author: String::new(),
-        timestamp: 0,
+    let mut mine = tool_node::VersionOp::ChangeRequest {
         bundle: "c".repeat(64).parse().unwrap(),
         rules: first().rules_hash(),
         based_on: "v2".to_string(),
-        state: Default::default(),
     };
-    let deps = store.prepare_change_request("ferran", &mine).unwrap();
+    let deps = store.prepare_version_op("ferran", &mine).unwrap();
     assert!(deps.contains(&"v2".to_string()));
-    mine.based_on = "r1".to_string();
+    let tool_node::VersionOp::ChangeRequest { based_on, .. } = &mut mine else {
+        unreachable!()
+    };
+    *based_on = "r1".to_string();
     assert!(matches!(
-        store.prepare_change_request("ferran", &mine),
+        store.prepare_version_op("ferran", &mine),
         Err(NodeError::Rejected(Rejection::Version(_)))
     ));
 }
@@ -548,33 +550,31 @@ fn the_author_publishes_versions_and_does_not_ask() {
         .unwrap();
 
     // A version can only accept a change request it builds on.
-    let mut nothing = tool_node::Version {
-        hash: String::new(),
+    let mut nothing = tool_node::VersionOp::Version {
         bundle: restyled().bundle().hash(),
         rules: restyled().rules_hash(),
         accepts: Some("v1".to_string()),
     };
     assert!(matches!(
-        store.prepare_version(AUTHOR, &nothing),
+        store.prepare_version_op(AUTHOR, &nothing),
         Err(NodeError::Rejected(Rejection::Version(_)))
     ));
-    nothing.accepts = Some("r1".to_string());
-    let deps = store.prepare_version(AUTHOR, &nothing).unwrap();
+    let tool_node::VersionOp::Version { accepts, .. } = &mut nothing else {
+        unreachable!()
+    };
+    *accepts = Some("r1".to_string());
+    let deps = store.prepare_version_op(AUTHOR, &nothing).unwrap();
     assert!(deps.contains(&"r1".to_string()));
 
     // The author's own request is refused, and so is a version of theirs
     // that accepts what is not a request.
-    let own = tool_node::ChangeRequest {
-        hash: String::new(),
-        author: String::new(),
-        timestamp: 0,
+    let own = tool_node::VersionOp::ChangeRequest {
         bundle: "c".repeat(64).parse().unwrap(),
         rules: first().rules_hash(),
         based_on: "v1".to_string(),
-        state: Default::default(),
     };
     assert!(matches!(
-        store.prepare_change_request(AUTHOR, &own),
+        store.prepare_version_op(AUTHOR, &own),
         Err(NodeError::Rejected(Rejection::Version(_)))
     ));
     let mut accepts_a_version = version("v2", AUTHOR, 1, &restyled(), &["v1", "r1"]);
@@ -617,9 +617,9 @@ fn the_author_answers_each_request_once() {
     // Only the author declines, and only a request it builds on.
     receive(1, &decline("d0", ANNA, 1, "r1", &["r1"]));
     assert!(matches!(
-        store.prepare_decline(
+        store.prepare_version_op(
             AUTHOR,
-            &tool_node::Decline {
+            &tool_node::VersionOp::Decline {
                 declines: "v1".to_string()
             }
         ),
@@ -637,9 +637,9 @@ fn the_author_answers_each_request_once() {
     receive(2, &accepting);
     assert_eq!(store.versions().unwrap().len(), 1);
     assert!(matches!(
-        store.prepare_decline(
+        store.prepare_version_op(
             AUTHOR,
-            &tool_node::Decline {
+            &tool_node::VersionOp::Decline {
                 declines: "r1".to_string()
             }
         ),

@@ -26,7 +26,10 @@ async fn next<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> T {
 }
 
 fn new_operations(tool: &ToolStore) -> impl Stream<Item = NewOperations> + Unpin {
-    Box::pin(tool.watch_new_operations().map(Result::unwrap))
+    let told = tool.new_operations();
+    Box::pin(futures::stream::unfold(told, |mut told| async move {
+        told.recv().await.ok().map(|new| (new, told))
+    }))
 }
 
 fn grown(topic: &TopicId, author: &str, length: u64) -> NewOperations {

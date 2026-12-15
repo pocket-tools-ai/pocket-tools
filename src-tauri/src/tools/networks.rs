@@ -4,7 +4,6 @@
 
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
-use futures::StreamExt;
 use tokio::task::JoinHandle;
 use tool::{NetworkId, Tool};
 use tool_node::{EphemeralMessage, NewOperations, ToolNode, TopicId, Update};
@@ -201,17 +200,24 @@ impl Tools {
     /// Each log of the node's that gets new operations is told to its tool,
     /// until the task this gives is aborted, as its network closes.
     fn announce_new_operations_of(&self, node: &ToolNode, network: NetworkId) -> JoinHandle<()> {
-        let mut new_operations = Box::pin(node.store().watch_new_operations());
+        let mut new_operations = node.store().new_operations();
+        let store = node.store().clone();
         let announce = self.announce_new_operations.clone();
         let tool_id = network.to_string();
         tokio::spawn(async move {
-            while let Some(heard) = new_operations.next().await {
-                match heard {
+            use tokio::sync::broadcast::error::RecvError;
+            loop {
+                match new_operations.recv().await {
                     Ok(new) => announce(&tool_id, &new),
-                    Err(error) => {
-                        log::warn!("The logs of {tool_id} can't be read: {error}");
-                        return;
-                    }
+                    // Some were missed: every log is told with its length now.
+                    Err(RecvError::Lagged(_)) => match every_log(&store) {
+                        Ok(logs) => logs.iter().for_each(|log| announce(&tool_id, log)),
+                        Err(error) => {
+                            log::warn!("The logs of {tool_id} can't be read: {error}");
+                            return;
+                        }
+                    },
+                    Err(RecvError::Closed) => return,
                 }
             }
         })
@@ -254,6 +260,22 @@ impl Tools {
             }
         });
     }
+}
+
+/// Every log of the tool's own topics, with its length now.
+fn every_log(store: &tool_node::ToolStore) -> Result<Vec<NewOperations>, tool_node::NodeError> {
+    let mut logs = Vec::new();
+    for topic in store.topics()? {
+        for log in store.all_logs_for_topic(&topic.id)? {
+            logs.push(NewOperations {
+                topic_id: topic.id.to_string(),
+                log_id: log.log_id,
+                author: log.author,
+                length: log.length,
+            });
+        }
+    }
+    Ok(logs)
 }
 
 #[cfg(test)]

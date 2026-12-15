@@ -4,7 +4,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use tool::{BlobHash, TopicId};
 
-use crate::{Op, Status, Topic};
+use super::Status;
+use crate::{Op, Topic};
 
 #[derive(thiserror::Error, Debug)]
 pub enum DatabaseError {

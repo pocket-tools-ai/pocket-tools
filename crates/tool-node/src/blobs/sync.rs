@@ -508,7 +508,7 @@ impl ToolNode {
     /// operation names them.
     pub async fn store_blob(&self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, ToolNodeError> {
         // Room for it to be encrypted, if it goes to a private topic.
-        let room = MAX_BLOB_BYTES as usize - crate::blob_crypto::ENCRYPTION_OVERHEAD;
+        let room = MAX_BLOB_BYTES as usize - crate::spaces::blob_crypto::ENCRYPTION_OVERHEAD;
         if bytes.len() > room {
             return Err(ToolNodeError::Blobs(format!(
                 "a blob may weigh {room} bytes"

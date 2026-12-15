@@ -1,3 +1,5 @@
+pub(crate) mod blob_crypto;
+
 use p2panda::spaces::{AccessLevel, ActorId, Space};
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast, watch};
 
@@ -5,10 +7,11 @@ use std::{str::FromStr, sync::Arc, time::Duration};
 
 use tool::api::Member;
 
-use crate::{
-    NodeError, Subscription, ToolNode, ToolNodeError, Topic, TopicId, p2panda_topic,
-    processors::Envelope, space_error,
-};
+use crate::{Envelope, NodeError, ToolNode, ToolNodeError, Topic, TopicId};
+
+pub(crate) fn space_error(error: impl std::fmt::Display) -> ToolNodeError {
+    ToolNodeError::Space(error.to_string())
+}
 
 /// A private topic as this device is subscribed to it: p2panda's space once this
 /// device is in it, and who else is.
@@ -113,9 +116,7 @@ impl ToolNode {
         let topic = self
             .store
             .space(topic_type, TopicId::from(*created.id().as_bytes()))?;
-        let subscriptions = self.subscriptions.lock().await;
-        self.subscribe_private(subscriptions, &topic, Some((created, events)))
-            .await?;
+        self.topics.open_created(&topic, created, events).await?;
         Ok(topic)
     }
 
@@ -127,7 +128,7 @@ impl ToolNode {
         topic_id: TopicId,
     ) -> Result<Topic, ToolNodeError> {
         let topic = self.store.space(topic_type, topic_id)?;
-        self.subscribe(&topic).await?;
+        self.topics.open(&topic).await?;
         Ok(topic)
     }
 
@@ -135,11 +136,10 @@ impl ToolNode {
         &self,
         topic_id: &TopicId,
     ) -> Result<Arc<PrivateSpace>, ToolNodeError> {
-        match self.subscriptions.lock().await.get(topic_id) {
-            Some(Subscription::Space(space)) => Ok(space.clone()),
-            Some(Subscription::Topic(_)) => Err(space_error(format!("{topic_id} is not private"))),
-            None => Err(NodeError::UnknownTopic(topic_id.to_string()).into()),
-        }
+        self.topics
+            .space(topic_id)
+            .await?
+            .ok_or_else(|| space_error(format!("{topic_id} is not private")))
     }
 
     /// What someone else needs to add this device to a private topic.
@@ -182,7 +182,7 @@ impl ToolNode {
             .await
             .map_err(space_error)?;
         space.refresh_members().await;
-        self.nudge_relay(Some(&p2panda_topic(topic_id))).await;
+        self.topics.nudge_relay(Some(topic_id)).await;
         Ok(member_id.to_hex())
     }
 
@@ -201,7 +201,7 @@ impl ToolNode {
             .await
             .map_err(space_error)?;
         space.refresh_members().await;
-        self.nudge_relay(Some(&p2panda_topic(topic_id))).await;
+        self.topics.nudge_relay(Some(topic_id)).await;
         Ok(())
     }
 

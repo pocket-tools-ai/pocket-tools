@@ -8,14 +8,11 @@ use p2panda::streams::{EphemeralMessage as Gossiped, EphemeralStreamPublisher};
 use serde::{Deserialize, Serialize};
 use serde_bytes::ByteBuf;
 use serde_json::Value;
-use tokio::sync::broadcast;
+use tokio::{sync::broadcast, task::AbortHandle};
 use tokio_stream::StreamExt;
 use tool::Rejection;
 
-use crate::{
-    NodeError, Subscription, ToolNode, ToolNodeError, Topic, TopicId, space::PrivateSpace,
-    tool_store::ToolStore,
-};
+use crate::{NodeError, ToolNode, ToolNodeError, ToolStore, Topic, TopicId, spaces::PrivateSpace};
 
 /// What a short-lived message may weigh, as JSON.
 pub const MAX_EPHEMERAL_BYTES: usize = 4 * 1024;
@@ -44,24 +41,89 @@ struct Body {
     rules: String,
 }
 
+/// What listening to any topic's short-lived messages needs.
+#[derive(Clone)]
 pub(crate) struct Ephemeral {
-    publishers:
-        tokio::sync::Mutex<std::collections::HashMap<TopicId, EphemeralStreamPublisher<ByteBuf>>>,
+    store: ToolStore,
+    me: String,
     received: broadcast::Sender<EphemeralMessage>,
 }
 
 impl Ephemeral {
-    pub async fn close(&self) {
-        self.publishers.lock().await.clear();
-    }
-}
-
-impl Default for Ephemeral {
-    fn default() -> Self {
+    pub(crate) fn new(store: ToolStore, me: String) -> Self {
         Ephemeral {
-            publishers: Default::default(),
+            store,
+            me,
             received: broadcast::channel(BUFFERED_MESSAGES).0,
         }
+    }
+
+    /// Starts receiving the topic's short-lived messages, until the task it
+    /// gives is aborted. Gives what sends them, too.
+    pub(crate) async fn listen(
+        &self,
+        p2panda: &p2panda::Node,
+        topic: &Topic,
+        space: Option<Arc<PrivateSpace>>,
+    ) -> Result<(EphemeralStreamPublisher<ByteBuf>, AbortHandle), ToolNodeError> {
+        let (publisher, mut subscription) = p2panda
+            .ephemeral_stream::<ByteBuf>(gossip_topic(&topic.id))
+            .await
+            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
+        let (this, topic) = (self.clone(), topic.clone());
+        let listening = tokio::spawn(async move {
+            while let Some(gossiped) = subscription.next().await {
+                if let Some(message) = this.accept(&topic, space.as_deref(), &gossiped) {
+                    // Nobody listening is fine: the message was for whoever was.
+                    let _ = this.received.send(message);
+                }
+            }
+        });
+        Ok((publisher, listening.abort_handle()))
+    }
+
+    /// The message as tools see it, if someone else sent it, under a version
+    /// whose rules this device's interface reads, its type exists there, its
+    /// payload fits the schema and, in a private topic, its author may write
+    /// there.
+    fn accept(
+        &self,
+        topic: &Topic,
+        space: Option<&PrivateSpace>,
+        gossiped: &Gossiped<ByteBuf>,
+    ) -> Option<EphemeralMessage> {
+        let author = gossiped.author().to_hex();
+        // What this device sent is already known to the tool that sent it.
+        if author == self.me {
+            return None;
+        }
+        if space.is_some_and(|space| !may_write(space, &author)) {
+            return None;
+        }
+        let bytes = gossiped.body();
+        if bytes.len() > MAX_EPHEMERAL_BYTES {
+            return None;
+        }
+        let body: Body = serde_json::from_slice(bytes).ok()?;
+        // Under rules the tool's author published, and this device carries.
+        let rules = body.rules.parse::<tool::RulesHash>().ok()?;
+        let versions = self.store.versions().ok()?;
+        versions.iter().find(|version| version.rules == rules)?;
+        validate_message(
+            &self.store,
+            &body.rules,
+            &topic.topic_type,
+            &body.message_type,
+            &body.payload,
+        )
+        .ok()?;
+        Some(EphemeralMessage {
+            topic_id: topic.id,
+            author,
+            timestamp: gossiped.timestamp(),
+            message_type: body.message_type,
+            payload: body.payload,
+        })
     }
 }
 
@@ -99,38 +161,6 @@ fn validate_message(
 }
 
 impl ToolNode {
-    /// Starts receiving the topic's short-lived messages, for as long as the
-    /// node runs.
-    pub(crate) async fn listen_ephemeral(
-        &self,
-        topic: &Topic,
-        space: Option<Arc<PrivateSpace>>,
-    ) -> Result<(), ToolNodeError> {
-        let (publisher, mut subscription) = self
-            .p2panda
-            .ephemeral_stream::<ByteBuf>(gossip_topic(&topic.id))
-            .await
-            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-        self.ephemeral
-            .publishers
-            .lock()
-            .await
-            .insert(topic.id, publisher);
-        let store = self.store.clone();
-        let me = self.author();
-        let received = self.ephemeral.received.clone();
-        let topic = topic.clone();
-        self.tasks.lock().await.push(tokio::spawn(async move {
-            while let Some(gossiped) = subscription.next().await {
-                if let Some(message) = accept(&store, &topic, space.as_deref(), &me, &gossiped) {
-                    // Nobody listening is fine: the message was for whoever was.
-                    let _ = received.send(message);
-                }
-            }
-        }));
-        Ok(())
-    }
-
     /// Sends a short-lived message to whoever has the tool open on the topic.
     pub async fn send_ephemeral(
         &self,
@@ -138,17 +168,17 @@ impl ToolNode {
         message_type: &str,
         payload: Value,
     ) -> Result<(), ToolNodeError> {
-        let topic_type = self
-            .store
+        let store = self.store();
+        let topic_type = store
             .topic_type(topic_id)?
             .ok_or_else(|| NodeError::UnknownTopic(topic_id.to_string()))?;
-        if !self.store.can_write()? {
+        if !store.can_write()? {
             return Err(NodeError::NoVersion.into());
         }
-        let rules = self.store.tool().rules_hash().to_string();
-        validate_message(&self.store, &rules, &topic_type, message_type, &payload)?;
-        if let Some(Subscription::Space(space)) = self.subscriptions.lock().await.get(topic_id)
-            && !may_write(space, &self.author())
+        let rules = store.tool().rules_hash().to_string();
+        validate_message(store, &rules, &topic_type, message_type, &payload)?;
+        if let Some(space) = self.topics.space(topic_id).await?
+            && !may_write(&space, &self.author())
         {
             return Err(NodeError::EphemeralRefused(
                 "only members who may write in a private topic can send in it".to_string(),
@@ -168,63 +198,11 @@ impl ToolNode {
             ))
             .into());
         }
-        let publishers = self.ephemeral.publishers.lock().await;
-        let publisher = publishers
-            .get(topic_id)
-            .ok_or_else(|| NodeError::UnknownTopic(topic_id.to_string()))?;
-        publisher
-            .publish(ByteBuf::from(body))
-            .await
-            .map_err(|error| ToolNodeError::Publish(error.to_string()))
+        self.topics.send_ephemeral(topic_id, body).await
     }
 
     /// Every short-lived message this node accepts from now on, from any topic.
     pub fn ephemeral_messages(&self) -> broadcast::Receiver<EphemeralMessage> {
         self.ephemeral.received.subscribe()
     }
-}
-
-/// The message as tools see it, if someone else sent it, under a version
-/// whose rules this device's interface reads, its type exists there, its
-/// payload fits the schema and, in a private topic, its author may write
-/// there.
-fn accept(
-    store: &ToolStore,
-    topic: &Topic,
-    space: Option<&PrivateSpace>,
-    me: &str,
-    gossiped: &Gossiped<ByteBuf>,
-) -> Option<EphemeralMessage> {
-    let author = gossiped.author().to_hex();
-    // What this device sent is already known to the tool that sent it.
-    if author == me {
-        return None;
-    }
-    if space.is_some_and(|space| !may_write(space, &author)) {
-        return None;
-    }
-    let bytes = gossiped.body();
-    if bytes.len() > MAX_EPHEMERAL_BYTES {
-        return None;
-    }
-    let body: Body = serde_json::from_slice(bytes).ok()?;
-    // Under rules the tool's author published, and this device carries.
-    let rules = body.rules.parse::<tool::RulesHash>().ok()?;
-    let versions = store.versions().ok()?;
-    versions.iter().find(|version| version.rules == rules)?;
-    validate_message(
-        store,
-        &body.rules,
-        &topic.topic_type,
-        &body.message_type,
-        &body.payload,
-    )
-    .ok()?;
-    Some(EphemeralMessage {
-        topic_id: topic.id,
-        author,
-        timestamp: gossiped.timestamp(),
-        message_type: body.message_type,
-        payload: body.payload,
-    })
 }

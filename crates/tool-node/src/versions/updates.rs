@@ -11,10 +11,11 @@
 
 use std::{path::Path, sync::Arc, time::Duration};
 
-use futures::StreamExt;
+use tokio::sync::broadcast::error::RecvError;
 use tool::{BundleHash, Tool};
 
-use crate::{Blobs, Credentials, RelayUrl, Relays, ToolNode, ToolNodeError, Version};
+use super::Version;
+use crate::{Blobs, Credentials, RelayUrl, Relays, ToolNode, ToolNodeError};
 
 /// Where a device stands with the author's newest version.
 #[derive(Clone, Debug, PartialEq)]
@@ -115,14 +116,19 @@ pub async fn published_by_its_author(
     let published = async {
         let node =
             ToolNode::open(tool, credentials, blobs.clone(), relays, iroh_relay, dir).await?;
-        let mut versions = std::pin::pin!(node.store().watch_versions());
+        // Listening before the first read, so a version that arrives in between
+        // is not missed.
+        let mut events = node.store().versions_events();
         let arrived = async {
-            while let Some(arrived) = versions.next().await {
-                if arrived.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
+            loop {
+                let versions = node.store().versions();
+                if versions.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
                     return true;
                 }
+                if let Err(RecvError::Closed) = events.recv().await {
+                    return false;
+                }
             }
-            false
         };
         let published = tokio::time::timeout(patience, arrived)
             .await
