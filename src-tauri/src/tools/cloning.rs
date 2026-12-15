@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use tool::{Tool, ToolBundle};
+use tool::{GenesisNonce, Tool, ToolBundle};
 
 use super::{Tools, ToolsError, off_the_runtime};
 
@@ -22,8 +22,8 @@ impl Tools {
         }
         let _changing = self.changing.lock().await;
         let original = self.get(tool_id).await?;
-        let nonce = uuid::Uuid::new_v4().simple().to_string();
-        let clone = renamed(&original, &name)?.made_by(&self.me()?, &nonce);
+        let nonce = GenesisNonce::from(uuid::Uuid::new_v4().into_bytes());
+        let clone = renamed(&original, &name)?.made_by(self.me()?, nonce);
         let clone = Arc::new(off_the_runtime(move || Ok(clone.compile()?)).await?);
         self.add(clone, false).await
     }

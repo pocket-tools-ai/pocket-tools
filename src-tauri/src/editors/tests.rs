@@ -187,7 +187,7 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
     assert!(
         file_of(&marta, &compra, "genesis.json")
             .await
-            .contains(&marta.author())
+            .contains(&marta.author().to_string())
     );
     assert!(editors.draft_file(&editor, "index.html").is_none());
     marta.close().await;
@@ -371,7 +371,7 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
     assert_eq!(outcome, Some(Finished::Published));
     marta.tools.open(&compra).await.unwrap();
     let only_pomes = [(marta.author(), "pomes".to_string())];
-    until_items(&marta, &compra, &[(&marta.author(), "pomes")]).await;
+    until_items(&marta, &compra, &[(marta.author(), "pomes")]).await;
     assert_eq!(items(&marta, &compra).await, only_pomes);
     marta.close().await;
 }
@@ -421,12 +421,12 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     };
     // It is Marta's, begins with the rules it was given, and has no data.
     let genesis = file_of(&marta, &tool_id, "genesis.json").await;
-    assert!(genesis.contains(&marta.author()));
+    assert!(genesis.contains(&marta.author().to_string()));
     let tool = marta.tools.get(&tool_id).await.unwrap();
     assert_eq!(tool.manifest.name, "Compra");
     assert_eq!(tool.earlier_rules().count(), 0);
     add_item(&marta, &tool_id, "llet").await;
-    until_items(&marta, &tool_id, &[(&marta.author(), "llet")]).await;
+    until_items(&marta, &tool_id, &[(marta.author(), "llet")]).await;
     marta.close().await;
 }
 
@@ -514,7 +514,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     })
     .await;
     let editor = editors
-        .open_change_request(&marta.tools, &compra, &change_request)
+        .open_change_request(&marta.tools, &compra, change_request)
         .await
         .unwrap();
     // Both changed the title: until the coding agent brings Joan's over,

@@ -10,7 +10,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use tool::{BundleHash, Tool, ToolBundle, ToolError};
+use tool::{BundleHash, GenesisNonce, OpHash, Tool, ToolBundle, ToolError};
 use tool_node::MAX_BLOB_BYTES;
 
 use super::{Tools, ToolsError, locked, off_the_runtime};
@@ -75,8 +75,8 @@ impl Tools {
         let tool = if joining {
             checked
         } else {
-            let nonce = uuid::Uuid::new_v4().simple().to_string();
-            let bundle = checked.bundle().clone().made_by(&self.me()?, &nonce);
+            let nonce = GenesisNonce::from(uuid::Uuid::new_v4().into_bytes());
+            let bundle = checked.bundle().clone().made_by(self.me()?, nonce);
             off_the_runtime(move || Ok(bundle.compile()?)).await?
         };
         let network = tool.network_id();
@@ -118,7 +118,7 @@ impl Tools {
         &self,
         running: &Arc<Tool>,
         next: &Arc<Tool>,
-        accepts: Option<&str>,
+        accepts: Option<OpHash>,
     ) -> Result<BundleHash, ToolsError> {
         // Kept until the version names it.
         let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
@@ -158,7 +158,7 @@ impl Tools {
         record: ToolRecord,
         running: &Arc<Tool>,
         next: Arc<Tool>,
-        accepts: Option<&str>,
+        accepts: Option<OpHash>,
     ) -> Result<BundleHash, ToolsError> {
         let bundle_hash = self.publish(running, &next, accepts).await?;
         self.move_to(record, next, bundle_hash).await?;

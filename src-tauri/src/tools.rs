@@ -11,7 +11,7 @@ use std::{
     time::Duration,
 };
 
-use tool::{BlobHash, BundleError, NetworkId, Tool, ToolError};
+use tool::{Author, BlobHash, BundleError, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests};
@@ -184,8 +184,10 @@ impl Tools {
 
     /// This device's key: who it is in every tool, and the author of the
     /// tools it makes.
-    pub(crate) fn me(&self) -> Result<String, ToolsError> {
-        Ok(self.files.credentials()?.verifying_key().to_hex())
+    pub(crate) fn me(&self) -> Result<Author, ToolsError> {
+        Ok(tool_node::author(
+            &self.files.credentials()?.verifying_key(),
+        ))
     }
 
     /// Whether this device made the tool, and so alone publishes its

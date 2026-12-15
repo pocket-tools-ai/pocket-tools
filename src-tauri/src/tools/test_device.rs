@@ -6,7 +6,7 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
-use tool::ToolBundle;
+use tool::{Author, OpHash, ToolBundle};
 
 use super::{Tools, ToolsParts};
 use crate::{
@@ -92,8 +92,8 @@ impl Device {
     }
 
     /// This device's key: the author of what it signs.
-    pub fn author(&self) -> String {
-        self.files.credentials().unwrap().verifying_key().to_hex()
+    pub fn author(&self) -> Author {
+        tool_node::author(&self.files.credentials().unwrap().verifying_key())
     }
 
     /// Makes a tool from files that are nobody's yet: it becomes this
@@ -163,10 +163,10 @@ async fn opened(device: &Device, tool_id: &str) -> Arc<tool_node::ToolNode> {
 
 /// Every `add-item` the tool's interface reads, as `(author, text)`, sorted.
 /// Leaves the tool open.
-pub async fn items(device: &Device, tool_id: &str) -> Vec<(String, String)> {
+pub async fn items(device: &Device, tool_id: &str) -> Vec<(Author, String)> {
     let node = opened(device, tool_id).await;
     let topic = node.topic("items", "").await.unwrap();
-    let mut items: Vec<(String, String)> = topic
+    let mut items: Vec<(Author, String)> = topic
         .logs()
         .unwrap()
         .into_iter()
@@ -185,7 +185,7 @@ pub async fn items(device: &Device, tool_id: &str) -> Vec<(String, String)> {
 
 /// Writes an item, once the author's version has reached the device. Leaves
 /// the tool open.
-pub async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<String, String> {
+pub async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<OpHash, String> {
     let node = opened(device, tool_id).await;
     let topic = node.topic("items", "").await.unwrap();
     until("the tool can be written to", async || {
@@ -202,10 +202,10 @@ pub async fn add_item(device: &Device, tool_id: &str, text: &str) {
     add(device, tool_id, json!({ "text": text })).await.unwrap();
 }
 
-pub fn sorted(expected: &[(&str, &str)]) -> Vec<(String, String)> {
-    let mut expected: Vec<(String, String)> = expected
+pub fn sorted(expected: &[(Author, &str)]) -> Vec<(Author, String)> {
+    let mut expected: Vec<(Author, String)> = expected
         .iter()
-        .map(|(author, text)| (author.to_string(), text.to_string()))
+        .map(|(author, text)| (*author, text.to_string()))
         .collect();
     expected.sort();
     expected
@@ -213,7 +213,7 @@ pub fn sorted(expected: &[(&str, &str)]) -> Vec<(String, String)> {
 
 /// Waits until the tool's interface reads exactly these items on the device.
 /// Leaves the tool open.
-pub async fn until_items(device: &Device, tool_id: &str, expected: &[(&str, &str)]) {
+pub async fn until_items(device: &Device, tool_id: &str, expected: &[(Author, &str)]) {
     let expected = sorted(expected);
     until("the list has what was written", async || {
         (items(device, tool_id).await == expected).then_some(())

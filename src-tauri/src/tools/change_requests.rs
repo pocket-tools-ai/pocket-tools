@@ -15,7 +15,7 @@ use std::{
 
 use futures::StreamExt;
 use serde::Serialize;
-use tool::{BundleHash, GENESIS_PATH, HISTORY_DIR, Tool, ToolBundle};
+use tool::{BundleHash, GENESIS_PATH, HISTORY_DIR, OpHash, Tool, ToolBundle};
 use tool_node::{ChangeRequest, RequestState, ToolNode, Version};
 
 use super::{Tools, ToolsError, off_the_runtime, versions::next_version};
@@ -57,7 +57,7 @@ pub struct ToolChangeRequests {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ChangeRequestInfo {
-    pub hash: String,
+    pub hash: OpHash,
     pub timestamp: u64,
     pub state: RequestState,
     /// It changes the rules of the version it was made on.
@@ -80,7 +80,7 @@ impl Tools {
             None => None,
         };
         ChangeRequestInfo {
-            hash: request.hash.clone(),
+            hash: request.hash,
             timestamp: request.timestamp,
             state: request.state,
             changes_rules: base.is_some_and(|base| base.rules != request.rules),
@@ -250,7 +250,7 @@ impl Tools {
     pub async fn change_request_bundles(
         &self,
         tool_id: &str,
-        change_request: &str,
+        change_request: OpHash,
     ) -> Result<RequestBundles, ToolsError> {
         let current = self.get(tool_id).await?;
         let (versions, request) = self.waiting_request(&current, change_request).await?;
@@ -280,7 +280,7 @@ impl Tools {
     pub async fn accept_change_request(
         &self,
         tool_id: &str,
-        change_request: &str,
+        change_request: OpHash,
         files: ToolBundle,
     ) -> Result<BundleHash, ToolsError> {
         let _changing = self.changing.lock().await;
@@ -296,7 +296,7 @@ impl Tools {
     pub async fn decline_change_request(
         &self,
         tool_id: &str,
-        change_request: &str,
+        change_request: OpHash,
     ) -> Result<(), ToolsError> {
         let current = self.get(tool_id).await?;
         self.waiting_request(&current, change_request).await?;
@@ -312,7 +312,7 @@ impl Tools {
     async fn waiting_request(
         &self,
         tool: &Arc<Tool>,
-        change_request: &str,
+        change_request: OpHash,
     ) -> Result<(Vec<Version>, ChangeRequest), ToolsError> {
         if !self.is_author(tool)? {
             return Err(ToolsError::Refused(

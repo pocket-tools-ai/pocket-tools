@@ -14,7 +14,7 @@ use std::{
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::Notify;
-use tool::{Tool, ToolBundle, api::Member};
+use tool::{OpHash, Tool, ToolBundle, api::Member};
 use tool_editor::{Change, Conflict, Editor, EditorError, Model, StandIn, StandInError, blank};
 use tool_node::Call;
 
@@ -80,7 +80,7 @@ pub struct Resolved {
 
 /// A change request the author tries in the editor.
 struct TriedRequest {
-    hash: String,
+    hash: OpHash,
     bundles: RequestBundles,
 }
 
@@ -241,14 +241,14 @@ impl Editors {
         &self,
         tools: &Tools,
         tool_id: &str,
-        change_request: &str,
+        change_request: OpHash,
     ) -> Result<String, EditorsError> {
         self.model()?;
         let bundles = tools
             .change_request_bundles(tool_id, change_request)
             .await?;
         let tried = TriedRequest {
-            hash: change_request.to_string(),
+            hash: change_request,
             bundles,
         };
         self.open_on(tools, tool_id, Some(tried)).await
@@ -267,13 +267,13 @@ impl Editors {
         }
         let me = tools.me()?;
         let data = tools.data(tool_id).await?;
-        let mut backend = StandIn::on_a_copy(me.clone(), running.clone(), data.store)?;
+        let mut backend = StandIn::on_a_copy(me, running.clone(), data.store)?;
         for (topic_id, mut members) in data.members {
             // A private topic whose members are not at hand: in the editor
             // the person may still try everything in it.
             if members.is_empty() {
                 members.push(Member {
-                    member: me.clone(),
+                    member: me,
                     access: "manage".to_string(),
                 });
             }
@@ -406,7 +406,7 @@ impl Editors {
         let (Some(tool_id), Some(tried)) = (&session.tool_id, &session.change_request) else {
             return Err(not_trying_a_request());
         };
-        tools.decline_change_request(tool_id, &tried.hash).await?;
+        tools.decline_change_request(tool_id, tried.hash).await?;
         self.discard(editor_id);
         Ok(())
     }
@@ -466,7 +466,7 @@ impl Editors {
         if let (Some(tool_id), Some(tried)) = (&session.tool_id, &session.change_request) {
             let draft = editor.draft().clone();
             tools
-                .accept_change_request(tool_id, &tried.hash, draft)
+                .accept_change_request(tool_id, tried.hash, draft)
                 .await?;
             self.discard(editor_id);
             return Ok(Some(Finished::Accepted));

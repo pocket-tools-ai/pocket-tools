@@ -17,7 +17,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     add_item(&marta, &compra, "pomes").await;
     add_item(&joan, &joans, "pa").await;
     let (martas_key, joans_key) = (marta.author(), joan.author());
-    let both = [(martas_key.as_str(), "pomes"), (joans_key.as_str(), "pa")];
+    let both = [(martas_key, "pomes"), (joans_key, "pa")];
     until_items(&joan, &joans, &both).await;
     joan.tools.close(&joans).await;
     let original = record(&joan, &joans);
@@ -60,7 +60,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
         file_of(&pere, &peres, "index.html").await,
         "<h1>Llista</h1>"
     );
-    until_items(&pere, &peres, &[(joans_key.as_str(), "sal")]).await;
+    until_items(&pere, &peres, &[(joans_key, "sal")]).await;
 
     // An empty name is no name.
     assert!(joan.tools.clone_tool(&joans, "   ").await.is_err());

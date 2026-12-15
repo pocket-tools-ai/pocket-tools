@@ -72,7 +72,7 @@ pub async fn tool_call(
             announce_each_log(&app, &target, topic_id, logs.unwrap_or_default());
         }
         Some((topic_id, Changed::Members)) => {
-            emit_members_changed(&app, &target, &topic_id.to_string());
+            emit_members_changed(&app, &target, topic_id);
         }
         None => {}
     }
@@ -92,7 +92,7 @@ fn announce_each_log(app: &AppHandle, target: &Target, topic_id: TopicId, logs: 
     };
     for log in logs {
         let new = NewOperations {
-            topic_id: topic_id.to_string(),
+            topic_id,
             log_id: log.log_id,
             author: log.author,
             length: log.length,
@@ -124,10 +124,10 @@ pub const MEMBERS_CHANGED_EVENT: &str = "members-changed";
 #[serde(rename_all = "camelCase")]
 struct MembersChangedEvent<'a> {
     target: &'a Target,
-    topic_id: &'a str,
+    topic_id: TopicId,
 }
 
-pub fn emit_members_changed(app: &AppHandle, target: &Target, topic_id: &str) {
+pub fn emit_members_changed(app: &AppHandle, target: &Target, topic_id: TopicId) {
     let _ = app.emit(
         MEMBERS_CHANGED_EVENT,
         MembersChangedEvent { target, topic_id },

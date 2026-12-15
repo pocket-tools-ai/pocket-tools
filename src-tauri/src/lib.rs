@@ -187,11 +187,7 @@ pub fn run() {
                 }),
                 announce_members_changed: Arc::new(move |tool_id, topic| {
                     let target = commands::data::Target::Tool(tool_id.to_string());
-                    commands::data::emit_members_changed(
-                        &member_changes,
-                        &target,
-                        &topic.to_string(),
-                    )
+                    commands::data::emit_members_changed(&member_changes, &target, *topic)
                 }),
             }));
             let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());

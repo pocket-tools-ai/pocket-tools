@@ -94,8 +94,7 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
         .unwrap()
         .genesis()
         .unwrap()
-        .author
-        .clone();
+        .author;
     assert_eq!(author, marta.author());
 
     // Installing it again finds it installed.
@@ -108,10 +107,6 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
     add_item(&marta, &compra, "pomes").await;
     add_item(&joan, &joans, "pa").await;
     let both = [(marta.author(), "pomes"), (joan.author(), "pa")];
-    let both: Vec<(&str, &str)> = both
-        .iter()
-        .map(|(author, text)| (author.as_str(), *text))
-        .collect();
     until_items(&joan, &joans, &both).await;
     until_items(&marta, &compra, &both).await;
     marta.close().await;
@@ -127,7 +122,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     let joans = joan.install_link(&marta.share(&compra).await).await;
     add_item(&joan, &joans, "pa").await;
     joan.tools.close(&joans).await;
-    until_items(&marta, &compra, &[(&joan.author(), "pa")]).await;
+    until_items(&marta, &compra, &[(joan.author(), "pa")]).await;
     marta.tools.close(&compra).await;
 
     marta
@@ -158,10 +153,6 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     );
     add_item(&marta, &compra, "ous").await;
     let all = [(joan.author(), "pa"), (marta.author(), "ous")];
-    let all: Vec<(&str, &str)> = all
-        .iter()
-        .map(|(author, text)| (author.as_str(), *text))
-        .collect();
     until_items(&joan, &joans, &all).await;
     marta.close().await;
     joan.close().await;
@@ -177,7 +168,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     add_item(&marta, &compra, "pomes").await;
     add_item(&joan, &joans, "pa").await;
     let (martas_key, joans_key) = (marta.author(), joan.author());
-    let first = [(martas_key.as_str(), "pomes"), (joans_key.as_str(), "pa")];
+    let first = [(martas_key, "pomes"), (joans_key, "pa")];
     until_items(&marta, &compra, &first).await;
     until_items(&joan, &joans, &first).await;
     let first_rules = marta.tools.get(&compra).await.unwrap().rules_hash();
@@ -219,10 +210,10 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     // everyone, under the rules it was written with.
     add_item(&joan, &joans, "ous").await;
     let with_ous = [
-        (martas_key.as_str(), "pomes"),
-        (joans_key.as_str(), "pa"),
-        (joans_key.as_str(), "ous"),
-        (martas_key.as_str(), "sal"),
+        (martas_key, "pomes"),
+        (joans_key, "pa"),
+        (joans_key, "ous"),
+        (martas_key, "sal"),
     ];
     until_items(&marta, &compra, &with_ous).await;
     {
@@ -235,11 +226,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
             .flat_map(|log| log.ops)
             .find(|op| op.payload["text"] == "ous")
             .unwrap();
-        assert_eq!(
-            ous.rules,
-            first_rules.to_string(),
-            "a tool tells old data by its rules"
-        );
+        assert_eq!(ous.rules, first_rules, "a tool tells old data by its rules");
     }
 
     // Joan's old interface never reads what the new rules made.
@@ -250,7 +237,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     .await;
     let read_by_old = items(&joan, &joans).await;
     assert!(
-        !read_by_old.contains(&(martas_key.clone(), "sal".to_string())),
+        !read_by_old.contains(&(martas_key, "sal".to_string())),
         "{read_by_old:?}"
     );
 
@@ -414,7 +401,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
         "Joan stays on the version Joan had"
     );
     // With the data, under the rules it was written with.
-    until_items(&joan, &joans, &[(&joan.author(), "pa")]).await;
+    until_items(&joan, &joans, &[(joan.author(), "pa")]).await;
     marta.close().await;
     joan.close().await;
 }

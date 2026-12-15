@@ -6,7 +6,7 @@
 
 use serde::Serialize;
 
-use tool::{BundleHash, ToolBundle};
+use tool::{BundleHash, OpHash, ToolBundle};
 use tool_node::{Database, Member, ToolNodeError, TopicId};
 
 use super::{Tools, ToolsError, versions::next_version};
@@ -19,7 +19,7 @@ pub enum EditOutcome {
     Published { version: BundleHash },
     /// Anyone else's: it went to the author.
     #[serde(rename_all = "camelCase")]
-    Requested { change_request: String },
+    Requested { change_request: OpHash },
 }
 
 /// What the tool has on this device, copied.
@@ -64,7 +64,7 @@ impl Tools {
                 let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
                 let request =
                     node.versions()
-                        .request_change(bundle_hash, rules, &based_on.hash);
+                        .request_change(bundle_hash, rules, based_on.hash);
                 Ok::<_, ToolsError>(request.await?)
             })
             .await??;
