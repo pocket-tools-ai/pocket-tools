@@ -1,16 +1,20 @@
+pub(crate) mod problems;
+
 use std::collections::BTreeMap;
 
 use serde_json::Value;
 
 use crate::{
-    GROUP_OP_TYPES, NetworkId, OpRules, OpType, Problem, ProblemKind, Tool, ToolBundle, ToolError,
-    TopicType,
-    layout::{
-        self, EPHEMERAL_DIR, NOTIFY_FILE, OpTypeFiles, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR,
-        TopicTypeFiles, VALIDATE_FILE,
+    GROUP_OP_TYPES, NetworkId, OpRules, OpType, Problem, ProblemKind, Schema, Tool, ToolBundle,
+    ToolError, TopicType,
+    bundle::{
+        layout::{
+            self, EPHEMERAL_DIR, NOTIFY_FILE, OpTypeFiles, SCHEMA_FILE, TOPIC_CONFIG_FILE,
+            TOPICS_DIR, TopicTypeFiles, VALIDATE_FILE,
+        },
+        lineage,
     },
-    sandbox::Script,
-    schema::Schema,
+    rules::sandbox::Script,
 };
 
 /// The tool a bundle's files make, with every schema and script compiled;
@@ -22,7 +26,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let (manifest, topic_types_files) = layout::sort(&files, &mut problems);
     let topic_types = topic_types(topic_types_files, "", &mut problems);
     let mut history = BTreeMap::new();
-    for (hash, earlier_files) in layout::history(&files, &mut problems) {
+    for (hash, earlier_files) in lineage::history(&files, &mut problems) {
         let prefix = format!("{}{hash}/", layout::HISTORY_DIR);
         // Named by what they hold, so nobody can slip other rules into the
         // past.
@@ -60,7 +64,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     }
     // The rules it began with are still in it: today's, or among the
     // earlier ones it carries.
-    let genesis = layout::genesis(&files, &mut problems);
+    let genesis = lineage::genesis(&files, &mut problems);
     if let Some(genesis) = &genesis
         && genesis.rules != rules_hash
         && !history.contains_key(&genesis.rules)

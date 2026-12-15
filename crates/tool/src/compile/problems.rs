@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::sandbox::SandboxError;
+use crate::SandboxError;
 
 /// Something in a tool's files that keeps it from working.
 #[derive(thiserror::Error, Debug, Clone, PartialEq, Eq, Serialize)]
@@ -89,4 +89,17 @@ impl From<SandboxError> for ProblemKind {
             other => ProblemKind::FailedToLoad(other.to_string()),
         }
     }
+}
+
+/// Every problem that keeps these files from being a tool that works.
+#[derive(thiserror::Error, Debug)]
+#[error("it is not a tool that works: {}", problems_list(.0))]
+pub struct ToolError(pub Vec<Problem>);
+
+fn problems_list(problems: &[Problem]) -> String {
+    problems
+        .iter()
+        .map(ToString::to_string)
+        .collect::<Vec<_>>()
+        .join("; ")
 }

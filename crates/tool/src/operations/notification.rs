@@ -1,4 +1,4 @@
-use crate::sandbox::{SandboxError, TopicContext, VALIDATE_LIMITS};
+use crate::rules::sandbox::{SandboxError, TopicContext, VALIDATE_LIMITS};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
