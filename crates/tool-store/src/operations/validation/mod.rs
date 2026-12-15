@@ -3,25 +3,18 @@
 //! operation's status, here.
 
 mod causal_past;
-mod dependencies;
 mod rules;
 
 use rusqlite::Connection;
 use tool::{OpHash, RulesHash, Tool};
 
 use super::queries::{self, BuiltOn, StoredOp};
-use crate::{DatabaseError, Status, StoreError, versions};
+use crate::{
+    DatabaseError, Status, StoreError,
+    held::{HeldOps, Verdict, validate_woken},
+    versions,
+};
 pub use causal_past::CausalPast;
-
-// Why a step refused is not kept: nothing reads it, only the status.
-#[derive(Debug, PartialEq, Eq)]
-pub enum Verdict {
-    /// The next step may look at it.
-    Ready,
-    /// Something it needs has not arrived or is not final yet.
-    Waiting,
-    Rejected,
-}
 
 macro_rules! step {
     ($verdict:expr) => {
@@ -50,55 +43,27 @@ impl<'a> ByTheToolsRules<'a> {
         })
     }
 
-    /// Pushes every unfinished operation as far as it can go, again and again
-    /// while that lets others move: one becoming final can free those waiting
-    /// on it. Gives those that became valid, in the order they did.
-    pub(crate) fn validate_pending(
+    /// Validates the held operations that name any of `rules`, which a
+    /// version of the tool now has or a bundle now carries, and whatever
+    /// builds on them. Gives those that became valid, in the order they did.
+    pub(crate) fn validate_held_naming(
+        &self,
+        connection: &Connection,
+        rules: &[RulesHash],
+    ) -> Result<Vec<StoredOp>, StoreError> {
+        let mut woken = Vec::new();
+        for rules in rules {
+            woken.extend(queries::held_naming(connection, rules)?);
+        }
+        validate_woken(self, connection, woken)
+    }
+
+    /// As `validate_held_naming`, for every set of rules the tool has had.
+    pub(crate) fn validate_held_naming_any_rules(
         &self,
         connection: &Connection,
     ) -> Result<Vec<StoredOp>, StoreError> {
-        let mut became_valid = Vec::new();
-        loop {
-            let mut any_became_final = false;
-            for hash in queries::unfinished(connection)? {
-                let Some(stored) = self.validate_one(connection, &hash)? else {
-                    continue;
-                };
-                any_became_final = true;
-                if stored.status == Status::Valid {
-                    became_valid.push(stored);
-                }
-            }
-            if !any_became_final {
-                return Ok(became_valid);
-            }
-        }
-    }
-
-    /// The operation with the final status it just got: accepted or
-    /// refused. Nothing while it still waits for what it depends on. Its
-    /// status is written here and nowhere else.
-    fn validate_one(
-        &self,
-        connection: &Connection,
-        hash: &OpHash,
-    ) -> Result<Option<StoredOp>, StoreError> {
-        let Some(stored) = queries::op(connection, hash)? else {
-            return Ok(None);
-        };
-        if stored.status.is_final() {
-            return Ok(None);
-        }
-        let Some(topic_type) = queries::topic_type(connection, &stored.topic)? else {
-            return Ok(None);
-        };
-        let status = match self.validate(connection, &topic_type, &stored)? {
-            Verdict::Waiting => return Ok(None),
-            Verdict::Ready => Status::Valid,
-            Verdict::Rejected => Status::Rejected,
-        };
-        queries::set_final_status(connection, hash, status)?;
-        Ok(Some(StoredOp { status, ..stored }))
+        self.validate_held_naming(connection, &self.rules_oldest_first)
     }
 
     /// An operation of the tool's own topics, step by step: first of all the
@@ -117,7 +82,9 @@ impl<'a> ByTheToolsRules<'a> {
             .iter()
             .chain(deps.iter().map(|(_, built_on)| built_on))
             .collect();
-        step!(dependencies::validate(&built_on));
+        step!(Verdict::by_what_it_builds_on(built_on.iter().map(
+            |built_on| built_on.as_ref().map(|built_on| built_on.status)
+        )));
         step!(rules::validate_dependencies(
             &self.rules_oldest_first,
             stored,
@@ -134,5 +101,40 @@ impl<'a> ByTheToolsRules<'a> {
                 Err(_) => Verdict::Rejected,
             },
         )
+    }
+}
+
+impl HeldOps for ByTheToolsRules<'_> {
+    type Op = StoredOp;
+
+    fn validate_if_not_held(
+        &self,
+        connection: &Connection,
+        hash: &OpHash,
+    ) -> Result<Option<(StoredOp, Status)>, StoreError> {
+        let Some(stored) = queries::op(connection, hash)? else {
+            return Ok(None);
+        };
+        if stored.status.is_final() {
+            return Ok(None);
+        }
+        let Some(topic_type) = queries::topic_type(connection, &stored.topic)? else {
+            return Ok(None);
+        };
+        let status = match self.validate(connection, &topic_type, &stored)? {
+            Verdict::Waiting => return Ok(None),
+            Verdict::Ready => Status::Valid,
+            Verdict::Rejected => Status::Rejected,
+        };
+        queries::set_final_status(connection, hash, status)?;
+        Ok(Some((StoredOp { status, ..stored }, status)))
+    }
+
+    fn building_on(
+        &self,
+        connection: &Connection,
+        op: &StoredOp,
+    ) -> Result<Vec<OpHash>, StoreError> {
+        Ok(queries::building_on(connection, op)?)
     }
 }

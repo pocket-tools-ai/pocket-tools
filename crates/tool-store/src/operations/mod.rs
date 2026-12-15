@@ -10,11 +10,14 @@ use rusqlite::Connection;
 use serde_json::Value;
 use tokio::sync::broadcast;
 use tool::{
-    Author, BlobHash, LogId, Op, OpHash, Tool, TopicId, UnknownOpType,
+    Author, BlobHash, LogId, Op, OpHash, RulesHash, Tool, TopicId, UnknownOpType,
     api::{Log, LoggedOp, NewOperations, TopicLog},
 };
 
-use super::{Database, Rejection, StoreError, Topic, database::SharedDatabase, versions};
+use super::{
+    Database, Rejection, StoreError, Topic, database::SharedDatabase, held::validate_woken,
+    versions,
+};
 use queries::StoredOp;
 use validation::ByTheToolsRules;
 
@@ -55,20 +58,22 @@ impl OperationsStore {
         // The app may have come back with a newer bundle, whose rules some
         // were waiting for. Nobody listens yet: what becomes valid here is
         // read like the rest.
-        store
-            .database
-            .in_one_transaction(|connection| store.validate_pending(connection))?;
+        store.database.in_one_transaction(|connection| {
+            ByTheToolsRules::new(&store.tool, connection)?
+                .validate_held_naming_any_rules(connection)
+        })?;
         Ok(store)
     }
 
-    /// Validates whatever waits and no longer has to, as after a version
-    /// of the tool arrives: the one with the rules some name. Gives those
-    /// that became valid, for `announce`.
-    pub(crate) fn validate_pending(
+    /// Validates what was held for versions of the tool with these rules,
+    /// which have just arrived. Gives those that became valid, for
+    /// `announce`.
+    pub(crate) fn validate_held_naming(
         &self,
         connection: &Connection,
+        rules: &[RulesHash],
     ) -> Result<Vec<StoredOp>, StoreError> {
-        ByTheToolsRules::new(&self.tool, connection)?.validate_pending(connection)
+        ByTheToolsRules::new(&self.tool, connection)?.validate_held_naming(connection, rules)
     }
 
     fn database(&self) -> MutexGuard<'_, Database> {
@@ -193,7 +198,8 @@ impl OperationsStore {
             if !queries::insert_received(connection, topic, received)? {
                 return Ok(Vec::new());
             }
-            self.validate_pending(connection)
+            let by_the_tools_rules = ByTheToolsRules::new(&self.tool, connection)?;
+            validate_woken(&by_the_tools_rules, connection, vec![received.op.hash])
         })?;
         self.announce(became_valid);
         Ok(())

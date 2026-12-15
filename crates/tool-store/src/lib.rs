@@ -5,6 +5,7 @@ pub mod api;
 mod database;
 mod ephemeral;
 mod error;
+mod held;
 pub mod operations;
 mod status;
 mod stored_blobs;
@@ -35,7 +36,7 @@ pub use tool::{
 
 use database::SharedDatabase;
 use tokio::sync::watch;
-use tool::{Genesis, Tool};
+use tool::{Genesis, RulesHash, Tool};
 
 /// The tool's versions, the operations of its own topics, and what this
 /// device knows of the blobs it stored.
@@ -109,15 +110,16 @@ impl ToolStore {
     pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
         let (versions, operations) = self.database.in_one_transaction(|connection| {
             let versions = versions::store::receive(connection, self.genesis(), received)?;
-            let published_one = versions
+            let newly_published: Vec<RulesHash> = versions
                 .iter()
-                .any(|became_valid| matches!(became_valid.op, VersionOp::Version { .. }));
-            let operations = if published_one {
-                // A new version may be the one whose rules some operations name.
-                self.operations.validate_pending(connection)?
-            } else {
-                Vec::new()
-            };
+                .filter_map(|became_valid| match became_valid.op {
+                    VersionOp::Version { rules, .. } => Some(rules),
+                    _ => None,
+                })
+                .collect();
+            let operations = self
+                .operations
+                .validate_held_naming(connection, &newly_published)?;
             Ok((versions, operations))
         })?;
         self.versions.announce(versions);

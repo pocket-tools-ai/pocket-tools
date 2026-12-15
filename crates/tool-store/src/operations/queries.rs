@@ -276,14 +276,48 @@ pub(super) fn set_final_status(
     Ok(())
 }
 
-/// Operations that still wait for their final status, in the order they
-/// arrived.
-pub(super) fn unfinished(connection: &Connection) -> Result<Vec<OpHash>, DatabaseError> {
+/// Operations that still wait for their final status and name these rules,
+/// in the order they arrived.
+pub(super) fn held_naming(
+    connection: &Connection,
+    rules: &RulesHash,
+) -> Result<Vec<OpHash>, DatabaseError> {
+    // Spelled as the `operations_received` index is, so it answers this.
     let mut query = connection.prepare_cached(
-        "SELECT hash FROM operations WHERE status = 'received' ORDER BY position",
+        "SELECT hash FROM operations
+         WHERE status = 'received' AND rules = ?1 ORDER BY position",
     )?;
     let hashes = query
-        .query_map([], |row| hex_column(row, 0))?
+        .query_map([rules.to_string()], |row| hex_column(row, 0))?
+        .collect::<Result<_, _>>()?;
+    Ok(hashes)
+}
+
+/// The operations that build on `stored`, in the order they arrived: the
+/// next in its author's log, and those that depend on it.
+pub(super) fn building_on(
+    connection: &Connection,
+    stored: &StoredOp,
+) -> Result<Vec<OpHash>, DatabaseError> {
+    let mut query = connection.prepare_cached(
+        "SELECT hash, position FROM operations
+         WHERE topic = ?1 AND author = ?2 AND seq = ?3 + 1
+         UNION
+         SELECT operations.hash, operations.position
+         FROM operation_deps JOIN operations ON operations.hash = operation_deps.op
+         WHERE operation_deps.dep = ?4
+         ORDER BY 2",
+    )?;
+    let hashes = query
+        .query_map(
+            params![
+                stored.topic.to_string(),
+                stored.op.author.to_string(),
+                stored.seq,
+                stored.op.hash.to_string()
+            ],
+            |row| hex_column(row, 0),
+        )?
         .collect::<Result<_, _>>()?;
     Ok(hashes)
 }
@@ -481,7 +515,10 @@ fn logged_op(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<(u64, Op
         blobs: blobs
             .iter()
             .flat_map(|blobs| blobs.split(','))
-            .map(|blob| blob.parse().map_err(|error| not_as_written(first + 7, error)))
+            .map(|blob| {
+                blob.parse()
+                    .map_err(|error| not_as_written(first + 7, error))
+            })
             .collect::<Result<_, _>>()?,
     };
     Ok((row.get(first)?, op))
