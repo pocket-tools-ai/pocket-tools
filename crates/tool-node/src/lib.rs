@@ -7,14 +7,11 @@ mod open_topic;
 mod peers;
 mod relay;
 mod spaces;
-#[cfg(feature = "testing")]
-pub mod testing;
 mod topics;
 mod versions;
 
 pub use async_trait::async_trait;
-pub use blobs::sync::{ShownBlob, fetch_bundle_from_relay};
-pub use blobs::{Blobs, MAX_BLOB_BYTES, NamesBlob};
+pub use blobs::{Blobs, MAX_BLOB_BYTES, NamesBlob, ShownBlob, fetch_bundle_from_relay};
 pub use envelope::Envelope;
 pub use ephemeral::{EphemeralMessage, MAX_EPHEMERAL_BYTES};
 pub use node::{ToolNode, ToolNodeError, close_connection};
@@ -27,10 +24,11 @@ pub use tool::Op;
 pub use tool::TopicId;
 pub use tool::api::{Log, LoggedOp, Member, NewOperations, TopicLog};
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
+#[cfg(feature = "testing")]
+pub use tool_relay::testing;
 pub use tool_store::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, Database, DatabaseError,
-    OperationsStore, Rejection, RequestState, Status, StoreError, StoredOp, ToolStore, Topic,
+    OperationsStore, Rejection, RequestState, Status, StoreError, ToolStore, Topic,
     VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsEvent, VersionsStore,
-    validation,
 };
 pub use versions::{Update, published_by_its_author};

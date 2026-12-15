@@ -8,9 +8,9 @@ mod status;
 mod topic;
 pub mod versions;
 
-pub use database::{Database, DatabaseError, StoredOp};
+pub use database::{Database, DatabaseError};
 pub use error::{Rejection, StoreError};
-pub use operations::{OperationsStore, validation};
+pub use operations::OperationsStore;
 pub use status::Status;
 pub use topic::Topic;
 pub use versions::{

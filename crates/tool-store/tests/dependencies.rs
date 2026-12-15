@@ -1,119 +1,111 @@
+mod fixtures;
+
+use fixtures::{list_tool, published, released};
 use serde_json::json;
-use tool_store::{
-    Database, Op, Status, StoredOp, Topic, TopicId,
-    validation::dependencies::{Rejection, Verdict, check},
-};
+use tool::BlobHash;
+use tool_store::{Database, Op, ToolStore, TopicId};
 
-const TOPIC: [u8; 32] = [1; 32];
-
-fn database() -> Database {
+fn list() -> (ToolStore, TopicId) {
     let database = Database::open_in_memory().unwrap();
-    let topic = Topic {
-        id: TopicId::from(TOPIC),
-        topic_type: "words".to_string(),
-        key: String::new(),
-    };
-    database.insert_topic(&topic).unwrap();
-    database
+    let store = released(ToolStore::new(list_tool(""), database).unwrap());
+    let topic = store.operations.topic("items", "").unwrap().id;
+    (store, topic)
 }
 
-fn receive(database: &Database, hash: &str, author: &str, seq: u64, deps: &[&str]) -> StoredOp {
-    let op = Op {
-        hash: hash.to_string(),
-        author: author.to_string(),
-        timestamp: seq,
-        op_type: "add-word".to_string(),
-        payload: json!({}),
-        deps: deps.iter().map(|dep| dep.to_string()).collect(),
-        blobs: Vec::new(),
-        rules: String::new(),
-    };
-    database
-        .insert_received(&TopicId::from(TOPIC), seq, &op)
-        .unwrap();
-    database.op(hash).unwrap().unwrap()
+// A store stops naming the blobs of an operation once it refuses it, which
+// is what tells a refused operation from one that still waits: neither is
+// in a log.
+fn blob_of(hash: &str) -> BlobHash {
+    BlobHash::from(*blake3::hash(hash.as_bytes()).as_bytes())
 }
 
-fn status(database: &Database, hash: &str) -> Status {
-    database.op(hash).unwrap().unwrap().status
+/// What `author` adds at `seq`, with the hash `{author}-{seq}`. The list's
+/// rules refuse an empty text.
+fn adds(author: &str, seq: u64, text: &str, deps: &[&str]) -> (u64, Op) {
+    let mut op = published(author, seq, "add-item", json!({ "text": text }), deps);
+    op.blobs = vec![blob_of(&op.hash)];
+    (seq, op)
+}
+
+fn receive(store: &ToolStore, topic: &TopicId, (seq, op): (u64, Op)) {
+    store.receive(topic, seq, &op).unwrap();
+}
+
+fn valid(store: &ToolStore, topic: &TopicId) -> Vec<String> {
+    let mut hashes: Vec<String> = store
+        .operations
+        .logs(topic)
+        .unwrap()
+        .into_iter()
+        .flat_map(|log| log.ops)
+        .map(|op| op.hash)
+        .collect();
+    hashes.sort();
+    hashes
+}
+
+fn is_refused(store: &ToolStore, hash: &str) -> bool {
+    !store.names_blob(&blob_of(hash)).unwrap()
 }
 
 #[test]
-fn an_op_that_builds_on_nothing_is_ready() {
-    let database = database();
-    let first = receive(&database, "a0", "marta", 0, &[]);
-    assert_eq!(check(&database, &first).unwrap(), Verdict::Ready);
-    assert_eq!(status(&database, "a0"), Status::Received);
+fn an_op_that_builds_on_nothing_becomes_valid() {
+    let (store, topic) = list();
+    receive(&store, &topic, adds("marta", 0, "pomes", &[]));
+    assert_eq!(valid(&store, &topic), ["marta-0"]);
 }
 
 #[test]
 fn an_op_waits_for_its_authors_previous_op() {
-    let database = database();
-    let second = receive(&database, "a1", "marta", 1, &[]);
-    assert_eq!(check(&database, &second).unwrap(), Verdict::Waiting);
+    let (store, topic) = list();
+    receive(&store, &topic, adds("marta", 1, "pa", &[]));
+    assert!(valid(&store, &topic).is_empty());
+    assert!(!is_refused(&store, "marta-1"));
 
-    receive(&database, "a0", "marta", 0, &[]);
-    assert_eq!(check(&database, &second).unwrap(), Verdict::Waiting);
-
-    database.set_status("a0", Status::Valid).unwrap();
-    assert_eq!(check(&database, &second).unwrap(), Verdict::Ready);
+    receive(&store, &topic, adds("marta", 0, "pomes", &[]));
+    assert_eq!(valid(&store, &topic), ["marta-0", "marta-1"]);
 }
 
 #[test]
 fn an_op_waits_for_a_dependency_that_has_not_arrived() {
-    let database = database();
-    let reply = receive(&database, "b0", "joan", 0, &["a0"]);
-    assert_eq!(check(&database, &reply).unwrap(), Verdict::Waiting);
+    let (store, topic) = list();
+    receive(&store, &topic, adds("joan", 0, "pa", &["marta-0"]));
+    assert!(valid(&store, &topic).is_empty());
+    assert!(!is_refused(&store, "joan-0"));
 
-    receive(&database, "a0", "marta", 0, &[]);
-    assert_eq!(check(&database, &reply).unwrap(), Verdict::Waiting);
-
-    database.set_status("a0", Status::Valid).unwrap();
-    assert_eq!(check(&database, &reply).unwrap(), Verdict::Ready);
+    receive(&store, &topic, adds("marta", 0, "pomes", &[]));
+    assert_eq!(valid(&store, &topic), ["joan-0", "marta-0"]);
 }
 
 #[test]
 fn an_op_built_on_a_rejected_dependency_is_rejected() {
-    let database = database();
-    receive(&database, "a0", "marta", 0, &[]);
-    database.set_status("a0", Status::Rejected).unwrap();
+    let (store, topic) = list();
+    receive(&store, &topic, adds("marta", 0, "", &[]));
+    assert!(is_refused(&store, "marta-0"));
 
-    let reply = receive(&database, "b0", "joan", 0, &["a0"]);
-    assert_eq!(
-        check(&database, &reply).unwrap(),
-        Verdict::Rejected(Rejection::DependencyRejected("a0".to_string()))
-    );
+    receive(&store, &topic, adds("joan", 0, "pa", &["marta-0"]));
+    assert!(is_refused(&store, "joan-0"));
+    assert!(valid(&store, &topic).is_empty());
 }
 
 #[test]
 fn everything_after_a_rejected_op_in_its_authors_log_is_rejected() {
-    let database = database();
-    receive(&database, "a0", "marta", 0, &[]);
-    database.set_status("a0", Status::Rejected).unwrap();
+    let (store, topic) = list();
+    receive(&store, &topic, adds("marta", 0, "", &[]));
 
-    let second = receive(&database, "a1", "marta", 1, &[]);
-    assert_eq!(
-        check(&database, &second).unwrap(),
-        Verdict::Rejected(Rejection::PredecessorRejected)
-    );
-    // As the store writes the verdict.
-    database.set_status("a1", Status::Rejected).unwrap();
-    let third = receive(&database, "a2", "marta", 2, &[]);
-    assert_eq!(
-        check(&database, &third).unwrap(),
-        Verdict::Rejected(Rejection::PredecessorRejected)
-    );
+    receive(&store, &topic, adds("marta", 1, "pa", &[]));
+    assert!(is_refused(&store, "marta-1"));
+    receive(&store, &topic, adds("marta", 2, "oli", &[]));
+    assert!(is_refused(&store, "marta-2"));
+    assert!(valid(&store, &topic).is_empty());
 }
 
 #[test]
 fn a_rejected_dependency_wins_over_one_still_missing() {
-    let database = database();
-    receive(&database, "a0", "marta", 0, &[]);
-    database.set_status("a0", Status::Rejected).unwrap();
+    let (store, topic) = list();
+    receive(&store, &topic, adds("marta", 0, "", &[]));
 
-    let reply = receive(&database, "b0", "joan", 0, &["not-arrived", "a0"]);
-    assert!(matches!(
-        check(&database, &reply).unwrap(),
-        Verdict::Rejected(Rejection::DependencyRejected(_))
-    ));
+    let deps = ["not-arrived", "marta-0"];
+    receive(&store, &topic, adds("joan", 0, "pa", &deps));
+    assert!(is_refused(&store, "joan-0"));
 }

@@ -43,7 +43,7 @@ impl Peers {
             .insert_bootstrap(author, self.relay.clone())
             .await
         {
-            eprintln!("Could not reach {author} through the relay: {error}");
+            log::warn!("Could not reach {author} through the relay: {error}");
         }
     }
 }

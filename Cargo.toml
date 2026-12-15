@@ -10,6 +10,7 @@ thiserror = "2.0"
 
 tool-node = { path = "crates/tool-node" }
 tool-store = { path = "crates/tool-store" }
+tool-relay = { path = "crates/tool-relay" }
 tool = { path = "crates/tool" }
 tool-fuzzer = { path = "crates/tool-fuzzer" }
 tool-editor = { path = "crates/tool-editor" }
