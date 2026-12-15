@@ -15,7 +15,6 @@ pub use tool_blobs::{ShownBlob, ToolBlobs};
 
 use std::{
     collections::{BTreeMap, HashSet},
-    fmt::Display,
     io,
     path::Path,
     time::Duration,
@@ -143,14 +142,12 @@ impl Blobs {
         }
     }
 
-    /// The whole blob, if it is on this device. Anything but a hash names
-    /// nothing.
-    pub async fn read(&self, hash: impl Display) -> Option<Vec<u8>> {
-        let hash: BlobHash = hash.to_string().parse().ok()?;
-        if !self.has(hash).await {
+    /// The whole blob, if it is on this device.
+    pub async fn read(&self, hash: &BlobHash) -> Option<Vec<u8>> {
+        if !self.has(*hash).await {
             return None;
         }
-        Some(self.store.get_bytes(iroh_hash(hash)).await.ok()?.to_vec())
+        Some(self.store.get_bytes(iroh_hash(*hash)).await.ok()?.to_vec())
     }
 
     /// Refused unless every one of the blobs is on this device.
@@ -265,7 +262,7 @@ impl Blobs {
     pub async fn bundle_file(&self, bundle: BundleHash, path: &str) -> Option<Vec<u8>> {
         let collection = self.bundle_files(bundle).await?;
         let (_, hash) = collection.iter().find(|(name, _)| name == path)?;
-        self.read(blob_hash(*hash)).await
+        self.read(&blob_hash(*hash)).await
     }
 
     /// Every blob of the bundle this device has: its list, the names in it

@@ -10,11 +10,11 @@ use serde_bytes::ByteBuf;
 use serde_json::Value;
 use tokio::{sync::broadcast, task::AbortHandle};
 use tokio_stream::StreamExt;
-use tool::Rejection;
+use tool::{Author, Rejection, RulesHash};
 
 use crate::{
     Envelope, StoreError, ToolStore, Topic, TopicId, open_topic::EphemeralSubscription,
-    spaces::PrivateSpace,
+    p2panda_ids::author, spaces::PrivateSpace,
 };
 
 /// What a short-lived message may weigh, as JSON.
@@ -26,7 +26,7 @@ const BUFFERED_MESSAGES: usize = 256;
 #[serde(rename_all = "camelCase")]
 pub struct EphemeralMessage {
     pub topic_id: TopicId,
-    pub author: String,
+    pub author: Author,
     pub timestamp: u64,
     #[serde(rename = "type")]
     pub message_type: String,
@@ -39,19 +39,19 @@ struct Body {
     message_type: String,
     payload: Value,
     /// The hash of the rules it was sent under, like an operation's.
-    rules: String,
+    rules: RulesHash,
 }
 
 /// What sending and hearing any topic's short-lived messages needs.
 #[derive(Clone)]
 pub(crate) struct Ephemeral {
     store: ToolStore,
-    me: String,
+    me: Author,
     received: broadcast::Sender<EphemeralMessage>,
 }
 
 impl Ephemeral {
-    pub(crate) fn new(store: ToolStore, me: String) -> Self {
+    pub(crate) fn new(store: ToolStore, me: Author) -> Self {
         Ephemeral {
             store,
             me,
@@ -94,7 +94,7 @@ impl Ephemeral {
         space: Option<&PrivateSpace<Envelope>>,
         gossiped: &Gossiped<ByteBuf>,
     ) -> Option<EphemeralMessage> {
-        let author = gossiped.author().to_hex();
+        let author = author(&gossiped.author());
         // What this device sent is already known to the tool that sent it.
         if author == self.me {
             return None;
@@ -108,9 +108,10 @@ impl Ephemeral {
         }
         let body: Body = serde_json::from_slice(bytes).ok()?;
         // Under rules the tool's author published, and this device carries.
-        let rules = body.rules.parse::<tool::RulesHash>().ok()?;
         let versions = self.store.versions.published().ok()?;
-        versions.iter().find(|version| version.rules == rules)?;
+        versions
+            .iter()
+            .find(|version| version.rules == body.rules)?;
         self.validate_message(
             &body.rules,
             &topic.topic_type,
@@ -145,7 +146,7 @@ impl Ephemeral {
         if !self.store.versions.can_write()? {
             return Err(StoreError::NoVersion);
         }
-        let rules = self.store.tool().rules_hash().to_string();
+        let rules = self.store.tool().rules_hash();
         self.validate_message(&rules, &topic_type, message_type, &payload)?;
         if space.is_some_and(|space| !may_write(space, &self.me)) {
             return Err(StoreError::EphemeralRefused(
@@ -169,7 +170,7 @@ impl Ephemeral {
 
     fn validate_message(
         &self,
-        rules: &str,
+        rules: &RulesHash,
         topic_type: &str,
         message_type: &str,
         payload: &Value,
@@ -186,8 +187,8 @@ impl Ephemeral {
 }
 
 /// Who may send in a private topic: the members who may also write in it.
-fn may_write(space: &PrivateSpace<Envelope>, author: &str) -> bool {
+fn may_write(space: &PrivateSpace<Envelope>, author: &Author) -> bool {
     space.members.borrow().iter().any(|member| {
-        member.member == author && matches!(member.access.as_str(), "write" | "manage")
+        member.member == *author && matches!(member.access.as_str(), "write" | "manage")
     })
 }

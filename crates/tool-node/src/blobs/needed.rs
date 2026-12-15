@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use iroh_blobs::Hash;
-use tool::TopicId;
+use tool::{Author, TopicId};
 
 use super::{Blobs, iroh_hash};
 use crate::{StoreError, ToolStore};
@@ -14,7 +14,7 @@ use crate::{StoreError, ToolStore};
 /// it, its author first.
 pub(super) struct NamedIn {
     pub topic: TopicId,
-    pub author: String,
+    pub author: Author,
 }
 
 /// Every blob named by an operation of the tool's own topics that has not
@@ -23,7 +23,7 @@ pub(super) struct NamedIn {
 pub(super) async fn needed(
     store: &ToolStore,
     blobs: &Blobs,
-    me: &str,
+    me: &Author,
 ) -> Result<BTreeMap<Hash, NamedIn>, StoreError> {
     let mut needed = BTreeMap::new();
     for named in store.operations.blobs_named()? {
@@ -37,7 +37,7 @@ pub(super) async fn needed(
         for blob in blobs.bundle_blobs(wanted.bundle).await {
             needed.entry(blob).or_insert(NamedIn {
                 topic: versions_topic,
-                author: wanted.author.clone(),
+                author: wanted.author,
             });
         }
     }

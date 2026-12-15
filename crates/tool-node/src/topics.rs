@@ -7,7 +7,7 @@ use p2panda::streams::{StreamEvent, StreamSubscription};
 use serde_json::Value;
 use tokio::task::AbortHandle;
 use tokio_stream::StreamExt;
-use tool::{BlobHash, TopicId};
+use tool::{Author, BlobHash, LogId, OpHash, TopicId};
 
 use crate::{
     Blobs, Envelope, Log, LoggedOp, OperationsStore, StoreError, ToolNodeError, ToolStore, Topic,
@@ -15,6 +15,7 @@ use crate::{
     envelope::{draft, take_in},
     ephemeral::Ephemeral,
     open_topic::{OpenTopic, OpenTopics},
+    p2panda_ids::op_hash,
     relay::NodeRelay,
 };
 
@@ -27,7 +28,7 @@ pub(crate) struct ToolTopics {
     pub(crate) blobs: Blobs,
     pub(crate) relay: NodeRelay,
     pub(crate) ephemeral: Ephemeral,
-    pub(crate) me: String,
+    pub(crate) me: Author,
 }
 
 impl ToolTopics {
@@ -116,13 +117,24 @@ impl TopicLogs {
         self.operations.logs(&self.id)
     }
 
+    /// What an operation this device has builds on: the topic's heads its
+    /// author had seen.
+    pub fn builds_on(&self, op: &OpHash) -> Result<Vec<OpHash>, StoreError> {
+        self.operations.builds_on(op)
+    }
+
     /// Every log of the topic with its length.
     pub fn all_logs(&self) -> Result<Vec<TopicLog>, StoreError> {
         self.operations.all_logs_for_topic(&self.id)
     }
 
     /// The log's operations at positions `start` up to, not including, `end`.
-    pub fn get_log(&self, log_id: &str, start: u64, end: u64) -> Result<Vec<LoggedOp>, StoreError> {
+    pub fn get_log(
+        &self,
+        log_id: &LogId,
+        start: u64,
+        end: u64,
+    ) -> Result<Vec<LoggedOp>, StoreError> {
         self.operations.get_log(&self.id, log_id, start, end)
     }
 
@@ -130,7 +142,7 @@ impl TopicLogs {
     /// `end`, in the log's order. Without a bound, that side is open.
     pub fn get_log_by_timestamp(
         &self,
-        log_id: &str,
+        log_id: &LogId,
         start: Option<u64>,
         end: Option<u64>,
     ) -> Result<Vec<LoggedOp>, StoreError> {
@@ -165,7 +177,7 @@ impl ToolTopic {
         op_type: &str,
         payload: Value,
         blobs: Vec<BlobHash>,
-    ) -> Result<String, ToolNodeError> {
+    ) -> Result<OpHash, ToolNodeError> {
         let topics = &self.topics;
         topics.blobs.has_all(&blobs).await?;
         let envelope = draft(&topics.store, &topics.me, &self.id, op_type, payload, blobs)?;
@@ -176,7 +188,7 @@ impl ToolTopic {
             header
         };
         topics.relay.nudge();
-        Ok(header.hash().to_hex())
+        Ok(op_hash(&header))
     }
 
     /// Sends a short-lived message to whoever has the tool open on the topic.

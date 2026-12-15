@@ -21,7 +21,7 @@ pub use tool_relay::{
 };
 
 use crate::{
-    ToolNodeError, VersionOp, envelope::p2panda_topic, spaces::ToolSpaces, topics::ToolTopics,
+    ToolNodeError, VersionOp, p2panda_ids::p2panda_topic, spaces::ToolSpaces, topics::ToolTopics,
 };
 use sync::{TopicHeights, holds_all_of, import, our_heights_of, pull, push};
 

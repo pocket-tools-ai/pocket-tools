@@ -1,41 +1,46 @@
 use p2panda::operation::Header;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tool::{BlobHash, Op, TopicId};
+use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
+use tool_store::ReceivedOp;
 
-use crate::{StoreError, ToolNodeError, ToolStore};
+use crate::{
+    StoreError, ToolNodeError, ToolStore,
+    p2panda_ids::{author, op_hash},
+};
 
-/// The body of every operation, in every topic. Author, sequence number,
-/// timestamp and hash come from the signed header around it.
+/// The body of every operation of the tool's own topics. Author, sequence
+/// number, timestamp and hash come from the signed header around it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Envelope {
     /// The topic's heads its author had seen.
-    pub deps: Vec<String>,
+    pub deps: Vec<OpHash>,
     #[serde(rename = "type")]
     pub op_type: String,
     pub payload: Value,
     /// The blobs it names, signed with the rest.
     pub blobs: Vec<tool::BlobHash>,
     /// The hash of the rules files its author wrote it under, which validate
-    /// it. Empty only on a tool's versions, which the app's own rules
-    /// validate.
-    pub rules: String,
+    /// it.
+    pub rules: RulesHash,
 }
 
-/// The operation as the store keeps it, and where it sits in its author's
-/// log.
-pub(crate) fn signed_op(header: &Header, envelope: Envelope) -> (u64, Op) {
-    let op = Op {
-        hash: header.hash().to_hex(),
-        author: header.verifying_key.to_hex(),
-        timestamp: header.extensions.timestamp().into(),
-        op_type: envelope.op_type,
-        payload: envelope.payload,
+/// The operation as the store takes it in: what the envelope says, with
+/// what its signed header says of it.
+pub(crate) fn received_op(header: &Header, envelope: Envelope) -> ReceivedOp {
+    ReceivedOp {
+        seq: u64::from(header.seq_num),
         deps: envelope.deps,
-        blobs: envelope.blobs,
-        rules: envelope.rules,
-    };
-    (u64::from(header.seq_num), op)
+        op: Op {
+            hash: op_hash(header),
+            author: author(&header.verifying_key),
+            timestamp: header.extensions.timestamp().into(),
+            op_type: envelope.op_type,
+            payload: envelope.payload,
+            blobs: envelope.blobs,
+            rules: envelope.rules,
+        },
+    }
 }
 
 /// What `author` is about to publish in one of the tool's own topics, if
@@ -44,7 +49,7 @@ pub(crate) fn signed_op(header: &Header, envelope: Envelope) -> (u64, Op) {
 /// arrived.
 pub(crate) fn draft(
     store: &ToolStore,
-    author: &str,
+    author: &Author,
     topic_id: &TopicId,
     op_type: &str,
     payload: Value,
@@ -58,7 +63,7 @@ pub(crate) fn draft(
         op_type: op_type.to_string(),
         payload,
         blobs,
-        rules: store.tool().rules_hash().to_string(),
+        rules: store.tool().rules_hash(),
     })
 }
 
@@ -72,13 +77,8 @@ pub(crate) fn take_in(
     header: &Header,
     envelope: &Envelope,
 ) -> Result<(), ToolNodeError> {
-    let (seq, op) = signed_op(header, envelope.clone());
-    store.receive(&topic_id, seq, &op)?;
+    store.receive(&topic_id, &received_op(header, envelope.clone()))?;
     Ok(())
-}
-
-pub(crate) fn p2panda_topic(topic_id: &tool::TopicId) -> p2panda::Topic {
-    p2panda::Topic::from(*topic_id.as_bytes())
 }
 
 pub(crate) fn publish_error(error: impl std::fmt::Display) -> crate::ToolNodeError {

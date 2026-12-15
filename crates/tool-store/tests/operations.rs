@@ -2,7 +2,7 @@ mod fixtures;
 
 use std::time::Duration;
 
-use fixtures::{author, list_rules, list_tool, op_hash, published, released};
+use fixtures::{author, list_rules, list_tool, log_id, op_hash, published, released};
 use futures::{Stream, StreamExt};
 use serde_json::json;
 use tool_store::{
@@ -34,9 +34,9 @@ fn new_operations(tool: &ToolStore) -> impl Stream<Item = NewOperations> + Unpin
 
 fn grown(topic: &TopicId, by: &str, length: u64) -> NewOperations {
     NewOperations {
-        topic_id: topic.to_string(),
-        log_id: author(by).to_string(),
-        author: author(by).to_string(),
+        topic_id: *topic,
+        log_id: log_id(by),
+        author: author(by),
         length,
     }
 }
@@ -127,8 +127,7 @@ async fn a_log_is_read_by_position() {
     }
 
     let logs = tool.operations.all_logs_for_topic(&topic).unwrap();
-    let marta = author("marta").to_string();
-    assert_eq!(logs, vec![TopicLog::of_author(&marta, 3)]);
+    assert_eq!(logs, vec![TopicLog::of_author(author("marta"), 3)]);
     let log = &logs[0].log_id;
     let read = |start, end| tool.operations.get_log(&topic, log, start, end).unwrap();
     assert_eq!(texts_at(&read(0, 3)), [(0, "pomes"), (1, "pa"), (2, "oli")]);
@@ -149,7 +148,7 @@ async fn a_log_is_read_by_timestamp_with_either_side_open() {
 
     let read = |start, end| {
         tool.operations
-            .get_log_by_timestamp(&topic, &author("marta").to_string(), start, end)
+            .get_log_by_timestamp(&topic, &log_id("marta"), start, end)
             .unwrap()
     };
     assert_eq!(texts_at(&read(Some(1), Some(2))), [(1, "pa")]);
@@ -238,10 +237,7 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
         .into_iter()
         .map(|log| log.author)
         .collect();
-    assert_eq!(
-        authors,
-        [author("marta").to_string(), author("joan").to_string()]
-    );
+    assert_eq!(authors, [author("marta"), author("joan")]);
 }
 
 #[tokio::test]

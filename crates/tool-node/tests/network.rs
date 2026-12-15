@@ -5,7 +5,7 @@ use std::{path::Path, time::Duration};
 use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
 use tool_node::{
-    Credentials, Op, Rejection, SpaceTopic, StoreError, ToolNode, ToolNodeError, TopicLogs,
+    Author, Credentials, Op, Rejection, SpaceTopic, StoreError, ToolNode, ToolNodeError, TopicLogs,
     testing::MemRelay,
 };
 
@@ -20,7 +20,7 @@ async fn open_through(dir: &Path, credentials: &Credentials, relay: &MemRelay) -
 }
 
 /// What `author` published in the topic, as the node has it now.
-fn ops_by(topic: &TopicLogs, author: &str) -> Vec<Op> {
+fn ops_by(topic: &TopicLogs, author: Author) -> Vec<Op> {
     topic
         .logs()
         .unwrap()
@@ -31,7 +31,7 @@ fn ops_by(topic: &TopicLogs, author: &str) -> Vec<Op> {
 }
 
 /// What `author` published in the topic, once the node has some of it.
-async fn until_ops_by(topic: &TopicLogs, author: &str) -> Vec<Op> {
+async fn until_ops_by(topic: &TopicLogs, author: Author) -> Vec<Op> {
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             let ops = ops_by(topic, author);
@@ -56,7 +56,7 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
         .await
         .unwrap();
 
-    let ops = ops_by(&items, &network.author());
+    let ops = ops_by(&items, network.author());
     assert_eq!(ops.len(), 1);
     assert_eq!(ops[0].hash, hash);
     assert_eq!(ops[0].author, network.author());
@@ -78,8 +78,8 @@ async fn each_operation_depends_on_the_previous_heads() {
         .await
         .unwrap();
 
-    let ops = ops_by(&items, &network.author());
-    assert_eq!(ops[1].deps, vec![first]);
+    let ops = ops_by(&items, network.author());
+    assert_eq!(items.builds_on(&ops[1].hash).unwrap(), vec![first]);
     network.close().await;
 }
 
@@ -103,7 +103,7 @@ async fn rules_reach_what_the_payload_refers_to_through_the_heads() {
         .await
         .unwrap();
 
-    let ops = ops_by(&items, &network.author());
+    let ops = ops_by(&items, network.author());
     assert_eq!(ops.len(), 3);
     let seen_by_tools = serde_json::to_value(&ops[2]).unwrap();
     assert!(seen_by_tools.get("deps").is_none());
@@ -135,7 +135,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         ))))
     ));
 
-    assert_eq!(ops_by(&items, &network.author()), Vec::new());
+    assert_eq!(ops_by(&items, network.author()), Vec::new());
     network.close().await;
 }
 
@@ -159,7 +159,7 @@ async fn everything_is_still_there_after_reopening() {
         .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
-    let texts: Vec<_> = ops_by(&items, &reopened.author())
+    let texts: Vec<_> = ops_by(&items, reopened.author())
         .into_iter()
         .map(|op| op.payload["text"].clone())
         .collect();
@@ -190,7 +190,7 @@ async fn two_devices_catch_up_through_the_relay() {
         .unwrap();
 
     let joans_items = joan.topic("items", "").await.unwrap();
-    let seen = until_ops_by(&joans_items, &marta.author()).await;
+    let seen = until_ops_by(&joans_items, marta.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
     assert_eq!(seen[0].author, marta.author());
 
@@ -198,9 +198,10 @@ async fn two_devices_catch_up_through_the_relay() {
         .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
-    let seen = until_ops_by(&items, &joan.author()).await;
+    let seen = until_ops_by(&items, joan.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pa" }));
-    assert_eq!(seen[0].deps.len(), 1, "Joan's item builds on Marta's");
+    let builds_on = items.builds_on(&seen[0].hash).unwrap();
+    assert_eq!(builds_on.len(), 1, "Joan's item builds on Marta's");
 
     marta.close().await;
     joan.close().await;
@@ -233,19 +234,19 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
     )
     .await;
     let joans_items = joan.topic("items", "").await.unwrap();
-    let seen = until_ops_by(&joans_items, &marta.author()).await;
+    let seen = until_ops_by(&joans_items, marta.author()).await;
     assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
     joan.close().await;
 }
 
-async fn texts_by(topic: &TopicLogs, author: &str) -> Vec<String> {
+async fn texts_by(topic: &TopicLogs, author: Author) -> Vec<String> {
     ops_by(topic, author)
         .iter()
         .map(|op| op.payload["text"].as_str().unwrap_or_default().to_string())
         .collect()
 }
 
-async fn until_texts(topic: &TopicLogs, author: &str, expected: &[&str]) {
+async fn until_texts(topic: &TopicLogs, author: Author, expected: &[&str]) {
     tokio::time::timeout(Duration::from_secs(10), async {
         while texts_by(topic, author).await != expected {
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -300,13 +301,13 @@ async fn a_private_topic_reaches_only_its_members() {
         .await
         .unwrap();
 
-    until_texts(&joans_secrets, &marta.author(), &["sorpresa"]).await;
+    until_texts(&joans_secrets, marta.author(), &["sorpresa"]).await;
     until_members(&joans_secrets, 2).await;
     joans_secrets
         .publish("add-item", json!({ "text": "pastís" }), Vec::new())
         .await
         .unwrap();
-    until_texts(&secrets, &joan.author(), &["pastís"]).await;
+    until_texts(&secrets, joan.author(), &["pastís"]).await;
 
     let mut martas_changes = marta.members_changed();
     secrets.remove_member(&joan.author()).await.unwrap();
@@ -323,11 +324,8 @@ async fn a_private_topic_reaches_only_its_members() {
 
     // Long enough for anything that could arrive to arrive.
     tokio::time::sleep(Duration::from_secs(3)).await;
-    assert_eq!(
-        texts_by(&joans_secrets, &marta.author()).await,
-        ["sorpresa"]
-    );
-    assert!(texts_by(&peres_secrets, &marta.author()).await.is_empty());
+    assert_eq!(texts_by(&joans_secrets, marta.author()).await, ["sorpresa"]);
+    assert!(texts_by(&peres_secrets, marta.author()).await.is_empty());
     assert!(
         peres_secrets.members().borrow().is_empty(),
         "Pere was never let in"
@@ -360,7 +358,7 @@ async fn a_node_homes_on_the_iroh_relay_it_is_given() {
     let relay: tool_node::RelayUrl = "https://euc1-1.relay.n0.iroh.link.".parse().unwrap();
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
-    let tool = fixtures::list_tool_of(&credentials.verifying_key().to_hex(), "");
+    let tool = fixtures::list_tool_of(fixtures::key_of(&credentials), "");
     let blobs = fixtures::blobs_in(dir.path()).await;
     let node = ToolNode::open(
         tool,

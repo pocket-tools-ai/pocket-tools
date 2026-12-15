@@ -11,7 +11,7 @@ use iroh_blobs::{
     provider::events::{ConnectMode, EventMask, EventSender, ObserveMode, RequestMode},
 };
 use tokio::{sync::broadcast, task::AbortHandle};
-use tool::{BlobHash, BundleHash};
+use tool::{Author, BlobHash, BundleHash};
 
 use super::sync::BlobSync;
 use crate::{Blobs, Envelope, ToolNodeError, ToolStore, relay::BlobRelay, spaces::OpenSpaces};
@@ -47,7 +47,7 @@ impl ToolBlobs {
         store: &ToolStore,
         p2panda: &p2panda::Node,
         relay: Option<Arc<dyn BlobRelay>>,
-        me: &str,
+        me: Author,
         open_spaces: Arc<OpenSpaces<Envelope>>,
     ) -> Result<Self, ToolNodeError> {
         let spawn_error = |error: String| ToolNodeError::Spawn(error);

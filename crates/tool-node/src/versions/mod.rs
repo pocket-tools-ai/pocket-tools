@@ -12,11 +12,16 @@ use p2panda::{
 };
 use tokio::{sync::broadcast, task::AbortHandle};
 use tokio_stream::StreamExt;
-use tool::{Op, VERSIONS_TOPIC_TYPE};
+use tool::{Author, VERSIONS_TOPIC_TYPE};
+use tool_store::ReceivedVersionOp;
 
 use crate::{
     Blobs, ChangeRequest, StoreError, ToolNodeError, ToolStore, Topic, Version, VersionOp,
-    VersionsEvent, ephemeral::Ephemeral, open_topic::OpenTopic, relay::NodeRelay,
+    VersionsEvent,
+    ephemeral::Ephemeral,
+    open_topic::OpenTopic,
+    p2panda_ids::{author, op_hash},
+    relay::NodeRelay,
 };
 
 /// The topic where the tool's author publishes its versions, and anyone
@@ -26,7 +31,7 @@ pub struct VersionsTopic {
     store: ToolStore,
     blobs: Blobs,
     relay: NodeRelay,
-    me: String,
+    me: Author,
 }
 
 impl VersionsTopic {
@@ -36,7 +41,7 @@ impl VersionsTopic {
         blobs: &Blobs,
         relay: &NodeRelay,
         ephemeral: &Ephemeral,
-        me: &str,
+        me: Author,
     ) -> Result<Self, ToolNodeError> {
         let (store, blobs, relay) = (store.clone(), blobs.clone(), relay.clone());
         let topic_id = store.versions_topic_id();
@@ -56,7 +61,7 @@ impl VersionsTopic {
             store,
             blobs,
             relay,
-            me: me.to_string(),
+            me,
         })
     }
 
@@ -104,18 +109,13 @@ fn take_in(
     header: &Header,
     version_op: &VersionOp,
 ) -> Result<(), ToolNodeError> {
-    let topic_id = store.versions_topic_id();
-    let op = Op {
-        hash: header.hash().to_hex(),
-        author: header.verifying_key.to_hex(),
+    store.receive_version(&ReceivedVersionOp {
+        hash: op_hash(header),
+        author: author(&header.verifying_key),
+        seq: u64::from(header.seq_num),
         timestamp: header.extensions.timestamp().into(),
-        op_type: version_op.op_type().to_string(),
-        payload: version_op.payload(),
-        deps: Vec::new(),
-        blobs: version_op.blobs(),
-        rules: String::new(),
-    };
-    store.receive(&topic_id, u64::from(header.seq_num), &op)?;
+        op: version_op.clone(),
+    })?;
     Ok(())
 }
 

@@ -4,6 +4,7 @@ mod envelope;
 mod ephemeral;
 mod node;
 mod open_topic;
+mod p2panda_ids;
 mod peers;
 mod relay;
 mod spaces;
@@ -21,9 +22,8 @@ pub use relay::{
     AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, Synced,
 };
 pub use spaces::SpaceTopic;
-pub use tool::Op;
-pub use tool::TopicId;
 pub use tool::api::{Log, LoggedOp, Member, NewOperations, TopicLog};
+pub use tool::{Author, LogId, Op, OpHash, TopicId};
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 #[cfg(feature = "testing")]
 pub use tool_relay::testing;

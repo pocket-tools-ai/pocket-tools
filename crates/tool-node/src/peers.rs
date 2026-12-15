@@ -7,8 +7,9 @@ use std::{collections::HashSet, sync::Arc};
 
 use p2panda::{RelayUrl, VerifyingKey};
 use tokio::{sync::broadcast::error::RecvError, task::AbortHandle};
+use tool::Author;
 
-use crate::{ToolStore, VersionsEvent};
+use crate::{ToolStore, VersionsEvent, p2panda_ids::verifying_key};
 
 /// Dials, through the relay, everyone who has written in the tool: those
 /// the store already has, then each new author as their operations arrive.
@@ -16,7 +17,7 @@ use crate::{ToolStore, VersionsEvent};
 pub(crate) fn dial_authors(
     p2panda: Arc<p2panda::Node>,
     relay: RelayUrl,
-    me: VerifyingKey,
+    me: Author,
     store: ToolStore,
 ) -> AbortHandle {
     let dialing = tokio::spawn(async move {
@@ -29,7 +30,7 @@ pub(crate) fn dial_authors(
                 log::warn!("Could not reach {author} through the relay: {error}");
             }
         };
-        for author in dialed.not_yet(&store, &me.to_hex()) {
+        for author in dialed.not_yet(&store, &me) {
             dial(author).await;
         }
         loop {
@@ -43,10 +44,10 @@ pub(crate) fn dial_authors(
                 }),
             };
             let authors = match heard {
-                Ok(Some(author)) => dialed.first_time(&[author], &me.to_hex()),
+                Ok(Some(author)) => dialed.first_time(&[author], &me),
                 Ok(None) => continue,
                 // Some went unheard: whoever wrote them is in the store.
-                Err(RecvError::Lagged(_)) => dialed.not_yet(&store, &me.to_hex()),
+                Err(RecvError::Lagged(_)) => dialed.not_yet(&store, &me),
                 Err(RecvError::Closed) => break,
             };
             for author in authors {
@@ -60,21 +61,21 @@ pub(crate) fn dial_authors(
 /// Whoever p2panda was already told to dial in this run: it is told of each
 /// author once, however many operations of theirs arrive.
 #[derive(Default)]
-struct Dialed(HashSet<String>);
+struct Dialed(HashSet<Author>);
 
 impl Dialed {
     /// Those of `authors` still to dial, who from now on count as dialed.
-    /// Never this device, and nobody whose name is not a key.
-    fn first_time(&mut self, authors: &[String], me: &str) -> Vec<VerifyingKey> {
+    /// Never this device, and nobody whose bytes are not a key.
+    fn first_time(&mut self, authors: &[Author], me: &Author) -> Vec<VerifyingKey> {
         authors
             .iter()
-            .filter(|author| *author != me && self.0.insert((*author).clone()))
-            .filter_map(|author| author.parse().ok())
+            .filter(|author| *author != me && self.0.insert(**author))
+            .filter_map(verifying_key)
             .collect()
     }
 
     /// Everyone who has written in the tool and is still to dial.
-    fn not_yet(&mut self, store: &ToolStore, me: &str) -> Vec<VerifyingKey> {
+    fn not_yet(&mut self, store: &ToolStore, me: &Author) -> Vec<VerifyingKey> {
         match store.every_author() {
             Ok(authors) => self.first_time(&authors, me),
             Err(error) => {
@@ -88,9 +89,18 @@ impl Dialed {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::p2panda_ids::author;
 
-    fn someone() -> String {
-        p2panda::Credentials::generate().verifying_key().to_hex()
+    fn someone() -> Author {
+        author(&p2panda::Credentials::generate().verifying_key())
+    }
+
+    /// Bytes no device signs with: no point of the curve.
+    fn not_a_key() -> Author {
+        (0..=u8::MAX)
+            .map(|byte| Author::from([byte; 32]))
+            .find(|author| verifying_key(author).is_none())
+            .expect("some bytes are no key")
     }
 
     #[test]
@@ -98,13 +108,10 @@ mod tests {
         let (me, marta, joan) = (someone(), someone(), someone());
         let mut dialed = Dialed::default();
 
-        let first = dialed.first_time(&[me.clone(), marta.clone(), marta.clone()], &me);
-        assert_eq!(first, vec![marta.parse().unwrap()]);
+        let first = dialed.first_time(&[me, marta, marta], &me);
+        assert_eq!(first, vec![verifying_key(&marta).unwrap()]);
 
-        let later = dialed.first_time(
-            &[marta, "not a key".to_string(), joan.clone(), me.clone()],
-            &me,
-        );
-        assert_eq!(later, vec![joan.parse().unwrap()]);
+        let later = dialed.first_time(&[marta, not_a_key(), joan, me], &me);
+        assert_eq!(later, vec![verifying_key(&joan).unwrap()]);
     }
 }

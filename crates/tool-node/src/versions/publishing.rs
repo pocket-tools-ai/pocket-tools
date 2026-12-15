@@ -1,7 +1,7 @@
-use tool::{BundleHash, RulesHash};
+use tool::{BundleHash, OpHash, RulesHash};
 
 use super::{VersionsTopic, take_in};
-use crate::{ToolNodeError, VersionOp};
+use crate::{ToolNodeError, VersionOp, p2panda_ids::op_hash};
 
 impl VersionsTopic {
     /// Publishes a version of the tool, as its author: this bundle, whose
@@ -13,13 +13,13 @@ impl VersionsTopic {
         &self,
         bundle: BundleHash,
         rules: RulesHash,
-        accepts: Option<&str>,
-    ) -> Result<String, ToolNodeError> {
+        accepts: Option<OpHash>,
+    ) -> Result<OpHash, ToolNodeError> {
         self.has_bundle(bundle).await?;
         self.publish(VersionOp::Version {
             bundle,
             rules,
-            accepts: accepts.map(str::to_string),
+            accepts,
         })
         .await
     }
@@ -32,29 +32,26 @@ impl VersionsTopic {
         &self,
         bundle: BundleHash,
         rules: RulesHash,
-        based_on: &str,
-    ) -> Result<String, ToolNodeError> {
+        based_on: OpHash,
+    ) -> Result<OpHash, ToolNodeError> {
         self.has_bundle(bundle).await?;
         self.publish(VersionOp::ChangeRequest {
             bundle,
             rules,
-            based_on: based_on.to_string(),
+            based_on,
         })
         .await
     }
 
     /// Turns down a change request, as the tool's author. Resolves with the
     /// decline's hash.
-    pub async fn decline_change_request(&self, request: &str) -> Result<String, ToolNodeError> {
-        self.publish(VersionOp::Decline {
-            declines: request.to_string(),
-        })
-        .await
+    pub async fn decline_change_request(&self, request: OpHash) -> Result<OpHash, ToolNodeError> {
+        self.publish(VersionOp::Decline { declines: request }).await
     }
 
     /// Publishes the operation and takes it in before returning, so whoever
     /// reads right after sees it.
-    async fn publish(&self, version_op: VersionOp) -> Result<String, ToolNodeError> {
+    async fn publish(&self, version_op: VersionOp) -> Result<OpHash, ToolNodeError> {
         self.store.versions.validate_draft(&self.me, &version_op)?;
         let header = {
             let _one_at_a_time = self.topic.publishing.lock().await;
@@ -63,7 +60,7 @@ impl VersionsTopic {
             header
         };
         self.relay.nudge();
-        Ok(header.hash().to_hex())
+        Ok(op_hash(&header))
     }
 
     /// Refused unless the whole bundle is on this device.

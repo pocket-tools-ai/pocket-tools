@@ -20,14 +20,14 @@ use iroh_blobs::{
     util::connection_pool,
 };
 use tokio::sync::broadcast;
-use tool::{BlobHash, BundleHash, NetworkId};
+use tool::{Author, BlobHash, BundleHash, NetworkId};
 
 use super::{
     MAX_BLOB_BYTES, blob_hash,
     needed::{NamedIn, needed},
     relay::{Missed, download_blob, upload_blob},
 };
-use crate::{Blobs, ToolNodeError, ToolStore, relay::BlobRelay};
+use crate::{Blobs, ToolNodeError, ToolStore, p2panda_ids::endpoint_id, relay::BlobRelay};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const SIZE_TIMEOUT: Duration = Duration::from_secs(15);
@@ -86,7 +86,7 @@ fn blobs_alpn_in(network: NetworkId) -> Vec<u8> {
 pub(super) struct BlobSync {
     pub(super) blobs: Blobs,
     pub(super) store: ToolStore,
-    pub(super) me: String,
+    pub(super) me: Author,
     relay: Option<Arc<dyn BlobRelay>>,
     /// Dials only within the tool's network.
     downloader: Downloader,
@@ -102,7 +102,7 @@ impl BlobSync {
     pub(super) fn new(
         blobs: Blobs,
         store: &ToolStore,
-        me: &str,
+        me: Author,
         relay: Option<Arc<dyn BlobRelay>>,
         iroh: &iroh::Endpoint,
     ) -> Self {
@@ -115,7 +115,7 @@ impl BlobSync {
         BlobSync {
             blobs,
             store: store.clone(),
-            me: me.to_string(),
+            me,
             relay,
             downloader,
             arrived: broadcast::channel(256).0,
@@ -245,15 +245,15 @@ impl BlobSync {
     /// Those in the tool's network who may have a blob: the author of the
     /// operation that names it, then everyone else who wrote in its topic.
     fn peers(&self, named_in: &NamedIn) -> Vec<EndpointId> {
-        let mut authors = vec![named_in.author.clone()];
+        let mut authors = vec![named_in.author];
         if let Ok(others) = self.store.authors(&named_in.topic) {
             authors.extend(others);
         }
         let mut seen = HashSet::new();
         authors
             .into_iter()
-            .filter(|author| *author != self.me && seen.insert(author.clone()))
-            .filter_map(|author| author.parse().ok())
+            .filter(|author| *author != self.me && seen.insert(*author))
+            .filter_map(|author| endpoint_id(&author))
             .collect()
     }
 

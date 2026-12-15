@@ -9,8 +9,8 @@ use std::{
 use serde_json::Value;
 use tokio::sync::broadcast;
 use tool::{
-    Author, BlobHash, Genesis, Op, OpHash, Tool, TopicId, UnknownOpType,
-    api::{Log, LoggedOp, NewOperations, TopicLog, log_author},
+    Author, BlobHash, Genesis, LogId, Op, OpHash, Tool, TopicId, UnknownOpType,
+    api::{Log, LoggedOp, NewOperations, TopicLog},
 };
 
 use super::{Database, Rejection, StoreError, Topic, database::SharedDatabase, versions};
@@ -220,7 +220,7 @@ impl OperationsStore {
     }
 
     /// Everyone with a valid operation in any of the tool's own topics.
-    pub(crate) fn authors_of_every_topic(&self) -> Result<Vec<String>, StoreError> {
+    pub(crate) fn authors_of_every_topic(&self) -> Result<Vec<Author>, StoreError> {
         Ok(queries::authors_of_every_topic(
             &self.database().connection,
         )?)
@@ -233,7 +233,7 @@ impl OperationsStore {
         for author in queries::authors(&database.connection, topic)? {
             let ops = queries::log_from(&database.connection, topic, &author, 0)?;
             logs.push(Log {
-                author: author.to_string(),
+                author,
                 ops: ops.into_iter().map(|(_, op)| op).collect(),
             });
         }
@@ -248,7 +248,7 @@ impl OperationsStore {
         Ok(lengths
             .into_iter()
             .filter(|(of_topic, _, _)| of_topic == topic)
-            .map(|(_, author, length)| TopicLog::of_author(&author.to_string(), length))
+            .map(|(_, author, length)| TopicLog::of_author(author, length))
             .collect())
     }
 
@@ -256,14 +256,17 @@ impl OperationsStore {
     pub fn get_log(
         &self,
         topic: &TopicId,
-        log_id: &str,
+        log_id: &LogId,
         start: u64,
         end: u64,
     ) -> Result<Vec<LoggedOp>, StoreError> {
-        let Ok(author) = log_author(log_id).parse() else {
-            return Ok(Vec::new());
-        };
-        let ops = queries::log_range(&self.database().connection, topic, &author, start, end)?;
+        let ops = queries::log_range(
+            &self.database().connection,
+            topic,
+            &log_id.author(),
+            start,
+            end,
+        )?;
         Ok(logged(ops))
     }
 
@@ -272,21 +275,25 @@ impl OperationsStore {
     pub fn get_log_by_timestamp(
         &self,
         topic: &TopicId,
-        log_id: &str,
+        log_id: &LogId,
         start: Option<u64>,
         end: Option<u64>,
     ) -> Result<Vec<LoggedOp>, StoreError> {
-        let Ok(author) = log_author(log_id).parse() else {
-            return Ok(Vec::new());
-        };
         let ops = queries::log_between_timestamps(
             &self.database().connection,
             topic,
-            &author,
+            &log_id.author(),
             start,
             end,
         )?;
         Ok(logged(ops))
+    }
+
+    /// What the operation builds on: the topic's heads its author had seen.
+    /// Nothing for one this device does not have.
+    pub fn builds_on(&self, op: &OpHash) -> Result<Vec<OpHash>, StoreError> {
+        let stored = queries::op(&self.database().connection, op)?;
+        Ok(stored.map_or_else(Vec::new, |stored| stored.received.deps))
     }
 
     /// The topic of an operation that names the blob, if one does.
@@ -322,14 +329,12 @@ pub struct NamedBlob {
 /// A valid log has no gaps, so the log of an operation that just became
 /// valid ends with it.
 fn new_operations(became_valid: &StoredOp) -> NewOperations {
-    let length = became_valid.received.seq + 1;
-    let author = became_valid.received.op.author.to_string();
-    let log = TopicLog::of_author(&author, length);
+    let author = became_valid.received.op.author;
     NewOperations {
-        topic_id: became_valid.topic.to_string(),
-        log_id: log.log_id,
+        topic_id: became_valid.topic,
+        log_id: LogId::of_author(author),
         author,
-        length,
+        length: became_valid.received.seq + 1,
     }
 }
 
@@ -424,46 +429,41 @@ mod tests {
         let tool = list_tool();
         let database = Database::open_in_memory().unwrap();
         let store = crate::ToolStore::new(tool.clone(), database).unwrap();
-        assert_eq!(store.every_author().unwrap(), vec![AUTHOR]);
+        assert_eq!(store.every_author().unwrap(), vec![author()]);
 
-        let versions_topic = store.versions_topic_id();
-        store
-            .receive(&versions_topic, 0, &version_op(&tool))
-            .unwrap();
-        let asks = versions::VersionOp::ChangeRequest {
-            bundle: tool.bundle().hash(),
-            rules: tool.rules_hash(),
-            based_on: "version-1".to_string(),
-        };
-        let change_request = Op {
-            hash: "request-1".to_string(),
-            author: "pau".to_string(),
+        store.receive_version(&first_version(&tool)).unwrap();
+        let change_request = ReceivedVersionOp {
+            hash: OpHash::of(b"request-1"),
+            author: Author::stand_in("pau"),
+            seq: 0,
             timestamp: 1,
-            op_type: asks.op_type().to_string(),
-            payload: asks.payload(),
-            deps: Vec::new(),
-            blobs: asks.blobs(),
-            rules: String::new(),
+            op: versions::VersionOp::ChangeRequest {
+                bundle: tool.bundle().hash(),
+                rules: tool.rules_hash(),
+                based_on: OpHash::of(b"version-1"),
+            },
         };
-        store.receive(&versions_topic, 0, &change_request).unwrap();
+        store.receive_version(&change_request).unwrap();
         let items = store.operations.topic("items", "").unwrap();
         let from_joan = from_peer(&tool, 0, "pomes", &[]);
-        store.receive(&items.id, 0, &from_joan).unwrap();
-        let refused_by_the_rules = Op {
-            hash: "n0".to_string(),
-            author: "nobody".to_string(),
-            ..from_peer(&tool, 0, " ", &[])
+        store.receive(&items.id, &from_joan).unwrap();
+        let by = |name: &str, hash: &[u8], text: &str| {
+            let mut received = from_peer(&tool, 0, text, &[]);
+            received.op.hash = OpHash::of(hash);
+            received.op.author = Author::stand_in(name);
+            received
         };
-        store.receive(&items.id, 0, &refused_by_the_rules).unwrap();
+        let refused_by_the_rules = by("nobody", b"n0", " ");
+        store.receive(&items.id, &refused_by_the_rules).unwrap();
         // The tool's author writes in its own topics too, and is there once.
-        let from_the_author = Op {
-            hash: "a0".to_string(),
-            author: AUTHOR.to_string(),
-            ..from_peer(&tool, 0, "pa", &[])
-        };
-        store.receive(&items.id, 0, &from_the_author).unwrap();
+        let mut from_the_author = by("", b"a0", "pa");
+        from_the_author.op.author = author();
+        store.receive(&items.id, &from_the_author).unwrap();
 
-        assert_eq!(store.every_author().unwrap(), vec![AUTHOR, "pau", "joan"]);
+        assert_eq!(
+            store.every_author().unwrap(),
+            vec![author(), Author::stand_in("pau"), Author::stand_in("joan")]
+        );
     }
 
     // Here and not with the other tests: through `receive` nothing is left

@@ -24,8 +24,8 @@ pub async fn open_list_through(
     author: &tool_node::Credentials,
     relays: Option<tool_node::Relays>,
 ) -> tool_node::ToolNode {
-    let author = author.verifying_key().to_hex();
-    let tool = list_tool_of(&author, "");
+    let author = key_of(author);
+    let tool = list_tool_of(author, "");
     let rules = tool.rules_hash();
     let blobs = blobs_in(dir).await;
     // As on a device that has the tool installed.
@@ -41,6 +41,11 @@ pub async fn open_list_through(
             .unwrap();
     }
     node
+}
+
+/// Who signs with these credentials.
+pub fn key_of(credentials: &tool_node::Credentials) -> tool_node::Author {
+    tool_node::Author::from(*credentials.verifying_key().as_bytes())
 }
 
 /// The device's blobs, in `dir`: opened once, as the app does, since a store

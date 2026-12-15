@@ -5,7 +5,7 @@ mod open_space;
 
 pub(crate) use open_space::{OpenSpace, OpenSpaces};
 
-use std::{ops::Deref, str::FromStr, sync::Arc};
+use std::{ops::Deref, sync::Arc};
 
 use p2panda::{
     spaces::{AccessLevel, ActorId, Space, SpaceSubscription},
@@ -19,7 +19,7 @@ use tokio::{
 };
 use tokio_stream::StreamExt;
 use tool::{
-    BlobHash,
+    Author, BlobHash, OpHash,
     api::{Member, not_stored_for_private_topic},
 };
 
@@ -28,6 +28,7 @@ use crate::{
     envelope::{draft, publish_error, take_in},
     ephemeral::Ephemeral,
     open_topic::Payload,
+    p2panda_ids::{author, op_hash, verifying_key},
     relay::NodeRelay,
     topics::TopicLogs,
 };
@@ -66,11 +67,11 @@ impl<M: Payload> PrivateSpace<M> {
         let mut members: Vec<Member> = members
             .into_iter()
             .map(|(member, access)| Member {
-                member: member.to_hex(),
+                member: author(&member),
                 access: access_name(access).to_string(),
             })
             .collect();
-        members.sort_by(|a, b| a.member.cmp(&b.member));
+        members.sort_by_key(|member| member.member);
         let changed = self.members.send_if_modified(|shown| {
             let changed = *shown != members;
             *shown = members;
@@ -110,20 +111,6 @@ pub(crate) fn access_level(name: &str) -> Option<AccessLevel> {
     }
 }
 
-pub(crate) fn to_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
-}
-
-pub(crate) fn from_hex(hex: &str) -> Option<Vec<u8>> {
-    if !hex.len().is_multiple_of(2) {
-        return None;
-    }
-    (0..hex.len())
-        .step_by(2)
-        .map(|at| u8::from_str_radix(hex.get(at..at + 2)?, 16).ok())
-        .collect()
-}
-
 /// The tool's own private topics that this device syncs, with what it has
 /// of them.
 pub(crate) struct ToolSpaces {
@@ -137,7 +124,7 @@ pub(crate) struct ToolSpaces {
     pub(crate) blobs: Blobs,
     pub(crate) relay: NodeRelay,
     pub(crate) ephemeral: Ephemeral,
-    pub(crate) me: String,
+    pub(crate) me: Author,
     pub(crate) members_changed: broadcast::Sender<TopicId>,
 }
 
@@ -295,7 +282,7 @@ impl SpaceTopic {
         op_type: &str,
         payload: Value,
         blobs: Vec<BlobHash>,
-    ) -> Result<String, ToolNodeError> {
+    ) -> Result<OpHash, ToolNodeError> {
         let spaces = &self.spaces;
         spaces.blobs.has_all(&blobs).await?;
         for blob in &blobs {
@@ -312,7 +299,7 @@ impl SpaceTopic {
             header
         };
         spaces.relay.nudge();
-        Ok(header.hash().to_hex())
+        Ok(op_hash(&header))
     }
 
     /// Sends a short-lived message to whoever has the tool open on the
@@ -334,16 +321,16 @@ impl SpaceTopic {
         self.open.space.members.subscribe()
     }
 
-    /// Adds whoever this key bundle belongs to; `access` is "read", "write"
-    /// or "manage".
+    /// Adds whoever this key bundle belongs to, and says who that is;
+    /// `access` is "read", "write" or "manage".
     pub async fn add_member(
         &self,
         key_bundle: &str,
         access: &str,
-    ) -> Result<String, ToolNodeError> {
+    ) -> Result<Author, ToolNodeError> {
         let access = access_level(access)
             .ok_or_else(|| space_error(format!("{access} is not read, write or manage")))?;
-        let bytes = from_hex(key_bundle).ok_or_else(|| space_error("that is not a key bundle"))?;
+        let bytes = hex::decode(key_bundle).map_err(|_| space_error("that is not a key bundle"))?;
         let member = p2panda::spaces::Member::from_bytes(&bytes).map_err(space_error)?;
         let member_id = member.id();
         self.spaces
@@ -360,12 +347,13 @@ impl SpaceTopic {
             .map_err(space_error)?;
         space.refresh_members().await;
         self.spaces.relay.nudge();
-        Ok(member_id.to_hex())
+        Ok(author(&member_id))
     }
 
     /// Removes the member: what is written from now on is out of their reach.
-    pub async fn remove_member(&self, member: &str) -> Result<(), ToolNodeError> {
-        let member = p2panda_core::identity::VerifyingKey::from_str(member).map_err(space_error)?;
+    pub async fn remove_member(&self, member: &Author) -> Result<(), ToolNodeError> {
+        let member = verifying_key(member)
+            .ok_or_else(|| space_error(format!("{member} is nobody's key")))?;
         let space = &self.open.space;
         space
             .joined()

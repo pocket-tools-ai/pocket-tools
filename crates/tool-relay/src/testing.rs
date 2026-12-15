@@ -7,7 +7,7 @@ use std::{
 
 use bytes::Bytes;
 use p2panda::Topic;
-use tool::BlobHash;
+use tool::{Author, BlobHash};
 
 use crate::{
     AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, SeqNum, Synced,
@@ -32,13 +32,13 @@ impl MemRelay {
     }
 
     /// How many operations the relay holds of `author`, in any topic.
-    pub fn held_by(&self, author: &str) -> usize {
+    pub fn held_by(&self, author: &Author) -> usize {
         self.logs
             .lock()
             .unwrap()
             .values()
             .flat_map(|logs| logs.iter())
-            .filter(|(log, _)| log.author.to_hex() == author)
+            .filter(|(log, _)| log.author.as_bytes() == author.as_bytes())
             .map(|(_, operations)| operations.len())
             .sum()
     }

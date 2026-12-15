@@ -11,13 +11,13 @@ use serde_json::{Value, json};
 
 use base64::Engine;
 
-use crate::{BlobHash, Op};
+use crate::{Author, BlobHash, LogId, Op, TopicId};
 
 /// Everything one author published in a topic that the rules accepted,
 /// oldest first.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Log {
-    pub author: String,
+    pub author: Author,
     pub ops: Vec<Op>,
 }
 
@@ -27,25 +27,19 @@ pub struct Log {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TopicLog {
-    pub log_id: String,
-    pub author: String,
+    pub log_id: LogId,
+    pub author: Author,
     pub length: u64,
 }
 
 impl TopicLog {
-    pub fn of_author(author: &str, length: u64) -> Self {
+    pub fn of_author(author: Author, length: u64) -> Self {
         TopicLog {
-            log_id: author.to_string(),
-            author: author.to_string(),
+            log_id: LogId::of_author(author),
+            author,
             length,
         }
     }
-}
-
-/// Whose log it is. An author has one log in a topic for now, so the log's
-/// id is the author's.
-pub fn log_author(log_id: &str) -> &str {
-    log_id
 }
 
 /// What a tool is told when a log has new operations: how long it is now.
@@ -53,16 +47,16 @@ pub fn log_author(log_id: &str) -> &str {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NewOperations {
-    pub topic_id: String,
-    pub log_id: String,
-    pub author: String,
+    pub topic_id: TopicId,
+    pub log_id: LogId,
+    pub author: Author,
     pub length: u64,
 }
 
 impl LoggedOp {
     pub fn at(position: u64, op: Op) -> Self {
         LoggedOp {
-            log_id: op.author.to_string(),
+            log_id: LogId::of_author(op.author),
             position,
             op,
         }
@@ -75,7 +69,7 @@ impl LoggedOp {
 pub struct LoggedOp {
     #[serde(flatten)]
     pub op: Op,
-    pub log_id: String,
+    pub log_id: LogId,
     pub position: u64,
 }
 
@@ -83,7 +77,7 @@ pub struct LoggedOp {
 /// or "manage".
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Member {
-    pub member: String,
+    pub member: Author,
     pub access: String,
 }
 

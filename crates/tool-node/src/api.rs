@@ -36,7 +36,7 @@ impl ToolBackend for &ToolNode {
     type Topic = Topic;
 
     async fn me(&mut self) -> Result<String, ToolNodeError> {
-        Ok(self.author())
+        Ok(self.author().to_string())
     }
 
     async fn list_topics(&mut self) -> Result<Vec<Topic>, ToolNodeError> {
@@ -65,10 +65,13 @@ impl ToolBackend for &ToolNode {
         start: u64,
         end: u64,
     ) -> Result<Vec<LoggedOp>, ToolNodeError> {
+        let Ok(log_id) = log_id.parse() else {
+            return Ok(Vec::new());
+        };
         Ok(self
             .store
             .operations
-            .get_log(&topic_id(topic)?, log_id, start, end)?)
+            .get_log(&topic_id(topic)?, &log_id, start, end)?)
     }
 
     async fn get_log_by_timestamp(
@@ -78,10 +81,13 @@ impl ToolBackend for &ToolNode {
         start: Option<u64>,
         end: Option<u64>,
     ) -> Result<Vec<LoggedOp>, ToolNodeError> {
+        let Ok(log_id) = log_id.parse() else {
+            return Ok(Vec::new());
+        };
         Ok(self
             .store
             .operations
-            .get_log_by_timestamp(&topic_id(topic)?, log_id, start, end)?)
+            .get_log_by_timestamp(&topic_id(topic)?, &log_id, start, end)?)
     }
 
     async fn store_blob(
@@ -101,10 +107,11 @@ impl ToolBackend for &ToolNode {
         payload: Value,
         blobs: Vec<BlobHash>,
     ) -> Result<String, ToolNodeError> {
-        match named(self, topic).await? {
+        let published = match named(self, topic).await? {
             Named::Space(space) => space.publish(op_type, payload, blobs).await,
             Named::Topic(open) => open.publish(op_type, payload, blobs).await,
-        }
+        };
+        Ok(published?.to_string())
     }
 
     async fn send_ephemeral(
@@ -146,11 +153,14 @@ impl ToolBackend for &ToolNode {
         access: &str,
     ) -> Result<String, ToolNodeError> {
         let space = self.open_space(&topic_id(topic)?).await?;
-        space.add_member(key_bundle, access).await
+        Ok(space.add_member(key_bundle, access).await?.to_string())
     }
 
     async fn remove_member(&mut self, topic: &str, member: &str) -> Result<(), ToolNodeError> {
         let space = self.open_space(&topic_id(topic)?).await?;
-        space.remove_member(member).await
+        let member = member
+            .parse()
+            .map_err(|_| ToolNodeError::Space(format!("{member} is nobody's key")))?;
+        space.remove_member(&member).await
     }
 }

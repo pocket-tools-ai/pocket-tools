@@ -349,7 +349,7 @@ async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
         .complete()
         .await
         .unwrap();
-    theirs.read(blob).await.unwrap()
+    theirs.read(&blob).await.unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]

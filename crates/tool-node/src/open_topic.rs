@@ -16,10 +16,7 @@ use serde_bytes::ByteBuf;
 use tokio::{sync::Mutex, task::AbortHandle};
 use tool::TopicId;
 
-use crate::{
-    ToolNodeError,
-    envelope::{p2panda_topic, publish_error},
-};
+use crate::{ToolNodeError, envelope::publish_error, p2panda_ids::p2panda_topic};
 
 /// What p2panda carries in a topic.
 pub(crate) trait Payload:

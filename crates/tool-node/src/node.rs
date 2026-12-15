@@ -5,16 +5,17 @@ use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::{sync::broadcast, task::AbortHandle};
-use tool::{Tool, TopicId};
+use tool::{Author, Tool, TopicId};
 
 use crate::{
     Blobs, Database, Envelope, EphemeralMessage, NewOperations, Relays, SpaceTopic, StoreError,
     ToolBlobs, ToolStore, ToolTopic, Topic, VersionsTopic,
     ephemeral::Ephemeral,
     open_topic::OpenTopics,
+    p2panda_ids::author,
     peers::dial_authors,
     relay::{NodeRelay, SyncedTopics},
-    spaces::{OpenSpaces, ToolSpaces, space_error, to_hex},
+    spaces::{OpenSpaces, ToolSpaces, space_error},
     topics::ToolTopics,
 };
 
@@ -139,24 +140,17 @@ impl ToolNode {
         let pool = open_pool(&dir.join(NETWORK_DATABASE)).await?;
         let p2panda = spawn_p2panda(store.tool(), &credentials, &pool, iroh_relay.as_ref()).await?;
         let logs = SqliteStore::from_pool(pool.clone());
-        let me = credentials.verifying_key().to_hex();
+        let me = author(&credentials.verifying_key());
 
         let open_spaces = Arc::<OpenSpaces<Envelope>>::default();
         let blob_relay = relays.as_ref().map(|relays| relays.blobs.clone());
-        let blobs = ToolBlobs::start(
-            blobs,
-            &store,
-            &p2panda,
-            blob_relay,
-            &me,
-            open_spaces.clone(),
-        )
-        .await?;
+        let blobs =
+            ToolBlobs::start(blobs, &store, &p2panda, blob_relay, me, open_spaces.clone()).await?;
         let relay = NodeRelay::new(relays.as_ref(), &logs);
-        let ephemeral = Ephemeral::new(store.clone(), me.clone());
+        let ephemeral = Ephemeral::new(store.clone(), me);
         // The author's versions first: everything else is validated by them.
         let versions =
-            VersionsTopic::open(&p2panda, &store, blobs.device(), &relay, &ephemeral, &me).await?;
+            VersionsTopic::open(&p2panda, &store, blobs.device(), &relay, &ephemeral, me).await?;
         let topics = Arc::new(ToolTopics {
             open_topics: OpenTopics::default(),
             p2panda: p2panda.clone(),
@@ -164,7 +158,7 @@ impl ToolNode {
             blobs: blobs.device().clone(),
             relay: relay.clone(),
             ephemeral: ephemeral.clone(),
-            me: me.clone(),
+            me,
         });
         let spaces = Arc::new(ToolSpaces {
             open_spaces,
@@ -182,10 +176,8 @@ impl ToolNode {
             topics: topics.clone(),
             spaces: spaces.clone(),
         });
-        let dialing_authors = iroh_relay.map(|url| {
-            let me = credentials.verifying_key();
-            dial_authors(p2panda.clone(), url, me, store.clone())
-        });
+        let dialing_authors =
+            iroh_relay.map(|url| dial_authors(p2panda.clone(), url, me, store.clone()));
         let node = ToolNode {
             p2panda,
             credentials,
@@ -210,8 +202,8 @@ impl ToolNode {
     }
 
     /// This device's author, as it appears on every operation it signs.
-    pub fn author(&self) -> String {
-        self.credentials.verifying_key().to_hex()
+    pub fn author(&self) -> Author {
+        author(&self.credentials.verifying_key())
     }
 
     /// What someone else needs to add this device to a private topic.
@@ -220,7 +212,7 @@ impl ToolNode {
         let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
         loop {
             match self.p2panda.me().await {
-                Ok(me) => return Ok(to_hex(&me.to_bytes())),
+                Ok(me) => return Ok(hex::encode(me.to_bytes())),
                 Err(error) if tokio::time::Instant::now() > deadline => {
                     return Err(space_error(error));
                 }
@@ -300,7 +292,7 @@ impl ToolNode {
         for topic in self.list_topics()? {
             for log in self.store.operations.all_logs_for_topic(&topic.id)? {
                 logs.push(NewOperations {
-                    topic_id: topic.id.to_string(),
+                    topic_id: topic.id,
                     log_id: log.log_id,
                     author: log.author,
                     length: log.length,

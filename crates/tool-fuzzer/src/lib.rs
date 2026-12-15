@@ -6,7 +6,7 @@ use rand::{RngExt, SeedableRng, seq::IndexedRandom};
 use rand_chacha::ChaCha8Rng;
 use serde::Serialize;
 use serde_json::{Value, json};
-use tool::{Op, OpRules, Playground, Rejection, SandboxError, Schema, Tool};
+use tool::{Author, Op, OpHash, OpRules, Playground, Rejection, SandboxError, Schema, Tool};
 
 const MAX_EXAMPLE_CHARS: usize = 200;
 const NOT_EMPTY: &str = "picks only from lists that have something";
@@ -150,7 +150,7 @@ fn fuzz_topic(
     rng: &mut ChaCha8Rng,
     findings: &mut Findings,
 ) {
-    let authors: Vec<String> = (0..3).map(|_| hex(rng)).collect();
+    let authors: Vec<Author> = (0..3).map(|_| Author::from(made_up(rng))).collect();
     let mut topic = Playground::new(tool, topic_type);
     let mut tallies: BTreeMap<&str, Tally> = BTreeMap::new();
     // By operation type: the generic path of each field validate.js looked
@@ -165,21 +165,20 @@ fn fuzz_topic(
         let Some(payload) = fitting_payload(op_rules, rng) else {
             continue;
         };
-        let author = authors.choose(rng).expect(NOT_EMPTY).clone();
-        let op = |hash: String, payload: Value| Op {
+        let author = *authors.choose(rng).expect(NOT_EMPTY);
+        let op = |hash: OpHash, payload: Value| Op {
             hash,
-            author: author.clone(),
+            author,
             timestamp: (round as u64 + 1) * 1000,
             op_type: op_rules.op_type.to_string(),
             payload,
-            deps: Vec::new(),
             blobs: Vec::new(),
-            rules: tool.rules_hash().to_string(),
+            rules: tool.rules_hash(),
         };
         let known = references.entry(op_rules.op_type).or_default();
         if rng.random_bool(LOOK_FOR_REFERENCES) {
             let found = looked_up(&topic, op_rules.schema, &payload, rng, |payload| {
-                op(String::new(), payload)
+                op(OpHash::NOT_SIGNED_YET, payload)
             });
             for path in found {
                 known.entry(path).or_default();
@@ -193,7 +192,7 @@ fn fuzz_topic(
         }
         let tally = tallies.entry(op_rules.op_type).or_default();
         tally.tried += 1;
-        let op = op(hex(rng), payload.clone());
+        let op = op(OpHash::from(made_up(rng)), payload.clone());
         let example = describe(&payload, &refs);
 
         let first = topic.validate(&op);
@@ -380,7 +379,7 @@ fn looked_up(
     let mut paths_by_hash = HashMap::new();
     let mut tagged = payload.clone();
     for path in string_paths(payload, "") {
-        let hash = hex(rng);
+        let hash = OpHash::from(made_up(rng));
         let mut with_hash = tagged.clone();
         *with_hash
             .pointer_mut(&path)
@@ -436,7 +435,7 @@ fn with_references(
                 path: at.to_string(),
                 points_at,
             });
-            Value::String(hash)
+            json!(hash)
         }
         Value::Array(items) => Value::Array(
             items
@@ -461,13 +460,13 @@ fn with_references(
 }
 
 /// Mostly an earlier operation, of whatever type, sometimes nothing at all.
-fn pick_ref(topic: &Playground, rng: &mut ChaCha8Rng) -> (String, Option<String>) {
+fn pick_ref(topic: &Playground, rng: &mut ChaCha8Rng) -> (OpHash, Option<String>) {
     let earlier = topic.ops();
     if earlier.is_empty() || rng.random_bool(0.25) {
-        return (hex(rng), None);
+        return (OpHash::from(made_up(rng)), None);
     }
     let op = earlier.choose(rng).expect(NOT_EMPTY);
-    (op.hash.clone(), Some(op.op_type.clone()))
+    (op.hash, Some(op.op_type.clone()))
 }
 
 /// A field accepted pointing at operations of several types may only mean
@@ -598,7 +597,7 @@ fn describe(payload: &Value, refs: &[ReferenceField]) -> String {
 // On the value, not its JSON text, so quotes inside strings cannot throw it off.
 fn with_short_hashes(value: &Value) -> Value {
     match value {
-        Value::String(text) if text.len() == 64 && text.chars().all(|c| c.is_ascii_hexdigit()) => {
+        Value::String(text) if text.parse::<OpHash>().is_ok() => {
             Value::String(format!("{}…", &text[..8]))
         }
         Value::Array(items) => Value::Array(items.iter().map(with_short_hashes).collect()),
@@ -613,10 +612,8 @@ fn with_short_hashes(value: &Value) -> Value {
 
 // ChaCha gives the same numbers for a seed in every version, so the app and
 // the server make up the same operations and agree on a tool.
-fn hex(rng: &mut ChaCha8Rng) -> String {
-    (0..32)
-        .map(|_| format!("{:02x}", rng.random::<u8>()))
-        .collect()
+fn made_up(rng: &mut ChaCha8Rng) -> [u8; 32] {
+    std::array::from_fn(|_| rng.random::<u8>())
 }
 
 /// Each operation type whose schema and validate the tool wrote itself, as
