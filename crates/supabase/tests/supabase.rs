@@ -194,7 +194,7 @@ async fn devices_never_online_together_catch_up_through_supabase() {
     let picture = unique_bytes(300_000);
     let picture_hash = marta
         .blobs()
-        .store(picture.clone(), "image/png")
+        .store(picture.clone(), "image/png", None)
         .await
         .unwrap();
     for (text, blobs) in [("pomes", vec![picture_hash]), ("peres", vec![])] {

@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tool::{BlobHash, BundleHash, Op, RulesHash};
 
-pub use store::VersionsStore;
+pub use store::{VersionsStore, WantedBundle};
 
 /// What the tool's author publishes in the versions topic.
 pub const VERSION_OP_TYPE: &str = "version";

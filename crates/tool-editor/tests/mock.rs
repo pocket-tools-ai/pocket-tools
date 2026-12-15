@@ -300,3 +300,36 @@ fn a_blank_tool_is_a_tool() {
     let icon = String::from_utf8(tool.files()["icon.svg"].clone()).unwrap();
     assert!(icon.contains(">L</text>"));
 }
+
+#[test]
+fn a_private_topic_only_names_blobs_stored_for_it() {
+    let mut backend = MockBackend::new(ME.to_string(), tool(SOME_TEXT));
+    let items = call(&mut backend, "topic", &[json!("items")]).unwrap();
+    let secrets = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
+    // "foto", in base64.
+    let picture = json!("Zm90bw==");
+    let mut store = |options: Value| {
+        let args = [picture.clone(), json!("image/png"), options];
+        call(&mut backend, "storeBlob", &args)
+    };
+    let plain = store(json!({})).unwrap();
+    assert_eq!(store(json!({ "topic": items })).unwrap(), plain);
+    assert!(store(json!({ "topic": "nowhere" })).is_err());
+    assert!(store(json!({ "topic": 7 })).is_err());
+
+    let add_secret = |backend: &mut MockBackend, blob: &Value| {
+        let args = [
+            secrets.clone(),
+            json!("add-secret"),
+            json!({}),
+            json!({ "blobs": [blob] }),
+        ];
+        call(backend, "createOperation", &args)
+    };
+    let refused = add_secret(&mut backend, &plain).unwrap_err();
+    assert!(refused.contains("was not stored for this private topic"));
+
+    let args = [picture, json!("image/png"), json!({ "topic": secrets })];
+    let for_secrets = call(&mut backend, "storeBlob", &args).unwrap();
+    add_secret(&mut backend, &for_secrets).unwrap();
+}

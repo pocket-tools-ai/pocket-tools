@@ -2,7 +2,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use tokio::sync::broadcast;
-use tool::{BlobHash, BundleHash, Genesis, Op, RulesHash, Tool};
+use tool::{BundleHash, Genesis, Op, RulesHash, Tool};
 
 use super::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, RequestState, VERSION_OP_TYPE, Version,
@@ -506,60 +506,34 @@ impl VersionsStore {
         Ok(versions_changed)
     }
 
-    /// Whether an operation the app's rules have not refused names the
-    /// bundle: only those are served.
-    pub(crate) fn names_bundle(&self, bundle: &BlobHash) -> Result<bool, StoreError> {
-        Ok(self.database.lock().connection.query_row(
-            "SELECT EXISTS (SELECT 1 FROM version_ops WHERE status != ?1 AND bundle = ?2)",
-            params![Status::Rejected.as_column(), bundle.to_string()],
-            |row| row.get(0),
-        )?)
-    }
-
-    /// The bundles the author's operations name, from `from` on, up to the
-    /// first operation this device does not have.
-    pub(crate) fn bundles_in_log(
-        &self,
-        author: &str,
-        from: u64,
-    ) -> Result<Vec<BundleHash>, StoreError> {
+    /// The bundles this device fetches and keeps: the one of the author's
+    /// newest version, and a change request's only if this device is the
+    /// tool's author or asked for it. An earlier version's is let go once a
+    /// newer one arrives.
+    pub fn bundles_wanted(&self, me: &str) -> Result<Vec<WantedBundle>, StoreError> {
+        let genesis = self.genesis();
         let database = self.database.lock();
-        let log = list(
+        let newest = published(&database.connection, genesis)?
+            .pop()
+            .map(|version| WantedBundle {
+                bundle: version.bundle,
+                author: genesis.author.clone(),
+            });
+        let requests = list(
             &database.connection,
-            "author = ?1 AND seq >= ?2 ORDER BY seq",
-            params![author, from],
+            "status = ?1 AND kind = ?2 ORDER BY position",
+            params![Status::Valid.as_column(), CHANGE_REQUEST_OP_TYPE],
         )?;
-        let mut bundles = Vec::new();
-        for (expected, stored) in (from..).zip(log) {
-            if stored.seq != expected {
-                break;
-            }
-            bundles.extend(stored.op.and_then(|op| op.bundle()));
-        }
-        Ok(bundles)
-    }
-
-    /// Every valid version and change request, with who wrote it: each
-    /// names a bundle.
-    pub fn naming_bundles(&self) -> Result<Vec<NamesBundle>, StoreError> {
-        let database = self.database.lock();
-        let valid = list(
-            &database.connection,
-            "status = ?1 AND bundle IS NOT NULL ORDER BY position",
-            params![Status::Valid.as_column()],
-        )?;
-        Ok(valid
+        let requested = requests
             .into_iter()
-            .filter_map(|stored| {
-                let op = stored.op?;
-                Some(NamesBundle {
-                    hash: stored.hash,
-                    author: stored.author,
-                    bundle: op.bundle()?,
-                    is_a_version: matches!(op, VersionOp::Version { .. }),
+            .filter(|request| me == genesis.author || me == request.author)
+            .filter_map(|request| {
+                Some(WantedBundle {
+                    bundle: request.op?.bundle()?,
+                    author: request.author,
                 })
-            })
-            .collect())
+            });
+        Ok(newest.into_iter().chain(requested).collect())
     }
 
     /// Everyone with a valid operation in the versions topic.
@@ -577,11 +551,10 @@ impl VersionsStore {
     }
 }
 
-/// A valid operation of the versions topic that names a bundle.
-pub struct NamesBundle {
-    pub hash: String,
-    pub author: String,
+/// A bundle this device should hold, and who published the operation that
+/// names it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WantedBundle {
     pub bundle: BundleHash,
-    /// Otherwise, a change request.
-    pub is_a_version: bool,
+    pub author: String,
 }

@@ -50,12 +50,21 @@ struct Held {
 #[derive(Clone)]
 pub struct MockBackend {
     me: String,
-    /// What the tool stored in the editor, with what it said each is.
-    blobs: HashMap<BlobHash, (Vec<u8>, String)>,
+    /// What the tool stored in the editor.
+    blobs: HashMap<BlobHash, MockBlob>,
     /// The draft, compiled as the version it would become.
     tool: Arc<Tool>,
     topics: Vec<Held>,
     made: u64,
+}
+
+#[derive(Clone)]
+struct MockBlob {
+    bytes: Vec<u8>,
+    /// What the tool said it is.
+    mime: String,
+    /// The private topic it was stored for, which alone can name it.
+    private_topic: Option<String>,
 }
 
 fn hex(hash: blake3::Hash) -> String {
@@ -173,7 +182,8 @@ impl MockBackend {
 
     /// A blob the tool stored in the editor, and what it said it is.
     pub fn blob(&self, hash: &BlobHash) -> Option<(Vec<u8>, String)> {
-        self.blobs.get(hash).cloned()
+        let blob = self.blobs.get(hash)?;
+        Some((blob.bytes.clone(), blob.mime.clone()))
     }
 
     pub fn members(&self, topic_id: &str) -> Result<Vec<Member>, String> {
@@ -264,12 +274,31 @@ impl ToolBackend for MockBackend {
         Ok(id)
     }
 
-    async fn store_blob(&mut self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, String> {
+    /// Nothing is encrypted here: a blob stored for a private topic is
+    /// only remembered as such, so naming it is refused as the app would.
+    async fn store_blob(
+        &mut self,
+        bytes: Vec<u8>,
+        mime: &str,
+        topic: Option<&str>,
+    ) -> Result<BlobHash, String> {
         if bytes.len() > MAX_BLOB_BYTES {
             return Err(format!("a blob may weigh {MAX_BLOB_BYTES} bytes"));
         }
+        let mut private_topic = None;
+        if let Some(topic) = topic {
+            let topic_type = &self.found(topic)?.topic.topic_type;
+            if self.tool.is_private(topic_type) == Some(true) {
+                private_topic = Some(topic.to_string());
+            }
+        }
         let hash = BlobHash::of(&bytes);
-        self.blobs.insert(hash, (bytes, mime.to_string()));
+        let blob = MockBlob {
+            bytes,
+            mime: mime.to_string(),
+            private_topic,
+        };
+        self.blobs.insert(hash, blob);
         Ok(hash)
     }
 
@@ -284,6 +313,10 @@ impl ToolBackend for MockBackend {
         if let Some(missing) = blobs.iter().find(|blob| !self.blobs.contains_key(blob)) {
             return Err(format!("the blob {missing} is not on this device"));
         }
+        let stored_elsewhere = blobs
+            .iter()
+            .find(|blob| self.blobs[*blob].private_topic.as_deref() != Some(topic_id))
+            .copied();
         let hash = self.fresh_hash("op");
         let (me, tool) = (self.me.clone(), self.tool.clone());
         let held = self.held(topic_id)?;
@@ -292,6 +325,9 @@ impl ToolBackend for MockBackend {
             let access = held.members.iter().find(|member| member.member == me);
             if access.is_none_or(|member| member.access == "read") {
                 return Err("this device may not write in this private topic".to_string());
+            }
+            if let Some(stored_elsewhere) = stored_elsewhere {
+                return Err(tool::api::not_stored_for_private_topic(&stored_elsewhere));
             }
         }
         let op = Op {

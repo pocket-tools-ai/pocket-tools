@@ -2,19 +2,27 @@
 //! those bytes, in one iroh-blobs store every tool shares. A tool's bundle is
 //! a collection there: one blob per file, and the list of names and hashes.
 
+mod crypto;
 mod fetching;
-mod keeping;
+mod needed;
 mod serving;
-pub(crate) mod sync;
-pub(crate) mod upload;
+mod sync;
 
 pub use fetching::fetch_bundle_from_relay;
 pub use sync::{ShownBlob, ToolBlobs};
 
-use std::{collections::BTreeMap, fmt::Display, io, path::Path, time::Duration};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fmt::Display,
+    io,
+    path::Path,
+    time::Duration,
+};
+
+use futures::TryStreamExt;
 
 use iroh_blobs::{
-    BlobFormat, Hash, HashAndFormat,
+    Hash, HashAndFormat,
     api::{Store, TempTag, proto::BlobStatus},
     format::collection::Collection,
     hashseq::HashSeq,
@@ -24,6 +32,8 @@ use iroh_blobs::{
     },
 };
 use tool::{BlobHash, BundleHash, NetworkId, ToolBundle};
+
+use crate::ToolNodeError;
 
 /// What one blob may weigh: what a device hands the relay, and what it
 /// fetches from anyone.
@@ -62,15 +72,15 @@ pub(crate) fn blob_hash(hash: Hash) -> BlobHash {
     BlobHash::from(*hash.as_bytes())
 }
 
-/// A named tag is what keeps a blob: one per tool and operation that names
-/// it, and one for the bundle each tool runs. What nothing keeps, the
-/// garbage collector frees.
+/// A named tag is what keeps a blob: one per tool for each blob it needs,
+/// and one for the bundle each tool runs. What nothing keeps, the garbage
+/// collector frees.
 fn tool_prefix(network: NetworkId) -> String {
     format!("tool/{network}/")
 }
 
-pub(crate) fn op_tag(network: NetworkId, op: &str, blob: BlobHash) -> String {
-    format!("{}op/{op}/{blob}", tool_prefix(network))
+fn needed_prefix(network: NetworkId) -> String {
+    format!("{}needed/", tool_prefix(network))
 }
 
 fn running_tag(network: NetworkId) -> String {
@@ -141,7 +151,19 @@ impl Blobs {
         Some(self.store.get_bytes(iroh_hash(hash)).await.ok()?.to_vec())
     }
 
-    pub(crate) async fn tag(&self, name: String, content: HashAndFormat) -> io::Result<()> {
+    /// Refused unless every one of the blobs is on this device.
+    pub(crate) async fn has_all(&self, blobs: &[BlobHash]) -> Result<(), ToolNodeError> {
+        for blob in blobs {
+            if !self.has(*blob).await {
+                return Err(ToolNodeError::Blobs(format!(
+                    "the blob {blob} is not on this device"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    async fn tag(&self, name: String, content: HashAndFormat) -> io::Result<()> {
         self.store
             .tags()
             .set(name, content)
@@ -149,12 +171,26 @@ impl Blobs {
             .map_err(io::Error::other)
     }
 
-    pub(crate) async fn untag(&self, name: String) -> io::Result<()> {
-        self.store
-            .tags()
-            .delete(name)
-            .await
-            .map_err(io::Error::other)?;
+    /// Keeps exactly the blobs the tool needs, here or still to come, and
+    /// lets go of what it kept before and needs no more. The bundle it runs
+    /// is kept apart, and stays.
+    pub(crate) async fn keep_only(
+        &self,
+        network: NetworkId,
+        mut needed: HashSet<Hash>,
+    ) -> io::Result<()> {
+        let prefix = needed_prefix(network);
+        let tags = self.store.tags();
+        let kept = tags.list_prefix(&prefix).await.map_err(io::Error::other)?;
+        let kept: Vec<_> = kept.try_collect().await.map_err(io::Error::other)?;
+        for kept in kept {
+            if !needed.remove(&kept.hash) {
+                tags.delete(kept.name).await.map_err(io::Error::other)?;
+            }
+        }
+        for hash in needed {
+            self.tag(format!("{prefix}{hash}"), hash.into()).await?;
+        }
         Ok(())
     }
 
@@ -167,8 +203,8 @@ impl Blobs {
         .await
     }
 
-    /// Lets go of everything the tool kept: its operations' blobs and its
-    /// bundles. The garbage collector frees what nothing else keeps.
+    /// Lets go of everything the tool kept: the blobs it needs and the
+    /// bundle it runs. The garbage collector frees what nothing else keeps.
     pub async fn forget_tool(&self, network: NetworkId) -> io::Result<()> {
         self.store
             .tags()
@@ -242,13 +278,5 @@ impl Blobs {
             blobs.extend(links.iter());
         }
         blobs
-    }
-}
-
-/// A collection's root is a hash sequence.
-pub(crate) fn collection_root(bundle: BundleHash) -> HashAndFormat {
-    HashAndFormat {
-        hash: iroh_hash(bundle),
-        format: BlobFormat::HashSeq,
     }
 }

@@ -87,6 +87,14 @@ pub struct Member {
     pub access: String,
 }
 
+/// Why an operation in a private topic is refused when it names a blob that
+/// was not encrypted for that topic.
+pub fn not_stored_for_private_topic(blob: &BlobHash) -> String {
+    format!(
+        "the blob {blob} was not stored for this private topic: store it with storeBlob(bytes, mime, {{ topic }})"
+    )
+}
+
 /// What answers a tool's calls. Topics are named by their ids as the tool
 /// has them, as text.
 // Only ever awaited on a backend whose type is known, so its futures are as
@@ -131,8 +139,15 @@ pub trait ToolBackend {
     ) -> Result<Vec<LoggedOp>, Self::Error>;
 
     /// Keeps bytes the tool stored, `mime` saying what they are; gives
-    /// their hash, for an operation to name.
-    async fn store_blob(&mut self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, Self::Error>;
+    /// their hash, for an operation to name. `topic` is the topic of that
+    /// operation, which a private one needs: the bytes are encrypted for it
+    /// before they are kept, so the hash is that of what travels.
+    async fn store_blob(
+        &mut self,
+        bytes: Vec<u8>,
+        mime: &str,
+        topic: Option<&str>,
+    ) -> Result<BlobHash, Self::Error>;
 
     /// Writes an operation naming `blobs`, if the tool's rules accept it;
     /// gives its hash.
@@ -239,7 +254,13 @@ pub async fn call<B: ToolBackend>(
                 .decode(text(args, 0, "the blob, in base64,")?)
                 .map_err(|_| "the blob must be in base64".to_string())?;
             let mime = args.get(1).and_then(Value::as_str).unwrap_or_default();
-            answer(backend.store_blob(bytes, mime).await)
+            let topic = args.get(2).and_then(|options| options.get("topic"));
+            let topic = match topic {
+                None | Some(Value::Null) => None,
+                Some(Value::String(topic)) => Some(topic.as_str()),
+                Some(_) => return Err("topic must be a topic's id".to_string()),
+            };
+            answer(backend.store_blob(bytes, mime, topic).await)
         }
         "createOperation" => {
             let op_type = text(args, 1, "the operation type")?;

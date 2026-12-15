@@ -270,11 +270,6 @@ impl OperationsStore {
         Ok(logged(ops))
     }
 
-    /// Whether an operation the rules have not refused names the blob.
-    pub(crate) fn names_blob(&self, blob: &BlobHash) -> Result<bool, StoreError> {
-        Ok(queries::names_blob(&self.database().connection, blob)?)
-    }
-
     /// The topic of an operation that names the blob, if one does.
     pub fn topic_naming_blob(&self, blob: &BlobHash) -> Result<Option<TopicId>, StoreError> {
         Ok(queries::topic_naming_blob(
@@ -283,45 +278,28 @@ impl OperationsStore {
         )?)
     }
 
-    /// Every valid operation that names blobs, with its topic.
-    pub fn ops_naming_blobs(&self) -> Result<Vec<(TopicId, Op)>, StoreError> {
-        let naming = queries::naming_blobs(&self.database().connection)?;
-        Ok(naming
+    /// Each blob an operation the rules have not refused names: one that
+    /// still waits to be validated names its blobs too.
+    pub fn blobs_named(&self) -> Result<Vec<NamedBlob>, StoreError> {
+        let named = queries::blobs_named(&self.database().connection)?;
+        Ok(named
             .into_iter()
-            .map(|stored| (stored.topic, stored.op))
+            .filter_map(|(topic, author, blob)| {
+                Some(NamedBlob {
+                    blob: blob.parse().ok()?,
+                    topic,
+                    author,
+                })
+            })
             .collect())
     }
+}
 
-    /// The blobs the author's operations in the topic name, from `from` on,
-    /// up to the first operation this device does not have.
-    pub(crate) fn blobs_in_log(
-        &self,
-        topic: &TopicId,
-        author: &str,
-        from: u64,
-    ) -> Result<Vec<BlobHash>, StoreError> {
-        let database = self.database();
-        let mut named = Vec::new();
-        let mut seq = from;
-        while let Some(op) = queries::op_in_log(&database.connection, topic, author, seq)? {
-            named.extend(op.blobs);
-            seq += 1;
-        }
-        Ok(named)
-    }
-
-    /// What kind of bytes a blob this device stored holds, as the tool said.
-    pub fn blob_type(&self, blob: &BlobHash) -> Result<Option<String>, StoreError> {
-        Ok(queries::blob_type(&self.database().connection, blob)?)
-    }
-
-    pub fn set_blob_type(&self, blob: &BlobHash, mime: &str) -> Result<(), StoreError> {
-        Ok(queries::set_blob_type(
-            &self.database().connection,
-            blob,
-            mime,
-        )?)
-    }
+/// A blob, and where an operation names it.
+pub struct NamedBlob {
+    pub blob: BlobHash,
+    pub topic: TopicId,
+    pub author: String,
 }
 
 /// A valid log has no gaps, so the log of an operation that just became

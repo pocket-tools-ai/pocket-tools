@@ -29,7 +29,7 @@ pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use tool_relay::testing;
 pub use tool_store::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, Database, DatabaseError,
-    OperationsStore, Rejection, RequestState, Status, StoreError, ToolStore, Topic,
+    OperationsStore, Rejection, RequestState, Status, StoreError, StoredBlob, ToolStore, Topic,
     VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsEvent, VersionsStore,
 };
 pub use topics::{ToolTopic, TopicLogs};

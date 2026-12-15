@@ -5,17 +5,19 @@ mod database;
 mod error;
 pub mod operations;
 mod status;
+mod stored_blobs;
 mod topic;
 pub mod versions;
 
 pub use database::{Database, DatabaseError};
 pub use error::{Rejection, StoreError};
-pub use operations::OperationsStore;
+pub use operations::{NamedBlob, OperationsStore};
 pub use status::Status;
+pub use stored_blobs::{StoredBlob, StoredBlobs};
 pub use topic::Topic;
 pub use versions::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, RequestState, VERSION_OP_TYPE, Version,
-    VersionOp, VersionRejection, VersionsEvent, VersionsStore,
+    VersionOp, VersionRejection, VersionsEvent, VersionsStore, WantedBundle,
 };
 
 use std::sync::Arc;
@@ -26,15 +28,19 @@ pub use tool::{
 };
 
 use database::SharedDatabase;
-use tool::{BlobHash, Tool};
+use tokio::sync::watch;
+use tool::Tool;
 
-/// The tool's versions and the operations of its own topics.
+/// The tool's versions, the operations of its own topics, and what this
+/// device knows of the blobs it stored.
 /// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
 pub struct ToolStore {
     tool: Arc<Tool>,
     pub versions: VersionsStore,
     pub operations: OperationsStore,
+    pub stored_blobs: StoredBlobs,
+    taken_in: Arc<watch::Sender<u64>>,
 }
 
 impl ToolStore {
@@ -47,11 +53,13 @@ impl ToolStore {
         let database = SharedDatabase::new(database);
         // The versions first: the operations are validated by them.
         let versions = VersionsStore::new(tool.clone(), database.clone())?;
-        let operations = OperationsStore::new(tool.clone(), database)?;
+        let operations = OperationsStore::new(tool.clone(), database.clone())?;
         Ok(ToolStore {
             tool,
             versions,
             operations,
+            stored_blobs: StoredBlobs::new(database),
+            taken_in: Arc::new(watch::Sender::new(0)),
         })
     }
 
@@ -70,37 +78,21 @@ impl ToolStore {
     /// this device already has changes nothing.
     pub fn receive(&self, topic: &TopicId, seq: u64, op: &Op) -> Result<(), StoreError> {
         if *topic != self.versions_topic_id() {
-            return self.operations.receive(topic, seq, op);
-        }
-        // A new version may be the one whose rules some operations name.
-        if self.versions.receive(seq, op)? {
+            self.operations.receive(topic, seq, op)?;
+        } else if self.versions.receive(seq, op)? {
+            // A new version may be the one whose rules some operations name.
             self.operations.validate_waiting()?;
         }
+        self.taken_in.send_modify(|taken_in| *taken_in += 1);
         Ok(())
     }
 
-    /// Whether an operation that has not been refused names the blob: only
-    /// those are served.
-    pub fn names_blob(&self, blob: &BlobHash) -> Result<bool, StoreError> {
-        Ok(self.operations.names_blob(blob)? || self.versions.names_bundle(blob)?)
-    }
-
-    /// The blobs the author's operations in the topic name, from `from` on,
-    /// up to the first operation this device does not have.
-    pub fn blobs_in_log(
-        &self,
-        topic: &TopicId,
-        author: &str,
-        from: u64,
-    ) -> Result<Vec<BlobHash>, StoreError> {
-        if *topic != self.versions_topic_id() {
-            return self.operations.blobs_in_log(topic, author, from);
-        }
-        let bundles = self.versions.bundles_in_log(author, from)?;
-        Ok(bundles
-            .into_iter()
-            .map(|bundle| BlobHash::from(*bundle.as_bytes()))
-            .collect())
+    /// How many operations were taken in since the store was opened, valid
+    /// yet or not. What becomes valid is announced by the store it belongs
+    /// to; this is for whoever acts on an operation before that, as what
+    /// fetches the blobs it names does.
+    pub fn taken_in(&self) -> watch::Receiver<u64> {
+        self.taken_in.subscribe()
     }
 
     /// Everyone with a valid operation in the topic.

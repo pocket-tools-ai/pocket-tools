@@ -717,3 +717,79 @@ fn a_topic_type_the_rules_dropped_can_not_be_opened() {
     ));
     assert!(reopened.operations.topics().unwrap().is_empty());
 }
+
+#[test]
+fn a_device_wants_the_newest_bundle_and_the_requests_that_are_its_business() {
+    let store = store(first());
+    let versions = store.versions_topic_id();
+    let wanted = |me: &str| -> Vec<(String, String)> {
+        let wanted = store.versions.bundles_wanted(me).unwrap();
+        wanted
+            .into_iter()
+            .map(|wanted| (wanted.bundle.to_string(), wanted.author))
+            .collect()
+    };
+    let bundle_of = |tool: &Tool| (tool.bundle().hash().to_string(), AUTHOR.to_string());
+    // Nothing until a version arrives.
+    assert!(wanted(ANNA).is_empty());
+
+    release(&store, "v1", 0, &first(), &[]);
+    assert_eq!(wanted(ANNA), [bundle_of(&first())]);
+
+    // A newer version's bundle takes the place of the one before it.
+    release(&store, "v2", 1, &restyled(), &["v1"]);
+    assert_eq!(wanted(ANNA), [bundle_of(&restyled())]);
+
+    // A change request's bundle only reaches the tool's author and whoever
+    // asked.
+    let request = change_request("r1", ANNA, 0, "v2", &["v2"]);
+    store.receive(&versions, 0, &request).unwrap();
+    let requested = ("c".repeat(64), ANNA.to_string());
+    assert_eq!(wanted(ANNA), [bundle_of(&restyled()), requested.clone()]);
+    assert_eq!(wanted(AUTHOR), [bundle_of(&restyled()), requested]);
+    assert_eq!(wanted("bernat"), [bundle_of(&restyled())]);
+}
+
+#[test]
+fn every_operation_taken_in_is_counted_valid_yet_or_not() {
+    let store = store(first());
+    let taken_in = store.taken_in();
+    let topic = items(&store);
+    // Waits for a version with its rules.
+    let waiting = add_item("a1", 0, "pa", &rules(&first()), &[]);
+    store.receive(&topic, 0, &waiting).unwrap();
+    assert!(hashes(&store, &topic).is_empty());
+    assert_eq!(*taken_in.borrow(), 1);
+
+    release(&store, "v1", 0, &first(), &[]);
+    assert_eq!(hashes(&store, &topic), ["a1"]);
+    assert_eq!(*taken_in.borrow(), 2);
+}
+
+#[test]
+fn what_a_device_stored_is_remembered_with_its_type_and_its_private_topic() {
+    let store = store(first());
+    let plain = tool::BlobHash::of(b"a picture");
+    let encrypted = tool::BlobHash::of(b"a secret picture");
+    let secrets = TopicId::from([7; 32]);
+    assert_eq!(store.stored_blobs.get(&plain).unwrap(), None);
+
+    let in_the_open = tool_store::StoredBlob {
+        mime: "image/png".to_string(),
+        private_topic: None,
+    };
+    let for_the_topic = tool_store::StoredBlob {
+        mime: "image/jpeg".to_string(),
+        private_topic: Some(secrets),
+    };
+    store.stored_blobs.remember(&plain, &in_the_open).unwrap();
+    store
+        .stored_blobs
+        .remember(&encrypted, &for_the_topic)
+        .unwrap();
+    assert_eq!(store.stored_blobs.get(&plain).unwrap(), Some(in_the_open));
+    assert_eq!(
+        store.stored_blobs.get(&encrypted).unwrap(),
+        Some(for_the_topic)
+    );
+}

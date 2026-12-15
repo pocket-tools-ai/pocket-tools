@@ -15,8 +15,8 @@ use tokio_stream::StreamExt;
 use tool::{Op, VERSIONS_TOPIC_TYPE};
 
 use crate::{
-    ChangeRequest, StoreError, ToolNodeError, ToolStore, Topic, Version, VersionOp, VersionsEvent,
-    blobs::sync::BlobSync, ephemeral::Ephemeral, open_topic::OpenTopic, relay::NodeRelay,
+    Blobs, ChangeRequest, StoreError, ToolNodeError, ToolStore, Topic, Version, VersionOp,
+    VersionsEvent, ephemeral::Ephemeral, open_topic::OpenTopic, relay::NodeRelay,
 };
 
 /// The topic where the tool's author publishes its versions, and anyone
@@ -24,7 +24,7 @@ use crate::{
 pub struct VersionsTopic {
     topic: OpenTopic<VersionOp>,
     store: ToolStore,
-    blobs: BlobSync,
+    blobs: Blobs,
     relay: NodeRelay,
     me: String,
 }
@@ -33,7 +33,7 @@ impl VersionsTopic {
     pub(crate) async fn open(
         p2panda: &p2panda::Node,
         store: &ToolStore,
-        blobs: &BlobSync,
+        blobs: &Blobs,
         relay: &NodeRelay,
         ephemeral: &Ephemeral,
         me: &str,
@@ -42,7 +42,7 @@ impl VersionsTopic {
         let topic_id = store.versions_topic_id();
         let (mut topic, operations, ephemeral_messages) =
             OpenTopic::open(p2panda, topic_id).await?;
-        topic.attach(receive(store.clone(), blobs.clone(), operations));
+        topic.attach(receive(store.clone(), operations));
         // No short-lived message is of the versions topic's type, so none
         // is ever accepted there.
         let without_message_types = Topic {
@@ -93,11 +93,9 @@ impl VersionsTopic {
 }
 
 /// The store takes in and validates an operation of the versions topic,
-/// whoever wrote it, and the bundle it names may be wanted. A second time
-/// changes nothing.
+/// whoever wrote it. A second time changes nothing.
 fn take_in(
     store: &ToolStore,
-    blobs: &BlobSync,
     header: &Header,
     version_op: &VersionOp,
 ) -> Result<(), ToolNodeError> {
@@ -113,18 +111,13 @@ fn take_in(
         rules: String::new(),
     };
     store.receive(&topic_id, u64::from(header.seq_num), &op)?;
-    blobs.received(topic_id, &op);
     Ok(())
 }
 
 /// Takes in every operation p2panda delivers for the versions topic, then
 /// tells p2panda it has been dealt with, so it is not replayed at the next
 /// start. Until the task it gives is aborted.
-fn receive(
-    store: ToolStore,
-    blobs: BlobSync,
-    mut operations: StreamSubscription<VersionOp>,
-) -> AbortHandle {
+fn receive(store: ToolStore, mut operations: StreamSubscription<VersionOp>) -> AbortHandle {
     let receiving = tokio::spawn(async move {
         while let Some(event) = operations.next().await {
             let StreamEvent::Processed { operation, .. } = event else {
@@ -132,7 +125,7 @@ fn receive(
             };
             let header = operation.processed().header();
             // Left unacknowledged, so it comes again at the next start.
-            if let Err(error) = take_in(&store, &blobs, header, operation.message()) {
+            if let Err(error) = take_in(&store, header, operation.message()) {
                 let (hash, topic_id) = (header.hash(), store.versions_topic_id());
                 eprintln!("Could not take in {hash} of {topic_id}: {error}");
                 continue;

@@ -59,20 +59,16 @@ impl VersionsTopic {
         let header = {
             let _one_at_a_time = self.topic.publishing.lock().await;
             let header = self.topic.publish(version_op.clone()).await?;
-            take_in(&self.store, &self.blobs, &header, &version_op)?;
+            take_in(&self.store, &header, &version_op)?;
             header
         };
-        let hash = header.hash().to_hex();
-        self.blobs
-            .keep_named(&hash, true, &version_op.blobs())
-            .await;
         self.relay.nudge();
-        Ok(hash)
+        Ok(header.hash().to_hex())
     }
 
     /// Refused unless the whole bundle is on this device.
     async fn has_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
-        match self.blobs.blobs.read_bundle(bundle).await {
+        match self.blobs.read_bundle(bundle).await {
             Ok(Some(_)) => Ok(()),
             Ok(None) => Err(ToolNodeError::Blobs(format!(
                 "the bundle {bundle} is not on this device"
