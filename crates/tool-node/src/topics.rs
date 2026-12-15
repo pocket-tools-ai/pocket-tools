@@ -15,7 +15,6 @@ use crate::{
     envelope::{draft, take_in},
     ephemeral::Ephemeral,
     open_topic::{OpenTopic, OpenTopics},
-    peers::Peers,
     relay::NodeRelay,
 };
 
@@ -27,7 +26,6 @@ pub(crate) struct ToolTopics {
     pub(crate) store: ToolStore,
     pub(crate) blobs: Blobs,
     pub(crate) relay: NodeRelay,
-    pub(crate) peers: Option<Arc<Peers>>,
     pub(crate) ephemeral: Ephemeral,
     pub(crate) me: String,
 }
@@ -74,7 +72,7 @@ impl ToolTopics {
         topic_id: TopicId,
         mut operations: StreamSubscription<Envelope>,
     ) -> AbortHandle {
-        let (store, peers) = (self.store.clone(), self.peers.clone());
+        let store = self.store.clone();
         let receiving = tokio::spawn(async move {
             while let Some(event) = operations.next().await {
                 let StreamEvent::Processed { operation, .. } = event else {
@@ -86,10 +84,6 @@ impl ToolTopics {
                     let hash = header.hash();
                     eprintln!("Could not take in {hash} of {topic_id}: {error}");
                     continue;
-                }
-                // Whoever wrote in the tool may be online now.
-                if let Some(peers) = &peers {
-                    peers.meet(header.verifying_key).await;
                 }
                 if let Err(error) = operation.ack().await {
                     eprintln!("Could not acknowledge {}: {error}", header.hash());
