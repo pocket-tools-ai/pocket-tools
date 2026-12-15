@@ -4,7 +4,7 @@ use iroh::EndpointAddr;
 use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy};
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
-use tokio::sync::{Mutex, broadcast};
+use tokio::sync::broadcast;
 use tool::{Tool, TopicId};
 
 use crate::{
@@ -48,8 +48,8 @@ pub struct ToolNode {
     credentials: Credentials,
     pub(crate) store: ToolStore,
     versions: VersionsTopic,
-    topics: ToolTopics,
-    pub(crate) spaces: ToolSpaces,
+    topics: Arc<ToolTopics>,
+    pub(crate) spaces: Arc<ToolSpaces>,
     blobs: ToolBlobs,
     relay: NodeRelay,
     ephemeral: Ephemeral,
@@ -157,7 +157,7 @@ impl ToolNode {
         // The author's versions first: everything else is validated by them.
         let versions =
             VersionsTopic::open(&p2panda, &store, &blobs.sync, &relay, &ephemeral, &me).await?;
-        let topics = ToolTopics {
+        let topics = Arc::new(ToolTopics {
             open_topics: OpenTopics::default(),
             p2panda: p2panda.clone(),
             store: store.clone(),
@@ -165,9 +165,8 @@ impl ToolNode {
             relay: relay.clone(),
             ephemeral: ephemeral.clone(),
             me: me.clone(),
-            publishing: Mutex::default(),
-        };
-        let spaces = ToolSpaces {
+        });
+        let spaces = Arc::new(ToolSpaces {
             open_spaces,
             p2panda: p2panda.clone(),
             logs,
@@ -177,8 +176,7 @@ impl ToolNode {
             ephemeral: ephemeral.clone(),
             me,
             members_changed: broadcast::channel(MEMBER_CHANGES_KEPT).0,
-            publishing: Mutex::default(),
-        };
+        });
         let node = ToolNode {
             p2panda,
             credentials,
@@ -250,20 +248,20 @@ impl ToolNode {
     }
 
     /// Opens the topic of this type and key, the same one on every device.
-    pub async fn topic(&self, topic_type: &str, key: &str) -> Result<ToolTopic<'_>, ToolNodeError> {
+    pub async fn topic(&self, topic_type: &str, key: &str) -> Result<ToolTopic, ToolNodeError> {
         let topic = self.store.operations.topic(topic_type, key)?;
         self.topics.open(&topic).await
     }
 
     /// A topic in the open that this device already syncs.
-    pub async fn open_topic(&self, topic_id: &TopicId) -> Result<ToolTopic<'_>, ToolNodeError> {
+    pub async fn open_topic(&self, topic_id: &TopicId) -> Result<ToolTopic, ToolNodeError> {
         let open = self.topics.get(topic_id).await;
         open.ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()).into())
     }
 
     /// Starts a private topic of this type, with this device as its first
     /// member, able to add others. p2panda gives it its ref.
-    pub async fn create_space(&self, topic_type: &str) -> Result<SpaceTopic<'_>, ToolNodeError> {
+    pub async fn create_space(&self, topic_type: &str) -> Result<SpaceTopic, ToolNodeError> {
         self.spaces.create(topic_type).await
     }
 
@@ -273,13 +271,13 @@ impl ToolNode {
         &self,
         topic_type: &str,
         topic_id: TopicId,
-    ) -> Result<SpaceTopic<'_>, ToolNodeError> {
+    ) -> Result<SpaceTopic, ToolNodeError> {
         let topic = self.store.operations.space(topic_type, topic_id)?;
         self.spaces.wait_to_join(&topic).await
     }
 
     /// A private topic that this device already syncs.
-    pub async fn open_space(&self, topic_id: &TopicId) -> Result<SpaceTopic<'_>, ToolNodeError> {
+    pub async fn open_space(&self, topic_id: &TopicId) -> Result<SpaceTopic, ToolNodeError> {
         if let Some(open) = self.spaces.get(topic_id).await {
             return Ok(open);
         }

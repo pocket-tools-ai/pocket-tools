@@ -10,10 +10,7 @@ use p2panda::{
     operation::Header,
     streams::{StreamEvent, StreamSubscription},
 };
-use tokio::{
-    sync::{Mutex, broadcast},
-    task::AbortHandle,
-};
+use tokio::{sync::broadcast, task::AbortHandle};
 use tokio_stream::StreamExt;
 use tool::{Op, VERSIONS_TOPIC_TYPE};
 
@@ -30,9 +27,6 @@ pub struct VersionsTopic {
     blobs: BlobSync,
     relay: NodeRelay,
     me: String,
-    /// Held while this device publishes, so its own operations reach the
-    /// store in the order of its log.
-    publishing: Mutex<()>,
 }
 
 impl VersionsTopic {
@@ -64,7 +58,6 @@ impl VersionsTopic {
             blobs,
             relay,
             me: me.to_string(),
-            publishing: Mutex::default(),
         })
     }
 

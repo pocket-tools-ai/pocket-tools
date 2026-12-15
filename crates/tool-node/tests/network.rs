@@ -20,7 +20,7 @@ async fn open_through(dir: &Path, credentials: &Credentials, relay: &MemRelay) -
 }
 
 /// What `author` published in the topic, as the node has it now.
-fn ops_by(topic: &TopicLogs<'_>, author: &str) -> Vec<Op> {
+fn ops_by(topic: &TopicLogs, author: &str) -> Vec<Op> {
     topic
         .logs()
         .unwrap()
@@ -31,7 +31,7 @@ fn ops_by(topic: &TopicLogs<'_>, author: &str) -> Vec<Op> {
 }
 
 /// What `author` published in the topic, once the node has some of it.
-async fn until_ops_by(topic: &TopicLogs<'_>, author: &str) -> Vec<Op> {
+async fn until_ops_by(topic: &TopicLogs, author: &str) -> Vec<Op> {
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             let ops = ops_by(topic, author);
@@ -238,14 +238,14 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
     joan.close().await;
 }
 
-async fn texts_by(topic: &TopicLogs<'_>, author: &str) -> Vec<String> {
+async fn texts_by(topic: &TopicLogs, author: &str) -> Vec<String> {
     ops_by(topic, author)
         .iter()
         .map(|op| op.payload["text"].as_str().unwrap_or_default().to_string())
         .collect()
 }
 
-async fn until_texts(topic: &TopicLogs<'_>, author: &str, expected: &[&str]) {
+async fn until_texts(topic: &TopicLogs, author: &str, expected: &[&str]) {
     tokio::time::timeout(Duration::from_secs(10), async {
         while texts_by(topic, author).await != expected {
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -255,7 +255,7 @@ async fn until_texts(topic: &TopicLogs<'_>, author: &str, expected: &[&str]) {
     .expect("the texts arrived in time");
 }
 
-async fn until_members(space: &SpaceTopic<'_>, expected: usize) {
+async fn until_members(space: &SpaceTopic, expected: usize) {
     let mut members = space.members();
     tokio::time::timeout(
         Duration::from_secs(10),

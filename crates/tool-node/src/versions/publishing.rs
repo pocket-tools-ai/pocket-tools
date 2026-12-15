@@ -57,7 +57,7 @@ impl VersionsTopic {
     async fn publish(&self, version_op: VersionOp) -> Result<String, ToolNodeError> {
         self.store.versions.validate_draft(&self.me, &version_op)?;
         let header = {
-            let _one_at_a_time = self.publishing.lock().await;
+            let _one_at_a_time = self.topic.publishing.lock().await;
             let header = self.topic.publish(version_op.clone()).await?;
             take_in(&self.store, &self.blobs, &header, &version_op)?;
             header

@@ -59,6 +59,10 @@ pub(crate) async fn ephemeral_stream(
 /// A topic in the open, synced while this is kept.
 pub(crate) struct OpenTopic<M> {
     publisher: StreamPublisher<M>,
+    /// Held by whoever publishes in the topic until what it published is
+    /// dealt with, so this device's own operations are in the order of its
+    /// log.
+    pub publishing: Mutex<()>,
     ephemeral: EphemeralPublisher,
     /// What whoever opened the topic runs on it, for as long as it is open.
     tasks: Vec<AbortHandle>,
@@ -78,6 +82,7 @@ impl<M: Payload> OpenTopic<M> {
         let (ephemeral, ephemeral_messages) = ephemeral_stream(p2panda, &topic_id).await?;
         let open = OpenTopic {
             publisher,
+            publishing: Mutex::default(),
             ephemeral,
             tasks: Vec::new(),
         };

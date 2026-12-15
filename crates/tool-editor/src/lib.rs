@@ -22,7 +22,6 @@ use std::sync::Arc;
 
 use tool::{Tool, ToolBundle};
 
-
 pub use gateway::{GatewayModel, Session};
 pub use merge::{Conflict, Merged, merge};
 pub use mock::{MockBackend, MockTopic};

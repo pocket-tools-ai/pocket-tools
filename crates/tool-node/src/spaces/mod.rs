@@ -137,15 +137,15 @@ pub(crate) struct ToolSpaces {
     pub(crate) ephemeral: Ephemeral,
     pub(crate) me: String,
     pub(crate) members_changed: broadcast::Sender<TopicId>,
-    /// Held while this device publishes, so its own operations reach the
-    /// store in the order of its log.
-    pub(crate) publishing: Mutex<()>,
 }
 
 impl ToolSpaces {
     /// Starts a private topic of this type, with this device as its first
     /// member, able to add others. p2panda gives it its ref.
-    pub(crate) async fn create(&self, topic_type: &str) -> Result<SpaceTopic<'_>, ToolNodeError> {
+    pub(crate) async fn create(
+        self: &Arc<Self>,
+        topic_type: &str,
+    ) -> Result<SpaceTopic, ToolNodeError> {
         if !self.store.operations.is_private(topic_type)? {
             return Err(StoreError::PublicTopicType(topic_type.to_string()).into());
         }
@@ -168,9 +168,9 @@ impl ToolSpaces {
     /// Starts syncing a private topic someone shared, unless it is open
     /// already: pending until someone in it adds this device.
     pub(crate) async fn wait_to_join(
-        &self,
+        self: &Arc<Self>,
         topic: &Topic,
-    ) -> Result<SpaceTopic<'_>, ToolNodeError> {
+    ) -> Result<SpaceTopic, ToolNodeError> {
         let opening = async {
             let (mut open, operations, ephemeral_messages) = OpenSpace::wait_to_join(
                 &self.p2panda,
@@ -187,17 +187,17 @@ impl ToolSpaces {
         Ok(self.handle(open))
     }
 
-    pub(crate) async fn get(&self, topic_id: &TopicId) -> Option<SpaceTopic<'_>> {
+    pub(crate) async fn get(self: &Arc<Self>, topic_id: &TopicId) -> Option<SpaceTopic> {
         let open = self.open_spaces.get(topic_id).await?;
         Some(self.handle(open))
     }
 
-    fn handle(&self, open: Arc<OpenSpace<Envelope>>) -> SpaceTopic<'_> {
+    fn handle(self: &Arc<Self>, open: Arc<OpenSpace<Envelope>>) -> SpaceTopic {
         SpaceTopic {
-            spaces: self,
+            spaces: self.clone(),
             logs: TopicLogs {
                 id: open.space.topic,
-                operations: &self.store.operations,
+                operations: self.store.operations.clone(),
             },
             open,
         }
@@ -269,21 +269,21 @@ impl ToolSpaces {
 /// One of the tool's own private topics, while this device syncs it: read
 /// and written like one in the open once this device is in it, and the only
 /// kind of topic that has members.
-pub struct SpaceTopic<'node> {
-    spaces: &'node ToolSpaces,
+pub struct SpaceTopic {
+    spaces: Arc<ToolSpaces>,
     open: Arc<OpenSpace<Envelope>>,
-    logs: TopicLogs<'node>,
+    logs: TopicLogs,
 }
 
-impl<'node> Deref for SpaceTopic<'node> {
-    type Target = TopicLogs<'node>;
+impl Deref for SpaceTopic {
+    type Target = TopicLogs;
 
     fn deref(&self) -> &Self::Target {
         &self.logs
     }
 }
 
-impl SpaceTopic<'_> {
+impl SpaceTopic {
     /// Publishes an operation as this device's author, once the tool's rules
     /// accept it. Resolves with its hash after it has been taken in here, so
     /// whoever reads right after sees it. Refused until the author's version
@@ -296,12 +296,12 @@ impl SpaceTopic<'_> {
         payload: Value,
         blobs: Vec<BlobHash>,
     ) -> Result<String, ToolNodeError> {
-        let spaces = self.spaces;
+        let spaces = &self.spaces;
         spaces.blobs.has_all(&blobs).await?;
         let blobs = spaces.encrypted(&self.open.space, blobs).await?;
         let envelope = draft(&spaces.store, &spaces.me, &self.id, op_type, payload, blobs)?;
         let header = {
-            let _one_at_a_time = spaces.publishing.lock().await;
+            let _one_at_a_time = self.open.publishing.lock().await;
             let header = self.open.publish(envelope.clone()).await?;
             take_in(&spaces.store, &spaces.blobs, self.id, &header, &envelope)?;
             header

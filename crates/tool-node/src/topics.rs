@@ -5,7 +5,7 @@ use std::{ops::Deref, sync::Arc};
 
 use p2panda::streams::{StreamEvent, StreamSubscription};
 use serde_json::Value;
-use tokio::{sync::Mutex, task::AbortHandle};
+use tokio::task::AbortHandle;
 use tokio_stream::StreamExt;
 use tool::{BlobHash, TopicId};
 
@@ -29,14 +29,11 @@ pub(crate) struct ToolTopics {
     pub(crate) relay: NodeRelay,
     pub(crate) ephemeral: Ephemeral,
     pub(crate) me: String,
-    /// Held while this device publishes, so its own operations reach the
-    /// store in the order of its log.
-    pub(crate) publishing: Mutex<()>,
 }
 
 impl ToolTopics {
     /// Starts syncing the topic, unless it is open already.
-    pub(crate) async fn open(&self, topic: &Topic) -> Result<ToolTopic<'_>, ToolNodeError> {
+    pub(crate) async fn open(self: &Arc<Self>, topic: &Topic) -> Result<ToolTopic, ToolNodeError> {
         let opening = async {
             let (mut open, operations, ephemeral_messages) =
                 OpenTopic::open(&self.p2panda, topic.id).await?;
@@ -52,18 +49,18 @@ impl ToolTopics {
         Ok(self.handle(topic.id, open))
     }
 
-    pub(crate) async fn get(&self, topic_id: &TopicId) -> Option<ToolTopic<'_>> {
+    pub(crate) async fn get(self: &Arc<Self>, topic_id: &TopicId) -> Option<ToolTopic> {
         let open = self.open_topics.get(topic_id).await?;
         Some(self.handle(*topic_id, open))
     }
 
-    fn handle(&self, id: TopicId, open: Arc<OpenTopic<Envelope>>) -> ToolTopic<'_> {
+    fn handle(self: &Arc<Self>, id: TopicId, open: Arc<OpenTopic<Envelope>>) -> ToolTopic {
         ToolTopic {
-            topics: self,
+            topics: self.clone(),
             open,
             logs: TopicLogs {
                 id,
-                operations: &self.store.operations,
+                operations: self.store.operations.clone(),
             },
         }
     }
@@ -105,12 +102,12 @@ impl ToolTopics {
 }
 
 /// What this device has of one of the tool's own topics, private or not.
-pub struct TopicLogs<'node> {
+pub struct TopicLogs {
     pub(crate) id: TopicId,
-    pub(crate) operations: &'node OperationsStore,
+    pub(crate) operations: OperationsStore,
 }
 
-impl TopicLogs<'_> {
+impl TopicLogs {
     pub fn id(&self) -> TopicId {
         self.id
     }
@@ -144,21 +141,21 @@ impl TopicLogs<'_> {
 }
 
 /// One of the tool's own topics in the open, while this device syncs it.
-pub struct ToolTopic<'node> {
-    topics: &'node ToolTopics,
+pub struct ToolTopic {
+    topics: Arc<ToolTopics>,
     open: Arc<OpenTopic<Envelope>>,
-    logs: TopicLogs<'node>,
+    logs: TopicLogs,
 }
 
-impl<'node> Deref for ToolTopic<'node> {
-    type Target = TopicLogs<'node>;
+impl Deref for ToolTopic {
+    type Target = TopicLogs;
 
     fn deref(&self) -> &Self::Target {
         &self.logs
     }
 }
 
-impl ToolTopic<'_> {
+impl ToolTopic {
     /// Publishes an operation as this device's author, once the tool's rules
     /// accept it. Resolves with its hash after it has been taken in here, so
     /// whoever reads right after sees it. Refused until the author's version
@@ -170,11 +167,11 @@ impl ToolTopic<'_> {
         payload: Value,
         blobs: Vec<BlobHash>,
     ) -> Result<String, ToolNodeError> {
-        let topics = self.topics;
+        let topics = &self.topics;
         topics.blobs.has_all(&blobs).await?;
         let envelope = draft(&topics.store, &topics.me, &self.id, op_type, payload, blobs)?;
         let header = {
-            let _one_at_a_time = topics.publishing.lock().await;
+            let _one_at_a_time = self.open.publishing.lock().await;
             let header = self.open.publish(envelope.clone()).await?;
             take_in(&topics.store, &topics.blobs, self.id, &header, &envelope)?;
             header

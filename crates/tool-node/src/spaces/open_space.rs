@@ -28,6 +28,10 @@ use crate::{
 /// once it is among its members.
 pub(crate) struct OpenSpace<M: Payload> {
     pub space: Arc<PrivateSpace<M>>,
+    /// Held by whoever publishes in the topic until what it published is
+    /// dealt with, so this device's own operations are in the order of its
+    /// log.
+    pub publishing: Mutex<()>,
     importer: StreamPublisher<M>,
     /// p2panda's own store of the logs, as signed.
     logs: SqliteStore,
@@ -55,6 +59,7 @@ impl<M: Payload> OpenSpace<M> {
         space.refresh_members().await;
         let open = OpenSpace {
             space,
+            publishing: Mutex::default(),
             importer,
             logs,
             ephemeral,
@@ -91,6 +96,7 @@ impl<M: Payload> OpenSpace<M> {
         });
         let open = OpenSpace {
             space,
+            publishing: Mutex::default(),
             importer,
             logs,
             ephemeral,

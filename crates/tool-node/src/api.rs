@@ -15,12 +15,12 @@ fn topic_id(topic: &str) -> Result<TopicId, ToolNodeError> {
 }
 
 /// A tool names a topic by its id alone, private or not.
-enum Named<'node> {
-    Space(SpaceTopic<'node>),
-    Topic(ToolTopic<'node>),
+enum Named {
+    Space(SpaceTopic),
+    Topic(ToolTopic),
 }
 
-async fn named<'node>(node: &'node ToolNode, topic: &str) -> Result<Named<'node>, ToolNodeError> {
+async fn named(node: &ToolNode, topic: &str) -> Result<Named, ToolNodeError> {
     let topic_id = topic_id(topic)?;
     if let Some(space) = node.spaces.get(&topic_id).await {
         return Ok(Named::Space(space));
