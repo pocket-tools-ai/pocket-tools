@@ -12,26 +12,22 @@ use std::{
 };
 
 use futures::StreamExt;
-use iroh::{EndpointAddr, EndpointId};
+use iroh::EndpointId;
 use iroh_blobs::{
-    BlobsProtocol, Hash,
-    api::{TempTag, downloader::Downloader},
+    Hash,
+    api::downloader::Downloader,
     protocol::{ChunkRanges, ChunkRangesExt, ChunkRangesSeq, GetRequest},
-    provider::events::{ConnectMode, EventMask, EventSender, ObserveMode, RequestMode},
     util::connection_pool,
 };
-use tokio::{sync::broadcast, task::AbortHandle};
+use tokio::sync::broadcast;
 use tool::{BlobHash, BundleHash, NetworkId};
 
 use super::{
     MAX_BLOB_BYTES, blob_hash,
     needed::{NamedIn, needed},
+    relay::{Missed, download_blob, upload_blob},
 };
-use crate::{
-    Blobs, Envelope, ToolNodeError, ToolStore,
-    relay::{BlobRelay, Missed, download_blob, upload_blob},
-    spaces::OpenSpaces,
-};
+use crate::{Blobs, ToolNodeError, ToolStore, relay::BlobRelay};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const SIZE_TIMEOUT: Duration = Duration::from_secs(15);
@@ -101,13 +97,63 @@ pub(super) struct BlobSync {
 }
 
 impl BlobSync {
+    /// Fetches from peers only within the tool's network, on the node's
+    /// own endpoint.
+    pub(super) fn new(
+        blobs: Blobs,
+        store: &ToolStore,
+        me: &str,
+        relay: Option<Arc<dyn BlobRelay>>,
+        iroh: &iroh::Endpoint,
+    ) -> Self {
+        let mut dialing = connection_pool::Options::default();
+        dialing.connect_timeout = CONNECT_TIMEOUT;
+        let downloader = Downloader::builder(blobs.store(), iroh)
+            .alpn(blobs_alpn_in(store.tool().network_id()))
+            .pool_options(dialing)
+            .build();
+        BlobSync {
+            blobs,
+            store: store.clone(),
+            me: me.to_string(),
+            relay,
+            downloader,
+            arrived: broadcast::channel(256).0,
+            on_relay: Arc::default(),
+        }
+    }
+
+    /// Each blob that arrives on this device from someone else.
+    pub(super) fn arrived(&self) -> broadcast::Receiver<BlobHash> {
+        self.arrived.subscribe()
+    }
+
+    /// Hands every blob of the bundle to the relay, whether the tool's
+    /// versions name it or not. Refused without a relay.
+    pub(super) async fn upload_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
+        let relay = self
+            .relay
+            .as_ref()
+            .ok_or_else(|| ToolNodeError::Relay("there is no relay".to_string()))?;
+        for hash in self.blobs.bundle_blobs(bundle).await {
+            if self.on_relay().contains(&hash) {
+                continue;
+            }
+            upload_blob(&self.blobs, relay.as_ref(), hash)
+                .await
+                .map_err(|error| ToolNodeError::Relay(error.to_string()))?;
+            self.on_relay().insert(hash);
+        }
+        Ok(())
+    }
+
     fn on_relay(&self) -> std::sync::MutexGuard<'_, HashSet<Hash>> {
         self.on_relay
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    async fn run(self) {
+    pub(super) async fn run(self) {
         let mut taken_in = self.store.taken_in();
         let mut retries = HashMap::new();
         loop {
@@ -232,7 +278,7 @@ impl BlobSync {
 
     /// Whether the relay holds every blob the tool needs that this device
     /// has. True without a relay: there is nobody to send to.
-    async fn has_nothing_left_to_send(&self) -> bool {
+    pub(super) async fn has_nothing_left_to_send(&self) -> bool {
         if self.relay.is_none() {
             return true;
         }
@@ -280,154 +326,10 @@ async fn fetch_capped(
         .map_err(|error| failed(error.to_string()))
 }
 
-/// A blob as a tool shows it.
-pub struct ShownBlob {
-    pub bytes: Vec<u8>,
-    /// What the tool said it was when it stored it, if it was on this
-    /// device.
-    pub mime: Option<String>,
-}
-
-/// The blobs of one tool: what it stores and shows (`crypto.rs`), and what
-/// its operations name, kept, fetched and handed to the relay while its
-/// node runs.
-pub struct ToolBlobs {
-    pub(super) sync: BlobSync,
-    iroh: iroh::Endpoint,
-    /// The node's private topics: what is stored for one of them is
-    /// encrypted to its space.
-    pub(super) open_spaces: Arc<OpenSpaces<Envelope>>,
-    /// What the tool stored, kept until the node closes: an operation that
-    /// names one keeps it from then on.
-    stored: Mutex<Vec<TempTag>>,
-    serving_and_syncing: [AbortHandle; 2],
-}
-
-impl ToolBlobs {
-    /// Serves the tool's blobs on the node's endpoint and keeps them in
-    /// step with what the tool needs, until stopped. Whoever is not in the
-    /// tool's network does not even speak its blobs protocol, as p2panda
-    /// names it after the network, and nothing is taken from anyone who
-    /// pushes.
-    pub(crate) async fn start(
-        blobs: Blobs,
-        store: &ToolStore,
-        p2panda: &p2panda::Node,
-        relay: Option<Arc<dyn BlobRelay>>,
-        me: &str,
-        open_spaces: Arc<OpenSpaces<Envelope>>,
-    ) -> Result<Self, ToolNodeError> {
-        let spawn_error = |error: String| ToolNodeError::Spawn(error);
-        let endpoint = p2panda
-            .endpoint()
-            .map_err(|error| spawn_error(error.to_string()))?;
-        let iroh = endpoint
-            .endpoint()
-            .await
-            .map_err(|error| spawn_error(error.to_string()))?;
-        let mask = EventMask {
-            connected: ConnectMode::None,
-            get: RequestMode::Intercept,
-            get_many: RequestMode::Intercept,
-            push: RequestMode::Intercept,
-            observe: ObserveMode::Intercept,
-            ..EventMask::DEFAULT
-        };
-        let (events, requests) = EventSender::channel(64, mask);
-        let protocol = BlobsProtocol::new(blobs.store(), Some(events));
-        endpoint
-            .accept(iroh_blobs::ALPN, protocol)
-            .await
-            .map_err(|error| spawn_error(error.to_string()))?;
-        let mut dialing = connection_pool::Options::default();
-        dialing.connect_timeout = CONNECT_TIMEOUT;
-        let downloader = Downloader::builder(blobs.store(), &iroh)
-            .alpn(blobs_alpn_in(store.tool().network_id()))
-            .pool_options(dialing)
-            .build();
-        let sync = BlobSync {
-            blobs,
-            store: store.clone(),
-            me: me.to_string(),
-            relay,
-            downloader,
-            arrived: broadcast::channel(256).0,
-            on_relay: Arc::default(),
-        };
-        let serving = tokio::spawn(sync.clone().serve(requests));
-        let syncing = tokio::spawn(sync.clone().run());
-        Ok(ToolBlobs {
-            sync,
-            iroh,
-            open_spaces,
-            stored: Mutex::default(),
-            serving_and_syncing: [serving.abort_handle(), syncing.abort_handle()],
-        })
-    }
-
-    pub(crate) fn stop(&self) {
-        for task in &self.serving_and_syncing {
-            task.abort();
-        }
-        self.stored().clear();
-    }
-
-    fn stored(&self) -> std::sync::MutexGuard<'_, Vec<TempTag>> {
-        self.stored
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
-    }
-
-    pub(super) fn keep_until_closed(&self, stored: TempTag) {
-        self.stored().push(stored);
-    }
-
-    /// Each blob that arrives on this device from someone else.
-    pub fn arrived(&self) -> broadcast::Receiver<BlobHash> {
-        self.sync.arrived.subscribe()
-    }
-
-    /// The blob store every tool on the device shares, where this tool's
-    /// blobs and bundles are.
-    pub fn device(&self) -> &Blobs {
-        &self.sync.blobs
-    }
-
-    /// Hands every blob of the bundle to the relay, whether the tool's
-    /// versions name it or not: a link may name any bundle this device
-    /// runs. Refused without a relay.
-    pub async fn upload_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
-        let sync = &self.sync;
-        let relay = sync
-            .relay
-            .as_ref()
-            .ok_or_else(|| ToolNodeError::Relay("there is no relay".to_string()))?;
-        for hash in sync.blobs.bundle_blobs(bundle).await {
-            if sync.on_relay().contains(&hash) {
-                continue;
-            }
-            upload_blob(&sync.blobs, relay.as_ref(), hash)
-                .await
-                .map_err(|error| ToolNodeError::Relay(error.to_string()))?;
-            sync.on_relay().insert(hash);
-        }
-        Ok(())
-    }
-
-    /// Whether the relay holds every blob the tool needs that this device
-    /// has.
-    pub(crate) async fn has_nothing_left_to_send(&self) -> bool {
-        self.sync.has_nothing_left_to_send().await
-    }
-
-    /// Where others in the tool's network dial this node.
-    pub(crate) fn endpoint_addr(&self) -> EndpointAddr {
-        self.iroh.addr()
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use iroh_blobs::BlobsProtocol;
+
     use super::*;
 
     async fn store() -> (tempfile::TempDir, Blobs) {

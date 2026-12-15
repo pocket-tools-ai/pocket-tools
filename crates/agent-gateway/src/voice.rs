@@ -21,7 +21,7 @@ use tokio_tungstenite::{
     tungstenite::{self, Message as ToModel, client::IntoClientRequest},
 };
 
-use crate::{ApiError, AppState, Voice, prices::VOICE_PRICES};
+use crate::{ApiError, AppState, Voice, credits::Charged, prices::VOICE_PRICES};
 
 /// The Live API model people talk to. It changes here, without a new app.
 const MODEL: &str = "gemini-3.8-live";
@@ -168,10 +168,16 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
                 }
                 // What a turn cost is taken as the model says it; the talk
                 // ends when nothing is left.
-                if let (Some(payer), Some(usage)) = (&payer, usage)
-                    && !payer.charge(VOICE_PRICES.of(&usage)).await
-                {
-                    return Err((UNPAID, "the plan's credits are used up".to_string()));
+                if let (Some(payer), Some(usage)) = (&payer, usage) {
+                    match payer.charge(VOICE_PRICES.of(&usage)).await {
+                        Charged::CreditsLeft => {}
+                        Charged::UsedUp => {
+                            return Err((UNPAID, "the plan's credits are used up".to_string()));
+                        }
+                        Charged::NotTaken => {
+                            return Err((REFUSED, "the plan could not be charged".to_string()));
+                        }
+                    }
                 }
             },
         }

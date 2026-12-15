@@ -86,6 +86,19 @@ pub(super) fn authors(
     Ok(authors)
 }
 
+pub(super) fn authors_of_every_topic(
+    connection: &Connection,
+) -> Result<Vec<String>, DatabaseError> {
+    let mut query = connection.prepare(
+        "SELECT author FROM operations WHERE status = ?1
+         GROUP BY author ORDER BY MIN(position)",
+    )?;
+    let authors = query
+        .query_map([Status::Valid.as_column()], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(authors)
+}
+
 pub(super) fn insert_received(
     connection: &Connection,
     topic: &TopicId,

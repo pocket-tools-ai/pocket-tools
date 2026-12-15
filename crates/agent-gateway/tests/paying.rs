@@ -243,3 +243,32 @@ async fn the_agents_model_brings_the_session_and_knows_why_a_call_is_refused() {
     );
     assert_eq!(EditorError::from(ModelError::Unpaid).to_string(), "unpaid");
 }
+
+#[tokio::test]
+async fn while_revenuecat_is_down_no_call_is_served() {
+    let answer = || said(json!([]), 1000, 100);
+    let provider = Provider::answering(vec![answer(), answer(), answer()]);
+    let (google, ledger) = (Signer::google(), Ledger::whose_plans_give(1000));
+    let gateway = gateway(&provider, &ledger).await;
+    let maria = sign_in(&gateway, &google, "maria").await;
+    buy(&gateway, &maria, "token-1").await;
+    assert_eq!(call(&gateway, Some(&maria)).await.0, StatusCode::OK);
+    let left = ledger.credits(&ledger.customer());
+
+    // The call under way when it goes down is answered, and goes unpaid:
+    // what it cost is only known once it is made.
+    ledger.go_down();
+    assert_eq!(call(&gateway, Some(&maria)).await.0, StatusCode::OK);
+    assert_eq!(ledger.credits(&ledger.customer()), left);
+
+    // From then on nothing reaches the model.
+    assert_eq!(
+        call(&gateway, Some(&maria)).await.0,
+        StatusCode::SERVICE_UNAVAILABLE
+    );
+    assert_eq!(provider.calls().len(), 2);
+
+    ledger.come_back_up();
+    assert_eq!(call(&gateway, Some(&maria)).await.0, StatusCode::OK);
+    assert_eq!(provider.calls().len(), 3);
+}

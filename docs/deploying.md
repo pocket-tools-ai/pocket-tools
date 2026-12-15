@@ -23,7 +23,9 @@ Devices that are online together also reach each other directly: on the
 local network through mDNS, and over the internet through an iroh relay,
 which gets them through NATs. Every device homes on the same one, n0's
 public relay in Europe, so a device is reached by its key alone, and a
-tool's node dials everyone whose operations it has. `IROH_RELAY_URL`,
+tool's node dials the tool's author and everyone else it has a valid
+operation of, in the tool's topics or among its change requests: all of
+them when it starts, and each new one as it arrives. `IROH_RELAY_URL`,
 when the app is built or run, names another. n0 runs its public relays
 for development and limits them: a relay of n0's paid service, or our own
 `iroh-relay`, takes its place by that setting.
