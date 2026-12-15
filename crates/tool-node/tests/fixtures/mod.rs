@@ -45,7 +45,7 @@ pub async fn open_list_through(
 
 /// Who signs with these credentials.
 pub fn key_of(credentials: &tool_node::Credentials) -> tool_node::Author {
-    tool_node::Author::from(*credentials.verifying_key().as_bytes())
+    tool_node::author(&credentials.verifying_key())
 }
 
 /// The device's blobs, in `dir`: opened once, as the app does, since a store

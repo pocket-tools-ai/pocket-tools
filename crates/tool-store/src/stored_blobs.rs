@@ -7,8 +7,12 @@ use tool::{BlobHash, TopicId};
 
 use crate::{
     StoreError,
-    database::{SharedDatabase, hex_column},
+    database::{SharedDatabase, hex_column_if_written},
 };
+
+/// What one blob may weigh: what a device keeps for a tool, hands the relay
+/// and fetches from anyone.
+pub const MAX_BLOB_BYTES: u64 = 16 * 1024 * 1024;
 
 pub(crate) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS stored_blobs (
@@ -61,13 +65,9 @@ impl StoredBlobs {
                 "SELECT mime, private_topic FROM stored_blobs WHERE blob = ?1",
                 [blob.to_string()],
                 |row| {
-                    let private_topic = match row.get_ref(1)? {
-                        rusqlite::types::ValueRef::Null => None,
-                        _ => Some(hex_column(row, 1)?),
-                    };
                     Ok(StoredBlob {
                         mime: row.get(0)?,
-                        private_topic,
+                        private_topic: hex_column_if_written(row, 1)?,
                     })
                 },
             )

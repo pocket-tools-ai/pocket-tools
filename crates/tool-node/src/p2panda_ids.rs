@@ -5,7 +5,8 @@ use iroh::EndpointId;
 use p2panda::{VerifyingKey, operation::Header};
 use tool::{Author, OpHash, TopicId};
 
-pub(crate) fn author(key: &VerifyingKey) -> Author {
+/// Whoever signs with this key.
+pub fn author(key: &VerifyingKey) -> Author {
     Author::from(*key.as_bytes())
 }
 

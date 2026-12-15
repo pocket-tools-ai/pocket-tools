@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
 use p2panda::Topic;
 use serde_json::json;
 use supabase::Supabase;
-use tool::{BlobHash, Tool, ToolBundle};
+use tool::{Author, BlobHash, GenesisNonce, Tool, ToolBundle};
 use tool_node::{AuthorLog, BlobRelay, Blobs, Credentials, Got, Heights, OperationRelay, ToolNode};
 
 fn supabase() -> Supabase {
@@ -121,7 +121,7 @@ async fn supabase_answers_only_where_it_differs_from_the_device() {
     assert!(lacking.operations.is_empty());
 }
 
-fn list_tool_of(author: &str) -> Arc<Tool> {
+fn list_tool_of(author: Author) -> Arc<Tool> {
     let files = [
         (
             "manifest.json",
@@ -145,7 +145,7 @@ fn list_tool_of(author: &str) -> Arc<Tool> {
     Arc::new(
         ToolBundle::new(files)
             .unwrap()
-            .made_by(author, &"00".repeat(16))
+            .made_by(author, GenesisNonce::from([0; 16]))
             .compile()
             .unwrap(),
     )
@@ -158,7 +158,8 @@ async fn open_list(
     credentials: &Credentials,
     author: &Credentials,
 ) -> (ToolNode, Blobs) {
-    let tool = list_tool_of(&author.verifying_key().to_hex());
+    let author = tool_node::author(&author.verifying_key());
+    let tool = list_tool_of(author);
     let rules = tool.rules_hash();
     let blobs = Blobs::open(&dir.join("blobs")).await.unwrap();
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
@@ -173,7 +174,7 @@ async fn open_list(
     )
     .await
     .unwrap();
-    if node.author() == author.verifying_key().to_hex() {
+    if node.author() == author {
         node.versions()
             .publish_version(bundle, rules, None)
             .await

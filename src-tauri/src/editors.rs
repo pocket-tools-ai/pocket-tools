@@ -14,11 +14,9 @@ use std::{
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::Notify;
-use tool::{
-    Tool, ToolBundle,
-    api::{self, Member},
-};
-use tool_editor::{Change, Conflict, Editor, EditorError, MockBackend, MockTopic, Model, blank};
+use tool::{Tool, ToolBundle, api::Member};
+use tool_editor::{Change, Conflict, Editor, EditorError, Model, StandIn, StandInError, blank};
+use tool_node::Call;
 
 use crate::{
     renders::{AskToRender, PageShown, Renders},
@@ -44,6 +42,12 @@ pub enum EditorsError {
     Editor(#[from] EditorError),
     #[error(transparent)]
     Tools(#[from] ToolsError),
+}
+
+impl From<StandInError> for EditorsError {
+    fn from(refusal: StandInError) -> Self {
+        EditorsError::Refused(refusal.to_string())
+    }
 }
 
 /// What became of a draft when the person was done.
@@ -91,11 +95,11 @@ struct Session {
     /// The draft as it is shown: the files after the last finished change.
     /// Apart from the editor, which is held for as long as a request runs.
     shown: Mutex<Arc<ToolBundle>>,
-    backend: tokio::sync::Mutex<MockBackend>,
+    backend: tokio::sync::Mutex<StandIn>,
     /// A copy of the stand-in backend for the render a check asked for, on
     /// the files it renders, and the request it is for: what the draft on
     /// show runs on is the last finished change.
-    rendered: tokio::sync::Mutex<Option<(u64, MockBackend)>>,
+    rendered: tokio::sync::Mutex<Option<(u64, StandIn)>>,
     stop: Notify,
 }
 
@@ -115,7 +119,7 @@ impl Session {
 /// Which of an editor's stand-in backends answers the tool API: the one the
 /// draft on show runs on, or the copy a check's render runs on.
 #[derive(Clone, Copy, Debug)]
-pub enum StandIn {
+pub enum OfDraft {
     Shown,
     Rendered,
 }
@@ -158,9 +162,10 @@ fn not_trying_a_request() -> EditorsError {
 async fn show(session: &Session, editor: &Editor, change: &Change) -> Result<(), EditorsError> {
     if change.changed {
         *locked(&session.shown) = Arc::new(editor.draft().clone());
-        // It passed the check as this version, so it compiles.
-        let next = compiled(editor.next_version()).await?;
-        session.backend.lock().await.use_tool(next);
+        let mut backend = session.backend.lock().await;
+        // It passed the check as the tool's next version, so it compiles.
+        let next = compiled(backend.next_version(editor.draft().clone())).await?;
+        backend.use_tool(next)?;
     }
     Ok(())
 }
@@ -205,7 +210,7 @@ impl Editors {
         editor_id: String,
         tool_id: Option<String>,
         editor: Editor,
-        backend: MockBackend,
+        backend: StandIn,
         change_request: Option<(TriedRequest, Vec<Conflict>)>,
     ) -> String {
         let (change_request, conflicts) = change_request.unzip();
@@ -261,23 +266,18 @@ impl Editors {
             return Err(ToolsError::Refused("this tool is nobody's yet".to_string()).into());
         }
         let me = tools.me()?;
-        let mut backend = MockBackend::new(me.clone(), running.clone());
-        for data in tools.data(tool_id).await? {
-            let topic = MockTopic {
-                id: data.topic.id.to_string(),
-                topic_type: data.topic.topic_type,
-                key: data.topic.key,
-            };
-            let mut members = data.members;
+        let data = tools.data(tool_id).await?;
+        let mut backend = StandIn::on_a_copy(me.clone(), running.clone(), data.store)?;
+        for (topic_id, mut members) in data.members {
             // A private topic whose members are not at hand: in the editor
             // the person may still try everything in it.
-            if members.is_empty() && running.is_private(&topic.topic_type) == Some(true) {
+            if members.is_empty() {
                 members.push(Member {
                     member: me.clone(),
                     access: "manage".to_string(),
                 });
             }
-            backend.copy_in(topic, data.ops, members);
+            backend.set_members(topic_id, members);
         }
         let editor_id = new_editor_id();
         let renderer = self.renders.for_editor(&editor_id);
@@ -290,8 +290,9 @@ impl Editors {
                 editor = editor.with_draft(merged.files);
                 // Until its conflicts are resolved it may not compile: it then
                 // runs on the version's rules.
-                if let Ok(draft) = compiled(editor.next_version()).await {
-                    backend.use_tool(draft);
+                let next = backend.next_version(editor.draft().clone());
+                if let Ok(draft) = compiled(next).await {
+                    backend.use_tool(draft)?;
                 }
                 Some((tried, merged.conflicts))
             }
@@ -305,8 +306,9 @@ impl Editors {
     /// Gives the editor's id.
     pub async fn create(&self, tools: &Tools, name: &str) -> Result<String, EditorsError> {
         let model = self.model()?;
-        let running = compiled(blank(&tool_name(name)?)).await?;
-        let backend = MockBackend::new(tools.me()?, running.clone());
+        let blank = blank(&tool_name(name)?);
+        let backend = StandIn::of_a_new_tool(tools.me()?, blank.clone())?;
+        let running = compiled(blank).await?;
         // A tool made from nothing begins with a name for the time being.
         let editor_id = new_editor_id();
         let renderer = self.renders.for_editor(&editor_id);
@@ -496,23 +498,22 @@ impl Editors {
 
     /// Answers a call through the tool API, from the editor's stand-in
     /// backend: the draft on show's, or the copy a render runs on.
-    pub async fn call(
+    pub async fn answer(
         &self,
         editor_id: &str,
-        stand_in: StandIn,
-        method: &str,
-        args: &[Value],
+        stand_in: OfDraft,
+        call: Call,
     ) -> Result<Value, EditorsError> {
         let session = self.session(editor_id)?;
         let answer = match stand_in {
-            StandIn::Shown => api::call(&mut *session.backend.lock().await, method, args).await,
-            StandIn::Rendered => {
+            OfDraft::Shown => session.backend.lock().await.answer(call),
+            OfDraft::Rendered => {
                 let mut rendered = self.rendered(&session, editor_id).await?;
                 let (_, backend) = rendered.as_mut().expect("it was just made");
-                api::call(backend, method, args).await
+                backend.answer(call)
             }
         };
-        answer.map_err(EditorsError::Refused)
+        Ok(answer?)
     }
 
     /// The copy of the stand-in backend that the render going on runs on,
@@ -522,7 +523,7 @@ impl Editors {
         &self,
         session: &'a Session,
         editor_id: &str,
-    ) -> Result<tokio::sync::MutexGuard<'a, Option<(u64, MockBackend)>>, EditorsError> {
+    ) -> Result<tokio::sync::MutexGuard<'a, Option<(u64, StandIn)>>, EditorsError> {
         let Some((request, files)) = self.renders.being_rendered(editor_id) else {
             return Err(EditorsError::Refused(
                 "nothing of this editor is being rendered".to_string(),
@@ -530,9 +531,9 @@ impl Editors {
         };
         let mut rendered = session.rendered.lock().await;
         if rendered.as_ref().map(|(made_for, _)| *made_for) != Some(request) {
-            let mut copy = session.backend.lock().await.clone();
-            let next = compiled((*files).clone().as_version_after(copy.tool())).await?;
-            copy.use_tool(next);
+            let mut copy = session.backend.lock().await.copy()?;
+            let next = compiled(copy.next_version((*files).clone())).await?;
+            copy.use_tool(next)?;
             *rendered = Some((request, copy));
         }
         Ok(rendered)

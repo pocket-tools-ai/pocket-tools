@@ -1,0 +1,415 @@
+use std::{collections::BTreeMap, sync::Arc};
+
+use serde_json::{Value, json};
+use tool::{Author, GenesisNonce, Tool, ToolBundle, TopicId};
+use tool_editor::{StandIn, blank};
+use tool_store::{Call, Database, ToolStore};
+
+/// The person editing.
+fn me() -> Author {
+    Author::stand_in("me")
+}
+
+fn anna() -> Author {
+    Author::stand_in("anna")
+}
+
+const THEIR_SPACE: &str = "00000000000000000000000000000000000000000000000000000000000000a2";
+const NOWHERE: &str = "00000000000000000000000000000000000000000000000000000000000000a3";
+
+/// A call the draft on show makes, as its page does: a method's name and its
+/// arguments.
+fn call(stand_in: &mut StandIn, method: &str, args: &[Value]) -> Result<Value, String> {
+    let answered = stand_in.answer(Call::parse(method, args)?);
+    answered.map_err(|refusal| refusal.to_string())
+}
+
+fn files(validate: &str) -> ToolBundle {
+    let files = [
+        (
+            "manifest.json",
+            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
+        ),
+        ("icon.svg", "<svg/>"),
+        ("topics/items/topic.json", r#"{ "private": false }"#),
+        (
+            "topics/items/ops/add-item/schema.json",
+            r#"{ "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] }"#,
+        ),
+        ("topics/items/ops/add-item/validate.js", validate),
+        (
+            "topics/items/ephemeral/typing/schema.json",
+            r#"{ "type": "object", "required": ["who"] }"#,
+        ),
+        ("topics/secrets/topic.json", r#"{ "private": true }"#),
+        (
+            "topics/secrets/ops/add-secret/schema.json",
+            r#"{ "type": "object" }"#,
+        ),
+        (
+            "topics/secrets/ops/add-secret/validate.js",
+            "export function validate() { return true; }",
+        ),
+    ];
+    let files: BTreeMap<String, Vec<u8>> = files
+        .into_iter()
+        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+        .collect();
+    ToolBundle::new(files).unwrap()
+}
+
+const SOME_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
+const LONG_TEXT: &str = "export function validate(op) { return op.payload.text.length > 4; }";
+
+fn new_tool(validate: &str) -> StandIn {
+    StandIn::of_a_new_tool(me(), files(validate)).unwrap()
+}
+
+/// The draft becomes these files, as after a change in the editor.
+fn change_draft(stand_in: &mut StandIn, files: ToolBundle) {
+    let next = stand_in.next_version(files).compile().unwrap();
+    stand_in.use_tool(Arc::new(next)).unwrap();
+}
+
+fn items_topic(stand_in: &mut StandIn) -> String {
+    let items = call(stand_in, "topic", &[json!("items"), json!("")]).unwrap();
+    items.as_str().unwrap().to_string()
+}
+
+/// Every operation of the topic, read as a tool reads it: each log's length,
+/// then all of each log. Oldest first by their authors' clocks.
+fn ops(stand_in: &mut StandIn, topic: &str) -> Vec<Value> {
+    let logs = call(stand_in, "allLogsForTopic", &[json!(topic)]).unwrap();
+    let mut ops = Vec::new();
+    for log in logs.as_array().unwrap() {
+        let whole_log = [
+            json!(topic),
+            log["logId"].clone(),
+            json!(0),
+            log["length"].clone(),
+        ];
+        let log = call(stand_in, "getLog", &whole_log).unwrap();
+        ops.extend(log.as_array().unwrap().iter().cloned());
+    }
+    ops.sort_by_key(|op| op["timestamp"].as_u64());
+    ops
+}
+
+fn texts(stand_in: &mut StandIn, topic: &str) -> Vec<String> {
+    let ops = ops(stand_in, topic);
+    ops.iter()
+        .map(|op| op["payload"]["text"].as_str().unwrap().to_string())
+        .collect()
+}
+
+fn add(stand_in: &mut StandIn, topic: &str, text: &str) -> Result<Value, String> {
+    let args = [
+        json!(topic),
+        json!("add-item"),
+        json!({ "text": text }),
+        json!({}),
+    ];
+    call(stand_in, "createOperation", &args)
+}
+
+/// A shopping list someone made, as a device that has it holds it: with
+/// "llet", which Anna wrote under the rules of its first version.
+fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
+    let nonce = GenesisNonce::from([0; 16]);
+    let running = files(SOME_TEXT).made_by(anna(), nonce).compile().unwrap();
+    let running = Arc::new(running);
+    let real = ToolStore::new(running.clone(), Database::open_in_memory().unwrap()).unwrap();
+    real.publish_unsigned_versions().unwrap();
+    let items = real.operations.topic("items", "").unwrap().id;
+    real.write_unsigned(
+        &items,
+        &anna(),
+        "add-item",
+        json!({ "text": "llet" }),
+        vec![],
+    )
+    .unwrap();
+    (running, real, items)
+}
+
+fn on_a_copy_of(running: &Arc<Tool>, real: &ToolStore) -> StandIn {
+    let copied = real.copy_in_memory().unwrap();
+    StandIn::on_a_copy(me(), running.clone(), copied).unwrap()
+}
+
+#[test]
+fn what_is_written_is_validated_by_the_drafts_rules_and_kept_apart() {
+    let mut stand_in = new_tool(SOME_TEXT);
+    let items = items_topic(&mut stand_in);
+
+    add(&mut stand_in, &items, "pomes").unwrap();
+    let refused = add(&mut stand_in, &items, "").unwrap_err();
+    let misshapen = call(
+        &mut stand_in,
+        "createOperation",
+        &[json!(items), json!("add-item"), json!({}), json!({})],
+    );
+
+    assert!(refused.contains("validate returned false"), "{refused}");
+    assert!(misshapen.unwrap_err().contains("schema"));
+    assert_eq!(texts(&mut stand_in, &items), ["pomes"]);
+    assert_eq!(ops(&mut stand_in, &items)[0]["author"], json!(me()));
+    assert_eq!(call(&mut stand_in, "me", &[]).unwrap(), json!(me()));
+    assert_eq!(
+        call(&mut stand_in, "listTopics", &[]).unwrap(),
+        json!([{ "id": items, "topicType": "items", "key": "" }])
+    );
+}
+
+#[test]
+fn a_tool_reads_each_log_by_position_and_by_time() {
+    let mut stand_in = new_tool(SOME_TEXT);
+    let items = items_topic(&mut stand_in);
+    for text in ["pomes", "pa", "oli"] {
+        add(&mut stand_in, &items, text).unwrap();
+        // Each at a time of its own, as a person writes them.
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+
+    let logs = call(&mut stand_in, "allLogsForTopic", &[json!(items)]).unwrap();
+    let my_log = json!(tool::LogId::of_author(me()));
+    assert_eq!(
+        logs,
+        json!([{ "logId": my_log, "author": me(), "length": 3 }])
+    );
+    let texts_at = |ops: Value| -> Vec<(u64, String)> {
+        let ops = ops.as_array().unwrap().iter();
+        ops.map(|op| {
+            assert_eq!(op["logId"], my_log);
+            let text = op["payload"]["text"].as_str().unwrap().to_string();
+            (op["position"].as_u64().unwrap(), text)
+        })
+        .collect()
+    };
+
+    let middle = [json!(items), my_log.clone(), json!(1), json!(2)];
+    let middle = call(&mut stand_in, "getLog", &middle).unwrap();
+    assert_eq!(texts_at(middle.clone()), [(1, "pa".to_string())]);
+
+    let at = middle[0]["timestamp"].clone();
+    let from_then = [json!(items), my_log.clone(), at.clone(), Value::Null];
+    let from_then = call(&mut stand_in, "getLogByTimestamp", &from_then).unwrap();
+    assert_eq!(
+        texts_at(from_then),
+        [(1, "pa".to_string()), (2, "oli".to_string())]
+    );
+    let before_then = [json!(items), my_log.clone(), Value::Null, at];
+    let before_then = call(&mut stand_in, "getLogByTimestamp", &before_then).unwrap();
+    assert_eq!(texts_at(before_then), [(0, "pomes".to_string())]);
+
+    let no_end = [json!(items), my_log.clone(), json!(0)];
+    assert!(call(&mut stand_in, "getLog", &no_end).is_err());
+}
+
+#[test]
+fn it_starts_with_a_copy_of_what_the_tool_has_and_nothing_written_leaves_it() {
+    let (running, real, real_items) = real_list();
+    let mut stand_in = on_a_copy_of(&running, &real);
+
+    // The tool finds its topic under the id it really has.
+    let items = items_topic(&mut stand_in);
+    assert_eq!(items, real_items.to_string());
+    add(&mut stand_in, &items, "pomes").unwrap();
+
+    assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
+    let really_there = real.operations.logs(&real_items).unwrap();
+    assert_eq!(really_there.len(), 1);
+    assert_eq!(really_there[0].ops.len(), 1);
+}
+
+#[test]
+fn new_rules_clear_what_was_written_here_but_never_the_copy() {
+    let (running, real, _) = real_list();
+    let mut stand_in = on_a_copy_of(&running, &real);
+    let items = items_topic(&mut stand_in);
+    add(&mut stand_in, &items, "pomes").unwrap();
+
+    // A change of the look alone clears nothing.
+    let mut restyled = files(SOME_TEXT);
+    restyled.write("icon.svg", "<svg></svg>").unwrap();
+    change_draft(&mut stand_in, restyled);
+    assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
+
+    // The draft now wants longer names, as the version after the running
+    // one. "llet" is shorter, and stays: it is valid by the rules of its day.
+    change_draft(&mut stand_in, files(LONG_TEXT));
+
+    assert_eq!(texts(&mut stand_in, &items), ["llet"]);
+    assert!(add(&mut stand_in, &items, "pa").is_err());
+    add(&mut stand_in, &items, "formatge").unwrap();
+    assert_eq!(texts(&mut stand_in, &items), ["llet", "formatge"]);
+
+    // And back to the rules the tool runs, which its author did publish.
+    change_draft(&mut stand_in, files(SOME_TEXT));
+    assert_eq!(texts(&mut stand_in, &items), ["llet"]);
+    add(&mut stand_in, &items, "pa").unwrap();
+}
+
+#[test]
+fn a_new_tools_topics_keep_their_ids_while_its_rules_change() {
+    let mut stand_in = StandIn::of_a_new_tool(me(), blank("Compra")).unwrap();
+    assert!(call(&mut stand_in, "topic", &[json!("items"), json!("")]).is_err());
+
+    change_draft(&mut stand_in, files(SOME_TEXT));
+    let items = items_topic(&mut stand_in);
+    add(&mut stand_in, &items, "pa").unwrap();
+    change_draft(&mut stand_in, files(LONG_TEXT));
+
+    // A tool is named after what it began as, not after the rules it has.
+    assert_eq!(items_topic(&mut stand_in), items);
+    assert!(texts(&mut stand_in, &items).is_empty());
+    add(&mut stand_in, &items, "formatge").unwrap();
+}
+
+#[test]
+fn a_copy_for_a_render_keeps_what_the_render_writes() {
+    let mut shown = new_tool(SOME_TEXT);
+    let items = items_topic(&mut shown);
+    add(&mut shown, &items, "pomes").unwrap();
+
+    let mut rendered = shown.copy().unwrap();
+    add(&mut rendered, &items, "llet").unwrap();
+
+    assert_eq!(texts(&mut rendered, &items), ["pomes", "llet"]);
+    assert_eq!(texts(&mut shown, &items), ["pomes"]);
+}
+
+#[test]
+fn short_lived_messages_are_validated_and_go_nowhere() {
+    let mut stand_in = new_tool(SOME_TEXT);
+    let items = json!(items_topic(&mut stand_in));
+
+    let sent = call(
+        &mut stand_in,
+        "sendEphemeral",
+        &[items.clone(), json!("typing"), json!({ "who": "me" })],
+    );
+    let misshapen = call(
+        &mut stand_in,
+        "sendEphemeral",
+        &[items.clone(), json!("typing"), json!({})],
+    );
+    let too_heavy = call(
+        &mut stand_in,
+        "sendEphemeral",
+        &[items, json!("typing"), json!({ "who": "me".repeat(4096) })],
+    );
+
+    assert_eq!(sent, Ok(Value::Null));
+    assert!(misshapen.is_err());
+    assert!(
+        too_heavy
+            .unwrap_err()
+            .contains("short-lived messages take up to")
+    );
+}
+
+#[test]
+fn a_private_topic_has_members_and_only_they_write() {
+    let mut stand_in = new_tool(SOME_TEXT);
+    assert!(call(&mut stand_in, "topic", &[json!("secrets"), json!("")]).is_err());
+    let space = call(&mut stand_in, "createSpace", &[json!("secrets")]).unwrap();
+    let write = |stand_in: &mut StandIn, topic: &Value| {
+        let args = [topic.clone(), json!("add-secret"), json!({}), json!({})];
+        call(stand_in, "createOperation", &args)
+    };
+    let members = |stand_in: &mut StandIn| {
+        let members = call(stand_in, "getMembers", std::slice::from_ref(&space)).unwrap();
+        members.as_array().unwrap().clone()
+    };
+
+    write(&mut stand_in, &space).unwrap();
+    let joan = call(
+        &mut stand_in,
+        "addMember",
+        &[space.clone(), json!("joan's key bundle"), json!("write")],
+    )
+    .unwrap();
+
+    let with_joan = members(&mut stand_in);
+    assert_eq!(with_joan.len(), 2);
+    assert_eq!(with_joan[1], json!({ "member": joan, "access": "write" }));
+
+    // The topic and who is in it outlast a change of the rules; what was
+    // written in it does not.
+    change_draft(&mut stand_in, files(LONG_TEXT));
+    assert_eq!(members(&mut stand_in).len(), 2);
+    assert!(ops(&mut stand_in, space.as_str().unwrap()).is_empty());
+    write(&mut stand_in, &space).unwrap();
+
+    call(&mut stand_in, "removeMember", &[space.clone(), joan]).unwrap();
+    assert_eq!(members(&mut stand_in).len(), 1);
+
+    // One started elsewhere stays empty and closed: nobody is here to let
+    // this device in.
+    let theirs = call(
+        &mut stand_in,
+        "joinSpace",
+        &[json!("secrets"), json!(THEIR_SPACE)],
+    )
+    .unwrap();
+    assert!(write(&mut stand_in, &theirs).is_err());
+    // Group changes are never a tool's to write.
+    let forged = call(
+        &mut stand_in,
+        "createOperation",
+        &[space.clone(), json!("add-member"), json!({}), json!({})],
+    );
+    assert!(forged.is_err());
+}
+
+#[test]
+fn a_blank_tool_is_a_tool() {
+    let tool = blank("Llista <de> la \"compra\"").compile().unwrap();
+
+    assert_eq!(tool.manifest.name, "Llista <de> la \"compra\"");
+    assert!(tool.genesis().is_none());
+    // Renaming changes only the manifest, which the page reads its name from.
+    let index = String::from_utf8(tool.files()["index.html"].clone()).unwrap();
+    assert!(!index.contains("compra"));
+    let icon = String::from_utf8(tool.files()["icon.svg"].clone()).unwrap();
+    assert!(icon.contains(">L</text>"));
+}
+
+#[test]
+fn a_private_topic_only_names_blobs_stored_for_it() {
+    let mut stand_in = new_tool(SOME_TEXT);
+    let items = json!(items_topic(&mut stand_in));
+    let secrets = call(&mut stand_in, "createSpace", &[json!("secrets")]).unwrap();
+    // "foto", in base64.
+    let picture = json!("Zm90bw==");
+    let mut store = |options: Value| {
+        let args = [picture.clone(), json!("image/png"), options];
+        call(&mut stand_in, "storeBlob", &args)
+    };
+    let plain = store(json!({})).unwrap();
+    assert_eq!(store(json!({ "topic": items })).unwrap(), plain);
+    assert!(store(json!({ "topic": NOWHERE })).is_err());
+    assert!(store(json!({ "topic": 7 })).is_err());
+
+    let add_secret = |stand_in: &mut StandIn, blob: &Value| {
+        let args = [
+            secrets.clone(),
+            json!("add-secret"),
+            json!({}),
+            json!({ "blobs": [blob] }),
+        ];
+        call(stand_in, "createOperation", &args)
+    };
+    let refused = add_secret(&mut stand_in, &plain).unwrap_err();
+    assert!(refused.contains("was not stored for this private topic"));
+    let never_stored = json!(NOWHERE);
+    let refused = add_secret(&mut stand_in, &never_stored).unwrap_err();
+    assert!(refused.contains("is not on this device"));
+
+    let args = [picture, json!("image/png"), json!({ "topic": secrets })];
+    let for_secrets = call(&mut stand_in, "storeBlob", &args).unwrap();
+    add_secret(&mut stand_in, &for_secrets).unwrap();
+    let shown = stand_in.blob(&for_secrets.as_str().unwrap().parse().unwrap());
+    assert_eq!(shown, Some((b"foto".to_vec(), "image/png".to_string())));
+}

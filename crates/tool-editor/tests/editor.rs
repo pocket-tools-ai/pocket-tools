@@ -1,14 +1,12 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
-use tool::{Tool, ToolBundle};
+use tool::{Author, GenesisNonce, Tool, ToolBundle};
 use tool_editor::{
     Block, Editor, EditorError, NotRendered, PageFinding, RenderReport, Role,
     scripted::{Scripted, ScriptedRenderer, Sent, asks, says},
 };
 
-const AUTHOR: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
-const NONCE: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const VALIDATE: &str = "topics/items/ops/add-item/validate.js";
 
 /// A small shopping list somebody made: `add-item` needs some text.
@@ -30,7 +28,10 @@ fn shopping_list() -> Arc<Tool> {
     .into_iter()
     .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
     .collect();
-    let bundle = ToolBundle::new(files).unwrap().made_by(AUTHOR, NONCE);
+    let nonce = GenesisNonce::from([0xbb; 16]);
+    let bundle = ToolBundle::new(files)
+        .unwrap()
+        .made_by(Author::stand_in("the author"), nonce);
     Arc::new(bundle.compile().unwrap())
 }
 

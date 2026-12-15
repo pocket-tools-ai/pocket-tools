@@ -10,7 +10,7 @@ use super::{
 };
 use crate::{
     Rejection, Status, StoreError,
-    database::{DatabaseError, SharedDatabase, hex_column},
+    database::{DatabaseError, SharedDatabase, hex_column, hex_column_if_written, not_as_written},
 };
 
 pub(crate) const SCHEMA: &str = "
@@ -97,18 +97,8 @@ const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, bundle, rules
 struct NotAVersionOp;
 
 fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
-    let if_written = |index: usize| -> rusqlite::Result<bool> {
-        Ok(!matches!(
-            row.get_ref(index)?,
-            rusqlite::types::ValueRef::Null
-        ))
-    };
-    let refers_to: Option<OpHash> = match if_written(8)? {
-        true => Some(hex_column(row, 8)?),
-        false => None,
-    };
     let kind: String = row.get(5)?;
-    let op = match (kind.as_str(), refers_to) {
+    let op = match (kind.as_str(), hex_column_if_written(row, 8)?) {
         (VERSION_OP_TYPE, accepts) => VersionOp::Version {
             bundle: hex_column(row, 6)?,
             rules: hex_column(row, 7)?,
@@ -120,7 +110,7 @@ fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
             based_on,
         },
         (DECLINE_OP_TYPE, Some(declines)) => VersionOp::Decline { declines },
-        _ => return Err(crate::database::not_as_written(5, NotAVersionOp)),
+        _ => return Err(not_as_written(5, NotAVersionOp)),
     };
     Ok(Stored {
         received: ReceivedVersionOp {
@@ -483,6 +473,17 @@ impl VersionsStore {
         let database = self.database.lock();
         validate(&database.connection, self.genesis(), author, draft)?
             .map_err(|rejection| StoreError::Rejected(Rejection::from(rejection)))
+    }
+
+    /// Where the author's next operation goes in their log of the versions
+    /// topic.
+    pub(crate) fn next_seq(&self, author: &Author) -> Result<u64, StoreError> {
+        let next: u64 = self.database.lock().connection.query_row(
+            "SELECT COALESCE(MAX(seq) + 1, 0) FROM version_ops WHERE author = ?1",
+            [author.to_string()],
+            |row| row.get(0),
+        )?;
+        Ok(next)
     }
 
     /// Takes in an operation of the versions topic, whoever published it and

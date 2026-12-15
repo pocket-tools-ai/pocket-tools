@@ -9576,7 +9576,6 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 name = "tool"
 version = "0.1.0"
 dependencies = [
- "base64 0.22.1",
  "blake3",
  "iroh-blobs",
  "jsonschema",
@@ -9593,7 +9592,6 @@ name = "tool-editor"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "blake3",
  "include_dir",
  "reqwest 0.12.28",
  "serde",
@@ -9603,6 +9601,7 @@ dependencies = [
  "tool",
  "tool-editor",
  "tool-fuzzer",
+ "tool-store",
 ]
 
 [[package]]
@@ -9665,6 +9664,7 @@ dependencies = [
 name = "tool-store"
 version = "0.1.0"
 dependencies = [
+ "base64 0.22.1",
  "blake3",
  "futures",
  "rusqlite",
