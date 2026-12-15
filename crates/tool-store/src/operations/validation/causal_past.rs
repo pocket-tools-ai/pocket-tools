@@ -1,15 +1,16 @@
 use std::collections::BTreeSet;
 
+use rusqlite::Connection;
 use serde_json::{Value, json};
 use tool::TopicContext;
 
-use crate::{Database, StoredOp};
+use super::queries::{self, StoredOp};
 
 /// What a validate or notify function may look at: only operations reachable
 /// from the dependencies of the operation being judged, so every peer that
 /// has the operation can answer the same.
 pub struct CausalPast<'a> {
-    pub database: &'a Database,
+    pub connection: &'a Connection,
     pub deps: &'a [String],
 }
 
@@ -21,7 +22,7 @@ impl CausalPast<'_> {
             if !visited.insert(visiting.clone()) {
                 continue;
             }
-            let stored = self.database.valid_op(&visiting).ok()??;
+            let stored = queries::valid_op(self.connection, &visiting).ok()??;
             if visiting == hash {
                 return Some(stored);
             }
@@ -41,8 +42,7 @@ impl TopicContext for CausalPast<'_> {
             return Vec::new();
         };
         let from_seq = (newest.seq + 1).saturating_sub(max_ops as u64);
-        self.database
-            .log_from(&newest.topic, &newest.op.author, from_seq)
+        queries::log_from(self.connection, &newest.topic, &newest.op.author, from_seq)
             .unwrap_or_default()
             .into_iter()
             .filter(|(seq, _)| *seq <= newest.seq)

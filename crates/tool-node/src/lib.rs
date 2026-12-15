@@ -29,8 +29,7 @@ pub use tool::api::{Log, LoggedOp, Member, NewOperations, TopicLog};
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 pub use tool_store::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, Database, DatabaseError,
-    OperationsStore, Rejection, RequestState, Status, StoreError, StoredOp, ToolStore, Topic,
+    OperationsStore, Rejection, RequestState, Status, StoreError, ToolStore, Topic,
     VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsEvent, VersionsStore,
-    validation,
 };
 pub use versions::{Update, published_by_its_author};

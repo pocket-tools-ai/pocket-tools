@@ -1,6 +1,10 @@
-use crate::{Database, DatabaseError, Status, StoredOp};
+use rusqlite::Connection;
 
-pub use super::Verdict;
+use super::{
+    Verdict,
+    queries::{self, StoredOp},
+};
+use crate::{DatabaseError, Status};
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum Rejection {
@@ -13,15 +17,19 @@ pub enum Rejection {
 /// Whether a received operation may go on. Nothing built on a rejected
 /// operation gets through, and nothing is judged before what it builds on
 /// has been.
-pub fn check(
-    database: &Database,
+pub fn validate(
+    connection: &Connection,
     received: &StoredOp,
 ) -> Result<Verdict<Rejection>, DatabaseError> {
     let mut waiting = false;
 
     if received.seq > 0 {
-        let predecessor =
-            database.status_in_log(&received.topic, &received.op.author, received.seq - 1)?;
+        let predecessor = queries::status_in_log(
+            connection,
+            &received.topic,
+            &received.op.author,
+            received.seq - 1,
+        )?;
         match predecessor {
             Some(Status::Rejected) => {
                 return Ok(Verdict::Rejected(Rejection::PredecessorRejected));
@@ -32,7 +40,7 @@ pub fn check(
     }
 
     for dependency in &received.op.deps {
-        match database.op(dependency)?.map(|stored| stored.status) {
+        match queries::op(connection, dependency)?.map(|stored| stored.status) {
             Some(Status::Rejected) => {
                 let rejection = Rejection::DependencyRejected(dependency.clone());
                 return Ok(Verdict::Rejected(rejection));

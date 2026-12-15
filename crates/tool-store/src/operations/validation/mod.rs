@@ -2,13 +2,18 @@
 //! Each only reads: what they decide together is written once, as the
 //! operation's status, here.
 
-pub mod dependencies;
-pub mod rules;
+mod dependencies;
+mod rules;
 
 mod causal_past;
 
-use super::OperationsStore;
-use crate::{Database, Status, StoreError, StoredOp, versions};
+use rusqlite::Connection;
+
+use super::{
+    OperationsStore,
+    queries::{self, StoredOp},
+};
+use crate::{Status, StoreError, versions};
 pub use causal_past::CausalPast;
 
 /// What one step decides about an operation.
@@ -39,18 +44,18 @@ impl OperationsStore {
     /// that became valid, in the order they did.
     pub(super) fn validate_pending(
         &self,
-        database: &Database,
+        connection: &Connection,
     ) -> Result<Vec<StoredOp>, StoreError> {
         let mut became_valid = Vec::new();
         loop {
             let mut any_became_final = false;
-            for hash in database.unfinished()? {
-                let Some(status) = self.validate_one(database, &hash)? else {
+            for hash in queries::unfinished(connection)? {
+                let Some(status) = self.validate_one(connection, &hash)? else {
                     continue;
                 };
                 any_became_final = true;
                 if status == Status::Valid {
-                    became_valid.extend(database.op(&hash)?);
+                    became_valid.extend(queries::op(connection, &hash)?);
                 }
             }
             if !any_became_final {
@@ -62,19 +67,23 @@ impl OperationsStore {
     /// The operation's final status, if it got one: accepted or refused.
     /// None while it still waits for what it depends on. Its status is
     /// written here and nowhere else.
-    fn validate_one(&self, database: &Database, hash: &str) -> Result<Option<Status>, StoreError> {
-        let Some(received) = database.op(hash)? else {
+    fn validate_one(
+        &self,
+        connection: &Connection,
+        hash: &str,
+    ) -> Result<Option<Status>, StoreError> {
+        let Some(received) = queries::op(connection, hash)? else {
             return Ok(None);
         };
-        let Some(topic_type) = database.topic_type(&received.topic)? else {
+        let Some(topic_type) = queries::topic_type(connection, &received.topic)? else {
             return Ok(None);
         };
-        let status = match self.validate_by_the_tools_rules(database, &topic_type, &received)? {
+        let status = match self.validate_by_the_tools_rules(connection, &topic_type, &received)? {
             Verdict::Waiting => return Ok(None),
             Verdict::Ready => Status::Valid,
             Verdict::Rejected(()) => Status::Rejected,
         };
-        database.set_status(&received.op.hash, status)?;
+        queries::set_status(connection, &received.op.hash, status)?;
         Ok(Some(status))
     }
 
@@ -83,16 +92,18 @@ impl OperationsStore {
     /// have published yet as far as this device knows.
     fn validate_by_the_tools_rules(
         &self,
-        database: &Database,
+        connection: &Connection,
         topic_type: &str,
         received: &StoredOp,
     ) -> Result<Verdict<()>, StoreError> {
-        let in_order = versions::store::rules_in_order(&database.connection, self.genesis())?;
+        let in_order = versions::store::rules_in_order(connection, self.genesis())?;
         step!(rules::find(&self.tool, &in_order, received));
-        step!(dependencies::check(database, received)?);
-        step!(rules::check_dependencies(database, &in_order, received)?);
+        step!(dependencies::validate(connection, received)?);
+        step!(rules::validate_dependencies(
+            connection, &in_order, received
+        )?);
         let causal_past = CausalPast {
-            database,
+            connection,
             deps: &received.op.deps,
         };
         step!(

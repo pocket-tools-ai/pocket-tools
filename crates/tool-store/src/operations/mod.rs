@@ -1,4 +1,5 @@
-pub mod validation;
+pub(crate) mod queries;
+mod validation;
 
 use std::{
     sync::{Arc, MutexGuard},
@@ -12,7 +13,8 @@ use tool::{
     api::{Log, LoggedOp, NewOperations, TopicLog, log_author},
 };
 
-use super::{Database, Rejection, StoreError, StoredOp, Topic, database::SharedDatabase, versions};
+use super::{Database, Rejection, StoreError, Topic, database::SharedDatabase, versions};
+use queries::StoredOp;
 
 /// Past these, whoever listens too slowly misses some: it then reads every
 /// log's length again.
@@ -38,7 +40,7 @@ impl OperationsStore {
         // The app may have stopped with operations half validated, or come
         // back with a newer bundle, whose rules some were waiting for.
         // Nobody listens yet: what becomes valid here is read like the rest.
-        store.validate_pending(&store.database())?;
+        store.validate_pending(&store.database().connection)?;
         Ok(store)
     }
 
@@ -87,20 +89,20 @@ impl OperationsStore {
     }
 
     fn subscribe(&self, topic: Topic) -> Result<Topic, StoreError> {
-        self.database().insert_topic(&topic)?;
+        queries::insert_topic(&self.database().connection, &topic)?;
         Ok(topic)
     }
 
     /// The type of a topic this device is subscribed to.
     pub fn topic_type(&self, topic: &TopicId) -> Result<Option<String>, StoreError> {
-        Ok(self.database().topic_type(topic)?)
+        Ok(queries::topic_type(&self.database().connection, topic)?)
     }
 
     /// The tool's own topics this device is subscribed to, as they are now:
     /// those of a type today's rules have. One of a type they dropped can't
     /// be opened any more, so it is not one of the tool's.
     pub fn topics(&self) -> Result<Vec<Topic>, StoreError> {
-        let mut topics = self.database().topics()?;
+        let mut topics = queries::topics(&self.database().connection)?;
         topics.retain(|topic| self.tool.topic_types.contains_key(&topic.topic_type));
         Ok(topics)
     }
@@ -120,13 +122,12 @@ impl OperationsStore {
         blobs: &[BlobHash],
     ) -> Result<Vec<String>, StoreError> {
         let database = self.database();
-        let topic_type = database
-            .topic_type(topic)?
+        let topic_type = queries::topic_type(&database.connection, topic)?
             .ok_or_else(|| StoreError::UnknownTopic(topic.to_string()))?;
         if !versions::store::can_write(&database.connection, &self.tool)? {
             return Err(StoreError::NoVersion);
         }
-        let deps = database.heads(topic)?;
+        let deps = queries::heads(&database.connection, topic)?;
         let draft = Op {
             hash: String::new(),
             author: author.to_string(),
@@ -138,7 +139,7 @@ impl OperationsStore {
             rules: self.tool.rules_hash().to_string(),
         };
         let causal_past = validation::CausalPast {
-            database: &database,
+            connection: &database.connection,
             deps: &draft.deps,
         };
         self.tool
@@ -157,11 +158,11 @@ impl OperationsStore {
             // A topic is only subscribed to after working its id out from its
             // type and key, so an operation can't make a topic count as
             // another type.
-            if database.topic_type(topic)?.is_none() {
+            if queries::topic_type(&database.connection, topic)?.is_none() {
                 return Err(StoreError::UnknownTopic(topic.to_string()));
             }
-            database.insert_received(topic, seq, op)?;
-            self.validate_pending(&database)?
+            queries::insert_received(&database.connection, topic, seq, op)?;
+            self.validate_pending(&database.connection)?
         };
         self.announce(became_valid);
         Ok(())
@@ -170,7 +171,7 @@ impl OperationsStore {
     /// Validates what was waiting for a version of the tool that has just
     /// arrived: the one with the rules it names.
     pub(crate) fn validate_waiting(&self) -> Result<(), StoreError> {
-        let became_valid = self.validate_pending(&self.database())?;
+        let became_valid = self.validate_pending(&self.database().connection)?;
         self.announce(became_valid);
         Ok(())
     }
@@ -203,15 +204,15 @@ impl OperationsStore {
 
     /// Everyone with a valid operation in the topic.
     pub fn authors(&self, topic: &TopicId) -> Result<Vec<String>, StoreError> {
-        Ok(self.database().authors(topic)?)
+        Ok(queries::authors(&self.database().connection, topic)?)
     }
 
     /// Every author's log in the topic, as they are now.
     pub fn logs(&self, topic: &TopicId) -> Result<Vec<Log>, StoreError> {
         let database = self.database();
         let mut logs = Vec::new();
-        for author in database.authors(topic)? {
-            let ops = database.log_from(topic, &author, 0)?;
+        for author in queries::authors(&database.connection, topic)? {
+            let ops = queries::log_from(&database.connection, topic, &author, 0)?;
             logs.push(Log {
                 author,
                 ops: ops.into_iter().map(|(_, op)| op).collect(),
@@ -224,7 +225,7 @@ impl OperationsStore {
     /// whatever builds on a refused operation is refused too, so an
     /// operation's position in its log is its sequence number.
     pub fn all_logs_for_topic(&self, topic: &TopicId) -> Result<Vec<TopicLog>, StoreError> {
-        let lengths = self.database().log_lengths()?;
+        let lengths = queries::log_lengths(&self.database().connection)?;
         Ok(lengths
             .into_iter()
             .filter(|(of_topic, _, _)| of_topic == topic)
@@ -240,9 +241,13 @@ impl OperationsStore {
         start: u64,
         end: u64,
     ) -> Result<Vec<LoggedOp>, StoreError> {
-        let ops = self
-            .database()
-            .log_range(topic, log_author(log_id), start, end)?;
+        let ops = queries::log_range(
+            &self.database().connection,
+            topic,
+            log_author(log_id),
+            start,
+            end,
+        )?;
         Ok(logged(ops))
     }
 
@@ -255,25 +260,32 @@ impl OperationsStore {
         start: Option<u64>,
         end: Option<u64>,
     ) -> Result<Vec<LoggedOp>, StoreError> {
-        let ops = self
-            .database()
-            .log_between_timestamps(topic, log_author(log_id), start, end)?;
+        let ops = queries::log_between_timestamps(
+            &self.database().connection,
+            topic,
+            log_author(log_id),
+            start,
+            end,
+        )?;
         Ok(logged(ops))
     }
 
     /// Whether an operation the rules have not refused names the blob.
     pub(crate) fn names_blob(&self, blob: &BlobHash) -> Result<bool, StoreError> {
-        Ok(self.database().names_blob(blob)?)
+        Ok(queries::names_blob(&self.database().connection, blob)?)
     }
 
     /// The topic of an operation that names the blob, if one does.
     pub fn topic_naming_blob(&self, blob: &BlobHash) -> Result<Option<TopicId>, StoreError> {
-        Ok(self.database().topic_naming_blob(blob)?)
+        Ok(queries::topic_naming_blob(
+            &self.database().connection,
+            blob,
+        )?)
     }
 
     /// Every valid operation that names blobs, with its topic.
     pub fn ops_naming_blobs(&self) -> Result<Vec<(TopicId, Op)>, StoreError> {
-        let naming = self.database().naming_blobs()?;
+        let naming = queries::naming_blobs(&self.database().connection)?;
         Ok(naming
             .into_iter()
             .map(|stored| (stored.topic, stored.op))
@@ -291,7 +303,7 @@ impl OperationsStore {
         let database = self.database();
         let mut named = Vec::new();
         let mut seq = from;
-        while let Some(op) = database.op_in_log(topic, author, seq)? {
+        while let Some(op) = queries::op_in_log(&database.connection, topic, author, seq)? {
             named.extend(op.blobs);
             seq += 1;
         }
@@ -300,11 +312,15 @@ impl OperationsStore {
 
     /// What kind of bytes a blob this device stored holds, as the tool said.
     pub fn blob_type(&self, blob: &BlobHash) -> Result<Option<String>, StoreError> {
-        Ok(self.database().blob_type(blob)?)
+        Ok(queries::blob_type(&self.database().connection, blob)?)
     }
 
     pub fn set_blob_type(&self, blob: &BlobHash, mime: &str) -> Result<(), StoreError> {
-        Ok(self.database().set_blob_type(blob, mime)?)
+        Ok(queries::set_blob_type(
+            &self.database().connection,
+            blob,
+            mime,
+        )?)
     }
 }
 
@@ -332,4 +348,102 @@ fn now_micros() -> u64 {
         .duration_since(UNIX_EPOCH)
         .map(|since_epoch| since_epoch.as_micros() as u64)
         .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use serde_json::json;
+    use tool::ToolBundle;
+
+    use super::*;
+    use crate::versions::VersionsStore;
+
+    const AUTHOR: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
+
+    fn list_tool() -> Arc<Tool> {
+        let files = [
+            (
+                "manifest.json",
+                r#"{ "name": "Compra", "icon": "icon.svg" }"#,
+            ),
+            ("icon.svg", "<svg/>"),
+            ("topics/items/topic.json", r#"{ "private": false }"#),
+            (
+                "topics/items/ops/add-item/schema.json",
+                r#"{ "type": "object", "required": ["text"] }"#,
+            ),
+            (
+                "topics/items/ops/add-item/validate.js",
+                "export function validate(op) { return op.payload.text.trim().length > 0; }",
+            ),
+        ];
+        let files: BTreeMap<String, Vec<u8>> = files
+            .into_iter()
+            .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+            .collect();
+        let bundle = ToolBundle::new(files).unwrap();
+        Arc::new(bundle.made_by(AUTHOR, &"00".repeat(16)).compile().unwrap())
+    }
+
+    fn version_op(tool: &Tool) -> Op {
+        Op {
+            hash: "version-1".to_string(),
+            author: AUTHOR.to_string(),
+            timestamp: 0,
+            op_type: versions::VERSION_OP_TYPE.to_string(),
+            payload: json!({ "bundle": tool.bundle().hash(), "rules": tool.rules_hash() }),
+            deps: Vec::new(),
+            blobs: vec![BlobHash::from(*tool.bundle().hash().as_bytes())],
+            rules: String::new(),
+        }
+    }
+
+    fn from_peer(tool: &Tool, seq: u64, text: &str, deps: &[&str]) -> Op {
+        Op {
+            hash: format!("j{seq}"),
+            author: "joan".to_string(),
+            timestamp: seq,
+            op_type: "add-item".to_string(),
+            payload: json!({ "text": text }),
+            deps: deps.iter().map(|dep| dep.to_string()).collect(),
+            blobs: Vec::new(),
+            rules: tool.rules_hash().to_string(),
+        }
+    }
+
+    // Here and not with the other tests: through `receive` nothing is left
+    // unvalidated, so only the queries can leave what a stopped app leaves.
+    #[test]
+    fn work_left_unfinished_is_finished_on_opening() {
+        let tool = list_tool();
+        let database = SharedDatabase::new(Database::open_in_memory().unwrap());
+        let versions = VersionsStore::new(tool.clone(), database.clone()).unwrap();
+        versions.receive(0, &version_op(&tool)).unwrap();
+        let topic = Topic {
+            id: tool.topic_id("items", "").unwrap(),
+            topic_type: "items".to_string(),
+            key: String::new(),
+        };
+        {
+            let database = database.lock();
+            let connection = &database.connection;
+            queries::insert_topic(connection, &topic).unwrap();
+            let first = from_peer(&tool, 0, "pomes", &[]);
+            queries::insert_received(connection, &topic.id, 0, &first).unwrap();
+            let second = from_peer(&tool, 1, "pa", &["j0"]);
+            queries::insert_received(connection, &topic.id, 1, &second).unwrap();
+        }
+
+        let reopened = OperationsStore::new(tool, database).unwrap();
+        let texts: Vec<_> = reopened
+            .logs(&topic.id)
+            .unwrap()
+            .into_iter()
+            .flat_map(|log| log.ops)
+            .map(|op| op.payload["text"].clone())
+            .collect();
+        assert_eq!(texts, vec![json!("pomes"), json!("pa")]);
+    }
 }

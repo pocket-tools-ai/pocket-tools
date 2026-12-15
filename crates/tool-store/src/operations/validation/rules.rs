@@ -1,16 +1,20 @@
+use rusqlite::Connection;
 use tool::{RulesHash, Tool};
 
-use super::Verdict;
-use crate::{Database, DatabaseError, StoredOp};
+use super::{
+    Verdict,
+    queries::{self, StoredOp},
+};
+use crate::DatabaseError;
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum Rejection {
     #[error("it does not say which rules it was written under")]
-    NoRules,
+    NamesNone,
     #[error("it builds on {0}, which was written after a later change of the rules")]
-    BuildsOnLaterRules(String),
+    BuildsOnLater(String),
     #[error("its author wrote it under earlier rules than what they wrote before it")]
-    GoesBackToEarlierRules,
+    GoesBackToEarlier,
 }
 
 /// Finds the rules a received operation is judged under, before anything
@@ -23,7 +27,7 @@ pub fn find(tool: &Tool, in_order: &[RulesHash], received: &StoredOp) -> Verdict
     // Nothing that is not a hash will ever be a version's rules: refused
     // now, so it does not wait forever.
     let Ok(named) = received.op.rules.parse::<RulesHash>() else {
-        return Verdict::Rejected(Rejection::NoRules);
+        return Verdict::Rejected(Rejection::NamesNone);
     };
     if !in_order.contains(&named) || tool.rules(&named).is_none() {
         return Verdict::Waiting;
@@ -38,8 +42,8 @@ pub fn find(tool: &Tool, in_order: &[RulesHash], received: &StoredOp) -> Verdict
 /// never come back once replaced, so the rules two operations name say which
 /// was written after more rule changes. Called once the operation's rules
 /// are found and everything it depends on is valid.
-pub fn check_dependencies(
-    database: &Database,
+pub fn validate_dependencies(
+    connection: &Connection,
     in_order: &[RulesHash],
     received: &StoredOp,
 ) -> Result<Verdict<Rejection>, DatabaseError> {
@@ -49,16 +53,20 @@ pub fn check_dependencies(
     };
     let own = place(&received.op.rules);
     if received.seq > 0 {
-        let previous =
-            database.rules_in_log(&received.topic, &received.op.author, received.seq - 1)?;
+        let previous = queries::rules_in_log(
+            connection,
+            &received.topic,
+            &received.op.author,
+            received.seq - 1,
+        )?;
         if previous.and_then(|rules| place(&rules)) > own {
-            return Ok(Verdict::Rejected(Rejection::GoesBackToEarlierRules));
+            return Ok(Verdict::Rejected(Rejection::GoesBackToEarlier));
         }
     }
     for dependency in &received.op.deps {
-        let built_on = database.op(dependency)?.map(|stored| stored.op.rules);
+        let built_on = queries::op(connection, dependency)?.map(|stored| stored.op.rules);
         if built_on.and_then(|rules| place(&rules)) > own {
-            return Ok(Verdict::Rejected(Rejection::BuildsOnLaterRules(
+            return Ok(Verdict::Rejected(Rejection::BuildsOnLater(
                 dependency.clone(),
             )));
         }
