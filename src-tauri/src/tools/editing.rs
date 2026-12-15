@@ -7,7 +7,7 @@
 use serde::Serialize;
 
 use tool::{BundleHash, ToolBundle};
-use tool_node::{Member, Op, ToolNodeError, Topic};
+use tool_node::{Database, Member, ToolNodeError, TopicId};
 
 use super::{Tools, ToolsError, versions::next_version};
 
@@ -22,13 +22,13 @@ pub enum EditOutcome {
     Requested { change_request: String },
 }
 
-/// What the tool has in one topic on this device.
-pub struct TopicData {
-    pub topic: Topic,
-    /// Every valid operation, oldest first by their authors' clocks.
-    pub ops: Vec<Op>,
-    /// Who is in it, if it is private and this device is.
-    pub members: Vec<Member>,
+/// What the tool has on this device, copied.
+pub struct DataCopy {
+    /// Everything its store holds, in memory.
+    pub store: Database,
+    /// Each of its private topics with who is in it, as far as this device
+    /// knows: nobody, where it is not in it itself.
+    pub members: Vec<(TopicId, Vec<Member>)>,
 }
 
 impl Tools {
@@ -71,30 +71,26 @@ impl Tools {
         Ok(EditOutcome::Requested { change_request })
     }
 
-    /// Everything the tool has on this device, topic by topic, private ones
-    /// too: what the tool editor works on a copy of. It never leaves the
-    /// device.
-    pub async fn data(&self, tool_id: &str) -> Result<Vec<TopicData>, ToolsError> {
+    /// Everything the tool has on this device, private topics too: what the
+    /// tool editor works on a copy of. It never leaves the device.
+    pub async fn data(&self, tool_id: &str) -> Result<DataCopy, ToolsError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
         let tool = self.get(tool_id).await?;
         let read = self.with_node(tool, async |node| {
-            let mut data = Vec::new();
+            let mut members = Vec::new();
             for topic in node.list_topics()? {
-                let (logs, members) = match node.open_space(&topic.id).await {
-                    Ok(space) => (space.logs()?, space.members().borrow().clone()),
-                    Err(_) => (node.open_topic(&topic.id).await?.logs()?, Vec::new()),
+                if node.tool().is_private(&topic.topic_type) != Some(true) {
+                    continue;
+                }
+                let in_it = match node.open_space(&topic.id).await {
+                    Ok(space) => space.members().borrow().clone(),
+                    Err(_) => Vec::new(),
                 };
-                let mut ops: Vec<Op> = logs.into_iter().flat_map(|log| log.ops).collect();
-                // Stable, so each author's operations keep their order.
-                ops.sort_by_key(|op| op.timestamp);
-                data.push(TopicData {
-                    topic,
-                    ops,
-                    members,
-                });
+                members.push((topic.id, in_it));
             }
-            Ok::<_, ToolNodeError>(data)
+            let store = node.store_copy()?;
+            Ok::<_, ToolNodeError>(DataCopy { store, members })
         });
         Ok(read.await??)
     }

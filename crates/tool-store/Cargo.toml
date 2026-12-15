@@ -5,7 +5,8 @@ edition = "2024"
 
 [dependencies]
 base64 = "0.22"
-rusqlite = { version = "0.43.0", features = ["bundled", "fallible_uint"] }
+blake3 = "1"
+rusqlite = { version = "0.43.0", features = ["backup", "bundled", "fallible_uint"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
@@ -13,7 +14,6 @@ tokio = { version = "1", features = ["sync"] }
 tool = { workspace = true }
 
 [dev-dependencies]
-blake3 = "1"
 futures = "0.3"
 tempfile = "3.27.0"
 tokio = { version = "1", features = ["macros", "rt", "time"] }

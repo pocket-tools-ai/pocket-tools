@@ -7,6 +7,10 @@ use tool::{BlobHash, TopicId};
 
 use crate::{StoreError, database::SharedDatabase};
 
+/// What one blob may weigh: what a device keeps for a tool, hands the relay
+/// and fetches from anyone.
+pub const MAX_BLOB_BYTES: u64 = 16 * 1024 * 1024;
+
 pub(crate) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS stored_blobs (
     blob TEXT PRIMARY KEY,

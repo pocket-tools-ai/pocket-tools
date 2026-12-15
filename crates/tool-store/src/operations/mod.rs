@@ -148,6 +148,16 @@ impl OperationsStore {
         Ok(deps)
     }
 
+    /// Where the author's next operation goes in their log of the topic.
+    pub(crate) fn next_seq(&self, topic: &TopicId, author: &str) -> Result<u64, StoreError> {
+        let next: u64 = self.database().connection.query_row(
+            "SELECT COALESCE(MAX(seq) + 1, 0) FROM operations WHERE topic = ?1 AND author = ?2",
+            [topic.to_string(), author.to_string()],
+            |row| row.get(0),
+        )?;
+        Ok(next)
+    }
+
     /// Takes in an operation of one of the tool's own topics, whoever
     /// published it and in whatever order it arrives, and validates
     /// everything that was waiting for it. What becomes valid is announced.
@@ -321,7 +331,7 @@ fn logged(ops: Vec<(u64, Op)>) -> Vec<LoggedOp> {
         .collect()
 }
 
-fn now_micros() -> u64 {
+pub(crate) fn now_micros() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|since_epoch| since_epoch.as_micros() as u64)

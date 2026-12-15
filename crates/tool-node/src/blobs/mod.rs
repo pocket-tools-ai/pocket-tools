@@ -35,9 +35,7 @@ use tool::{BlobHash, BundleHash, NetworkId, ToolBundle};
 
 use crate::ToolNodeError;
 
-/// What one blob may weigh: what a device hands the relay, and what it
-/// fetches from anyone.
-pub const MAX_BLOB_BYTES: u64 = 16 * 1024 * 1024;
+pub use tool_store::MAX_BLOB_BYTES;
 
 const GC_INTERVAL: Duration = Duration::from_secs(60 * 60);
 

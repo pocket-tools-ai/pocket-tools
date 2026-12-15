@@ -5,20 +5,19 @@
 use std::sync::Arc;
 
 use p2panda::streams::EphemeralMessage as Gossiped;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_bytes::ByteBuf;
 use serde_json::Value;
 use tokio::{sync::broadcast, task::AbortHandle};
 use tokio_stream::StreamExt;
-use tool::Rejection;
+use tool_store::EphemeralBody;
 
 use crate::{
     Envelope, StoreError, ToolStore, Topic, TopicId, open_topic::EphemeralSubscription,
     spaces::PrivateSpace,
 };
 
-/// What a short-lived message may weigh, as JSON.
-pub const MAX_EPHEMERAL_BYTES: usize = 4 * 1024;
+pub use tool_store::MAX_EPHEMERAL_BYTES;
 /// How many messages wait for a slow listener before the oldest are dropped.
 const BUFFERED_MESSAGES: usize = 256;
 
@@ -31,15 +30,6 @@ pub struct EphemeralMessage {
     #[serde(rename = "type")]
     pub message_type: String,
     pub payload: Value,
-}
-
-#[derive(Serialize, Deserialize)]
-struct Body {
-    #[serde(rename = "type")]
-    message_type: String,
-    payload: Value,
-    /// The hash of the rules it was sent under, like an operation's.
-    rules: String,
 }
 
 /// What sending and hearing any topic's short-lived messages needs.
@@ -106,18 +96,19 @@ impl Ephemeral {
         if bytes.len() > MAX_EPHEMERAL_BYTES {
             return None;
         }
-        let body: Body = serde_json::from_slice(bytes).ok()?;
+        let body: EphemeralBody = serde_json::from_slice(bytes).ok()?;
         // Under rules the tool's author published, and this device carries.
         let rules = body.rules.parse::<tool::RulesHash>().ok()?;
         let versions = self.store.versions.published().ok()?;
         versions.iter().find(|version| version.rules == rules)?;
-        self.validate_message(
-            &body.rules,
-            &topic.topic_type,
-            &body.message_type,
-            &body.payload,
-        )
-        .ok()?;
+        self.store
+            .validate_ephemeral(
+                &body.rules,
+                &topic.topic_type,
+                &body.message_type,
+                &body.payload,
+            )
+            .ok()?;
         Some(EphemeralMessage {
             topic_id: topic.id,
             author,
@@ -127,9 +118,9 @@ impl Ephemeral {
         })
     }
 
-    /// The message as it travels from this device, written under the rules
-    /// of the bundle it runs: refused unless it fits the schema of its type
-    /// and, in a private topic, this device may write there.
+    /// The message as it travels from this device, as the store lets it
+    /// through: in a private topic, refused unless this device may write
+    /// there.
     pub(crate) fn outgoing(
         &self,
         topic_id: &TopicId,
@@ -137,51 +128,15 @@ impl Ephemeral {
         message_type: &str,
         payload: Value,
     ) -> Result<Vec<u8>, StoreError> {
-        let topic_type = self
+        let body = self
             .store
-            .operations
-            .topic_type(topic_id)?
-            .ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?;
-        if !self.store.versions.can_write()? {
-            return Err(StoreError::NoVersion);
-        }
-        let rules = self.store.tool().rules_hash().to_string();
-        self.validate_message(&rules, &topic_type, message_type, &payload)?;
+            .outgoing_ephemeral(topic_id, message_type, payload)?;
         if space.is_some_and(|space| !may_write(space, &self.me)) {
             return Err(StoreError::EphemeralRefused(
                 "only members who may write in a private topic can send in it".to_string(),
             ));
         }
-        let body = serde_json::to_vec(&Body {
-            message_type: message_type.to_string(),
-            payload,
-            rules,
-        })
-        .map_err(|error| StoreError::EphemeralRefused(error.to_string()))?;
-        if body.len() > MAX_EPHEMERAL_BYTES {
-            return Err(StoreError::EphemeralRefused(format!(
-                "it weighs {} bytes, and short-lived messages take up to {MAX_EPHEMERAL_BYTES}",
-                body.len()
-            )));
-        }
         Ok(body)
-    }
-
-    fn validate_message(
-        &self,
-        rules: &str,
-        topic_type: &str,
-        message_type: &str,
-        payload: &Value,
-    ) -> Result<(), StoreError> {
-        self.store
-            .tool()
-            .validate_ephemeral(rules, topic_type, message_type, payload)
-            .map_err(|rejection| match rejection {
-                Rejection::UnknownOpType(unknown) => StoreError::from(unknown),
-                Rejection::Schema(mismatch) => StoreError::EphemeralRefused(mismatch.to_string()),
-                other => StoreError::EphemeralRefused(other.to_string()),
-            })
     }
 }
 

@@ -456,6 +456,17 @@ impl VersionsStore {
             .map_err(|rejection| StoreError::Rejected(Rejection::from(rejection)))
     }
 
+    /// Where the author's next operation goes in their log of the versions
+    /// topic.
+    pub(crate) fn next_seq(&self, author: &str) -> Result<u64, StoreError> {
+        let next: u64 = self.database.lock().connection.query_row(
+            "SELECT COALESCE(MAX(seq) + 1, 0) FROM version_ops WHERE author = ?1",
+            [author],
+            |row| row.get(0),
+        )?;
+        Ok(next)
+    }
+
     /// Takes in an operation of the versions topic, whoever published it and
     /// in whatever order it arrives, and validates everything that was
     /// waiting for it. What becomes valid is announced. Says whether the

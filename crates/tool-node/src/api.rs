@@ -1,8 +1,8 @@
-//! A tool's calls answered from its network.
+//! A tool's calls answered from its network, and from its store.
 
 use serde_json::{Value, json};
 use tool::TopicId;
-use tool_store::{Call, HostCall};
+use tool_store::{Call, Database, HostCall, StoreError};
 
 use crate::{SpaceTopic, ToolNode, ToolNodeError, ToolTopic};
 
@@ -20,6 +20,12 @@ async fn named(node: &ToolNode, topic_id: &TopicId) -> Result<Named, ToolNodeErr
 }
 
 impl ToolNode {
+    /// Everything the tool's store holds on this device, copied to a
+    /// database in memory: what a tool editor's stand-in starts from.
+    pub fn store_copy(&self) -> Result<Database, StoreError> {
+        self.store.copy_in_memory()
+    }
+
     /// Answers a call the tool makes through the tool API.
     pub async fn answer(&self, call: Call) -> Result<Value, ToolNodeError> {
         let call = match call {

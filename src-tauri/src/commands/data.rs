@@ -11,7 +11,7 @@ use tool::api::{NewOperations, TopicLog};
 use tool_node::{Call, EphemeralMessage, HostCall, StoreCall, TopicId};
 
 use crate::{
-    editors::{Editors, StandIn},
+    editors::{Editors, OfDraft},
     tools::Tools,
 };
 
@@ -52,8 +52,8 @@ pub async fn tool_call(
     let call = Call::parse(&method, &args)?;
     let (editor_id, stand_in) = match &target {
         Target::Tool(tool_id) => return Ok(tools.node(tool_id).await?.answer(call).await?),
-        Target::Editor(editor_id) => (editor_id, StandIn::Shown),
-        Target::Render(editor_id) => (editor_id, StandIn::Rendered),
+        Target::Editor(editor_id) => (editor_id, OfDraft::Shown),
+        Target::Render(editor_id) => (editor_id, OfDraft::Rendered),
     };
     // Nobody else is in an editor's stand-in backend: what a tool's network
     // tells as it arrives is told here when the draft itself changes it.

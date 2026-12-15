@@ -10,7 +10,7 @@ use tool_editor::{
     scripted::{Scripted, asks, says},
 };
 
-use super::{Editors, EditorsError, Finished, StandIn};
+use super::{Editors, EditorsError, Finished, OfDraft};
 use crate::tools::test_device::{
     Device, MemRelay, add_item, file_of, items, shopping_list, until, until_items,
 };
@@ -37,7 +37,7 @@ impl Editors {
     async fn call(
         &self,
         editor_id: &str,
-        stand_in: StandIn,
+        stand_in: OfDraft,
         method: &str,
         args: &[Value],
     ) -> Result<Value, EditorsError> {
@@ -54,7 +54,7 @@ async fn items_topic(editors: &Editors, editor_id: &str) -> String {
     let topic = editors
         .call(
             editor_id,
-            StandIn::Shown,
+            OfDraft::Shown,
             "topic",
             &[json!("items"), json!("")],
         )
@@ -67,7 +67,7 @@ async fn items_topic(editors: &Editors, editor_id: &str) -> String {
 async fn items_in(
     editors: &Editors,
     editor_id: &str,
-    stand_in: StandIn,
+    stand_in: OfDraft,
     topic: &str,
 ) -> Vec<String> {
     let logs = editors
@@ -97,7 +97,7 @@ async fn items_in(
 /// What the draft on show sees in its shopping list: every item's text.
 async fn shown_items(editors: &Editors, editor_id: &str) -> Vec<String> {
     let topic = items_topic(editors, editor_id).await;
-    items_in(editors, editor_id, StandIn::Shown, &topic).await
+    items_in(editors, editor_id, OfDraft::Shown, &topic).await
 }
 
 /// Writes an item as the draft on show would.
@@ -109,7 +109,7 @@ async fn write_shown(
     let topic = items_topic(editors, editor_id).await;
     let args = [json!(topic), json!("add-item"), payload, json!({})];
     editors
-        .call(editor_id, StandIn::Shown, "createOperation", &args)
+        .call(editor_id, OfDraft::Shown, "createOperation", &args)
         .await
 }
 
@@ -139,7 +139,7 @@ async fn the_draft_reads_what_the_tool_had_and_what_each_call_added() {
     let topic = items_topic(&editors, &editor).await;
     editors.discard(&editor);
     let topic = [json!(topic)];
-    let gone = editors.call(&editor, StandIn::Shown, "allLogsForTopic", &topic);
+    let gone = editors.call(&editor, OfDraft::Shown, "allLogsForTopic", &topic);
     gone.await.unwrap_err();
     marta.close().await;
 }
@@ -574,7 +574,7 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
     let editor = editors.open(&marta.tools, &compra).await.unwrap();
     let items = [json!("items"), json!("")];
     editors
-        .call(&editor, StandIn::Rendered, "topic", &items)
+        .call(&editor, OfDraft::Rendered, "topic", &items)
         .await
         .unwrap_err();
 
@@ -583,7 +583,7 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
     let rendering = tokio::spawn(async move { renderer.render(&files).await });
     let render = requests.recv().await.unwrap();
     let topic = editors
-        .call(&editor, StandIn::Rendered, "topic", &items)
+        .call(&editor, OfDraft::Rendered, "topic", &items)
         .await
         .unwrap();
     let args = [
@@ -593,13 +593,13 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
         json!({}),
     ];
     editors
-        .call(&editor, StandIn::Rendered, "createOperation", &args)
+        .call(&editor, OfDraft::Rendered, "createOperation", &args)
         .await
         .unwrap();
     let rendered = items_in(
         &editors,
         &editor,
-        StandIn::Rendered,
+        OfDraft::Rendered,
         topic.as_str().unwrap(),
     )
     .await;

@@ -10,11 +10,11 @@
 
 mod gateway;
 mod merge;
-mod mock;
 mod model;
 mod render;
 #[cfg(feature = "test-support")]
 pub mod scripted;
+mod stand_in;
 mod templates;
 mod tools;
 
@@ -24,9 +24,9 @@ use tool::{Tool, ToolBundle};
 
 pub use gateway::{GatewayModel, Session};
 pub use merge::{Conflict, Merged, merge};
-pub use mock::{MockBackend, MockTopic};
 pub use model::{Block, Message, Model, ModelError, Request, Role, ToolSpec};
 pub use render::{NotRendered, PageFinding, RenderReport, Renderer};
+pub use stand_in::{StandIn, StandInError};
 pub use templates::{TEMPLATE_NAMES, blank, template};
 use tools::{Draft, Mode};
 
