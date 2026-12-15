@@ -8,6 +8,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use futures::{StreamExt, TryStreamExt};
 use iroh::endpoint::Connection;
 use iroh_blobs::{Hash, hashseq::HashSeq};
 use tool::{BlobHash, BundleHash, ToolBundle, TopicId};
@@ -22,6 +23,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const FETCH_TIMEOUT: Duration = Duration::from_secs(60);
 const FIRST_RETRY: Duration = Duration::from_secs(2);
 const LAST_RETRY: Duration = Duration::from_secs(30);
+/// Each may weigh as much as a blob may, all in memory until it is checked.
+const FILES_FETCHED_AT_ONCE: usize = 6;
 /// A blob still missing is tried again at least this often.
 const PASS_INTERVAL: Duration = Duration::from_secs(5);
 
@@ -295,8 +298,8 @@ async fn fetch_capped(blobs: &Blobs, connection: Connection, hash: Hash) -> Resu
     Ok(())
 }
 
-/// The bundle a link names, fetched from the relay: its list, then each file
-/// this device lacks, each asked its size first.
+/// The bundle a link names, fetched from the relay: its list, then the
+/// files this device lacks, a few at a time.
 pub async fn fetch_bundle_from_relay(
     blobs: &Blobs,
     relay: &dyn BlobRelay,
@@ -310,11 +313,23 @@ pub async fn fetch_bundle_from_relay(
     if !blobs.has(root).await {
         download_blob(blobs, relay, root).await.map_err(missed)?;
     }
-    for link in links(blobs, root).await.map_err(missed)? {
-        if !blobs.has(link).await {
-            download_blob(blobs, relay, link).await.map_err(missed)?;
-        }
-    }
+    // Files with the same contents are one blob, fetched once.
+    let files: HashSet<Hash> = links(blobs, root)
+        .await
+        .map_err(missed)?
+        .into_iter()
+        .collect();
+    futures::stream::iter(files)
+        .map(|file| async move {
+            if blobs.has(file).await {
+                return Ok(());
+            }
+            download_blob(blobs, relay, file).await
+        })
+        .buffer_unordered(FILES_FETCHED_AT_ONCE)
+        .try_collect::<()>()
+        .await
+        .map_err(missed)?;
     blobs
         .read_bundle(bundle)
         .await
