@@ -32,13 +32,32 @@ fn editors() -> (Arc<Scripted>, Editors) {
     (model.clone(), Editors::new(Some(model)))
 }
 
+impl Editors {
+    /// A call as a draft makes it: a method's name and its arguments.
+    async fn call(
+        &self,
+        editor_id: &str,
+        stand_in: StandIn,
+        method: &str,
+        args: &[Value],
+    ) -> Result<Value, EditorsError> {
+        let call = tool_node::Call::parse(method, args).map_err(EditorsError::Refused)?;
+        self.answer(editor_id, stand_in, call).await
+    }
+}
+
 fn draft(editors: &Editors, editor_id: &str, path: &str) -> String {
     String::from_utf8(editors.draft_file(editor_id, path).unwrap()).unwrap()
 }
 
 async fn items_topic(editors: &Editors, editor_id: &str) -> String {
     let topic = editors
-        .call(editor_id, StandIn::Shown, "topic", &[json!("items")])
+        .call(
+            editor_id,
+            StandIn::Shown,
+            "topic",
+            &[json!("items"), json!("")],
+        )
         .await;
     topic.unwrap().as_str().unwrap().to_string()
 }
@@ -88,7 +107,7 @@ async fn write_shown(
     payload: Value,
 ) -> Result<Value, EditorsError> {
     let topic = items_topic(editors, editor_id).await;
-    let args = [json!(topic), json!("add-item"), payload];
+    let args = [json!(topic), json!("add-item"), payload, json!({})];
     editors
         .call(editor_id, StandIn::Shown, "createOperation", &args)
         .await
@@ -553,7 +572,7 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
                 .map_err(|error| error.to_string())
         }));
     let editor = editors.open(&marta.tools, &compra).await.unwrap();
-    let items = [json!("items")];
+    let items = [json!("items"), json!("")];
     editors
         .call(&editor, StandIn::Rendered, "topic", &items)
         .await
@@ -567,7 +586,12 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
         .call(&editor, StandIn::Rendered, "topic", &items)
         .await
         .unwrap();
-    let args = [topic.clone(), json!("add-item"), json!({ "text": "llet" })];
+    let args = [
+        topic.clone(),
+        json!("add-item"),
+        json!({ "text": "llet" }),
+        json!({}),
+    ];
     editors
         .call(&editor, StandIn::Rendered, "createOperation", &args)
         .await

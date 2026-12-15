@@ -1,13 +1,14 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::{Value, json};
-use tool::{
-    Op, Tool, ToolBundle,
-    api::{self, Member},
-};
+use tool::{Op, Tool, ToolBundle, api::Member};
 use tool_editor::{MockBackend, MockTopic, blank};
+use tool_store::Call;
 
 const ME: &str = "me";
+const REAL_ID: &str = "00000000000000000000000000000000000000000000000000000000000000a1";
+const THEIR_SPACE: &str = "00000000000000000000000000000000000000000000000000000000000000a2";
+const NOWHERE: &str = "00000000000000000000000000000000000000000000000000000000000000a3";
 
 /// A call the draft on show makes. The stand-in answers at once, so a test
 /// needs nothing more than a runtime that waits for it.
@@ -15,7 +16,7 @@ fn call(backend: &mut MockBackend, method: &str, args: &[Value]) -> Result<Value
     let runtime = tokio::runtime::Builder::new_current_thread()
         .build()
         .unwrap();
-    runtime.block_on(api::call(backend, method, args))
+    runtime.block_on(backend.answer(Call::parse(method, args)?))
 }
 
 fn files(validate: &str) -> BTreeMap<String, Vec<u8>> {
@@ -67,7 +68,12 @@ fn add(backend: &mut MockBackend, topic: &str, text: &str) -> Result<Value, Stri
     call(
         backend,
         "createOperation",
-        &[json!(topic), json!("add-item"), json!({ "text": text })],
+        &[
+            json!(topic),
+            json!("add-item"),
+            json!({ "text": text }),
+            json!({}),
+        ],
     )
 }
 
@@ -88,7 +94,7 @@ fn real(text: &str, rules: &str) -> Op {
 #[test]
 fn what_is_written_is_judged_by_the_drafts_rules_and_kept_apart() {
     let mut backend = MockBackend::new(ME.to_string(), tool(SOME_TEXT));
-    let items = call(&mut backend, "topic", &[json!("items")]).unwrap();
+    let items = call(&mut backend, "topic", &[json!("items"), json!("")]).unwrap();
     let items = items.as_str().unwrap();
 
     add(&mut backend, items, "pomes").unwrap();
@@ -96,7 +102,7 @@ fn what_is_written_is_judged_by_the_drafts_rules_and_kept_apart() {
     let misshapen = call(
         &mut backend,
         "createOperation",
-        &[json!(items), json!("add-item"), json!({})],
+        &[json!(items), json!("add-item"), json!({}), json!({})],
     );
 
     assert!(refused.contains("validate returned false"), "{refused}");
@@ -114,7 +120,7 @@ fn what_is_written_is_judged_by_the_drafts_rules_and_kept_apart() {
 #[test]
 fn a_tool_reads_each_log_by_position_and_by_time() {
     let mut backend = MockBackend::new(ME.to_string(), tool(SOME_TEXT));
-    let items = call(&mut backend, "topic", &[json!("items")]).unwrap();
+    let items = call(&mut backend, "topic", &[json!("items"), json!("")]).unwrap();
     let items = items.as_str().unwrap();
     for text in ["pomes", "pa", "oli"] {
         add(&mut backend, items, text).unwrap();
@@ -157,7 +163,7 @@ fn it_starts_with_a_copy_of_what_the_tool_has() {
     let rules = running.rules_hash().to_string();
     let mut backend = MockBackend::new(ME.to_string(), running);
     let topic = MockTopic {
-        id: "the-real-id".to_string(),
+        id: REAL_ID.to_string(),
         topic_type: "items".to_string(),
         key: String::new(),
     };
@@ -165,10 +171,10 @@ fn it_starts_with_a_copy_of_what_the_tool_has() {
 
     // The tool finds its topic under the id it really has.
     let items = call(&mut backend, "topic", &[json!("items"), json!("")]).unwrap();
-    assert_eq!(items, "the-real-id");
-    add(&mut backend, "the-real-id", "pomes").unwrap();
+    assert_eq!(items, REAL_ID);
+    add(&mut backend, REAL_ID, "pomes").unwrap();
 
-    assert_eq!(texts(&backend, "the-real-id"), ["llet", "pomes"]);
+    assert_eq!(texts(&backend, REAL_ID), ["llet", "pomes"]);
 }
 
 #[test]
@@ -177,41 +183,41 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
     let rules = running.rules_hash().to_string();
     let mut backend = MockBackend::new(ME.to_string(), running.clone());
     let topic = MockTopic {
-        id: "the-real-id".to_string(),
+        id: REAL_ID.to_string(),
         topic_type: "items".to_string(),
         key: String::new(),
     };
     backend.copy_in(topic, vec![real("llet", &rules)], Vec::new());
-    add(&mut backend, "the-real-id", "pomes").unwrap();
+    add(&mut backend, REAL_ID, "pomes").unwrap();
 
     // A change of the look alone clears nothing.
     backend.use_tool(tool(SOME_TEXT));
-    assert_eq!(texts(&backend, "the-real-id"), ["llet", "pomes"]);
+    assert_eq!(texts(&backend, REAL_ID), ["llet", "pomes"]);
 
     // The draft now wants longer names, as the version after the running one.
     let stricter = ToolBundle::new(files(LONG_TEXT)).unwrap();
     let stricter = Arc::new(stricter.as_version_after(&running).compile().unwrap());
     backend.use_tool(stricter);
 
-    assert_eq!(texts(&backend, "the-real-id"), ["llet"]);
-    assert!(add(&mut backend, "the-real-id", "pa").is_err());
-    add(&mut backend, "the-real-id", "formatge").unwrap();
-    assert_eq!(texts(&backend, "the-real-id"), ["llet", "formatge"]);
+    assert_eq!(texts(&backend, REAL_ID), ["llet"]);
+    assert!(add(&mut backend, REAL_ID, "pa").is_err());
+    add(&mut backend, REAL_ID, "formatge").unwrap();
+    assert_eq!(texts(&backend, REAL_ID), ["llet", "formatge"]);
 }
 
 #[test]
 fn a_new_tools_topics_keep_their_ids_while_its_rules_change() {
     let empty = Arc::new(blank("Compra").compile().unwrap());
     let mut backend = MockBackend::new(ME.to_string(), empty);
-    assert!(call(&mut backend, "topic", &[json!("items")]).is_err());
+    assert!(call(&mut backend, "topic", &[json!("items"), json!("")]).is_err());
 
     backend.use_tool(tool(SOME_TEXT));
-    let items = call(&mut backend, "topic", &[json!("items")]).unwrap();
+    let items = call(&mut backend, "topic", &[json!("items"), json!("")]).unwrap();
     backend.use_tool(tool(LONG_TEXT));
 
     // Nobody's tool is named after its rules, which just changed.
     assert_eq!(
-        call(&mut backend, "topic", &[json!("items")]).unwrap(),
+        call(&mut backend, "topic", &[json!("items"), json!("")]).unwrap(),
         items
     );
 }
@@ -219,7 +225,7 @@ fn a_new_tools_topics_keep_their_ids_while_its_rules_change() {
 #[test]
 fn short_lived_messages_are_checked_and_go_nowhere() {
     let mut backend = MockBackend::new(ME.to_string(), tool(SOME_TEXT));
-    let items = call(&mut backend, "topic", &[json!("items")]).unwrap();
+    let items = call(&mut backend, "topic", &[json!("items"), json!("")]).unwrap();
 
     let sent = call(
         &mut backend,
@@ -239,14 +245,14 @@ fn short_lived_messages_are_checked_and_go_nowhere() {
 #[test]
 fn a_private_topic_has_members_and_only_they_write() {
     let mut backend = MockBackend::new(ME.to_string(), tool(SOME_TEXT));
-    assert!(call(&mut backend, "topic", &[json!("secrets")]).is_err());
+    assert!(call(&mut backend, "topic", &[json!("secrets"), json!("")]).is_err());
     let space = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
     let space = space.as_str().unwrap();
     let write = |backend: &mut MockBackend, topic: &str| {
         call(
             backend,
             "createOperation",
-            &[json!(topic), json!("add-secret"), json!({})],
+            &[json!(topic), json!("add-secret"), json!({}), json!({})],
         )
     };
 
@@ -254,7 +260,7 @@ fn a_private_topic_has_members_and_only_they_write() {
     let joan = call(
         &mut backend,
         "addMember",
-        &[json!(space), json!("joan's key bundle")],
+        &[json!(space), json!("joan's key bundle"), json!("write")],
     )
     .unwrap();
 
@@ -275,7 +281,7 @@ fn a_private_topic_has_members_and_only_they_write() {
     let theirs = call(
         &mut backend,
         "joinSpace",
-        &[json!("secrets"), json!("their-space")],
+        &[json!("secrets"), json!(THEIR_SPACE)],
     )
     .unwrap();
     assert!(write(&mut backend, theirs.as_str().unwrap()).is_err());
@@ -283,7 +289,7 @@ fn a_private_topic_has_members_and_only_they_write() {
     let forged = call(
         &mut backend,
         "createOperation",
-        &[json!(space), json!("add-member"), json!({})],
+        &[json!(space), json!("add-member"), json!({}), json!({})],
     );
     assert!(forged.is_err());
 }
@@ -304,7 +310,7 @@ fn a_blank_tool_is_a_tool() {
 #[test]
 fn a_private_topic_only_names_blobs_stored_for_it() {
     let mut backend = MockBackend::new(ME.to_string(), tool(SOME_TEXT));
-    let items = call(&mut backend, "topic", &[json!("items")]).unwrap();
+    let items = call(&mut backend, "topic", &[json!("items"), json!("")]).unwrap();
     let secrets = call(&mut backend, "createSpace", &[json!("secrets")]).unwrap();
     // "foto", in base64.
     let picture = json!("Zm90bw==");
@@ -314,7 +320,7 @@ fn a_private_topic_only_names_blobs_stored_for_it() {
     };
     let plain = store(json!({})).unwrap();
     assert_eq!(store(json!({ "topic": items })).unwrap(), plain);
-    assert!(store(json!({ "topic": "nowhere" })).is_err());
+    assert!(store(json!({ "topic": NOWHERE })).is_err());
     assert!(store(json!({ "topic": 7 })).is_err());
 
     let add_secret = |backend: &mut MockBackend, blob: &Value| {

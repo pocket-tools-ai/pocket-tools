@@ -14,11 +14,9 @@ use std::{
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::Notify;
-use tool::{
-    Tool, ToolBundle,
-    api::{self, Member},
-};
+use tool::{Tool, ToolBundle, api::Member};
 use tool_editor::{Change, Conflict, Editor, EditorError, MockBackend, MockTopic, Model, blank};
+use tool_node::Call;
 
 use crate::{
     renders::{AskToRender, PageShown, Renders},
@@ -496,20 +494,19 @@ impl Editors {
 
     /// Answers a call through the tool API, from the editor's stand-in
     /// backend: the draft on show's, or the copy a render runs on.
-    pub async fn call(
+    pub async fn answer(
         &self,
         editor_id: &str,
         stand_in: StandIn,
-        method: &str,
-        args: &[Value],
+        call: Call,
     ) -> Result<Value, EditorsError> {
         let session = self.session(editor_id)?;
         let answer = match stand_in {
-            StandIn::Shown => api::call(&mut *session.backend.lock().await, method, args).await,
+            StandIn::Shown => session.backend.lock().await.answer(call).await,
             StandIn::Rendered => {
                 let mut rendered = self.rendered(&session, editor_id).await?;
                 let (_, backend) = rendered.as_mut().expect("it was just made");
-                api::call(backend, method, args).await
+                backend.answer(call).await
             }
         };
         answer.map_err(EditorsError::Refused)

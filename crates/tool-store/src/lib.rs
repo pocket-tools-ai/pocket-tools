@@ -1,6 +1,7 @@
 //! One tool's data on this device, with no network in it: what arrives is
 //! handed to it, and it says what became valid.
 
+pub mod api;
 mod database;
 mod error;
 pub mod operations;
@@ -9,6 +10,7 @@ mod stored_blobs;
 mod topic;
 pub mod versions;
 
+pub use api::{Call, HostCall, StoreCall};
 pub use database::{Database, DatabaseError};
 pub use error::{Rejection, StoreError};
 pub use operations::{NamedBlob, OperationsStore};

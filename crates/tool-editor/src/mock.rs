@@ -3,8 +3,7 @@
 //! It starts with a copy of the data the tool has on this device, and
 //! judges what is written by the draft's rules, so new rules can be tried by
 //! hand before anyone else gets them. Nothing written here leaves the
-//! editor. It answers the tool API as the app does, through
-//! `tool::api::call`.
+//! editor. It answers the calls of the tool API, as the tool's node does.
 
 use std::{
     collections::HashMap,
@@ -13,11 +12,12 @@ use std::{
 };
 
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tool::{
     BlobHash, Op, Playground, Tool,
-    api::{Log, LoggedOp, Member, ToolBackend, TopicLog, log_author},
+    api::{Log, LoggedOp, Member, TopicLog, log_author},
 };
+use tool_store::{Call, HostCall, StoreCall};
 
 /// What a short-lived message may weigh as JSON, as in the app.
 const MAX_EPHEMERAL_BYTES: usize = 4 * 1024;
@@ -201,9 +201,91 @@ impl MockBackend {
     }
 }
 
-impl ToolBackend for MockBackend {
-    type Error = String;
-    type Topic = MockTopic;
+impl MockBackend {
+    /// Answers a call the draft makes through the tool API.
+    pub async fn answer(&mut self, call: Call) -> Result<Value, String> {
+        let call = match call {
+            Call::Store(call) => return self.answer_from_what_is_held(call).await,
+            Call::Host(call) => call,
+        };
+        Ok(match call {
+            HostCall::Me {} => json!(self.me().await?),
+            HostCall::Topic { topic_type, key } => json!(self.topic(&topic_type, &key).await?),
+            HostCall::StoreBlob {
+                bytes,
+                mime,
+                options,
+            } => {
+                let topic = options.topic.map(|topic| topic.to_string());
+                json!(self.store_blob(bytes.0, &mime, topic.as_deref()).await?)
+            }
+            HostCall::CreateOperation {
+                topic_id,
+                op_type,
+                payload,
+                options,
+            } => {
+                let topic = topic_id.to_string();
+                let written = self.create_operation(&topic, &op_type, payload, options.blobs);
+                json!(written.await?)
+            }
+            HostCall::SendEphemeral {
+                topic_id,
+                message_type,
+                payload,
+            } => {
+                let topic = topic_id.to_string();
+                json!(self.send_ephemeral(&topic, &message_type, payload).await?)
+            }
+            HostCall::CreateSpace { topic_type } => json!(self.create_space(&topic_type).await?),
+            HostCall::JoinSpace {
+                topic_type,
+                topic_id,
+            } => json!(self.join_space(&topic_type, &topic_id.to_string()).await?),
+            HostCall::GetMembers { topic_id } => json!(self.members(&topic_id.to_string())?),
+            HostCall::MyKeyBundle {} => json!(self.my_key_bundle().await?),
+            HostCall::AddMember {
+                topic_id,
+                key_bundle,
+                access,
+            } => {
+                let topic = topic_id.to_string();
+                json!(self.add_member(&topic, &key_bundle, &access).await?)
+            }
+            HostCall::RemoveMember { topic_id, member } => {
+                json!(self.remove_member(&topic_id.to_string(), &member).await?)
+            }
+        })
+    }
+
+    async fn answer_from_what_is_held(&mut self, call: StoreCall) -> Result<Value, String> {
+        Ok(match call {
+            StoreCall::ListTopics {} => json!(self.list_topics().await?),
+            StoreCall::AllLogsForTopic { topic_id } => {
+                json!(self.all_logs_for_topic(&topic_id.to_string()).await?)
+            }
+            StoreCall::GetLog {
+                topic_id,
+                log_id,
+                start,
+                end,
+            } => json!(
+                self.get_log(&topic_id.to_string(), &log_id, start, end)
+                    .await?
+            ),
+            StoreCall::GetLogByTimestamp {
+                topic_id,
+                log_id,
+                start_timestamp,
+                end_timestamp,
+            } => {
+                let topic = topic_id.to_string();
+                let log =
+                    self.get_log_by_timestamp(&topic, &log_id, start_timestamp, end_timestamp);
+                json!(log.await?)
+            }
+        })
+    }
 
     async fn me(&mut self) -> Result<String, String> {
         Ok(self.me.clone())
@@ -403,10 +485,6 @@ impl ToolBackend for MockBackend {
             self.copy_in(topic, Vec::new(), Vec::new());
         }
         Ok(topic_id.to_string())
-    }
-
-    async fn get_members(&mut self, topic: &str) -> Result<Vec<Member>, String> {
-        self.members(topic)
     }
 
     async fn my_key_bundle(&mut self) -> Result<String, String> {

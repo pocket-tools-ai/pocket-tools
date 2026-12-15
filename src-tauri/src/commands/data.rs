@@ -1,14 +1,14 @@
 //! What a tool on show asks for through the tool API, answered from the
 //! tool's network or, for a tool editor's draft, from the editor's stand-in
-//! backend. Which calls there are is `tool::api`'s to say.
+//! backend. Which calls there are is `tool_store::api`'s to say.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
 
 use super::CommandError;
-use tool::api::{self, NewOperations, TopicLog};
-use tool_node::EphemeralMessage;
+use tool::api::{NewOperations, TopicLog};
+use tool_node::{Call, EphemeralMessage, HostCall, StoreCall, TopicId};
 
 use crate::{
     editors::{Editors, StandIn},
@@ -49,53 +49,50 @@ pub async fn tool_call(
     method: String,
     args: Vec<Value>,
 ) -> Result<Value, CommandError> {
+    let call = Call::parse(&method, &args)?;
     let (editor_id, stand_in) = match &target {
-        Target::Tool(tool_id) => {
-            let node = tools.node(tool_id).await?;
-            return Ok(api::call(&mut &*node, &method, &args).await?);
-        }
+        Target::Tool(tool_id) => return Ok(tools.node(tool_id).await?.answer(call).await?),
         Target::Editor(editor_id) => (editor_id, StandIn::Shown),
         Target::Render(editor_id) => (editor_id, StandIn::Rendered),
     };
-    let answer = editors.call(editor_id, stand_in, &method, &args).await?;
     // Nobody else is in an editor's stand-in backend: what a tool's network
     // tells as it arrives is told here when the draft itself changes it.
-    match (method.as_str(), args.first().and_then(Value::as_str)) {
-        ("createOperation", Some(_)) => {
-            announce_written_in_editor(&app, &editors, &target, editor_id, stand_in, &args).await;
+    let changes = match &call {
+        Call::Host(HostCall::CreateOperation { topic_id, .. }) => Some((*topic_id, Changed::Logs)),
+        Call::Host(
+            HostCall::AddMember { topic_id, .. } | HostCall::RemoveMember { topic_id, .. },
+        ) => Some((*topic_id, Changed::Members)),
+        _ => None,
+    };
+    let answer = editors.answer(editor_id, stand_in, call).await?;
+    match changes {
+        Some((topic_id, Changed::Logs)) => {
+            let logs = Call::Store(StoreCall::AllLogsForTopic { topic_id });
+            let logs = editors.answer(editor_id, stand_in, logs).await;
+            announce_each_log(&app, &target, topic_id, logs.unwrap_or_default());
         }
-        ("addMember" | "removeMember", Some(topic)) => emit_members_changed(&app, &target, topic),
-        _ => {}
+        Some((topic_id, Changed::Members)) => {
+            emit_members_changed(&app, &target, &topic_id.to_string());
+        }
+        None => {}
     }
     Ok(answer)
 }
 
+/// What a call of a draft changes in the topic it names.
+enum Changed {
+    Logs,
+    Members,
+}
+
 /// Tells each log of the topic the draft just wrote in, with its length now.
-async fn announce_written_in_editor(
-    app: &AppHandle,
-    editors: &Editors,
-    target: &Target,
-    editor_id: &str,
-    stand_in: StandIn,
-    create_operation_args: &[Value],
-) {
-    let Some(topic) = create_operation_args.first() else {
-        return;
-    };
-    let logs = editors
-        .call(
-            editor_id,
-            stand_in,
-            "allLogsForTopic",
-            std::slice::from_ref(topic),
-        )
-        .await;
-    let Ok(Ok(logs)) = logs.map(serde_json::from_value::<Vec<TopicLog>>) else {
+fn announce_each_log(app: &AppHandle, target: &Target, topic_id: TopicId, logs: Value) {
+    let Ok(logs) = serde_json::from_value::<Vec<TopicLog>>(logs) else {
         return;
     };
     for log in logs {
         let new = NewOperations {
-            topic_id: topic.as_str().unwrap_or_default().to_string(),
+            topic_id: topic_id.to_string(),
             log_id: log.log_id,
             author: log.author,
             length: log.length,
