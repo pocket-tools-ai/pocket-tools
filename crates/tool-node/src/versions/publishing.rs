@@ -1,6 +1,43 @@
-use tool::{BundleHash, RulesHash};
+use std::sync::Arc;
 
-use crate::{Envelope, ToolNode, ToolNodeError, VersionOp};
+use p2panda::operation::Header;
+use tool::{BundleHash, Op, RulesHash, TopicId, VERSIONS_TOPIC_TYPE};
+
+use crate::{
+    ToolNode, ToolNodeError, ToolStore, Topic, VersionOp, blobs::sync::BlobSync,
+    open_topic::OnOperation,
+};
+
+/// The versions topic as short-lived messages know it: none of them is of
+/// its type, so none is ever accepted there.
+pub(crate) fn versions_topic(topic_id: TopicId) -> Topic {
+    Topic {
+        id: topic_id,
+        topic_type: VERSIONS_TOPIC_TYPE.to_string(),
+        key: String::new(),
+    }
+}
+
+/// What is done with each operation of the versions topic: the store takes
+/// it in and validates it, and the bundle it names may be wanted.
+pub(crate) fn takes_in_versions(store: ToolStore, blob_sync: BlobSync) -> OnOperation<VersionOp> {
+    Arc::new(move |header: &Header, version_op: &VersionOp| {
+        let topic_id = store.versions_topic_id();
+        let op = Op {
+            hash: header.hash().to_hex(),
+            author: header.verifying_key.to_hex(),
+            timestamp: header.extensions.timestamp().into(),
+            op_type: version_op.op_type().to_string(),
+            payload: version_op.payload(),
+            deps: Vec::new(),
+            blobs: version_op.blobs(),
+            rules: String::new(),
+        };
+        store.receive(&topic_id, u64::from(header.seq_num), &op)?;
+        blob_sync.received(topic_id, &op);
+        Ok(())
+    })
+}
 
 impl ToolNode {
     /// Publishes a version of the tool, as its author: this bundle, whose
@@ -55,19 +92,11 @@ impl ToolNode {
         self.store()
             .versions
             .validate_draft(&self.author(), &version_op)?;
-        let envelope = Envelope {
-            // What it answers or was made on is all it builds on.
-            deps: version_op
-                .refers_to()
-                .map(str::to_string)
-                .into_iter()
-                .collect(),
-            op_type: version_op.op_type().to_string(),
-            payload: version_op.payload(),
-            blobs: version_op.blobs(),
-            rules: String::new(),
-        };
-        let topic = self.store().versions_topic_id();
-        self.topics.publish(&topic, envelope).await
+        let named = version_op.blobs();
+        let header = self.versions.publish(version_op).await?;
+        let hash = header.hash().to_hex();
+        self.blob_sync.keep_named(&hash, true, &named).await;
+        self.nudge_relay();
+        Ok(hash)
     }
 }

@@ -3,6 +3,7 @@
 //! a collection there: one blob per file, and the list of names and hashes.
 
 pub(crate) mod sync;
+pub(crate) mod upload;
 
 use std::{collections::BTreeMap, fmt::Display, io, path::Path, time::Duration};
 

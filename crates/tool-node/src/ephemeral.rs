@@ -12,7 +12,9 @@ use tokio::{sync::broadcast, task::AbortHandle};
 use tokio_stream::StreamExt;
 use tool::Rejection;
 
-use crate::{StoreError, ToolNode, ToolNodeError, ToolStore, Topic, TopicId, spaces::PrivateSpace};
+use crate::{
+    Envelope, StoreError, ToolNode, ToolNodeError, ToolStore, Topic, TopicId, spaces::PrivateSpace,
+};
 
 /// What a short-lived message may weigh, as JSON.
 pub const MAX_EPHEMERAL_BYTES: usize = 4 * 1024;
@@ -64,7 +66,7 @@ impl Ephemeral {
         &self,
         p2panda: &p2panda::Node,
         topic: &Topic,
-        space: Option<Arc<PrivateSpace>>,
+        space: Option<Arc<PrivateSpace<Envelope>>>,
     ) -> Result<(EphemeralStreamPublisher<ByteBuf>, AbortHandle), ToolNodeError> {
         let (publisher, mut subscription) = p2panda
             .ephemeral_stream::<ByteBuf>(gossip_topic(&topic.id))
@@ -89,7 +91,7 @@ impl Ephemeral {
     fn accept(
         &self,
         topic: &Topic,
-        space: Option<&PrivateSpace>,
+        space: Option<&PrivateSpace<Envelope>>,
         gossiped: &Gossiped<ByteBuf>,
     ) -> Option<EphemeralMessage> {
         let author = gossiped.author().to_hex();
@@ -137,7 +139,7 @@ fn gossip_topic(topic_id: &TopicId) -> p2panda::Topic {
 }
 
 /// Who may send in a private topic: the members who may also write in it.
-fn may_write(space: &PrivateSpace, author: &str) -> bool {
+fn may_write(space: &PrivateSpace<Envelope>, author: &str) -> bool {
     space.members.borrow().iter().any(|member| {
         member.member == author && matches!(member.access.as_str(), "write" | "manage")
     })
@@ -178,8 +180,10 @@ impl ToolNode {
         }
         let rules = store.tool().rules_hash().to_string();
         validate_message(store, &rules, &topic_type, message_type, &payload)?;
-        if let Some(space) = self.topics.space(topic_id).await?
-            && !may_write(&space, &self.author())
+        let in_the_open = self.topics.get(topic_id).await;
+        let in_a_space = self.spaces.get(topic_id).await;
+        if let Some(open) = &in_a_space
+            && !may_write(&open.space, &self.author())
         {
             return Err(StoreError::EphemeralRefused(
                 "only members who may write in a private topic can send in it".to_string(),
@@ -199,7 +203,11 @@ impl ToolNode {
             ))
             .into());
         }
-        self.topics.send_ephemeral(topic_id, body).await
+        match (&in_the_open, &in_a_space) {
+            (Some(open), _) => open.send_ephemeral(body).await,
+            (_, Some(open)) => open.send_ephemeral(body).await,
+            _ => Err(StoreError::UnknownTopic(topic_id.to_string()).into()),
+        }
     }
 
     /// Every short-lived message this node accepts from now on, from any topic.

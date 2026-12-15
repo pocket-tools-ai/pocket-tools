@@ -1,25 +1,30 @@
-//! Keeping each open topic in step with the relay: taking in what it has
-//! beyond this device, and handing it what this device has beyond it.
+//! Keeping the tool in step with the relay: for each open topic, taking in
+//! what the relay has beyond this device, and handing it what this device
+//! has beyond it.
 
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
-use futures::TryStreamExt;
+use futures::{TryStreamExt, future::BoxFuture};
 use p2panda::{
     Topic, VerifyingKey,
     operation::{LogId, Operation},
-    spaces::application_log_id,
     streams::StreamPublisher,
 };
 use p2panda_core::SeqNum;
 use p2panda_store::{SqliteStore, logs::LogStore, topics::TopicStore};
+use serde::Serialize;
 use tokio::{
     sync::{Notify, watch},
     task::AbortHandle,
 };
-use tool::{BundleHash, TopicId};
+use tool::BundleHash;
 
-use super::{AuthorLog, Heights, RelayedOperation, Relays, upload_blob};
-use crate::{Blobs, Envelope, ToolNode, ToolNodeError, ToolStore, blobs::iroh_hash, peers::Peers};
+use super::{AuthorLog, Heights, OperationRelay, RelayedOperation, upload_blob};
+use crate::{ToolNode, ToolNodeError};
 
 const POLL_EVERY: Duration = Duration::from_secs(2);
 const MAX_WAIT_AFTER_ERRORS: Duration = Duration::from_secs(30);
@@ -61,104 +66,155 @@ async fn operations_after(
         .collect())
 }
 
-/// What syncing any topic with the relay needs.
-#[derive(Clone)]
+/// Where a topic takes in operations that came some other way than
+/// p2panda's own sync, whatever the topic carries.
+#[async_trait::async_trait]
+pub(crate) trait Imports: Send + Sync {
+    /// p2panda checks what arrives and drops what it already has.
+    async fn import(&self, operations: Vec<Operation>) -> Result<(), anyhow::Error>;
+}
+
+#[async_trait::async_trait]
+impl<M: Serialize + Send + Sync + 'static> Imports for StreamPublisher<M> {
+    async fn import(&self, operations: Vec<Operation>) -> Result<(), anyhow::Error> {
+        StreamPublisher::import(self, futures::stream::iter(operations))
+            .await
+            .map_err(|error| anyhow::anyhow!("{error}"))?;
+        Ok(())
+    }
+}
+
+/// What the rest of the node does as the relay sync goes.
+pub(crate) struct RelayHooks {
+    /// Called before a log's operations from this one on are handed to the
+    /// relay: whoever finds an operation there finds its blobs there.
+    pub before_upload: Box<
+        dyn Fn(Topic, AuthorLog, SeqNum) -> BoxFuture<'static, Result<(), anyhow::Error>>
+            + Send
+            + Sync,
+    >,
+    /// Called for whoever wrote an operation that came from the relay: they
+    /// may be online now.
+    pub heard_from: Box<dyn Fn(VerifyingKey) -> BoxFuture<'static, ()> + Send + Sync>,
+}
+
+type Importers = Arc<Mutex<HashMap<Topic, Arc<dyn Imports>>>>;
+/// What the relay held of each topic when last asked.
+type Held = HashMap<Topic, Heights>;
+
+/// The one sync with the relay a node runs, over every topic it has open.
 pub(crate) struct RelaySync {
-    pub relays: Relays,
-    pub peers: Option<Arc<Peers>>,
-    pub logs: SqliteStore,
-    pub store: ToolStore,
-    pub blobs: Blobs,
+    importers: Importers,
+    held: watch::Receiver<Held>,
+    wake: Arc<Notify>,
+    logs: SqliteStore,
+    syncing: AbortHandle,
+}
+
+struct Syncing {
+    relay: Arc<dyn OperationRelay>,
+    logs: SqliteStore,
+    hooks: RelayHooks,
+    importers: Importers,
+    held: watch::Sender<Held>,
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
 impl RelaySync {
-    /// Keeps the topic in step with the relay until the task it gives is
-    /// aborted. What arrives goes in through `importer`.
-    pub(crate) fn start(&self, topic: Topic, importer: StreamPublisher<Envelope>) -> RelayedTopic {
-        let (held_sender, held) = watch::channel(None);
+    pub(crate) fn start(
+        relay: Arc<dyn OperationRelay>,
+        logs: SqliteStore,
+        hooks: RelayHooks,
+    ) -> Self {
+        let importers = Importers::default();
+        let (held_sender, held) = watch::channel(Held::new());
         let wake = Arc::new(Notify::new());
-        let sync = TopicSync {
-            relays: self.relays.clone(),
-            peers: self.peers.clone(),
-            logs: self.logs.clone(),
-            store: self.store.clone(),
-            blobs: self.blobs.clone(),
-            topic,
-            importer,
+        let syncing = Syncing {
+            relay,
+            logs: logs.clone(),
+            hooks,
+            importers: importers.clone(),
             held: held_sender,
         };
-        let task = tokio::spawn(sync.run(wake.clone())).abort_handle();
-        RelayedTopic { wake, held, task }
+        RelaySync {
+            importers,
+            held,
+            logs,
+            syncing: tokio::spawn(syncing.run(wake.clone())).abort_handle(),
+            wake,
+        }
+    }
+
+    /// From now on the topic is kept in step with the relay too. What the
+    /// relay has of it goes in through `importer`.
+    pub(crate) fn add(&self, topic: Topic, importer: impl Imports + 'static) {
+        locked(&self.importers).insert(topic, Arc::new(importer));
+        self.nudge();
+    }
+
+    /// Syncs without waiting for the next round.
+    pub(crate) fn nudge(&self) {
+        self.wake.notify_one();
+    }
+
+    /// Whether the relay holds everything `author` wrote in every topic.
+    pub(crate) async fn holds_all_of(&self, author: VerifyingKey) -> Result<bool, ToolNodeError> {
+        let topics: Vec<Topic> = locked(&self.importers).keys().copied().collect();
+        let held = self.held.borrow().clone();
+        for topic in topics {
+            let Some(held) = held.get(&topic) else {
+                return Ok(false);
+            };
+            let mine = our_heights(&self.logs, &topic)
+                .await
+                .map_err(|error| ToolNodeError::Relay(error.to_string()))?;
+            let delivered = mine
+                .into_iter()
+                .filter(|(log, _)| log.author == author)
+                .all(|(log, height)| held.get(&log).is_some_and(|held| *held >= height));
+            if !delivered {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    pub(crate) fn stop(&self) {
+        self.syncing.abort();
+        locked(&self.importers).clear();
     }
 }
 
-/// One topic kept in step with the relay while it is open.
-pub(crate) struct RelayedTopic {
-    pub wake: Arc<Notify>,
-    /// What the relay held when last asked, `None` before it answered once.
-    held: watch::Receiver<Option<Heights>>,
-    pub task: AbortHandle,
-}
-
-impl RelayedTopic {
-    /// Whether the relay holds everything `author` wrote in the topic.
-    pub(crate) async fn holds_all_of(
+impl Syncing {
+    /// Takes in what the relay has of the topic beyond this device, then
+    /// hands it what this device has beyond the relay. Ours are read before
+    /// what arrives is taken in, so what arrived counts by what came, not by
+    /// the store. Gives what the relay holds of it now.
+    async fn sync_topic(
         &self,
-        logs: &SqliteStore,
         topic: &Topic,
-        author: VerifyingKey,
-    ) -> Result<bool, ToolNodeError> {
-        let Some(held) = self.held.borrow().clone() else {
-            return Ok(false);
-        };
-        let mine = our_heights(logs, topic)
-            .await
-            .map_err(|error| ToolNodeError::Relay(error.to_string()))?;
-        Ok(mine
-            .into_iter()
-            .filter(|(log, _)| log.author == author)
-            .all(|(log, height)| held.get(&log).is_some_and(|held| *held >= height)))
-    }
-}
-
-struct TopicSync {
-    relays: Relays,
-    peers: Option<Arc<Peers>>,
-    logs: SqliteStore,
-    store: ToolStore,
-    blobs: Blobs,
-    topic: Topic,
-    importer: StreamPublisher<Envelope>,
-    held: watch::Sender<Option<Heights>>,
-}
-
-impl TopicSync {
-    /// Takes in what the relay has beyond this device, then hands it what this
-    /// device has beyond the relay. Ours are read before what arrives is
-    /// taken in, so what arrived counts by what came, not by the store.
-    async fn round(&self) -> Result<(), anyhow::Error> {
-        let mut ours = our_heights(&self.logs, &self.topic).await?;
+        importer: &dyn Imports,
+    ) -> Result<Heights, anyhow::Error> {
+        let mut ours = our_heights(&self.logs, topic).await?;
         let theirs = loop {
-            let synced = self.relays.operations.sync(&self.topic, &ours).await?;
+            let synced = self.relay.sync(topic, &ours).await?;
             if synced.operations.is_empty() {
                 break synced.heights;
             }
             for operation in &synced.operations {
                 let height = ours.entry(operation.log()).or_default();
                 *height = (*height).max(operation.seq());
-                // Whoever wrote in the topic may be online now.
-                if let Some(peers) = &self.peers {
-                    peers.meet(operation.header.verifying_key).await;
-                }
+                (self.hooks.heard_from)(operation.header.verifying_key).await;
             }
-            // p2panda checks what arrives and drops what it already has.
             let operations = synced.operations.into_iter().map(Operation::from);
-            self.importer
-                .import(futures::stream::iter(operations))
-                .await
-                .map_err(|error| anyhow::anyhow!("{error}"))?;
+            importer.import(operations.collect()).await?;
         };
-        let mine = our_heights(&self.logs, &self.topic).await?;
+        let mine = our_heights(&self.logs, topic).await?;
         let mut missing = Vec::new();
         let mut held = theirs.clone();
         for (log, height) in mine {
@@ -166,62 +222,42 @@ impl TopicSync {
             if relay_height.is_some_and(|relay_height| relay_height >= height) {
                 continue;
             }
-            // Whoever finds an operation on the relay finds its blobs there.
-            self.upload_blobs_named(&log, relay_height.map_or(0, |height| height + 1))
-                .await?;
+            let from = relay_height.map_or(0, |height| height + 1);
+            (self.hooks.before_upload)(*topic, log, from).await?;
             missing.extend(operations_after(&self.logs, &log, relay_height).await?);
             held.insert(log, height);
         }
         if !missing.is_empty() {
-            self.relays.operations.store(&self.topic, missing).await?;
+            self.relay.store(topic, missing).await?;
         }
-        self.held.send_replace(Some(held));
-        Ok(())
-    }
-
-    /// Hands the relay the blobs the log's operations from `from` on name,
-    /// those this device has. A version names its bundle, and with it every
-    /// blob the bundle is made of.
-    async fn upload_blobs_named(&self, log: &AuthorLog, from: SeqNum) -> Result<(), anyhow::Error> {
-        // A space's control messages are in logs of their own, which name no
-        // blobs.
-        let is_application_log = LogId::from_topic(self.topic) == log.log_id
-            || application_log_id((*self.topic.as_bytes()).into()) == log.log_id;
-        if !is_application_log {
-            return Ok(());
-        }
-        let topic_id = TopicId::from(*self.topic.as_bytes());
-        let is_versions = topic_id == self.store.versions_topic_id();
-        let named = self
-            .store
-            .blobs_in_log(&topic_id, &log.author.to_hex(), u64::from(from))?;
-        for blob in named {
-            let hashes = if is_versions {
-                self.blobs
-                    .bundle_blobs(BundleHash::from(*blob.as_bytes()))
-                    .await
-            } else {
-                vec![iroh_hash(blob)]
-            };
-            for hash in hashes {
-                if self.blobs.has(hash).await {
-                    upload_blob(&self.blobs, self.relays.blobs.as_ref(), hash).await?;
-                }
-            }
-        }
-        Ok(())
+        Ok(held)
     }
 
     async fn run(self, wake: Arc<Notify>) {
         let mut wait = POLL_EVERY;
         loop {
-            match self.round().await {
-                Ok(()) => wait = POLL_EVERY,
-                Err(error) => {
-                    eprintln!("Could not sync {} with the relay: {error}", self.topic);
-                    wait = (wait * 2).min(MAX_WAIT_AFTER_ERRORS);
+            let topics: Vec<(Topic, Arc<dyn Imports>)> = locked(&self.importers)
+                .iter()
+                .map(|(topic, importer)| (*topic, importer.clone()))
+                .collect();
+            let mut all_synced = true;
+            for (topic, importer) in topics {
+                match self.sync_topic(&topic, importer.as_ref()).await {
+                    Ok(held) => self.held.send_modify(|all| {
+                        all.insert(topic, held);
+                    }),
+                    Err(error) => {
+                        eprintln!("Could not sync {topic} with the relay: {error}");
+                        all_synced = false;
+                    }
                 }
             }
+            // It is one relay: when it fails for a topic, all wait longer.
+            wait = if all_synced {
+                POLL_EVERY
+            } else {
+                (wait * 2).min(MAX_WAIT_AFTER_ERRORS)
+            };
             let _ = tokio::time::timeout(wait, wake.notified()).await;
         }
     }
@@ -231,19 +267,17 @@ impl ToolNode {
     /// Whether the relay holds all this device published in the tool, and
     /// with it the blobs it names. False without a relay.
     pub async fn relay_has_all_ours(&self) -> Result<bool, ToolNodeError> {
-        if self.relays.is_none() {
-            return Ok(false);
+        match &self.relay {
+            Some(relay) => relay.holds_all_of(self.credentials.verifying_key()).await,
+            None => Ok(false),
         }
-        self.topics
-            .relay_holds_all_of(self.credentials.verifying_key())
-            .await
     }
 
     /// Closes once the relay holds all this device published, so whoever the
     /// tool is shared with gets it even if the person left right away; after
     /// `limit`, closes anyway and the rest goes next time.
     pub async fn close_once_delivered(&self, limit: Duration) {
-        self.topics.nudge_relay(None).await;
+        self.nudge_relay();
         let deadline = tokio::time::Instant::now() + limit;
         while tokio::time::Instant::now() < deadline {
             match self.relay_has_all_ours().await {
@@ -256,6 +290,12 @@ impl ToolNode {
             }
         }
         self.close().await;
+    }
+
+    pub(crate) fn nudge_relay(&self) {
+        if let Some(relay) = &self.relay {
+            relay.nudge();
+        }
     }
 
     /// Hands every blob of the bundle to the relay. Refused without a relay.

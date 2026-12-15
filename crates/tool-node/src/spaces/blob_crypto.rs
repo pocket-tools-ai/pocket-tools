@@ -70,7 +70,7 @@ impl ToolNode {
     /// there names. Each keeps the type the tool said the bytes are.
     pub(crate) async fn encrypted(
         &self,
-        space: &PrivateSpace,
+        space: &PrivateSpace<Envelope>,
         blobs: Vec<BlobHash>,
     ) -> Result<Vec<BlobHash>, ToolNodeError> {
         let mut encrypted = Vec::with_capacity(blobs.len());
@@ -106,10 +106,10 @@ impl ToolNode {
         let Some(topic) = self.store().operations.topic_naming_blob(blob)? else {
             return Ok(bytes);
         };
-        let Ok(space) = self.private_space(&topic).await else {
+        let Some(open) = self.spaces.get(&topic).await else {
             return Ok(bytes);
         };
-        decrypt(&*space.joined().await?, &bytes)
+        decrypt(&*open.space.joined().await?, &bytes)
             .await
             .map_err(failed)
     }

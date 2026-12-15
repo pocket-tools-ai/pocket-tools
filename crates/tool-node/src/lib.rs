@@ -3,7 +3,7 @@ mod blobs;
 mod envelope;
 mod ephemeral;
 mod node;
-mod open_topics;
+mod open_topic;
 mod peers;
 mod relay;
 mod spaces;

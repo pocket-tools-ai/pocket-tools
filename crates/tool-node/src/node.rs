@@ -10,8 +10,16 @@ use tokio::{
 use tool::{Tool, TopicId};
 
 use crate::{
-    Blobs, Database, Relays, StoreError, ToolStore, blobs::sync::BlobSync, ephemeral::Ephemeral,
-    open_topics::OpenTopics, peers::Peers, relay::sync::RelaySync,
+    Blobs, Database, Envelope, Relays, StoreError, ToolStore, VersionOp,
+    blobs::sync::BlobSync,
+    blobs::upload::upload_named_in_log,
+    envelope::p2panda_topic,
+    ephemeral::Ephemeral,
+    open_topic::{OpenTopic, OpenTopics},
+    peers::Peers,
+    relay::sync::{Imports, RelayHooks, RelaySync},
+    spaces::OpenSpaces,
+    versions::publishing::{takes_in_versions, versions_topic},
 };
 
 const DATA_DATABASE: &str = "data.db";
@@ -43,7 +51,15 @@ pub struct ToolNode {
     pub(crate) p2panda: Arc<p2panda::Node>,
     pub(crate) credentials: Credentials,
     pub(crate) store: ToolStore,
-    pub(crate) topics: OpenTopics,
+    /// p2panda's own store of the tool's logs, as signed.
+    pub(crate) logs: SqliteStore,
+    /// Where the tool's author publishes its versions.
+    pub(crate) versions: OpenTopic<VersionOp>,
+    /// The tool's own topics in the open.
+    pub(crate) topics: OpenTopics<Envelope>,
+    /// The tool's own private topics.
+    pub(crate) spaces: OpenSpaces<Envelope>,
+    pub(crate) relay: Option<RelaySync>,
     pub(crate) blob_sync: BlobSync,
     pub(crate) relays: Option<Relays>,
     pub(crate) ephemeral: Ephemeral,
@@ -139,29 +155,55 @@ impl ToolNode {
         let fetching = tokio::spawn(blob_sync.clone().fetch_wanted());
 
         let logs = SqliteStore::from_pool(pool.clone());
-        let relay_sync = relays.clone().map(|relays| RelaySync {
-            relays,
-            peers: peers.clone(),
-            logs: logs.clone(),
-            store: store.clone(),
-            blobs,
+        let relay = relays.clone().map(|relays| {
+            let (store, blob_relay) = (store.clone(), relays.blobs.clone());
+            let hooks = RelayHooks {
+                before_upload: Box::new(move |topic, log, from| {
+                    let (store, blobs, relay) = (store.clone(), blobs.clone(), blob_relay.clone());
+                    Box::pin(async move {
+                        upload_named_in_log(&store, &blobs, relay.as_ref(), topic, log, from).await
+                    })
+                }),
+                heard_from: Box::new({
+                    let peers = peers.clone();
+                    move |author| {
+                        let peers = peers.clone();
+                        Box::pin(async move {
+                            if let Some(peers) = peers {
+                                peers.meet(author).await;
+                            }
+                        })
+                    }
+                }),
+            };
+            RelaySync::start(relays.operations, logs.clone(), hooks)
         });
         let ephemeral = Ephemeral::new(store.clone(), me.to_hex());
         let members_changed = broadcast::channel(MEMBER_CHANGES_KEPT).0;
-        let topics = OpenTopics::new(
-            p2panda.clone(),
-            logs,
-            store.clone(),
-            blob_sync.clone(),
-            relay_sync,
-            ephemeral.clone(),
-            members_changed.clone(),
-        );
+        // The author's versions first: everything else is validated by them.
+        let versions_topic = versions_topic(store.versions_topic_id());
+        let (versions_ephemeral, listening) =
+            ephemeral.listen(&p2panda, &versions_topic, None).await?;
+        let versions = OpenTopic::open(
+            &p2panda,
+            versions_topic.id,
+            takes_in_versions(store.clone(), blob_sync.clone()),
+            versions_ephemeral,
+            listening,
+        )
+        .await?;
+        if let Some(relay) = &relay {
+            relay.add(p2panda_topic(&versions_topic.id), versions.importer());
+        }
         let node = ToolNode {
             p2panda,
             credentials,
             store,
-            topics,
+            logs,
+            versions,
+            topics: OpenTopics::default(),
+            spaces: OpenSpaces::default(),
+            relay,
             blob_sync,
             relays,
             ephemeral,
@@ -179,10 +221,8 @@ impl ToolNode {
         {
             peers.meet(author).await;
         }
-        // The author's versions first: everything else is validated by them.
-        node.topics.open_versions().await?;
         for topic in node.store.operations.topics()? {
-            node.topics.open(&topic).await?;
+            node.open_topic(&topic).await?;
         }
         Ok(node)
     }
@@ -196,13 +236,30 @@ impl ToolNode {
         &self.store
     }
 
+    /// From now on the topic is kept in step with the relay too, if there
+    /// is one.
+    pub(crate) fn relay_topic(&self, topic_id: TopicId, importer: impl Imports + 'static) {
+        if let Some(relay) = &self.relay {
+            relay.add(p2panda_topic(&topic_id), importer);
+        }
+    }
+
     /// Closes every topic and the connection. The node itself goes away with
     /// the last reference to it.
     pub async fn close(&self) {
         for task in self.tasks.lock().await.drain(..) {
             task.abort();
         }
-        self.topics.close().await;
+        if let Some(relay) = &self.relay {
+            relay.stop();
+        }
+        self.versions.close().await;
+        for open in self.topics.take_all().await {
+            open.close().await;
+        }
+        for open in self.spaces.take_all().await {
+            open.close().await;
+        }
         close_connection(&self.p2panda).await;
         self.pool.close().await;
     }

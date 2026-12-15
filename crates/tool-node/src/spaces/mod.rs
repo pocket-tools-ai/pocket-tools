@@ -1,4 +1,7 @@
 pub(crate) mod blob_crypto;
+mod open_space;
+
+pub(crate) use open_space::{OpenSpace, OpenSpaces};
 
 use p2panda::spaces::{AccessLevel, ActorId, Space};
 use tokio::sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast, watch};
@@ -7,7 +10,7 @@ use std::{str::FromStr, sync::Arc, time::Duration};
 
 use tool::api::Member;
 
-use crate::{Envelope, StoreError, ToolNode, ToolNodeError, Topic, TopicId};
+use crate::{Envelope, StoreError, ToolNode, ToolNodeError, Topic, TopicId, open_topic::Payload};
 
 pub(crate) fn space_error(error: impl std::fmt::Display) -> ToolNodeError {
     ToolNodeError::Space(error.to_string())
@@ -15,15 +18,15 @@ pub(crate) fn space_error(error: impl std::fmt::Display) -> ToolNodeError {
 
 /// A private topic as this device is subscribed to it: p2panda's space once this
 /// device is in it, and who else is.
-pub(crate) struct PrivateSpace {
-    topic: TopicId,
-    pub joined: Mutex<Option<Space<Envelope>>>,
+pub(crate) struct PrivateSpace<M: Payload> {
+    pub topic: TopicId,
+    pub joined: Mutex<Option<Space<M>>>,
     pub members: watch::Sender<Vec<Member>>,
     /// The node's: told this topic each time its members change.
     members_changed: broadcast::Sender<TopicId>,
 }
 
-impl PrivateSpace {
+impl<M: Payload> PrivateSpace<M> {
     pub fn new(topic: TopicId, members_changed: broadcast::Sender<TopicId>) -> Self {
         PrivateSpace {
             topic,
@@ -34,7 +37,7 @@ impl PrivateSpace {
     }
 
     /// p2panda's space, once this device is in it.
-    pub async fn joined(&self) -> Result<MappedMutexGuard<'_, Space<Envelope>>, ToolNodeError> {
+    pub async fn joined(&self) -> Result<MappedMutexGuard<'_, Space<M>>, ToolNodeError> {
         MutexGuard::try_map(self.joined.lock().await, Option::as_mut)
             .map_err(|_| space_error("this device is not in that topic yet"))
     }
@@ -117,7 +120,25 @@ impl ToolNode {
             .store
             .operations
             .space(topic_type, TopicId::from(*created.id().as_bytes()))?;
-        self.topics.open_created(&topic, created, events).await?;
+        let space = Arc::new(PrivateSpace::new(topic.id, self.members_changed.clone()));
+        let (ephemeral, listening) = self
+            .ephemeral
+            .listen(&self.p2panda, &topic, Some(space.clone()))
+            .await?;
+        let opening = async {
+            Ok(OpenSpace::created(
+                space,
+                created,
+                events,
+                self.takes_in(topic.id),
+                self.logs.clone(),
+                ephemeral,
+                listening,
+            )
+            .await)
+        };
+        let open = self.spaces.get_or_open(topic.id, opening).await?;
+        self.relay_topic(topic.id, open.importer());
         Ok(topic)
     }
 
@@ -129,18 +150,46 @@ impl ToolNode {
         topic_id: TopicId,
     ) -> Result<Topic, ToolNodeError> {
         let topic = self.store.operations.space(topic_type, topic_id)?;
-        self.topics.open(&topic).await?;
+        self.open_topic(&topic).await?;
         Ok(topic)
     }
 
-    pub(crate) async fn private_space(
+    /// Starts syncing a private topic someone shared, unless it is open
+    /// already: pending until someone in it adds this device.
+    pub(crate) async fn wait_to_join(&self, topic: &Topic) -> Result<(), ToolNodeError> {
+        let opening = async {
+            let space = Arc::new(PrivateSpace::new(topic.id, self.members_changed.clone()));
+            let (ephemeral, listening) = self
+                .ephemeral
+                .listen(&self.p2panda, topic, Some(space.clone()))
+                .await?;
+            let open = OpenSpace::wait_to_join(
+                &self.p2panda,
+                space,
+                self.takes_in(topic.id),
+                self.logs.clone(),
+                ephemeral,
+                listening,
+            )
+            .await?;
+            self.relay_topic(topic.id, open.importer());
+            Ok(open)
+        };
+        self.spaces.get_or_open(topic.id, opening).await?;
+        Ok(())
+    }
+
+    async fn open_space(
         &self,
         topic_id: &TopicId,
-    ) -> Result<Arc<PrivateSpace>, ToolNodeError> {
-        self.topics
-            .space(topic_id)
-            .await?
-            .ok_or_else(|| space_error(format!("{topic_id} is not private")))
+    ) -> Result<Arc<OpenSpace<Envelope>>, ToolNodeError> {
+        if let Some(open) = self.spaces.get(topic_id).await {
+            return Ok(open);
+        }
+        Err(match self.topics.get(topic_id).await {
+            Some(_) => space_error(format!("{topic_id} is not private")),
+            None => StoreError::UnknownTopic(topic_id.to_string()).into(),
+        })
     }
 
     /// What someone else needs to add this device to a private topic.
@@ -175,15 +224,15 @@ impl ToolNode {
             .register_member(member)
             .await
             .map_err(space_error)?;
-        let space = self.private_space(topic_id).await?;
-        space
+        let open = self.open_space(topic_id).await?;
+        open.space
             .joined()
             .await?
             .add(member_id, access)
             .await
             .map_err(space_error)?;
-        space.refresh_members().await;
-        self.topics.nudge_relay(Some(topic_id)).await;
+        open.space.refresh_members().await;
+        self.nudge_relay();
         Ok(member_id.to_hex())
     }
 
@@ -194,15 +243,15 @@ impl ToolNode {
         member: &str,
     ) -> Result<(), ToolNodeError> {
         let member = p2panda_core::identity::VerifyingKey::from_str(member).map_err(space_error)?;
-        let space = self.private_space(topic_id).await?;
-        space
+        let open = self.open_space(topic_id).await?;
+        open.space
             .joined()
             .await?
             .remove(member)
             .await
             .map_err(space_error)?;
-        space.refresh_members().await;
-        self.topics.nudge_relay(Some(topic_id)).await;
+        open.space.refresh_members().await;
+        self.nudge_relay();
         Ok(())
     }
 
@@ -216,6 +265,6 @@ impl ToolNode {
         &self,
         topic_id: &TopicId,
     ) -> Result<watch::Receiver<Vec<Member>>, ToolNodeError> {
-        Ok(self.private_space(topic_id).await?.members.subscribe())
+        Ok(self.open_space(topic_id).await?.space.members.subscribe())
     }
 }

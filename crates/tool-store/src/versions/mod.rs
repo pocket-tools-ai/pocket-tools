@@ -70,7 +70,7 @@ pub enum RequestState {
 
 /// What is published in the versions topic. It travels as the type and
 /// payload of an operation like any other; here it is one of these.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VersionOp {
     /// The tool's author publishes a version, taking in the change request
     /// `accepts` if it does.

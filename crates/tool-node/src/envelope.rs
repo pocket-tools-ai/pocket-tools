@@ -35,3 +35,11 @@ pub(crate) fn signed_op(header: &Header, envelope: Envelope) -> (u64, Op) {
     };
     (u64::from(header.seq_num), op)
 }
+
+pub(crate) fn p2panda_topic(topic_id: &tool::TopicId) -> p2panda::Topic {
+    p2panda::Topic::from(*topic_id.as_bytes())
+}
+
+pub(crate) fn publish_error(error: impl std::fmt::Display) -> crate::ToolNodeError {
+    crate::ToolNodeError::Publish(error.to_string())
+}
