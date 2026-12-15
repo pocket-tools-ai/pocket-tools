@@ -61,7 +61,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     until_writable(&joan).await;
     joan.topic("items", "").await.unwrap();
     let op = until("the operation arrives", async || {
-        let logs = joan.store().logs(&items.id).unwrap();
+        let logs = joan.store().operations.logs(&items.id).unwrap();
         logs.into_iter()
             .flat_map(|log| log.ops)
             .find(|op| op.hash == named)
@@ -271,6 +271,7 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
         .unwrap();
     let op = marta
         .store()
+        .operations
         .logs(topic)
         .unwrap()
         .into_iter()

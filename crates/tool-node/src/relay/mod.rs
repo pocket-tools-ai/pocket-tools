@@ -211,4 +211,3 @@ pub(crate) async fn download_blob(
         .await
         .map_err(|error| Missed::Failed(format!("it does not match its hash: {error}")))
 }
-

@@ -1,11 +1,15 @@
-use std::path::Path;
+use std::{
+    path::Path,
+    sync::{Arc, Mutex, MutexGuard},
+};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
 use tool::{BlobHash, TopicId};
 
-use super::Status;
-use crate::{Op, Topic};
+use tool::Op;
+
+use super::{Status, Topic, versions};
 
 #[derive(thiserror::Error, Debug)]
 pub enum DatabaseError {
@@ -45,8 +49,7 @@ CREATE TABLE IF NOT EXISTS operations (
     timestamp INTEGER NOT NULL,
     -- received | valid | rejected
     status TEXT NOT NULL,
-    -- The hash of the rules files it was written under, as its envelope
-    -- says. Empty for a tool's versions.
+    -- The hash of the rules files it was written under, as its author says.
     rules TEXT NOT NULL,
     -- The blobs it names, as a JSON list of hashes.
     blobs TEXT NOT NULL,
@@ -60,7 +63,24 @@ CREATE TABLE IF NOT EXISTS blob_types (
 ";
 
 pub struct Database {
-    connection: Connection,
+    pub(crate) connection: Connection,
+}
+
+/// The one database a tool's stores share. Cheap to clone: every clone is
+/// the same database.
+#[derive(Clone)]
+pub(crate) struct SharedDatabase(Arc<Mutex<Database>>);
+
+impl SharedDatabase {
+    pub(crate) fn new(database: Database) -> Self {
+        SharedDatabase(Arc::new(Mutex::new(database)))
+    }
+
+    pub(crate) fn lock(&self) -> MutexGuard<'_, Database> {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
 }
 
 impl Database {
@@ -74,6 +94,7 @@ impl Database {
 
     fn prepared(connection: Connection) -> Result<Self, DatabaseError> {
         connection.execute_batch(SCHEMA)?;
+        connection.execute_batch(versions::store::SCHEMA)?;
         Ok(Database { connection })
     }
 

@@ -191,11 +191,11 @@ impl TopicSync {
             return Ok(());
         }
         let topic_id = TopicId::from(*self.topic.as_bytes());
-        let is_versions = topic_id == self.store.tool().versions_topic_id();
+        let is_versions = topic_id == self.store.versions_topic_id();
         let named = self
             .store
             .blobs_in_log(&topic_id, &log.author.to_hex(), u64::from(from))?;
-        for blob in named.into_iter().flat_map(|(_, blobs)| blobs) {
+        for blob in named {
             let hashes = if is_versions {
                 self.blobs
                     .bundle_blobs(BundleHash::from(*blob.as_bytes()))

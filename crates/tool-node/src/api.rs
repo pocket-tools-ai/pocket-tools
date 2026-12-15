@@ -6,12 +6,12 @@ use tool::{
     api::{LoggedOp, Member, ToolBackend, TopicLog},
 };
 
-use crate::{NodeError, ToolNode, ToolNodeError, Topic};
+use crate::{StoreError, ToolNode, ToolNodeError, Topic};
 
 fn topic_id(topic: &str) -> Result<TopicId, ToolNodeError> {
     topic
         .parse()
-        .map_err(|_| NodeError::UnknownTopic(topic.to_string()).into())
+        .map_err(|_| StoreError::UnknownTopic(topic.to_string()).into())
 }
 
 // On `&ToolNode`, since a node is shared by whoever works on it. A method of
@@ -26,7 +26,7 @@ impl ToolBackend for &ToolNode {
     }
 
     async fn list_topics(&mut self) -> Result<Vec<Topic>, ToolNodeError> {
-        Ok(self.store().topics()?)
+        Ok(self.store().operations.topics()?)
     }
 
     async fn topic(&mut self, topic_type: &str, key: &str) -> Result<String, ToolNodeError> {
@@ -35,7 +35,10 @@ impl ToolBackend for &ToolNode {
     }
 
     async fn all_logs_for_topic(&mut self, topic: &str) -> Result<Vec<TopicLog>, ToolNodeError> {
-        Ok(self.store().all_logs_for_topic(&topic_id(topic)?)?)
+        Ok(self
+            .store()
+            .operations
+            .all_logs_for_topic(&topic_id(topic)?)?)
     }
 
     async fn get_log(
@@ -47,6 +50,7 @@ impl ToolBackend for &ToolNode {
     ) -> Result<Vec<LoggedOp>, ToolNodeError> {
         Ok(self
             .store()
+            .operations
             .get_log(&topic_id(topic)?, log_id, start, end)?)
     }
 
@@ -58,7 +62,9 @@ impl ToolBackend for &ToolNode {
         end: Option<u64>,
     ) -> Result<Vec<LoggedOp>, ToolNodeError> {
         let store = self.store();
-        Ok(store.get_log_by_timestamp(&topic_id(topic)?, log_id, start, end)?)
+        Ok(store
+            .operations
+            .get_log_by_timestamp(&topic_id(topic)?, log_id, start, end)?)
     }
 
     async fn store_blob(&mut self, bytes: Vec<u8>, mime: &str) -> Result<BlobHash, ToolNodeError> {

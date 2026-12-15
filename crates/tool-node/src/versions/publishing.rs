@@ -1,7 +1,6 @@
 use tool::{BundleHash, RulesHash};
 
-use super::VersionOp;
-use crate::{Envelope, ToolNode, ToolNodeError};
+use crate::{Envelope, ToolNode, ToolNodeError, VersionOp};
 
 impl ToolNode {
     /// Publishes a version of the tool, as its author: this bundle, whose
@@ -53,17 +52,22 @@ impl ToolNode {
     }
 
     async fn publish_version_op(&self, version_op: VersionOp) -> Result<String, ToolNodeError> {
-        let deps = self
-            .store()
-            .prepare_version_op(&self.author(), &version_op)?;
+        self.store()
+            .versions
+            .validate_draft(&self.author(), &version_op)?;
         let envelope = Envelope {
-            deps,
+            // What it answers or was made on is all it builds on.
+            deps: version_op
+                .refers_to()
+                .map(str::to_string)
+                .into_iter()
+                .collect(),
             op_type: version_op.op_type().to_string(),
             payload: version_op.payload(),
             blobs: version_op.blobs(),
             rules: String::new(),
         };
-        let topic = self.store().tool().versions_topic_id();
+        let topic = self.store().versions_topic_id();
         self.topics.publish(&topic, envelope).await
     }
 }

@@ -51,7 +51,7 @@ pub enum ToolsError {
     #[error(transparent)]
     ToolNode(#[from] tool_node::ToolNodeError),
     #[error(transparent)]
-    Store(#[from] tool_node::NodeError),
+    Store(#[from] tool_node::StoreError),
 }
 
 /// The tools on this device: the bundles they run, each compiled once, and the

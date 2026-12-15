@@ -5,7 +5,7 @@ use std::{path::Path, time::Duration};
 use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
 use tool_node::{
-    Credentials, NodeError, Op, Rejection, ToolNode, ToolNodeError, TopicId, testing::MemRelay,
+    Credentials, Op, Rejection, StoreError, ToolNode, ToolNodeError, TopicId, testing::MemRelay,
 };
 
 /// The list on its author's device.
@@ -21,6 +21,7 @@ async fn open_through(dir: &Path, credentials: &Credentials, relay: &MemRelay) -
 /// What `author` published in the topic, as this node has it now.
 fn ops_by(node: &ToolNode, topic: &TopicId, author: &str) -> Vec<Op> {
     node.store()
+        .operations
         .logs(topic)
         .unwrap()
         .into_iter()
@@ -140,7 +141,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         .await;
     assert!(matches!(
         blank,
-        Err(ToolNodeError::Node(NodeError::Rejected(Rejection::Rules(
+        Err(ToolNodeError::Node(StoreError::Rejected(Rejection::Rules(
             tool::Rejection::NotTrue(_)
         ))))
     ));
@@ -149,7 +150,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         .await;
     assert!(matches!(
         wrong_shape,
-        Err(ToolNodeError::Node(NodeError::Rejected(Rejection::Rules(
+        Err(ToolNodeError::Node(StoreError::Rejected(Rejection::Rules(
             tool::Rejection::Schema(_)
         ))))
     ));
@@ -377,11 +378,11 @@ async fn private_and_public_topics_are_reached_differently() {
     let node = open(dir.path(), &Credentials::generate()).await;
     assert!(matches!(
         node.create_space("items").await,
-        Err(ToolNodeError::Node(NodeError::PublicTopicType(_)))
+        Err(ToolNodeError::Node(StoreError::PublicTopicType(_)))
     ));
     assert!(matches!(
         node.topic("secrets", "").await,
-        Err(ToolNodeError::Node(NodeError::PrivateTopicType(_)))
+        Err(ToolNodeError::Node(StoreError::PrivateTopicType(_)))
     ));
     node.close().await;
 }

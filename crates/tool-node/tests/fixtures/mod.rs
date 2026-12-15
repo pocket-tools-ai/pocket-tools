@@ -45,9 +45,9 @@ pub fn version_op(tool: &Tool, hash: &str, seq: u64, deps: &[&str]) -> tool_node
 /// Publishes the version these fixtures' operations are written under, as
 /// the author's device does when the tool is created.
 pub fn released(store: ToolStore) -> ToolStore {
-    let versions = store.versions_topic();
+    let versions = store.versions_topic_id();
     let version = version_op(store.tool(), VERSION, 0, &[]);
-    store.receive(&versions.id, 0, &version).unwrap();
+    store.receive(&versions, 0, &version).unwrap();
     store
 }
 
@@ -79,7 +79,7 @@ pub async fn open_list_through(
     let node = tool_node::ToolNode::open(tool, credentials.clone(), blobs, relays, None, dir)
         .await
         .unwrap();
-    if node.author() == author && node.store().versions().unwrap().is_empty() {
+    if node.author() == author && node.store().versions.published().unwrap().is_empty() {
         node.publish_version(bundle, rules, None).await.unwrap();
     }
     node
@@ -104,7 +104,7 @@ pub async fn blobs_in(dir: &std::path::Path) -> tool_node::Blobs {
 /// Waits until the author's version has reached the device, so it can write.
 pub async fn until_writable(node: &tool_node::ToolNode) {
     tokio::time::timeout(std::time::Duration::from_secs(30), async {
-        while !node.store().can_write().unwrap() {
+        while !node.store().versions.can_write().unwrap() {
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
     })

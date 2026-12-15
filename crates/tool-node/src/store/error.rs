@@ -1,6 +1,6 @@
 use tool::UnknownOpType;
 
-use crate::DatabaseError;
+use super::{database::DatabaseError, versions::VersionRejection};
 
 /// Why an operation this device is about to write is refused.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
@@ -8,11 +8,11 @@ pub enum Rejection {
     #[error(transparent)]
     Rules(#[from] tool::Rejection),
     #[error(transparent)]
-    Version(#[from] crate::versions::VersionRejection),
+    Version(#[from] VersionRejection),
 }
 
 #[derive(thiserror::Error, Debug)]
-pub enum NodeError {
+pub enum StoreError {
     #[error("there is no topic {0} in this tool")]
     UnknownTopic(String),
     #[error("topic type {0} is private: start one with createSpace, or join one with joinSpace")]
@@ -33,4 +33,10 @@ pub enum NodeError {
     NobodysTool,
     #[error(transparent)]
     Database(#[from] DatabaseError),
+}
+
+impl From<rusqlite::Error> for StoreError {
+    fn from(error: rusqlite::Error) -> Self {
+        StoreError::Database(error.into())
+    }
 }

@@ -10,7 +10,7 @@ use tokio::{
 use tool::{Tool, TopicId};
 
 use crate::{
-    Blobs, Database, NodeError, Relays, ToolStore, blobs::sync::BlobSync, ephemeral::Ephemeral,
+    Blobs, Database, Relays, StoreError, ToolStore, blobs::sync::BlobSync, ephemeral::Ephemeral,
     open_topics::OpenTopics, peers::Peers, relay::sync::RelaySync,
 };
 
@@ -32,7 +32,7 @@ pub enum ToolNodeError {
     #[error("the tool's blobs could not be kept or fetched: {0}")]
     Blobs(String),
     #[error(transparent)]
-    Node(#[from] NodeError),
+    Node(#[from] StoreError),
 }
 
 /// Everything one tool has on this device, running while the tool is open:
@@ -180,8 +180,8 @@ impl ToolNode {
             peers.meet(author).await;
         }
         // The author's versions first: everything else is validated by them.
-        node.topics.open(&node.store.versions_topic()).await?;
-        for topic in node.store.topics()? {
+        node.topics.open_versions().await?;
+        for topic in node.store.operations.topics()? {
             node.topics.open(&topic).await?;
         }
         Ok(node)

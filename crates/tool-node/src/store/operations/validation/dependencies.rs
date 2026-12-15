@@ -1,4 +1,4 @@
-use crate::{Database, DatabaseError, Status, StoredOp};
+use crate::store::{Database, DatabaseError, Status, StoredOp};
 
 pub use super::Verdict;
 

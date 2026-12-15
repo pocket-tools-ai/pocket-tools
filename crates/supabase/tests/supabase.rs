@@ -143,13 +143,14 @@ async fn devices_never_online_together_catch_up_through_supabase() {
 
     let (joan, _) = open_list(joans_dir.path(), &Credentials::generate(), &martas).await;
     until("Joan can write", async || {
-        joan.store().can_write().unwrap().then_some(())
+        joan.store().versions.can_write().unwrap().then_some(())
     })
     .await;
     joan.topic("items", "").await.unwrap();
     let texts = until("Marta's items arrive", async || {
         let texts: Vec<String> = joan
             .store()
+            .operations
             .logs(&items.id)
             .unwrap()
             .into_iter()

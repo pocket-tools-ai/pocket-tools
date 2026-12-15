@@ -6,7 +6,7 @@ use fixtures::{list_rules, list_tool, published, released};
 use futures::{Stream, StreamExt};
 use serde_json::json;
 use tool_node::{
-    Database, Log, LoggedOp, NewOperations, NodeError, Op, Rejection, ToolStore, Topic, TopicId,
+    Database, Log, LoggedOp, NewOperations, Op, Rejection, StoreError, ToolStore, Topic, TopicId,
     TopicLog,
 };
 
@@ -26,7 +26,7 @@ async fn next<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> T {
 }
 
 fn new_operations(tool: &ToolStore) -> impl Stream<Item = NewOperations> + Unpin {
-    let told = tool.new_operations();
+    let told = tool.operations.new_operations();
     Box::pin(futures::stream::unfold(told, |mut told| async move {
         told.recv().await.ok().map(|new| (new, told))
     }))
@@ -70,23 +70,24 @@ async fn stays_quiet<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> bool {
 #[tokio::test]
 async fn each_topic_is_listed_once_in_the_order_it_was_opened() {
     let tool = list();
-    assert_eq!(tool.topics().unwrap(), Vec::new());
+    assert_eq!(tool.operations.topics().unwrap(), Vec::new());
 
-    let shared = tool.topic("items", "").unwrap();
-    let second = tool.topic("items", "weekend").unwrap();
-    tool.topic("items", "").unwrap();
-    assert_eq!(tool.topics().unwrap(), vec![shared, second]);
+    let shared = tool.operations.topic("items", "").unwrap();
+    let second = tool.operations.topic("items", "weekend").unwrap();
+    tool.operations.topic("items", "").unwrap();
+    assert_eq!(tool.operations.topics().unwrap(), vec![shared, second]);
 }
 
 #[tokio::test]
 async fn a_tool_never_writes_a_group_change() {
     let tool = list();
     let secrets = tool
+        .operations
         .space("secrets", TopicId::from(blake3::hash(b"a space")))
         .unwrap()
         .id;
 
-    let forged = tool.prepare(
+    let forged = tool.operations.prepare(
         &secrets,
         "me",
         "add-member",
@@ -95,7 +96,7 @@ async fn a_tool_never_writes_a_group_change() {
     );
     assert!(matches!(
         forged,
-        Err(NodeError::Rejected(Rejection::Rules(
+        Err(StoreError::Rejected(Rejection::Rules(
             tool::Rejection::GroupOp(_)
         )))
     ));
@@ -103,28 +104,31 @@ async fn a_tool_never_writes_a_group_change() {
     // Nor is one somebody else wrote taken in, whatever it says.
     let theirs = published("joan", 0, "add-member", json!({ "member": "joan" }), &[]);
     tool.receive(&secrets, 0, &theirs).unwrap();
-    assert!(tool.logs(&secrets).unwrap().is_empty());
+    assert!(tool.operations.logs(&secrets).unwrap().is_empty());
 }
 
 #[tokio::test]
 async fn a_topic_must_be_of_one_of_the_tools_types() {
-    let refused = list().topic("songs", "");
-    assert!(matches!(refused, Err(NodeError::UnknownTopicType(_))));
+    let refused = list().operations.topic("songs", "");
+    assert!(matches!(refused, Err(StoreError::UnknownTopicType(_))));
 }
 
 #[tokio::test]
 async fn a_log_is_read_by_position() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().id;
-    assert_eq!(tool.all_logs_for_topic(&topic).unwrap(), Vec::new());
+    let topic = tool.operations.topic("items", "").unwrap().id;
+    assert_eq!(
+        tool.operations.all_logs_for_topic(&topic).unwrap(),
+        Vec::new()
+    );
     for (seq, text) in ["pomes", "pa", "oli"].into_iter().enumerate() {
         marta_adds(&tool, &topic, seq as u64, text);
     }
 
-    let logs = tool.all_logs_for_topic(&topic).unwrap();
+    let logs = tool.operations.all_logs_for_topic(&topic).unwrap();
     assert_eq!(logs, vec![TopicLog::of_author("marta", 3)]);
     let log = &logs[0].log_id;
-    let read = |start, end| tool.get_log(&topic, log, start, end).unwrap();
+    let read = |start, end| tool.operations.get_log(&topic, log, start, end).unwrap();
     assert_eq!(texts_at(&read(0, 3)), [(0, "pomes"), (1, "pa"), (2, "oli")]);
     assert_eq!(texts_at(&read(1, 2)), [(1, "pa")]);
     assert_eq!(texts_at(&read(2, 100)), [(2, "oli")]);
@@ -135,14 +139,15 @@ async fn a_log_is_read_by_position() {
 #[tokio::test]
 async fn a_log_is_read_by_timestamp_with_either_side_open() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().id;
+    let topic = tool.operations.topic("items", "").unwrap().id;
     // The fixture stamps each operation with its sequence number.
     for (seq, text) in ["pomes", "pa", "oli"].into_iter().enumerate() {
         marta_adds(&tool, &topic, seq as u64, text);
     }
 
     let read = |start, end| {
-        tool.get_log_by_timestamp(&topic, "marta", start, end)
+        tool.operations
+            .get_log_by_timestamp(&topic, "marta", start, end)
             .unwrap()
     };
     assert_eq!(texts_at(&read(Some(1), Some(2))), [(1, "pa")]);
@@ -154,7 +159,7 @@ async fn a_log_is_read_by_timestamp_with_either_side_open() {
 #[tokio::test]
 async fn a_log_that_gets_new_operations_is_told_with_its_length() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().id;
+    let topic = tool.operations.topic("items", "").unwrap().id;
     marta_adds(&tool, &topic, 0, "pomes");
 
     // What was there before is read, not told.
@@ -164,7 +169,7 @@ async fn a_log_that_gets_new_operations_is_told_with_its_length() {
     marta_adds(&tool, &topic, 1, "pa");
     assert_eq!(next(&mut told).await, grown(&topic, "marta", 2));
 
-    let other_topic = tool.topic("items", "other").unwrap().id;
+    let other_topic = tool.operations.topic("items", "other").unwrap().id;
     tool.receive(
         &other_topic,
         0,
@@ -178,7 +183,7 @@ async fn a_log_that_gets_new_operations_is_told_with_its_length() {
 #[tokio::test]
 async fn what_the_rules_refuse_never_shows() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().id;
+    let topic = tool.operations.topic("items", "").unwrap().id;
     tool.receive(
         &topic,
         0,
@@ -192,13 +197,13 @@ async fn what_the_rules_refuse_never_shows() {
     )
     .unwrap();
 
-    assert_eq!(tool.logs(&topic).unwrap(), Vec::new());
+    assert_eq!(tool.operations.logs(&topic).unwrap(), Vec::new());
 }
 
 #[tokio::test]
 async fn validate_can_look_at_what_an_operation_refers_to() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().id;
+    let topic = tool.operations.topic("items", "").unwrap().id;
     tool.receive(
         &topic,
         0,
@@ -231,6 +236,7 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
     .unwrap();
 
     let authors: Vec<_> = tool
+        .operations
         .logs(&topic)
         .unwrap()
         .into_iter()
@@ -245,9 +251,9 @@ async fn data_survives_reopening_the_file() {
     let database = dir.path().join("node.db");
     let open = || Database::open(&database).map(list_with);
 
-    let topic = open().unwrap().topic("items", "").unwrap();
+    let topic = open().unwrap().operations.topic("items", "").unwrap();
 
-    assert_eq!(open().unwrap().topics().unwrap(), vec![topic]);
+    assert_eq!(open().unwrap().operations.topics().unwrap(), vec![topic]);
 }
 
 fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {
@@ -266,7 +272,7 @@ fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> Op {
 #[tokio::test]
 async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().id;
+    let topic = tool.operations.topic("items", "").unwrap().id;
     let mut told = new_operations(&tool);
 
     tool.receive(&topic, 1, &from_peer("j1", 1, "pa", &["j0"]))
@@ -276,13 +282,13 @@ async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
     tool.receive(&topic, 0, &from_peer("j0", 0, "pomes", &[]))
         .unwrap();
     assert_eq!(next(&mut told).await, grown(&topic, "joan", 2));
-    assert_eq!(hashes(tool.logs(&topic).unwrap()), ["j0", "j1"]);
+    assert_eq!(hashes(tool.operations.logs(&topic).unwrap()), ["j0", "j1"]);
 }
 
 #[tokio::test]
 async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
     let tool = list();
-    let topic = tool.topic("items", "").unwrap().id;
+    let topic = tool.operations.topic("items", "").unwrap().id;
 
     tool.receive(&topic, 0, &from_peer("j0", 0, "pomes", &[]))
         .unwrap();
@@ -291,18 +297,18 @@ async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
     tool.receive(&topic, 2, &from_peer("j2", 2, "oli", &["j1"]))
         .unwrap();
 
-    assert_eq!(hashes(tool.logs(&topic).unwrap()), ["j0"]);
+    assert_eq!(hashes(tool.operations.logs(&topic).unwrap()), ["j0"]);
 }
 
 #[tokio::test]
 async fn the_same_type_and_key_give_the_same_topic_on_every_device() {
     let martas = list();
     let joans = list();
-    let on_martas = martas.topic("items", "").unwrap();
-    let on_joans = joans.topic("items", "").unwrap();
+    let on_martas = martas.operations.topic("items", "").unwrap();
+    let on_joans = joans.operations.topic("items", "").unwrap();
     assert_eq!(on_martas, on_joans);
 
-    let keyed = martas.topic("items", "weekend").unwrap();
+    let keyed = martas.operations.topic("items", "weekend").unwrap();
     assert_ne!(keyed.id, on_martas.id);
 }
 
@@ -312,16 +318,16 @@ async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
     let unsubscribed = tool_node::TopicId::from(blake3::hash(b"someone else's topic"));
 
     let received = tool.receive(&unsubscribed, 0, &from_peer("j0", 0, "pomes", &[]));
-    assert!(matches!(received, Err(NodeError::UnknownTopic(_))));
+    assert!(matches!(received, Err(StoreError::UnknownTopic(_))));
 
-    let prepared = tool.prepare(
+    let prepared = tool.operations.prepare(
         &unsubscribed,
         "me",
         "add-item",
         &json!({ "text": "pa" }),
         &[],
     );
-    assert!(matches!(prepared, Err(NodeError::UnknownTopic(_))));
+    assert!(matches!(prepared, Err(StoreError::UnknownTopic(_))));
 }
 
 #[tokio::test]
@@ -343,6 +349,7 @@ async fn work_left_unfinished_is_finished_on_opening() {
 
     let reopened = list_with(database);
     let texts: Vec<_> = reopened
+        .operations
         .logs(&topic.id)
         .unwrap()
         .into_iter()

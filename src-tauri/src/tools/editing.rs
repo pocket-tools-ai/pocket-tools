@@ -7,7 +7,7 @@
 use serde::Serialize;
 
 use tool::{BundleHash, ToolBundle};
-use tool_node::{Member, NodeError, Op, Topic};
+use tool_node::{Member, StoreError, Op, Topic};
 
 use super::{Tools, ToolsError, versions::next_version};
 
@@ -49,7 +49,7 @@ impl Tools {
         let rules = next.rules_hash();
         let change_request = self
             .with_node(current, async |node| {
-                let versions = node.store().versions()?;
+                let versions = node.store().versions.published()?;
                 let based_on = versions
                     .iter()
                     .rev()
@@ -79,8 +79,8 @@ impl Tools {
         let tool = self.get(tool_id).await?;
         let read = self.with_node(tool, async |node| {
             let mut data = Vec::new();
-            for topic in node.store().topics()? {
-                let logs = node.store().logs(&topic.id)?;
+            for topic in node.store().operations.topics()? {
+                let logs = node.store().operations.logs(&topic.id)?;
                 let mut ops: Vec<Op> = logs.into_iter().flat_map(|log| log.ops).collect();
                 // Stable, so each author's operations keep their order.
                 ops.sort_by_key(|op| op.timestamp);
@@ -94,7 +94,7 @@ impl Tools {
                     members,
                 });
             }
-            Ok::<_, NodeError>(data)
+            Ok::<_, StoreError>(data)
         });
         Ok(read.await??)
     }

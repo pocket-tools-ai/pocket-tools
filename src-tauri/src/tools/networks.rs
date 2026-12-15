@@ -200,7 +200,7 @@ impl Tools {
     /// Each log of the node's that gets new operations is told to its tool,
     /// until the task this gives is aborted, as its network closes.
     fn announce_new_operations_of(&self, node: &ToolNode, network: NetworkId) -> JoinHandle<()> {
-        let mut new_operations = node.store().new_operations();
+        let mut new_operations = node.store().operations.new_operations();
         let store = node.store().clone();
         let announce = self.announce_new_operations.clone();
         let tool_id = network.to_string();
@@ -263,7 +263,7 @@ impl Tools {
 }
 
 /// Every log of the tool's own topics, with its length now.
-fn every_log(store: &tool_node::ToolStore) -> Result<Vec<NewOperations>, tool_node::NodeError> {
+fn every_log(store: &tool_node::ToolStore) -> Result<Vec<NewOperations>, tool_node::StoreError> {
     let mut logs = Vec::new();
     for topic in store.topics()? {
         for log in store.all_logs_for_topic(&topic.id)? {
@@ -310,7 +310,7 @@ mod tests {
         assert!(device.tools.node(&compra).await.is_err());
         let versions = device
             .tools
-            .with_node(tool, async |node| node.store().versions().unwrap().len())
+            .with_node(tool, async |node| node.store().versions.published().unwrap().len())
             .await
             .unwrap();
         assert_eq!(versions, 1);

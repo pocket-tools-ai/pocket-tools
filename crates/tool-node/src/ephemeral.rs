@@ -12,7 +12,7 @@ use tokio::{sync::broadcast, task::AbortHandle};
 use tokio_stream::StreamExt;
 use tool::Rejection;
 
-use crate::{NodeError, ToolNode, ToolNodeError, ToolStore, Topic, TopicId, spaces::PrivateSpace};
+use crate::{StoreError, ToolNode, ToolNodeError, ToolStore, Topic, TopicId, spaces::PrivateSpace};
 
 /// What a short-lived message may weigh, as JSON.
 pub const MAX_EPHEMERAL_BYTES: usize = 4 * 1024;
@@ -107,7 +107,7 @@ impl Ephemeral {
         let body: Body = serde_json::from_slice(bytes).ok()?;
         // Under rules the tool's author published, and this device carries.
         let rules = body.rules.parse::<tool::RulesHash>().ok()?;
-        let versions = self.store.versions().ok()?;
+        let versions = self.store.versions.published().ok()?;
         versions.iter().find(|version| version.rules == rules)?;
         validate_message(
             &self.store,
@@ -149,14 +149,14 @@ fn validate_message(
     topic_type: &str,
     message_type: &str,
     payload: &Value,
-) -> Result<(), NodeError> {
+) -> Result<(), StoreError> {
     store
         .tool()
         .validate_ephemeral(rules, topic_type, message_type, payload)
         .map_err(|rejection| match rejection {
-            Rejection::UnknownOpType(unknown) => NodeError::from(unknown),
-            Rejection::Schema(mismatch) => NodeError::EphemeralRefused(mismatch.to_string()),
-            other => NodeError::EphemeralRefused(other.to_string()),
+            Rejection::UnknownOpType(unknown) => StoreError::from(unknown),
+            Rejection::Schema(mismatch) => StoreError::EphemeralRefused(mismatch.to_string()),
+            other => StoreError::EphemeralRefused(other.to_string()),
         })
 }
 
@@ -170,17 +170,18 @@ impl ToolNode {
     ) -> Result<(), ToolNodeError> {
         let store = self.store();
         let topic_type = store
+            .operations
             .topic_type(topic_id)?
-            .ok_or_else(|| NodeError::UnknownTopic(topic_id.to_string()))?;
-        if !store.can_write()? {
-            return Err(NodeError::NoVersion.into());
+            .ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?;
+        if !store.versions.can_write()? {
+            return Err(StoreError::NoVersion.into());
         }
         let rules = store.tool().rules_hash().to_string();
         validate_message(store, &rules, &topic_type, message_type, &payload)?;
         if let Some(space) = self.topics.space(topic_id).await?
             && !may_write(&space, &self.author())
         {
-            return Err(NodeError::EphemeralRefused(
+            return Err(StoreError::EphemeralRefused(
                 "only members who may write in a private topic can send in it".to_string(),
             )
             .into());
@@ -190,9 +191,9 @@ impl ToolNode {
             payload,
             rules,
         })
-        .map_err(|error| NodeError::EphemeralRefused(error.to_string()))?;
+        .map_err(|error| StoreError::EphemeralRefused(error.to_string()))?;
         if body.len() > MAX_EPHEMERAL_BYTES {
-            return Err(NodeError::EphemeralRefused(format!(
+            return Err(StoreError::EphemeralRefused(format!(
                 "it weighs {} bytes, and short-lived messages take up to {MAX_EPHEMERAL_BYTES}",
                 body.len()
             ))

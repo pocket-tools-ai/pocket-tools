@@ -14,7 +14,7 @@ use std::{path::Path, sync::Arc, time::Duration};
 use tokio::sync::broadcast::error::RecvError;
 use tool::{BundleHash, Tool};
 
-use super::Version;
+use crate::Version;
 use crate::{Blobs, Credentials, RelayUrl, Relays, ToolNode, ToolNodeError};
 
 /// Where a device stands with the author's newest version.
@@ -62,7 +62,7 @@ impl ToolNode {
     /// it has arrived: the same tool, with the rules the version names,
     /// carrying the rules of every version before it.
     pub async fn update(&self, running: BundleHash) -> Result<Update, ToolNodeError> {
-        let versions = self.store().versions()?;
+        let versions = self.store().versions.published()?;
         let Some(newest) = versions.last() else {
             return Ok(Update::UpToDate);
         };
@@ -118,10 +118,10 @@ pub async fn published_by_its_author(
             ToolNode::open(tool, credentials, blobs.clone(), relays, iroh_relay, dir).await?;
         // Listening before the first read, so a version that arrives in between
         // is not missed.
-        let mut events = node.store().versions_events();
+        let mut events = node.store().versions.events();
         let arrived = async {
             loop {
-                let versions = node.store().versions();
+                let versions = node.store().versions.published();
                 if versions.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
                     return true;
                 }

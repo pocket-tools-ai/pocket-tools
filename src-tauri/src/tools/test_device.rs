@@ -168,6 +168,7 @@ pub async fn items(device: &Device, tool_id: &str) -> Vec<(String, String)> {
     let topic = node.topic("items", "").await.unwrap();
     let mut items: Vec<(String, String)> = node
         .store()
+        .operations
         .logs(&topic.id)
         .unwrap()
         .into_iter()
@@ -190,7 +191,7 @@ pub async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<Strin
     let node = opened(device, tool_id).await;
     let topic = node.topic("items", "").await.unwrap();
     until("the tool can be written to", async || {
-        node.store().can_write().unwrap().then_some(())
+        node.store().versions.can_write().unwrap().then_some(())
     })
     .await;
     node.publish(&topic.id, "add-item", payload, Vec::new())

@@ -319,9 +319,9 @@ impl Tools {
         }
         let (versions, requests) = self
             .with_node(tool.clone(), async |node| {
-                Ok::<_, tool_node::NodeError>((
-                    node.store().versions()?,
-                    node.store().change_requests()?,
+                Ok::<_, tool_node::StoreError>((
+                    node.store().versions.published()?,
+                    node.store().versions.change_requests()?,
                 ))
             })
             .await??;

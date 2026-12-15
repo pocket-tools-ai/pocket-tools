@@ -7,7 +7,7 @@ use std::{str::FromStr, sync::Arc, time::Duration};
 
 use tool::api::Member;
 
-use crate::{Envelope, NodeError, ToolNode, ToolNodeError, Topic, TopicId};
+use crate::{Envelope, StoreError, ToolNode, ToolNodeError, Topic, TopicId};
 
 pub(crate) fn space_error(error: impl std::fmt::Display) -> ToolNodeError {
     ToolNodeError::Space(error.to_string())
@@ -105,8 +105,8 @@ impl ToolNode {
     /// Starts a private topic of this type, with this device as its first
     /// member, able to add others. p2panda gives it its ref.
     pub async fn create_space(&self, topic_type: &str) -> Result<Topic, ToolNodeError> {
-        if !self.store.is_private(topic_type)? {
-            return Err(NodeError::PublicTopicType(topic_type.to_string()).into());
+        if !self.store.operations.is_private(topic_type)? {
+            return Err(StoreError::PublicTopicType(topic_type.to_string()).into());
         }
         let (created, events) = self
             .p2panda
@@ -115,6 +115,7 @@ impl ToolNode {
             .map_err(space_error)?;
         let topic = self
             .store
+            .operations
             .space(topic_type, TopicId::from(*created.id().as_bytes()))?;
         self.topics.open_created(&topic, created, events).await?;
         Ok(topic)
@@ -127,7 +128,7 @@ impl ToolNode {
         topic_type: &str,
         topic_id: TopicId,
     ) -> Result<Topic, ToolNodeError> {
-        let topic = self.store.space(topic_type, topic_id)?;
+        let topic = self.store.operations.space(topic_type, topic_id)?;
         self.topics.open(&topic).await?;
         Ok(topic)
     }

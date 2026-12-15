@@ -5,7 +5,7 @@ use std::{path::Path, time::Duration};
 use fixtures::{open_list, until_writable};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::TryRecvError;
-use tool_node::{Credentials, EphemeralMessage, NodeError, ToolNode, ToolNodeError, TopicId};
+use tool_node::{Credentials, EphemeralMessage, StoreError, ToolNode, ToolNodeError, TopicId};
 
 /// The list on its author's device.
 async fn open(dir: &Path) -> (ToolNode, Credentials) {
@@ -60,7 +60,7 @@ async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept
     assert_eq!(heard.message_type, "typing");
     assert_eq!(heard.payload, json!({ "text": "pom" }));
     assert!(
-        joan.store().logs(&items.id).unwrap().is_empty(),
+        joan.store().operations.logs(&items.id).unwrap().is_empty(),
         "nothing was stored"
     );
 
@@ -79,19 +79,19 @@ async fn what_does_not_fit_its_type_is_not_sent() {
         .await;
     assert!(matches!(
         wrong_shape,
-        Err(ToolNodeError::Node(NodeError::EphemeralRefused(_)))
+        Err(ToolNodeError::Node(StoreError::EphemeralRefused(_)))
     ));
     let unknown_type = marta.send_ephemeral(&items.id, "cursor", json!({})).await;
     assert!(matches!(
         unknown_type,
-        Err(ToolNodeError::Node(NodeError::UnknownTopicType(_)))
+        Err(ToolNodeError::Node(StoreError::UnknownTopicType(_)))
     ));
     let too_big = marta
         .send_ephemeral(&items.id, "typing", json!({ "text": "a".repeat(5000) }))
         .await;
     assert!(matches!(
         too_big,
-        Err(ToolNodeError::Node(NodeError::EphemeralRefused(_)))
+        Err(ToolNodeError::Node(StoreError::EphemeralRefused(_)))
     ));
 
     marta.close().await;
@@ -114,7 +114,7 @@ async fn in_a_private_topic_only_those_who_may_write_send() {
     assert!(
         matches!(
             refused,
-            Err(ToolNodeError::Node(NodeError::EphemeralRefused(_)))
+            Err(ToolNodeError::Node(StoreError::EphemeralRefused(_)))
         ),
         "someone not let in cannot send"
     );

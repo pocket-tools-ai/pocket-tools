@@ -20,13 +20,12 @@ use iroh_blobs::{
     },
 };
 use tokio::sync::{Notify, broadcast};
-use tool::{BlobHash, BundleHash, ToolBundle, TopicId, VERSIONS_TOPIC_TYPE};
+use tool::{BlobHash, BundleHash, ToolBundle, TopicId};
 
 use crate::{
     Blobs, ToolNode, ToolNodeError, ToolStore,
     blobs::{MAX_BLOB_BYTES, blob_hash, collection_root, iroh_hash, op_tag},
     relay::{BlobRelay, Missed, download_blob},
-    versions::{CHANGE_REQUEST_OP_TYPE, VERSION_OP_TYPE},
 };
 
 /// How long a blob a tool stored waits for an operation to name it.
@@ -210,11 +209,13 @@ impl BlobSync {
         Ok(blob_hash(hash))
     }
 
-    /// Keeps the blobs an operation names, for as long as it is kept.
-    pub async fn keep_named(&self, op: &str, topic_type: &str, blobs: &[BlobHash]) {
+    /// Keeps the blobs an operation names, for as long as it is kept: each
+    /// a bundle with all its files, if the operation is of the versions
+    /// topic.
+    pub async fn keep_named(&self, op: &str, names_bundles: bool, blobs: &[BlobHash]) {
         let network = self.store.tool().network_id();
         for blob in blobs {
-            let content = if topic_type == VERSIONS_TOPIC_TYPE {
+            let content = if names_bundles {
                 collection_root(BundleHash::from(*blob.as_bytes()))
             } else {
                 iroh_hash(*blob).into()
@@ -222,7 +223,7 @@ impl BlobSync {
             if let Err(error) = self.blobs.tag(op_tag(network, op, *blob), content).await {
                 eprintln!("Could not keep blob {blob}: {error}");
             }
-            if topic_type == VERSIONS_TOPIC_TYPE {
+            if names_bundles {
                 self.serve_bundle(BundleHash::from(*blob.as_bytes())).await;
             }
             self.state().unnamed.remove(&iroh_hash(*blob));
@@ -247,44 +248,43 @@ impl BlobSync {
     /// newest version's bundle, and the bundles of change requests if this
     /// device is the tool's author or asked for them.
     pub fn want_what_is_named(&self) {
-        let Ok(ops) = self.store.ops_naming_blobs() else {
+        if let Ok(ops) = self.store.operations.ops_naming_blobs() {
+            for (topic, op) in ops {
+                self.want(&op.hash, topic, &op.author, &op.blobs, Shape::Raw);
+            }
+        }
+        let Ok(naming_bundles) = self.store.versions.naming_bundles() else {
             return;
         };
-        let author = self.store.tool().genesis().map(|g| g.author.clone());
-        let newest = self.store.versions().ok().and_then(|v| v.last().cloned());
-        for (topic, topic_type, op) in ops {
-            let shape = if topic_type == VERSIONS_TOPIC_TYPE {
-                let wanted = match op.op_type.as_str() {
-                    VERSION_OP_TYPE => newest.as_ref().is_some_and(|v| v.hash == op.hash),
-                    CHANGE_REQUEST_OP_TYPE => {
-                        op.author == self.me || author.as_deref() == Some(self.me.as_str())
-                    }
-                    _ => false,
-                };
-                if !wanted {
-                    // Earlier bundles go once nothing else keeps them: the
-                    // app keeps the one the tool runs.
-                    let this = self.clone();
-                    tokio::spawn(async move { this.let_go(&op.hash, &op.blobs).await });
-                    continue;
-                }
-                Shape::Bundle
+        let tools_author = self.store.tool().genesis().map(|g| g.author.clone());
+        let published = self.store.versions.published().ok();
+        let newest = published.as_ref().and_then(|versions| versions.last());
+        let versions_topic = self.store.versions_topic_id();
+        for named in naming_bundles {
+            let wanted = if named.is_a_version {
+                newest.is_some_and(|newest| newest.hash == named.hash)
             } else {
-                Shape::Raw
+                named.author == self.me || tools_author.as_deref() == Some(self.me.as_str())
             };
-            self.want(&op.hash, &topic_type, topic, &op.author, &op.blobs, shape);
+            let bundle = [BlobHash::from(*named.bundle.as_bytes())];
+            if wanted {
+                self.want(
+                    &named.hash,
+                    versions_topic,
+                    &named.author,
+                    &bundle,
+                    Shape::Bundle,
+                );
+            } else {
+                // Earlier bundles go once nothing else keeps them: the
+                // app keeps the one the tool runs.
+                let this = self.clone();
+                tokio::spawn(async move { this.let_go(&named.hash, &bundle).await });
+            }
         }
     }
 
-    fn want(
-        &self,
-        op: &str,
-        topic_type: &str,
-        topic: TopicId,
-        author: &str,
-        blobs: &[BlobHash],
-        shape: Shape,
-    ) {
+    fn want(&self, op: &str, topic: TopicId, author: &str, blobs: &[BlobHash], shape: Shape) {
         let mut added = false;
         {
             let mut state = self.state();
@@ -308,8 +308,8 @@ impl BlobSync {
         }
         // Kept before they are fetched, so what half arrived is kept too.
         let this = self.clone();
-        let (op, topic_type, blobs) = (op.to_string(), topic_type.to_string(), blobs.to_vec());
-        tokio::spawn(async move { this.keep_named(&op, &topic_type, &blobs).await });
+        let (op, blobs) = (op.to_string(), blobs.to_vec());
+        tokio::spawn(async move { this.keep_named(&op, shape == Shape::Bundle, &blobs).await });
         if added {
             self.want_more.notify_one();
         }
@@ -361,8 +361,8 @@ impl BlobSync {
     /// there.
     fn providers(&self, topic: TopicId, author: &str) -> Vec<Provider> {
         let mut peers = vec![author.to_string()];
-        if let Ok(logs) = self.store.logs(&topic) {
-            peers.extend(logs.into_iter().map(|log| log.author));
+        if let Ok(authors) = self.store.authors(&topic) {
+            peers.extend(authors);
         }
         let mut seen = HashSet::new();
         let peers = peers
@@ -456,23 +456,13 @@ impl BlobSync {
         if op.blobs.is_empty() {
             return;
         }
-        // Versions and change requests wait until they are judged: whether
-        // their bundle is wanted depends on what else is there.
-        let Ok(Some(topic_type)) = self.store.topic_type(&topic) else {
-            return;
-        };
-        if topic_type == VERSIONS_TOPIC_TYPE {
+        // Versions and change requests wait until they are validated:
+        // whether their bundle is wanted depends on what else is there.
+        if topic == self.store.versions_topic_id() {
             self.want_what_is_named();
             return;
         }
-        self.want(
-            &op.hash,
-            &topic_type,
-            topic,
-            &op.author,
-            &op.blobs,
-            Shape::Raw,
-        );
+        self.want(&op.hash, topic, &op.author, &op.blobs, Shape::Raw);
     }
 }
 
@@ -519,7 +509,7 @@ impl ToolNode {
             .keep_unnamed(bytes)
             .await
             .map_err(|error| ToolNodeError::Blobs(error.to_string()))?;
-        self.store().set_blob_type(&hash, mime)?;
+        self.store().operations.set_blob_type(&hash, mime)?;
         Ok(hash)
     }
 
@@ -530,7 +520,7 @@ impl ToolNode {
             return Ok(None);
         };
         let bytes = self.readable(hash, bytes).await?;
-        let mime = self.store().blob_type(hash)?;
+        let mime = self.store().operations.blob_type(hash)?;
         Ok(Some(ShownBlob { bytes, mime }))
     }
 

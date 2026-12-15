@@ -1,7 +1,7 @@
 use tool::{RulesHash, Tool};
 
 use super::Verdict;
-use crate::{Database, DatabaseError, StoredOp};
+use crate::store::{Database, DatabaseError, StoredOp};
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum Rejection {

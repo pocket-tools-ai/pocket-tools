@@ -20,7 +20,7 @@ use tokio_stream::StreamExt;
 use tool::TopicId;
 
 use crate::{
-    Envelope, NodeError, ToolNodeError, ToolStore, Topic,
+    Envelope, StoreError, ToolNodeError, ToolStore, Topic,
     blobs::sync::BlobSync,
     envelope::signed_op,
     ephemeral::Ephemeral,
@@ -45,7 +45,9 @@ struct OpenTopic {
     /// Held while this device publishes in the topic, so its own operations
     /// reach the store in the order of its log.
     publishing: Arc<Mutex<()>>,
-    ephemeral: EphemeralStreamPublisher<ByteBuf>,
+    /// What sends the topic's short-lived messages. The versions topic has
+    /// none.
+    ephemeral: Option<EphemeralStreamPublisher<ByteBuf>>,
     relayed: Option<RelayedTopic>,
     tasks: Vec<AbortHandle>,
 }
@@ -98,20 +100,47 @@ impl OpenTopics {
         if open.contains_key(&topic.id) {
             return Ok(());
         }
-        let opened = if self.store.is_private(&topic.topic_type)? {
+        let opened = if self.store.operations.is_private(&topic.topic_type)? {
             self.wait_to_join(topic).await?
         } else {
-            let (publisher, operations) = self
-                .p2panda
-                .stream_from::<Envelope>(p2panda_topic(&topic.id), StreamFrom::Frontier, None)
-                .await
-                .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-            let transport = Transport::Stream(publisher.clone());
-            self.run(topic, transport, publisher, operations, None, Vec::new())
-                .await?
+            self.open_stream(topic.id, Some(topic)).await?
         };
         open.insert(topic.id, opened);
         Ok(())
+    }
+
+    /// Opens the topic where the tool's author publishes its versions, open
+    /// to whoever has the tool.
+    pub(crate) async fn open_versions(&self) -> Result<(), ToolNodeError> {
+        let mut open = self.open.lock().await;
+        let topic_id = self.store.versions_topic_id();
+        if !open.contains_key(&topic_id) {
+            open.insert(topic_id, self.open_stream(topic_id, None).await?);
+        }
+        Ok(())
+    }
+
+    async fn open_stream(
+        &self,
+        topic_id: TopicId,
+        tools_own: Option<&Topic>,
+    ) -> Result<OpenTopic, ToolNodeError> {
+        let (publisher, operations) = self
+            .p2panda
+            .stream_from::<Envelope>(p2panda_topic(&topic_id), StreamFrom::Frontier, None)
+            .await
+            .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
+        let transport = Transport::Stream(publisher.clone());
+        self.run(
+            topic_id,
+            tools_own,
+            transport,
+            publisher,
+            operations,
+            None,
+            Vec::new(),
+        )
+        .await
     }
 
     /// Opens a private topic this device has just created.
@@ -128,7 +157,15 @@ impl OpenTopics {
         space.refresh_members().await;
         let transport = Transport::Space(space.clone());
         let opened = self
-            .run(topic, transport, importer, operations, Some(space), Vec::new())
+            .run(
+                topic.id,
+                Some(topic),
+                transport,
+                importer,
+                operations,
+                Some(space),
+                Vec::new(),
+            )
             .await?;
         open.insert(topic.id, opened);
         Ok(())
@@ -156,31 +193,45 @@ impl OpenTopics {
         });
         let transport = Transport::Space(space.clone());
         let tasks = vec![joined.abort_handle()];
-        self.run(topic, transport, importer, operations, Some(space), tasks)
-            .await
+        self.run(
+            topic.id,
+            Some(topic),
+            transport,
+            importer,
+            operations,
+            Some(space),
+            tasks,
+        )
+        .await
     }
 
-    /// Starts everything an open topic runs: taking in its operations, its
-    /// short-lived messages, and keeping it in step with the relay. What
-    /// the relay has goes in through `importer`.
+    /// Starts everything an open topic runs: taking in its operations, the
+    /// short-lived messages of one of the tool's own, and keeping it in step
+    /// with the relay. What the relay has goes in through `importer`.
+    #[allow(clippy::too_many_arguments)]
     async fn run(
         &self,
-        topic: &Topic,
+        topic_id: TopicId,
+        tools_own: Option<&Topic>,
         transport: Transport,
         importer: StreamPublisher<Envelope>,
         operations: impl Stream<Item = StreamEvent<Envelope>> + Unpin + Send + 'static,
         space: Option<Arc<PrivateSpace>>,
         mut tasks: Vec<AbortHandle>,
     ) -> Result<OpenTopic, ToolNodeError> {
-        let (ephemeral, listening) = self
-            .ephemeral
-            .listen(&self.p2panda, topic, space.clone())
-            .await?;
-        tasks.push(listening);
+        let mut ephemeral = None;
+        if let Some(topic) = tools_own {
+            let (publisher, listening) = self
+                .ephemeral
+                .listen(&self.p2panda, topic, space.clone())
+                .await?;
+            ephemeral = Some(publisher);
+            tasks.push(listening);
+        }
         let receiving = tokio::spawn(receive_operations(
             self.store.clone(),
             self.blob_sync.clone(),
-            topic.id,
+            topic_id,
             operations,
             space,
         ));
@@ -188,7 +239,7 @@ impl OpenTopics {
         let relayed = self
             .relay
             .as_ref()
-            .map(|relay| relay.start(p2panda_topic(&topic.id), importer));
+            .map(|relay| relay.start(p2panda_topic(&topic_id), importer));
         Ok(OpenTopic {
             transport,
             publishing: Arc::default(),
@@ -210,7 +261,7 @@ impl OpenTopics {
             let open = self.open.lock().await;
             let topic = open
                 .get(topic_id)
-                .ok_or_else(|| NodeError::UnknownTopic(topic_id.to_string()))?;
+                .ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?;
             (topic.transport.clone(), topic.publishing.clone())
         };
         let _one_at_a_time = publishing.lock().await;
@@ -246,21 +297,17 @@ impl OpenTopics {
         let named = envelope.blobs.clone();
         let (seq, op) = signed_op(&header, envelope);
         self.store.receive(topic_id, seq, &op)?;
-        if let Some(topic_type) = self.store.topic_type(topic_id)? {
-            self.blob_sync
-                .keep_named(&op.hash, &topic_type, &named)
-                .await;
-        }
+        let names_bundles = *topic_id == self.store.versions_topic_id();
+        self.blob_sync
+            .keep_named(&op.hash, names_bundles, &named)
+            .await;
         self.nudge_relay(Some(topic_id)).await;
         Ok(op.hash)
     }
 
     async fn signed_header(&self, hash: &p2panda::Hash) -> Result<Header, ToolNodeError> {
-        let operation: Option<Operation> = self
-            .logs
-            .get_operation(hash)
-            .await
-            .map_err(publish_error)?;
+        let operation: Option<Operation> =
+            self.logs.get_operation(hash).await.map_err(publish_error)?;
         operation
             .map(|operation| operation.header)
             .ok_or_else(|| publish_error("p2panda did not keep it"))
@@ -275,9 +322,11 @@ impl OpenTopics {
         let open = self.open.lock().await;
         let topic = open
             .get(topic_id)
-            .ok_or_else(|| NodeError::UnknownTopic(topic_id.to_string()))?;
+            .ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?;
         topic
             .ephemeral
+            .as_ref()
+            .ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?
             .publish(ByteBuf::from(body))
             .await
             .map_err(publish_error)
@@ -294,7 +343,7 @@ impl OpenTopics {
                 ..
             }) => Ok(Some(space.clone())),
             Some(_) => Ok(None),
-            None => Err(NodeError::UnknownTopic(topic_id.to_string()).into()),
+            None => Err(StoreError::UnknownTopic(topic_id.to_string()).into()),
         }
     }
 

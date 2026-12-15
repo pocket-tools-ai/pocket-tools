@@ -1,26 +1,15 @@
 //! The tool's own topics: the ones its rules name, which the tool reads and
 //! writes through its calls.
 
-use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tool::{BlobHash, TopicId};
 
-use crate::{Envelope, ToolNode, ToolNodeError};
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Topic {
-    pub id: TopicId,
-    pub topic_type: String,
-    /// What the tool named this topic within its type; empty for the one
-    /// topic of that type the whole tool shares.
-    pub key: String,
-}
+use crate::{Envelope, ToolNode, ToolNodeError, Topic};
 
 impl ToolNode {
     /// Opens the topic of this type and key, the same one on every device.
     pub async fn topic(&self, topic_type: &str, key: &str) -> Result<Topic, ToolNodeError> {
-        let topic = self.store.topic(topic_type, key)?;
+        let topic = self.store.operations.topic(topic_type, key)?;
         self.topics.open(&topic).await?;
         Ok(topic)
     }
@@ -48,9 +37,10 @@ impl ToolNode {
             Ok(Some(space)) => self.encrypted(&space, blobs).await?,
             _ => blobs,
         };
-        let deps = self
-            .store
-            .prepare(topic_id, &self.author(), op_type, &payload, &blobs)?;
+        let deps =
+            self.store
+                .operations
+                .prepare(topic_id, &self.author(), op_type, &payload, &blobs)?;
         let envelope = Envelope {
             deps,
             op_type: op_type.to_string(),

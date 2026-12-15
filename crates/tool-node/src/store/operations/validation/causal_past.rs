@@ -3,7 +3,7 @@ use std::collections::BTreeSet;
 use serde_json::{Value, json};
 use tool::TopicContext;
 
-use crate::{Database, StoredOp};
+use crate::store::{Database, StoredOp};
 
 /// What a validate or notify function may look at: only operations reachable
 /// from the dependencies of the operation being judged, so every peer that

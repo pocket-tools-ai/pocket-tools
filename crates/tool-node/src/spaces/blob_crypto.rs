@@ -88,8 +88,8 @@ impl ToolNode {
                 .keep_unnamed(ciphertext)
                 .await
                 .map_err(failed)?;
-            if let Some(mime) = self.store().blob_type(&blob)? {
-                self.store().set_blob_type(&hash, &mime)?;
+            if let Some(mime) = self.store().operations.blob_type(&blob)? {
+                self.store().operations.set_blob_type(&hash, &mime)?;
             }
             encrypted.push(hash);
         }
@@ -103,7 +103,7 @@ impl ToolNode {
         blob: &BlobHash,
         bytes: Vec<u8>,
     ) -> Result<Vec<u8>, ToolNodeError> {
-        let Some(topic) = self.store().topic_naming_blob(blob)? else {
+        let Some(topic) = self.store().operations.topic_naming_blob(blob)? else {
             return Ok(bytes);
         };
         let Ok(space) = self.private_space(&topic).await else {
