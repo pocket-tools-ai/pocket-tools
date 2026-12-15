@@ -2,7 +2,7 @@ use crate::sandbox::{SandboxError, TopicContext, VALIDATE_LIMITS};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
-use crate::{Author, Op, OpTypeLookup, Tool};
+use crate::{Author, BlobHash, Op, OpTypeLookup, Tool};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -24,7 +24,7 @@ pub struct Notification {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub enum LargeIcon {
-    Blob(String),
+    Blob(BlobHash),
     LetterTile(LetterTile),
 }
 
@@ -51,7 +51,7 @@ pub struct Conversation {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BlobIcon {
-    pub blob: String,
+    pub blob: BlobHash,
 }
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]

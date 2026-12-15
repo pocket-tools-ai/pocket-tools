@@ -124,3 +124,25 @@ fn a_tool_can_notify_group_ops() {
         .unwrap();
     assert_eq!(notification.body, "Algú ha entrat");
 }
+
+#[test]
+fn an_icon_names_a_blob_by_its_hash() {
+    let pictured = |blob: serde_json::Value| {
+        let notify = format!(
+            "export function notify() {{ return {{ title: 'Paraules', body: 'poma', largeIcon: {{ blob: {blob} }} }}; }}"
+        );
+        let tool = word_list(
+            false,
+            &[("topics/words/ops/mark-learned/notify.js", &notify)],
+        );
+        let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
+        tool.notify("words", &learned, &NoContext, &guillem())
+    };
+    let picture = tool::BlobHash::of(b"a picture");
+    let shown = pictured(json!(picture)).unwrap().unwrap();
+    assert_eq!(shown.large_icon, Some(LargeIcon::Blob(picture)));
+    assert!(matches!(
+        pictured(json!("a picture")),
+        Err(NotifyError::NotANotification(_))
+    ));
+}
