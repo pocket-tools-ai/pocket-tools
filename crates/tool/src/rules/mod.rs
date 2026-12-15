@@ -1,0 +1,225 @@
+pub(crate) mod sandbox;
+pub(crate) mod schema;
+
+use std::collections::BTreeMap;
+
+use sandbox::Script;
+
+use crate::{Genesis, Manifest, NetworkId, RulesHash, Schema, ToolBundle, TopicId};
+
+/// Group changes come from p2panda's own group rules, so a tool can react to
+/// them (notify) but cannot define what they look like or when they are
+/// valid, nor write an operation of its own by one of these names.
+pub const GROUP_OP_TYPES: [&str; 5] = [
+    "create-group",
+    "add-member",
+    "remove-member",
+    "promote",
+    "demote",
+];
+
+/// The topic every tool has for its own versions, which no tool can declare:
+/// its name is not one a topic type can have.
+pub const VERSIONS_TOPIC_TYPE: &str = "$versions";
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct TopicType {
+    pub private: bool,
+    pub op_types: BTreeMap<String, OpType>,
+    /// The JSON Schema of each kind of short-lived message, which reaches only
+    /// whoever has the tool open and is never stored.
+    pub ephemeral_schemas: BTreeMap<String, Schema>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct OpType {
+    pub rules: OpRules,
+    pub notify: Option<Script>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum OpRules {
+    DefinedByTool { schema: Schema, validate: Script },
+    GroupManagement,
+}
+
+/// What a tool's files mean, read once: its manifest, the rules of its topics
+/// and the files its interface is made of.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tool {
+    pub manifest: Manifest,
+    /// Today's rules.
+    pub topic_types: BTreeMap<String, TopicType>,
+    /// The earlier rules the bundle carries in `history/`, by the hash of
+    /// their files: what was written under them is still judged by them.
+    pub(crate) history: BTreeMap<RulesHash, BTreeMap<String, TopicType>>,
+    pub(crate) rules_hash: RulesHash,
+    pub(crate) genesis: Option<Genesis>,
+    pub(crate) network_id: NetworkId,
+    pub(crate) bundle: ToolBundle,
+}
+
+pub enum OpTypeLookup<'a> {
+    DefinedByTool(&'a OpType),
+    /// p2panda's group rules already decided these are valid; the tool may
+    /// still have declared a notify function for them.
+    GroupManagement(Option<&'a OpType>),
+}
+
+#[derive(thiserror::Error, Debug, PartialEq, Eq)]
+pub enum UnknownOpType {
+    #[error("this tool does not carry the rules {0}")]
+    Rules(RulesHash),
+    #[error("this tool has no topic type {0}")]
+    TopicType(String),
+    #[error("topic type {topic_type} has no operation type {op_type}")]
+    OpType { topic_type: String, op_type: String },
+    #[error("topic type {topic_type} has no short-lived message type {message_type}")]
+    EphemeralType {
+        topic_type: String,
+        message_type: String,
+    },
+}
+
+/// Length prefixes keep ("ab", "c") and ("a", "bc") apart.
+fn topic_id(network: &NetworkId, topic_type: &str, key: &str) -> TopicId {
+    let mut hasher = blake3::Hasher::new();
+    for part in [network.to_string().as_str(), topic_type, key] {
+        hasher.update(&(part.len() as u64).to_le_bytes());
+        hasher.update(part.as_bytes());
+    }
+    hasher.finalize().into()
+}
+
+impl Tool {
+    /// The same tool, topic type and key give the same topic on every device,
+    /// so people find each other's data without being told where it is. `key`
+    /// is empty for the one topic of that type the whole tool shares. Only
+    /// today's rules name topics: one of a type they dropped can't be opened.
+    pub fn topic_id(&self, topic_type: &str, key: &str) -> Result<TopicId, UnknownOpType> {
+        if self.is_private(topic_type).is_none() {
+            return Err(UnknownOpType::TopicType(topic_type.to_string()));
+        }
+        Ok(topic_id(&self.network_id, topic_type, key))
+    }
+
+    /// The topic where the tool's author publishes its versions.
+    pub fn versions_topic_id(&self) -> TopicId {
+        topic_id(&self.network_id, VERSIONS_TOPIC_TYPE, "")
+    }
+
+    /// Whether topics of this type are private by today's rules; `None` if
+    /// they have no such type.
+    pub fn is_private(&self, topic_type: &str) -> Option<bool> {
+        self.topic_types
+            .get(topic_type)
+            .map(|topic_type| topic_type.private)
+    }
+
+    /// What the tool is from the day it was made, if it is someone's yet.
+    pub fn genesis(&self) -> Option<&Genesis> {
+        self.genesis.as_ref()
+    }
+
+    /// Today's rules: what the operations this version writes say they were
+    /// written under.
+    pub fn rules_hash(&self) -> RulesHash {
+        self.rules_hash
+    }
+
+    /// The rules with this hash: today's, or earlier ones the bundle
+    /// carries.
+    pub fn rules(&self, rules: &RulesHash) -> Option<&BTreeMap<String, TopicType>> {
+        if *rules == self.rules_hash {
+            return Some(&self.topic_types);
+        }
+        self.history.get(rules)
+    }
+
+    pub fn earlier_rules(&self) -> impl Iterator<Item = RulesHash> {
+        self.history.keys().copied()
+    }
+
+    /// The operation type as the rules with this hash define it.
+    pub fn op_type(
+        &self,
+        rules: &RulesHash,
+        topic_type: &str,
+        op_type: &str,
+    ) -> Result<OpTypeLookup<'_>, UnknownOpType> {
+        let topic = self
+            .rules(rules)
+            .ok_or(UnknownOpType::Rules(*rules))?
+            .get(topic_type)
+            .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()))?;
+        let declared = topic.op_types.get(op_type);
+        if topic.private && GROUP_OP_TYPES.contains(&op_type) {
+            return Ok(OpTypeLookup::GroupManagement(declared));
+        }
+        declared
+            .map(OpTypeLookup::DefinedByTool)
+            .ok_or_else(|| UnknownOpType::OpType {
+                topic_type: topic_type.to_string(),
+                op_type: op_type.to_string(),
+            })
+    }
+
+    /// The schema of a kind of short-lived message, as the rules with this
+    /// hash define it.
+    pub fn ephemeral_schema(
+        &self,
+        rules: &RulesHash,
+        topic_type: &str,
+        message_type: &str,
+    ) -> Result<&Schema, UnknownOpType> {
+        let topic = self
+            .rules(rules)
+            .ok_or(UnknownOpType::Rules(*rules))?
+            .get(topic_type)
+            .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()))?;
+        topic
+            .ephemeral_schemas
+            .get(message_type)
+            .ok_or_else(|| UnknownOpType::EphemeralType {
+                topic_type: topic_type.to_string(),
+                message_type: message_type.to_string(),
+            })
+    }
+
+    pub fn files(&self) -> &BTreeMap<String, Vec<u8>> {
+        self.bundle.files()
+    }
+
+    /// The network the tool's data lives in: named after its genesis, the same for
+    /// every version. A bundle that is nobody's tool yet stands alone in the
+    /// network of its rules.
+    pub fn network_id(&self) -> NetworkId {
+        self.network_id
+    }
+
+    pub fn bundle(&self) -> &ToolBundle {
+        &self.bundle
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_type_is_part_of_the_topic() {
+        let network = NetworkId::of(b"network");
+        assert_ne!(
+            topic_id(&network, "items", "a"),
+            topic_id(&network, "games", "a")
+        );
+        assert_ne!(
+            topic_id(&network, "item", "sa"),
+            topic_id(&network, "items", "a")
+        );
+        assert_ne!(
+            topic_id(&network, "items", ""),
+            topic_id(&NetworkId::of(b"other network"), "items", "")
+        );
+    }
+}

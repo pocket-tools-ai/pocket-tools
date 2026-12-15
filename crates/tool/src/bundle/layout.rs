@@ -61,49 +61,6 @@ pub(crate) fn sort(
     (manifest, sort_topics(files, "", problems))
 }
 
-/// The tool's genesis, if its files have one: who made it, a nonce and the
-/// rules it began with, all as lowercase hex.
-pub(crate) fn genesis(
-    files: &BTreeMap<String, Vec<u8>>,
-    problems: &mut Vec<Problem>,
-) -> Option<crate::Genesis> {
-    if !files.contains_key(GENESIS_PATH) {
-        return None;
-    }
-    let written = match parse_json::<WrittenGenesis>(files, GENESIS_PATH) {
-        Ok(written) => written,
-        Err(kind) => {
-            problems.push(Problem::new(GENESIS_PATH, kind));
-            return None;
-        }
-    };
-    let genesis = written.read();
-    if genesis.is_none() {
-        problems.push(Problem::new(GENESIS_PATH, ProblemKind::InvalidGenesis));
-    }
-    genesis
-}
-
-/// `genesis.json` as it is written, so that well-formed JSON with something
-/// that is not hex in it is an invalid genesis rather than invalid JSON.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct WrittenGenesis {
-    author: String,
-    nonce: String,
-    rules: String,
-}
-
-impl WrittenGenesis {
-    fn read(&self) -> Option<crate::Genesis> {
-        Some(crate::Genesis {
-            author: self.author.parse().ok()?,
-            nonce: self.nonce.parse().ok()?,
-            rules: self.rules.parse().ok()?,
-        })
-    }
-}
-
 /// Each topic type's files under `topics/`, sorted by what they are. Problems
 /// name their file with `prefix` in front, for rules kept under `history/`.
 pub(crate) fn sort_topics(
@@ -121,33 +78,6 @@ pub(crate) fn sort_topics(
         }
     }
     topic_types_files
-}
-
-/// The earlier rules a bundle carries: for each `history/<hash>/`, its files
-/// with that prefix taken off. What else is under `history/` is a problem.
-pub(crate) fn history(
-    files: &BTreeMap<String, Vec<u8>>,
-    problems: &mut Vec<Problem>,
-) -> BTreeMap<RulesHash, BTreeMap<String, Vec<u8>>> {
-    let mut history: BTreeMap<RulesHash, BTreeMap<String, Vec<u8>>> = BTreeMap::new();
-    for (path, contents) in files {
-        let Some(inside) = path.strip_prefix(HISTORY_DIR) else {
-            continue;
-        };
-        match inside.split_once('/') {
-            Some((hash, rest))
-                if rest.starts_with(TOPICS_DIR)
-                    && let Ok(hash) = hash.parse() =>
-            {
-                history
-                    .entry(hash)
-                    .or_default()
-                    .insert(rest.to_string(), contents.clone());
-            }
-            _ => problems.push(Problem::new(path, ProblemKind::UnexpectedHistoryFile)),
-        }
-    }
-    history
 }
 
 /// Only the files under `topics/` count: a tool whose look changes keeps its
