@@ -9,7 +9,7 @@ use std::{
 use serde_json::Value;
 use tokio::sync::broadcast;
 use tool::{
-    BlobHash, Genesis, Op, Tool, TopicId, UnknownOpType,
+    Author, BlobHash, Genesis, Op, OpHash, Tool, TopicId, UnknownOpType,
     api::{Log, LoggedOp, NewOperations, TopicLog, log_author},
 };
 
@@ -19,6 +19,19 @@ use queries::StoredOp;
 /// Past these, whoever listens too slowly misses some: it then reads every
 /// log's length again.
 const NEW_OPERATIONS_KEPT: usize = 1024;
+
+/// An operation of one of the tool's own topics as it arrives, signed: what
+/// the store keeps of it. Beside what the tool sees of it, where it sits in
+/// its author's log and what it builds on, which is the order it is
+/// validated in.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReceivedOp {
+    /// Its position in its author's log, from 0.
+    pub seq: u64,
+    /// The topic's heads its author had seen.
+    pub deps: Vec<OpHash>,
+    pub op: Op,
+}
 
 /// The tool's own topics on this device and their operations, validated by
 /// the tool's rules. Whatever becomes valid is announced.
@@ -116,11 +129,11 @@ impl OperationsStore {
     pub fn prepare(
         &self,
         topic: &TopicId,
-        author: &str,
+        author: &Author,
         op_type: &str,
         payload: &Value,
         blobs: &[BlobHash],
-    ) -> Result<Vec<String>, StoreError> {
+    ) -> Result<Vec<OpHash>, StoreError> {
         let database = self.database();
         let topic_type = queries::topic_type(&database.connection, topic)?
             .ok_or_else(|| StoreError::UnknownTopic(topic.to_string()))?;
@@ -129,18 +142,17 @@ impl OperationsStore {
         }
         let deps = queries::heads(&database.connection, topic)?;
         let draft = Op {
-            hash: String::new(),
-            author: author.to_string(),
+            hash: OpHash::NOT_SIGNED_YET,
+            author: *author,
             timestamp: now_micros(),
             op_type: op_type.to_string(),
             payload: payload.clone(),
-            deps: deps.clone(),
             blobs: blobs.to_vec(),
-            rules: self.tool.rules_hash().to_string(),
+            rules: self.tool.rules_hash(),
         };
         let causal_past = validation::CausalPast {
             connection: &database.connection,
-            deps: &draft.deps,
+            deps: &deps,
         };
         self.tool
             .validate(&topic_type, &draft, &causal_past)
@@ -152,7 +164,7 @@ impl OperationsStore {
     /// published it and in whatever order it arrives, and validates
     /// everything that was waiting for it. What becomes valid is announced.
     /// An operation this device already has changes nothing.
-    pub(crate) fn receive(&self, topic: &TopicId, seq: u64, op: &Op) -> Result<(), StoreError> {
+    pub(crate) fn receive(&self, topic: &TopicId, received: &ReceivedOp) -> Result<(), StoreError> {
         let became_valid = {
             let database = self.database();
             // A topic is only subscribed to after working its id out from its
@@ -161,7 +173,7 @@ impl OperationsStore {
             if queries::topic_type(&database.connection, topic)?.is_none() {
                 return Err(StoreError::UnknownTopic(topic.to_string()));
             }
-            queries::insert_received(&database.connection, topic, seq, op)?;
+            queries::insert_received(&database.connection, topic, received)?;
             self.validate_pending(&database.connection)?
         };
         self.announce(became_valid);
@@ -203,7 +215,7 @@ impl OperationsStore {
     }
 
     /// Everyone with a valid operation in the topic.
-    pub fn authors(&self, topic: &TopicId) -> Result<Vec<String>, StoreError> {
+    pub fn authors(&self, topic: &TopicId) -> Result<Vec<Author>, StoreError> {
         Ok(queries::authors(&self.database().connection, topic)?)
     }
 
@@ -214,7 +226,7 @@ impl OperationsStore {
         for author in queries::authors(&database.connection, topic)? {
             let ops = queries::log_from(&database.connection, topic, &author, 0)?;
             logs.push(Log {
-                author,
+                author: author.to_string(),
                 ops: ops.into_iter().map(|(_, op)| op).collect(),
             });
         }
@@ -229,7 +241,7 @@ impl OperationsStore {
         Ok(lengths
             .into_iter()
             .filter(|(of_topic, _, _)| of_topic == topic)
-            .map(|(_, author, length)| TopicLog::of_author(&author, length))
+            .map(|(_, author, length)| TopicLog::of_author(&author.to_string(), length))
             .collect())
     }
 
@@ -241,13 +253,10 @@ impl OperationsStore {
         start: u64,
         end: u64,
     ) -> Result<Vec<LoggedOp>, StoreError> {
-        let ops = queries::log_range(
-            &self.database().connection,
-            topic,
-            log_author(log_id),
-            start,
-            end,
-        )?;
+        let Ok(author) = log_author(log_id).parse() else {
+            return Ok(Vec::new());
+        };
+        let ops = queries::log_range(&self.database().connection, topic, &author, start, end)?;
         Ok(logged(ops))
     }
 
@@ -260,10 +269,13 @@ impl OperationsStore {
         start: Option<u64>,
         end: Option<u64>,
     ) -> Result<Vec<LoggedOp>, StoreError> {
+        let Ok(author) = log_author(log_id).parse() else {
+            return Ok(Vec::new());
+        };
         let ops = queries::log_between_timestamps(
             &self.database().connection,
             topic,
-            log_author(log_id),
+            &author,
             start,
             end,
         )?;
@@ -284,12 +296,10 @@ impl OperationsStore {
         let named = queries::blobs_named(&self.database().connection)?;
         Ok(named
             .into_iter()
-            .filter_map(|(topic, author, blob)| {
-                Some(NamedBlob {
-                    blob: blob.parse().ok()?,
-                    topic,
-                    author,
-                })
+            .map(|(topic, author, blob)| NamedBlob {
+                blob,
+                topic,
+                author,
             })
             .collect())
     }
@@ -299,18 +309,19 @@ impl OperationsStore {
 pub struct NamedBlob {
     pub blob: BlobHash,
     pub topic: TopicId,
-    pub author: String,
+    pub author: Author,
 }
 
 /// A valid log has no gaps, so the log of an operation that just became
 /// valid ends with it.
 fn new_operations(became_valid: &StoredOp) -> NewOperations {
-    let length = became_valid.seq + 1;
-    let log = TopicLog::of_author(&became_valid.op.author, length);
+    let length = became_valid.received.seq + 1;
+    let author = became_valid.received.op.author.to_string();
+    let log = TopicLog::of_author(&author, length);
     NewOperations {
         topic_id: became_valid.topic.to_string(),
         log_id: log.log_id,
-        author: became_valid.op.author.clone(),
+        author,
         length,
     }
 }
@@ -338,7 +349,11 @@ mod tests {
     use super::*;
     use crate::versions::VersionsStore;
 
-    const AUTHOR: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
+    use crate::ReceivedVersionOp;
+
+    fn author() -> Author {
+        Author::stand_in("the tool's author")
+    }
 
     fn list_tool() -> Arc<Tool> {
         let files = [
@@ -362,32 +377,38 @@ mod tests {
             .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
             .collect();
         let bundle = ToolBundle::new(files).unwrap();
-        Arc::new(bundle.made_by(AUTHOR, &"00".repeat(16)).compile().unwrap())
+        let nonce = tool::GenesisNonce::from([0; 16]);
+        Arc::new(bundle.made_by(author(), nonce).compile().unwrap())
     }
 
-    fn version_op(tool: &Tool) -> Op {
-        Op {
-            hash: "version-1".to_string(),
-            author: AUTHOR.to_string(),
+    fn first_version(tool: &Tool) -> ReceivedVersionOp {
+        ReceivedVersionOp {
+            hash: OpHash::of(b"version-1"),
+            author: author(),
+            seq: 0,
             timestamp: 0,
-            op_type: versions::VERSION_OP_TYPE.to_string(),
-            payload: json!({ "bundle": tool.bundle().hash(), "rules": tool.rules_hash() }),
-            deps: Vec::new(),
-            blobs: vec![BlobHash::from(*tool.bundle().hash().as_bytes())],
-            rules: String::new(),
+            op: versions::VersionOp::Version {
+                bundle: tool.bundle().hash(),
+                rules: tool.rules_hash(),
+                accepts: None,
+            },
         }
     }
 
-    fn from_peer(tool: &Tool, seq: u64, text: &str, deps: &[&str]) -> Op {
-        Op {
-            hash: format!("j{seq}"),
-            author: "joan".to_string(),
-            timestamp: seq,
-            op_type: "add-item".to_string(),
-            payload: json!({ "text": text }),
-            deps: deps.iter().map(|dep| dep.to_string()).collect(),
-            blobs: Vec::new(),
-            rules: tool.rules_hash().to_string(),
+    /// What Joan published at `seq`, with the hash of `j{seq}`.
+    fn from_peer(tool: &Tool, seq: u64, text: &str, deps: &[&str]) -> ReceivedOp {
+        ReceivedOp {
+            seq,
+            deps: deps.iter().map(|dep| OpHash::of(dep.as_bytes())).collect(),
+            op: Op {
+                hash: OpHash::of(format!("j{seq}").as_bytes()),
+                author: Author::stand_in("joan"),
+                timestamp: seq,
+                op_type: "add-item".to_string(),
+                payload: json!({ "text": text }),
+                blobs: Vec::new(),
+                rules: tool.rules_hash(),
+            },
         }
     }
 
@@ -398,7 +419,7 @@ mod tests {
         let tool = list_tool();
         let database = SharedDatabase::new(Database::open_in_memory().unwrap());
         let versions = VersionsStore::new(tool.clone(), database.clone()).unwrap();
-        versions.receive(0, &version_op(&tool)).unwrap();
+        versions.receive(&first_version(&tool)).unwrap();
         let topic = Topic {
             id: tool.topic_id("items", "").unwrap(),
             topic_type: "items".to_string(),
@@ -409,9 +430,9 @@ mod tests {
             let connection = &database.connection;
             queries::insert_topic(connection, &topic).unwrap();
             let first = from_peer(&tool, 0, "pomes", &[]);
-            queries::insert_received(connection, &topic.id, 0, &first).unwrap();
+            queries::insert_received(connection, &topic.id, &first).unwrap();
             let second = from_peer(&tool, 1, "pa", &["j0"]);
-            queries::insert_received(connection, &topic.id, 1, &second).unwrap();
+            queries::insert_received(connection, &topic.id, &second).unwrap();
         }
 
         let reopened = OperationsStore::new(tool, database).unwrap();

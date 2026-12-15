@@ -6,6 +6,8 @@ use std::{fmt, sync::Arc};
 
 use serde_json::{Map, Value};
 
+use crate::OpHash;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
     /// Counted in engine interrupt checks, not single instructions: one step
@@ -44,21 +46,22 @@ pub enum SandboxError {
 }
 
 /// What `ctx.get` and `ctx.getLog` answer inside a tool's rules: the other
-/// operations of the topic they may look at.
+/// operations of the topic they may look at. What a rule asks for that is
+/// not the hash of an operation never gets here: it names none.
 pub trait TopicContext {
-    fn get(&self, hash: &str) -> Option<Value>;
-    fn get_log(&self, hash: &str, max_ops: usize) -> Vec<Value>;
+    fn get(&self, hash: &OpHash) -> Option<Value>;
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<Value>;
 }
 
 /// A topic with nothing in it to look up.
 pub struct NoContext;
 
 impl TopicContext for NoContext {
-    fn get(&self, _hash: &str) -> Option<Value> {
+    fn get(&self, _hash: &OpHash) -> Option<Value> {
         None
     }
 
-    fn get_log(&self, _hash: &str, _max_ops: usize) -> Vec<Value> {
+    fn get_log(&self, _hash: &OpHash, _max_ops: usize) -> Vec<Value> {
         Vec::new()
     }
 }

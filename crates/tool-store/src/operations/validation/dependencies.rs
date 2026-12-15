@@ -1,4 +1,5 @@
 use rusqlite::Connection;
+use tool::OpHash;
 
 use super::{
     Verdict,
@@ -11,22 +12,23 @@ pub enum Rejection {
     #[error("its author's previous operation was rejected")]
     PredecessorRejected,
     #[error("it depends on {0}, which was rejected")]
-    DependencyRejected(String),
+    DependencyRejected(OpHash),
 }
 
 /// Whether a received operation may go on. Nothing built on a rejected
-/// operation gets through, and nothing is judged before what it builds on
+/// operation gets through, and nothing is validated before what it builds on
 /// has been.
 pub fn validate(
     connection: &Connection,
-    received: &StoredOp,
+    stored: &StoredOp,
 ) -> Result<Verdict<Rejection>, DatabaseError> {
+    let received = &stored.received;
     let mut waiting = false;
 
     if received.seq > 0 {
         let predecessor = queries::status_in_log(
             connection,
-            &received.topic,
+            &stored.topic,
             &received.op.author,
             received.seq - 1,
         )?;
@@ -39,10 +41,10 @@ pub fn validate(
         }
     }
 
-    for dependency in &received.op.deps {
+    for dependency in &received.deps {
         match queries::op(connection, dependency)?.map(|stored| stored.status) {
             Some(Status::Rejected) => {
-                let rejection = Rejection::DependencyRejected(dependency.clone());
+                let rejection = Rejection::DependencyRejected(*dependency);
                 return Ok(Verdict::Rejected(rejection));
             }
             Some(Status::Valid) => {}

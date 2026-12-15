@@ -1,7 +1,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Op, OpRules, OpType, OpTypeLookup, Tool, UnknownOpType,
+    Op, OpRules, OpType, OpTypeLookup, RulesHash, Tool, UnknownOpType,
     sandbox::{SandboxError, TopicContext, VALIDATE_LIMITS},
     schema::SchemaMismatch,
 };
@@ -27,7 +27,7 @@ impl Tool {
     /// What every node decides about `op`, by the rules it was written
     /// under, today's or earlier ones: it must fit the schema, and then only
     /// exactly `true` from `validate` accepts it. `context` must only answer
-    /// for operations `op` depends on, directly or not: anything else would
+    /// for operations `op` builds on, directly or not: anything else would
     /// let two peers disagree.
     pub fn validate(
         &self,
@@ -64,7 +64,7 @@ impl Tool {
     /// A short-lived message against the rules with this hash.
     pub fn validate_ephemeral(
         &self,
-        rules: &str,
+        rules: &RulesHash,
         topic_type: &str,
         message_type: &str,
         payload: &Value,
@@ -79,7 +79,9 @@ impl Tool {
 mod tests {
     use serde_json::json;
 
-    use crate::{NoContext, Op, Rejection, SandboxError, Tool, TopicContext, UnknownOpType};
+    use crate::{
+        Author, NoContext, Op, OpHash, Rejection, SandboxError, Tool, TopicContext, UnknownOpType,
+    };
 
     /// A list of words, where `mark-learned` refers to an `add-word`.
     fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
@@ -118,26 +120,25 @@ mod tests {
 
     fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
         Op {
-            hash: "op-hash".to_string(),
-            author: "marta".to_string(),
+            hash: OpHash::of(b"op-hash"),
+            author: Author::stand_in("marta"),
             timestamp: 1,
             op_type: op_type.to_string(),
             payload,
-            deps: Vec::new(),
             blobs: Vec::new(),
-            rules: tool.rules_hash().to_string(),
+            rules: tool.rules_hash(),
         }
     }
 
     struct PastWithOneWord;
 
     impl TopicContext for PastWithOneWord {
-        fn get(&self, hash: &str) -> Option<serde_json::Value> {
-            (hash == "word-hash")
+        fn get(&self, hash: &OpHash) -> Option<serde_json::Value> {
+            (*hash == OpHash::of(b"word-hash"))
                 .then(|| json!({ "type": "add-word", "payload": { "word": "poma" } }))
         }
 
-        fn get_log(&self, _hash: &str, _max_ops: usize) -> Vec<serde_json::Value> {
+        fn get_log(&self, _hash: &OpHash, _max_ops: usize) -> Vec<serde_json::Value> {
             Vec::new()
         }
     }
@@ -191,10 +192,18 @@ mod tests {
     #[test]
     fn validate_sees_what_its_context_answers_and_nothing_else() {
         let tool = word_list(false, &[]);
-        let known = op(&tool, "mark-learned", json!({ "word": "word-hash" }));
+        let known = op(
+            &tool,
+            "mark-learned",
+            json!({ "word": OpHash::of(b"word-hash") }),
+        );
         assert_eq!(tool.validate("words", &known, &PastWithOneWord), Ok(()));
 
-        let elsewhere = op(&tool, "mark-learned", json!({ "word": "somewhere-else" }));
+        let elsewhere = op(
+            &tool,
+            "mark-learned",
+            json!({ "word": OpHash::of(b"somewhere-else") }),
+        );
         assert!(matches!(
             tool.validate("words", &elsewhere, &PastWithOneWord),
             Err(Rejection::Failed(SandboxError::Threw(_)))

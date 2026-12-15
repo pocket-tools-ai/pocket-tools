@@ -8,7 +8,9 @@ use std::{
 use iroh_blobs::format::collection::Collection;
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use crate::{BundleError, BundleHash, Genesis, Tool, ToolError, compile, layout};
+use crate::{
+    Author, BundleError, BundleHash, Genesis, GenesisNonce, Tool, ToolError, compile, layout,
+};
 
 /// Larger files are libraries nobody should read or rewrite line by line.
 const MAX_READABLE_BYTES: usize = 100 * 1024;
@@ -43,12 +45,12 @@ impl ToolBundle {
     /// as, by writing its genesis. It begins with none of the past the files
     /// carried, since its data starts empty. `nonce` tells it apart from
     /// another the same author makes with the same rules.
-    pub fn made_by(mut self, author: &str, nonce: &str) -> Self {
+    pub fn made_by(mut self, author: Author, nonce: GenesisNonce) -> Self {
         self.files
             .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
         let genesis = Genesis {
-            author: author.to_string(),
-            nonce: nonce.to_string(),
+            author,
+            nonce,
             rules: layout::rules_hash(&self.files),
         };
         let written = serde_json::to_string_pretty(&genesis).expect("a genesis is plain JSON");

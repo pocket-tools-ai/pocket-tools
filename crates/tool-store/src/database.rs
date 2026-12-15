@@ -1,9 +1,11 @@
 use std::{
+    error::Error,
     path::Path,
+    str::FromStr,
     sync::{Arc, Mutex, MutexGuard},
 };
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Row};
 
 use super::{operations, stored_blobs, versions};
 
@@ -52,4 +54,23 @@ impl Database {
         connection.execute_batch(stored_blobs::SCHEMA)?;
         Ok(Database { connection })
     }
+}
+
+/// The hash, key or id written as hex in column `index`, which only this
+/// database wrote.
+pub(crate) fn hex_column<T>(row: &Row<'_>, index: usize) -> rusqlite::Result<T>
+where
+    T: FromStr,
+    T::Err: Error + Send + Sync + 'static,
+{
+    row.get::<_, String>(index)?
+        .parse()
+        .map_err(|error| not_as_written(index, error))
+}
+
+pub(crate) fn not_as_written(
+    index: usize,
+    error: impl Error + Send + Sync + 'static,
+) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(index, rusqlite::types::Type::Text, Box::new(error))
 }

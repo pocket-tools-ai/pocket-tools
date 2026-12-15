@@ -62,7 +62,7 @@ pub struct NewOperations {
 impl LoggedOp {
     pub fn at(position: u64, op: Op) -> Self {
         LoggedOp {
-            log_id: op.author.clone(),
+            log_id: op.author.to_string(),
             position,
             op,
         }

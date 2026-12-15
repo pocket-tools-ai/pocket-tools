@@ -61,18 +61,6 @@ pub(crate) fn sort(
     (manifest, sort_topics(files, "", problems))
 }
 
-/// Whether the text is a hash as tools write them: 64 lowercase hex digits.
-pub(crate) fn is_hash(text: &str) -> bool {
-    is_hex(text, 64)
-}
-
-fn is_hex(text: &str, len: usize) -> bool {
-    text.len() == len
-        && text
-            .bytes()
-            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-}
-
 /// The tool's genesis, if its files have one: who made it, a nonce and the
 /// rules it began with, all as lowercase hex.
 pub(crate) fn genesis(
@@ -89,15 +77,7 @@ pub(crate) fn genesis(
             return None;
         }
     };
-    let genesis = (is_hash(&written.author) && is_hex(&written.nonce, 32))
-        .then(|| {
-            Some(crate::Genesis {
-                rules: written.rules.parse().ok()?,
-                author: written.author,
-                nonce: written.nonce,
-            })
-        })
-        .flatten();
+    let genesis = written.read();
     if genesis.is_none() {
         problems.push(Problem::new(GENESIS_PATH, ProblemKind::InvalidGenesis));
     }
@@ -112,6 +92,16 @@ struct WrittenGenesis {
     author: String,
     nonce: String,
     rules: String,
+}
+
+impl WrittenGenesis {
+    fn read(&self) -> Option<crate::Genesis> {
+        Some(crate::Genesis {
+            author: self.author.parse().ok()?,
+            nonce: self.nonce.parse().ok()?,
+            rules: self.rules.parse().ok()?,
+        })
+    }
 }
 
 /// Each topic type's files under `topics/`, sorted by what they are. Problems

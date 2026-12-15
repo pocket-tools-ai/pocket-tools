@@ -11,19 +11,20 @@ pub mod versions;
 
 pub use database::{Database, DatabaseError};
 pub use error::{Rejection, StoreError};
-pub use operations::{NamedBlob, OperationsStore};
+pub use operations::{NamedBlob, OperationsStore, ReceivedOp};
 pub use status::Status;
 pub use stored_blobs::{StoredBlob, StoredBlobs};
 pub use topic::Topic;
 pub use versions::{
-    CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, RequestState, VERSION_OP_TYPE, Version,
-    VersionOp, VersionRejection, VersionsEvent, VersionsStore, WantedBundle,
+    CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp, RequestState,
+    VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsEvent, VersionsStore,
+    WantedBundle,
 };
 
 use std::sync::Arc;
 
 pub use tool::{
-    Op, TopicId,
+    Author, Op, OpHash, TopicId,
     api::{Log, LoggedOp, NewOperations, TopicLog},
 };
 
@@ -72,14 +73,22 @@ impl ToolStore {
         self.tool.versions_topic_id()
     }
 
-    /// Takes in an operation of the versions topic or of one of the tool's
-    /// own, whoever published it and in whatever order it arrives. What
-    /// becomes valid is announced by the store it belongs to. An operation
-    /// this device already has changes nothing.
-    pub fn receive(&self, topic: &TopicId, seq: u64, op: &Op) -> Result<(), StoreError> {
-        if *topic != self.versions_topic_id() {
-            self.operations.receive(topic, seq, op)?;
-        } else if self.versions.receive(seq, op)? {
+    /// Takes in an operation of one of the tool's own topics, whoever
+    /// published it and in whatever order it arrives. What becomes valid is
+    /// announced by the operations store. An operation this device already
+    /// has changes nothing.
+    pub fn receive(&self, topic: &TopicId, received: &ReceivedOp) -> Result<(), StoreError> {
+        self.operations.receive(topic, received)?;
+        self.taken_in.send_modify(|taken_in| *taken_in += 1);
+        Ok(())
+    }
+
+    /// Takes in an operation of the versions topic, whoever published it
+    /// and in whatever order it arrives. What becomes valid is announced by
+    /// the versions store. An operation this device already has changes
+    /// nothing.
+    pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
+        if self.versions.receive(received)? {
             // A new version may be the one whose rules some operations name.
             self.operations.validate_waiting()?;
         }
@@ -96,7 +105,7 @@ impl ToolStore {
     }
 
     /// Everyone with a valid operation in the topic.
-    pub fn authors(&self, topic: &TopicId) -> Result<Vec<String>, StoreError> {
+    pub fn authors(&self, topic: &TopicId) -> Result<Vec<Author>, StoreError> {
         if *topic == self.versions_topic_id() {
             self.versions.authors()
         } else {

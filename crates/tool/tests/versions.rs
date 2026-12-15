@@ -5,7 +5,10 @@
 use std::collections::BTreeMap;
 
 use serde_json::json;
-use tool::{Genesis, NetworkId, NoContext, Op, ProblemKind, Tool, ToolBundle, ToolError};
+use tool::{
+    Author, Genesis, GenesisNonce, NetworkId, NoContext, Op, OpHash, ProblemKind, RulesHash, Tool,
+    ToolBundle, ToolError,
+};
 
 fn list_files(validate: &str) -> BTreeMap<String, Vec<u8>> {
     [
@@ -34,20 +37,20 @@ fn compile(files: BTreeMap<String, Vec<u8>>) -> Tool {
     ToolBundle::new(files).unwrap().compile().unwrap()
 }
 
-fn author() -> String {
-    "ab".repeat(32)
+fn author() -> Author {
+    Author::from([0xab; 32])
 }
 
-fn nonce() -> String {
-    "cd".repeat(16)
+fn nonce() -> GenesisNonce {
+    GenesisNonce::from([0xcd; 16])
 }
 
 /// The bundle a tool begins as.
 fn authored(files: BTreeMap<String, Vec<u8>>) -> Tool {
-    made_by(&author(), &nonce(), files)
+    made_by(author(), nonce(), files)
 }
 
-fn made_by(author: &str, nonce: &str, files: BTreeMap<String, Vec<u8>>) -> Tool {
+fn made_by(author: Author, nonce: GenesisNonce, files: BTreeMap<String, Vec<u8>>) -> Tool {
     ToolBundle::new(files)
         .unwrap()
         .made_by(author, nonce)
@@ -55,16 +58,15 @@ fn made_by(author: &str, nonce: &str, files: BTreeMap<String, Vec<u8>>) -> Tool 
         .unwrap()
 }
 
-fn add_item(text: &str, rules: &str) -> Op {
+fn add_item(text: &str, rules: RulesHash) -> Op {
     Op {
-        hash: "h".to_string(),
-        author: "anna".to_string(),
+        hash: OpHash::of(b"h"),
+        author: Author::stand_in("anna"),
         timestamp: 0,
         op_type: "add-item".to_string(),
         payload: json!({ "text": text }),
-        deps: Vec::new(),
         blobs: Vec::new(),
-        rules: rules.to_string(),
+        rules,
     }
 }
 
@@ -111,9 +113,9 @@ fn a_tool_is_named_after_its_genesis() {
 
     // Another author, another nonce or other rules to begin with make
     // another tool, in a network of its own.
-    let someone_elses = made_by(&"ef".repeat(32), &nonce(), list_files(ANY_TEXT));
-    let other_nonce = made_by(&author(), &"00".repeat(16), list_files(ANY_TEXT));
-    let other_rules = made_by(&author(), &nonce(), list_files(SHORT_TEXT));
+    let someone_elses = made_by(Author::from([0xef; 32]), nonce(), list_files(ANY_TEXT));
+    let other_nonce = made_by(author(), GenesisNonce::from([0; 16]), list_files(ANY_TEXT));
+    let other_rules = made_by(author(), nonce(), list_files(SHORT_TEXT));
     for other in [&someone_elses, &other_nonce, &other_rules] {
         assert_ne!(other.network_id(), first.network_id());
     }
@@ -121,7 +123,7 @@ fn a_tool_is_named_after_its_genesis() {
     let mut restyled = list_files(ANY_TEXT);
     restyled.insert("index.html".to_string(), b"<h1>Llista</h1>".to_vec());
     assert_eq!(
-        made_by(&author(), &nonce(), restyled).network_id(),
+        made_by(author(), nonce(), restyled).network_id(),
         first.network_id()
     );
 
@@ -186,11 +188,11 @@ fn a_clone_is_a_tool_of_its_own() {
         .unwrap();
     assert_eq!(stricter.earlier_rules().count(), 1);
 
-    let cloner = "ef".repeat(32);
+    let cloner = Author::from([0xef; 32]);
     let clone = stricter
         .bundle()
         .clone()
-        .made_by(&cloner, &"00".repeat(16))
+        .made_by(cloner, GenesisNonce::from([0; 16]))
         .compile()
         .unwrap();
     let genesis = clone.genesis().unwrap();
@@ -204,7 +206,7 @@ fn a_clone_is_a_tool_of_its_own() {
 #[test]
 fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
     let first = authored(list_files(ANY_TEXT));
-    let first_rules = first.rules_hash().to_string();
+    let first_rules = first.rules_hash();
 
     // A new look: same rules, nothing to keep.
     let mut restyled = list_files(ANY_TEXT);
@@ -236,21 +238,21 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
     )));
 
     // Each operation is judged by the rules it was written under.
-    let third_rules = third.rules_hash().to_string();
     let long = "massa llarg";
     assert!(
         third
-            .validate("items", &add_item(long, &first_rules), &NoContext)
+            .validate("items", &add_item(long, first_rules), &NoContext)
             .is_ok()
     );
     assert!(
         third
-            .validate("items", &add_item(long, &third_rules), &NoContext)
+            .validate("items", &add_item(long, third.rules_hash()), &NoContext)
             .is_err()
     );
+    let never_the_tools = RulesHash::of(b"rules the tool never had");
     assert!(
         third
-            .validate("items", &add_item(long, &"00".repeat(32)), &NoContext)
+            .validate("items", &add_item(long, never_the_tools), &NoContext)
             .is_err()
     );
 

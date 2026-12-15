@@ -1,5 +1,5 @@
 use serde_json::json;
-use tool::{LargeIcon, NoContext, NotifyError, Op, Tool, ToolBundle};
+use tool::{Author, LargeIcon, NoContext, NotifyError, Op, OpHash, Tool, ToolBundle};
 
 /// A list of words that tells of each word someone else adds.
 fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
@@ -48,15 +48,22 @@ fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
 /// An operation Marta wrote under `tool`'s rules.
 fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
     Op {
-        hash: "op-hash".to_string(),
-        author: "marta".to_string(),
+        hash: OpHash::of(b"op-hash"),
+        author: marta(),
         timestamp: 1,
         op_type: op_type.to_string(),
         payload,
-        deps: Vec::new(),
         blobs: Vec::new(),
-        rules: tool.rules_hash().to_string(),
+        rules: tool.rules_hash(),
     }
+}
+
+fn marta() -> Author {
+    Author::stand_in("marta")
+}
+
+fn guillem() -> Author {
+    Author::stand_in("guillem")
 }
 
 #[test]
@@ -64,7 +71,7 @@ fn shows_what_the_tool_returns() {
     let tool = word_list(false, &[]);
     let word = op(&tool, "add-word", json!({ "word": "poma" }));
     let notification = tool
-        .notify("words", &word, &NoContext, "guillem")
+        .notify("words", &word, &NoContext, &guillem())
         .unwrap()
         .unwrap();
     assert_eq!(notification.title, "Paraules");
@@ -79,7 +86,7 @@ fn shows_what_the_tool_returns() {
 fn can_stay_silent_for_your_own_ops() {
     let tool = word_list(false, &[]);
     let word = op(&tool, "add-word", json!({ "word": "poma" }));
-    let shown = tool.notify("words", &word, &NoContext, "marta");
+    let shown = tool.notify("words", &word, &NoContext, &marta());
     assert_eq!(shown, Ok(None));
 }
 
@@ -87,7 +94,7 @@ fn can_stay_silent_for_your_own_ops() {
 fn an_op_type_without_notify_shows_nothing() {
     let tool = word_list(false, &[]);
     let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
-    let shown = tool.notify("words", &learned, &NoContext, "guillem");
+    let shown = tool.notify("words", &learned, &NoContext, &guillem());
     assert_eq!(shown, Ok(None));
 }
 
@@ -95,7 +102,7 @@ fn an_op_type_without_notify_shows_nothing() {
 fn a_malformed_notification_is_an_error() {
     let tool = word_list(false, &[]);
     let word = op(&tool, "add-word", json!({ "word": "trencat" }));
-    let shown = tool.notify("words", &word, &NoContext, "guillem");
+    let shown = tool.notify("words", &word, &NoContext, &guillem());
     assert!(matches!(shown, Err(NotifyError::NotANotification(_))));
 }
 
@@ -111,7 +118,7 @@ fn a_tool_can_notify_group_ops() {
             "words",
             &op(&tool, "add-member", json!({})),
             &NoContext,
-            "guillem",
+            &guillem(),
         )
         .unwrap()
         .unwrap();

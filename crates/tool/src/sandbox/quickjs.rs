@@ -150,7 +150,8 @@ fn ctx_object<'js>(
             ctx.clone(),
             move |ctx: Ctx<'js>, hash: Opt<Coerced<String>>| match hash
                 .0
-                .and_then(|hash| host.get(&hash.0))
+                .and_then(|hash| hash.0.parse().ok())
+                .and_then(|hash| host.get(&hash))
             {
                 Some(op) => ctx.json_parse(op.to_string()),
                 None => Ok(rquickjs::Value::new_null(ctx)),
@@ -162,8 +163,8 @@ fn ctx_object<'js>(
         Function::new(
             ctx.clone(),
             move |ctx: Ctx<'js>, hash: Opt<Coerced<String>>, max_ops: Opt<u32>| {
-                let log = match hash.0 {
-                    Some(hash) => host.get_log(&hash.0, max_ops.0.unwrap_or(0) as usize),
+                let log = match hash.0.and_then(|hash| hash.0.parse().ok()) {
+                    Some(hash) => host.get_log(&hash, max_ops.0.unwrap_or(0) as usize),
                     None => Vec::new(),
                 };
                 ctx.json_parse(Value::Array(log).to_string())

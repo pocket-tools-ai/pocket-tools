@@ -17,7 +17,10 @@ use std::collections::BTreeMap;
 
 pub use bundle::ToolBundle;
 pub use error::{BundleError, ToolError};
-pub use hashes::{BlobHash, BundleHash, NetworkId, NotAHash, RulesHash, TopicId};
+pub use hashes::{
+    Author, BlobHash, BundleHash, GenesisNonce, LogId, NetworkId, NotHex, OpHash, RulesHash,
+    TopicId,
+};
 pub use layout::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH};
 pub use notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError};
 pub use op::Op;
@@ -55,11 +58,9 @@ pub struct Manifest {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Genesis {
-    /// Who made the tool: the public key, in hex, of the device that did.
-    /// Only the author publishes its versions.
-    pub author: String,
-    /// Tells apart two tools the same author makes with the same rules.
-    pub nonce: String,
+    /// Who made the tool. Only the author publishes its versions.
+    pub author: Author,
+    pub nonce: GenesisNonce,
     /// The rules the tool began with: its first version has them, so a
     /// tool's network can only begin one way.
     pub rules: RulesHash,
@@ -116,7 +117,7 @@ pub enum OpTypeLookup<'a> {
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum UnknownOpType {
     #[error("this tool does not carry the rules {0}")]
-    Rules(String),
+    Rules(RulesHash),
     #[error("this tool has no topic type {0}")]
     TopicType(String),
     #[error("topic type {topic_type} has no operation type {op_type}")]
@@ -129,9 +130,9 @@ pub enum UnknownOpType {
 }
 
 /// Length prefixes keep ("ab", "c") and ("a", "bc") apart.
-fn topic_id(network: &str, topic_type: &str, key: &str) -> TopicId {
+fn topic_id(network: &NetworkId, topic_type: &str, key: &str) -> TopicId {
     let mut hasher = blake3::Hasher::new();
-    for part in [network, topic_type, key] {
+    for part in [network.to_string().as_str(), topic_type, key] {
         hasher.update(&(part.len() as u64).to_le_bytes());
         hasher.update(part.as_bytes());
     }
@@ -147,12 +148,12 @@ impl Tool {
         if self.is_private(topic_type).is_none() {
             return Err(UnknownOpType::TopicType(topic_type.to_string()));
         }
-        Ok(topic_id(&self.network_id.to_string(), topic_type, key))
+        Ok(topic_id(&self.network_id, topic_type, key))
     }
 
     /// The topic where the tool's author publishes its versions.
     pub fn versions_topic_id(&self) -> TopicId {
-        topic_id(&self.network_id.to_string(), VERSIONS_TOPIC_TYPE, "")
+        topic_id(&self.network_id, VERSIONS_TOPIC_TYPE, "")
     }
 
     /// Whether topics of this type are private by today's rules; `None` if
@@ -183,12 +184,6 @@ impl Tool {
         self.history.get(rules)
     }
 
-    /// The rules an operation says it was written under, which is what a
-    /// stranger claims: anything but a hash names none.
-    fn claimed_rules(&self, rules: &str) -> Option<&BTreeMap<String, TopicType>> {
-        self.rules(&rules.parse().ok()?)
-    }
-
     pub fn earlier_rules(&self) -> impl Iterator<Item = RulesHash> {
         self.history.keys().copied()
     }
@@ -196,13 +191,13 @@ impl Tool {
     /// The operation type as the rules with this hash define it.
     pub fn op_type(
         &self,
-        rules: &str,
+        rules: &RulesHash,
         topic_type: &str,
         op_type: &str,
     ) -> Result<OpTypeLookup<'_>, UnknownOpType> {
         let topic = self
-            .claimed_rules(rules)
-            .ok_or_else(|| UnknownOpType::Rules(rules.to_string()))?
+            .rules(rules)
+            .ok_or(UnknownOpType::Rules(*rules))?
             .get(topic_type)
             .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()))?;
         let declared = topic.op_types.get(op_type);
@@ -221,13 +216,13 @@ impl Tool {
     /// hash define it.
     pub fn ephemeral_schema(
         &self,
-        rules: &str,
+        rules: &RulesHash,
         topic_type: &str,
         message_type: &str,
     ) -> Result<&Schema, UnknownOpType> {
         let topic = self
-            .claimed_rules(rules)
-            .ok_or_else(|| UnknownOpType::Rules(rules.to_string()))?
+            .rules(rules)
+            .ok_or(UnknownOpType::Rules(*rules))?
             .get(topic_type)
             .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()))?;
         topic
@@ -261,17 +256,18 @@ mod tests {
 
     #[test]
     fn the_type_is_part_of_the_topic() {
+        let network = NetworkId::of(b"network");
         assert_ne!(
-            topic_id("network", "items", "a"),
-            topic_id("network", "games", "a")
+            topic_id(&network, "items", "a"),
+            topic_id(&network, "games", "a")
         );
         assert_ne!(
-            topic_id("network", "item", "sa"),
-            topic_id("network", "items", "a")
+            topic_id(&network, "item", "sa"),
+            topic_id(&network, "items", "a")
         );
         assert_ne!(
-            topic_id("network", "items", ""),
-            topic_id("other network", "items", "")
+            topic_id(&network, "items", ""),
+            topic_id(&NetworkId::of(b"other network"), "items", "")
         );
     }
 }

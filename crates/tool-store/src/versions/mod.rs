@@ -16,8 +16,7 @@
 pub mod store;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-use tool::{BlobHash, BundleHash, Op, RulesHash};
+use tool::{Author, BlobHash, BundleHash, OpHash, RulesHash};
 
 pub use store::{VersionsStore, WantedBundle};
 
@@ -31,29 +30,29 @@ pub const DECLINE_OP_TYPE: &str = "decline";
 /// A version of the tool, as its author published it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Version {
-    /// The hash of the operation that published it.
-    pub hash: String,
+    /// The operation that published it.
+    pub hash: OpHash,
     pub bundle: BundleHash,
     pub rules: RulesHash,
     /// The change request this version takes in, if it does.
-    pub accepts: Option<String>,
+    pub accepts: Option<OpHash>,
 }
 
 /// A change someone asks the tool's author for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangeRequest {
-    /// The hash of the operation that asks for it.
-    pub hash: String,
+    /// The operation that asks for it.
+    pub hash: OpHash,
     /// Who asks.
-    pub author: String,
+    pub author: Author,
     pub timestamp: u64,
     /// The whole edited bundle.
     pub bundle: BundleHash,
     /// As whoever asks says: the author checks it against the bundle before
     /// accepting.
     pub rules: RulesHash,
-    /// The version it was made on: the hash of its operation.
-    pub based_on: String,
+    /// The version it was made on: the operation that published it.
+    pub based_on: OpHash,
     /// As this device has seen the author's answers.
     pub state: RequestState,
 }
@@ -68,8 +67,8 @@ pub enum RequestState {
     Declined,
 }
 
-/// What is published in the versions topic. It travels as the type and
-/// payload of an operation like any other; here it is one of these.
+/// What is published in the versions topic: the whole of what an operation
+/// there says, which is how it travels.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VersionOp {
     /// The tool's author publishes a version, taking in the change request
@@ -77,39 +76,27 @@ pub enum VersionOp {
     Version {
         bundle: BundleHash,
         rules: RulesHash,
-        accepts: Option<String>,
+        accepts: Option<OpHash>,
     },
     /// Anyone else asks for a change, made on the version `based_on`.
     ChangeRequest {
         bundle: BundleHash,
         rules: RulesHash,
-        based_on: String,
+        based_on: OpHash,
     },
     /// The author turns a change request down.
-    Decline { declines: String },
+    Decline { declines: OpHash },
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct VersionPayload {
-    bundle: BundleHash,
-    rules: RulesHash,
-    #[serde(default)]
-    accepts: Option<String>,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct ChangeRequestPayload {
-    bundle: BundleHash,
-    rules: RulesHash,
-    based_on: String,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct DeclinePayload {
-    declines: String,
+/// An operation of the versions topic as it arrives, signed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReceivedVersionOp {
+    pub hash: OpHash,
+    pub author: Author,
+    /// Its position in its author's log, from 0.
+    pub seq: u64,
+    pub timestamp: u64,
+    pub op: VersionOp,
 }
 
 impl VersionOp {
@@ -118,23 +105,6 @@ impl VersionOp {
             VersionOp::Version { .. } => VERSION_OP_TYPE,
             VersionOp::ChangeRequest { .. } => CHANGE_REQUEST_OP_TYPE,
             VersionOp::Decline { .. } => DECLINE_OP_TYPE,
-        }
-    }
-
-    pub fn payload(&self) -> Value {
-        match self {
-            VersionOp::Version {
-                bundle,
-                rules,
-                accepts: Some(accepts),
-            } => json!({ "bundle": bundle, "rules": rules, "accepts": accepts }),
-            VersionOp::Version { bundle, rules, .. } => json!({ "bundle": bundle, "rules": rules }),
-            VersionOp::ChangeRequest {
-                bundle,
-                rules,
-                based_on,
-            } => json!({ "bundle": bundle, "rules": rules, "basedOn": based_on }),
-            VersionOp::Decline { declines } => json!({ "declines": declines }),
         }
     }
 
@@ -150,52 +120,17 @@ impl VersionOp {
     }
 
     pub fn blobs(&self) -> Vec<BlobHash> {
-        self.bundle()
-            .map(|bundle| BlobHash::from(*bundle.as_bytes()))
-            .into_iter()
-            .collect()
+        self.bundle().map(BlobHash::from).into_iter().collect()
     }
 
     /// The operation it answers or was made on, which it builds on: it is
     /// validated once that one is.
-    pub fn refers_to(&self) -> Option<&str> {
+    pub fn refers_to(&self) -> Option<OpHash> {
         match self {
-            VersionOp::Version { accepts, .. } => accepts.as_deref(),
-            VersionOp::ChangeRequest { based_on, .. } => Some(based_on),
-            VersionOp::Decline { declines } => Some(declines),
+            VersionOp::Version { accepts, .. } => *accepts,
+            VersionOp::ChangeRequest { based_on, .. } => Some(*based_on),
+            VersionOp::Decline { declines } => Some(*declines),
         }
-    }
-
-    /// What an operation of the versions topic says, if it is one of these
-    /// and names its bundle alone as its blob.
-    pub(crate) fn of(op: &Op) -> Option<VersionOp> {
-        let payload = op.payload.clone();
-        let version_op = match op.op_type.as_str() {
-            VERSION_OP_TYPE => {
-                let version = serde_json::from_value::<VersionPayload>(payload).ok()?;
-                VersionOp::Version {
-                    bundle: version.bundle,
-                    rules: version.rules,
-                    accepts: version.accepts,
-                }
-            }
-            CHANGE_REQUEST_OP_TYPE => {
-                let request = serde_json::from_value::<ChangeRequestPayload>(payload).ok()?;
-                VersionOp::ChangeRequest {
-                    bundle: request.bundle,
-                    rules: request.rules,
-                    based_on: request.based_on,
-                }
-            }
-            DECLINE_OP_TYPE => {
-                let decline = serde_json::from_value::<DeclinePayload>(payload).ok()?;
-                VersionOp::Decline {
-                    declines: decline.declines,
-                }
-            }
-            _ => return None,
-        };
-        (version_op.blobs() == op.blobs).then_some(version_op)
     }
 }
 
@@ -204,7 +139,7 @@ impl VersionOp {
 pub enum VersionsEvent {
     VersionPublished(Version),
     ChangeRequested(ChangeRequest),
-    ChangeRequestDeclined { request: String },
+    ChangeRequestDeclined { request: OpHash },
 }
 
 /// Why the app's rules refuse what someone is about to publish in the

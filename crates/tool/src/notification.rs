@@ -2,7 +2,7 @@ use crate::sandbox::{SandboxError, TopicContext, VALIDATE_LIMITS};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
-use crate::{Op, OpTypeLookup, Tool};
+use crate::{Author, Op, OpTypeLookup, Tool};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -70,7 +70,7 @@ impl Tool {
         topic_type: &str,
         op: &Op,
         context: &dyn TopicContext,
-        me: &str,
+        me: &Author,
     ) -> Result<Option<Notification>, NotifyError> {
         let declared = match self.op_type(&op.rules, topic_type, &op.op_type) {
             Ok(OpTypeLookup::DefinedByTool(declared)) => Some(declared),

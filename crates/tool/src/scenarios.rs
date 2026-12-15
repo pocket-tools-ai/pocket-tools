@@ -1,6 +1,8 @@
-use std::collections::HashSet;
+use std::collections::HashMap;
 
-use crate::{Op, OpRules, OpType, OpTypeLookup, Playground, Problem, ProblemKind, Tool};
+use crate::{
+    Author, Op, OpHash, OpRules, OpType, OpTypeLookup, Playground, Problem, ProblemKind, Tool,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -19,7 +21,9 @@ const MAX_STEPS: usize = 500;
 
 /// One operation of `scenarios.json`: written after every step accepted before
 /// it, and expected to be accepted unless it says `"refused": true`. Its
-/// `name` is also its hash, so later payloads refer to it by name.
+/// `name` stands for its hash: wherever the payload of a later step holds
+/// that name, the rules are given the hash. Its `author` is a plain word
+/// too, which the rules see as the made-up key of whoever goes by it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Step {
@@ -85,7 +89,7 @@ fn play(tool: &Tool) -> Vec<Problem> {
 fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
     let mut problems = Vec::new();
     let mut playground = Playground::new(tool, topic_type);
-    let mut names = HashSet::new();
+    let mut hash_by_name: HashMap<String, OpHash> = HashMap::new();
     for (index, step) in steps.iter().enumerate() {
         let author = step.author.as_deref().unwrap_or("someone");
         let at = format!(
@@ -104,7 +108,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             continue;
         }
         if let Some(name) = &step.name
-            && !names.insert(name.clone())
+            && hash_by_name.contains_key(name)
         {
             problems.push(problem(
                 ProblemKind::ScenarioNameTaken,
@@ -112,21 +116,24 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             ));
             continue;
         }
-        let hash = step
-            .name
-            .clone()
-            // Shaped like a real hash, so no step name can be the same.
-            .unwrap_or_else(|| format!("{:064x}", index + 1));
+        let hash = match &step.name {
+            Some(name) => OpHash::of(name.as_bytes()),
+            // Its place among the steps, which the hash of no name is.
+            None => OpHash::from(place_as_hash(index + 1)),
+        };
         let op = Op {
             hash,
-            author: author.to_string(),
+            author: Author::stand_in(author),
             timestamp: (index as u64 + 1) * 1000,
             op_type: step.op_type.clone(),
-            payload: step.payload.clone(),
-            deps: Vec::new(),
+            payload: naming_hashes(&step.payload, &hash_by_name),
             blobs: Vec::new(),
-            rules: tool.rules_hash().to_string(),
+            rules: tool.rules_hash(),
         };
+        // From the next step on: no operation refers to itself.
+        if let Some(name) = &step.name {
+            hash_by_name.insert(name.clone(), hash);
+        }
         let outcome = playground.validate(&op);
         match (outcome, step.refused) {
             (Ok(()), false) => playground.keep(op),
@@ -144,9 +151,36 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
     problems
 }
 
+fn place_as_hash(place: usize) -> [u8; 32] {
+    let mut bytes = [0; 32];
+    bytes[24..].copy_from_slice(&(place as u64).to_be_bytes());
+    bytes
+}
+
+/// The payload as the rules get it: each text that is the name of an earlier
+/// step replaced by that step's hash, as it would be written in the app.
+fn naming_hashes(payload: &Value, hash_by_name: &HashMap<String, OpHash>) -> Value {
+    match payload {
+        Value::String(text) => match hash_by_name.get(text) {
+            Some(hash) => Value::String(hash.to_string()),
+            None => payload.clone(),
+        },
+        Value::Array(items) => items
+            .iter()
+            .map(|item| naming_hashes(item, hash_by_name))
+            .collect(),
+        Value::Object(fields) => fields
+            .iter()
+            .map(|(field, value)| (field.clone(), naming_hashes(value, hash_by_name)))
+            .collect::<Map<String, Value>>()
+            .into(),
+        _ => payload.clone(),
+    }
+}
+
 fn has_own_rules(tool: &Tool, topic_type: &str, op_type: &str) -> bool {
     matches!(
-        tool.op_type(&tool.rules_hash().to_string(), topic_type, op_type),
+        tool.op_type(&tool.rules_hash(), topic_type, op_type),
         Ok(OpTypeLookup::DefinedByTool(OpType {
             rules: OpRules::DefinedByTool { .. },
             ..

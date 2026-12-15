@@ -1,5 +1,5 @@
 use rusqlite::Connection;
-use tool::{RulesHash, Tool};
+use tool::{OpHash, RulesHash, Tool};
 
 use super::{
     Verdict,
@@ -9,26 +9,20 @@ use crate::DatabaseError;
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum Rejection {
-    #[error("it does not say which rules it was written under")]
-    NamesNone,
     #[error("it builds on {0}, which was written after a later change of the rules")]
-    BuildsOnLater(String),
+    BuildsOnLater(OpHash),
     #[error("its author wrote it under earlier rules than what they wrote before it")]
     GoesBackToEarlier,
 }
 
-/// Finds the rules a received operation is judged under, before anything
+/// Finds the rules a received operation is validated under, before anything
 /// else looks at it: the ones it names, once the tool's author has published
 /// a version with them and this device's bundle carries them, as today's or
 /// as earlier ones. It waits while no version with them has arrived, or
 /// they are not in this device's bundle yet: it is newer than the bundle.
 /// `in_order` are the rules the tool has had, oldest first.
-pub fn find(tool: &Tool, in_order: &[RulesHash], received: &StoredOp) -> Verdict<Rejection> {
-    // Nothing that is not a hash will ever be a version's rules: refused
-    // now, so it does not wait forever.
-    let Ok(named) = received.op.rules.parse::<RulesHash>() else {
-        return Verdict::Rejected(Rejection::NamesNone);
-    };
+pub fn find(tool: &Tool, in_order: &[RulesHash], stored: &StoredOp) -> Verdict<Rejection> {
+    let named = stored.received.op.rules;
     if !in_order.contains(&named) || tool.rules(&named).is_none() {
         return Verdict::Waiting;
     }
@@ -45,30 +39,26 @@ pub fn find(tool: &Tool, in_order: &[RulesHash], received: &StoredOp) -> Verdict
 pub fn validate_dependencies(
     connection: &Connection,
     in_order: &[RulesHash],
-    received: &StoredOp,
+    stored: &StoredOp,
 ) -> Result<Verdict<Rejection>, DatabaseError> {
-    let place = |rules: &str| {
-        let rules = rules.parse::<RulesHash>().ok()?;
-        in_order.iter().position(|published| *published == rules)
-    };
-    let own = place(&received.op.rules);
+    let received = &stored.received;
+    let place = |rules: RulesHash| in_order.iter().position(|published| *published == rules);
+    let own = place(received.op.rules);
     if received.seq > 0 {
         let previous = queries::rules_in_log(
             connection,
-            &received.topic,
+            &stored.topic,
             &received.op.author,
             received.seq - 1,
         )?;
-        if previous.and_then(|rules| place(&rules)) > own {
+        if previous.and_then(place) > own {
             return Ok(Verdict::Rejected(Rejection::GoesBackToEarlier));
         }
     }
-    for dependency in &received.op.deps {
-        let built_on = queries::op(connection, dependency)?.map(|stored| stored.op.rules);
-        if built_on.and_then(|rules| place(&rules)) > own {
-            return Ok(Verdict::Rejected(Rejection::BuildsOnLater(
-                dependency.clone(),
-            )));
+    for dependency in &received.deps {
+        let built_on = queries::op(connection, dependency)?.map(|stored| stored.received.op.rules);
+        if built_on.and_then(place) > own {
+            return Ok(Verdict::Rejected(Rejection::BuildsOnLater(*dependency)));
         }
     }
     Ok(Verdict::Ready)

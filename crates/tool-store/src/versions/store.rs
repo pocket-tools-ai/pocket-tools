@@ -2,20 +2,16 @@ use std::{collections::HashMap, sync::Arc};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use tokio::sync::broadcast;
-use tool::{BundleHash, Genesis, Op, RulesHash, Tool};
+use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool};
 
 use super::{
-    CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, RequestState, VERSION_OP_TYPE, Version,
-    VersionOp, VersionRejection, VersionsEvent,
+    CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp, RequestState,
+    VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsEvent,
 };
 use crate::{
     Rejection, Status, StoreError,
-    database::{DatabaseError, SharedDatabase},
+    database::{DatabaseError, SharedDatabase, hex_column},
 };
-
-/// What is none of the three kinds the versions topic takes: kept, refused,
-/// so that whatever its author writes after it is refused too.
-const MALFORMED: &str = "malformed";
 
 pub(crate) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS version_ops (
@@ -26,7 +22,7 @@ CREATE TABLE IF NOT EXISTS version_ops (
     timestamp INTEGER NOT NULL,
     -- received | valid | rejected
     status TEXT NOT NULL,
-    -- version | change-request | decline | malformed
+    -- version | change-request | decline
     kind TEXT NOT NULL,
     bundle TEXT,
     rules TEXT,
@@ -53,24 +49,19 @@ pub struct VersionsStore {
 
 /// One operation of the versions topic, as kept.
 struct Stored {
-    hash: String,
-    author: String,
-    seq: u64,
-    timestamp: u64,
+    received: ReceivedVersionOp,
     status: Status,
-    /// `None` for what is malformed.
-    op: Option<VersionOp>,
 }
 
 impl Stored {
     fn version(self) -> Option<Version> {
-        match self.op? {
+        match self.received.op {
             VersionOp::Version {
                 bundle,
                 rules,
                 accepts,
             } => Some(Version {
-                hash: self.hash,
+                hash: self.received.hash,
                 bundle,
                 rules,
                 accepts,
@@ -80,15 +71,15 @@ impl Stored {
     }
 
     fn change_request(self, state: RequestState) -> Option<ChangeRequest> {
-        match self.op? {
+        match self.received.op {
             VersionOp::ChangeRequest {
                 bundle,
                 rules,
                 based_on,
             } => Some(ChangeRequest {
-                hash: self.hash,
-                author: self.author,
-                timestamp: self.timestamp,
+                hash: self.received.hash,
+                author: self.received.author,
+                timestamp: self.received.timestamp,
                 bundle,
                 rules,
                 based_on,
@@ -101,36 +92,45 @@ impl Stored {
 
 const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, bundle, rules, refers_to";
 
+#[derive(thiserror::Error, Debug)]
+#[error("a row of the versions topic is not as this database writes them")]
+struct NotAVersionOp;
+
 fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
+    let if_written = |index: usize| -> rusqlite::Result<bool> {
+        Ok(!matches!(
+            row.get_ref(index)?,
+            rusqlite::types::ValueRef::Null
+        ))
+    };
+    let refers_to: Option<OpHash> = match if_written(8)? {
+        true => Some(hex_column(row, 8)?),
+        false => None,
+    };
     let kind: String = row.get(5)?;
-    let bundle: Option<String> = row.get(6)?;
-    let rules: Option<String> = row.get(7)?;
-    let refers_to: Option<String> = row.get(8)?;
-    let bundle = bundle.and_then(|bundle| bundle.parse::<BundleHash>().ok());
-    let rules = rules.and_then(|rules| rules.parse::<RulesHash>().ok());
-    let op = match (kind.as_str(), bundle, rules, refers_to) {
-        (VERSION_OP_TYPE, Some(bundle), Some(rules), accepts) => Some(VersionOp::Version {
-            bundle,
-            rules,
+    let op = match (kind.as_str(), refers_to) {
+        (VERSION_OP_TYPE, accepts) => VersionOp::Version {
+            bundle: hex_column(row, 6)?,
+            rules: hex_column(row, 7)?,
             accepts,
-        }),
-        (CHANGE_REQUEST_OP_TYPE, Some(bundle), Some(rules), Some(based_on)) => {
-            Some(VersionOp::ChangeRequest {
-                bundle,
-                rules,
-                based_on,
-            })
-        }
-        (DECLINE_OP_TYPE, _, _, Some(declines)) => Some(VersionOp::Decline { declines }),
-        _ => None,
+        },
+        (CHANGE_REQUEST_OP_TYPE, Some(based_on)) => VersionOp::ChangeRequest {
+            bundle: hex_column(row, 6)?,
+            rules: hex_column(row, 7)?,
+            based_on,
+        },
+        (DECLINE_OP_TYPE, Some(declines)) => VersionOp::Decline { declines },
+        _ => return Err(crate::database::not_as_written(5, NotAVersionOp)),
     };
     Ok(Stored {
-        hash: row.get(0)?,
-        author: row.get(1)?,
-        seq: row.get(2)?,
-        timestamp: row.get(3)?,
+        received: ReceivedVersionOp {
+            hash: hex_column(row, 0)?,
+            author: hex_column(row, 1)?,
+            seq: row.get(2)?,
+            timestamp: row.get(3)?,
+            op,
+        },
         status: Status::from_column(&row.get::<_, String>(4)?),
-        op,
     })
 }
 
@@ -145,29 +145,32 @@ fn list(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn with_hash(connection: &Connection, hash: &str) -> Result<Option<Stored>, DatabaseError> {
+fn with_hash(connection: &Connection, hash: &OpHash) -> Result<Option<Stored>, DatabaseError> {
     Ok(connection
         .query_row(
             &format!("SELECT {COLUMNS} FROM version_ops WHERE hash = ?1"),
-            [hash],
+            [hash.to_string()],
             stored,
         )
         .optional()?)
 }
 
-fn valid_with_hash(connection: &Connection, hash: &str) -> Result<Option<Stored>, DatabaseError> {
+fn valid_with_hash(
+    connection: &Connection,
+    hash: &OpHash,
+) -> Result<Option<Stored>, DatabaseError> {
     Ok(with_hash(connection, hash)?.filter(|stored| stored.status == Status::Valid))
 }
 
 fn status_in_log(
     connection: &Connection,
-    author: &str,
+    author: &Author,
     seq: u64,
 ) -> Result<Option<Status>, DatabaseError> {
     let column: Option<String> = connection
         .query_row(
             "SELECT status FROM version_ops WHERE author = ?1 AND seq = ?2",
-            params![author, seq],
+            params![author.to_string(), seq],
             |row| row.get(0),
         )
         .optional()?;
@@ -180,7 +183,11 @@ fn published(connection: &Connection, genesis: &Genesis) -> Result<Vec<Version>,
     let versions = list(
         connection,
         "author = ?1 AND status = ?2 AND kind = ?3 ORDER BY seq",
-        params![genesis.author, Status::Valid.as_column(), VERSION_OP_TYPE],
+        params![
+            genesis.author.to_string(),
+            Status::Valid.as_column(),
+            VERSION_OP_TYPE
+        ],
     )?;
     Ok(versions.into_iter().filter_map(Stored::version).collect())
 }
@@ -213,15 +220,15 @@ pub(crate) fn can_write(connection: &Connection, tool: &Tool) -> Result<bool, Da
 fn answers(
     connection: &Connection,
     genesis: &Genesis,
-) -> Result<HashMap<String, RequestState>, DatabaseError> {
+) -> Result<HashMap<OpHash, RequestState>, DatabaseError> {
     let answered = list(
         connection,
         "author = ?1 AND status = ?2 AND refers_to IS NOT NULL",
-        params![genesis.author, Status::Valid.as_column()],
+        params![genesis.author.to_string(), Status::Valid.as_column()],
     )?;
     Ok(answered
         .into_iter()
-        .filter_map(|stored| match stored.op? {
+        .filter_map(|stored| match stored.received.op {
             VersionOp::Version {
                 accepts: Some(request),
                 ..
@@ -236,10 +243,10 @@ fn answers(
 fn is_a_waiting_request(
     connection: &Connection,
     genesis: &Genesis,
-    hash: &str,
+    hash: &OpHash,
 ) -> Result<bool, DatabaseError> {
     let is_a_request = valid_with_hash(connection, hash)?
-        .is_some_and(|stored| matches!(stored.op, Some(VersionOp::ChangeRequest { .. })));
+        .is_some_and(|stored| matches!(stored.received.op, VersionOp::ChangeRequest { .. }));
     Ok(is_a_request && !answers(connection, genesis)?.contains_key(hash))
 }
 
@@ -255,18 +262,18 @@ fn is_a_waiting_request(
 fn validate(
     connection: &Connection,
     genesis: &Genesis,
-    author: &str,
+    author: &Author,
     op: &VersionOp,
 ) -> Result<Result<(), VersionRejection>, DatabaseError> {
-    let by_the_author = author == genesis.author;
+    let by_the_author = *author == genesis.author;
     match op {
         VersionOp::ChangeRequest { based_on, .. } => {
             if by_the_author {
                 return Ok(Err(VersionRejection::AuthorAsks));
             }
             let on_a_version = valid_with_hash(connection, based_on)?.is_some_and(|stored| {
-                stored.author == genesis.author
-                    && matches!(stored.op, Some(VersionOp::Version { .. }))
+                stored.received.author == genesis.author
+                    && matches!(stored.received.op, VersionOp::Version { .. })
             });
             if !on_a_version {
                 return Ok(Err(VersionRejection::NotBasedOnAVersion));
@@ -307,11 +314,8 @@ fn validate(
 fn final_status(
     connection: &Connection,
     genesis: &Genesis,
-    received: &Stored,
+    received: &ReceivedVersionOp,
 ) -> Result<Option<Status>, DatabaseError> {
-    let Some(op) = &received.op else {
-        return Ok(Some(Status::Rejected));
-    };
     let mut builds_on = Vec::new();
     if received.seq > 0 {
         builds_on.push(status_in_log(
@@ -320,8 +324,8 @@ fn final_status(
             received.seq - 1,
         )?);
     }
-    if let Some(referred) = op.refers_to() {
-        builds_on.push(with_hash(connection, referred)?.map(|stored| stored.status));
+    if let Some(referred) = received.op.refers_to() {
+        builds_on.push(with_hash(connection, &referred)?.map(|stored| stored.status));
     }
     if builds_on.contains(&Some(Status::Rejected)) {
         return Ok(Some(Status::Rejected));
@@ -333,7 +337,7 @@ fn final_status(
         return Ok(None);
     }
     Ok(Some(
-        match validate(connection, genesis, &received.author, op)? {
+        match validate(connection, genesis, &received.author, &received.op)? {
             Ok(()) => Status::Valid,
             Err(_) => Status::Rejected,
         },
@@ -355,18 +359,17 @@ fn validate_pending(
             "status = ?1 ORDER BY position",
             params![Status::Received.as_column()],
         )?;
-        for mut received in pending {
+        for Stored { received, .. } in pending {
             let Some(status) = final_status(connection, genesis, &received)? else {
                 continue;
             };
             connection.execute(
                 "UPDATE version_ops SET status = ?1 WHERE hash = ?2",
-                [status.as_column(), received.hash.as_str()],
+                params![status.as_column(), received.hash.to_string()],
             )?;
             any_became_final = true;
             if status == Status::Valid {
-                received.status = status;
-                became_valid.push(received);
+                became_valid.push(Stored { received, status });
             }
         }
         if !any_became_final {
@@ -375,18 +378,41 @@ fn validate_pending(
     }
 }
 
-fn event(became_valid: Stored) -> Option<VersionsEvent> {
-    match &became_valid.op {
-        Some(VersionOp::Version { .. }) => {
-            became_valid.version().map(VersionsEvent::VersionPublished)
-        }
-        Some(VersionOp::ChangeRequest { .. }) => became_valid
-            .change_request(RequestState::Waiting)
-            .map(VersionsEvent::ChangeRequested),
-        Some(VersionOp::Decline { declines }) => Some(VersionsEvent::ChangeRequestDeclined {
-            request: declines.clone(),
+fn event(became_valid: ReceivedVersionOp) -> VersionsEvent {
+    let ReceivedVersionOp {
+        hash,
+        author,
+        timestamp,
+        op,
+        ..
+    } = became_valid;
+    match op {
+        VersionOp::Version {
+            bundle,
+            rules,
+            accepts,
+        } => VersionsEvent::VersionPublished(Version {
+            hash,
+            bundle,
+            rules,
+            accepts,
         }),
-        None => None,
+        VersionOp::ChangeRequest {
+            bundle,
+            rules,
+            based_on,
+        } => VersionsEvent::ChangeRequested(ChangeRequest {
+            hash,
+            author,
+            timestamp,
+            bundle,
+            rules,
+            based_on,
+            state: RequestState::Waiting,
+        }),
+        VersionOp::Decline { declines } => {
+            VersionsEvent::ChangeRequestDeclined { request: declines }
+        }
     }
 }
 
@@ -426,7 +452,10 @@ impl VersionsStore {
         Ok(requests
             .into_iter()
             .filter_map(|stored| {
-                let state = answers.get(&stored.hash).copied().unwrap_or_default();
+                let state = answers
+                    .get(&stored.received.hash)
+                    .copied()
+                    .unwrap_or_default();
                 stored.change_request(state)
             })
             .collect())
@@ -450,7 +479,7 @@ impl VersionsStore {
     /// Validates what `author` is about to publish in the versions topic,
     /// before it is signed: once it is in their log it can't be taken back,
     /// and everything they write after a refused operation is refused too.
-    pub fn validate_draft(&self, author: &str, draft: &VersionOp) -> Result<(), StoreError> {
+    pub fn validate_draft(&self, author: &Author, draft: &VersionOp) -> Result<(), StoreError> {
         let database = self.database.lock();
         validate(&database.connection, self.genesis(), author, draft)?
             .map_err(|rejection| StoreError::Rejected(Rejection::from(rejection)))
@@ -461,47 +490,40 @@ impl VersionsStore {
     /// waiting for it. What becomes valid is announced. Says whether the
     /// author's versions changed. An operation this device already has
     /// changes nothing.
-    pub(crate) fn receive(&self, seq: u64, op: &Op) -> Result<bool, StoreError> {
+    pub(crate) fn receive(&self, received: &ReceivedVersionOp) -> Result<bool, StoreError> {
         let became_valid = {
             let database = self.database.lock();
-            let version_op = VersionOp::of(op);
-            let (status, kind) = match &version_op {
-                Some(version_op) => (Status::Received, version_op.op_type()),
-                None => (Status::Rejected, MALFORMED),
+            let op = &received.op;
+            let (bundle, rules) = match op {
+                VersionOp::Version { bundle, rules, .. }
+                | VersionOp::ChangeRequest { bundle, rules, .. } => {
+                    (Some(bundle.to_string()), Some(rules.to_string()))
+                }
+                VersionOp::Decline { .. } => (None, None),
             };
-            let (bundle, rules) = match &version_op {
-                Some(
-                    VersionOp::Version { bundle, rules, .. }
-                    | VersionOp::ChangeRequest { bundle, rules, .. },
-                ) => (Some(bundle.to_string()), Some(rules.to_string())),
-                _ => (None, None),
-            };
-            let refers_to = version_op.as_ref().and_then(VersionOp::refers_to);
             database.connection.execute(
                 "INSERT OR IGNORE INTO version_ops
                  (hash, author, seq, timestamp, status, kind, bundle, rules, refers_to)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                 params![
-                    op.hash,
-                    op.author,
-                    seq,
-                    op.timestamp,
-                    status.as_column(),
-                    kind,
+                    received.hash.to_string(),
+                    received.author.to_string(),
+                    received.seq,
+                    received.timestamp,
+                    Status::Received.as_column(),
+                    op.op_type(),
                     bundle,
                     rules,
-                    refers_to,
+                    op.refers_to().map(|referred| referred.to_string()),
                 ],
             )?;
             validate_pending(&database.connection, self.genesis())?
         };
         let mut versions_changed = false;
-        for stored in became_valid {
-            versions_changed |= matches!(stored.op, Some(VersionOp::Version { .. }));
-            if let Some(event) = event(stored) {
-                // Nobody may be listening.
-                let _ = self.events.send(event);
-            }
+        for Stored { received, .. } in became_valid {
+            versions_changed |= matches!(received.op, VersionOp::Version { .. });
+            // Nobody may be listening.
+            let _ = self.events.send(event(received));
         }
         Ok(versions_changed)
     }
@@ -510,14 +532,14 @@ impl VersionsStore {
     /// newest version, and a change request's only if this device is the
     /// tool's author or asked for it. An earlier version's is let go once a
     /// newer one arrives.
-    pub fn bundles_wanted(&self, me: &str) -> Result<Vec<WantedBundle>, StoreError> {
+    pub fn bundles_wanted(&self, me: &Author) -> Result<Vec<WantedBundle>, StoreError> {
         let genesis = self.genesis();
         let database = self.database.lock();
         let newest = published(&database.connection, genesis)?
             .pop()
             .map(|version| WantedBundle {
                 bundle: version.bundle,
-                author: genesis.author.clone(),
+                author: genesis.author,
             });
         let requests = list(
             &database.connection,
@@ -526,10 +548,11 @@ impl VersionsStore {
         )?;
         let requested = requests
             .into_iter()
-            .filter(|request| me == genesis.author || me == request.author)
+            .map(|request| request.received)
+            .filter(|request| *me == genesis.author || *me == request.author)
             .filter_map(|request| {
                 Some(WantedBundle {
-                    bundle: request.op?.bundle()?,
+                    bundle: request.op.bundle()?,
                     author: request.author,
                 })
             });
@@ -537,14 +560,14 @@ impl VersionsStore {
     }
 
     /// Everyone with a valid operation in the versions topic.
-    pub(crate) fn authors(&self) -> Result<Vec<String>, StoreError> {
+    pub(crate) fn authors(&self) -> Result<Vec<Author>, StoreError> {
         let database = self.database.lock();
         let mut query = database.connection.prepare(
             "SELECT author FROM version_ops WHERE status = ?1
              GROUP BY author ORDER BY MIN(position)",
         )?;
         let authors = query
-            .query_map([Status::Valid.as_column()], |row| row.get(0))?
+            .query_map([Status::Valid.as_column()], |row| hex_column(row, 0))?
             .collect::<Result<_, _>>()
             .map_err(DatabaseError::from)?;
         Ok(authors)
@@ -556,5 +579,5 @@ impl VersionsStore {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WantedBundle {
     pub bundle: BundleHash,
-    pub author: String,
+    pub author: Author,
 }

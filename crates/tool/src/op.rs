@@ -1,29 +1,27 @@
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use serde_json::Value;
 
-use crate::BlobHash;
+use crate::{Author, BlobHash, OpHash, RulesHash};
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// An operation of one of a tool's own topics as the tool sees it: what its
+/// rules are asked about and what its page reads. The operations it builds
+/// on are not here: a tool refers to other operations through the payload,
+/// so the topic's heads stay free to be encoded differently or trimmed, and
+/// only the store that validates in their order keeps them.
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Op {
-    pub hash: String,
-    pub author: String,
+    pub hash: OpHash,
+    pub author: Author,
     pub timestamp: u64,
     #[serde(rename = "type")]
     pub op_type: String,
     pub payload: Value,
-    // Kept from tools: they refer to other operations through the payload, so
-    // the heads stay free to be encoded differently or trimmed.
-    #[serde(skip)]
-    pub deps: Vec<String>,
     /// The blobs it names, signed with it: pictures and files a tool
-    /// stored, or a bundle in the versions topic. They travel with it, and
-    /// its rules see them as `op.blobs`.
-    #[serde(default)]
+    /// stored. They travel with it, and its rules see them as `op.blobs`.
     pub blobs: Vec<BlobHash>,
     /// The hash of the rules files it was written under, as its author says
-    /// and as it is judged. It is how a tool tells data written under earlier
-    /// rules from today's: the earlier ones are the folder names in its own
-    /// `history/`. Empty only on a tool's versions, which the app's own rules
-    /// judge.
-    pub rules: String,
+    /// and as it is validated. It is how a tool tells data written under
+    /// earlier rules from today's: the earlier ones are the folder names in
+    /// its own `history/`.
+    pub rules: RulesHash,
 }

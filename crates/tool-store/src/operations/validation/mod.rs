@@ -8,6 +8,7 @@ mod rules;
 mod causal_past;
 
 use rusqlite::Connection;
+use tool::OpHash;
 
 use super::{
     OperationsStore,
@@ -70,20 +71,20 @@ impl OperationsStore {
     fn validate_one(
         &self,
         connection: &Connection,
-        hash: &str,
+        hash: &OpHash,
     ) -> Result<Option<Status>, StoreError> {
-        let Some(received) = queries::op(connection, hash)? else {
+        let Some(stored) = queries::op(connection, hash)? else {
             return Ok(None);
         };
-        let Some(topic_type) = queries::topic_type(connection, &received.topic)? else {
+        let Some(topic_type) = queries::topic_type(connection, &stored.topic)? else {
             return Ok(None);
         };
-        let status = match self.validate_by_the_tools_rules(connection, &topic_type, &received)? {
+        let status = match self.validate_by_the_tools_rules(connection, &topic_type, &stored)? {
             Verdict::Waiting => return Ok(None),
             Verdict::Ready => Status::Valid,
             Verdict::Rejected(()) => Status::Rejected,
         };
-        queries::set_status(connection, &received.op.hash, status)?;
+        queries::set_status(connection, hash, status)?;
         Ok(Some(status))
     }
 
@@ -94,21 +95,19 @@ impl OperationsStore {
         &self,
         connection: &Connection,
         topic_type: &str,
-        received: &StoredOp,
+        stored: &StoredOp,
     ) -> Result<Verdict<()>, StoreError> {
         let in_order = versions::store::rules_in_order(connection, self.genesis())?;
-        step!(rules::find(&self.tool, &in_order, received));
-        step!(dependencies::validate(connection, received)?);
-        step!(rules::validate_dependencies(
-            connection, &in_order, received
-        )?);
+        step!(rules::find(&self.tool, &in_order, stored));
+        step!(dependencies::validate(connection, stored)?);
+        step!(rules::validate_dependencies(connection, &in_order, stored)?);
         let causal_past = CausalPast {
             connection,
-            deps: &received.op.deps,
+            deps: &stored.received.deps,
         };
         step!(
             self.tool
-                .validate(topic_type, &received.op, &causal_past)
+                .validate(topic_type, &stored.received.op, &causal_past)
                 .map_or_else(Verdict::Rejected, |()| Verdict::Ready)
         );
         Ok(Verdict::Ready)

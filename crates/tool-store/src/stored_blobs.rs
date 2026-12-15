@@ -5,7 +5,10 @@
 use rusqlite::{OptionalExtension, params};
 use tool::{BlobHash, TopicId};
 
-use crate::{StoreError, database::SharedDatabase};
+use crate::{
+    StoreError,
+    database::{SharedDatabase, hex_column},
+};
 
 pub(crate) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS stored_blobs (
@@ -50,20 +53,25 @@ impl StoredBlobs {
 
     /// Nothing for a blob that arrived from someone else.
     pub fn get(&self, blob: &BlobHash) -> Result<Option<StoredBlob>, StoreError> {
-        let found: Option<(String, Option<String>)> = self
+        let found = self
             .database
             .lock()
             .connection
             .query_row(
                 "SELECT mime, private_topic FROM stored_blobs WHERE blob = ?1",
                 [blob.to_string()],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| {
+                    let private_topic = match row.get_ref(1)? {
+                        rusqlite::types::ValueRef::Null => None,
+                        _ => Some(hex_column(row, 1)?),
+                    };
+                    Ok(StoredBlob {
+                        mime: row.get(0)?,
+                        private_topic,
+                    })
+                },
             )
             .optional()?;
-        Ok(found.map(|(mime, private_topic)| StoredBlob {
-            mime,
-            // Only this database wrote it.
-            private_topic: private_topic.and_then(|topic| topic.parse().ok()),
-        }))
+        Ok(found)
     }
 }

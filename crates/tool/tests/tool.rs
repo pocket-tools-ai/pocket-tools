@@ -85,13 +85,13 @@ fn reads_short_lived_message_types() {
     ))
     .unwrap();
     assert_eq!(
-        tool.ephemeral_schema(&tool.rules_hash().to_string(), "words", "typing")
+        tool.ephemeral_schema(&tool.rules_hash(), "words", "typing")
             .unwrap()
             .json()["required"][0],
         "word"
     );
     assert!(
-        tool.ephemeral_schema(&tool.rules_hash().to_string(), "words", "cursor")
+        tool.ephemeral_schema(&tool.rules_hash(), "words", "cursor")
             .is_err()
     );
 

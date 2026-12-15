@@ -1,6 +1,8 @@
 use super::{Limits, NoContext, SandboxError, TopicContext, quickjs};
 use serde_json::{Map, Value, json};
 
+use crate::OpHash;
+
 const LIMITS: Limits = Limits {
     steps: 100,
     memory_bytes: 16 * 1024 * 1024,
@@ -21,15 +23,20 @@ fn call_with(
     quickjs::call(&bytecode, function, &args, &Map::new(), host, limits)
 }
 
+fn the_one_op() -> OpHash {
+    OpHash::of(b"aa")
+}
+
 struct OneOpPast;
 
 impl TopicContext for OneOpPast {
-    fn get(&self, hash: &str) -> Option<Value> {
-        (hash == "aa").then(|| json!({ "type": "add-word", "payload": { "word": "poma" } }))
+    fn get(&self, hash: &OpHash) -> Option<Value> {
+        (*hash == the_one_op())
+            .then(|| json!({ "type": "add-word", "payload": { "word": "poma" } }))
     }
 
-    fn get_log(&self, hash: &str, max_ops: usize) -> Vec<Value> {
-        if hash != "aa" {
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<Value> {
+        if *hash != the_one_op() {
             return Vec::new();
         }
         (0..max_ops.min(3))
@@ -210,7 +217,7 @@ fn lookups_reach_the_causal_past() {
         call_with(
             source,
             "validate",
-            json!({ "payload": { "about": "aa" } }),
+            json!({ "payload": { "about": the_one_op() } }),
             &OneOpPast,
             LIMITS
         ),
@@ -221,17 +228,21 @@ fn lookups_reach_the_causal_past() {
 #[test]
 fn looking_up_outside_the_causal_past_finds_nothing() {
     let source = "export function validate(op, ctx) {
-        return [ctx.get('bb'), ctx.get(op.payload.missing), ctx.getLog(op.payload.missing, 3)];
+        return [
+            ctx.get(op.payload.elsewhere), ctx.getLog(op.payload.elsewhere, 3),
+            ctx.get('not a hash'), ctx.getLog('not a hash', 3),
+            ctx.get(op.payload.missing), ctx.getLog(op.payload.missing, 3),
+        ];
     }";
     assert_eq!(
         call_with(
             source,
             "validate",
-            json!({ "payload": {} }),
+            json!({ "payload": { "elsewhere": OpHash::of(b"bb") } }),
             &OneOpPast,
             LIMITS
         ),
-        Ok(json!([null, null, []]))
+        Ok(json!([null, [], null, [], null, []]))
     );
 }
 
