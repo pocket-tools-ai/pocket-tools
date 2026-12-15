@@ -21,10 +21,12 @@ use tokio_tungstenite::{
     tungstenite::{self, Message as ToModel, client::IntoClientRequest},
 };
 
-use crate::{ApiError, AppState, Voice, credits::Charged, prices::VOICE_PRICES};
+use crate::{
+    ApiError, AppState, ModelApi,
+    credits::{Call, Charged},
+    models::VOICE,
+};
 
-/// The Live API model people talk to. It changes here, without a new app.
-const MODEL: &str = "gemini-3.8-live";
 /// The version of the Gemini API the talk runs on.
 const API_VERSION: &str = "v1beta";
 /// How long a phone has to say whose talk it is and how it wants it.
@@ -98,7 +100,7 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
         (code, why)
     };
     let payer = state
-        .payer(who["session"].as_str(), "voice")
+        .payer(who["session"].as_str(), Call::Voice)
         .await
         .map_err(unadmitted)?;
     let mut setup = said(phone).await?;
@@ -120,27 +122,26 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
             "only functions the phone answers itself can be offered to the model",
         ));
     }
-    asked.insert("model".to_string(), format!("models/{MODEL}").into());
+    asked.insert("model".to_string(), format!("models/{}", VOICE.name).into());
 
-    let no_model = |why: String| {
+    let no_model = |why: tungstenite::Error| {
         tracing::warn!("no talk with the voice model: {why}");
         (NO_MODEL, "the voice model could not be reached".to_string())
     };
     let mut model = reach(voice).await.map_err(no_model)?;
-    let gone = |error: tungstenite::Error| no_model(error.to_string());
     model
         .send(ToModel::text(setup.to_string()))
         .await
-        .map_err(gone)?;
+        .map_err(no_model)?;
 
     loop {
         tokio::select! {
             said = phone.recv() => match said {
                 Some(Ok(ToPhone::Text(text))) => {
-                    model.send(ToModel::text(text.as_str())).await.map_err(gone)?;
+                    model.send(ToModel::text(text.as_str())).await.map_err(no_model)?;
                 }
                 Some(Ok(ToPhone::Binary(bytes))) => {
-                    model.send(ToModel::Binary(bytes)).await.map_err(gone)?;
+                    model.send(ToModel::Binary(bytes)).await.map_err(no_model)?;
                 }
                 Some(Ok(ToPhone::Ping(_) | ToPhone::Pong(_))) => {}
                 _ => return Ok(()),
@@ -169,7 +170,7 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
                 // What a turn cost is taken as the model says it; the talk
                 // ends when nothing is left.
                 if let (Some(payer), Some(usage)) = (&payer, usage) {
-                    match payer.charge(VOICE_PRICES.of(&usage)).await {
+                    match payer.charge(VOICE.credits_for(&usage)).await {
                         Charged::CreditsLeft => {}
                         Charged::UsedUp => {
                             return Err((UNPAID, "the plan's credits are used up".to_string()));
@@ -185,20 +186,17 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
 }
 
 /// Opens the Live API's socket, with the gateway's key.
-async fn reach(voice: &Voice) -> Result<WebSocketStream<MaybeTlsStream<TcpStream>>, String> {
+async fn reach(
+    voice: &ModelApi,
+) -> Result<WebSocketStream<MaybeTlsStream<TcpStream>>, tungstenite::Error> {
     let socket = format!(
         "{}/ws/google.ai.generativelanguage.{API_VERSION}.GenerativeService.BidiGenerateContent",
         voice.api_url.replacen("http", "ws", 1),
     );
-    let mut request = socket
-        .into_client_request()
-        .map_err(|error| error.to_string())?;
-    let key = voice.api_key.as_deref().unwrap_or_default().parse();
-    let key = key.map_err(|_| "its key is no header".to_string())?;
+    let mut request = socket.into_client_request()?;
+    let key = voice.api_key.as_deref().unwrap_or_default().parse()?;
     request.headers_mut().insert("x-goog-api-key", key);
-    let (model, _) = tokio_tungstenite::connect_async(request)
-        .await
-        .map_err(|error| error.to_string())?;
+    let (model, _) = tokio_tungstenite::connect_async(request).await?;
     Ok(model)
 }
 

@@ -1,0 +1,161 @@
+//! RevenueCat keeps the plans' credits. This is all that talks to it.
+
+use std::{str::FromStr, time::Duration};
+
+use axum::http::StatusCode;
+use serde_json::{Value, json};
+
+use crate::error::Error;
+
+const PATIENCE: Duration = Duration::from_secs(15);
+/// The code of the RevenueCat currency a credit is.
+const CURRENCY: &str = "CRD";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Store {
+    Ios,
+    Android,
+}
+
+impl Store {
+    fn platform(self) -> &'static str {
+        match self {
+            Store::Ios => "ios",
+            Store::Android => "android",
+        }
+    }
+}
+
+impl FromStr for Store {
+    type Err = Error;
+
+    fn from_str(platform: &str) -> Result<Self, Error> {
+        match platform {
+            "ios" => Ok(Store::Ios),
+            "android" => Ok(Store::Android),
+            _ => Err(Error::NoPlansFromThatStore),
+        }
+    }
+}
+
+/// The RevenueCat project the plans' credits are kept in.
+#[derive(Clone, Debug)]
+pub struct RevenueCat {
+    pub api_url: String,
+    /// A secret key of the project's, for its v2 API.
+    pub secret_key: String,
+    pub project: String,
+    /// The public keys of the project's App Store and Play Store apps,
+    /// which a purchase is handed over with.
+    pub apple_key: Option<String>,
+    pub google_key: Option<String>,
+    http: reqwest::Client,
+}
+
+impl RevenueCat {
+    pub fn new(secret_key: String, project: String) -> Self {
+        RevenueCat {
+            api_url: "https://api.revenuecat.com".to_string(),
+            secret_key,
+            project,
+            apple_key: None,
+            google_key: None,
+            http: reqwest::Client::new(),
+        }
+    }
+
+    /// Passes on the plan a phone bought in `store`, for RevenueCat to
+    /// check there, follow from then on, and give the account its credits.
+    pub(crate) async fn hand_over(
+        &self,
+        store: Store,
+        account: &str,
+        token: &str,
+        product: Option<&str>,
+    ) -> Result<(), Error> {
+        let app_key = match store {
+            Store::Ios => &self.apple_key,
+            Store::Android => &self.google_key,
+        };
+        let app_key = app_key.as_ref().ok_or(Error::NoPlansFromThatStore)?;
+        let purchase = json!({
+            "app_user_id": account,
+            "fetch_token": token,
+            "product_id": product,
+        });
+        let answer = self
+            .http
+            .post(format!("{}/v1/receipts", self.api_url))
+            .bearer_auth(app_key)
+            .header("X-Platform", store.platform())
+            .timeout(PATIENCE)
+            .json(&purchase)
+            .send()
+            .await?;
+        told(answer).await?;
+        Ok(())
+    }
+
+    pub(crate) async fn balance(&self, account: &str) -> Result<u64, Error> {
+        let answer = self
+            .http
+            .get(self.currencies(account, "?include_empty_balances=true"))
+            .bearer_auth(&self.secret_key)
+            .timeout(PATIENCE)
+            .send()
+            .await?;
+        // An account RevenueCat never heard of has nothing.
+        if answer.status() == StatusCode::NOT_FOUND {
+            return Ok(0);
+        }
+        let balances = told(answer).await?;
+        Ok(credits_in(&balances).unwrap_or(0))
+    }
+
+    /// Takes credits from an account and says what it has left. `None` if
+    /// it had fewer than that, and nothing was taken.
+    pub(crate) async fn take(&self, account: &str, credits: u64) -> Result<Option<u64>, Error> {
+        let taking = json!({ "adjustments": { CURRENCY: -(credits as i64) } });
+        let answer = self
+            .http
+            .post(self.currencies(account, "/transactions"))
+            .bearer_auth(&self.secret_key)
+            .timeout(PATIENCE)
+            .json(&taking)
+            .send()
+            .await?;
+        if answer.status() == StatusCode::UNPROCESSABLE_ENTITY {
+            return Ok(None);
+        }
+        let balances = told(answer).await?;
+        match credits_in(&balances) {
+            Some(left) => Ok(Some(left)),
+            None => self.balance(account).await.map(Some),
+        }
+    }
+
+    fn currencies(&self, account: &str, path: &str) -> String {
+        let RevenueCat {
+            api_url, project, ..
+        } = self;
+        format!("{api_url}/v2/projects/{project}/customers/{account}/virtual_currencies{path}")
+    }
+}
+
+fn credits_in(balances: &Value) -> Option<u64> {
+    let balances = balances.get("items")?.as_array()?;
+    let credits = balances
+        .iter()
+        .find(|balance| balance["currency_code"] == CURRENCY)?;
+    Some(credits["balance"].as_u64().unwrap_or(0))
+}
+
+/// What RevenueCat answered, if it did not refuse.
+async fn told(answer: reqwest::Response) -> Result<Value, Error> {
+    let status = answer.status();
+    let body = answer.text().await?;
+    if !status.is_success() {
+        return Err(Error::RevenueCatRefused { status, body });
+    }
+    Ok(serde_json::from_str(&body)?)
+}
