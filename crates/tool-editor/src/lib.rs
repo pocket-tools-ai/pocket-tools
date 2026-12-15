@@ -8,7 +8,6 @@
 //! reads and never edits. Either can be dropped at any point: nothing of it
 //! stays.
 
-mod blank;
 mod gateway;
 mod merge;
 mod mock;
@@ -23,13 +22,13 @@ use std::sync::Arc;
 
 use tool::{Tool, ToolBundle};
 
-pub use blank::blank;
+
 pub use gateway::{GatewayModel, Session};
 pub use merge::{Conflict, Merged, merge};
 pub use mock::{MockBackend, MockTopic};
 pub use model::{Block, Message, Model, ModelError, Request, Role, ToolSpec};
 pub use render::{NotRendered, PageFinding, RenderReport, Renderer};
-pub use templates::{TEMPLATE_NAMES, template};
+pub use templates::{TEMPLATE_NAMES, blank, template};
 use tools::{Draft, Mode};
 
 const INSTRUCTIONS: &str = include_str!("instructions.md");
@@ -277,10 +276,10 @@ impl Editor {
             .write(MANIFEST, &format!("{manifest:#}\n"))
             .map_err(unreadable)?;
         if let Some(icon) = icon
-            && draft.read(&icon).ok() == Some(blank::letter_icon(&old_name))
+            && draft.read(&icon).ok() == Some(templates::letter_icon(&old_name))
         {
             draft
-                .write(&icon, &blank::letter_icon(name))
+                .write(&icon, &templates::letter_icon(name))
                 .map_err(unreadable)?;
         }
         self.draft = draft;
@@ -346,7 +345,7 @@ impl Editor {
         let before = self.history(mode);
         let mut messages = before.clone();
         let start_it = match mode {
-            Mode::Change if blank::is_blank(&draft.files) => START_IT,
+            Mode::Change if templates::is_blank(&draft.files) => START_IT,
             _ => "",
         };
         messages.push(Message::user(format!(

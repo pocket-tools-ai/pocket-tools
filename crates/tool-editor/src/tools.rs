@@ -11,7 +11,6 @@ use tool_fuzzer::{
 };
 
 use crate::{
-    blank,
     model::ToolSpec,
     render::{self, CheckReport, Renderer},
     templates::{self, TEMPLATE_NAMES},
@@ -197,7 +196,7 @@ pub(crate) async fn run(
         }
         "start_from_template" => {
             let name = text(input, "template")?;
-            if !blank::is_blank(&draft.files) {
+            if !templates::is_blank(&draft.files) {
                 return Err(
                     "the tool is no longer blank: change it as it is, file by file".to_string(),
                 );
@@ -208,7 +207,7 @@ pub(crate) async fn run(
                     TEMPLATE_NAMES.join(", ")
                 )
             })?;
-            for naming in blank::NAMING {
+            for naming in templates::NAMING {
                 match draft.files.files().get(naming) {
                     Some(kept) => files.insert(naming.to_string(), kept.clone()),
                     None => files.remove(naming),

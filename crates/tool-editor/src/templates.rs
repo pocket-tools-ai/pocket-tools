@@ -1,15 +1,30 @@
-//! The tools a new one can start as. The app carries them, so they always
-//! match its tool API and reach a coding model that has no network.
+//! The tools a new one can start as, and the blank one it is before that.
+//! The app carries them, so they always match its tool API and reach a
+//! coding model that has no network.
 
 use std::collections::BTreeMap;
 
 use include_dir::{Dir, DirEntry, include_dir};
+use serde_json::json;
+use tool::ToolBundle;
 
 static TEMPLATES: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../templates");
 
-/// Every template's name, oldest first. `start_from_template`'s description
-/// says what each suits.
+/// Every template a tool can be started from, oldest first.
+/// `start_from_template`'s description says what each suits.
 pub const TEMPLATE_NAMES: [&str; 3] = ["app", "game", "page"];
+
+/// What a tool is before anything was asked of it: a name, an icon with its
+/// first letter, and a page that shows the name. The first change request
+/// starts it from one of the others.
+const BLANK: &str = "blank";
+const MANIFEST: &str = "manifest.json";
+const ICON: &str = "icon.svg";
+/// The files that say what the tool is called, which starting from a
+/// template keeps.
+pub(crate) const NAMING: [&str; 2] = [MANIFEST, ICON];
+/// Where the blank template's icon has the first letter of the tool's name.
+const LETTER: &str = "{letter}";
 
 fn gather(dir: &Dir, root: &std::path::Path, files: &mut BTreeMap<String, Vec<u8>>) {
     for entry in dir.entries() {
@@ -29,15 +44,60 @@ fn gather(dir: &Dir, root: &std::path::Path, files: &mut BTreeMap<String, Vec<u8
     }
 }
 
+fn files_in(folder: &str) -> Option<BTreeMap<String, Vec<u8>>> {
+    let dir = TEMPLATES.get_dir(folder)?;
+    let mut files = BTreeMap::new();
+    gather(dir, dir.path(), &mut files);
+    Some(files)
+}
+
 /// Every file of the template called `name`.
 pub fn template(name: &str) -> Option<BTreeMap<String, Vec<u8>>> {
     if !TEMPLATE_NAMES.contains(&name) {
         return None;
     }
-    let dir = TEMPLATES.get_dir(name)?;
-    let mut files = BTreeMap::new();
-    gather(dir, dir.path(), &mut files);
-    Some(files)
+    files_in(name)
+}
+
+fn escaped(text: &str) -> String {
+    text.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+}
+
+/// The blank tool's icon for a tool called `name`.
+pub(crate) fn letter_icon(name: &str) -> String {
+    let letter: String = name
+        .trim()
+        .chars()
+        .take(1)
+        .flat_map(char::to_uppercase)
+        .collect();
+    let blank = files_in(BLANK).expect("the app carries the blank template");
+    String::from_utf8_lossy(&blank[ICON]).replace(LETTER, &escaped(&letter))
+}
+
+/// The files of a new tool called `name`. It is nobody's until installed.
+pub fn blank(name: &str) -> ToolBundle {
+    let mut files = files_in(BLANK).expect("the app carries the blank template");
+    let manifest = json!({ "name": name, "icon": ICON });
+    files.insert(MANIFEST.to_string(), format!("{manifest:#}\n").into_bytes());
+    files.insert(ICON.to_string(), letter_icon(name).into_bytes());
+    ToolBundle::new(files).expect("its paths are plain")
+}
+
+/// Whether nothing was made of the tool yet, whatever it was named since.
+pub(crate) fn is_blank(files: &ToolBundle) -> bool {
+    let made = |files: &ToolBundle| -> Vec<(String, Vec<u8>)> {
+        files
+            .files()
+            .iter()
+            .filter(|(path, _)| !NAMING.contains(&path.as_str()))
+            .map(|(path, contents)| (path.clone(), contents.clone()))
+            .collect()
+    };
+    made(files) == made(&blank(""))
 }
 
 #[cfg(test)]
@@ -45,10 +105,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_folder_of_templates_is_offered() {
+    fn every_folder_of_templates_is_offered_or_the_blank_one() {
         let mut folders: Vec<&str> = TEMPLATES
             .dirs()
             .map(|dir| dir.path().to_str().unwrap())
+            .filter(|folder| *folder != BLANK)
             .collect();
         folders.sort_unstable();
         assert_eq!(folders, TEMPLATE_NAMES);
