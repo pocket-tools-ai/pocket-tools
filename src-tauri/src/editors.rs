@@ -13,7 +13,7 @@ use std::{
 
 use serde::Serialize;
 use serde_json::Value;
-use tokio::sync::Notify;
+use tokio::sync::{Notify, mpsc};
 use tool::{
     NetworkId, OpHash, Tool, ToolBundle,
     api::{Access, Member},
@@ -24,7 +24,7 @@ use tool_editor::{
 use tool_store::Call;
 
 use crate::{
-    renders::{AskToRender, PageShown, Renders},
+    renders::{PageShown, RenderAsked, Renders},
     tools::{EditOutcome, RequestBundles, Tools, ToolsError, kept_name, off_the_runtime},
 };
 
@@ -192,19 +192,23 @@ async fn show(session: &Session, editor: &Editor, change: &Change) -> Result<(),
 }
 
 impl Editors {
-    /// Without `rendering_in`, a check renders nothing, and says so.
+    /// Without `rendering`, a check renders nothing, and says so.
     pub fn new(model: Option<Arc<dyn Model>>) -> Self {
+        let (renders, _) = Renders::new();
         Editors {
             model,
             sessions: Mutex::default(),
-            renders: Renders::new(None),
+            renders,
         }
     }
 
-    /// Has each check render the draft through `ask`.
-    pub fn rendering_in(mut self, ask: AskToRender) -> Self {
-        self.renders = Renders::new(Some(ask));
-        self
+    /// With each draft a check asks to have rendered from now on, for
+    /// whoever reaches the interface: it hands back what the interface
+    /// found, or that it could not be asked, with `render_answered`.
+    pub fn rendering(mut self) -> (Self, mpsc::UnboundedReceiver<RenderAsked>) {
+        let (renders, asked) = Renders::new();
+        self.renders = renders;
+        (self, asked)
     }
 
     /// One file of what a check of the editor renders now.

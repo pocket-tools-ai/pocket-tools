@@ -577,13 +577,7 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
     let compra = marta.create(shopping_list("Compra")).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
-    let (asked, mut requests) = tokio::sync::mpsc::unbounded_channel();
-    let editors =
-        Editors::new(Some(Scripted::saying(Vec::new()))).rendering_in(Box::new(move |render| {
-            asked
-                .send(render.clone())
-                .map_err(|error| error.to_string())
-        }));
+    let (editors, mut requests) = Editors::new(Some(Scripted::saying(Vec::new()))).rendering();
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let items = [json!("items"), json!("")];
     editors

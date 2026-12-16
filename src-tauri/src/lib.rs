@@ -114,16 +114,21 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
+    let (editors, mut asked_to_render) = editors::Editors::new(gateway.model()).rendering();
+    app.manage(editors);
     let renders_in = app.handle().clone();
-    // Only the launcher's window renders: a tool's own window runs
-    // the same interface, and would render each draft again.
-    let ask_to_render: renders::AskToRender = Box::new(move |asked| {
+    tauri::async_runtime::spawn(async move {
         use tauri_specta::Event;
-        asked
-            .emit_to(&renders_in, "main")
-            .map_err(|error| error.to_string())
+        while let Some(asked) = asked_to_render.recv().await {
+            // Only the launcher's window renders: a tool's own window runs
+            // the same interface, and would render each draft again.
+            if let Err(unreachable) = asked.emit_to(&renders_in, "main") {
+                let not_rendered = renders::PageShown::NotRendered(unreachable.to_string());
+                let editors = renders_in.state::<editors::Editors>();
+                editors.render_answered(asked.request, not_rendered);
+            }
+        }
     });
-    app.manage(editors::Editors::new(gateway.model()).rendering_in(ask_to_render));
     app.manage(gateway);
     app.manage(node);
     app.manage(sharing);
