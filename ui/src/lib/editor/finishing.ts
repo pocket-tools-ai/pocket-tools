@@ -1,7 +1,6 @@
 // How editing ends: the draft is handed in, as the editor's mode has it, or
 // dropped. Either leaves the editor.
 import { f7 } from 'framework7-svelte';
-import { signal } from 'signalium';
 
 import { backend } from '../backend';
 import type { EditorMode, Finished } from '../bindings';
@@ -33,10 +32,8 @@ const HANDING_IN: Record<
 };
 
 export class Finishing {
-	/** Saving or declining runs: the buttons wait for it, with nothing over
-	 * the screen. */
-	settling = signal(false);
-	/** The draft was handed in or declined: the app has dropped it. */
+	/** The draft is being handed in or declined: leaving does not drop it,
+	 * what hands it in does. */
 	settled = false;
 	private draft: Draft;
 	private leaveEditor: () => void;
@@ -75,27 +72,23 @@ export class Finishing {
 		);
 	}
 
-	private async settle<T>(
-		failedTitle: string,
-		work: () => Promise<T>,
-	): Promise<T | undefined> {
-		this.settling.value = true;
-		try {
-			return await orTellWhy(failedTitle, work);
-		} finally {
-			this.settling.value = false;
-		}
+	// The editor is left first and the work done after: whatever moves the
+	// app while it runs could otherwise take the way back from under it.
+	private leaveToSettle() {
+		this.settled = true;
+		this.leaveEditor();
 	}
 
 	private async handIn() {
 		const { draft } = this;
-		const finished = await this.settle(HANDING_IN[draft.mode].failed(), () =>
+		// A second tap, before the editor is gone.
+		if (this.settled) return;
+		this.leaveToSettle();
+		const finished = await orTellWhy(HANDING_IN[draft.mode].failed(), () =>
 			backend.editor.finish(draft.editorId),
 		);
-		// It failed, and the draft stays to try again; null is nothing changed.
-		if (finished === undefined) return;
-		this.settled = true;
-		this.leaveEditor();
+		// No editor is left to try again from; null is nothing changed.
+		if (finished === undefined) return backend.editor.discard(draft.editorId);
 		if (finished) this.tellWhatBecameOfIt(finished);
 	}
 
@@ -116,13 +109,14 @@ export class Finishing {
 	}
 
 	private async decline() {
-		const declined = await this.settle(m.editor_decline_failed(), async () => {
-			await backend.editor.declineChangeRequest(this.draft.editorId);
+		const { editorId } = this.draft;
+		if (this.settled) return;
+		this.leaveToSettle();
+		const declined = await orTellWhy(m.editor_decline_failed(), async () => {
+			await backend.editor.declineChangeRequest(editorId);
 			return true;
 		});
-		if (!declined) return;
-		this.settled = true;
-		this.leaveEditor();
+		if (!declined) return backend.editor.discard(editorId);
 		toast(m.tool_change_request_declined());
 	}
 }

@@ -39,9 +39,7 @@
 	const begins = useSignal(() => draft.begins);
 	const timesChanged = useSignal(() => draft.timesChanged.value);
 	const changing = useSignal(() => conversation.running.value === 'change');
-	const busy = useSignal(
-		() => conversation.running.value !== undefined || finishing.settling.value,
-	);
+	const busy = useSignal(() => conversation.running.value !== undefined);
 	const atHome = useSignal(() => talk.live.value === 'off');
 
 	// The bars grow into each other only once the person switches, not as the

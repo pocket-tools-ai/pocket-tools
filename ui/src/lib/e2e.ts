@@ -1,3 +1,4 @@
+import { goBack } from './back-button';
 import { backend } from './backend';
 import {
 	type EphemeralMessage,
@@ -59,6 +60,9 @@ const toolApiForTests = {
 		const response = await fetch(backend.data.fileUrl(onlyToolId(), path));
 		return response.text();
 	},
+	/** As Android's back button or gesture: the app listens to it only
+	 * there. */
+	pressBack: goBack,
 	/** Starts the interface again in another platform's look. */
 	setTheme,
 	/** A voice where there is no voice model to talk to.

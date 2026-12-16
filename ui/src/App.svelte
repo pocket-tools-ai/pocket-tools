@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { App, View } from 'framework7-svelte';
 
+	import { listenToBackButton } from './lib/back-button';
 	import { backend } from './lib/backend';
 	import { installSharedTools } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
@@ -32,6 +33,8 @@
 			console.error('Could not follow shared links', error),
 		);
 	});
+
+	$effect(listenToBackButton);
 
 	// Change requests and their answers come in while a tool's network
 	// runs: the app catches up when it starts and comes back to the
