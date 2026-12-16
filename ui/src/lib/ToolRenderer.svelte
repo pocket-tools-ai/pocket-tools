@@ -1,17 +1,16 @@
 <script lang="ts">
-	import { listen } from '@tauri-apps/api/event';
-
-	import { backend, type PageShown, type RenderReport } from './backend';
+	import { backend } from './backend';
+	import {
+		type PageShown,
+		type RenderAsked,
+		type RenderReport,
+		events,
+	} from './bindings';
 	import ToolFrame from './ToolFrame.svelte';
 
 	// Each time the tool editor's coding agent checks a draft, the app asks
 	// for it to be shown here as on a phone, out of sight. A probe in the
 	// page measures it and says what it found, which goes back to the check.
-
-	interface RenderAsked {
-		request: number;
-		editorId: string;
-	}
 
 	// The app stops waiting at ten seconds: a page still silent by then is
 	// let go.
@@ -43,7 +42,7 @@
 
 	$effect(() => {
 		window.addEventListener('message', onMessage);
-		const stopListening = listen<RenderAsked>('render-draft', ({ payload }) => {
+		const stopListening = events.renderDraft.listen(({ payload }) => {
 			rendering.push(payload);
 			giveUps.set(
 				payload.request,

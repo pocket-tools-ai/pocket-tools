@@ -17,12 +17,14 @@ import { backend } from './backend';
 const PLAN = 'plan_monthly';
 
 /** A plan as its store sold it, for the agent gateway to pass on. */
-export interface BoughtPlan {
+// An alias, not an interface: the app takes it as plain JSON, which only an
+// alias's shape can be checked against.
+export type BoughtPlan = {
 	platform: 'ios' | 'android';
 	/** The App Store's signed transaction, or Google Play's purchase token. */
 	token: string;
 	product: string;
-}
+};
 
 function planIn(bought: Purchase): BoughtPlan | undefined {
 	if (bought.productId !== PLAN) return undefined;

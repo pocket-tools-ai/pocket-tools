@@ -14,6 +14,7 @@ use crate::{
 /// Starts editing the tool, on a draft of the version this device runs and
 /// a copy of its data. Resolves with the editor's id.
 #[tauri::command]
+#[specta::specta]
 pub async fn open_editor(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
@@ -25,6 +26,7 @@ pub async fn open_editor(
 /// Starts editing a blank tool called `name`, which becomes a tool when the
 /// person is done. Resolves with the editor's id.
 #[tauri::command]
+#[specta::specta]
 pub async fn create_in_editor(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
@@ -36,6 +38,7 @@ pub async fn create_in_editor(
 /// Gives the draft another name, without asking the coding agent. Resolves
 /// with the name as it was kept.
 #[tauri::command]
+#[specta::specta]
 pub async fn rename_draft(
     editors: State<'_, Editors>,
     editor_id: String,
@@ -48,6 +51,7 @@ pub async fn rename_draft(
 /// passes every check, with what to tell the person; fails with `stopped`
 /// if `stop_request` cut it short, and the draft is then as it was.
 #[tauri::command]
+#[specta::specta]
 pub async fn request_change(
     editors: State<'_, Editors>,
     editor_id: String,
@@ -58,6 +62,7 @@ pub async fn request_change(
 
 /// Has the coding agent answer a question about the tool, changing nothing.
 #[tauri::command]
+#[specta::specta]
 pub async fn ask_question(
     editors: State<'_, Editors>,
     editor_id: String,
@@ -68,6 +73,7 @@ pub async fn ask_question(
 
 /// Stops the change or the question that runs in the editor.
 #[tauri::command]
+#[specta::specta]
 pub fn stop_request(editors: State<'_, Editors>, editor_id: String) {
     editors.stop(&editor_id);
 }
@@ -75,6 +81,7 @@ pub fn stop_request(editors: State<'_, Editors>, editor_id: String) {
 /// The person is done: the draft becomes one edit of the tool, or a new
 /// tool. Resolves with what became of it, or nothing if nothing was changed.
 #[tauri::command]
+#[specta::specta]
 pub async fn finish_editing(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
@@ -85,6 +92,7 @@ pub async fn finish_editing(
 
 /// Drops the draft and the copy of the data it ran on.
 #[tauri::command]
+#[specta::specta]
 pub fn discard_editing(editors: State<'_, Editors>, editor_id: String) {
     editors.discard(&editor_id);
 }
@@ -93,6 +101,7 @@ pub fn discard_editing(editors: State<'_, Editors>, editor_id: String) {
 /// the request brought onto the newest version, on a copy of the tool's
 /// data. Resolves with the editor's id.
 #[tauri::command]
+#[specta::specta]
 pub async fn open_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
@@ -107,6 +116,7 @@ pub async fn open_change_request(
 /// Has the coding agent bring over what a change request and the newest
 /// version both changed: the first change of an editor trying a request.
 #[tauri::command]
+#[specta::specta]
 pub async fn resolve_conflicts(
     editors: State<'_, Editors>,
     editor_id: String,
@@ -116,6 +126,7 @@ pub async fn resolve_conflicts(
 
 /// Turns down the change request the editor tries, and closes the editor.
 #[tauri::command]
+#[specta::specta]
 pub async fn decline_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
@@ -127,6 +138,7 @@ pub async fn decline_change_request(
 /// Has the coding agent tell the author what the change request the editor
 /// tries does, from its files. Changes nothing.
 #[tauri::command]
+#[specta::specta]
 pub async fn describe_change_request(
     editors: State<'_, Editors>,
     editor_id: String,
@@ -137,6 +149,7 @@ pub async fn describe_change_request(
 /// What the interface found when it rendered a draft for the coding
 /// agent's check, as `request` asked.
 #[tauri::command]
+#[specta::specta]
 pub fn draft_rendered(editors: State<'_, Editors>, request: u64, page: PageShown) {
     editors.render_answered(request, page);
 }

@@ -18,20 +18,20 @@ use tokio::sync::oneshot;
 use tool::ToolBundle;
 use tool_editor::{NotRendered, RenderReport, Renderer};
 
-/// What the interface hears when a draft is to be rendered.
-pub const RENDER_EVENT: &str = "render-draft";
 /// How long a page may take to load, settle and be measured.
 const PATIENCE: Duration = Duration::from_secs(10);
 
-#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+/// What the interface hears when a draft is to be rendered.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq, specta::Type, tauri_specta::Event)]
 #[serde(rename_all = "camelCase")]
+#[tauri_specta(event_name = "render-draft")]
 pub struct RenderAsked {
     pub request: u64,
     pub editor_id: String,
 }
 
 /// What the interface answers for one render.
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Debug, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum PageShown {
     Rendered(RenderReport),

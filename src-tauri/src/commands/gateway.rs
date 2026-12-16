@@ -5,18 +5,19 @@ use serde_json::Value;
 use tauri::State;
 
 use super::CommandError;
-use crate::agent_gateway::AgentGateway;
+use crate::agent_gateway::{AgentGateway, VoiceSession};
 
-/// What it takes to talk to the voice model through the agent gateway:
-/// `{ url, session }`.
+/// What it takes to talk to the voice model through the agent gateway.
 #[tauri::command]
-pub fn voice_session(gateway: State<'_, AgentGateway>) -> Result<Value, CommandError> {
+#[specta::specta]
+pub fn voice_session(gateway: State<'_, AgentGateway>) -> Result<VoiceSession, CommandError> {
     Ok(gateway.voice_session()?)
 }
 
 /// The app's client at Google that this device signs in with. None in a
 /// build that signs nobody in.
 #[tauri::command]
+#[specta::specta]
 pub fn google_client() -> Option<crate::GoogleClient> {
     crate::google_client()
 }
@@ -24,6 +25,7 @@ pub fn google_client() -> Option<crate::GoogleClient> {
 /// Signs someone in at the agent gateway with the token the phone's sheet
 /// gave for them. Resolves with their session, for the interface to keep.
 #[tauri::command]
+#[specta::specta]
 pub async fn sign_in(
     gateway: State<'_, AgentGateway>,
     provider: String,
@@ -35,6 +37,7 @@ pub async fn sign_in(
 /// The session the interface kept from an earlier sign-in, or nothing: it
 /// goes with every call to the tool editor's models.
 #[tauri::command]
+#[specta::specta]
 pub fn set_session(gateway: State<'_, AgentGateway>, session: Option<String>) {
     gateway.set_session(session);
 }
@@ -42,6 +45,7 @@ pub fn set_session(gateway: State<'_, AgentGateway>, session: Option<String>) {
 /// Hands the agent gateway the plan this phone's store sold, for whoever
 /// is signed in: `{ platform, token, product }`.
 #[tauri::command]
+#[specta::specta]
 pub async fn hand_over_plan(
     gateway: State<'_, AgentGateway>,
     plan: Value,

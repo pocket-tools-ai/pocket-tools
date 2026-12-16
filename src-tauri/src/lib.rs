@@ -1,5 +1,6 @@
 mod agent_gateway;
 mod app_node;
+mod bindings;
 mod commands;
 mod editors;
 mod filesystem;
@@ -74,7 +75,7 @@ pub fn google_client() -> Option<GoogleClient> {
     Some(client)
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, specta::Type)]
 pub struct GoogleClient {
     pub id: String,
     pub secret: Option<String>,
@@ -124,9 +125,9 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Only the launcher's window renders: a tool's own window runs
     // the same interface, and would render each draft again.
     let ask_to_render: renders::AskToRender = Box::new(move |asked| {
-        use tauri::Emitter;
-        renders_in
-            .emit_to("main", renders::RENDER_EVENT, asked)
+        use tauri_specta::Event;
+        asked
+            .emit_to(&renders_in, "main")
             .map_err(|error| error.to_string())
     });
     app.manage(editors::Editors::new(gateway.model()).rendering_in(ask_to_render));
@@ -188,6 +189,8 @@ pub fn run() {
     if let Ok(cwd) = std::env::current_dir() {
         opened_files.add(opened_files::in_args(std::env::args().skip(1), &cwd));
     }
+    let bindings = bindings::typed();
+    let invoke_handler = bindings::invoke_handler(&bindings);
     builder
         .manage(opened_files)
         .plugin(tauri_plugin_subscriptions::init())
@@ -199,7 +202,8 @@ pub fn run() {
         .plugin(tauri_plugin_google_auth::init())
         .plugin(tauri_plugin_iap::init())
         .plugin(tauri_plugin_sharekit::init())
-        .setup(|app| {
+        .setup(move |app| {
+            bindings.mount_events(app);
             // On Linux and Windows the link scheme is registered at run time.
             #[cfg(any(target_os = "linux", windows))]
             {
@@ -225,53 +229,7 @@ pub fn run() {
                 });
             },
         )
-        .invoke_handler(tauri::generate_handler![
-            commands::personal::subscribe_to_tools,
-            commands::tools::delete_tool,
-            commands::tools::show_tool_window,
-            commands::tools::check_tool,
-            commands::tools::install,
-            commands::tools::cancel_install,
-            commands::tools::share_tool,
-            commands::tools::save_tool_file,
-            commands::tools::subscribe_to_change_requests,
-            commands::tools::catch_up_on_change_requests,
-            commands::tools::clone_tool,
-            commands::tools::take_opened_files,
-            commands::editor::open_editor,
-            commands::editor::open_change_request,
-            commands::editor::describe_change_request,
-            commands::editor::resolve_conflicts,
-            commands::editor::decline_change_request,
-            commands::editor::create_in_editor,
-            commands::editor::rename_draft,
-            commands::editor::request_change,
-            commands::editor::ask_question,
-            commands::editor::stop_request,
-            commands::editor::finish_editing,
-            commands::editor::discard_editing,
-            commands::editor::draft_rendered,
-            commands::gateway::voice_session,
-            commands::gateway::google_client,
-            commands::gateway::sign_in,
-            commands::gateway::set_session,
-            commands::gateway::hand_over_plan,
-            commands::data::open_tool,
-            commands::data::close_tool,
-            commands::data::tool_call,
-            #[cfg(target_os = "linux")]
-            commands::voice::open_microphone,
-            #[cfg(target_os = "linux")]
-            commands::voice::close_microphone,
-            #[cfg(target_os = "linux")]
-            commands::voice::open_speaker,
-            #[cfg(target_os = "linux")]
-            commands::voice::play_voice,
-            #[cfg(target_os = "linux")]
-            commands::voice::hush_voice,
-            #[cfg(target_os = "linux")]
-            commands::voice::close_speaker,
-        ])
+        .invoke_handler(invoke_handler)
         .build(tauri::generate_context!())
         .expect("the app could not start")
         .run(|app, event| match event {

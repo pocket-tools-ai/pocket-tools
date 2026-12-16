@@ -58,7 +58,7 @@ pub struct ChangeRequest {
 }
 
 /// Where a change request stands.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum RequestState {
     #[default]

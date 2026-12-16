@@ -43,7 +43,7 @@ pub struct RequestBundles {
 }
 
 /// A tool's change requests, as this device is concerned with them.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolChangeRequests {
     /// This device made the tool: it answers requests, and asks for none.
@@ -54,7 +54,7 @@ pub struct ToolChangeRequests {
     pub mine: Option<ChangeRequestInfo>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ChangeRequestInfo {
     pub hash: OpHash,

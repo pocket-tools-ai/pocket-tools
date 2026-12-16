@@ -91,6 +91,12 @@ macro_rules! hex_type {
                 hex.parse().map_err(serde::de::Error::custom)
             }
         }
+
+        impl specta::Type for $name {
+            fn definition(types: &mut specta::Types) -> specta::datatype::DataType {
+                String::definition(types)
+            }
+        }
     };
 }
 

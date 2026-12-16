@@ -1,15 +1,14 @@
 //! On a desktop each open tool has a window of its own, which loads the
 //! app's tool page; a phone shows that page in the one window it has.
 
-use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_specta::Event;
 use tokio::sync::Mutex;
 use tool::NetworkId;
 
-use crate::tools::Tools;
+use crate::{commands::tools::ToolClosed, tools::Tools};
 
 const LABEL_PREFIX: &str = "tool-";
-/// Tells the other windows that a tool's window, and its network, closed.
-const TOOL_CLOSED_EVENT: &str = "tool-closed";
 
 /// Held while a tool's window opens and while a closed one's network is
 /// released, so a tool closed and opened again at once keeps its network.
@@ -49,7 +48,7 @@ async fn release_network(app: AppHandle, tool_id: NetworkId) {
         return;
     }
     app.state::<Tools>().close(tool_id).await;
-    let _ = app.emit(TOOL_CLOSED_EVENT, tool_id);
+    let _ = ToolClosed(tool_id).emit(&app);
 }
 
 pub fn close(app: &AppHandle, tool_id: NetworkId) {

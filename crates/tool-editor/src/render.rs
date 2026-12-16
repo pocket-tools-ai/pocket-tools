@@ -17,7 +17,7 @@ pub trait Renderer: Send + Sync {
 pub struct NotRendered(pub String);
 
 /// What the page showed once it had loaded and settled.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase", default)]
 pub struct RenderReport {
     /// Uncaught exceptions, unhandled rejections, `console.error` and
@@ -31,7 +31,7 @@ pub struct RenderReport {
     pub outline: Vec<String>,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(default)]
 pub struct PageFinding {
     pub kind: String,

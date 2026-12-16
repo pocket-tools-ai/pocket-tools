@@ -50,7 +50,7 @@ impl From<StandInError> for EditorsError {
 }
 
 /// What became of a draft when the person was done.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Finished {
     /// It began from nothing: it is a new tool of this device's.
@@ -67,7 +67,7 @@ pub enum Finished {
 
 /// What came of bringing over the files a change request and the newest
 /// version both changed.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Resolved {
     /// What the coding agent did, if it was asked to.

@@ -1,8 +1,8 @@
-import { listen } from '@tauri-apps/api/event';
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { f7 } from 'framework7-svelte';
 
 import { backend } from './backend';
+import { events } from './bindings';
 import { withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
@@ -52,7 +52,7 @@ function failed(error: unknown) {
 export async function installSharedTools() {
 	const installOpenedFiles = async () =>
 		(await backend.takeOpenedFiles()).forEach(installFrom);
-	await listen('tool-files-opened', installOpenedFiles);
+	await events.toolFilesOpened.listen(installOpenedFiles);
 	await installOpenedFiles();
 	(await getCurrent())?.forEach(installFrom);
 	await onOpenUrl(links => links.forEach(installFrom));
