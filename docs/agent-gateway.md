@@ -102,8 +102,12 @@ in the gateway's log, never in the answer.
   one phone or several, are let in while the credits cover them all. What
   a call reserved is let go when it ends, however it ends.
 - **A talk reserves nothing**: it is paid turn by turn, and begins only on
-  credits no call has reserved. It ends when what is left is all reserved
-  or used up.
+  credits no call has reserved. It ends only when nothing at all is left:
+  what a coding call reserved is the most it may cost, not what it took.
+  Turns are charged beside the talk, never in the way of its sound, those
+  that come during a charge together, and a talk the credits ran out on is
+  ended from there. When the phone leaves, the model is listened to for
+  five seconds more, for what the turn it was saying cost.
 - **Taking credits** is one call to RevenueCat, which refuses it when there
   are not enough. Then the gateway takes what is left: only a call that
   read far more than guessed, or a talk's last turn, goes over.
