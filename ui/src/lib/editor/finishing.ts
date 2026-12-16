@@ -85,8 +85,16 @@ export class Finishing {
 		// A second tap, before the editor is gone.
 		if (this.settled) return;
 		this.leaveToSettle();
+		// Publishing can take a while after the editor is gone: it shows,
+		// until what became of it does.
+		const handingIn = f7.toast
+			.create({
+				text: m.editor_handing_in({ name: escapeHtml(draft.name.value) }),
+				cssClass: 'handing-in',
+			})
+			.open();
 		const finished = await orTellWhy(HANDING_IN[draft.mode].failed(), () =>
-			backend.editor.finish(draft.editorId),
+			backend.editor.finish(draft.editorId).finally(() => handingIn.close()),
 		);
 		// null is nothing changed.
 		if (finished === undefined) return this.backToTheDraft();
