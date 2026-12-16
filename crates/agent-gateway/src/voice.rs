@@ -10,7 +10,6 @@ use axum::{
         State, WebSocketUpgrade,
         ws::{CloseFrame, Message as ToPhone, WebSocket},
     },
-    http::StatusCode,
     response::Response,
 };
 use futures_util::{SinkExt, StreamExt};
@@ -21,11 +20,7 @@ use tokio_tungstenite::{
     tungstenite::{self, Message as ToModel, client::IntoClientRequest},
 };
 
-use crate::{
-    ApiError, AppState, ModelApi,
-    credits::{Call, Charged},
-    models::VOICE,
-};
+use crate::{AppState, ModelApi, credits::Charged, models::VOICE, refusal::Refusal};
 
 /// The version of the Gemini API the talk runs on.
 const API_VERSION: &str = "v1beta";
@@ -49,12 +44,9 @@ type Ended = (u16, String);
 pub(crate) async fn live(
     State(state): State<AppState>,
     upgrade: WebSocketUpgrade,
-) -> Result<Response, ApiError> {
+) -> Result<Response, Refusal> {
     if state.config.voice.api_key.is_none() {
-        return Err(ApiError(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "voice is not set up on this gateway".to_string(),
-        ));
+        return Err(Refusal::VoiceNotSetUp);
     }
     let upgrade = upgrade.max_message_size(MAX_MESSAGE_BYTES);
     Ok(upgrade.on_upgrade(async move |mut phone| {
@@ -91,18 +83,25 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
     let refused = |why: &str| (REFUSED, why.to_string());
 
     let who = said(phone).await?;
-    let unadmitted = |ApiError(status, why)| {
-        let code = match status {
-            StatusCode::UNAUTHORIZED => SIGNED_OUT,
-            StatusCode::PAYMENT_REQUIRED => UNPAID,
+    let unadmitted = |refusal: Refusal| {
+        let code = match refusal {
+            Refusal::SignedOut => SIGNED_OUT,
+            Refusal::Unpaid | Refusal::TooFewCredits => UNPAID,
             _ => REFUSED,
         };
-        (code, why)
+        (code, refusal.words().to_string())
+    };
+    // A talk is paid turn by turn, and ends when the credits do: it
+    // reserves nothing, but begins only on credits no call has reserved.
+    let unreserved = |credits: u64| match credits {
+        0 => Err(Refusal::TooFewCredits),
+        _ => Ok((0, ())),
     };
     let payer = state
-        .payer(who["session"].as_str(), Call::Voice)
+        .admit(who["session"].as_str(), unreserved)
         .await
-        .map_err(unadmitted)?;
+        .map_err(unadmitted)?
+        .map(|(payer, ())| payer);
     let mut setup = said(phone).await?;
     let Some(asked) = setup.get_mut("setup").and_then(Value::as_object_mut) else {
         return Err(refused("the talk begins with its setup"));

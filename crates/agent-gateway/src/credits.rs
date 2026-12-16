@@ -1,20 +1,20 @@
 //! What a call takes from whoever makes it. A plan gives its buyer
 //! credits, and RevenueCat keeps them: the gateway asks what an account has
 //! left, passes on the purchases phones hand it, and takes what each call
-//! cost. Nothing about anybody is kept here.
+//! cost. Nothing about anybody is kept here but what calls under way have
+//! reserved, and what a charge that failed left owed.
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     sync::{Arc, Mutex},
     time::{Duration, Instant},
 };
 
-use axum::http::StatusCode;
 use serde::Deserialize;
 
 use crate::{
-    ApiError,
     error::Error,
+    refusal::Refusal,
     revenuecat::RevenueCat,
     signin::{Sessions, SignIn},
 };
@@ -23,6 +23,10 @@ use crate::{
 const BELIEVED: Duration = Duration::from_secs(60);
 /// Past this many remembered accounts, the ones no longer believed go.
 const REMEMBERED: usize = 10_000;
+/// RevenueCat not answering once is no reason for a call to go unpaid.
+const CHARGE_ATTEMPTS: u32 = 3;
+/// Doubled after each attempt.
+const FIRST_WAIT_TO_CHARGE_AGAIN: Duration = Duration::from_millis(250);
 
 /// Who pays for the models: whoever signs in and holds a plan, with its
 /// credits in this RevenueCat project.
@@ -42,50 +46,67 @@ pub(crate) struct Purchase {
     product: Option<String>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum Call {
-    Coding,
-    Voice,
-}
-
 pub(crate) struct Plans {
     pub sessions: Sessions,
     revenuecat: RevenueCat,
     /// What each account had left, and when RevenueCat said so.
     left: Mutex<HashMap<String, (u64, Instant)>>,
-    being_made: Mutex<HashSet<(String, Call)>>,
+    // A call is paid for once it is made, so each call under way holds back
+    // the most it may cost, and calls side by side are let in only while
+    // what is left covers them all. Like what is owed, this lives in the
+    // gateway's memory: it is one process, and a restart ends the calls
+    // under way with it.
+    reserved: Mutex<HashMap<String, u64>>,
+    // Charges RevenueCat did not take, owed until it does. In memory: the
+    // gateway is one process, and a restart forgets only what went unpaid
+    // while RevenueCat was down.
+    owed: Mutex<HashMap<String, u64>>,
 }
 
 pub(crate) enum Charged {
     CreditsLeft,
     UsedUp,
-    /// RevenueCat could not be reached, or refused the gateway.
+    /// RevenueCat could not be reached, or refused the gateway: it is owed.
     NotTaken,
 }
 
-/// Who pays for one call, for as long as it lasts.
+/// Who pays for one call, for as long as it lasts; what it reserved is
+/// released when it ends, however it ends.
 pub(crate) struct Payer {
     plans: Arc<Plans>,
     account: String,
-    call: Call,
+    reserved: u64,
 }
 
 impl Payer {
+    pub fn reserved(&self) -> u64 {
+        self.reserved
+    }
+
     /// Takes what the call cost so far.
     pub async fn charge(&self, credits: u64) -> Charged {
-        self.plans.charge(&self.account, credits).await
+        let charged = self.plans.charge(&self.account, credits).await;
+        match charged {
+            Charged::CreditsLeft if self.plans.left_for_others(self) == 0 => Charged::UsedUp,
+            charged => charged,
+        }
     }
 }
 
 impl Drop for Payer {
     fn drop(&mut self) {
-        let mut being_made = self
-            .plans
-            .being_made
-            .lock()
-            .expect("nothing panics while holding it");
-        being_made.remove(&(self.account.clone(), self.call));
+        let mut reserved = lock(&self.plans.reserved);
+        if let Some(all) = reserved.get_mut(&self.account) {
+            *all = all.saturating_sub(self.reserved);
+            if *all == 0 {
+                reserved.remove(&self.account);
+            }
+        }
     }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().expect("nothing panics while holding it")
 }
 
 impl Plans {
@@ -94,60 +115,74 @@ impl Plans {
             sessions: Sessions::new(paying.signin, http),
             revenuecat: paying.revenuecat,
             left: Mutex::default(),
-            being_made: Mutex::default(),
+            reserved: Mutex::default(),
+            owed: Mutex::default(),
         }
     }
 
-    fn account(&self, session: Option<&str>) -> Result<String, ApiError> {
+    fn account(&self, session: Option<&str>) -> Result<String, Refusal> {
         let account = session.and_then(|session| self.sessions.account(session));
-        account.ok_or_else(|| ApiError(StatusCode::UNAUTHORIZED, "sign in first".to_string()))
+        account.ok_or(Refusal::SignedOut)
     }
 
     /// Who pays for a call that comes with this session, if their plan has
-    /// credits left. One call of a kind at a time: a call is paid for once
-    /// it is made, so calls made side by side would all be let in on the
-    /// last credit.
-    pub async fn admit(
+    /// credits left. `reserving` is told how many of those their calls
+    /// under way have not reserved, and says how many this call reserves,
+    /// and what else it decided with them, or refuses it.
+    pub async fn admit<T>(
         self: &Arc<Self>,
         session: Option<&str>,
-        call: Call,
-    ) -> Result<Payer, ApiError> {
+        reserving: impl FnOnce(u64) -> Result<(u64, T), Refusal>,
+    ) -> Result<(Payer, T), Refusal> {
         let account = self.account(session)?;
-        if !self
-            .being_made
-            .lock()
-            .expect("nothing panics while holding it")
-            .insert((account.clone(), call))
-        {
-            return Err(ApiError(
-                StatusCode::TOO_MANY_REQUESTS,
-                "the plan is already paying for one of these".to_string(),
-            ));
+        self.pay_what_is_owed(&account).await?;
+        let left = self.left(&account).await.map_err(|why| {
+            tracing::warn!("RevenueCat did not say what an account has left: {why}");
+            Refusal::PlanNotLookedUp
+        })?;
+        // Looked at and added to at once: otherwise calls side by side would
+        // each miss what the others are about to reserve.
+        let mut reserved = lock(&self.reserved);
+        if left == 0 {
+            return Err(Refusal::Unpaid);
+        }
+        let all = reserved.get(&account).copied().unwrap_or(0);
+        let (reserves, decided) = reserving(left.saturating_sub(all))?;
+        if reserves > 0 {
+            reserved.insert(account.clone(), all + reserves);
         }
         let payer = Payer {
             plans: self.clone(),
             account,
-            call,
+            reserved: reserves,
         };
-        let left = self.left(&payer.account).await.map_err(|why| {
-            tracing::warn!("RevenueCat did not say what an account has left: {why}");
-            ApiError(
-                StatusCode::SERVICE_UNAVAILABLE,
-                "the plan could not be looked up".to_string(),
-            )
-        })?;
-        if left == 0 {
-            return Err(ApiError(
-                StatusCode::PAYMENT_REQUIRED,
-                "no plan pays for this, or its credits are used up".to_string(),
-            ));
+        Ok((payer, decided))
+    }
+
+    fn left_for_others(&self, payer: &Payer) -> u64 {
+        let left = lock(&self.left)
+            .get(&payer.account)
+            .map_or(0, |(left, _)| *left);
+        let reserved = lock(&self.reserved).get(&payer.account).copied();
+        let by_others = reserved.unwrap_or(0).saturating_sub(payer.reserved);
+        left.saturating_sub(by_others)
+    }
+
+    async fn pay_what_is_owed(&self, account: &str) -> Result<(), Refusal> {
+        let owed = lock(&self.owed).remove(account);
+        let Some(owed) = owed else {
+            return Ok(());
+        };
+        match self.charge(account, owed).await {
+            // Owed again, until RevenueCat takes it.
+            Charged::NotTaken => Err(Refusal::EarlierCallUnpaid),
+            Charged::CreditsLeft | Charged::UsedUp => Ok(()),
         }
-        Ok(payer)
     }
 
     /// Passes on to RevenueCat the plan a phone bought, for the account its
     /// session is for.
-    pub async fn hand_over(&self, session: Option<&str>, plan: Purchase) -> Result<(), ApiError> {
+    pub async fn hand_over(&self, session: Option<&str>, plan: Purchase) -> Result<(), Refusal> {
         let account = self.account(session)?;
         let handed_over = async {
             let store = plan.platform.parse()?;
@@ -158,20 +193,14 @@ impl Plans {
         };
         match handed_over.await {
             Ok(()) => {}
-            Err(why @ Error::NoPlansFromThatStore) => {
-                return Err(ApiError(StatusCode::BAD_REQUEST, why.to_string()));
-            }
+            Err(Error::NoPlansFromThatStore) => return Err(Refusal::NoPlansFromThatStore),
             Err(why) => {
                 tracing::warn!("RevenueCat did not take a purchase: {why}");
-                return Err(ApiError(
-                    StatusCode::BAD_GATEWAY,
-                    "the purchase was not taken".to_string(),
-                ));
+                return Err(Refusal::PurchaseNotTaken);
             }
         }
         // What the account had before the plan is no longer what it has.
-        let mut remembered = self.left.lock().expect("nothing panics while holding it");
-        remembered.remove(&account);
+        lock(&self.left).remove(&account);
         Ok(())
     }
 
@@ -179,23 +208,29 @@ impl Plans {
         if credits == 0 {
             return Charged::CreditsLeft;
         }
-        let left = match self.revenuecat.take(account, credits).await {
-            Ok(Some(left)) => left,
-            // Fewer than that are left: they all go.
-            Ok(None) => {
-                if let Err(why) = self.take_the_rest(account).await {
-                    tracing::warn!("RevenueCat did not take an account's last credits: {why}");
+        let mut wait = FIRST_WAIT_TO_CHARGE_AGAIN;
+        let mut attempt = 1;
+        // An attempt whose answer was lost on the way back may have taken
+        // the credits already, and the next takes them again: charging
+        // twice now and then costs less than never charging.
+        let left = loop {
+            match self.take(account, credits).await {
+                Ok(left) => break left,
+                Err(why) if attempt < CHARGE_ATTEMPTS => {
+                    tracing::info!("RevenueCat took nothing for a call, trying again: {why}");
+                    tokio::time::sleep(wait).await;
+                    wait *= 2;
+                    attempt += 1;
                 }
-                0
-            }
-            Err(why) => {
-                tracing::warn!("RevenueCat took nothing for a call: {why}");
-                // The call is made and went unpaid. Nothing more is served on
-                // what was remembered of the account: the next call asks
-                // RevenueCat, and is refused for as long as it is down.
-                let mut remembered = self.left.lock().expect("nothing panics while holding it");
-                remembered.remove(account);
-                return Charged::NotTaken;
+                Err(why) => {
+                    tracing::warn!("RevenueCat took nothing for a call, now owed: {why}");
+                    *lock(&self.owed).entry(account.to_string()).or_default() += credits;
+                    // Nothing more is served on what was remembered of the
+                    // account: the next call asks RevenueCat, and pays what
+                    // is owed first.
+                    lock(&self.left).remove(account);
+                    return Charged::NotTaken;
+                }
             }
         };
         self.remember(account, left);
@@ -206,16 +241,20 @@ impl Plans {
         }
     }
 
-    async fn take_the_rest(&self, account: &str) -> Result<(), Error> {
+    /// Takes `credits`, or all that is left if fewer are. Says what is left.
+    async fn take(&self, account: &str, credits: u64) -> Result<u64, Error> {
+        if let Some(left) = self.revenuecat.take(account, credits).await? {
+            return Ok(left);
+        }
         let rest = self.revenuecat.balance(account).await?;
         if rest > 0 {
             self.revenuecat.take(account, rest).await?;
         }
-        Ok(())
+        Ok(0)
     }
 
     fn remember(&self, account: &str, left: u64) {
-        let mut remembered = self.left.lock().expect("nothing panics while holding it");
+        let mut remembered = lock(&self.left);
         if remembered.len() >= REMEMBERED {
             remembered.retain(|_, (_, at)| at.elapsed() < BELIEVED);
         }
@@ -223,12 +262,7 @@ impl Plans {
     }
 
     async fn left(&self, account: &str) -> Result<u64, Error> {
-        let remembered = self
-            .left
-            .lock()
-            .expect("nothing panics while holding it")
-            .get(account)
-            .copied();
+        let remembered = lock(&self.left).get(account).copied();
         if let Some((left, at)) = remembered
             && at.elapsed() < BELIEVED
         {

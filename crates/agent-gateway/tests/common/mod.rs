@@ -65,13 +65,22 @@ pub struct Call {
 pub struct Provider {
     answers: Arc<Mutex<VecDeque<(StatusCode, Value)>>>,
     calls: Arc<Mutex<Vec<Call>>>,
+    thinks_for: std::time::Duration,
 }
 
 impl Provider {
     pub fn answering(answers: Vec<(StatusCode, Value)>) -> Self {
         Provider {
             answers: Arc::new(Mutex::new(answers.into())),
-            calls: Arc::default(),
+            ..Provider::default()
+        }
+    }
+
+    /// Answers each call only after `a_while`.
+    pub fn slowly(self, a_while: std::time::Duration) -> Self {
+        Provider {
+            thinks_for: a_while,
+            ..self
         }
     }
 
@@ -87,6 +96,7 @@ impl Provider {
             Json(body): Json<Value>,
         ) -> (StatusCode, Json<Value>) {
             provider.calls.lock().unwrap().push(Call { headers, body });
+            tokio::time::sleep(provider.thinks_for).await;
             let (status, answer) = provider
                 .answers
                 .lock()
@@ -209,6 +219,9 @@ pub struct Ledger {
     /// The purchases handed over: the headers and the body of each.
     pub purchases: Arc<Mutex<Vec<Call>>>,
     down: Arc<std::sync::atomic::AtomicBool>,
+    takes_nothing: Arc<std::sync::atomic::AtomicBool>,
+    /// How often credits were asked to be taken, taken or not.
+    pub takings_asked: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 pub const CURRENCY: &str = "CRD";
@@ -228,6 +241,18 @@ impl Ledger {
 
     pub fn come_back_up(&self) {
         self.down.store(false, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    /// From now on RevenueCat says what customers have, but takes nothing,
+    /// until it `takes_again`.
+    pub fn take_nothing(&self) {
+        self.takes_nothing
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+
+    pub fn take_again(&self) {
+        self.takes_nothing
+            .store(false, std::sync::atomic::Ordering::SeqCst);
     }
 
     fn is_down(&self) -> Result<(), (StatusCode, Json<Value>)> {
@@ -283,7 +308,16 @@ impl Ledger {
             headers: HeaderMap,
             Json(body): Json<Value>,
         ) -> Result<Json<Value>, Refused> {
+            ledger
+                .takings_asked
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             ledger.is_down()?;
+            if ledger
+                .takes_nothing
+                .load(std::sync::atomic::Ordering::SeqCst)
+            {
+                return Err((StatusCode::INTERNAL_SERVER_ERROR, Json(json!({}))));
+            }
             secret(&headers)?;
             let by = body["adjustments"][CURRENCY].as_i64().unwrap();
             let mut credits = ledger.credits.lock().unwrap();
