@@ -5,8 +5,7 @@
 use std::collections::BTreeMap;
 
 use include_dir::{Dir, DirEntry, include_dir};
-use serde_json::json;
-use tool::ToolBundle;
+use tool::{MANIFEST_PATH, Manifest, ToolBundle};
 
 static TEMPLATES: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../templates");
 
@@ -18,11 +17,10 @@ pub const TEMPLATE_NAMES: [&str; 3] = ["app", "game", "page"];
 /// first letter, and a page that shows the name. The first change request
 /// starts it from one of the others.
 const BLANK: &str = "blank";
-const MANIFEST: &str = "manifest.json";
 const ICON: &str = "icon.svg";
 /// The files that say what the tool is called, which starting from a
 /// template keeps.
-pub(crate) const NAMING: [&str; 2] = [MANIFEST, ICON];
+pub(crate) const NAMING: [&str; 2] = [MANIFEST_PATH, ICON];
 /// Where the blank template's icon has the first letter of the tool's name.
 const LETTER: &str = "{letter}";
 
@@ -78,11 +76,19 @@ pub(crate) fn letter_icon(name: &str) -> String {
     String::from_utf8_lossy(&blank[ICON]).replace(LETTER, &escaped(&letter))
 }
 
+pub(crate) fn manifest_file(manifest: &Manifest) -> Vec<u8> {
+    let written = serde_json::to_string_pretty(manifest).expect("a manifest is plain JSON");
+    format!("{written}\n").into_bytes()
+}
+
 /// The files of a new tool called `name`. It is nobody's until installed.
 pub fn blank(name: &str) -> ToolBundle {
     let mut files = files_in(BLANK).expect("the app carries the blank template");
-    let manifest = json!({ "name": name, "icon": ICON });
-    files.insert(MANIFEST.to_string(), format!("{manifest:#}\n").into_bytes());
+    let manifest = Manifest {
+        name: name.to_string(),
+        icon: ICON.to_string(),
+    };
+    files.insert(MANIFEST_PATH.to_string(), manifest_file(&manifest));
     files.insert(ICON.to_string(), letter_icon(name).into_bytes());
     ToolBundle::new(files).expect("its paths are plain")
 }

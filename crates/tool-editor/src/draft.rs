@@ -3,11 +3,12 @@
 
 use std::sync::Arc;
 
-use tool::{GENESIS_PATH, HISTORY_DIR, Tool, ToolBundle};
+use tool::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, Manifest, Tool, ToolBundle};
 
-use crate::{EditorError, templates};
-
-const MANIFEST: &str = "manifest.json";
+use crate::{
+    EditorError,
+    templates::{letter_icon, manifest_file},
+};
 
 /// The genesis and the earlier rules are the app's to write: whatever a
 /// version's files say, the app puts its own in.
@@ -84,38 +85,33 @@ impl Draft {
         changed
     }
 
+    fn manifest(&self) -> Result<Manifest, EditorError> {
+        let unreadable = |why: String| EditorError::UnreadableManifest(why);
+        let written = self.files.files().get(MANIFEST_PATH);
+        let written =
+            written.ok_or_else(|| unreadable(format!("{MANIFEST_PATH} does not exist")))?;
+        serde_json::from_slice(written).map_err(|why| unreadable(why.to_string()))
+    }
+
+    /// Nothing while the manifest can't be read.
     pub fn name(&self) -> String {
-        let manifest = self.files.files().get(MANIFEST);
-        let manifest: serde_json::Value = manifest
-            .and_then(|manifest| serde_json::from_slice(manifest).ok())
-            .unwrap_or_default();
-        manifest["name"].as_str().unwrap_or_default().to_string()
+        self.manifest()
+            .map(|manifest| manifest.name)
+            .unwrap_or_default()
     }
 
     /// At once: no model is asked. An icon that is still the first letter of
     /// the old name becomes the first letter of the new one.
     pub fn rename(&mut self, name: &str) -> Result<(), EditorError> {
-        fn unreadable(why: impl ToString) -> EditorError {
-            EditorError::UnreadableManifest(why.to_string())
-        }
+        let mut manifest = self.manifest()?;
         let mut files = self.files.files().clone();
-        let text = files
-            .get(MANIFEST)
-            .ok_or_else(|| unreadable(format!("{MANIFEST} does not exist")))?;
-        let mut manifest: serde_json::Value = serde_json::from_slice(text).map_err(unreadable)?;
-        if !manifest.is_object() {
-            return Err(unreadable("it is not an object"));
-        }
-        let old_name = manifest["name"].as_str().unwrap_or_default().to_string();
-        let icon = manifest["icon"].as_str().map(str::to_string);
-        manifest["name"] = name.into();
-        files.insert(MANIFEST.to_string(), format!("{manifest:#}\n").into_bytes());
-        if let Some(icon) = icon
-            && files.get(&icon).map(Vec::as_slice)
-                == Some(templates::letter_icon(&old_name).as_bytes())
+        if files.get(&manifest.icon).map(Vec::as_slice)
+            == Some(letter_icon(&manifest.name).as_bytes())
         {
-            files.insert(icon, templates::letter_icon(name).into_bytes());
+            files.insert(manifest.icon.clone(), letter_icon(name).into_bytes());
         }
+        manifest.name = name.to_string();
+        files.insert(MANIFEST_PATH.to_string(), manifest_file(&manifest));
         self.files = ToolBundle::new(files).expect("every path came from a bundle");
         self.placeholder_name = false;
         Ok(())
