@@ -145,6 +145,12 @@ export const events = {
 };
 
 /* Types */
+/**
+ *  What someone in a private topic may do there, each level with all a
+ *  lower one has.
+ */
+export type Access = "read" | "write" | "manage";
+
 /**  What came of a change request. */
 export type Change = {
 	/**  What the model says it did, for the person. */
@@ -222,13 +228,9 @@ export type LoggedOp = {
 	position: number,
 } & Op;
 
-/**
- *  Someone in a private topic, and what they may do there: "read", "write"
- *  or "manage".
- */
 export type Member = {
 	member: string,
-	access: string,
+	access: Access,
 };
 
 /**

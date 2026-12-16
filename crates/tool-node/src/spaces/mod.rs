@@ -71,9 +71,11 @@ impl<M: Payload> PrivateSpace<M> {
     pub fn show_members(&self, members: impl IntoIterator<Item = (ActorId, AccessLevel)>) {
         let mut members: Vec<Member> = members
             .into_iter()
-            .map(|(member, level)| Member {
-                member: author(&member),
-                access: access(level),
+            .filter_map(|(member, level)| {
+                Some(Member {
+                    member: author(&member),
+                    access: access(level)?,
+                })
             })
             .collect();
         members.sort_by_key(|member| member.member);
@@ -97,18 +99,20 @@ impl<M: Payload> PrivateSpace<M> {
     }
 }
 
-fn access(level: AccessLevel) -> Access {
+/// Nothing for whoever only holds the topic's operations without reading
+/// them: no tool lets anyone in like that, and they are not among its
+/// members as a tool sees them.
+fn access(level: AccessLevel) -> Option<Access> {
     match level {
-        AccessLevel::Pull => Access::Pull,
-        AccessLevel::Read => Access::Read,
-        AccessLevel::Write => Access::Write,
-        AccessLevel::Manage => Access::Manage,
+        AccessLevel::Pull => None,
+        AccessLevel::Read => Some(Access::Read),
+        AccessLevel::Write => Some(Access::Write),
+        AccessLevel::Manage => Some(Access::Manage),
     }
 }
 
 fn access_level(access: Access) -> AccessLevel {
     match access {
-        Access::Pull => AccessLevel::Pull,
         Access::Read => AccessLevel::Read,
         Access::Write => AccessLevel::Write,
         Access::Manage => AccessLevel::Manage,

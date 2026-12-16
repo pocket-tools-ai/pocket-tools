@@ -72,9 +72,6 @@ pub struct LoggedOp {
 )]
 #[serde(rename_all = "lowercase")]
 pub enum Access {
-    /// Holds the topic's operations without reading them: no tool gives it.
-    #[serde(skip_deserializing)]
-    Pull,
     Read,
     Write,
     Manage,
