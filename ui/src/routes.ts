@@ -1,3 +1,4 @@
+import Account from './pages/Account.svelte';
 import Launcher from './pages/Launcher.svelte';
 import Tool from './pages/Tool.svelte';
 import ToolEditor from './pages/ToolEditor.svelte';
@@ -8,4 +9,5 @@ export default [
 	{ path: '/tool/:toolId/', component: Tool },
 	{ path: '/tool/:toolId/manage/', component: ToolManagement },
 	{ path: '/editor/:editorId/', component: ToolEditor },
+	{ path: '/account/', component: Account },
 ];

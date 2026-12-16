@@ -1,5 +1,6 @@
 <script lang="ts">
 	import {
+		mdiAccountCircleOutline,
 		mdiDeleteOutline,
 		mdiCogOutline,
 		mdiPencilOutline,
@@ -107,8 +108,16 @@
 	onPageBeforeOut={() => f7.popover.close('.tool-menu')}
 >
 	<Navbar title={m.launcher_title()}>
-		{#if theme.ios}
-			<NavRight>
+		<NavRight>
+			<Link
+				iconOnly
+				href="/account/"
+				data-testid="launcher-account"
+				aria-label={m.account_title()}
+			>
+				<MdiIcon path={mdiAccountCircleOutline} size={26} />
+			</Link>
+			{#if theme.ios}
 				<Link
 					iconOnly
 					onclick={createByTalking}
@@ -117,8 +126,8 @@
 				>
 					<MdiIcon path={mdiPlus} size={28} />
 				</Link>
-			</NavRight>
-		{/if}
+			{/if}
+		</NavRight>
 	</Navbar>
 
 	<!-- Framework7's Fab calls its onclick three times for one tap, and

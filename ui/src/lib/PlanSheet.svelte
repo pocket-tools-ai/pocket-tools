@@ -1,25 +1,23 @@
 <script lang="ts">
-	// What stands between someone and the tool editor's models: signing in,
-	// and then the plan that pays for them. A computer has no store to buy
-	// it in: it uses the plan of whoever signs in, bought on their phone.
+	// What stands between someone and the tool editor's models, in the
+	// moment: signing in, or then the plan that pays for them. The rest of
+	// the account is on its own page.
 	import {
 		Block,
 		BlockTitle,
 		Button,
 		Link,
-		Preloader,
 		Sheet,
 		f7,
 	} from 'framework7-svelte';
-	import { createQuery } from '@tanstack/svelte-query';
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 
-	import { type Provider, forgetSession, signIn } from './account';
-	import { gatewayQueries } from './queries/gateway';
-
+	import PlanButtons from './PlanButtons.svelte';
+	import SignInButtons from './SignInButtons.svelte';
+	import { signIn } from './account';
+	import { Attempts, done } from './attempts.svelte';
 	import { m } from './paraglide/messages.js';
-	import { getLocale } from './paraglide/runtime.js';
-	import { buyPlan, findPlan, planPrice } from './plan';
+	import { buyPlan, findPlan } from './plan';
 
 	let {
 		step,
@@ -31,62 +29,27 @@
 		onclose(done: boolean): void;
 	} = $props();
 
-	// Signing out of the plan's step leaves signing in missing.
-	let missing = $state(untrack(() => step));
-	/** `null` where there is no store to buy it in. */
-	let price = $state<string | null>();
-	// A plan bought on another device shows here what it has left; once
-	// signed out, what it had left is no longer shown.
-	const credits = createQuery(() => gatewayQueries.credits());
-	const left = $derived(credits.isSuccess ? credits.data : undefined);
-	let busy = $state(false);
-	let told = $state('');
+	const attempts = new Attempts();
 	let opened = $state(false);
 	let finished = false;
 
-	// Apple asks an iPhone app that signs in with Google to offer its own.
-	const providers: Provider[] = f7.device.ios
-		? ['apple', 'google']
-		: ['google'];
-	const SIGN_IN_WITH: Record<Provider, () => string> = {
-		apple: m.plan_sign_in_apple,
-		google: m.plan_sign_in_google,
-	};
-
-	planPrice().then(found => (price = found ?? null));
 	// Opened once it is there, so that it slides in.
 	onMount(() => {
 		opened = true;
 	});
-
-	const day = (millis: number) =>
-		new Date(millis).toLocaleDateString(getLocale());
 
 	function close(done: boolean) {
 		finished = done;
 		opened = false;
 	}
 
-	/** Does it; closes the sheet if that went well, says why if not. */
 	async function attempt(doing: () => Promise<boolean>, failed: string) {
-		busy = true;
-		told = '';
-		try {
-			if (await doing()) close(true);
-			else told = failed;
-		} catch (error) {
-			told = `${failed} (${String(error)})`;
-		} finally {
-			busy = false;
-		}
+		if (await attempts.attempt(doing, failed)) close(true);
 	}
 
-	const done = (doing: () => Promise<void>) => () => doing().then(() => true);
-
-	async function signOut() {
-		await forgetSession();
-		told = '';
-		missing = 'sign-in';
+	function seeAccount() {
+		close(false);
+		f7.views.main.router.navigate('/account/');
 	}
 </script>
 
@@ -100,69 +63,38 @@
 	style="height: auto"
 	onSheetClosed={() => onclose(finished)}
 	data-testid="plan-sheet"
-	data-busy={busy || undefined}
+	data-busy={attempts.busy || undefined}
 >
 	<BlockTitle medium>{m.plan_title()}</BlockTitle>
 	<Block>
-		{#if missing === 'sign-in'}
+		{#if step === 'sign-in'}
 			<p>{m.plan_sign_in_text()}</p>
-			{#each providers as provider (provider)}
-				<Button
-					fill
-					round
-					large
-					onClick={() =>
-						attempt(
-							done(() => signIn(provider)),
-							m.plan_sign_in_failed(),
-						)}
-					disabled={busy}
-					data-testid="plan-sign-in-{provider}"
-				>
-					{SIGN_IN_WITH[provider]()}
-				</Button>
-			{/each}
+			<SignInButtons
+				disabled={attempts.busy}
+				onsignin={provider =>
+					attempt(
+						done(() => signIn(provider)),
+						m.plan_sign_in_failed(),
+					)}
+			/>
 		{:else}
-			{#if price === undefined}
-				<Preloader />
-			{:else if price === null}
-				<p>{m.plan_no_store()}</p>
-			{:else}
-				<p>{m.plan_text({ price })}</p>
-				<Button
-					fill
-					round
-					large
-					onClick={() => attempt(done(buyPlan), m.plan_buy_failed())}
-					disabled={busy}
-					data-testid="plan-subscribe"
+			<PlanButtons
+				disabled={attempts.busy}
+				onsubscribe={() => attempt(done(buyPlan), m.plan_buy_failed())}
+				onrestore={() => attempt(findPlan, m.plan_not_found())}
+			/>
+			<p class="account">
+				<Link
+					onClick={seeAccount}
+					disabled={attempts.busy}
+					data-testid="plan-see-account"
 				>
-					{m.plan_subscribe()}
-				</Button>
-				<Button
-					round
-					large
-					onClick={() => attempt(findPlan, m.plan_not_found())}
-					disabled={busy}
-				>
-					{m.plan_restore()}
-				</Button>
-			{/if}
-			{#if left?.renews}
-				<p data-testid="plan-credits">
-					{m.plan_credits_left({ left: left.left })}
-					{m.plan_renews({ renews: day(left.renews) })}
-				</p>
-			{/if}
-			<p class="account" data-testid="plan-account">
-				<span>{m.plan_signed_in()}</span>
-				<Link onClick={signOut} disabled={busy} data-testid="plan-sign-out">
-					{m.plan_sign_out()}
+					{m.plan_see_account()}
 				</Link>
 			</p>
 		{/if}
-		{#if told}<p>{told}</p>{/if}
-		<Button round large onClick={() => close(false)} disabled={busy}>
+		{#if attempts.told}<p>{attempts.told}</p>{/if}
+		<Button round large onClick={() => close(false)} disabled={attempts.busy}>
 			{m.plan_not_now()}
 		</Button>
 	</Block>
@@ -171,8 +103,6 @@
 <style>
 	.account {
 		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 12px;
+		justify-content: center;
 	}
 </style>

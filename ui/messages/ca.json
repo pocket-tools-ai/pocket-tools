@@ -111,5 +111,12 @@
 	"editor_decline_failed": "No s'ha pogut rebutjar",
 	"editor_accept_failed": "No s'ha pogut acceptar",
 	"editor_request_left_out": "No s'han pogut portar aquests fitxers del canvi: {files}. Demana'ls, o rebutja'l.",
-	"tool_change_request_declined": "Rebutjat"
+	"tool_change_request_declined": "Rebutjat",
+	"account_title": "Compte",
+	"account_signed_out": "No has iniciat la sessió. Inicia-la per fer eines parlant, amb un pla que és teu en qualsevol dels teus dispositius.",
+	"account_no_plan": "No tens cap pla. Un pla paga els models d'IA que canvien una eina parlant.",
+	"account_no_gateway": "Aquesta versió no fa eines parlant.",
+	"account_failed": "No s'ha pogut llegir el teu compte ({why}).",
+	"account_try_again": "Torna-ho a provar",
+	"plan_see_account": "El teu compte"
 }
