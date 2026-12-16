@@ -2,10 +2,9 @@ use p2panda::operation::Header;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
-use tool_store::{Draft, ReceivedOp};
+use tool_store::{Draft, ReceivedOp, StoreError, ToolStore};
 
 use crate::{
-    StoreError, ToolStore,
     p2panda_ids::{author, op_hash},
     take_in::TakenIn,
 };

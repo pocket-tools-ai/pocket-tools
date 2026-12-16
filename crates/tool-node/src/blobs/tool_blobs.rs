@@ -12,9 +12,10 @@ use iroh_blobs::{
 };
 use tokio::{sync::broadcast, task::AbortHandle};
 use tool::{Author, BlobHash, BundleHash};
+use tool_store::ToolStore;
 
 use super::sync::BlobSync;
-use crate::{Blobs, Envelope, ToolNodeError, ToolStore, relay::BlobRelay, spaces::OpenSpaces};
+use crate::{Blobs, Envelope, ToolNodeError, relay::BlobRelay, spaces::OpenSpaces};
 
 /// A blob as a tool shows it.
 pub struct ShownBlob {

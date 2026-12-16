@@ -1,13 +1,17 @@
 //! The tool's own topics in the open: the ones its rules name and do not
 //! mark private, which the tool reads and writes through its calls.
 
-use std::{ops::Deref, sync::Arc};
+use std::sync::Arc;
 
 use serde_json::Value;
-use tool::{Author, BlobHash, LogId, OpHash, TopicId};
+use tool::{
+    Author, BlobHash, LogId, OpHash, TopicId,
+    api::{Log, LoggedOp, TopicLog},
+};
+use tool_store::{Logs, StoreError, ToolStore, Topic};
 
 use crate::{
-    Blobs, Envelope, Log, LoggedOp, Logs, StoreError, ToolNodeError, ToolStore, Topic, TopicLog,
+    Blobs, Envelope, ToolNodeError,
     envelope::draft,
     ephemeral::Ephemeral,
     open_topic::{OpenTopic, OpenTopics},
@@ -84,7 +88,7 @@ impl TopicLogs {
     }
 
     /// Every author's log in the topic, as they are now.
-    pub fn logs(&self) -> Result<Vec<Log>, StoreError> {
+    pub fn whole_logs(&self) -> Result<Vec<Log>, StoreError> {
         self.logs.whole_logs(&self.id)
     }
 
@@ -128,15 +132,15 @@ pub struct ToolTopic {
     logs: TopicLogs,
 }
 
-impl Deref for ToolTopic {
-    type Target = TopicLogs;
+impl ToolTopic {
+    pub fn id(&self) -> TopicId {
+        self.logs.id
+    }
 
-    fn deref(&self) -> &Self::Target {
+    pub fn logs(&self) -> &TopicLogs {
         &self.logs
     }
-}
 
-impl ToolTopic {
     /// Publishes an operation as this device's author, once the tool's rules
     /// accept it. Resolves with its hash after it has been taken in here, so
     /// whoever reads right after sees it. Refused until the author's version
@@ -150,12 +154,13 @@ impl ToolTopic {
     ) -> Result<OpHash, ToolNodeError> {
         let topics = &self.topics;
         topics.blobs.has_all(&blobs).await?;
-        let envelope = draft(&topics.store, &topics.me, &self.id, op_type, payload, blobs)?;
+        let id = self.id();
+        let envelope = draft(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.publish(envelope.clone());
         publish_and_take_in(
             &topics.store,
             &topics.relay,
-            &self.id,
+            &id,
             &envelope,
             publishing,
         )
@@ -169,7 +174,7 @@ impl ToolTopic {
         payload: Value,
     ) -> Result<(), ToolNodeError> {
         let ephemeral = &self.topics.ephemeral;
-        let body = ephemeral.outgoing(&self.id, None, message_type, payload)?;
+        let body = ephemeral.outgoing(&self.id(), None, message_type, payload)?;
         self.open.send_ephemeral(body).await
     }
 }

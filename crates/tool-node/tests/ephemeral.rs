@@ -5,7 +5,8 @@ use std::{path::Path, time::Duration};
 use fixtures::{open_list, until_writable};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::TryRecvError;
-use tool_node::{Credentials, EphemeralMessage, StoreError, ToolNode, ToolNodeError};
+use tool_node::{Credentials, EphemeralMessage, ToolNode, ToolNodeError};
+use tool_store::StoreError;
 
 /// The list on its author's device.
 async fn open(dir: &Path) -> (ToolNode, Credentials) {
@@ -57,7 +58,7 @@ async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept
     assert_eq!(heard.author, marta.author());
     assert_eq!(heard.message_type, "typing");
     assert_eq!(heard.payload, json!({ "text": "pom" }));
-    assert!(joans_items.logs().unwrap().is_empty(), "nothing was stored");
+    assert!(joans_items.logs().whole_logs().unwrap().is_empty(), "nothing was stored");
 
     marta.close().await;
     joan.close().await;

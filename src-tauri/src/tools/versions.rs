@@ -11,7 +11,7 @@
 use std::{sync::Arc, time::Duration};
 
 use tool::{BundleHash, GenesisNonce, NetworkId, OpHash, Tool, ToolBundle, ToolError};
-use tool_node::MAX_BLOB_BYTES;
+use tool_store::MAX_BLOB_BYTES;
 
 use super::{Tools, ToolsError, locked, off_the_runtime};
 use crate::app_node::ToolRecord;

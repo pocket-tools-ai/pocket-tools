@@ -7,7 +7,8 @@
 use std::collections::BTreeMap;
 
 use tool::NetworkId;
-use tool_node::{OpHash, RequestState};
+use tool_node::OpHash;
+use tool_store::RequestState;
 
 use crate::tools::{
     EditOutcome, RequestBundles, ToolChangeRequests, ToolsError,

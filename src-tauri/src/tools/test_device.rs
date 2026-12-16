@@ -168,6 +168,7 @@ pub async fn items(device: &Device, tool_id: NetworkId) -> Vec<(Author, String)>
     let topic = node.topic("items", "").await.unwrap();
     let mut items: Vec<(Author, String)> = topic
         .logs()
+        .whole_logs()
         .unwrap()
         .into_iter()
         .flat_map(|log| log.ops)

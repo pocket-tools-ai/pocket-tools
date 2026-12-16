@@ -7,7 +7,8 @@
 use serde::Serialize;
 
 use tool::{BundleHash, NetworkId, OpHash, ToolBundle};
-use tool_node::{Database, Member, ToolNodeError, TopicId};
+use tool_node::{Member, ToolNodeError, TopicId};
+use tool_store::Database;
 
 use super::{Tools, ToolsError, versions::next_version};
 

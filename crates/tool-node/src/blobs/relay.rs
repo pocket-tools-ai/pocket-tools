@@ -4,8 +4,9 @@
 
 use iroh_blobs::{Hash as IrohHash, protocol::ChunkRanges};
 use tool_relay::{BlobRelay, Got};
+use tool_store::MAX_BLOB_BYTES;
 
-use super::{Blobs, MAX_BLOB_BYTES, blob_hash};
+use super::{Blobs, blob_hash};
 
 /// Hands the blob to the relay, unless it has it.
 pub(crate) async fn upload_blob(

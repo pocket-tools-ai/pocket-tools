@@ -9,11 +9,13 @@ pub use updates::{Update, published_by_its_author};
 use p2panda::{operation::Header, streams::StreamPublisher};
 use tokio::sync::broadcast;
 use tool::{Author, TopicId, VERSIONS_TOPIC_TYPE};
-use tool_store::ReceivedVersionOp;
+use tool_store::{
+    ChangeRequest, ReceivedVersionOp, StoreError, ToolStore, Topic, Version, VersionOp,
+    VersionsEvent,
+};
 
 use crate::{
-    Blobs, ChangeRequest, StoreError, ToolNodeError, ToolStore, Topic, Version, VersionOp,
-    VersionsEvent,
+    Blobs, ToolNodeError,
     ephemeral::Ephemeral,
     open_topic::OpenTopic,
     p2panda_ids::{author, op_hash},

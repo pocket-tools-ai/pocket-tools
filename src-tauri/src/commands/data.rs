@@ -11,7 +11,8 @@ use tool::{
     NetworkId,
     api::{NewOperations, TopicLog},
 };
-use tool_node::{Call, EphemeralMessage, HostCall, StoreCall, TopicId};
+use tool_node::{EphemeralMessage, TopicId};
+use tool_store::{Call, HostCall, StoreCall};
 
 use crate::{
     editors::{Editors, OfDraft},

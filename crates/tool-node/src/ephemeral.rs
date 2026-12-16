@@ -11,14 +11,13 @@ use serde_json::Value;
 use tokio::{sync::broadcast, task::AbortHandle};
 use tokio_stream::StreamExt;
 use tool::Author;
-use tool_store::EphemeralBody;
+use tool_store::{EphemeralBody, MAX_EPHEMERAL_BYTES, StoreError, ToolStore, Topic};
 
 use crate::{
-    Envelope, StoreError, ToolStore, Topic, TopicId, open_topic::EphemeralSubscription,
-    p2panda_ids::author, spaces::PrivateSpace,
+    Envelope, TopicId, open_topic::EphemeralSubscription, p2panda_ids::author,
+    spaces::PrivateSpace,
 };
 
-pub use tool_store::MAX_EPHEMERAL_BYTES;
 /// How many messages wait for a slow listener before the oldest are dropped.
 const BUFFERED_MESSAGES: usize = 256;
 

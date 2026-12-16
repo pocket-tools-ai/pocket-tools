@@ -16,12 +16,14 @@ use tokio::{
     task::AbortHandle,
 };
 use tool::TopicId;
+use tool_store::VersionOp;
+
 pub use tool_relay::{
     AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, Synced,
 };
 
 use crate::{
-    ToolNodeError, VersionOp, p2panda_ids::p2panda_topic, spaces::ToolSpaces, topics::ToolTopics,
+    ToolNodeError, p2panda_ids::p2panda_topic, spaces::ToolSpaces, topics::ToolTopics,
 };
 use sync::{TopicHeights, holds_all_of, import, our_heights_of, pull, push};
 

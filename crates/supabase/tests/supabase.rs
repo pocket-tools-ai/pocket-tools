@@ -216,6 +216,7 @@ async fn devices_never_online_together_catch_up_through_supabase() {
     let texts = until("Marta's items arrive", async || {
         let texts: Vec<String> = joans_items
             .logs()
+            .whole_logs()
             .unwrap()
             .into_iter()
             .filter(|log| log.author == author)

@@ -13,9 +13,10 @@ use std::{path::Path, sync::Arc, time::Duration};
 
 use tokio::sync::broadcast::error::RecvError;
 use tool::{BundleHash, Tool};
+use tool_store::Version;
 
 use super::VersionsTopic;
-use crate::{Blobs, Credentials, RelayUrl, Relays, ToolNode, ToolNodeError, Version};
+use crate::{Blobs, Credentials, RelayUrl, Relays, ToolNode, ToolNodeError};
 
 /// Where a device stands with the author's newest version.
 #[derive(Clone, Debug, PartialEq)]

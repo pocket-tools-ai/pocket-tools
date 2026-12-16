@@ -18,7 +18,7 @@ use tool::{NetworkId, OpHash, Tool, ToolBundle, api::Member};
 use tool_editor::{
     Change, Conflict, Draft, Editor, EditorError, Model, StandIn, StandInError, blank,
 };
-use tool_node::Call;
+use tool_store::Call;
 
 use crate::{
     renders::{AskToRender, PageShown, Renders},

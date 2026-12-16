@@ -8,8 +8,9 @@ use std::{collections::HashSet, sync::Arc};
 use p2panda::{RelayUrl, VerifyingKey};
 use tokio::{sync::broadcast::error::RecvError, task::AbortHandle};
 use tool::Author;
+use tool_store::{ToolStore, VersionsEvent};
 
-use crate::{ToolStore, VersionsEvent, p2panda_ids::verifying_key};
+use crate::p2panda_ids::verifying_key;
 
 /// Dials, through the relay, everyone who has written in the tool: those
 /// the store already has, then each new author as their operations arrive.

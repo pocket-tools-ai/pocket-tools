@@ -5,10 +5,7 @@ mod open_space;
 
 pub(crate) use open_space::{OpenSpace, OpenSpaces};
 
-use std::{
-    ops::Deref,
-    sync::{Arc, OnceLock},
-};
+use std::sync::{Arc, OnceLock};
 
 use p2panda::{
     spaces::{AccessLevel, ActorId, Space, SpaceSubscription},
@@ -22,9 +19,10 @@ use tool::{
     Author, BlobHash, OpHash,
     api::{Member, not_stored_for_private_topic},
 };
+use tool_store::{StoreError, ToolStore, Topic};
 
 use crate::{
-    Blobs, Envelope, StoreError, ToolNodeError, ToolStore, Topic, TopicId,
+    Blobs, Envelope, ToolNodeError, TopicId,
     envelope::draft,
     ephemeral::Ephemeral,
     open_topic::{Payload, publish_error},
@@ -244,15 +242,15 @@ pub struct SpaceTopic {
     logs: TopicLogs,
 }
 
-impl Deref for SpaceTopic {
-    type Target = TopicLogs;
+impl SpaceTopic {
+    pub fn id(&self) -> TopicId {
+        self.logs.id
+    }
 
-    fn deref(&self) -> &Self::Target {
+    pub fn logs(&self) -> &TopicLogs {
         &self.logs
     }
-}
 
-impl SpaceTopic {
     /// Publishes an operation as this device's author, once the tool's rules
     /// accept it. Resolves with its hash after it has been taken in here, so
     /// whoever reads right after sees it. Refused until the author's version
@@ -266,19 +264,20 @@ impl SpaceTopic {
         blobs: Vec<BlobHash>,
     ) -> Result<OpHash, ToolNodeError> {
         let spaces = &self.spaces;
+        let id = self.id();
         spaces.blobs.has_all(&blobs).await?;
         for blob in &blobs {
             let stored = spaces.store.stored_blobs.get(blob)?;
-            if stored.and_then(|stored| stored.private_topic) != Some(self.id) {
+            if stored.and_then(|stored| stored.private_topic) != Some(id) {
                 return Err(publish_error(not_stored_for_private_topic(blob)));
             }
         }
-        let envelope = draft(&spaces.store, &spaces.me, &self.id, op_type, payload, blobs)?;
+        let envelope = draft(&spaces.store, &spaces.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.publish(envelope.clone());
         publish_and_take_in(
             &spaces.store,
             &spaces.relay,
-            &self.id,
+            &id,
             &envelope,
             publishing,
         )
@@ -294,7 +293,7 @@ impl SpaceTopic {
     ) -> Result<(), ToolNodeError> {
         let ephemeral = &self.spaces.ephemeral;
         let space = Some(&*self.open.space);
-        let body = ephemeral.outgoing(&self.id, space, message_type, payload)?;
+        let body = ephemeral.outgoing(&self.id(), space, message_type, payload)?;
         self.open.send_ephemeral(body).await
     }
 

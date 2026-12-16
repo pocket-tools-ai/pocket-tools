@@ -16,7 +16,8 @@ use std::{
 use futures::StreamExt;
 use serde::Serialize;
 use tool::{BundleHash, GENESIS_PATH, HISTORY_DIR, NetworkId, OpHash, Tool, ToolBundle};
-use tool_node::{ChangeRequest, RequestState, ToolNode, Version};
+use tool_node::ToolNode;
+use tool_store::{ChangeRequest, RequestState, Version};
 
 use super::{Tools, ToolsError, off_the_runtime, versions::next_version};
 
@@ -317,7 +318,7 @@ impl Tools {
         }
         let (versions, requests) = self
             .with_node(tool.clone(), async |node| {
-                Ok::<_, tool_node::StoreError>((
+                Ok::<_, tool_store::StoreError>((
                     node.versions().list_versions()?,
                     node.versions().list_change_requests()?,
                 ))

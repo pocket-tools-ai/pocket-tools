@@ -211,6 +211,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
         let topic = node.topic("items", "").await.unwrap();
         let ous = topic
             .logs()
+            .whole_logs()
             .unwrap()
             .into_iter()
             .flat_map(|log| log.ops)

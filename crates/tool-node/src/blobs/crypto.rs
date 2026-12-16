@@ -9,9 +9,10 @@ use std::time::Duration;
 use p2panda::spaces::Space;
 use tool::{BlobHash, TopicId};
 
-use super::{MAX_BLOB_BYTES, ShownBlob, ToolBlobs, blob_hash};
-use crate::{Envelope, StoreError, ToolNodeError, spaces::OpenSpace};
-use tool_store::StoredBlob;
+use tool_store::{MAX_BLOB_BYTES, StoreError, StoredBlob};
+
+use super::{ShownBlob, ToolBlobs, blob_hash};
+use crate::{Envelope, ToolNodeError, spaces::OpenSpace};
 
 /// Keeps blobs apart from the space's own messages, which share its secrets.
 const BLOB_AUX_INFO: &[u8] = b"einesdebutxaca/blob/v1";

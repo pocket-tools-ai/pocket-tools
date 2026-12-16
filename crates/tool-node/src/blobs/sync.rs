@@ -21,13 +21,14 @@ use iroh_blobs::{
 };
 use tokio::sync::broadcast;
 use tool::{Author, BlobHash, BundleHash, NetworkId};
+use tool_store::{MAX_BLOB_BYTES, ToolStore};
 
 use super::{
-    MAX_BLOB_BYTES, blob_hash,
+    blob_hash,
     needed::{NamedIn, needed},
     relay::{Missed, download_blob, upload_blob},
 };
-use crate::{Blobs, ToolNodeError, ToolStore, p2panda_ids::endpoint_id, relay::BlobRelay};
+use crate::{Blobs, ToolNodeError, p2panda_ids::endpoint_id, relay::BlobRelay};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const SIZE_TIMEOUT: Duration = Duration::from_secs(15);

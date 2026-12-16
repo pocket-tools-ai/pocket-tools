@@ -41,7 +41,7 @@ impl Editors {
         method: &str,
         args: &[Value],
     ) -> Result<Value, EditorsError> {
-        let call = tool_node::Call::parse(method, args).map_err(EditorsError::Refused)?;
+        let call = tool_store::Call::parse(method, args).map_err(EditorsError::Refused)?;
         self.answer(editor_id, stand_in, call).await
     }
 }

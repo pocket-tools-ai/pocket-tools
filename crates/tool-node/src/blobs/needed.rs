@@ -6,9 +6,9 @@ use std::collections::BTreeMap;
 
 use iroh_blobs::Hash;
 use tool::{Author, TopicId};
+use tool_store::{StoreError, ToolStore};
 
 use super::{Blobs, iroh_hash};
-use crate::{StoreError, ToolStore};
 
 /// Where an operation names a blob: whoever wrote in that topic may have
 /// it, its author first.

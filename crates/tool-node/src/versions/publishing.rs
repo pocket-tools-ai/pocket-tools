@@ -1,7 +1,8 @@
 use tool::{BundleHash, OpHash, RulesHash};
+use tool_store::VersionOp;
 
 use super::VersionsTopic;
-use crate::{ToolNodeError, VersionOp, take_in::publish_and_take_in};
+use crate::{ToolNodeError, take_in::publish_and_take_in};
 
 impl VersionsTopic {
     /// Publishes a version of the tool, as its author: this bundle, whose

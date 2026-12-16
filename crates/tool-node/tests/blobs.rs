@@ -68,7 +68,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     until_writable(&joan).await;
     let joans_items = joan.topic("items", "").await.unwrap();
     let op = until("the operation arrives", async || {
-        let logs = joans_items.logs().unwrap();
+        let logs = joans_items.logs().whole_logs().unwrap();
         logs.into_iter()
             .flat_map(|log| log.ops)
             .find(|op| op.hash == named)
@@ -161,7 +161,7 @@ async fn an_operation_can_only_name_blobs_on_the_device() {
         .await;
     assert!(refused.is_err());
 
-    let too_large = vec![0u8; tool_node::MAX_BLOB_BYTES as usize + 1];
+    let too_large = vec![0u8; tool_store::MAX_BLOB_BYTES as usize + 1];
     assert!(node.blobs().store(too_large, "", None).await.is_err());
     let nowhere = tool_node::TopicId::from([7; 32]);
     let for_no_topic = node.blobs().store(b"pa".to_vec(), "", Some(nowhere));
@@ -387,6 +387,7 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
         .unwrap();
     let op = secrets
         .logs()
+        .whole_logs()
         .unwrap()
         .into_iter()
         .flat_map(|log| log.ops)
@@ -454,7 +455,7 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
     let for_others = blobs.store(picture(), "image/png", Some(others.id()));
     let for_others = for_others.await.unwrap();
     assert!(in_secrets(for_others).await.is_err());
-    assert!(secrets.logs().unwrap().is_empty());
+    assert!(secrets.logs().whole_logs().unwrap().is_empty());
 
     let for_secrets = blobs.store(picture(), "image/png", Some(secrets.id()));
     let for_secrets = for_secrets.await.unwrap();
@@ -539,7 +540,7 @@ async fn what_the_relay_holds_under_another_hash_is_refused() {
     node.blobs().upload_bundle(bundle).await.unwrap();
     node.close().await;
     let real = BlobHash::from(*bundle.as_bytes());
-    let Got::Encoded(encoded) = relay.get(&real, tool_node::MAX_BLOB_BYTES).await.unwrap() else {
+    let Got::Encoded(encoded) = relay.get(&real, tool_store::MAX_BLOB_BYTES).await.unwrap() else {
         panic!("the relay holds the bundle")
     };
     let claimed = BlobHash::of(b"something else");

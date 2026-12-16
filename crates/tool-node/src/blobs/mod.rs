@@ -36,8 +36,6 @@ use tool::{BlobHash, BundleHash, NetworkId, ToolBundle};
 
 use crate::ToolNodeError;
 
-pub use tool_store::MAX_BLOB_BYTES;
-
 const GC_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
 /// Any hash that names blobs, as iroh-blobs knows it.
