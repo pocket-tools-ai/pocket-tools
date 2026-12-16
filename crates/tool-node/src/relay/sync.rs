@@ -11,8 +11,8 @@ use p2panda::{
 };
 use p2panda_core::SeqNum;
 use p2panda_store::{SqliteStore, logs::LogStore, topics::TopicStore};
+use tool_relay::{AuthorLog, Change, Heights, OperationRelay, RefusedLog, Wanted, log, seq};
 
-use super::{AuthorLog, Change, Heights, OperationRelay, RefusedLog, RelayedOperation, Wanted};
 use crate::ToolNodeError;
 
 /// How far each log of each topic is held, by this device or by the relay.
@@ -58,23 +58,15 @@ async fn operations_after(
     logs: &SqliteStore,
     log: &AuthorLog,
     after: Option<SeqNum>,
-) -> Result<Vec<RelayedOperation>, ToolNodeError> {
-    let operations: Vec<Operation> = logs
-        .log_entries(&log.author, &log.log_id, after, None)
+) -> Result<Vec<Operation>, ToolNodeError> {
+    logs.log_entries(&log.author, &log.log_id, after, None)
         .map_err(ToolNodeError::database)?
         .map_err(ToolNodeError::database)
         .and_then(|entry| async move {
             Operation::try_from(entry.entry).map_err(ToolNodeError::database)
         })
         .try_collect()
-        .await?;
-    Ok(operations
-        .into_iter()
-        .map(|operation| RelayedOperation {
-            header: operation.header,
-            body: operation.body,
-        })
-        .collect())
+        .await
 }
 
 /// What a device knows of the relay from one exchange to the next.
@@ -140,7 +132,7 @@ impl Known {
         &self,
         logs: &SqliteStore,
         ours: &TopicHeights,
-    ) -> Result<BTreeMap<Topic, Vec<RelayedOperation>>, ToolNodeError> {
+    ) -> Result<BTreeMap<Topic, Vec<Operation>>, ToolNodeError> {
         let mut missing = BTreeMap::new();
         for (topic, ours) in ours {
             let held = self.held.get(topic);
@@ -166,7 +158,7 @@ impl Known {
     /// turned down.
     pub(crate) fn stored(
         &mut self,
-        handed: &BTreeMap<Topic, Vec<RelayedOperation>>,
+        handed: &BTreeMap<Topic, Vec<Operation>>,
         refused: Vec<RefusedLog>,
     ) {
         for refused in &refused {
@@ -181,11 +173,11 @@ impl Known {
         for (topic, operations) in handed {
             let held = self.held.entry(*topic).or_default();
             for operation in operations {
-                if self.refused.contains(&(*topic, operation.log())) {
+                if self.refused.contains(&(*topic, log(operation))) {
                     continue;
                 }
-                let height = held.entry(operation.log()).or_default();
-                *height = (*height).max(operation.seq());
+                let height = held.entry(log(operation)).or_default();
+                *height = (*height).max(seq(operation));
             }
         }
     }

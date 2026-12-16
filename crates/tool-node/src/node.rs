@@ -4,18 +4,18 @@ use std::{
     time::Duration,
 };
 
+#[cfg(feature = "testing")]
 use iroh::EndpointAddr;
 use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy};
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::sync::broadcast;
-use tool::{Author, Notification, Tool, TopicId};
+use tool::{Author, Notification, Tool, TopicId, api::NewOperations};
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
-    Blobs, NewOperations, NodeEvent, NodeEvents, Relays, SpaceTopic, ToolBlobs, ToolNodeError,
-    ToolTopic, VersionsTopic,
-    ephemeral::Ephemeral,
+    Blobs, NodeEvent, NodeEvents, Relays, SpaceTopic, ToolBlobs, ToolNodeError, ToolTopic,
+    VersionsTopic,
     events::KEPT_OF_THE_NODES_OWN,
     open_topic::{OpenTopics, Task},
     p2panda_ids::author,
@@ -137,11 +137,6 @@ impl ToolNode {
         let blob_relay = relays.as_ref().map(|relays| relays.blobs.clone());
         let blobs = ToolBlobs::start(blobs, &store, &p2panda, blob_relay, me).await?;
         let only_the_node_knows = broadcast::channel(KEPT_OF_THE_NODES_OWN).0;
-        let ephemeral = Ephemeral {
-            store: store.clone(),
-            me,
-            events: only_the_node_knows.clone(),
-        };
         // The author's versions first: everything else is validated by them.
         let versions = VersionsTopic::open(&p2panda, &store, blobs.device(), me).await?;
         let topics = Arc::new(ToolTopics {
@@ -149,8 +144,8 @@ impl ToolNode {
             p2panda: p2panda.clone(),
             store: store.clone(),
             blobs: blobs.device().clone(),
-            ephemeral: ephemeral.clone(),
             me,
+            events: only_the_node_knows.clone(),
         });
         let spaces = Arc::new(ToolSpaces {
             open_spaces: OpenTopics::default(),
@@ -158,7 +153,6 @@ impl ToolNode {
             logs: logs.clone(),
             store: store.clone(),
             blobs: blobs.device().clone(),
-            ephemeral,
             me,
             events: only_the_node_knows.clone(),
         });
@@ -348,8 +342,11 @@ impl ToolNode {
     }
 
     /// Where others in the tool's network dial this node.
-    pub fn endpoint_addr(&self) -> EndpointAddr {
-        self.blobs.endpoint_addr()
+    #[cfg(feature = "testing")]
+    pub async fn endpoint_addr(&self) -> Result<EndpointAddr, ToolNodeError> {
+        let endpoint = self.p2panda.endpoint().map_err(ToolNodeError::spawn)?;
+        let iroh = endpoint.endpoint().await.map_err(ToolNodeError::spawn)?;
+        Ok(iroh.addr())
     }
 
     /// Tells this node where another one of the tool's network is, as

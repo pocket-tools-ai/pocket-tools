@@ -4,16 +4,14 @@
 use std::sync::Arc;
 
 use serde_json::Value;
-use tool::{
-    Author, BlobHash, LogId, OpHash, TopicId,
-    api::{LoggedOp, TopicLog},
-};
-use tool_store::{Log, Logs, StoreError, ToolStore, Topic};
+use tokio::sync::broadcast;
+use tool::{Author, BlobHash, OpHash, TopicId};
+use tool_store::{ToolStore, Topic};
 
 use crate::{
-    Blobs, Envelope, ToolNodeError,
+    Blobs, Envelope, NodeEvent, ToolNodeError,
     envelope::{draft, take_in_envelope},
-    ephemeral::Ephemeral,
+    ephemeral::listen,
     open_topic::{EphemeralPublisher, OpenTopic, OpenTopics, ephemeral_stream, send_ephemeral},
     take_in::{publish_and_take_in, take_in_what_arrives},
 };
@@ -32,8 +30,8 @@ pub(crate) struct ToolTopics {
     pub(crate) p2panda: Arc<p2panda::Node>,
     pub(crate) store: ToolStore,
     pub(crate) blobs: Blobs,
-    pub(crate) ephemeral: Ephemeral,
     pub(crate) me: Author,
+    pub(crate) events: broadcast::Sender<NodeEvent>,
 }
 
 impl ToolTopics {
@@ -49,7 +47,13 @@ impl ToolTopics {
                 take_in_envelope,
             ));
             let (short_lived, heard) = ephemeral_stream(&self.p2panda, &id).await?;
-            open.attach(self.ephemeral.listen(topic.clone(), heard));
+            open.attach(listen(
+                self.store.clone(),
+                self.me,
+                self.events.clone(),
+                topic.clone(),
+                heard,
+            ));
             Ok(SyncedTopic {
                 operations: open,
                 short_lived,
@@ -68,10 +72,7 @@ impl ToolTopics {
         ToolTopic {
             topics: self.clone(),
             open,
-            logs: TopicLogs {
-                id,
-                logs: self.store.logs.clone(),
-            },
+            id,
         }
     }
 
@@ -89,63 +90,16 @@ impl ToolTopics {
     }
 }
 
-/// What this device has of one of the tool's own topics, private or not.
-pub struct TopicLogs {
-    pub(crate) id: TopicId,
-    pub(crate) logs: Logs,
-}
-
-impl TopicLogs {
-    pub fn id(&self) -> TopicId {
-        self.id
-    }
-
-    /// Every author's log in the topic, as they are now.
-    pub fn whole_logs(&self) -> Result<Vec<Log>, StoreError> {
-        self.logs.whole_logs(&self.id)
-    }
-
-    /// Every log of the topic with its length.
-    pub fn all_logs(&self) -> Result<Vec<TopicLog>, StoreError> {
-        self.logs.all_logs_for_topic(&self.id)
-    }
-
-    /// The log's operations at positions `start` up to, not including, `end`.
-    pub fn get_log(
-        &self,
-        log_id: &LogId,
-        start: u64,
-        end: u64,
-    ) -> Result<Vec<LoggedOp>, StoreError> {
-        self.logs.get_log(&self.id, log_id, start, end)
-    }
-
-    /// The log's operations whose timestamp is `start` or later and before
-    /// `end`, in the log's order. Without a bound, that side is open.
-    pub fn get_log_by_timestamp(
-        &self,
-        log_id: &LogId,
-        start: Option<u64>,
-        end: Option<u64>,
-    ) -> Result<Vec<LoggedOp>, StoreError> {
-        self.logs.get_log_by_timestamp(&self.id, log_id, start, end)
-    }
-}
-
 /// One of the tool's own topics in the open, while this device syncs it.
 pub struct ToolTopic {
     topics: Arc<ToolTopics>,
     open: Arc<SyncedTopic>,
-    logs: TopicLogs,
+    id: TopicId,
 }
 
 impl ToolTopic {
     pub fn id(&self) -> TopicId {
-        self.logs.id
-    }
-
-    pub fn logs(&self) -> &TopicLogs {
-        &self.logs
+        self.id
     }
 
     /// Publishes an operation as this device's author, once the tool's rules

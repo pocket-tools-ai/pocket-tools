@@ -9,14 +9,18 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use base64::{Engine, display::Base64Display, engine::general_purpose::STANDARD as BASE64};
 use bytes::Bytes;
-use p2panda::Topic;
+use p2panda::{
+    Topic,
+    operation::{Header, Operation},
+};
+use p2panda_core::Body;
 use reqwest::StatusCode;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::json;
 use tool::BlobHash;
 use tool_relay::{
-    BlobRelay, Change, Changes, Got, OperationRelay, RefusedLog, RelayedOperation, Relays, Wanted,
-    encoded_length, size_at_front,
+    BlobRelay, Change, Changes, Got, OperationRelay, RefusedLog, Relays, Wanted, encoded_length,
+    size_at_front,
 };
 
 const BUCKET: &str = "blobs";
@@ -33,10 +37,6 @@ pub enum SupabaseError {
     Refused { status: StatusCode, answer: String },
     #[error("the relay refused the blob: {0:?}")]
     BlobRefused(BlobRefusal),
-    #[error("the blob's encoding has no size")]
-    NoSize,
-    #[error("the blob's encoding is longer than a blob of its size has")]
-    LongerThanItsSize,
 }
 
 #[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,21 +79,22 @@ struct SignedOperation {
     body: Option<Base64>,
 }
 
-impl From<&RelayedOperation> for SignedOperation {
-    fn from(operation: &RelayedOperation) -> Self {
+impl From<&Operation> for SignedOperation {
+    fn from(operation: &Operation) -> Self {
         SignedOperation {
-            header: Base64(operation.header_bytes()),
-            body: operation.body_bytes().map(Base64),
+            // p2panda only encodes a header through its own codec, so that
+            // it always turns back into the exact bytes it was signed over.
+            header: Base64(operation.header.encode()),
+            body: operation.body.as_ref().map(|body| Base64(body.to_bytes())),
         }
     }
 }
 
-impl TryFrom<&SignedOperation> for RelayedOperation {
-    type Error = anyhow::Error;
-
-    fn try_from(signed: &SignedOperation) -> Result<Self, Self::Error> {
-        let body = signed.body.as_ref().map(|body| body.0.as_slice());
-        RelayedOperation::from_bytes(&signed.header.0, body)
+impl SignedOperation {
+    fn operation(&self) -> Result<Operation, anyhow::Error> {
+        let header = Header::decode(&self.header.0)?;
+        let body = self.body.as_ref().map(|body| Body::from_bytes(&body.0));
+        Ok(Operation::from_parts(header, body))
     }
 }
 
@@ -110,7 +111,7 @@ struct BlobRefused {
 // The function keeps a log free of gaps, so a log split over two requests
 // goes in order: the operations of each topic are in log order already.
 fn in_requests(
-    operations: &BTreeMap<Topic, Vec<RelayedOperation>>,
+    operations: &BTreeMap<Topic, Vec<Operation>>,
 ) -> Vec<BTreeMap<Topic, Vec<SignedOperation>>> {
     let mut requests: Vec<BTreeMap<Topic, Vec<SignedOperation>>> = Vec::new();
     let mut in_last = OPERATIONS_PER_REQUEST;
@@ -217,7 +218,7 @@ impl OperationRelay for Supabase {
     async fn operations(
         &self,
         wanted: &Wanted,
-    ) -> Result<BTreeMap<Topic, Vec<RelayedOperation>>, anyhow::Error> {
+    ) -> Result<BTreeMap<Topic, Vec<Operation>>, anyhow::Error> {
         let answers: BTreeMap<Topic, Vec<SignedOperation>> = self
             .rpc("operations_above", json!({ "above": wanted }))
             .await?;
@@ -228,7 +229,7 @@ impl OperationRelay for Supabase {
                 // arriving; every device checks what does arrive.
                 let operations = signed
                     .iter()
-                    .filter_map(|signed| match RelayedOperation::try_from(signed) {
+                    .filter_map(|signed| match signed.operation() {
                         Ok(operation) => Some(operation),
                         Err(error) => {
                             log::warn!(
@@ -245,7 +246,7 @@ impl OperationRelay for Supabase {
 
     async fn store(
         &self,
-        operations: BTreeMap<Topic, Vec<RelayedOperation>>,
+        operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error> {
         let mut refused = Vec::new();
         for request in in_requests(&operations) {
@@ -279,11 +280,11 @@ impl BlobRelay for Supabase {
                 longest = Some(encoded_length(size));
             }
             if longest.is_some_and(|longest| encoded.len() as u64 > longest) {
-                return Err(SupabaseError::LongerThanItsSize.into());
+                return Err(SupabaseError::BlobRefused(BlobRefusal::LongerThanItsSize).into());
             }
         }
         if longest.is_none() {
-            return Err(SupabaseError::NoSize.into());
+            return Err(SupabaseError::BlobRefused(BlobRefusal::NoSize).into());
         }
         Ok(Got::Encoded(encoded.into()))
     }
@@ -308,26 +309,10 @@ impl BlobRelay for Supabase {
 
 #[cfg(test)]
 mod tests {
-    use p2panda::{
-        SigningKey,
-        operation::{Extensions, Header},
-    };
-    use tool_relay::SeqNum;
+    use p2panda::SigningKey;
+    use tool_relay::{SeqNum, seq, testing::log_of};
 
     use super::*;
-
-    fn log_of(author: &SigningKey, topic: Topic, count: SeqNum) -> Vec<RelayedOperation> {
-        let mut log: Vec<RelayedOperation> = Vec::new();
-        for seq in 0..count {
-            let mut builder = Header::builder();
-            if let Some(before) = log.last() {
-                builder = builder.chain(seq, before.header.hash());
-            }
-            let header = builder.build(author, Extensions::from_topic(topic));
-            log.push(RelayedOperation { header, body: None });
-        }
-        log
-    }
 
     #[test]
     fn a_long_push_goes_in_requests_the_function_has_time_for_in_log_order() {
@@ -363,7 +348,7 @@ mod tests {
             .iter()
             .filter_map(|request| request.get(&first))
             .flatten()
-            .map(|signed| RelayedOperation::try_from(signed).unwrap().seq())
+            .map(|signed| seq(&signed.operation().unwrap()))
             .collect();
         assert_eq!(sent, (0..1500).collect::<Vec<_>>());
     }

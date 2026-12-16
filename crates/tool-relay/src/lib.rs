@@ -12,9 +12,8 @@ use std::{collections::BTreeMap, fmt, str::FromStr, sync::Arc};
 use bytes::Bytes;
 use p2panda::{
     Hash, Topic, VerifyingKey,
-    operation::{Header, LogId, Operation},
+    operation::{LogId, Operation},
 };
-use p2panda_core::Body;
 pub use p2panda_core::SeqNum;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tool::BlobHash;
@@ -70,52 +69,15 @@ impl<'de> Deserialize<'de> for AuthorLog {
 /// The highest sequence number held of each log.
 pub type Heights = BTreeMap<AuthorLog, SeqNum>;
 
-/// An operation as a relay keeps it: the header exactly as it was signed, and
-/// the body.
-#[derive(Clone, Debug)]
-pub struct RelayedOperation {
-    pub header: Header,
-    pub body: Option<Body>,
-}
-
-impl RelayedOperation {
-    pub fn from_bytes(header: &[u8], body: Option<&[u8]>) -> Result<Self, anyhow::Error> {
-        Ok(RelayedOperation {
-            header: Header::decode(header)?,
-            body: body.map(Body::from_bytes),
-        })
-    }
-
-    /// p2panda only encodes a header through its own codec, so that it always
-    /// turns back into the exact bytes it was signed over.
-    pub fn header_bytes(&self) -> Vec<u8> {
-        self.header.encode()
-    }
-
-    pub fn body_bytes(&self) -> Option<Vec<u8>> {
-        self.body.as_ref().map(Body::to_bytes)
-    }
-
-    pub fn log(&self) -> AuthorLog {
-        AuthorLog {
-            author: self.header.verifying_key,
-            log_id: self.header.extensions.log_id(),
-        }
-    }
-
-    pub fn seq(&self) -> SeqNum {
-        self.header.seq_num
+pub fn log(operation: &Operation) -> AuthorLog {
+    AuthorLog {
+        author: operation.header.verifying_key,
+        log_id: operation.header.extensions.log_id(),
     }
 }
 
-impl From<RelayedOperation> for Operation {
-    fn from(operation: RelayedOperation) -> Self {
-        Operation {
-            hash: operation.header.hash(),
-            header: operation.header,
-            body: operation.body,
-        }
-    }
+pub fn seq(operation: &Operation) -> SeqNum {
+    operation.header.seq_num
 }
 
 /// The number the relay gave the latest change to a topic's logs that a
@@ -191,13 +153,13 @@ pub trait OperationRelay: Send + Sync + 'static {
     async fn operations(
         &self,
         wanted: &Wanted,
-    ) -> Result<BTreeMap<Topic, Vec<RelayedOperation>>, anyhow::Error>;
+    ) -> Result<BTreeMap<Topic, Vec<Operation>>, anyhow::Error>;
 
     /// Keeps the operations of each topic, each log in order; what the
     /// relay holds already stays as it is. Gives the logs it turned down.
     async fn store(
         &self,
-        operations: BTreeMap<Topic, Vec<RelayedOperation>>,
+        operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error>;
 }
 

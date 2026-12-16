@@ -199,12 +199,8 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     {
         let node = marta.tools.open(compra).await.unwrap();
         let topic = node.topic("items", "").await.unwrap();
-        let ous = topic
-            .logs()
-            .whole_logs()
-            .unwrap()
+        let ous = tool_node::testing::ops_in(&node, topic.id())
             .into_iter()
-            .flat_map(|log| log.ops)
             .find(|op| op.written.payload["text"] == "ous")
             .unwrap();
         assert_eq!(

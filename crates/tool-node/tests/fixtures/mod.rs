@@ -51,7 +51,7 @@ pub async fn open_list_through(
 }
 
 /// Who signs with these credentials.
-pub fn key_of(credentials: &tool_node::Credentials) -> tool_node::Author {
+pub fn key_of(credentials: &tool_node::Credentials) -> tool::Author {
     tool_node::author(&credentials.verifying_key())
 }
 

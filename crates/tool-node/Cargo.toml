@@ -5,10 +5,8 @@ edition = "2024"
 
 [dependencies]
 anyhow = "1"
-async-trait = "0.1"
 futures = "0.3"
 serde_bytes = "0.11"
-async-stream = "0.3.6"
 blake3 = "1"
 tool-store = { workspace = true }
 tool-relay = { workspace = true }
@@ -31,15 +29,14 @@ tokio-util = { version = "0.7.20", features = ["rt"] }
 tool = { workspace = true }
 
 [features]
-# MemRelay, for tests of devices that only meet through a relay.
+# MemRelay and what tests of devices read and wait on.
 testing = ["tool-relay/testing"]
 
 [dev-dependencies]
 tool-node = { path = ".", features = ["testing"] }
+async-trait = "0.1"
 bytes = "1"
-futures = "0.3"
 tempfile = "3.27.0"
-tokio = { version = "1", features = ["macros", "rt", "time"] }
 
 [lints]
 workspace = true

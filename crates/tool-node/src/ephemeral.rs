@@ -29,66 +29,62 @@ pub struct EphemeralMessage {
     pub payload: Value,
 }
 
-/// What hearing any topic's short-lived messages needs.
-#[derive(Clone)]
-pub(crate) struct Ephemeral {
-    pub(crate) store: ToolStore,
-    pub(crate) me: Author,
-    pub(crate) events: broadcast::Sender<NodeEvent>,
+/// Hears the topic's short-lived messages as they arrive, for as long as the
+/// task it gives is held.
+pub(crate) fn listen(
+    store: ToolStore,
+    me: Author,
+    events: broadcast::Sender<NodeEvent>,
+    topic: Topic,
+    mut arriving: impl Stream<Item = Gossiped<ByteBuf>> + Send + Unpin + 'static,
+) -> Task {
+    spawn(async move {
+        while let Some(gossiped) = arriving.next().await {
+            if let Some(message) = accept(&store, &me, &topic, &gossiped) {
+                // Nobody listening is fine: the message was for whoever was.
+                let _ = events.send(NodeEvent::EphemeralHeard(message));
+            }
+        }
+    })
 }
 
-impl Ephemeral {
-    /// Hears the topic's short-lived messages as they arrive, for as long
-    /// as the task it gives is held.
-    pub(crate) fn listen(
-        &self,
-        topic: Topic,
-        mut arriving: impl Stream<Item = Gossiped<ByteBuf>> + Send + Unpin + 'static,
-    ) -> Task {
-        let this = self.clone();
-        spawn(async move {
-            while let Some(gossiped) = arriving.next().await {
-                if let Some(message) = this.accept(&topic, &gossiped) {
-                    // Nobody listening is fine: the message was for whoever was.
-                    let _ = this.events.send(NodeEvent::EphemeralHeard(message));
-                }
-            }
-        })
+/// The message as tools see it, if someone else sent it, under a version
+/// whose rules this device's interface reads, its type exists there and its
+/// payload fits the schema.
+fn accept(
+    store: &ToolStore,
+    me: &Author,
+    topic: &Topic,
+    gossiped: &Gossiped<ByteBuf>,
+) -> Option<EphemeralMessage> {
+    let author = author(&gossiped.author());
+    // What this device sent is already known to the tool that sent it.
+    if author == *me {
+        return None;
     }
-
-    /// The message as tools see it, if someone else sent it, under a version
-    /// whose rules this device's interface reads, its type exists there and
-    /// its payload fits the schema.
-    fn accept(&self, topic: &Topic, gossiped: &Gossiped<ByteBuf>) -> Option<EphemeralMessage> {
-        let author = author(&gossiped.author());
-        // What this device sent is already known to the tool that sent it.
-        if author == self.me {
-            return None;
-        }
-        let bytes = gossiped.body();
-        if bytes.len() > MAX_EPHEMERAL_BYTES {
-            return None;
-        }
-        let body: EphemeralBody = serde_json::from_slice(bytes).ok()?;
-        // Under rules the tool's author published, and this device carries.
-        let versions = self.store.versions.published().ok()?;
-        versions
-            .iter()
-            .find(|version| version.rules == body.rules)?;
-        self.store
-            .validate_ephemeral(
-                &body.rules,
-                topic.topic_type(),
-                &body.message_type,
-                &body.payload,
-            )
-            .ok()?;
-        Some(EphemeralMessage {
-            topic_id: topic.id(),
-            author,
-            timestamp: gossiped.timestamp(),
-            message_type: body.message_type,
-            payload: body.payload,
-        })
+    let bytes = gossiped.body();
+    if bytes.len() > MAX_EPHEMERAL_BYTES {
+        return None;
     }
+    let body: EphemeralBody = serde_json::from_slice(bytes).ok()?;
+    // Under rules the tool's author published, and this device carries.
+    let versions = store.versions.published().ok()?;
+    versions
+        .iter()
+        .find(|version| version.rules == body.rules)?;
+    store
+        .validate_ephemeral(
+            &body.rules,
+            topic.topic_type(),
+            &body.message_type,
+            &body.payload,
+        )
+        .ok()?;
+    Some(EphemeralMessage {
+        topic_id: topic.id(),
+        author,
+        timestamp: gossiped.timestamp(),
+        message_type: body.message_type,
+        payload: body.payload,
+    })
 }

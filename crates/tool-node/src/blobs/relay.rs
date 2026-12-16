@@ -24,14 +24,6 @@ pub(crate) async fn upload_blob(
     relay.put(&blob_hash(hash), encoded.into()).await
 }
 
-/// Why a blob could not be fetched from someone.
-pub(crate) enum Missed {
-    /// Larger than any blob may be, by a size checked against its hash:
-    /// nobody is asked for it again.
-    TooLarge(u64),
-    Failed(String),
-}
-
 /// Takes the blob from the relay into `blobs` in one request, which stops
 /// at the blob's size if it is larger than any may be, so nobody can fill
 /// this device, and checking every chunk against the hash. A size the relay
@@ -41,25 +33,21 @@ pub(crate) async fn download_blob(
     blobs: &Blobs,
     relay: &dyn BlobRelay,
     hash: IrohHash,
-) -> Result<(), Missed> {
+) -> Result<(), String> {
     let got = relay
         .get(&blob_hash(hash), MAX_BLOB_BYTES)
         .await
-        .map_err(|error| Missed::Failed(error.to_string()))?;
+        .map_err(|error| error.to_string())?;
     let encoded = match got {
-        Got::Missing => return Err(Missed::Failed("the relay does not have it".to_string())),
-        Got::TooLarge(size) => {
-            return Err(Missed::Failed(format!(
-                "the relay says it weighs {size} bytes"
-            )));
-        }
+        Got::Missing => return Err("the relay does not have it".to_string()),
+        Got::TooLarge(size) => return Err(format!("the relay says it weighs {size} bytes")),
         Got::Encoded(encoded) => encoded,
     };
     blobs
         .store()
         .import_bao_bytes(hash, ChunkRanges::all(), encoded)
         .await
-        .map_err(|error| Missed::Failed(format!("it does not match its hash: {error}")))
+        .map_err(|error| format!("it does not match its hash: {error}"))
 }
 
 #[cfg(test)]
@@ -126,7 +114,7 @@ mod tests {
 
         let (_ours, ours) = store().await;
         let missed = download_blob(&ours, &counted, hash).await;
-        assert!(matches!(missed, Err(Missed::Failed(_))));
+        assert!(missed.is_err());
         assert!(!ours.has(hash).await);
         assert_eq!(counted.blobs_asked_for.load(Ordering::SeqCst), 1);
     }
@@ -143,7 +131,7 @@ mod tests {
 
         let (_ours, ours) = store().await;
         let refused = download_blob(&ours, &relay, hash).await;
-        assert!(matches!(refused, Err(Missed::Failed(_))));
+        assert!(refused.is_err());
         assert!(!ours.has(hash).await);
     }
 }

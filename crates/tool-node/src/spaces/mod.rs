@@ -28,23 +28,22 @@ use tool_store::{StoreError, ToolStore, Topic};
 use crate::{
     Blobs, Envelope, NodeEvent, ToolNodeError, TopicId,
     envelope::{draft, take_in_envelope},
-    ephemeral::Ephemeral,
-    open_topic::{OpenTopics, Payload, Task, spawn},
+    ephemeral::listen,
+    open_topic::{EphemeralSubscription, OpenTopics, Task, spawn},
     p2panda_ids::{author, verifying_key},
     take_in::{publish_and_take_in, take_in_what_arrives},
-    topics::TopicLogs,
 };
 
 /// A private topic as this device is subscribed to it: p2panda's space once this
 /// device is in it, and who else is.
-pub(crate) struct PrivateSpace<M: Payload> {
+pub(crate) struct PrivateSpace {
     pub topic: TopicId,
-    joined: OnceLock<Space<M>>,
+    joined: OnceLock<Space<Envelope>>,
     could_not_join: AtomicBool,
     pub members: watch::Sender<Vec<Member>>,
 }
 
-impl<M: Payload> PrivateSpace<M> {
+impl PrivateSpace {
     pub fn new(topic: TopicId) -> Self {
         PrivateSpace {
             topic,
@@ -55,11 +54,11 @@ impl<M: Payload> PrivateSpace<M> {
     }
 
     /// p2panda's space, once this device is in it.
-    pub fn joined(&self) -> Result<&Space<M>, ToolNodeError> {
+    pub fn joined(&self) -> Result<&Space<Envelope>, ToolNodeError> {
         self.joined.get().ok_or(ToolNodeError::NotInTopicYet)
     }
 
-    pub async fn let_in(&self, space: Space<M>) {
+    pub async fn let_in(&self, space: Space<Envelope>) {
         // A device is let into a space once.
         let _ = self.joined.set(space);
         self.refresh_members().await;
@@ -134,13 +133,12 @@ fn access_level(access: Access) -> AccessLevel {
 /// The tool's own private topics that this device syncs, with what it has
 /// of them.
 pub(crate) struct ToolSpaces {
-    pub(crate) open_spaces: OpenTopics<OpenSpace<Envelope>>,
+    pub(crate) open_spaces: OpenTopics<OpenSpace>,
     pub(crate) p2panda: Arc<p2panda::Node>,
     /// p2panda's own store of the tool's logs, as signed.
     pub(crate) logs: SqliteStore,
     pub(crate) store: ToolStore,
     pub(crate) blobs: Blobs,
-    pub(crate) ephemeral: Ephemeral,
     pub(crate) me: Author,
     pub(crate) events: broadcast::Sender<NodeEvent>,
 }
@@ -195,23 +193,19 @@ impl ToolSpaces {
         Some(self.handle(open))
     }
 
-    fn handle(self: &Arc<Self>, open: Arc<OpenSpace<Envelope>>) -> SpaceTopic {
+    fn handle(self: &Arc<Self>, open: Arc<OpenSpace>) -> SpaceTopic {
         SpaceTopic {
             spaces: self.clone(),
-            logs: TopicLogs {
-                id: open.space.topic,
-                logs: self.store.logs.clone(),
-            },
             open,
         }
     }
 
     fn attach_what_arrives(
         &self,
-        open: &mut OpenSpace<Envelope>,
+        open: &mut OpenSpace,
         topic: &Topic,
         operations: SpaceSubscription<Envelope>,
-        ephemeral_messages: crate::open_topic::EphemeralSubscription,
+        ephemeral_messages: EphemeralSubscription,
     ) {
         let space = open.space.clone();
         let shown = space.clone();
@@ -235,10 +229,16 @@ impl ToolSpaces {
             tokio_stream::StreamExt::filter(ephemeral_messages, move |gossiped| {
                 space.may_write(&author(&gossiped.author()))
             });
-        open.attach(self.ephemeral.listen(topic.clone(), from_who_may_write));
+        open.attach(listen(
+            self.store.clone(),
+            self.me,
+            self.events.clone(),
+            topic.clone(),
+            from_who_may_write,
+        ));
     }
 
-    fn tell_when_members_change(&self, space: &PrivateSpace<Envelope>) -> Task {
+    fn tell_when_members_change(&self, space: &PrivateSpace) -> Task {
         let mut members = space.members.subscribe();
         let (topic, events) = (space.topic, self.events.clone());
         spawn(async move {
@@ -279,17 +279,12 @@ impl ToolSpaces {
 /// kind of topic that has members.
 pub struct SpaceTopic {
     spaces: Arc<ToolSpaces>,
-    open: Arc<OpenSpace<Envelope>>,
-    logs: TopicLogs,
+    open: Arc<OpenSpace>,
 }
 
 impl SpaceTopic {
     pub fn id(&self) -> TopicId {
-        self.logs.id
-    }
-
-    pub fn logs(&self) -> &TopicLogs {
-        &self.logs
+        self.open.space.topic
     }
 
     /// Publishes an operation as this device's author, once the tool's rules

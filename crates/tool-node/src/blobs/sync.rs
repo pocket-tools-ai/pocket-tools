@@ -17,16 +17,17 @@ use iroh::EndpointId;
 use iroh_blobs::{Hash, api::downloader::Downloader};
 use tokio::sync::broadcast::{self, error::RecvError};
 use tool::{Author, BlobHash, BundleHash};
+use tool_relay::BlobRelay;
 use tool_store::{StoreEvent, ToolStore};
 
 use super::{
     blob_hash,
-    from_peers::{downloader_in, fetch_capped, who_may_have},
+    from_peers::{Missed, downloader_in, fetch_capped, who_may_have},
     needed::needed,
-    relay::{Missed, download_blob, upload_blob},
+    relay::{download_blob, upload_blob},
     retries::Retries,
 };
-use crate::{Blobs, ToolNodeError, relay::BlobRelay};
+use crate::{Blobs, ToolNodeError};
 
 /// How long the loop rests when no operation arrives: what changed without
 /// one, like someone who has a missing blob coming online, is seen then.
@@ -193,7 +194,7 @@ impl BlobSync {
                     self.on_relay().insert(hash);
                     return Ok(());
                 }
-                Err(failed) => missed = failed,
+                Err(failed) => missed = Missed::Failed(failed),
             }
         }
         if peers.is_empty() {

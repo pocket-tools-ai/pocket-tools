@@ -4,7 +4,6 @@
 
 use std::sync::{Arc, Mutex};
 
-use iroh::EndpointAddr;
 use iroh_blobs::{
     BlobsProtocol,
     api::TempTag,
@@ -12,13 +11,13 @@ use iroh_blobs::{
 };
 use tokio::sync::broadcast;
 use tool::{Author, BlobHash, BundleHash, TopicId};
+use tool_relay::BlobRelay;
 use tool_store::{MAX_BLOB_BYTES, StoredBlob, ToolStore};
 
 use super::{blob_hash, sync::BlobSync};
 use crate::{
     Blobs, ToolNodeError,
     open_topic::{Task, spawn},
-    relay::BlobRelay,
 };
 
 /// A blob as a tool shows it.
@@ -39,7 +38,6 @@ pub(crate) struct KeptBlob {
 
 pub struct ToolBlobs {
     sync: BlobSync,
-    iroh: iroh::Endpoint,
     /// What the tool stored, kept until the node closes: an operation that
     /// names one keeps it from then on.
     stored: Mutex<Vec<TempTag>>,
@@ -80,7 +78,6 @@ impl ToolBlobs {
         let syncing = spawn(sync.clone().run());
         Ok(ToolBlobs {
             sync,
-            iroh,
             stored: Mutex::default(),
             serving_and_syncing: [serving, syncing],
         })
@@ -166,10 +163,5 @@ impl ToolBlobs {
     /// has.
     pub(crate) async fn has_nothing_left_to_send(&self) -> bool {
         self.sync.has_nothing_left_to_send().await
-    }
-
-    /// Where others in the tool's network dial this node.
-    pub(crate) fn endpoint_addr(&self) -> EndpointAddr {
-        self.iroh.addr()
     }
 }

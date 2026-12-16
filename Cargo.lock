@@ -8653,6 +8653,7 @@ dependencies = [
  "iroh-blobs",
  "log",
  "p2panda",
+ "p2panda-core",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
@@ -9858,7 +9859,6 @@ name = "tool-node"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "async-stream",
  "async-trait",
  "blake3",
  "bytes",

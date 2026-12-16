@@ -10,6 +10,7 @@ base64 = "0.22"
 bytes = "1"
 log = "0.4"
 p2panda = { workspace = true }
+p2panda-core = { workspace = true }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -19,7 +20,8 @@ tool-relay = { workspace = true }
 
 [dev-dependencies]
 iroh-blobs = { workspace = true }
-tool-node = { workspace = true }
+tool-node = { workspace = true, features = ["testing"] }
+tool-relay = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
