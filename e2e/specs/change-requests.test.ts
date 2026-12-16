@@ -138,7 +138,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await dialog(app).$$('.dialog-button')[1].click();
 	}
 
-	/** Types a change and waits for the editor to answer it. */
+	/** Types a change and waits for the editor to answer it, and to be done
+	 * with it. */
 	async function ask(app: App, change: string, answer: string) {
 		await typed(app).setValue(change);
 		await app.$('editor-send').click();
@@ -147,6 +148,8 @@ describe('a change someone asks the author for, from editing to everyone having 
 				(await app.$('editor-conversation').getText()).includes(answer),
 			{ timeoutMsg: `the editor never answered ${answer}` },
 		);
+		// The answer shows while what it changed is still being checked.
+		await untilIdle(app);
 	}
 
 	/** Joan edits the tool and sends what he did to the author. */
