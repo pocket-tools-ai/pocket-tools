@@ -28,10 +28,13 @@
 		return plain.length > max ? `${plain.slice(0, max)}…` : plain;
 	};
 
-	// A file as the tool knows it: its path inside the tool.
+	// A file as the tool knows it: its path inside the tool, after the
+	// tool's id, wherever the app serves the tool from.
 	function inTool(url) {
 		try {
-			const path = new URL(url).pathname.split('/').slice(2).join('/');
+			const parts = new URL(url).pathname.split('/');
+			const id = parts.findIndex(part => /^[0-9a-f]{64}$/.test(part));
+			const path = id === -1 ? '' : parts.slice(id + 1).join('/');
 			return path || url;
 		} catch {
 			return String(url ?? '');

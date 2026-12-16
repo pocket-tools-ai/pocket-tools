@@ -59,18 +59,29 @@ Everything the person reads is in their language: titles, buttons, empty states,
 Everyone who has the tool runs the same rules on every operation, so that nobody has to trust anybody.
 
 - `schema.json` says what the payload looks like.
-- `validate.js` is `export function validate(op, ctx) { return true or false; }`. `op` is `{ author, type, payload, blobs, rules }`, `blobs` the hashes of the blobs it names (rules can require or limit them, as with `op.blobs.length <= 4`). It has no `hash` and no `timestamp`: rules are asked before the operation is signed, which is what gives it both. `ctx.get(hash)` always answers a valid operation of the same topic, never `null`; `ctx.getLog(hash, n)` answers that operation and up to `n - 1` before it by the same author, oldest first; those have no `hash` or `timestamp` either. An operation whose rules name one that was refused, is in another topic or is no hash at all is refused without the rule seeing it, and one naming an operation a device has not got yet waits there until it arrives and is judged, so every device answers alike. A rule checks what it gets is of the right type and author. It must give the same answer everywhere: no `Math.random`, no dates, a few thousand steps at most. A rule that needs a time takes it from the payload, as the author says it.
-- `notify.js`, if there, is `export function notify(op, ctx) { return null or { title, body }; }`, `op` as `validate` sees it, with `ctx.me` the id of whoever would be notified.
+- `validate.js` is `export function validate(op, ctx) { return true or false; }`. `op` is `{ author, type, payload, blobs, rules }`, `blobs` the hashes of the blobs it names (rules can require or limit them, as with `op.blobs.length <= 4`). It has no `hash` and no `timestamp`: rules are asked before the operation is signed, which is what gives it both. `ctx.get(hash)` always answers a valid operation of the same topic, never `null`; `ctx.getLog(hash, n)` answers that operation and up to `n - 1` before it by the same author, oldest first, `n` a whole number from 1 to 1000; those have no `hash` or `timestamp` either. What else can happen is under **When an operation is refused**, below. A rule checks what it gets is of the right type and author. It must give the same answer everywhere: no `Math.random`, no dates, and it answers synchronously, never `async`. A rule that needs a time takes it from the payload, as the author says it.
+- `notify.js`, if there, is `export function notify(op, ctx) { return null or { title, body }; }`, with `ctx.me` the id of whoever would be notified. It runs once the operation is signed, so its `op` has a `hash` and a `timestamp` too. It is not part of the rules: changing it changes nothing for anyone's data.
 - `topic.json` says whether topics of the type are private (only their members read and write). It can never change between public and private.
 - An operation type needs both `schema.json` and `validate.js`.
 
-**Changing anything under `topics/` changes the rules for everyone**, and what was written before stays as it was written, valid by the rules of its day. So:
+**Changing anything under `topics/` but a `notify.js` changes the rules for everyone**, and what was written before stays as it was written, valid by the rules of its day. So:
 
 - Do not touch `topics/` for a change in how the tool looks or behaves on screen.
 - When the rules must change (a new kind of thing to keep, a new field that is required), keep reading the old data: in `app.js`, `op.payload.quantity ?? 1`, or `op.rules` to tell old operations from new ones. Never assume old operations have the new shape.
 - Rules that were replaced can never come back exactly as they were.
 
-`scenarios.json` is `{ "<topic-type>": [ { "name": "milk", "author": "anna", "type": "add-item", "payload": { "text": "Llet" } }, { "type": "remove-item", "payload": { "item": "nothing" }, "refused": true } ] }`: steps played in order, each expected to be accepted unless it says `"refused": true`. A step's `name` stands for its hash in later payloads. When you change rules, keep it true to them.
+**When an operation is refused.** Every device refuses an operation alike, written there or received, when:
+
+- its type is not one its topic type has under the rules it was written under, or it is named like a change of who is in a private topic (`create-group`, `add-member`, `remove-member`, `promote`, `demote`), which only the app makes;
+- its payload does not fit `schema.json`;
+- `validate` returns anything but exactly `true` (a promise too), throws, or runs past its limits: about twenty million loop turns or function calls, and 32 MB;
+- its rule names, with `ctx.get` or `ctx.getLog`, text that is no operation's hash, an operation that was refused, or one written under later rules than its own. The rule is stopped where it asked and never sees an answer;
+- what comes before it in its author's log of the topic was refused, or was written under later rules than its own;
+- its author signed another operation at the same place in their log.
+
+And it waits, neither accepted nor refused, while its rule names an operation the device has not got or not judged yet, until that one has its verdict. An operation of another topic is never answered: a rule that names one waits for ever, on every device alike.
+
+`scenarios.json` is `{ "<topic-type>": [ { "name": "milk", "author": "anna", "type": "add-item", "payload": { "text": "Llet" } }, { "author": "anna", "type": "remove-item", "payload": { "item": { "$step": "milk" } } }, { "type": "remove-item", "payload": { "item": "nothing" }, "refused": true } ] }`: steps played in order, each expected to be accepted unless it says `"refused": true`. `{ "$step": "milk" }` anywhere in a later payload stands for the hash of the step named `milk`; any other text stays text. A step said to be refused that waits instead is refused to whatever names it. When you change rules, keep it true to them.
 
 `check` reports `problems`, which must all be fixed before a change can be shown, and `notes`, which are worth a look. It also loads the tool on a phone-sized screen: errors on the page are problems; layout findings are notes, so fix those that are mistakes and leave those you meant; `on_screen` lists what the person would see.
 

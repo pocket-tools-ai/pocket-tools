@@ -87,12 +87,16 @@ Tic-tac-toe for two. Two public topic types:
   a `start`, a `move`'s `after` that of a `move` or a `join`, so each rule
   looks it up with `ctx.get` and refuses when it is of another type.
   `ctx.get` always gives an operation, never `null`: naming one that was
-  refused or is in another topic refuses the operation before its rule
-  runs. The check tries every rule with references to the wrong type. A
+  refused, or one written under later rules, stops the rule there and
+  refuses the operation; one of another topic is never answered, and the
+  operation waits for ever. Every reason an operation is refused is listed
+  under "When an operation is refused" in the editor's instructions. The
+  check tries every rule with references to the wrong type. A
   rule sees an operation, its own or one `ctx.get` answers, as
   `{ author, type, payload, blobs, rules }`: its `hash` and `timestamp` come
   with the signature, after the rules are asked.
 - **`scenarios.json`** says what this tool means each rule to do: steps it
   must accept and steps it must refuse (such as a move out of turn). The app
   plays them before installing the tool, and refuses it if one goes the
-  other way. Add steps for every operation type you add.
+  other way. A later step names an earlier one by `{ "$step": "m1" }`.
+  Add steps for every operation type you add.

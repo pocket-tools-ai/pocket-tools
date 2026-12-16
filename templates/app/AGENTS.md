@@ -78,11 +78,14 @@ And:
 ## Shape of `app.js`
 
 1. Get `me()` and the ids of the topics the tool always has, to write to.
-2. One plain function per thing worked out from a topic's operations: one
-   pass over them, in order, building a map by hash. An `add-*` puts an
-   entry in; the operations about it (`edit-*`, `remove-*`, …) find it by the
-   hash in their payload and change it. Ignore those whose entry is missing:
-   it was removed. Then `topicStores` for each topic type, naming them.
+2. One plain function per thing worked out from a topic's operations,
+   building a map by hash in two passes over them, in order: first every
+   `add-*` puts an entry in, then the operations about one (`edit-*`,
+   `remove-*`, …) find it by the hash in their payload and change it.
+   Operations are ordered by their authors' clocks, and a phone whose clock
+   is behind can put an edit before the item it is about: in one pass, it
+   would be lost. Ignore those whose entry is missing: it was removed. Then
+   `topicStores` for each topic type, naming them.
 3. `write`, which calls `createOperation` and shows a toast if it fails.
 4. A component per screen, and small ones for a part of a row that follows
    a topic of its own (`CommentCount`).
@@ -127,15 +130,19 @@ Patterns this template shows, to reuse:
 - **A rule checks what it refers to**: `item` in `check-item`, `edit-item`
   and `remove-item` holds the hash of an `add-item`, so each rule looks it up
   with `ctx.get` and refuses when it is of another type. `ctx.get` always
-  gives an operation, never `null`: naming one that was refused or is in
-  another topic refuses the operation before its rule runs, and a device
-  that gets an operation before the one it names holds it until that one
-  arrives and is judged. The check tries every rule with references to the
-  wrong type.
+  gives an operation, never `null`: naming one that was refused, or one
+  written under later rules, stops the rule there and refuses the
+  operation, and a device that gets an operation before the one it names
+  holds it until that one arrives and is judged. One of another topic is
+  never answered: the operation naming it waits for ever. Every reason an
+  operation is refused is listed under "When an operation is refused" in
+  the editor's instructions. The check tries every rule with references to
+  the wrong type.
 - **`scenarios.json`** says what this tool means each rule to do: steps it
   must accept and steps it must refuse (such as someone else editing your
   item). The app plays them before installing the tool, and refuses it if
-  one goes the other way. Add steps for every operation type you add.
+  one goes the other way. A later step names an earlier one by
+  `{ "$step": "pomes" }`. Add steps for every operation type you add.
 
 ## The look: Framework7 for everything
 
