@@ -22,10 +22,10 @@ const MAX_STEPS: usize = 500;
 
 /// One operation of `scenarios.json`: arriving after every step before it,
 /// and expected to be accepted unless it says `"refused": true`. Its `name`
-/// stands for its hash: wherever the payload of a later step holds that
-/// name, the rules are given the hash, and a step naming one that was
-/// refused is refused too. Its `author` is a plain word too, which the
-/// rules see as the made-up key of whoever goes by it.
+/// stands for its hash: wherever the payload of a later step holds
+/// `{ "$step": name }`, the rules are given the hash, and a step naming one
+/// that was refused is refused too. Its `author` is a plain word too, which
+/// the rules see as the made-up key of whoever goes by it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Step {
@@ -123,10 +123,20 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             // Its place among the steps, which the hash of no name is.
             None => OpHash::from(place_as_hash(index + 1)),
         };
+        let payload = match naming_hashes(&step.payload, &hash_by_name) {
+            Ok(payload) => payload,
+            Err(UnknownStep(name)) => {
+                problems.push(problem(
+                    ProblemKind::InvalidScenarios,
+                    format!("{at}: no earlier step is called {name}"),
+                ));
+                continue;
+            }
+        };
         let op = WrittenOp {
             author: Author::stand_in(author),
             op_type: step.op_type.clone(),
-            payload: naming_hashes(&step.payload, &hash_by_name),
+            payload,
             blobs: Vec::new(),
             rules: tool.rules_hash(),
         };
@@ -158,7 +168,9 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
                 ProblemKind::ScenarioRefused,
                 format!("{at} should be accepted, but {missing}: no earlier step wrote it"),
             )),
-            (Err(_), true) => {}
+            // Never accepted, as it says: what names it is refused, as it
+            // would be on a device where it never got a verdict either.
+            (Err(_), true) => playground.refuse(hash),
         }
     }
     problems
@@ -170,26 +182,45 @@ fn place_as_hash(place: usize) -> [u8; 32] {
     bytes
 }
 
-/// The payload as the rules get it: each text that is the name of an earlier
-/// step replaced by that step's hash, as it would be written in the app.
-fn naming_hashes(payload: &Value, hash_by_name: &HashMap<String, OpHash>) -> Value {
-    match payload {
-        Value::String(text) => match hash_by_name.get(text) {
-            Some(hash) => Value::String(hash.to_string()),
-            None => payload.clone(),
+struct UnknownStep(String);
+
+/// The payload as the rules get it: each `{ "$step": name }` replaced by the
+/// hash of the earlier step with that name, as it would be written in the
+/// app. Any other text stays as it is, whatever it says.
+fn naming_hashes(
+    payload: &Value,
+    hash_by_name: &HashMap<String, OpHash>,
+) -> Result<Value, UnknownStep> {
+    Ok(match payload {
+        Value::Object(fields) => match step_named(fields) {
+            Some(name) => {
+                let hash = hash_by_name
+                    .get(name)
+                    .ok_or_else(|| UnknownStep(name.to_string()))?;
+                Value::String(hash.to_string())
+            }
+            None => fields
+                .iter()
+                .map(|(field, value)| Ok((field.clone(), naming_hashes(value, hash_by_name)?)))
+                .collect::<Result<Map<String, Value>, _>>()?
+                .into(),
         },
         Value::Array(items) => items
             .iter()
             .map(|item| naming_hashes(item, hash_by_name))
-            .collect(),
-        Value::Object(fields) => fields
-            .iter()
-            .map(|(field, value)| (field.clone(), naming_hashes(value, hash_by_name)))
-            .collect::<Map<String, Value>>()
-            .into(),
+            .collect::<Result<_, _>>()?,
         _ => payload.clone(),
+    })
+}
+
+fn step_named(fields: &Map<String, Value>) -> Option<&str> {
+    match (fields.len(), fields.get(STEP_REFERENCE)) {
+        (1, Some(Value::String(name))) => Some(name),
+        _ => None,
     }
 }
+
+const STEP_REFERENCE: &str = "$step";
 
 fn has_own_rules(tool: &Tool, topic_type: &str, op_type: &str) -> bool {
     matches!(

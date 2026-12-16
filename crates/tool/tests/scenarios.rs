@@ -59,8 +59,8 @@ fn with(path: &'static str, contents: &str) -> BTreeMap<&'static str, String> {
 
 const SCENARIOS: &str = r#"{ "items": [
     { "name": "pomes", "author": "marta", "type": "add-item", "payload": { "text": "pomes" } },
-    { "author": "joan", "type": "remove-item", "payload": { "item": "pomes" }, "refused": true },
-    { "author": "marta", "type": "remove-item", "payload": { "item": "pomes" } }
+    { "author": "joan", "type": "remove-item", "payload": { "item": { "$step": "pomes" } }, "refused": true },
+    { "author": "marta", "type": "remove-item", "payload": { "item": { "$step": "pomes" } } }
 ] }"#;
 
 #[test]
@@ -88,6 +88,52 @@ fn rules_that_do_other_than_the_scenarios_say_are_a_problem() {
 fn scenarios_that_are_not_steps_are_a_problem() {
     let problems = scenario_problems(&with("scenarios.json", "[]"));
     assert!(matches!(problems[0].kind, ProblemKind::InvalidScenarios(_)));
+}
+
+#[test]
+fn only_a_step_reference_names_a_step() {
+    let mut text_check = with(
+        "scenarios.json",
+        r#"{ "items": [
+            { "name": "pomes", "author": "marta", "type": "add-item", "payload": { "text": "pomes" } },
+            { "author": "marta", "type": "add-item", "payload": { "text": "pomes" } },
+            { "author": "joan", "type": "check-item", "payload": { "item": "pomes" }, "refused": true }
+        ] }"#,
+    );
+    text_check.insert(
+        "topics/items/ops/add-item/validate.js",
+        "export function validate(op) { return op.payload.text === 'pomes'; }".to_string(),
+    );
+    assert_eq!(scenario_problems(&text_check), []);
+
+    let problems = scenario_problems(&with(
+        "scenarios.json",
+        r#"{ "items": [
+            { "author": "joan", "type": "check-item", "payload": { "item": { "$step": "peres" } } }
+        ] }"#,
+    ));
+    assert!(
+        matches!(&problems[0].kind, ProblemKind::InvalidScenarios(message)
+            if message.contains("no earlier step is called peres")),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn a_step_said_to_be_refused_that_waits_is_refused_to_what_names_it() {
+    let nothing = "ab".repeat(32);
+    let scenarios = format!(
+        r#"{{ "items": [
+            {{ "name": "waits", "author": "joan", "type": "check-item", "payload": {{ "item": "{nothing}" }}, "refused": true }},
+            {{ "author": "marta", "type": "check-item", "payload": {{ "item": {{ "$step": "waits" }} }} }}
+        ] }}"#
+    );
+    let problems = scenario_problems(&with("scenarios.json", &scenarios));
+    assert!(
+        matches!(&problems[..], [Problem { kind: ProblemKind::ScenarioRefused(message), .. }]
+            if message.contains("step 2") && message.contains("refused")),
+        "{problems:?}"
+    );
 }
 
 #[test]
