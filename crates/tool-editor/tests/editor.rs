@@ -532,7 +532,7 @@ async fn a_blank_tool_starts_from_a_template_and_keeps_its_name() {
     }
     assert_eq!(draft.len(), template.len());
     let sent = model.sent();
-    let Block::Text(asked) = &sent[0].messages[0].content[0] else {
+    let Block::Text { text: asked } = &sent[0].messages[0].content[0] else {
         panic!("the request is text");
     };
     assert!(asked.contains("start_from_template"));
@@ -557,7 +557,7 @@ async fn a_tool_that_is_something_already_starts_from_no_template() {
 
     assert!(!change.changed);
     let sent = model.sent();
-    let Block::Text(asked) = &sent[0].messages[0].content[0] else {
+    let Block::Text { text: asked } = &sent[0].messages[0].content[0] else {
         panic!("the request is text");
     };
     assert!(!asked.contains("start_from_template"));

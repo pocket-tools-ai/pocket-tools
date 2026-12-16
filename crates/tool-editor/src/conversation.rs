@@ -97,7 +97,7 @@ impl Conversation {
             };
             // A message must say something to be kept in a conversation.
             if said.content.is_empty() {
-                said.content.push(Block::Text(NOTHING_SAID.to_string()));
+                said.content.push(Block::text(NOTHING_SAID));
             }
             let mut results = Vec::new();
             for block in &said.content {
