@@ -10,7 +10,8 @@ use std::{
     sync::{Arc, Mutex, MutexGuard, atomic::AtomicBool},
 };
 
-use tool::{Author, BlobHash, BundleError, NetworkId, Tool, ToolError};
+use serde::Serialize;
+use tool::{Author, BlobHash, BundleError, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests};
@@ -69,6 +70,15 @@ pub struct Tools {
     /// What each tool's network last said about its change requests.
     change_requests: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, change_requests::Heard>>>,
     catching_up: Arc<AtomicBool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct InstalledTool {
+    pub id: NetworkId,
+    /// None when its files no longer make a tool: it is still listed, so
+    /// that it can be deleted.
+    pub manifest: Option<Manifest>,
 }
 
 pub struct ToolsParts {
@@ -147,6 +157,39 @@ impl Tools {
             .read_bundle(record.bundle_hash)
             .await?
             .ok_or(ToolsError::NoBundle)
+    }
+
+    /// Now, and each time a tool is installed, moves to another version or
+    /// goes.
+    pub fn watch_installed(
+        &self,
+    ) -> impl futures::Stream<Item = Vec<InstalledTool>> + Send + use<> {
+        let tools = self.clone();
+        let mut personal = self.node.personal();
+        async_stream::stream! {
+            loop {
+                let records = personal.borrow_and_update().tools.clone();
+                let mut installed = Vec::with_capacity(records.len());
+                for record in records {
+                    installed.push(InstalledTool {
+                        id: record.network_id,
+                        manifest: tools.manifest(&record).await,
+                    });
+                }
+                yield installed;
+                if personal.changed().await.is_err() {
+                    break;
+                }
+            }
+        }
+    }
+
+    async fn manifest(&self, record: &ToolRecord) -> Option<Manifest> {
+        let written = self
+            .blobs
+            .bundle_file(record.bundle_hash, MANIFEST_PATH)
+            .await?;
+        serde_json::from_slice(&written).ok()
     }
 
     pub(crate) fn recorded(&self) -> Vec<ToolRecord> {
@@ -237,8 +280,30 @@ pub(crate) mod test_device;
 
 #[cfg(test)]
 mod tests {
+    use futures::StreamExt;
+
     use super::*;
-    use crate::tools::test_device::{bundle, shopping_list};
+    use crate::tools::test_device::{Device, MemRelay, bundle, shopping_list};
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_installed_tools_are_listed_with_their_names_and_icons() {
+        let relay = MemRelay::default();
+        let marta = Device::new(&relay).await;
+        let mut installed = Box::pin(marta.tools.watch_installed());
+        assert_eq!(installed.next().await.unwrap(), Vec::new());
+
+        let compra = marta.create(shopping_list("Compra")).await;
+
+        let listed = InstalledTool {
+            id: compra,
+            manifest: Some(Manifest {
+                name: "Compra".to_string(),
+                icon: "icon.svg".to_string(),
+            }),
+        };
+        assert_eq!(installed.next().await.unwrap(), vec![listed]);
+        marta.close().await;
+    }
 
     #[test]
     fn a_broken_tool_is_refused_with_what_is_wrong() {

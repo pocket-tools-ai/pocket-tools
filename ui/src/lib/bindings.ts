@@ -216,11 +216,25 @@ export type GoogleClient = {
 	secret: string | null,
 };
 
+export type InstalledTool = {
+	id: string,
+	/**
+	 *  None when its files no longer make a tool: it is still listed, so
+	 *  that it can be deleted.
+	 */
+	manifest: Manifest | null,
+};
+
 /**  An operation with where it sits: its log, and its position there, from 0. */
 export type LoggedOp = {
 	logId: string,
 	position: number,
 } & Op;
+
+export type Manifest = {
+	name: string,
+	icon: string,
+};
 
 /**
  *  Someone in a private topic, and what they may do there: "read", "write"

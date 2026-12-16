@@ -49,8 +49,9 @@ pub fn typed() -> Builder<Wry> {
             opened_files::ToolFilesOpened,
             renders::RenderAsked,
         ])
-        // What `subscribe_to_change_requests` sends, and what `tool_call`
-        // answers as plain JSON: no typed command names them.
+        // What the subscriptions send, and what `tool_call` answers as plain
+        // JSON: no typed command names them.
+        .typ::<tools::InstalledTool>()
         .typ::<tools::ToolChangeRequests>()
         .typ::<tool::api::TopicLog>()
         .typ::<tool::api::LoggedOp>()

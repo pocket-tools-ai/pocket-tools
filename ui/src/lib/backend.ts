@@ -1,7 +1,12 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { signal } from 'signalium';
 
-import { type PageShown, type ToolChangeRequests, commands } from './bindings';
+import {
+	type InstalledTool,
+	type PageShown,
+	type ToolChangeRequests,
+	commands,
+} from './bindings';
 import { m } from './paraglide/messages.js';
 import type { BoughtPlan } from './plan';
 import { subscribe } from './subscriptions';
@@ -28,13 +33,8 @@ export class Backend {
 	static async start(): Promise<Backend> {
 		const backend = new Backend();
 		await new Promise<void>(resolve => {
-			let latest = 0;
-			subscribe<string[]>('subscribe_to_tools', {}, async ids => {
-				const asked = ++latest;
-				const tools = await Promise.all(ids.map(id => backend.readTool(id)));
-				// A newer list may have come while this one was read.
-				if (asked !== latest) return;
-				backend.tools.value = tools;
+			subscribe<InstalledTool[]>('subscribe_to_tools', {}, installed => {
+				backend.tools.value = installed.map(tool => backend.listed(tool));
 				resolve();
 			});
 		});
@@ -232,19 +232,13 @@ export class Backend {
 		return commands.closeTool(toolId);
 	}
 
-	private async readTool(id: string): Promise<Tool> {
-		try {
-			const response = await fetch(this.toolUrl(id, 'manifest.json'));
-			if (!response.ok) throw new Error(response.statusText);
-			const manifest: { name: string; icon: string } = await response.json();
-			return {
-				id,
-				name: manifest.name,
-				iconUrl: this.toolUrl(id, manifest.icon),
-			};
-		} catch {
-			return { id, name: m.tool_broken() };
-		}
+	private listed({ id, manifest }: InstalledTool): Tool {
+		if (!manifest) return { id, name: m.tool_broken() };
+		return {
+			id,
+			name: manifest.name,
+			iconUrl: this.toolUrl(id, manifest.icon),
+		};
 	}
 
 	toolUrl(toolId: string, path: string) {
