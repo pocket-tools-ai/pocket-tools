@@ -1,12 +1,11 @@
-import { listen } from '@tauri-apps/api/event';
-
-import type {
-	EphemeralMessage,
-	LoggedOp,
-	ToolMember,
-	TopicLog,
-} from './backend';
 import { backend } from './backend';
+import {
+	type EphemeralMessage,
+	type LoggedOp,
+	type Member,
+	type TopicLog,
+	events,
+} from './bindings';
 import { installFrom } from './links';
 import { setTheme } from './theme';
 import { standInVoice } from './voice/voice';
@@ -121,7 +120,7 @@ const toolApiForTests = {
 	/** Who is in the private topic now. */
 	members: (topicId: string) =>
 		backend.toolApi(onlyToolId()).call('getMembers', [topicId]) as Promise<
-			ToolMember[]
+			Member[]
 		>,
 };
 
@@ -131,7 +130,7 @@ export type ToolApiForTests = typeof toolApiForTests;
  * tests reach a tool's data the way the tool itself does. */
 export function exposeToolApiToTests() {
 	window.toolApiForTests = toolApiForTests;
-	listen<string>('tool-closed', ({ payload: toolId }) => {
+	events.toolClosed.listen(({ payload: toolId }) => {
 		for (const watched of watchedByTool.get(toolId)?.values() ?? []) {
 			watched.stop();
 		}

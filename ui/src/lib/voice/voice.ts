@@ -1,6 +1,7 @@
 // The voice of the tool editor. The editor knows only this: a voice listens
 // and talks, and may ask for the things below. Gemini Live, in the files
 // next to this one, does it.
+import type { VoiceSession } from '../bindings';
 import { startGeminiLive } from './gemini-live';
 
 /** What a voice model may ask of the tool editor. Both resolve with what to
@@ -57,13 +58,6 @@ let start: StartVoice = startGeminiLive;
 /** For the end-to-end tests, which have no voice model to talk to. */
 export function standInVoice(standIn: StartVoice) {
 	start = standIn;
-}
-
-/** What it takes to talk to the voice model: the agent gateway's socket the
- * talk goes through, and the session of whoever is signed in. */
-export interface VoiceSession {
-	url: string;
-	session: string | null;
 }
 
 /** Starts talking: resolves once the model listens. Rejects with

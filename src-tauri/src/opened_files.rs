@@ -6,8 +6,9 @@ use std::{io::Read, path::Path, sync::Mutex};
 
 use tool::ToolBundle;
 
-use tauri::{AppHandle, Emitter, Manager, Url};
+use tauri::{AppHandle, Manager, Url};
 use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
+use tauri_specta::Event;
 
 use crate::links::MAX_ZIP_BYTES;
 
@@ -15,7 +16,8 @@ pub const EXTENSION: &str = "tool";
 /// What a tool file may unpack to, so a stranger's file can't fill the device.
 const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 /// Tells the UI to take the files that just arrived.
-const ARRIVED_EVENT: &str = "tool-files-opened";
+#[derive(serde::Serialize, Clone, specta::Type, Event)]
+pub struct ToolFilesOpened;
 
 #[derive(thiserror::Error, Debug)]
 pub enum OpenedFileError {
@@ -48,7 +50,7 @@ impl OpenedFiles {
 /// Keeps the tool files among `urls` and tells the UI they arrived.
 pub fn arrived(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
     if app.state::<OpenedFiles>().add(urls) {
-        let _ = app.emit(ARRIVED_EVENT, ());
+        let _ = ToolFilesOpened.emit(app);
     }
 }
 

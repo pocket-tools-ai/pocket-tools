@@ -18,7 +18,8 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import { type ChangeRequest, backend } from '../lib/backend';
+	import { backend } from '../lib/backend';
+	import type { ChangeRequestInfo } from '../lib/bindings';
 	import { withPreloader } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
@@ -82,7 +83,7 @@
 	);
 
 	/** Opens the request in the tool editor, on the newest version. */
-	async function tryOut(request: ChangeRequest) {
+	async function tryOut(request: ChangeRequestInfo) {
 		const editorId = await withPreloader(
 			m.change_request_opening(),
 			m.change_request_open_failed(),
@@ -105,7 +106,7 @@
 		}
 	}
 
-	function sent(request: ChangeRequest) {
+	function sent(request: ChangeRequestInfo) {
 		// Operations are timed in microseconds.
 		return new Date(request.timestamp / 1000).toLocaleString(undefined, {
 			dateStyle: 'medium',
@@ -113,7 +114,7 @@
 		});
 	}
 
-	function about(request: ChangeRequest) {
+	function about(request: ChangeRequestInfo) {
 		const facts = [];
 		if (request.changesRules) facts.push(m.change_request_changes_rules());
 		if (request.outdated) facts.push(m.change_request_outdated());

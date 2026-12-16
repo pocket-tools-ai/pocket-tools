@@ -8,7 +8,7 @@ use crate::{Author, BlobHash, OpHash, RulesHash};
 /// on are not here: a tool refers to other operations through the payload,
 /// so the topic's heads stay free to be encoded differently or trimmed, and
 /// only the store that validates in their order keeps them.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 pub struct Op {
     pub hash: OpHash,
     pub author: Author,

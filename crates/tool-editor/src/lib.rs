@@ -51,7 +51,7 @@ pub enum EditorError {
 }
 
 /// What came of a change request.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, specta::Type)]
 pub struct Change {
     /// What the model says it did, for the person.
     pub said: String,

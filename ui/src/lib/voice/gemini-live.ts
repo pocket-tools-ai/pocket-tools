@@ -2,6 +2,7 @@
 // agent gateway, the microphone going up as 16 kHz PCM, the model's voice
 // coming down as 24 kHz PCM, and the editor's calls declared as functions.
 // https://ai.google.dev/api/live
+import type { VoiceSession } from '../bindings';
 import {
 	MICROPHONE_RATE,
 	type Microphone,
@@ -10,7 +11,7 @@ import {
 } from './audio';
 import { nativeSound } from './native-sound';
 import { fromBase64, fromPcm16, toBase64 } from './pcm';
-import type { Voice, VoiceOptions, VoiceSession } from './voice';
+import type { Voice, VoiceOptions } from './voice';
 
 /** The rate the model talks at unless it says another. */
 const VOICE_RATE = 24000;

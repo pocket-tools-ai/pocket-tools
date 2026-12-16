@@ -1,7 +1,7 @@
 use serde::Serialize;
 
 /// What a command fails with: the error's message, which the frontend shows.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, specta::Type)]
 #[serde(transparent)]
 pub struct CommandError(String);
 

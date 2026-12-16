@@ -27,11 +27,13 @@ reqwest = { version = "0.12", features = ["json"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
+specta = { workspace = true }
 tauri = { version = "2.12.4", features = ["devtools"] }
 tauri-plugin-deep-link = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-log = "2"
+tauri-specta = { workspace = true }
 tauri-plugin-subscriptions = { git = "https://github.com/dash-chat/tauri-plugin-subscriptions", rev = "30d1a889a4d7fca0a28bc9d77a7662b6f95cec29" }
 thiserror = { workspace = true }
 tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread"] }
@@ -67,6 +69,8 @@ webdriver = ["dep:tauri-plugin-wdio-webdriver"]
 e2e-tests = ["webdriver"]
 
 [dev-dependencies]
+specta-typescript = { workspace = true }
+tauri-specta = { workspace = true, features = ["typescript"] }
 tool-node = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"
 tool-editor = { workspace = true, features = ["test-support"] }

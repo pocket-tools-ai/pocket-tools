@@ -19,6 +19,7 @@ use crate::{
 /// Removes the tool from this device, with its data, closing its window
 /// first where it has one.
 #[tauri::command]
+#[specta::specta]
 pub async fn delete_tool(
     app: AppHandle,
     tools: State<'_, Tools>,
@@ -32,9 +33,17 @@ pub async fn delete_tool(
     Ok(())
 }
 
+/// Tells the other windows that a tool's window, and its network, closed.
+// A phone has no tool windows to close, and the interface hears the same
+// events everywhere.
+#[cfg_attr(mobile, allow(dead_code))]
+#[derive(Serialize, Clone, specta::Type, tauri_specta::Event)]
+pub struct ToolClosed(pub NetworkId);
+
 /// Shows the tool in a window of its own and answers true, where there are
 /// windows; a phone answers false and shows it in the one it has.
 #[tauri::command]
+#[specta::specta]
 pub async fn show_tool_window(
     app: AppHandle,
     tools: State<'_, Tools>,
@@ -55,7 +64,7 @@ pub async fn show_tool_window(
 
 /// A shared tool, checked: waiting for the person to agree to install it, or
 /// installed before.
-#[derive(Serialize)]
+#[derive(Serialize, specta::Type)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -78,6 +87,7 @@ pub enum Checked {
 /// author must have published exactly this version. Files are those the
 /// system opened with the app or that were dropped on it.
 #[tauri::command]
+#[specta::specta]
 pub async fn check_tool(
     app: AppHandle,
     tools: State<'_, Tools>,
@@ -114,6 +124,7 @@ fn image_type(path: &str) -> &'static str {
 }
 
 #[tauri::command]
+#[specta::specta]
 pub async fn install(
     tools: State<'_, Tools>,
     pending: State<'_, PendingInstalls>,
@@ -126,6 +137,7 @@ pub async fn install(
 }
 
 #[tauri::command]
+#[specta::specta]
 pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
     pending.take(&pending_id);
 }
@@ -133,6 +145,7 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
 /// Makes sure the relay holds the tool and gives the link that installs
 /// it, for a week.
 #[tauri::command]
+#[specta::specta]
 pub async fn share_tool(
     tools: State<'_, Tools>,
     tool_id: NetworkId,
@@ -144,6 +157,7 @@ pub async fn share_tool(
 /// Writes an installed tool as a `.tool` file at `path`, for someone to open
 /// with the app. Nothing leaves the device but the file.
 #[tauri::command]
+#[specta::specta]
 pub async fn save_tool_file(
     tools: State<'_, Tools>,
     tool_id: NetworkId,
@@ -156,6 +170,7 @@ pub async fn save_tool_file(
 /// Clones the tool as a new tool of this device's, called `name`; gives the
 /// clone's id.
 #[tauri::command]
+#[specta::specta]
 pub async fn clone_tool(
     tools: State<'_, Tools>,
     tool_id: NetworkId,
@@ -166,6 +181,7 @@ pub async fn clone_tool(
 
 /// The tool files the system opened with the app since the last call.
 #[tauri::command]
+#[specta::specta]
 pub fn take_opened_files(opened: State<'_, OpenedFiles>) -> Vec<String> {
     opened.take().into_iter().map(String::from).collect()
 }
@@ -188,6 +204,7 @@ pub async fn subscribe_to_change_requests(
 /// Opens every tool's network for a moment, so that change requests and
 /// their answers come in. Resolves once done.
 #[tauri::command]
+#[specta::specta]
 pub async fn catch_up_on_change_requests(tools: State<'_, Tools>) -> Result<(), CommandError> {
     tools.catch_up().await;
     Ok(())

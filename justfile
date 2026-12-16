@@ -21,6 +21,10 @@ format:
     cargo fmt
     pnpm -r --if-present format
 
+# write ui/src/lib/bindings.ts from the app's commands, events and types; `just check` fails while it is stale
+bindings:
+    UPDATE_BINDINGS=1 cargo nextest run -p einesdebutxaca the_committed_bindings_are_the_generated_ones
+
 # typecheck the UI and lint and test the rust workspace
 check:
     cargo clippy --workspace --all-targets

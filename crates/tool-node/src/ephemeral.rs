@@ -21,7 +21,7 @@ use crate::{
 /// How many messages wait for a slow listener before the oldest are dropped.
 const BUFFERED_MESSAGES: usize = 256;
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct EphemeralMessage {
     pub topic_id: TopicId,

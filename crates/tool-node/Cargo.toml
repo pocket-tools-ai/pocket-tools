@@ -13,6 +13,7 @@ blake3 = "1"
 tool-store = { workspace = true }
 tool-relay = { workspace = true }
 serde = { workspace = true }
+specta = { workspace = true }
 futures-core = "0.3"
 hex = "0.4"
 log = "0.4"

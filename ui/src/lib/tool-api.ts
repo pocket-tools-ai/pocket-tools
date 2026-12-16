@@ -1,50 +1,53 @@
-import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import type { UnlistenFn } from '@tauri-apps/api/event';
 
-import type { EphemeralMessage, NewOperations } from './backend';
+import {
+	type EphemeralMessage,
+	type NewOperations,
+	type Target,
+	type Value,
+	commands,
+	events,
+} from './bindings';
 
-/** Whose calls these are: those of an open tool, answered from its
- * network; of the draft on show in a tool editor, answered from the
- * editor's stand-in backend; or of the page a tool editor's check renders,
- * answered from a copy of it on the files rendered. */
-export type ToolApiTarget =
-	{ tool: string } | { editor: string } | { render: string };
+function stopping(listening: Promise<UnlistenFn>) {
+	return () => {
+		listening.then(stop => stop()).catch(() => {});
+	};
+}
 
 /** What the app answers when a tool in its sandbox calls the tool API.
  * Which calls there are is the app's to know: they go through as made. */
 export class ToolApi {
-	constructor(private target: ToolApiTarget) {}
+	constructor(private target: Target) {}
 
 	call(method: string, args: unknown[]): Promise<unknown> {
-		return invoke('tool_call', { target: this.target, method, args });
+		// Whatever a tool passes crossed into this window as a message, so
+		// it is JSON already.
+		return commands.toolCall(this.target, method, args as Value[]);
 	}
 
 	/** Calls `onNew` each time a log of the tool's, in any topic, has new
 	 * operations, and returns a function that stops it. */
 	onNewOperations(onNew: (grown: NewOperations) => void) {
-		return this.heard<NewOperations>('new-operations', onNew);
+		return stopping(
+			events.newOperations.listen(({ payload: { target, ...grown } }) => {
+				if (this.isMine(target)) onNew(grown);
+			}),
+		);
 	}
 
 	/** Calls `onChanged` with the id of each private topic of the tool's
 	 * whose members change, and returns a function that stops it. */
 	onMembersChanged(onChanged: (topicId: string) => void) {
-		return this.heard<{ topicId: string }>('members-changed', changed =>
-			onChanged(changed.topicId),
+		return stopping(
+			events.membersChanged.listen(({ payload: { target, topicId } }) => {
+				if (this.isMine(target)) onChanged(topicId);
+			}),
 		);
 	}
 
-	/** What the app says under `event` about this target, and nobody else's. */
-	private heard<T>(event: string, onHeard: (said: T) => void) {
-		const mine = JSON.stringify(this.target);
-		const stopListening = listen<T & { target: ToolApiTarget }>(
-			event,
-			({ payload: { target, ...said } }) => {
-				if (JSON.stringify(target) === mine) onHeard(said as unknown as T);
-			},
-		);
-		return () => {
-			stopListening.then(stop => stop()).catch(() => {});
-		};
+	private isMine(target: Target) {
+		return JSON.stringify(target) === JSON.stringify(this.target);
 	}
 
 	/** Calls `onMessage` with each short-lived message the tool receives, in
@@ -53,14 +56,10 @@ export class ToolApi {
 		// Nobody else is in the tool editor to send anything.
 		if (!('tool' in this.target)) return () => {};
 		const toolId = this.target.tool;
-		const stopListening = listen<{ toolId: string; message: EphemeralMessage }>(
-			'ephemeral-message',
-			({ payload }) => {
+		return stopping(
+			events.ephemeralMessage.listen(({ payload }) => {
 				if (payload.toolId === toolId) onMessage(payload.message);
-			},
+			}),
 		);
-		return () => {
-			stopListening.then(stop => stop()).catch(() => {});
-		};
 	}
 }

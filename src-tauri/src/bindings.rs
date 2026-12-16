@@ -1,0 +1,149 @@
+//! What the interface calls and hears, said once: the app answers from these
+//! lists, and `ui/src/lib/bindings.ts` is written from them.
+
+use tauri::{Wry, ipc::Invoke};
+use tauri_specta::{Builder, collect_commands, collect_events};
+
+use crate::{commands, opened_files, renders, tools};
+
+pub fn typed() -> Builder<Wry> {
+    Builder::new()
+        .commands(collect_commands![
+            commands::tools::delete_tool,
+            commands::tools::show_tool_window,
+            commands::tools::check_tool,
+            commands::tools::install,
+            commands::tools::cancel_install,
+            commands::tools::share_tool,
+            commands::tools::save_tool_file,
+            commands::tools::catch_up_on_change_requests,
+            commands::tools::clone_tool,
+            commands::tools::take_opened_files,
+            commands::editor::open_editor,
+            commands::editor::open_change_request,
+            commands::editor::describe_change_request,
+            commands::editor::resolve_conflicts,
+            commands::editor::decline_change_request,
+            commands::editor::create_in_editor,
+            commands::editor::rename_draft,
+            commands::editor::request_change,
+            commands::editor::ask_question,
+            commands::editor::stop_request,
+            commands::editor::finish_editing,
+            commands::editor::discard_editing,
+            commands::editor::draft_rendered,
+            commands::gateway::voice_session,
+            commands::gateway::google_client,
+            commands::gateway::sign_in,
+            commands::gateway::set_session,
+            commands::gateway::hand_over_plan,
+            commands::data::open_tool,
+            commands::data::close_tool,
+            commands::data::tool_call,
+        ])
+        .events(collect_events![
+            commands::data::NewOperationsEvent,
+            commands::data::MembersChangedEvent,
+            commands::data::EphemeralEvent,
+            commands::tools::ToolClosed,
+            opened_files::ToolFilesOpened,
+            renders::RenderAsked,
+        ])
+        // What `subscribe_to_change_requests` sends, and what `tool_call`
+        // answers as plain JSON: no typed command names them.
+        .typ::<tools::ToolChangeRequests>()
+        .typ::<tool::api::TopicLog>()
+        .typ::<tool::api::LoggedOp>()
+        .typ::<tool::api::Member>()
+}
+
+fn of_the_app<F>(handler: F) -> F
+where
+    F: Fn(Invoke<Wry>) -> bool + Send + Sync + 'static,
+{
+    handler
+}
+
+macro_rules! called_by_name {
+    ($($(#[$only:meta])? $module:ident :: $command:ident),* $(,)?) => {
+        (
+            [$($(#[$only])? stringify!($command)),*],
+            of_the_app(tauri::generate_handler![
+                $($(#[$only])? commands::$module::$command),*
+            ]),
+        )
+    };
+}
+
+/// Answers every command: the typed ones, and those the interface calls by
+/// name.
+pub fn invoke_handler(
+    typed: &Builder<Wry>,
+) -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
+    let typed = typed.invoke_handler();
+    // specta can describe neither a subscription's subscriber nor the raw
+    // bytes the voice goes as, and the voice is there on Linux only, where
+    // the bindings must read the same as anywhere.
+    let (names, by_name) = called_by_name![
+        personal::subscribe_to_tools,
+        tools::subscribe_to_change_requests,
+        #[cfg(target_os = "linux")]
+        voice::open_microphone,
+        #[cfg(target_os = "linux")]
+        voice::close_microphone,
+        #[cfg(target_os = "linux")]
+        voice::open_speaker,
+        #[cfg(target_os = "linux")]
+        voice::play_voice,
+        #[cfg(target_os = "linux")]
+        voice::hush_voice,
+        #[cfg(target_os = "linux")]
+        voice::close_speaker,
+    ];
+    move |invoke| {
+        if names.contains(&invoke.message.command()) {
+            by_name(invoke)
+        } else {
+            typed(invoke)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, path::Path};
+
+    use specta_typescript::Typescript;
+
+    use super::*;
+
+    const COMMITTED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../ui/src/lib/bindings.ts");
+
+    /// `just bindings` runs this with `UPDATE_BINDINGS` set, which writes the
+    /// file instead of failing.
+    #[test]
+    fn the_committed_bindings_are_the_generated_ones() {
+        let folder = tempfile::tempdir().unwrap();
+        let generated = folder.path().join("bindings.ts");
+        typed()
+            // One shape per type: nothing here is written one way and read
+            // another.
+            .disable_serde_phases()
+            // They cross as JSON numbers either way: lengths, positions and
+            // millisecond timestamps, all far below 2^53.
+            .dangerously_cast_bigints_to_number()
+            .export(Typescript::default(), &generated)
+            .unwrap();
+        let generated = fs::read_to_string(generated).unwrap();
+
+        if std::env::var_os("UPDATE_BINDINGS").is_some() {
+            fs::write(COMMITTED, &generated).unwrap();
+        }
+
+        let committed = fs::read_to_string(Path::new(COMMITTED)).unwrap_or_default();
+        assert!(
+            committed == generated,
+            "ui/src/lib/bindings.ts is not what the commands, events and types give: run `just bindings`"
+        );
+    }
+}
