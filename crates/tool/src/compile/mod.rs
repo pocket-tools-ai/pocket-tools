@@ -54,6 +54,17 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
         }
     }
     let rules_hash = layout::rules_hash(&files);
+    let genesis = lineage::genesis(&files, &mut problems);
+    // Rules with no topic type have no files to keep under `history/`, so a
+    // tool that began with them carries them by having begun so, once it
+    // has had others.
+    let no_rules = layout::rules_hash(&BTreeMap::new());
+    if let Some(genesis) = &genesis
+        && genesis.rules == no_rules
+        && (rules_hash != no_rules || !history.is_empty())
+    {
+        history.entry(no_rules).or_default();
+    }
     // Each set of rules has one place in the tool's past, which is how an
     // operation's rules say when it was written.
     if history.contains_key(&rules_hash) {
@@ -64,7 +75,6 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     }
     // The rules it began with are still in it: today's, or among the
     // earlier ones it carries.
-    let genesis = lineage::genesis(&files, &mut problems);
     if let Some(genesis) = &genesis
         && genesis.rules != rules_hash
         && !history.contains_key(&genesis.rules)

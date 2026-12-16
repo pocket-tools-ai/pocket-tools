@@ -377,10 +377,10 @@ fn a_topic_type_stays_public_or_private() {
     );
 }
 
-// A set of rules is kept under `history/<hash>/` as its files, and rules
-// with no topic type have no files: nothing can be put there for them.
+// Rules with no topic type have no files to keep under `history/`, so the
+// tool carries them by having begun with them.
 #[test]
-fn a_tool_that_began_with_no_topics_can_never_get_one() {
+fn a_tool_that_began_with_no_topics_can_get_one() {
     let without_topics: BTreeMap<String, Vec<u8>> = list_files(ANY_TEXT)
         .into_iter()
         .filter(|(path, _)| !path.starts_with("topics/"))
@@ -407,10 +407,24 @@ fn a_tool_that_began_with_no_topics_can_never_get_one() {
             .keys()
             .all(|path| !path.starts_with("history/"))
     );
-    let Err(ToolError(problems)) = with_a_topic.compile() else {
-        panic!("a tool that began with no topics got one");
+    let with_a_topic = with_a_topic.compile().unwrap();
+    assert_eq!(with_a_topic.genesis(), page.genesis());
+    assert_eq!(with_a_topic.network_id(), page.network_id());
+    assert!(with_a_topic.topic_id("items", "").is_ok());
+    assert!(
+        with_a_topic
+            .rules(&page.rules_hash())
+            .is_some_and(|began_with| began_with.is_empty())
+    );
+
+    // Having had topics, it cannot go back to none: those rules have their
+    // place in its past.
+    let Err(ToolError(problems)) = ToolBundle::new(restyled.files().clone())
+        .unwrap()
+        .as_version_after(&with_a_topic)
+        .compile()
+    else {
+        panic!("rules came back");
     };
-    assert_eq!(problems.len(), 1);
-    assert_eq!(problems[0].file, "genesis.json");
-    assert_eq!(problems[0].kind, ProblemKind::GenesisRulesMissing);
+    assert_eq!(problems[0].kind, ProblemKind::RulesCameBack);
 }
