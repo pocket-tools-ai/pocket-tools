@@ -99,38 +99,36 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(voice_sound::VoiceSound::default());
     #[cfg(desktop)]
     app.manage(tool_windows::ToolWindows::default());
-    let events = app.handle().clone();
-    let announcements = app.handle().clone();
-    let member_changes = app.handle().clone();
-    app.manage(tools::Tools::new(tools::ToolsParts {
-        files: files.clone(),
-        blobs: blobs.clone(),
-        node: node.clone(),
+    let (tools, mut heard_from_tools) = tools::Tools::new(
+        files.clone(),
+        blobs.clone(),
+        node.clone(),
         relays,
-        iroh_relay: iroh_relay(),
-        deliver_ephemeral: Arc::new(move |tool_id, message| {
-            commands::data::emit_ephemeral(&events, tool_id, message)
-        }),
-        announce_new_operations: Arc::new(move |tool_id, new| {
-            let target = commands::data::Target::Tool(tool_id);
-            commands::data::emit_new_operations(&announcements, &target, new)
-        }),
-        announce_members_changed: Arc::new(move |tool_id, topic| {
-            let target = commands::data::Target::Tool(tool_id);
-            commands::data::emit_members_changed(&member_changes, &target, *topic)
-        }),
-    }));
-    let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
-    let renders_in = app.handle().clone();
-    // Only the launcher's window renders: a tool's own window runs
-    // the same interface, and would render each draft again.
-    let ask_to_render: renders::AskToRender = Box::new(move |asked| {
-        use tauri_specta::Event;
-        asked
-            .emit_to(&renders_in, "main")
-            .map_err(|error| error.to_string())
+        iroh_relay(),
+    );
+    app.manage(tools);
+    let shown_in = app.handle().clone();
+    tauri::async_runtime::spawn(async move {
+        while let Some(heard) = heard_from_tools.recv().await {
+            commands::data::emit_heard_from_tool(&shown_in, heard);
+        }
     });
-    app.manage(editors::Editors::new(gateway.model()).rendering_in(ask_to_render));
+    let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
+    let (editors, mut asked_to_render) = editors::Editors::new(gateway.model()).rendering();
+    app.manage(editors);
+    let renders_in = app.handle().clone();
+    tauri::async_runtime::spawn(async move {
+        use tauri_specta::Event;
+        while let Some(asked) = asked_to_render.recv().await {
+            // Only the launcher's window renders: a tool's own window runs
+            // the same interface, and would render each draft again.
+            if let Err(unreachable) = asked.emit_to(&renders_in, "main") {
+                let not_rendered = renders::PageShown::NotRendered(unreachable.to_string());
+                let editors = renders_in.state::<editors::Editors>();
+                editors.render_answered(asked.request, not_rendered);
+            }
+        }
+    });
     app.manage(gateway);
     app.manage(node);
     app.manage(sharing);

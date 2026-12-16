@@ -1,7 +1,6 @@
 //! Reading the tool's own topics: each author's valid operations there are
-//! a log, and whoever listens is told when one grows.
+//! a log.
 
-use tokio::sync::broadcast;
 use tool::{
     Author, LogId, Op, OpHash, TopicId,
     api::{Log, LoggedOp, NewOperations, TopicLog},
@@ -13,49 +12,15 @@ use crate::{
     operations::queries::{self, StoredOp},
 };
 
-/// Past these, whoever listens too slowly misses some: it then reads every
-/// log's length again.
-const NEW_OPERATIONS_KEPT: usize = 1024;
-
 /// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
 pub struct Logs {
     database: SharedDatabase,
-    grown: broadcast::Sender<NewOperations>,
 }
 
 impl Logs {
     pub(crate) fn new(database: SharedDatabase) -> Self {
-        Logs {
-            database,
-            grown: broadcast::channel(NEW_OPERATIONS_KEPT).0,
-        }
-    }
-
-    /// Each log of the tool's own topics that gets new valid operations from
-    /// now on, with its length then. What is there already is read with
-    /// `all_logs_for_topic`.
-    pub fn new_operations(&self) -> broadcast::Receiver<NewOperations> {
-        self.grown.subscribe()
-    }
-
-    pub(crate) fn announce(&self, became_valid: Vec<StoredOp>) {
-        // A log that got several is told once, with the length it has now.
-        let mut grown: Vec<NewOperations> = Vec::new();
-        for stored in became_valid {
-            let now = length_with(&stored);
-            match grown
-                .iter_mut()
-                .find(|log| log.topic_id == now.topic_id && log.log_id == now.log_id)
-            {
-                Some(log) => log.length = log.length.max(now.length),
-                None => grown.push(now),
-            }
-        }
-        for log in grown {
-            // Nobody may be listening.
-            let _ = self.grown.send(log);
-        }
+        Logs { database }
     }
 
     /// Everyone with a valid operation in the topic.
@@ -138,6 +103,23 @@ impl Logs {
         let deps = queries::deps(&self.database.lock().connection, op)?;
         Ok(deps.into_iter().map(|(dep, _)| dep).collect())
     }
+}
+
+/// The logs that got the operations that just became valid, each once, with
+/// the length it has now.
+pub(crate) fn grown(became_valid: Vec<StoredOp>) -> impl Iterator<Item = NewOperations> {
+    let mut grown: Vec<NewOperations> = Vec::new();
+    for stored in became_valid {
+        let now = length_with(&stored);
+        match grown
+            .iter_mut()
+            .find(|log| log.topic_id == now.topic_id && log.log_id == now.log_id)
+        {
+            Some(log) => log.length = log.length.max(now.length),
+            None => grown.push(now),
+        }
+    }
+    grown.into_iter()
 }
 
 /// A valid log has no gaps, so the log of an operation that just became

@@ -5,7 +5,7 @@ use std::{path::Path, time::Duration};
 use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
 use tool_node::{
-    Access, Author, Credentials, Op, SpaceTopic, ToolNode, ToolNodeError, TopicLogs,
+    Access, Author, Credentials, NodeEvent, Op, SpaceTopic, ToolNode, ToolNodeError, TopicLogs,
     testing::MemRelay,
 };
 use tool_store::{Rejection, StoreError};
@@ -313,12 +313,19 @@ async fn a_private_topic_reaches_only_its_members() {
         .unwrap();
     until_texts(secrets.logs(), joan.author(), &["pastís"]).await;
 
-    let mut martas_changes = marta.members_changed();
+    let mut martas_events = marta.events();
     secrets.remove_member(&joan.author()).await.unwrap();
     until_members(&secrets, 1).await;
+    let told = async {
+        loop {
+            if let NodeEvent::MembersChanged(topic) = martas_events.recv().await.unwrap() {
+                return topic;
+            }
+        }
+    };
     assert_eq!(
-        martas_changes.try_recv().ok(),
-        Some(secrets.id()),
+        tokio::time::timeout(Duration::from_secs(5), told).await,
+        Ok(secrets.id()),
         "the node tells which topic's members changed"
     );
     secrets

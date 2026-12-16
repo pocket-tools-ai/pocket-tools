@@ -14,15 +14,22 @@ use crate::{
     Blobs, Envelope, ToolNodeError,
     envelope::draft,
     ephemeral::Ephemeral,
-    open_topic::{OpenTopic, OpenTopics},
+    open_topic::{EphemeralPublisher, OpenTopic, OpenTopics, ephemeral_stream, send_ephemeral},
     relay::NodeRelay,
     take_in::{publish_and_take_in, take_in_what_arrives},
 };
 
+/// One of the tool's own topics in the open, as this device syncs it. Unlike
+/// the versions topic, it carries short-lived messages too.
+pub(crate) struct SyncedTopic {
+    pub(crate) operations: OpenTopic<Envelope>,
+    short_lived: EphemeralPublisher,
+}
+
 /// The tool's own topics in the open that this device syncs, with what it
 /// has of them.
 pub(crate) struct ToolTopics {
-    pub(crate) open_topics: OpenTopics<Envelope>,
+    pub(crate) open_topics: OpenTopics<SyncedTopic>,
     pub(crate) p2panda: Arc<p2panda::Node>,
     pub(crate) store: ToolStore,
     pub(crate) blobs: Blobs,
@@ -35,19 +42,19 @@ impl ToolTopics {
     /// Starts syncing the topic, unless it is open already.
     pub(crate) async fn open(self: &Arc<Self>, topic: &Topic) -> Result<ToolTopic, ToolNodeError> {
         let opening = async {
-            let (mut open, operations, ephemeral_messages) =
-                OpenTopic::open(&self.p2panda, topic.id).await?;
+            let (mut open, operations) = OpenTopic::open(&self.p2panda, topic.id).await?;
             open.attach(take_in_what_arrives(
                 self.store.clone(),
                 topic.id,
                 operations,
             ));
-            open.attach(
-                self.ephemeral
-                    .listen(topic.clone(), None, ephemeral_messages),
-            );
+            let (short_lived, heard) = ephemeral_stream(&self.p2panda, &topic.id).await?;
+            open.attach(self.ephemeral.listen(topic.clone(), heard));
             self.relay.nudge();
-            Ok(open)
+            Ok(SyncedTopic {
+                operations: open,
+                short_lived,
+            })
         };
         let open = self.open_topics.get_or_open(topic.id, opening).await?;
         Ok(self.handle(topic.id, open))
@@ -58,7 +65,7 @@ impl ToolTopics {
         Some(self.handle(*topic_id, open))
     }
 
-    fn handle(self: &Arc<Self>, id: TopicId, open: Arc<OpenTopic<Envelope>>) -> ToolTopic {
+    fn handle(self: &Arc<Self>, id: TopicId, open: Arc<SyncedTopic>) -> ToolTopic {
         ToolTopic {
             topics: self.clone(),
             open,
@@ -71,7 +78,7 @@ impl ToolTopics {
 
     pub(crate) async fn close(&self) {
         for open in self.open_topics.take_all().await {
-            open.close().await;
+            open.operations.close().await;
         }
     }
 }
@@ -128,7 +135,7 @@ impl TopicLogs {
 /// One of the tool's own topics in the open, while this device syncs it.
 pub struct ToolTopic {
     topics: Arc<ToolTopics>,
-    open: Arc<OpenTopic<Envelope>>,
+    open: Arc<SyncedTopic>,
     logs: TopicLogs,
 }
 
@@ -156,7 +163,7 @@ impl ToolTopic {
         topics.blobs.has_all(&blobs).await?;
         let id = self.id();
         let envelope = draft(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
-        let publishing = self.open.publish(envelope.clone());
+        let publishing = self.open.operations.publish(envelope.clone());
         publish_and_take_in(&topics.store, &topics.relay, &id, &envelope, publishing).await
     }
 
@@ -166,8 +173,8 @@ impl ToolTopic {
         message_type: &str,
         payload: Value,
     ) -> Result<(), ToolNodeError> {
-        let ephemeral = &self.topics.ephemeral;
-        let body = ephemeral.outgoing(&self.id(), None, message_type, payload)?;
-        self.open.send_ephemeral(body).await
+        let store = &self.topics.store;
+        let body = store.outgoing_ephemeral(&self.id(), message_type, payload)?;
+        send_ephemeral(&self.open.short_lived, body).await
     }
 }

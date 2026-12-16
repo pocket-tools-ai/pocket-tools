@@ -10,11 +10,7 @@ use p2panda::{
     streams::{StreamFrom, StreamPublisher},
 };
 use p2panda_store::{SqliteStore, operations::OperationStore};
-use serde_bytes::ByteBuf;
-use tokio::{
-    sync::{Mutex, broadcast},
-    task::AbortHandle,
-};
+use tokio::{sync::Mutex, task::AbortHandle};
 use tool::TopicId;
 
 use super::{PrivateSpace, space_error};
@@ -22,7 +18,7 @@ use crate::{
     ToolNodeError,
     open_topic::{
         EphemeralPublisher, EphemeralSubscription, Payload, Published, ephemeral_stream,
-        publish_error,
+        publish_error, send_ephemeral,
     },
 };
 
@@ -47,11 +43,10 @@ impl<M: Payload> OpenSpace<M> {
     pub(crate) async fn create(
         p2panda: &p2panda::Node,
         logs: SqliteStore,
-        members_changed: broadcast::Sender<TopicId>,
     ) -> Result<(Self, SpaceSubscription<M>, EphemeralSubscription), ToolNodeError> {
         let (created, operations) = p2panda.create_space::<M>().await.map_err(space_error)?;
         let topic_id = TopicId::from(*created.id().as_bytes());
-        let space = Arc::new(PrivateSpace::new(topic_id, members_changed));
+        let space = Arc::new(PrivateSpace::new(topic_id));
         let (ephemeral, ephemeral_messages) = ephemeral_stream(p2panda, &space.topic).await?;
         let importer = created.publisher().clone();
         space.let_in(created).await;
@@ -73,9 +68,8 @@ impl<M: Payload> OpenSpace<M> {
         p2panda: &p2panda::Node,
         topic_id: TopicId,
         logs: SqliteStore,
-        members_changed: broadcast::Sender<TopicId>,
     ) -> Result<(Self, SpaceSubscription<M>, EphemeralSubscription), ToolNodeError> {
-        let space = Arc::new(PrivateSpace::new(topic_id, members_changed));
+        let space = Arc::new(PrivateSpace::new(topic_id));
         let (ephemeral, ephemeral_messages) = ephemeral_stream(p2panda, &topic_id).await?;
         let (pending, operations) = p2panda
             .space_from::<M>(*space.topic.as_bytes(), StreamFrom::Frontier, None)
@@ -136,10 +130,7 @@ impl<M: Payload> OpenSpace<M> {
     }
 
     pub(crate) async fn send_ephemeral(&self, body: Vec<u8>) -> Result<(), ToolNodeError> {
-        self.ephemeral
-            .publish(ByteBuf::from(body))
-            .await
-            .map_err(publish_error)
+        send_ephemeral(&self.ephemeral, body).await
     }
 
     pub(crate) async fn close(&self) {

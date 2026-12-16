@@ -1,15 +1,14 @@
 use std::{collections::HashMap, sync::Arc};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
-use tokio::sync::broadcast;
 use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool};
 
 use super::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp, RequestState,
-    VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsEvent,
+    VERSION_OP_TYPE, Version, VersionOp, VersionRejection,
 };
 use crate::{
-    Rejection, Status, StoreError,
+    Rejection, Status, StoreError, StoreEvent,
     database::{DatabaseError, SharedDatabase, hex_column, hex_column_if_written, not_as_written},
     held::{HeldOps, Verdict, validate_woken},
 };
@@ -35,10 +34,6 @@ CREATE TABLE IF NOT EXISTS version_ops (
 CREATE INDEX IF NOT EXISTS version_ops_by_what_they_refer_to ON version_ops (refers_to);
 ";
 
-/// Past these, whoever listens too slowly misses some: it then reads the
-/// versions and the change requests again.
-const EVENTS_KEPT: usize = 64;
-
 /// The tool's versions topic on this device: what its author published and
 /// what others asked for, each validated by the app's own rules.
 /// Cheap to clone: every clone is the same data.
@@ -46,7 +41,6 @@ const EVENTS_KEPT: usize = 64;
 pub struct VersionsStore {
     tool: Arc<Tool>,
     database: SharedDatabase,
-    events: broadcast::Sender<VersionsEvent>,
 }
 
 /// One operation of the versions topic, as kept.
@@ -403,20 +397,20 @@ pub(crate) fn receive(
     validate_woken(&ByTheAppsRules { genesis }, connection, vec![received.hash])
 }
 
-fn event(became_valid: ReceivedVersionOp) -> VersionsEvent {
+pub(crate) fn became_valid(received: ReceivedVersionOp) -> StoreEvent {
     let ReceivedVersionOp {
         hash,
         author,
         timestamp,
         op,
         ..
-    } = became_valid;
+    } = received;
     match op {
         VersionOp::Version {
             bundle,
             rules,
             accepts,
-        } => VersionsEvent::VersionPublished(Version {
+        } => StoreEvent::VersionPublished(Version {
             hash,
             bundle,
             rules,
@@ -426,7 +420,7 @@ fn event(became_valid: ReceivedVersionOp) -> VersionsEvent {
             bundle,
             rules,
             based_on,
-        } => VersionsEvent::ChangeRequested(ChangeRequest {
+        } => StoreEvent::ChangeRequested(ChangeRequest {
             hash,
             author,
             timestamp,
@@ -435,19 +429,13 @@ fn event(became_valid: ReceivedVersionOp) -> VersionsEvent {
             based_on,
             state: RequestState::Waiting,
         }),
-        VersionOp::Decline { declines } => {
-            VersionsEvent::ChangeRequestDeclined { request: declines }
-        }
+        VersionOp::Decline { declines } => StoreEvent::ChangeRequestDeclined { request: declines },
     }
 }
 
 impl VersionsStore {
     pub(crate) fn new(tool: Arc<Tool>, database: SharedDatabase) -> Self {
-        VersionsStore {
-            tool,
-            database,
-            events: broadcast::channel(EVENTS_KEPT).0,
-        }
+        VersionsStore { tool, database }
     }
 
     fn genesis(&self) -> &Genesis {
@@ -482,13 +470,6 @@ impl VersionsStore {
             .collect())
     }
 
-    /// Each version, change request and decline that becomes valid from now
-    /// on. What is there already is read with `published` and
-    /// `change_requests`.
-    pub fn events(&self) -> broadcast::Receiver<VersionsEvent> {
-        self.events.subscribe()
-    }
-
     /// Whether this device can write: the author has published a version
     /// with the rules of the bundle it runs, which is what it writes under.
     /// Not until the author's versions arrive, and never if the author
@@ -515,13 +496,6 @@ impl VersionsStore {
             |row| row.get(0),
         )?;
         Ok(next)
-    }
-
-    pub(crate) fn announce(&self, became_valid: Vec<ReceivedVersionOp>) {
-        for received in became_valid {
-            // Nobody may be listening.
-            let _ = self.events.send(event(received));
-        }
     }
 
     /// The bundles this device fetches and keeps: the one of the author's

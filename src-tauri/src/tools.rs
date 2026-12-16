@@ -16,12 +16,13 @@ use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests};
 pub use editing::EditOutcome;
+pub use networks::HeardFromTool;
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
     filesystem::FileSystem,
     sharing::SharingError,
-    tools::networks::{AnnounceMembersChanged, AnnounceNewOperations, DeliverEphemeral, Networks},
+    tools::networks::Networks,
 };
 
 #[derive(thiserror::Error, Debug)]
@@ -61,9 +62,7 @@ pub struct Tools {
     relays: Option<Relays>,
     iroh_relay: Option<RelayUrl>,
     networks: Arc<tokio::sync::Mutex<Networks>>,
-    deliver_ephemeral: DeliverEphemeral,
-    announce_new_operations: AnnounceNewOperations,
-    announce_members_changed: AnnounceMembersChanged,
+    heard: tokio::sync::mpsc::UnboundedSender<HeardFromTool>,
     compiled: Arc<Mutex<HashMap<NetworkId, Arc<Tool>>>>,
     /// One change to a tool's files or record at a time.
     changing: Arc<tokio::sync::Mutex<()>>,
@@ -81,35 +80,34 @@ pub struct InstalledTool {
     pub manifest: Option<Manifest>,
 }
 
-pub struct ToolsParts {
-    pub files: FileSystem,
-    pub blobs: Blobs,
-    pub node: Arc<AppNode>,
-    pub relays: Option<Relays>,
-    /// Where tools' nodes reach each other over the internet.
-    pub iroh_relay: Option<RelayUrl>,
-    pub deliver_ephemeral: DeliverEphemeral,
-    pub announce_new_operations: AnnounceNewOperations,
-    pub announce_members_changed: AnnounceMembersChanged,
-}
-
 impl Tools {
-    pub fn new(parts: ToolsParts) -> Self {
-        Tools {
-            files: parts.files,
-            blobs: parts.blobs,
-            node: parts.node,
-            relays: parts.relays,
-            iroh_relay: parts.iroh_relay,
+    /// The tools, and what the networks of the open ones say from now on,
+    /// for whoever shows them. `iroh_relay` is where tools' nodes reach
+    /// each other over the internet.
+    pub fn new(
+        files: FileSystem,
+        blobs: Blobs,
+        node: Arc<AppNode>,
+        relays: Option<Relays>,
+        iroh_relay: Option<RelayUrl>,
+    ) -> (Self, tokio::sync::mpsc::UnboundedReceiver<HeardFromTool>) {
+        // Without a limit: nothing an open tool's network says is dropped
+        // on its way to whoever shows it, who only hands it on.
+        let (heard, heard_from_tools) = tokio::sync::mpsc::unbounded_channel();
+        let tools = Tools {
+            files,
+            blobs,
+            node,
+            relays,
+            iroh_relay,
             networks: Arc::default(),
-            deliver_ephemeral: parts.deliver_ephemeral,
-            announce_new_operations: parts.announce_new_operations,
-            announce_members_changed: parts.announce_members_changed,
+            heard,
             compiled: Arc::default(),
             changing: Arc::default(),
             change_requests: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
-        }
+        };
+        (tools, heard_from_tools)
     }
 
     pub async fn get(&self, tool_id: NetworkId) -> Result<Arc<Tool>, ToolsError> {

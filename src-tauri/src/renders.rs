@@ -2,7 +2,8 @@
 //! checks it. The files being checked get an address of their own, apart
 //! from the draft on show. The interface is asked to load them in a hidden
 //! frame of a phone's size, and a probe in the page tells it what it found,
-//! which the interface hands back.
+//! which the interface hands back. Whoever reaches the interface reads what
+//! it is asked from a stream, and hands back its answers.
 
 use std::{
     collections::HashMap,
@@ -13,7 +14,7 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
-use tokio::sync::oneshot;
+use tokio::sync::{mpsc, oneshot};
 use tool::ToolBundle;
 use tool_editor::{NotRendered, RenderReport, Renderer};
 
@@ -34,15 +35,12 @@ pub enum PageShown {
     NotRendered(String),
 }
 
-/// Asks the interface to render; fails if it can't be reached.
-pub type AskToRender = Box<dyn Fn(&RenderAsked) -> Result<(), String> + Send + Sync>;
-
 type Waiting = oneshot::Sender<Result<RenderReport, NotRendered>>;
 
-#[derive(Default)]
 pub struct Renders {
-    /// None where there is no interface to render in, as in tests.
-    ask: Option<AskToRender>,
+    /// Nobody reads these where there is no interface to render in, as in
+    /// tests.
+    asked: mpsc::UnboundedSender<RenderAsked>,
     /// By editor id: the request that renders them, and the files.
     being_rendered: Mutex<HashMap<String, (u64, Arc<ToolBundle>)>>,
     waiting: Mutex<HashMap<u64, Waiting>>,
@@ -54,11 +52,19 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Renders {
-    pub fn new(ask: Option<AskToRender>) -> Arc<Self> {
-        Arc::new(Renders {
-            ask,
-            ..Renders::default()
-        })
+    /// The renders, and each draft the interface is asked to render from
+    /// now on: whoever reads them has it rendered, and hands back what it
+    /// found, or that it could not be asked, with `answered`. Once nobody
+    /// reads them, nothing is rendered.
+    pub fn new() -> (Arc<Self>, mpsc::UnboundedReceiver<RenderAsked>) {
+        let (asked, to_render) = mpsc::unbounded_channel();
+        let renders = Renders {
+            asked,
+            being_rendered: Mutex::default(),
+            waiting: Mutex::default(),
+            last_request: AtomicU64::default(),
+        };
+        (Arc::new(renders), to_render)
     }
 
     /// A renderer for the drafts of one editor.
@@ -123,9 +129,6 @@ impl Drop for Forget<'_> {
 impl Renderer for EditorRenderer {
     async fn render(&self, files: &ToolBundle) -> Result<RenderReport, NotRendered> {
         let renders = &self.renders;
-        let Some(ask) = &renders.ask else {
-            return Err(NotRendered("nothing here can show a tool".to_string()));
-        };
         let request = renders.last_request.fetch_add(1, Ordering::Relaxed) + 1;
         let (answer, answered) = oneshot::channel();
         locked(&renders.waiting).insert(request, answer);
@@ -140,7 +143,9 @@ impl Renderer for EditorRenderer {
             request,
             editor_id: self.editor_id.clone(),
         };
-        ask(&asked).map_err(NotRendered)?;
+        if renders.asked.send(asked).is_err() {
+            return Err(NotRendered("nothing here can show a tool".to_string()));
+        }
         // The interface always answers: it holds the page, and lets go of
         // one that stays silent.
         match answered.await {
@@ -163,23 +168,9 @@ mod tests {
         ToolBundle::new(files).unwrap()
     }
 
-    /// Renders whose interface hands each request on to the test.
-    fn rendering() -> (
-        Arc<Renders>,
-        tokio::sync::mpsc::UnboundedReceiver<RenderAsked>,
-    ) {
-        let (asked, requests) = tokio::sync::mpsc::unbounded_channel();
-        let ask: AskToRender = Box::new(move |request| {
-            asked
-                .send(request.clone())
-                .map_err(|error| error.to_string())
-        });
-        (Renders::new(Some(ask)), requests)
-    }
-
     #[tokio::test]
     async fn the_files_are_shown_while_the_interface_renders_them() {
-        let (renders, mut requests) = rendering();
+        let (renders, mut requests) = Renders::new();
         let renderer = renders.for_editor("e1");
         let files = page("<h1>Hola</h1>");
 
@@ -203,7 +194,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_page_the_interface_could_not_show_says_why() {
-        let (renders, mut requests) = rendering();
+        let (renders, mut requests) = Renders::new();
         let renderer = renders.for_editor("e1");
 
         let rendering = tokio::spawn(async move { renderer.render(&page("")).await });
@@ -221,7 +212,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_render_dropped_midway_leaves_nothing() {
-        let (renders, mut requests) = rendering();
+        let (renders, mut requests) = Renders::new();
         let renderer = renders.for_editor("e1");
 
         let rendering = tokio::spawn(async move { renderer.render(&page("x")).await });
@@ -237,7 +228,9 @@ mod tests {
 
     #[tokio::test]
     async fn without_an_interface_nothing_is_rendered() {
-        let renderer = Renders::new(None).for_editor("e1");
+        let (renders, nobody_reads) = Renders::new();
+        drop(nobody_reads);
+        let renderer = renders.for_editor("e1");
 
         let rendered = renderer.render(&page("x")).await;
 

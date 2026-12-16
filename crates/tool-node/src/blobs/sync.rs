@@ -15,9 +15,9 @@ use std::{
 use futures::StreamExt;
 use iroh::EndpointId;
 use iroh_blobs::{Hash, api::downloader::Downloader};
-use tokio::sync::broadcast;
+use tokio::sync::broadcast::{self, error::RecvError};
 use tool::{Author, BlobHash, BundleHash};
-use tool_store::ToolStore;
+use tool_store::{StoreEvent, ToolStore};
 
 use super::{
     blob_hash,
@@ -45,6 +45,19 @@ pub(super) struct BlobSync {
     /// The blobs the relay is known to hold, for as long as the node runs:
     /// it is not asked about them again.
     on_relay: Arc<Mutex<HashSet<Hash>>>,
+}
+
+/// Resolves once the store takes an operation in, valid yet or not: its
+/// blobs are fetched before it is. Never if the store is gone.
+async fn an_operation_taken_in(events: &mut broadcast::Receiver<StoreEvent>) {
+    loop {
+        match events.recv().await {
+            // Some went unheard: one of them was an operation taken in.
+            Ok(StoreEvent::OperationTakenIn) | Err(RecvError::Lagged(_)) => return,
+            Ok(_) => {}
+            Err(RecvError::Closed) => std::future::pending().await,
+        }
+    }
 }
 
 impl BlobSync {
@@ -79,12 +92,12 @@ impl BlobSync {
     }
 
     pub(super) async fn run(self) {
-        let mut taken_in = self.store.taken_in();
+        let mut events = self.store.events();
         let mut retries = Retries::default();
         loop {
-            // Seen before looking, so what is taken in meanwhile is not
-            // missed.
-            taken_in.borrow_and_update();
+            // Everything so far counts as seen before looking, so what is
+            // taken in meanwhile is not missed.
+            events = events.resubscribe();
             match self.reconcile(&mut retries).await {
                 // What arrived may be a bundle's list, whose files are
                 // needed from now on.
@@ -96,7 +109,7 @@ impl BlobSync {
             let rest = retries.next().map_or(LOOK_AGAIN_EVERY, |at| {
                 at.saturating_duration_since(now).min(LOOK_AGAIN_EVERY)
             });
-            let _ = tokio::time::timeout(rest, taken_in.changed()).await;
+            let _ = tokio::time::timeout(rest, an_operation_taken_in(&mut events)).await;
         }
     }
 

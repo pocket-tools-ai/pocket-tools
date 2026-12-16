@@ -7,16 +7,11 @@ mod updates;
 pub use updates::{Update, published_by_its_author};
 
 use p2panda::{operation::Header, streams::StreamPublisher};
-use tokio::sync::broadcast;
-use tool::{Author, TopicId, VERSIONS_TOPIC_TYPE};
-use tool_store::{
-    ChangeRequest, ReceivedVersionOp, StoreError, ToolStore, Topic, Version, VersionOp,
-    VersionsEvent,
-};
+use tool::{Author, TopicId};
+use tool_store::{ChangeRequest, ReceivedVersionOp, StoreError, ToolStore, Version, VersionOp};
 
 use crate::{
     Blobs, ToolNodeError,
-    ephemeral::Ephemeral,
     open_topic::OpenTopic,
     p2panda_ids::{author, op_hash},
     relay::NodeRelay,
@@ -39,22 +34,12 @@ impl VersionsTopic {
         store: &ToolStore,
         blobs: &Blobs,
         relay: &NodeRelay,
-        ephemeral: &Ephemeral,
         me: Author,
     ) -> Result<Self, ToolNodeError> {
         let (store, blobs, relay) = (store.clone(), blobs.clone(), relay.clone());
         let topic_id = store.versions_topic_id();
-        let (mut topic, operations, ephemeral_messages) =
-            OpenTopic::open(p2panda, topic_id).await?;
+        let (mut topic, operations) = OpenTopic::open(p2panda, topic_id).await?;
         topic.attach(take_in_what_arrives(store.clone(), topic_id, operations));
-        // No short-lived message is of the versions topic's type, so none
-        // is ever accepted there.
-        let without_message_types = Topic {
-            id: topic_id,
-            topic_type: VERSIONS_TOPIC_TYPE.to_string(),
-            key: String::new(),
-        };
-        topic.attach(ephemeral.listen(without_message_types, None, ephemeral_messages));
         Ok(VersionsTopic {
             topic,
             store,
@@ -73,13 +58,6 @@ impl VersionsTopic {
     /// Every change request, each as the author answered it, oldest first.
     pub fn list_change_requests(&self) -> Result<Vec<ChangeRequest>, StoreError> {
         self.store.versions.change_requests()
-    }
-
-    /// Each version, change request and decline that becomes valid from now
-    /// on. What is there already is read with `list_versions` and
-    /// `list_change_requests`.
-    pub fn events(&self) -> broadcast::Receiver<VersionsEvent> {
-        self.store.versions.events()
     }
 
     /// Whether this device can write in the tool's own topics: the author

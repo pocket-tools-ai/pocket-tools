@@ -8,7 +8,7 @@ use std::{collections::HashSet, sync::Arc};
 use p2panda::{RelayUrl, VerifyingKey};
 use tokio::{sync::broadcast::error::RecvError, task::AbortHandle};
 use tool::Author;
-use tool_store::{ToolStore, VersionsEvent};
+use tool_store::{StoreEvent, ToolStore};
 
 use crate::p2panda_ids::verifying_key;
 
@@ -23,8 +23,7 @@ pub(crate) fn dial_authors(
 ) -> AbortHandle {
     let dialing = tokio::spawn(async move {
         // Listening before reading, so nobody who arrives in between is missed.
-        let mut new_operations = store.logs.new_operations();
-        let mut versions_events = store.versions.events();
+        let mut events = store.events();
         let mut dialed = Dialed::default();
         let dial = async |author: VerifyingKey| {
             if let Err(error) = p2panda.insert_bootstrap(author, relay.clone()).await {
@@ -35,18 +34,18 @@ pub(crate) fn dial_authors(
             dial(author).await;
         }
         loop {
-            let heard = tokio::select! {
-                new = new_operations.recv() => new.map(|new| Some(new.author)),
-                event = versions_events.recv() => event.map(|event| match event {
-                    VersionsEvent::ChangeRequested(request) => Some(request.author),
-                    // Only the tool's author publishes these.
-                    VersionsEvent::VersionPublished(_)
-                    | VersionsEvent::ChangeRequestDeclined { .. } => None,
-                }),
-            };
-            let authors = match heard {
-                Ok(Some(author)) => dialed.first_time(&[author], &me),
-                Ok(None) => continue,
+            let authors = match events.recv().await {
+                Ok(StoreEvent::LogGrew(new)) => dialed.first_time(&[new.author], &me),
+                Ok(StoreEvent::ChangeRequested(request)) => {
+                    dialed.first_time(&[request.author], &me)
+                }
+                // Only the tool's author publishes these, and whoever wrote
+                // an operation that is not valid yet is not dialed for it.
+                Ok(
+                    StoreEvent::VersionPublished(_)
+                    | StoreEvent::ChangeRequestDeclined { .. }
+                    | StoreEvent::OperationTakenIn,
+                ) => continue,
                 // Some went unheard: whoever wrote them is in the store.
                 Err(RecvError::Lagged(_)) => dialed.not_yet(&store, &me),
                 Err(RecvError::Closed) => break,
