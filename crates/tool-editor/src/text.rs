@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 
 use tool::ToolBundle;
 
-use crate::tools::kept_by_the_app;
+use crate::draft::kept_by_the_app;
 
 /// Larger files are libraries nobody should read or rewrite line by line.
 const MAX_READABLE_BYTES: usize = 100 * 1024;

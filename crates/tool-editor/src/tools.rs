@@ -4,10 +4,11 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tool::{GENESIS_PATH, HISTORY_DIR, Tool, ToolBundle};
+use tool::{Tool, ToolBundle};
 
 use crate::{
-    check::check,
+    check::{CheckReport, check},
+    draft::Draft,
     model::ToolSpec,
     render::Renderer,
     templates::{self, TEMPLATE_NAMES},
@@ -17,6 +18,7 @@ use crate::{
 /// What the draft's own files may weigh together. The app's limits on a
 /// version are looser; this keeps a model from filling the phone.
 const MAX_DRAFT_BYTES: usize = 4 * 1024 * 1024;
+const START_IT: &str = "\n\nThe tool is still blank. Start it from the template that suits what is asked with `start_from_template`, read its AGENTS.md, and make it what was asked.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -26,19 +28,17 @@ pub(crate) enum Mode {
     Question,
 }
 
-/// The files a request works on. They replace the editor's draft only if
-/// the request finishes.
-pub(crate) struct Draft {
+/// One request's work on a copy of the draft's files, which become the
+/// draft's only if the request finishes.
+pub(crate) struct Attempt<'a> {
+    pub(crate) mode: Mode,
     pub(crate) files: ToolBundle,
     /// Nothing changed since the check last passed, or since the request
     /// began.
-    pub(crate) checked: bool,
-}
-
-/// The genesis and the earlier rules are the app's to write: whatever a
-/// version's files say, the app puts its own in.
-pub(crate) fn kept_by_the_app(path: &str) -> bool {
-    path == GENESIS_PATH || path.starts_with(HISTORY_DIR)
+    checked: bool,
+    /// The version the files are checked as coming after.
+    running: &'a Arc<Tool>,
+    renderer: &'a dyn Renderer,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -284,50 +284,77 @@ fn started_from_template(blank: &ToolBundle, template: &str) -> Result<ToolBundl
     Ok(ToolBundle::new(files).expect("a template's paths are plain"))
 }
 
-/// Does what the model asked for. What it answers goes back to the model,
-/// as does why it could not be done.
-pub(crate) async fn run(
-    name: &str,
-    input: &Value,
-    draft: &mut Draft,
-    running: &Arc<Tool>,
-    renderer: &dyn Renderer,
-    mode: Mode,
-) -> Result<String, String> {
-    let told_why = |error: TextError| error.to_string();
-    let changed = match Call::parse(name, input, mode)? {
-        Call::ListFiles => return Ok(listing(&draft.files)),
-        Call::ReadFile { path } => return text::read(&draft.files, &path).map_err(told_why),
-        Call::Check => {
-            let checked = check(&draft.files, running, renderer).await;
-            draft.checked = checked.report.valid;
-            return Ok(checked.told());
+impl<'a> Attempt<'a> {
+    pub(crate) fn on(draft: &'a Draft, mode: Mode, renderer: &'a dyn Renderer) -> Self {
+        Attempt {
+            mode,
+            files: draft.files().clone(),
+            checked: true,
+            running: &draft.running,
+            renderer,
         }
-        Call::StartFromTemplate { template } => {
-            let started = started_from_template(&draft.files, &template)?;
-            let answer = format!(
-                "The tool is now a copy of the {template} template. Read AGENTS.md before changing it. Its files:\n{}",
-                listing(&started)
-            );
-            draft.files = started;
-            draft.checked = false;
-            return Ok(answer);
-        }
-        Call::WriteFile { path, contents } => text::written(&draft.files, &path, &contents),
-        Call::EditFile { path, old, new } => {
-            text::edited(&draft.files, &path, &old, &new).map_err(told_why)?
-        }
-        Call::DeleteFile { path } => text::deleted(&draft.files, &path).map_err(told_why)?,
-    };
-    let bytes: usize = changed.files().values().map(Vec::len).sum();
-    if bytes > MAX_DRAFT_BYTES {
-        return Err(format!(
-            "that would make the tool {bytes} bytes; it may weigh {MAX_DRAFT_BYTES}"
-        ));
     }
-    draft.files = changed;
-    draft.checked = false;
-    Ok("done".to_string())
+
+    /// What a request is sent with: the files there are, and for a change
+    /// to a tool that is still blank, how to start it.
+    pub(crate) fn as_it_begins(&self) -> String {
+        let start_it = match self.mode {
+            Mode::Change if templates::is_blank(&self.files) => START_IT,
+            _ => "",
+        };
+        format!(
+            "{start_it}\n\nThe tool's files now:\n{}",
+            listing(&self.files)
+        )
+    }
+
+    async fn check(&mut self) -> CheckReport {
+        let checked = check(&self.files, self.running, self.renderer).await;
+        self.checked = checked.report.valid;
+        checked
+    }
+
+    /// The check's report, unless what the attempt changed passes it.
+    pub(crate) async fn failing_check(&mut self) -> Option<CheckReport> {
+        if self.checked {
+            return None;
+        }
+        let checked = self.check().await;
+        (!self.checked).then_some(checked)
+    }
+
+    /// Does what the model asked for. What it answers goes back to the
+    /// model, as does why it could not be done.
+    pub(crate) async fn run(&mut self, name: &str, input: &Value) -> Result<String, String> {
+        let told_why = |error: TextError| error.to_string();
+        let changed = match Call::parse(name, input, self.mode)? {
+            Call::ListFiles => return Ok(listing(&self.files)),
+            Call::ReadFile { path } => return text::read(&self.files, &path).map_err(told_why),
+            Call::Check => return Ok(self.check().await.told()),
+            Call::StartFromTemplate { template } => {
+                self.files = started_from_template(&self.files, &template)?;
+                self.checked = false;
+                return Ok(format!(
+                    "The tool is now a copy of the {template} template. Read AGENTS.md before changing it. Its files:\n{}",
+                    listing(&self.files)
+                ));
+            }
+            Call::WriteFile { path, contents } => text::written(&self.files, &path, &contents),
+            Call::EditFile { path, old, new } => {
+                text::edited(&self.files, &path, &old, &new).map_err(told_why)?
+            }
+            Call::DeleteFile { path } => text::deleted(&self.files, &path).map_err(told_why)?,
+        };
+        let bytes: usize = changed.files().values().map(Vec::len).sum();
+        if bytes > MAX_DRAFT_BYTES {
+            return Err(format!(
+                "that would make the tool {bytes} bytes; it may weigh {MAX_DRAFT_BYTES}"
+            ));
+        }
+        self.files = changed;
+        self.checked = false;
+        Ok("done".to_string())
+    }
 }
 
 #[cfg(test)]
