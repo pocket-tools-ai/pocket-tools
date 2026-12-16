@@ -4,10 +4,10 @@
 //! if it had arrived, under a hash made up here.
 
 use serde_json::Value;
-use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
+use tool::{Author, BlobHash, OpHash, RulesHash, TopicId};
 
 use crate::{
-    ReceivedOp, ReceivedVersionOp, StoreError, ToolStore, VersionOp, operations::now_micros,
+    ReceivedVersionOp, StoreError, ToolStore, VersionOp, draft::now_micros, operations::queries,
 };
 
 /// Stands for the hash a signed operation has: no two operations taken in
@@ -27,22 +27,10 @@ impl ToolStore {
         payload: Value,
         blobs: Vec<BlobHash>,
     ) -> Result<OpHash, StoreError> {
-        let deps = self
-            .operations
-            .prepare(topic, author, op_type, &payload, &blobs)?;
-        let seq = self.operations.next_seq(topic, author)?;
-        let timestamp = now_micros();
-        let hash = made_up_hash(topic, author, seq, timestamp);
-        let op = Op {
-            hash,
-            author: *author,
-            timestamp,
-            op_type: op_type.to_string(),
-            payload,
-            blobs,
-            rules: self.tool().rules_hash(),
-        };
-        self.receive(topic, &ReceivedOp { seq, deps, op })?;
+        let draft = self.draft(topic, author, op_type, payload, blobs)?;
+        let seq = queries::next_seq(&self.database.lock().connection, topic, author)?;
+        let hash = made_up_hash(topic, author, seq, draft.timestamp);
+        self.receive(topic, &draft.signed(hash, *author, seq))?;
         Ok(hash)
     }
 

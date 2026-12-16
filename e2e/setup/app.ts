@@ -3,8 +3,15 @@ import { createWriteStream } from 'node:fs';
 import path from 'node:path';
 import { remote } from 'webdriverio';
 
+import type { ToolApiForTests } from '../../ui/src/lib/e2e.ts';
 import { freePort, untilListening } from './ports.ts';
 import type { Relay } from './relay.ts';
+
+declare global {
+	interface Window {
+		toolApiForTests: ToolApiForTests;
+	}
+}
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const TARGET = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, 'target');

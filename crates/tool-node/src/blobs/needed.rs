@@ -26,7 +26,7 @@ pub(super) async fn needed(
     me: &Author,
 ) -> Result<BTreeMap<Hash, NamedIn>, StoreError> {
     let mut needed = BTreeMap::new();
-    for named in store.operations.blobs_named()? {
+    for named in store.blobs_named()? {
         needed.entry(iroh_hash(named.blob)).or_insert(NamedIn {
             topic: named.topic,
             author: named.author,

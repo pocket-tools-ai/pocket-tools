@@ -31,7 +31,7 @@ impl ToolStore {
         payload: Value,
     ) -> Result<Vec<u8>, StoreError> {
         let topic_type = self
-            .operations
+            .topics
             .topic_type(topic_id)?
             .ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?;
         if !self.versions.can_write()? {

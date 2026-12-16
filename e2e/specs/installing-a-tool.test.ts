@@ -1,72 +1,25 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { after, before, describe, it } from 'node:test';
+import { describe } from 'node:test';
 
-import { App } from '../setup/app.ts';
+import type { App } from '../setup/app.ts';
+import { temporaryDevices } from '../setup/devices.ts';
 import {
-	SYNC_TIMEOUT,
-	addItem,
 	agreeToInstall,
 	dialog,
 	leaveTool,
 	openTool,
 	sharedLink,
 	toolAction,
-	toolFile,
-	topicRef,
-	untilTexts,
 	untilToolShown,
-} from '../setup/flows.ts';
-import { type Relay, localRelay } from '../setup/relay.ts';
+} from '../setup/gestures.ts';
+import { addItem, topicRef, untilTexts } from '../setup/tool-api.ts';
+import { toolFile } from '../setup/tool-files.ts';
 
 describe('a tool, from its link to everyone using it', () => {
-	let dir: string;
-	let martasDevice: string;
-	let joansDevice: string;
-	let relay: Relay;
-	let marta: App | undefined;
-	let joan: App | undefined;
-
-	before(async () => {
-		dir = await mkdtemp(path.join(tmpdir(), 'eines-e2e-'));
-		martasDevice = path.join(dir, 'marta');
-		joansDevice = path.join(dir, 'joan');
-		await mkdir(martasDevice);
-		await mkdir(joansDevice);
-		relay = localRelay();
-		console.log(`Logs and data are in ${dir}`);
-	});
-
-	let failed = false;
-
-	/** Each step builds on the last, so after one fails the rest are skipped,
-	 * and what each app showed is kept beside the logs. */
-	function step(name: string, run: () => Promise<void>) {
-		it(name, async t => {
-			if (failed) return t.skip('an earlier step failed');
-			try {
-				await run();
-			} catch (error) {
-				failed = true;
-				for (const [who, app] of [
-					['marta', marta],
-					['joan', joan],
-				] as const) {
-					await app?.browser
-						.saveScreenshot(path.join(dir, `${who}-at-failure.png`))
-						.catch(() => {});
-				}
-				throw error;
-			}
-		});
-	}
-
-	after(async () => {
-		await marta?.quit();
-		await joan?.quit();
-	});
+	const devices = temporaryDevices();
+	const { step } = devices;
+	let marta: App;
+	let joan: App;
 
 	/** As a person opens a tool's link while the app runs. */
 	async function openLink(app: App, link: string) {
@@ -77,49 +30,40 @@ describe('a tool, from its link to everyone using it', () => {
 	}
 
 	step('a new person gets an empty launcher', async () => {
-		marta = await App.launch(martasDevice, relay);
+		marta = await devices.launch('marta');
 		await marta.page('launcher-empty');
 	});
 
 	step('adds a tool from its file', async () => {
-		await openLink(marta!, toolFile('shopping-list', dir));
-		await agreeToInstall(marta!);
-		await untilToolShown(marta!, 30_000);
-		await leaveTool(marta!);
-		await marta!.page('launcher-page');
-		assert.equal((await marta!.$('tool-tile').getText()).trim(), 'Compra');
+		await openLink(marta, toolFile('shopping-list', devices.dir));
+		await agreeToInstall(marta);
+		await untilToolShown(marta, 30_000);
+		await leaveTool(marta);
+		await marta.page('launcher-page');
+		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');
 	});
 
 	step('keeps what is added in the tool', async () => {
-		await openTool(marta!);
-		await addItem(marta!, await topicRef(marta!, 'items'), 'pomes');
-		await untilTexts(
-			marta!,
-			await topicRef(marta!, 'items'),
-			['pomes'],
-			10_000,
-		);
-		await leaveTool(marta!);
-		await marta!.page('launcher-page');
+		await openTool(marta);
+		await addItem(marta, await topicRef(marta, 'items'), 'pomes');
+		await untilTexts(marta, await topicRef(marta, 'items'), ['pomes'], 10_000);
+		await leaveTool(marta);
+		await marta.page('launcher-page');
 	});
 
 	step('someone else opening the same link sees what is in it', async () => {
-		// As the system passes a link it hands to the app.
-		joan = await App.launch(joansDevice, relay, [await sharedLink(marta!)]);
-		await agreeToInstall(joan, SYNC_TIMEOUT);
-		await untilToolShown(joan, 60_000);
+		joan = await devices.launchToInstall('joan', await sharedLink(marta));
 		await untilTexts(joan, await topicRef(joan, 'items'), ['pomes']);
 	});
 
 	step('what one adds reaches the other', async () => {
-		await openTool(marta!);
-		await addItem(joan!, await topicRef(joan!, 'items'), 'pa');
-		await untilTexts(marta!, await topicRef(marta!, 'items'), ['pa', 'pomes']);
+		await openTool(marta);
+		await addItem(joan, await topicRef(joan, 'items'), 'pa');
+		await untilTexts(marta, await topicRef(marta, 'items'), ['pa', 'pomes']);
 	});
 
 	step('everything is still there after reopening the app', async () => {
-		await marta!.quit();
-		marta = await App.launch(martasDevice, relay);
+		marta = await devices.launch('marta');
 		await marta.page('launcher-page');
 		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');
 		await openTool(marta);
@@ -136,44 +80,40 @@ describe('a tool, from its link to everyone using it', () => {
 	step(
 		'a file of something that is not a working tool is refused',
 		async () => {
-			await openLink(marta!, toolFile('broken-list', dir));
+			await openLink(marta, toolFile('broken-list', devices.dir));
 			// The "getting the tool" dialog is still fading out when the refusal opens.
-			await marta!.browser.waitUntil(
+			await marta.browser.waitUntil(
 				() =>
-					marta!.browser.execute(() =>
+					marta.browser.execute(() =>
 						[
 							...document.querySelectorAll('.dialog.modal-in .dialog-text'),
 						].some(text => text.textContent?.includes('not a tool that works')),
 					),
 				{ timeout: 15_000, timeoutMsg: 'the link was never refused' },
 			);
-			await marta!.browser
+			await marta.browser
 				.$('.dialog.modal-in:not(.modal-out) .dialog-button')
 				.click();
 			assert.equal(
-				(await marta!.browser.$$('[data-testid="tool-tile"]')).length,
+				(await marta.browser.$$('[data-testid="tool-tile"]')).length,
 				1,
 			);
 		},
 	);
 
 	step('a deleted tool stays deleted', async () => {
-		await toolAction(marta!, 'delete');
-		await dialog(marta!).$$('.dialog-button')[1].click();
-		await marta!.page('launcher-empty');
-		await marta!.quit();
-		marta = await App.launch(martasDevice, relay);
+		await toolAction(marta, 'delete');
+		await dialog(marta).$$('.dialog-button')[1].click();
+		await marta.page('launcher-empty');
+		marta = await devices.launch('marta');
 		await marta.page('launcher-empty');
 	});
 
 	step('a tool file opened with the app is installed', async () => {
-		await marta!.quit();
-		// As the system passes a file it opens with the app.
-		marta = await App.launch(martasDevice, relay, [
-			toolFile('shopping-list', dir),
-		]);
-		await agreeToInstall(marta);
-		await untilToolShown(marta, 30_000);
+		marta = await devices.launchToInstall(
+			'marta',
+			toolFile('shopping-list', devices.dir),
+		);
 		await leaveTool(marta);
 		await marta.page('launcher-page');
 		assert.equal((await marta.$('tool-tile').getText()).trim(), 'Compra');

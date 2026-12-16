@@ -8,7 +8,7 @@ use tool_store::{Database, ReceivedOp, ToolStore, TopicId};
 fn list() -> (ToolStore, TopicId) {
     let database = Database::open_in_memory().unwrap();
     let store = released(ToolStore::new(list_tool(""), database).unwrap());
-    let topic = store.operations.topic("items", "").unwrap().id;
+    let topic = store.topics.topic("items", "").unwrap().id;
     (store, topic)
 }
 
@@ -40,8 +40,8 @@ fn ops(names: &[&str]) -> Vec<OpHash> {
 
 fn valid(store: &ToolStore, topic: &TopicId) -> Vec<OpHash> {
     let mut hashes: Vec<OpHash> = store
-        .operations
-        .logs(topic)
+        .logs
+        .whole_logs(topic)
         .unwrap()
         .into_iter()
         .flat_map(|log| log.ops)
@@ -52,7 +52,7 @@ fn valid(store: &ToolStore, topic: &TopicId) -> Vec<OpHash> {
 }
 
 fn is_refused(store: &ToolStore, op: &str) -> bool {
-    let named = store.operations.blobs_named().unwrap();
+    let named = store.blobs_named().unwrap();
     !named.iter().any(|named| named.blob == blob_of(op))
 }
 

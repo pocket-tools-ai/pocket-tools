@@ -22,7 +22,7 @@ pub(crate) fn dial_authors(
 ) -> AbortHandle {
     let dialing = tokio::spawn(async move {
         // Listening before reading, so nobody who arrives in between is missed.
-        let mut new_operations = store.operations.new_operations();
+        let mut new_operations = store.logs.new_operations();
         let mut versions_events = store.versions.events();
         let mut dialed = Dialed::default();
         let dial = async |author: VerifyingKey| {

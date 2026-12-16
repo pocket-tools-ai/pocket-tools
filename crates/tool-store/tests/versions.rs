@@ -10,7 +10,7 @@ use serde_json::json;
 use tool::{Author, BundleHash, GenesisNonce, OpHash, RulesHash, Tool, ToolBundle};
 use tool_store::{
     Database, Op, ReceivedOp, ReceivedVersionOp, Rejection, RequestState, StoreError, ToolStore,
-    TopicId, VersionOp,
+    TopicId, VersionOp, VersionsEvent,
 };
 
 /// Who made the list.
@@ -163,13 +163,13 @@ fn add_item(hash: &str, seq: u64, text: &str, under: RulesHash, deps: &[&str]) -
 }
 
 fn items(store: &ToolStore) -> TopicId {
-    store.operations.topic("items", "").unwrap().id
+    store.topics.topic("items", "").unwrap().id
 }
 
 fn hashes(store: &ToolStore, topic: &TopicId) -> Vec<OpHash> {
     let mut hashes: Vec<OpHash> = store
-        .operations
-        .logs(topic)
+        .logs
+        .whole_logs(topic)
         .unwrap()
         .into_iter()
         .flat_map(|log| log.ops)
@@ -276,8 +276,8 @@ fn the_versions_topic_is_not_one_of_the_tools() {
     release(&store, "v1", 0, &first());
     items(&store);
     let listed: Vec<String> = store
-        .operations
-        .topics()
+        .topics
+        .subscribed()
         .unwrap()
         .into_iter()
         .map(|t| t.topic_type)
@@ -285,23 +285,21 @@ fn the_versions_topic_is_not_one_of_the_tools() {
     assert_eq!(listed, vec!["items"]);
     let versions = store.versions_topic_id();
     // A tool can't write a version as if it were one of its operations.
-    let forged = store
-        .operations
-        .prepare(&versions, &author(AUTHOR), "version", &json!({}), &[]);
+    let forged = store.draft(&versions, &author(AUTHOR), "version", json!({}), Vec::new());
     assert!(matches!(forged, Err(StoreError::UnknownTopic(_))));
-    assert!(store.operations.topic("$versions", "").is_err());
+    assert!(store.topics.topic("$versions", "").is_err());
 }
 
 #[test]
 fn nothing_is_written_or_read_until_a_version_has_its_rules() {
     let store = store(first());
     let topic = items(&store);
-    let unready = store.operations.prepare(
+    let unready = store.draft(
         &topic,
         &author(ANNA),
         "add-item",
-        &json!({ "text": "pa" }),
-        &[],
+        json!({ "text": "pa" }),
+        Vec::new(),
     );
     assert!(matches!(unready, Err(StoreError::NoVersion)));
 
@@ -314,16 +312,15 @@ fn nothing_is_written_or_read_until_a_version_has_its_rules() {
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
 
     let prepared = store
-        .operations
-        .prepare(
+        .draft(
             &topic,
             &author(ANNA),
             "add-item",
-            &json!({ "text": "ous" }),
-            &[],
+            json!({ "text": "ous" }),
+            Vec::new(),
         )
         .unwrap();
-    assert_eq!(prepared, op_hashes(&["a1"]));
+    assert_eq!(prepared.deps, op_hashes(&["a1"]));
 }
 
 #[test]
@@ -363,8 +360,8 @@ fn each_operation_is_validated_by_the_rules_it_names() {
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
     // A tool tells them apart by the rules each was written under.
     let read = store
-        .operations
-        .logs(&topic)
+        .logs
+        .whole_logs(&topic)
         .unwrap()
         .remove(0)
         .ops
@@ -375,12 +372,12 @@ fn each_operation_is_validated_by_the_rules_it_names() {
         vec![read.rules]
     );
     // What this device writes is under its own bundle's rules.
-    let refused = store.operations.prepare(
+    let refused = store.draft(
         &topic,
         &author(ANNA),
         "add-item",
-        &json!({ "text": long }),
-        &[],
+        json!({ "text": long }),
+        Vec::new(),
     );
     assert!(matches!(
         refused,
@@ -388,13 +385,12 @@ fn each_operation_is_validated_by_the_rules_it_names() {
     ));
     assert!(
         store
-            .operations
-            .prepare(
+            .draft(
                 &topic,
                 &author(ANNA),
                 "add-item",
-                &json!({ "text": "pa" }),
-                &[]
+                json!({ "text": "pa" }),
+                Vec::new(),
             )
             .is_ok()
     );
@@ -439,16 +435,15 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
         assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
         // It keeps writing under its own rules, building on what it reads.
         let prepared = store
-            .operations
-            .prepare(
+            .draft(
                 &topic,
                 &author(ANNA),
                 "add-item",
-                &json!({ "text": "un text llarg" }),
-                &[],
+                json!({ "text": "un text llarg" }),
+                Vec::new(),
             )
             .unwrap();
-        assert_eq!(prepared, op_hashes(&["a1"]));
+        assert_eq!(prepared.deps, op_hashes(&["a1"]));
         topic
     };
     // The device moves to the new version's bundle: what waited is
@@ -597,6 +592,55 @@ fn anyone_but_the_author_asks_for_changes() {
 }
 
 #[test]
+fn what_arrives_before_what_it_builds_on_is_held_until_that_is_valid() {
+    let store = store(first());
+    let receive = |op: &ReceivedVersionOp| store.receive_version(op).unwrap();
+    let mut events = store.versions.events();
+
+    // Made on a version that has not arrived, and answered before it has.
+    receive(&change_request("r1", ANNA, 0, "v1"));
+    receive(&accepting("v2", 1, &restyled(), "r1"));
+    assert!(store.versions.published().unwrap().is_empty());
+    assert!(store.versions.change_requests().unwrap().is_empty());
+    assert!(events.try_recv().is_err());
+
+    release(&store, "v1", 0, &first());
+    let published: Vec<OpHash> = store
+        .versions
+        .published()
+        .unwrap()
+        .into_iter()
+        .map(|version| version.hash)
+        .collect();
+    assert_eq!(published, [op_hash("v1"), op_hash("v2")]);
+    let requests = store.versions.change_requests().unwrap();
+    assert_eq!(requests.len(), 1);
+    assert_eq!(requests[0].state, RequestState::Accepted);
+    // Each is told after what it builds on.
+    let told: Vec<&str> = std::iter::from_fn(|| events.try_recv().ok())
+        .map(|event| match event {
+            VersionsEvent::VersionPublished(version) if version.accepts.is_none() => "v1",
+            VersionsEvent::VersionPublished(_) => "v2",
+            VersionsEvent::ChangeRequested(_) => "r1",
+            VersionsEvent::ChangeRequestDeclined { .. } => "declined",
+        })
+        .collect();
+    assert_eq!(told, ["v1", "r1", "v2"]);
+
+    // Whatever builds on a refused one is refused when it arrives or after.
+    receive(&change_request("r2", "bernat", 1, "v2"));
+    receive(&in_versions(
+        "x0",
+        "bernat",
+        0,
+        VersionOp::Decline {
+            declines: op_hash("r1"),
+        },
+    ));
+    assert_eq!(store.versions.change_requests().unwrap().len(), 1);
+}
+
+#[test]
 fn the_author_publishes_versions_and_does_not_ask() {
     let store = store(first());
     release(&store, "v1", 0, &first());
@@ -724,10 +768,10 @@ fn a_topic_type_the_rules_dropped_can_not_be_opened() {
     );
     let reopened = ToolStore::new(things, database()).unwrap();
     assert!(matches!(
-        reopened.operations.topic("items", ""),
+        reopened.topics.topic("items", ""),
         Err(StoreError::UnknownTopicType(_))
     ));
-    assert!(reopened.operations.topics().unwrap().is_empty());
+    assert!(reopened.topics.subscribed().unwrap().is_empty());
 }
 
 #[test]

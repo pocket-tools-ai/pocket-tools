@@ -10,8 +10,7 @@ use tokio_stream::StreamExt;
 use tool::{Author, BlobHash, LogId, OpHash, TopicId};
 
 use crate::{
-    Blobs, Envelope, Log, LoggedOp, OperationsStore, StoreError, ToolNodeError, ToolStore, Topic,
-    TopicLog,
+    Blobs, Envelope, Log, LoggedOp, Logs, StoreError, ToolNodeError, ToolStore, Topic, TopicLog,
     envelope::{draft, take_in},
     ephemeral::Ephemeral,
     open_topic::{OpenTopic, OpenTopics},
@@ -60,7 +59,7 @@ impl ToolTopics {
             open,
             logs: TopicLogs {
                 id,
-                operations: self.store.operations.clone(),
+                logs: self.store.logs.clone(),
             },
         }
     }
@@ -104,7 +103,7 @@ impl ToolTopics {
 /// What this device has of one of the tool's own topics, private or not.
 pub struct TopicLogs {
     pub(crate) id: TopicId,
-    pub(crate) operations: OperationsStore,
+    pub(crate) logs: Logs,
 }
 
 impl TopicLogs {
@@ -114,18 +113,18 @@ impl TopicLogs {
 
     /// Every author's log in the topic, as they are now.
     pub fn logs(&self) -> Result<Vec<Log>, StoreError> {
-        self.operations.logs(&self.id)
+        self.logs.whole_logs(&self.id)
     }
 
     /// What an operation this device has builds on: the topic's heads its
     /// author had seen.
     pub fn builds_on(&self, op: &OpHash) -> Result<Vec<OpHash>, StoreError> {
-        self.operations.builds_on(op)
+        self.logs.builds_on(op)
     }
 
     /// Every log of the topic with its length.
     pub fn all_logs(&self) -> Result<Vec<TopicLog>, StoreError> {
-        self.operations.all_logs_for_topic(&self.id)
+        self.logs.all_logs_for_topic(&self.id)
     }
 
     /// The log's operations at positions `start` up to, not including, `end`.
@@ -135,7 +134,7 @@ impl TopicLogs {
         start: u64,
         end: u64,
     ) -> Result<Vec<LoggedOp>, StoreError> {
-        self.operations.get_log(&self.id, log_id, start, end)
+        self.logs.get_log(&self.id, log_id, start, end)
     }
 
     /// The log's operations whose timestamp is `start` or later and before
@@ -146,8 +145,7 @@ impl TopicLogs {
         start: Option<u64>,
         end: Option<u64>,
     ) -> Result<Vec<LoggedOp>, StoreError> {
-        self.operations
-            .get_log_by_timestamp(&self.id, log_id, start, end)
+        self.logs.get_log_by_timestamp(&self.id, log_id, start, end)
     }
 }
 

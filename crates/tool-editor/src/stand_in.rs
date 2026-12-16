@@ -81,10 +81,10 @@ fn has_no_rules(tool: &Tool) -> bool {
 }
 
 fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError> {
-    if store.operations.is_private(&topic.topic_type)? {
-        store.operations.space(&topic.topic_type, topic.id)
+    if store.topics.is_private(&topic.topic_type)? {
+        store.topics.space(&topic.topic_type, topic.id)
     } else {
-        store.operations.topic(&topic.topic_type, &topic.key)
+        store.topics.topic(&topic.topic_type, &topic.key)
     }
 }
 
@@ -149,7 +149,7 @@ impl StandIn {
         };
         let store = store_over(tool.clone(), data)?;
         if rules_changed {
-            for topic in self.store.operations.topics()? {
+            for topic in self.store.topics.subscribed()? {
                 // Unless the draft dropped its type.
                 let _ = subscribe_again(&store, &topic);
             }
@@ -182,7 +182,7 @@ impl StandIn {
     }
 
     fn is_private(&self, topic_id: &TopicId) -> Result<bool, StandInError> {
-        let topic_type = self.store.operations.topic_type(topic_id)?;
+        let topic_type = self.store.topics.topic_type(topic_id)?;
         let topic_type =
             topic_type.ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?;
         Ok(self.store.tool().is_private(&topic_type) == Some(true))
@@ -219,7 +219,7 @@ impl StandIn {
         Ok(match call {
             HostCall::Me {} => json!(self.me),
             HostCall::Topic { topic_type, key } => {
-                json!(self.store.operations.topic(&topic_type, &key)?.id)
+                json!(self.store.topics.topic(&topic_type, &key)?.id)
             }
             HostCall::StoreBlob {
                 bytes,
@@ -250,7 +250,7 @@ impl StandIn {
                 topic_type,
                 topic_id,
             } => {
-                self.store.operations.space(&topic_type, topic_id)?;
+                self.store.topics.space(&topic_type, topic_id)?;
                 self.members.entry(topic_id).or_default();
                 json!(topic_id)
             }
@@ -321,7 +321,7 @@ impl StandIn {
         self.spaces_started += 1;
         let started = format!("stand-in-space:{}:{}", self.me, self.spaces_started);
         let topic_id = TopicId::of(started.as_bytes());
-        self.store.operations.space(topic_type, topic_id)?;
+        self.store.topics.space(topic_type, topic_id)?;
         let first = Member {
             member: self.me,
             access: "manage".to_string(),

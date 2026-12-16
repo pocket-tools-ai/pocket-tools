@@ -7,14 +7,12 @@ use std::{
 
 use rusqlite::{Connection, Row};
 
-use super::{operations, stored_blobs, versions};
+use super::{StoreError, operations, stored_blobs, topics, versions};
 
 #[derive(thiserror::Error, Debug)]
 pub enum DatabaseError {
     #[error(transparent)]
     Sqlite(#[from] rusqlite::Error),
-    #[error("a stored value is not valid JSON: {0}")]
-    Json(#[from] serde_json::Error),
 }
 
 /// Only the connection: each store keeps the queries of its own tables.
@@ -37,7 +35,25 @@ impl SharedDatabase {
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
+
+    /// Everything `work` writes is kept, or none of it is: whoever opens
+    /// the database after the app stopped halfway finds no operation taken
+    /// in and not yet validated.
+    pub(crate) fn in_one_transaction<T>(
+        &self,
+        work: impl FnOnce(&Connection) -> Result<T, StoreError>,
+    ) -> Result<T, StoreError> {
+        let mut database = self.lock();
+        let transaction = database.connection.transaction()?;
+        let done = work(&transaction)?;
+        transaction.commit()?;
+        Ok(done)
+    }
 }
+
+/// Each query is compiled once and kept: the stores have more of them than
+/// rusqlite keeps unless told.
+const QUERIES_KEPT: usize = 128;
 
 impl Database {
     pub fn open(path: &Path) -> Result<Self, DatabaseError> {
@@ -54,13 +70,16 @@ impl Database {
         let mut copy = Connection::open_in_memory()?;
         // Every page in one step: nothing else writes here meanwhile.
         rusqlite::backup::Backup::new(&self.connection, &mut copy)?.step(-1)?;
+        copy.set_prepared_statement_cache_capacity(QUERIES_KEPT);
         Ok(Database { connection: copy })
     }
 
     fn prepared(connection: Connection) -> Result<Self, DatabaseError> {
+        connection.execute_batch(topics::SCHEMA)?;
         connection.execute_batch(operations::queries::SCHEMA)?;
         connection.execute_batch(versions::store::SCHEMA)?;
         connection.execute_batch(stored_blobs::SCHEMA)?;
+        connection.set_prepared_statement_cache_capacity(QUERIES_KEPT);
         Ok(Database { connection })
     }
 }

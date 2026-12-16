@@ -191,8 +191,8 @@ impl ToolNode {
             dialing_authors,
             pool,
         };
-        for topic in node.store.operations.topics()? {
-            if node.store.operations.is_private(&topic.topic_type)? {
+        for topic in node.store.topics.subscribed()? {
+            if node.store.topics.is_private(&topic.topic_type)? {
                 node.spaces.wait_to_join(&topic).await?;
             } else {
                 node.topics.open(&topic).await?;
@@ -236,12 +236,12 @@ impl ToolNode {
 
     /// The tool's own topics this device is subscribed to, private or not.
     pub fn list_topics(&self) -> Result<Vec<Topic>, StoreError> {
-        self.store.operations.topics()
+        self.store.topics.subscribed()
     }
 
     /// Opens the topic of this type and key, the same one on every device.
     pub async fn topic(&self, topic_type: &str, key: &str) -> Result<ToolTopic, ToolNodeError> {
-        let topic = self.store.operations.topic(topic_type, key)?;
+        let topic = self.store.topics.topic(topic_type, key)?;
         self.topics.open(&topic).await
     }
 
@@ -264,7 +264,7 @@ impl ToolNode {
         topic_type: &str,
         topic_id: TopicId,
     ) -> Result<SpaceTopic, ToolNodeError> {
-        let topic = self.store.operations.space(topic_type, topic_id)?;
+        let topic = self.store.topics.space(topic_type, topic_id)?;
         self.spaces.wait_to_join(&topic).await
     }
 
@@ -283,14 +283,14 @@ impl ToolNode {
     /// now on, with its length then. Whoever listens too slowly to hear them
     /// all reads `log_lengths` instead.
     pub fn new_operations(&self) -> broadcast::Receiver<NewOperations> {
-        self.store.operations.new_operations()
+        self.store.logs.new_operations()
     }
 
     /// Every log of the tool's own topics, with its length now.
     pub fn log_lengths(&self) -> Result<Vec<NewOperations>, StoreError> {
         let mut logs = Vec::new();
         for topic in self.list_topics()? {
-            for log in self.store.operations.all_logs_for_topic(&topic.id)? {
+            for log in self.store.logs.all_logs_for_topic(&topic.id)? {
                 logs.push(NewOperations {
                     topic_id: topic.id,
                     log_id: log.log_id,

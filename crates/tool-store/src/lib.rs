@@ -3,23 +3,30 @@
 
 pub mod api;
 mod database;
+mod draft;
 mod ephemeral;
 mod error;
-pub mod operations;
+mod held;
+mod logs;
+mod named_blobs;
+mod operations;
 mod status;
 mod stored_blobs;
-mod topic;
+mod topics;
 mod unsigned;
 pub mod versions;
 
 pub use api::{Call, HostCall, StoreCall};
 pub use database::{Database, DatabaseError};
+pub use draft::Draft;
 pub use ephemeral::{EphemeralBody, MAX_EPHEMERAL_BYTES};
 pub use error::{Rejection, StoreError};
-pub use operations::{NamedBlob, OperationsStore, ReceivedOp};
+pub use logs::Logs;
+pub use named_blobs::NamedBlob;
+pub use operations::ReceivedOp;
 pub use status::Status;
 pub use stored_blobs::{MAX_BLOB_BYTES, StoredBlob, StoredBlobs};
-pub use topic::Topic;
+pub use topics::{Topic, Topics};
 pub use versions::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp, RequestState,
     VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsEvent, VersionsStore,
@@ -35,17 +42,18 @@ pub use tool::{
 
 use database::SharedDatabase;
 use tokio::sync::watch;
-use tool::{Genesis, Tool};
+use tool::{Genesis, RulesHash, Tool};
 
-/// The tool's versions, the operations of its own topics, and what this
-/// device knows of the blobs it stored.
+/// The tool's versions, its own topics with the logs of valid operations in
+/// them, and what this device knows of the blobs it stored.
 /// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
 pub struct ToolStore {
     tool: Arc<Tool>,
     database: SharedDatabase,
     pub versions: VersionsStore,
-    pub operations: OperationsStore,
+    pub topics: Topics,
+    pub logs: Logs,
     pub stored_blobs: StoredBlobs,
     taken_in: Arc<watch::Sender<u64>>,
 }
@@ -58,14 +66,16 @@ impl ToolStore {
             return Err(StoreError::NobodysTool);
         }
         let database = SharedDatabase::new(database);
-        // The versions first: the operations are validated by them.
-        let versions = VersionsStore::new(tool.clone(), database.clone())?;
-        let operations = OperationsStore::new(tool.clone(), database.clone())?;
+        // Nobody listens yet: what becomes valid here is read like the rest.
+        database.in_one_transaction(|connection| {
+            operations::validate_held_for_the_bundle(&tool, connection)
+        })?;
         Ok(ToolStore {
-            tool,
-            versions,
-            operations,
+            versions: VersionsStore::new(tool.clone(), database.clone()),
+            topics: Topics::new(tool.clone(), database.clone()),
+            logs: Logs::new(database.clone()),
             stored_blobs: StoredBlobs::new(database.clone()),
+            tool,
             database,
             taken_in: Arc::new(watch::Sender::new(0)),
         })
@@ -93,24 +103,38 @@ impl ToolStore {
     }
 
     /// Takes in an operation of one of the tool's own topics, whoever
-    /// published it and in whatever order it arrives. What becomes valid is
-    /// announced by the operations store. An operation this device already
-    /// has changes nothing.
+    /// published it and in whatever order it arrives, and validates it and
+    /// whatever was held for it. The logs that grow are announced by
+    /// `logs`. An operation this device already has changes nothing.
     pub fn receive(&self, topic: &TopicId, received: &ReceivedOp) -> Result<(), StoreError> {
-        self.operations.receive(topic, received)?;
+        let became_valid = self.database.in_one_transaction(|connection| {
+            operations::receive(&self.tool, connection, topic, received)
+        })?;
+        self.logs.announce(became_valid);
         self.taken_in.send_modify(|taken_in| *taken_in += 1);
         Ok(())
     }
 
     /// Takes in an operation of the versions topic, whoever published it
     /// and in whatever order it arrives. What becomes valid is announced by
-    /// the versions store. An operation this device already has changes
-    /// nothing.
+    /// the versions store, and the logs that grow with it by `logs`. An
+    /// operation this device already has changes nothing.
     pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
-        if self.versions.receive(received)? {
-            // A new version may be the one whose rules some operations name.
-            self.operations.validate_waiting()?;
-        }
+        let (versions, operations) = self.database.in_one_transaction(|connection| {
+            let versions = versions::store::receive(connection, self.genesis(), received)?;
+            let newly_published: Vec<RulesHash> = versions
+                .iter()
+                .filter_map(|became_valid| match became_valid.op {
+                    VersionOp::Version { rules, .. } => Some(rules),
+                    _ => None,
+                })
+                .collect();
+            let operations =
+                operations::validate_held_naming(&self.tool, connection, &newly_published)?;
+            Ok((versions, operations))
+        })?;
+        self.versions.announce(versions);
+        self.logs.announce(operations);
         self.taken_in.send_modify(|taken_in| *taken_in += 1);
         Ok(())
     }
@@ -128,7 +152,7 @@ impl ToolStore {
         if *topic == self.versions_topic_id() {
             self.versions.authors()
         } else {
-            self.operations.authors(topic)
+            self.logs.authors(topic)
         }
     }
 
@@ -138,7 +162,7 @@ impl ToolStore {
         let genesis = self.tool.genesis();
         let mut authors: Vec<Author> = genesis.map(|genesis| genesis.author).into_iter().collect();
         let in_the_versions_topic = self.versions.authors()?;
-        let in_its_own_topics = self.operations.authors_of_every_topic()?;
+        let in_its_own_topics = self.logs.authors_of_every_topic()?;
         for author in in_the_versions_topic.into_iter().chain(in_its_own_topics) {
             if !authors.contains(&author) {
                 authors.push(author);

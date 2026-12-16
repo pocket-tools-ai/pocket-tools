@@ -135,7 +135,7 @@ impl ToolSpaces {
         self: &Arc<Self>,
         topic_type: &str,
     ) -> Result<SpaceTopic, ToolNodeError> {
-        if !self.store.operations.is_private(topic_type)? {
+        if !self.store.topics.is_private(topic_type)? {
             return Err(StoreError::PublicTopicType(topic_type.to_string()).into());
         }
         let (mut open, operations, ephemeral_messages) = OpenSpace::create(
@@ -144,7 +144,7 @@ impl ToolSpaces {
             self.members_changed.clone(),
         )
         .await?;
-        let topic = self.store.operations.space(topic_type, open.space.topic)?;
+        let topic = self.store.topics.space(topic_type, open.space.topic)?;
         self.attach_what_arrives(&mut open, &topic, operations, ephemeral_messages);
         let open = self
             .open_spaces
@@ -186,7 +186,7 @@ impl ToolSpaces {
             spaces: self.clone(),
             logs: TopicLogs {
                 id: open.space.topic,
-                operations: self.store.operations.clone(),
+                logs: self.store.logs.clone(),
             },
             open,
         }
