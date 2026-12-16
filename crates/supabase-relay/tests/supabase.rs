@@ -270,7 +270,7 @@ async fn devices_never_online_together_catch_up_through_supabase() {
             .into_iter()
             .filter(|log| log.author == author)
             .flat_map(|log| log.ops)
-            .map(|op| op.payload["text"].as_str().unwrap().to_string())
+            .map(|op| op.written.payload["text"].as_str().unwrap().to_string())
             .collect();
         (texts.len() == 2).then_some(texts)
     })
