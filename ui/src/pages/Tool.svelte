@@ -2,7 +2,9 @@
 	import { Page } from 'framework7-svelte';
 
 	import ToolFrame from '../lib/ToolFrame.svelte';
-	import { backend } from '../lib/backend';
+	import { commands } from '../lib/bindings';
+	import { ToolApi } from '../lib/tool-api';
+	import { toolFileUrl } from '../lib/tool-files';
 
 	let {
 		f7route,
@@ -10,7 +12,7 @@
 		$props();
 
 	const toolId = $derived(f7route.params.toolId);
-	const api = $derived(backend.data.api(toolId));
+	const api = $derived(new ToolApi({ tool: toolId }));
 
 	// The tool's network runs only while the tool is on screen, and opening
 	// it moves the tool to its author's newest version first. A tool's own
@@ -20,8 +22,8 @@
 	$effect(() => {
 		const opened = toolId;
 		let left = false;
-		const opening = backend.data
-			.open(opened)
+		const opening = commands
+			.openTool(opened)
 			.then(() => (networkOpen = !left))
 			.catch(error => console.error(`Could not open ${opened}`, error));
 		// Left before it opened: closed once it has, or the close would come
@@ -29,7 +31,7 @@
 		return () => {
 			left = true;
 			networkOpen = false;
-			void opening.finally(() => backend.data.close(opened));
+			void opening.finally(() => commands.closeTool(opened));
 		};
 	});
 </script>
@@ -39,7 +41,7 @@
 		{#if networkOpen}
 			<ToolFrame
 				{api}
-				src={backend.data.fileUrl(toolId, 'index.html')}
+				src={toolFileUrl(toolId, 'index.html')}
 				route={f7route.query.route}
 			/>
 		{/if}

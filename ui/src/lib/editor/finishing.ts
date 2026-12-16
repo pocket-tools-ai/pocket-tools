@@ -2,11 +2,11 @@
 // dropped. Either leaves the editor.
 import { f7 } from 'framework7-svelte';
 
-import { backend } from '../backend';
-import type { EditorMode, Finished } from '../bindings';
+import { type EditorMode, type Finished, commands } from '../bindings';
 import { orTellWhy, toast } from '../dialogs';
 import { escapeHtml } from '../html';
 import { m } from '../paraglide/messages.js';
+import { mutate } from '../queries/client';
 import { showEditor } from '../show-editor';
 import type { Draft } from './draft';
 
@@ -91,7 +91,9 @@ export class Finishing {
 			})
 			.open();
 		const finished = await orTellWhy(HANDING_IN[draft.mode].failed(), () =>
-			backend.editor.finish(draft.editorId).finally(() => handingIn.close()),
+			mutate(commands.finishEditing(draft.editorId)).finally(() =>
+				handingIn.close(),
+			),
 		);
 		// null is nothing changed.
 		if (finished === undefined) return this.backToTheDraft();
@@ -123,7 +125,7 @@ export class Finishing {
 		if (this.settled) return;
 		this.leaveToSettle();
 		const declined = await orTellWhy(m.editor_decline_failed(), async () => {
-			await backend.editor.declineChangeRequest(editorId);
+			await mutate(commands.declineChangeRequest(editorId));
 			return true;
 		});
 		if (!declined) return this.backToTheDraft();

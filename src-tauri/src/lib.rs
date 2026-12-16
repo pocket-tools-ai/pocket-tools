@@ -1,4 +1,3 @@
-mod agent_gateway;
 mod app_node;
 mod bindings;
 mod changed;
@@ -131,7 +130,6 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     app.manage(tools);
-    let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
     let (editors, mut asked_to_render) = editors::Editors::default().rendering();
     app.manage(editors);
     let renders_in = app.handle().clone();
@@ -147,7 +145,6 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     });
-    app.manage(gateway);
     app.manage(node);
     app.manage(sharing);
     app.manage(files);
@@ -224,6 +221,7 @@ pub fn run() {
         // The tool editor's coding agent calls the agent gateway from the
         // launcher's window, past what a webview may fetch.
         .plugin(tauri_plugin_http::init())
+        .plugin(tauri_plugin_store::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_deep_link::init())
         // Whoever uses the tool editor's models signs in with the phone's

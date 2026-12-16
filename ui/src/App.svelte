@@ -3,7 +3,7 @@
 	import { App, View } from 'framework7-svelte';
 
 	import { listenToBackButton } from './lib/back-button';
-	import { backend } from './lib/backend';
+	import { commands } from './lib/bindings';
 	import { installSharedTools } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
 	import { openToolsFromNotifications } from './lib/notifications';
@@ -49,7 +49,7 @@
 	$effect(() => {
 		if (toolOfThisWindow) return;
 		const catchUp = () =>
-			backend.tools
+			commands
 				.catchUpOnChangeRequests()
 				.catch(error => console.error('Could not catch up', error));
 		const onVisible = () => {

@@ -1,9 +1,13 @@
 // The draft a tool editor shows, as the app has it.
 import { type CreateQueryResult, createQuery } from '@tanstack/svelte-query';
 
-import { backend } from '../backend';
-import type { EditorMode, OpenedEditor, ShownDraft } from '../bindings';
-import { queryClient } from '../queries/client';
+import {
+	type EditorMode,
+	type OpenedEditor,
+	type ShownDraft,
+	commands,
+} from '../bindings';
+import { mutate, queryClient } from '../queries/client';
 import { editorQueries } from '../queries/editor';
 
 export class Draft {
@@ -44,6 +48,6 @@ export class Draft {
 	/** Also while a change runs: the name is then given once it is over.
 	 * Resolves with the name as it was kept. */
 	rename(asked: string): Promise<string> {
-		return backend.editor.renameDraft(this.editorId, asked);
+		return mutate(commands.renameDraft(this.editorId, asked));
 	}
 }

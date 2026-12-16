@@ -2,7 +2,8 @@
 // agent gateway, the microphone going up as 16 kHz PCM, the model's voice
 // coming down as 24 kHz PCM, and the editor's calls declared as functions.
 // https://ai.google.dev/api/live
-import type { VoiceSession } from '../bindings';
+import { messageOf } from '../errors';
+import { GatewayRefused, type GatewaySession, refusedOf } from '../gateway';
 import {
 	MICROPHONE_RATE,
 	type Microphone,
@@ -15,12 +16,9 @@ import type { Voice, VoiceOptions } from './voice';
 
 /** The rate the model talks at unless it says another. */
 const VOICE_RATE = 24000;
-/** What the agent gateway closes a talk with when nobody is signed in, and
- * when no plan pays for it. */
-const WHY_REFUSED: Record<number, string> = {
-	4401: 'signed-out',
-	4402: 'unpaid',
-};
+/** A talk the agent gateway refused closes with this more than the HTTP
+ * status it refuses a call with. */
+const REFUSED_FROM = 4000;
 
 /** As much of a WebSocket as this needs, so a test can stand in for it. */
 export interface LiveSocket {
@@ -79,26 +77,23 @@ const thisPhone: LiveParts = {
  * socket opens. Which model talks is the gateway's to say. */
 function openThroughGateway(
 	parts: LiveParts,
-	session: VoiceSession,
+	{ url, session }: GatewaySession,
 	setup: () => object,
 ): LiveSocket {
-	const socket = parts.socket(session.url);
+	const socket = parts.socket(`${url.replace(/^http/, 'ws')}/voice/live`);
 	socket.binaryType = 'arraybuffer';
 	socket.onopen = () => {
-		socket.send(JSON.stringify({ session: session.session }));
+		socket.send(JSON.stringify({ session }));
 		socket.send(JSON.stringify({ setup: setup() }));
 	};
 	return socket;
 }
 
-/** Why a socket closed, as the editor knows it: one word for a talk the
- * gateway refused. */
-function whyClosed(event: { code?: number; reason?: string }): string {
-	return (
-		WHY_REFUSED[event.code ?? 0] ||
-		event.reason ||
-		`the voice session closed (${event.code ?? '?'})`
-	);
+function whyClosed({ code = 0, reason }: { code?: number; reason?: string }) {
+	const why = reason || `the voice session closed (${code || '?'})`;
+	return code >= REFUSED_FROM
+		? new GatewayRefused(code - REFUSED_FROM, why)
+		: new Error(why);
 }
 
 const text = (description: string) => ({ type: 'STRING', description });
@@ -202,7 +197,7 @@ function rateOf(mimeType: string | undefined) {
  * microphone and the speaker as they are: the editor never hears of it
  * unless the talk can't be resumed. */
 export function startGeminiLive(
-	session: VoiceSession,
+	session: GatewaySession,
 	options: VoiceOptions,
 	parts: LiveParts = thisPhone,
 ): Promise<Voice> {
@@ -282,9 +277,7 @@ export function startGeminiLive(
 					response = { error: `There is no function ${call.name}` };
 				}
 			} catch (error) {
-				response = {
-					error: error instanceof Error ? error.message : String(error),
-				};
+				response = { error: messageOf(error) };
 			} finally {
 				answering.delete(call.id);
 			}
@@ -412,15 +405,14 @@ export function startGeminiLive(
 
 			opened.onclose = event => {
 				if (over) return;
-				const why = whyClosed(event);
+				const ended = whyClosed(event);
 				// A talk that was going is resumed, once: a new socket that
 				// closes before it is set up has failed.
-				const resumable =
-					started && handle && !resuming && !WHY_REFUSED[event.code ?? 0];
+				const resumable = started && handle && !resuming && !refusedOf(ended);
 				if (resumable) return resume();
 				end();
-				if (started) options.onClosed(why);
-				else reject(new Error(why));
+				if (started) options.onClosed(ended);
+				else reject(ended);
 			};
 		}
 

@@ -1,7 +1,7 @@
 // The voice of the tool editor. The editor knows only this: a voice listens
 // and talks, and may ask for the things below. Gemini Live, in the files
 // next to this one, does it.
-import type { VoiceSession } from '../bindings';
+import type { GatewaySession } from '../gateway';
 import { startGeminiLive } from './gemini-live';
 
 /** What a voice model may ask of the tool editor. Both resolve with what to
@@ -33,10 +33,9 @@ export interface VoiceOptions {
 	 * whether this is the first of a turn. */
 	onHeard(text: string, newTurn: boolean): void;
 	onSpeaking(speaking: boolean): void;
-	/** The session ended without `close` being called. `signed-out` if
-	 * nobody is signed in any more; `unpaid` if no plan pays for it, or the
-	 * plan's credits ran out. */
-	onClosed(why: string): void;
+	/** The session ended without `close` being called: a `GatewayRefused`
+	 * if the gateway ended it. */
+	onClosed(ended: Error): void;
 }
 
 export interface Voice {
@@ -49,7 +48,7 @@ export interface Voice {
 }
 
 type StartVoice = (
-	session: VoiceSession,
+	session: GatewaySession,
 	options: VoiceOptions,
 ) => Promise<Voice>;
 
@@ -60,10 +59,10 @@ export function standInVoice(standIn: StartVoice) {
 	start = standIn;
 }
 
-/** Starts talking: resolves once the model listens. Rejects with
- * `signed-out` or `unpaid` as `onClosed` hears them. */
+/** Starts talking: resolves once the model listens. Rejects as `onClosed`
+ * hears a talk end. */
 export function startVoice(
-	session: VoiceSession,
+	session: GatewaySession,
 	options: VoiceOptions,
 ): Promise<Voice> {
 	return start(session, options);

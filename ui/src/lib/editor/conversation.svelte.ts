@@ -17,12 +17,12 @@ import {
 } from '@tanstack/ai-client';
 import { createChat } from '@tanstack/ai-svelte';
 
-import { backend } from '../backend';
-import type { Asked, Value } from '../bindings';
+import { type Asked, type Value, commands } from '../bindings';
 import { messageOf } from '../errors';
+import { type Refused, refusedOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { queryClient } from '../queries/client';
+import { mutate, queryClient } from '../queries/client';
 import { editorQueries } from '../queries/editor';
 import type { Line } from '../voice/voice';
 import type { Access } from './access.svelte';
@@ -37,7 +37,6 @@ import {
 	forTheModel,
 	openingOf,
 	readsOnly,
-	refusalOf,
 	stepOf,
 	textOf,
 	whyOf,
@@ -56,7 +55,7 @@ export interface ConversationLine extends Line {
 /** What a request rejects with when the gateway refused it: the person was
  * told, and offered what was missing; `granted` says whether it is there
  * once they answered. */
-export class Refused extends Error {
+export class RequestRefused extends Error {
 	granted: Promise<boolean>;
 
 	constructor(granted: Promise<boolean>) {
@@ -132,7 +131,7 @@ function keptWithTheDraft(editorId: string): ChatClientPersistence {
 		while (latest !== undefined) {
 			const state = latest;
 			latest = undefined;
-			await backend.editor
+			await commands
 				.keepConversation(editorId, state as unknown as Value)
 				.catch(error => console.warn('The conversation was not kept', error));
 		}
@@ -144,7 +143,7 @@ function keptWithTheDraft(editorId: string): ChatClientPersistence {
 	};
 	return {
 		getItem: async () =>
-			(await backend.editor.conversation(
+			(await commands.conversation(
 				editorId,
 			)) as unknown as ChatPersistedState | null,
 		setItem: (_, state) => keep(state),
@@ -277,12 +276,11 @@ export class Conversation {
 		if (at >= 0) this.chat.setMessages(messages.slice(0, at));
 	}
 
-	/** The gateway refused a call with `why`: what is missing is offered, or
-	 * the person is told their plan's credits are used up. Nothing if `why`
-	 * is no such refusal; otherwise whether what was missing is there, once
-	 * the person answered. */
-	refused(why: string): Promise<boolean> | undefined {
-		return this.access.refuse(why)?.then(refusal => {
+	/** The gateway refused a call: what is missing is offered, or the person
+	 * is told their plan's credits are used up. Resolves with whether what
+	 * was missing is there, once the person answered. */
+	refused(refused: Refused): Promise<boolean> {
+		return this.access.refuse(refused).then(refusal => {
 			if ('granted' in refusal) return refusal.granted;
 			const { renews } = refusal.usedUp;
 			this.say(
@@ -365,10 +363,10 @@ export class Conversation {
 			this.end(id, { answered: outcome.answered });
 			return outcome;
 		}
-		await backend.editor.attempt.abort(this.editorId).catch(() => {});
+		await mutate(commands.attemptAbort(this.editorId)).catch(() => {});
 		if ('refused' in outcome) {
 			this.unsay(id);
-			throw new Refused(outcome.refused);
+			throw new RequestRefused(outcome.refused);
 		}
 		this.end(id, outcome.ended);
 		throw new Error(
@@ -382,9 +380,8 @@ export class Conversation {
 		typed?: string,
 	): Promise<Outcome> {
 		const { editorId, chat } = this;
-		const { attempt } = backend.editor;
 		const stopped: Outcome = { ended: { stopped: true } };
-		const begun = await attempt.begin(editorId, asked);
+		const begun = await mutate(commands.attemptBegin(editorId, asked));
 		if (this.stopping) return stopped;
 		this.instructions = begun.instructions;
 		const opening: Opening = {
@@ -405,20 +402,19 @@ export class Conversation {
 			if (this.stopping) return stopped;
 			const error = chat.error;
 			if (error) {
-				const refusal = refusalOf(error);
-				const granted = refusal && this.refused(refusal);
-				return granted
-					? { refused: granted }
+				const refused = refusedOf(error);
+				return refused
+					? { refused: this.refused(refused) }
 					: { ended: { failed: whyOf(error) } };
 			}
 			if (this.turnsLeft <= 0) return { ended: { failed: TOO_MANY_STEPS } };
 			// It says it is done. It is, once what it changed passes.
-			const failing = await attempt.failingCheck(editorId);
+			const failing = await commands.attemptFailingCheck(editorId);
 			if (this.stopping) return stopped;
 			if (!failing) break;
 			sending = chat.sendMessage(failing);
 		}
-		const { changed } = await attempt.commit(editorId);
+		const { changed } = await mutate(commands.attemptCommit(editorId));
 		return { answered: this.answerTo(id), changed };
 	}
 
@@ -451,7 +447,7 @@ export class Conversation {
 		this.ask('change', asked, asked).catch(error => {
 			// What was refused is still there to send once what was missing
 			// is there.
-			if (error instanceof Refused) this.typed = asked;
+			if (error instanceof RequestRefused) this.typed = asked;
 		});
 		return true;
 	}
@@ -461,7 +457,7 @@ export class Conversation {
 		if (!this.running) return;
 		this.stopping = true;
 		this.chat.stop();
-		backend.editor.attempt.abort(this.editorId).catch(() => {});
+		mutate(commands.attemptAbort(this.editorId)).catch(() => {});
 	}
 
 	/** A change request opens with the coding agent saying what it does, from
@@ -502,7 +498,7 @@ export class Conversation {
 			try {
 				return await this.run(asked);
 			} catch (error) {
-				if (!(error instanceof Refused)) return 'failed';
+				if (!(error instanceof RequestRefused)) return 'failed';
 				if (!(await error.granted)) return 'refused';
 			}
 		}

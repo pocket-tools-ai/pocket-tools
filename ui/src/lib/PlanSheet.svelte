@@ -12,19 +12,16 @@
 	} from 'framework7-svelte';
 	import { onMount } from 'svelte';
 
-	import PlanButtons from './PlanButtons.svelte';
-	import SignInButtons from './SignInButtons.svelte';
-	import { signIn } from './account';
-	import { Attempts, done } from './attempts.svelte';
+	import AccessStep from './AccessStep.svelte';
+	import { Attempts } from './attempts.svelte';
+	import type { Missing } from './editor/access.svelte';
 	import { m } from './paraglide/messages.js';
-	import { buyPlan, findPlan } from './plan';
 
 	let {
 		step,
 		onclose,
 	}: {
-		/** What is missing: someone signed in, or their plan. */
-		step: 'sign-in' | 'plan';
+		step: Missing;
 		/** `done` if it is no longer missing. */
 		onclose(done: boolean): void;
 	} = $props();
@@ -41,10 +38,6 @@
 	function close(done: boolean) {
 		finished = done;
 		opened = false;
-	}
-
-	async function attempt(doing: () => Promise<boolean>, failed: string) {
-		if (await attempts.attempt(doing, failed)) close(true);
 	}
 
 	function seeAccount() {
@@ -67,22 +60,9 @@
 >
 	<BlockTitle medium>{m.plan_title()}</BlockTitle>
 	<Block>
-		{#if step === 'sign-in'}
-			<p>{m.plan_sign_in_text()}</p>
-			<SignInButtons
-				disabled={attempts.busy}
-				onsignin={provider =>
-					attempt(
-						done(() => signIn(provider)),
-						m.plan_sign_in_failed(),
-					)}
-			/>
-		{:else}
-			<PlanButtons
-				disabled={attempts.busy}
-				onsubscribe={() => attempt(done(buyPlan), m.plan_buy_failed())}
-				onrestore={() => attempt(findPlan, m.plan_not_found())}
-			/>
+		{#if step === 'sign-in'}<p>{m.plan_sign_in_text()}</p>{/if}
+		<AccessStep {step} {attempts} ondone={() => close(true)} />
+		{#if step === 'plan'}
 			<p class="account">
 				<Link
 					onClick={seeAccount}

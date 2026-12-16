@@ -1,10 +1,9 @@
 // Whether the tool editor's models can be used: the agent gateway refuses a
 // call when nobody is signed in or no plan pays, and what is missing is
 // then offered.
-import { forgetSession, resumeSession } from '../account';
+import { type Refused, creditsQuery, signOut } from '../gateway';
 import { findPlan } from '../plan';
 import { queryClient } from '../queries/client';
-import { gatewayQueries } from '../queries/gateway';
 
 export type Missing = 'sign-in' | 'plan';
 
@@ -21,23 +20,16 @@ export class Access {
 	private answerOffer?: (granted: boolean) => void;
 	private offerAnswered?: Promise<boolean>;
 
-	/** Who was signed in is again, and the plan the phone's store has for
-	 * them is handed over. */
+	/** The plan the phone's store has for whoever is signed in is handed
+	 * over. */
 	async resume() {
-		await resumeSession();
 		this.planHandedOver = await findPlan();
 	}
 
-	/** Nothing if `why` is not the gateway refusing. */
-	refuse(why: string): Promise<Refusal> | undefined {
-		if (why === 'signed-out') {
-			forgetSession().catch(error =>
-				console.error('Could not forget the session', error),
-			);
-			return Promise.resolve(this.offer('sign-in'));
-		}
-		if (why === 'unpaid') return this.unpaid();
-		return undefined;
+	async refuse(refused: Refused): Promise<Refusal> {
+		if (refused === 'unpaid') return this.unpaid();
+		signOut().catch(error => console.error('Could not sign out', error));
+		return this.offer('sign-in');
 	}
 
 	// The store's plan may never have reached the gateway: it is handed over
@@ -49,7 +41,7 @@ export class Access {
 		// It reached the gateway only now: nothing is missing any more.
 		if (!handedOverBefore) return { granted: Promise.resolve(true) };
 		const credits = await queryClient
-			.query(gatewayQueries.credits())
+			.query(creditsQuery())
 			.catch(() => undefined);
 		const renews = credits?.renews ? new Date(credits.renews) : undefined;
 		return { usedUp: { renews } };

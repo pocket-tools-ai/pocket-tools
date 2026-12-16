@@ -9,8 +9,7 @@ import { type ServerResponse, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, beforeEach, test } from 'node:test';
 
-import { backend } from '../src/lib/backend.ts';
-import type { Asked, JsonValue } from '../src/lib/bindings.ts';
+import { type Asked, type JsonValue, commands } from '../src/lib/bindings.ts';
 import { Access } from '../src/lib/editor/access.svelte.ts';
 import { MAX_TURNS, forTheModel } from '../src/lib/editor/coding-agent.ts';
 import { Conversation } from '../src/lib/editor/conversation.svelte.ts';
@@ -22,7 +21,7 @@ import { editorQueries } from '../src/lib/queries/editor.ts';
 type Answer =
 	| { says: string }
 	| { asks: string; input: object }
-	| { refuses: number; kind: string }
+	| { refuses: number }
 	/** Begins to answer, and never goes on. */
 	| 'holds';
 
@@ -95,7 +94,7 @@ const server = createServer(async (req, res) => {
 	}
 	if ('refuses' in answer) {
 		res.writeHead(answer.refuses, { 'content-type': 'application/json' });
-		return res.end(JSON.stringify({ error: 'no', kind: answer.kind }));
+		return res.end(JSON.stringify({ error: 'no' }));
 	}
 	streamed(res, answer);
 });
@@ -104,6 +103,23 @@ const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 after(() => {
 	server.closeAllConnections();
 	server.close();
+});
+
+/** Who is signed in, as the app's store keeps it. */
+let session: string | null;
+// The app's own plugins, as far as the interface calls them here: the store
+// that keeps the session.
+Object.assign(globalThis, {
+	window: {
+		__TAURI_INTERNALS__: {
+			invoke: async (command: string, args: { value?: string }) => {
+				if (command === 'plugin:store|get') return [session, session !== null];
+				if (command === 'plugin:store|set') session = args.value ?? null;
+				if (command === 'plugin:store|delete') session = null;
+				return 1;
+			},
+		},
+	},
 });
 
 /** What the app was asked to do on the attempt, in order. */
@@ -122,10 +138,9 @@ beforeEach(() => {
 	failing = [];
 	kept = null;
 	editing = Promise.resolve();
-	backend.gateway.codingSession = async () => ({ url, session: 'maria' });
-	backend.gateway.fetch = globalThis.fetch;
-	const { attempt } = backend.editor;
-	attempt.begin = async (_, asked: Asked) => {
+	session = 'maria';
+	commands.gatewayUrl = async () => url;
+	commands.attemptBegin = async (_, asked: Asked) => {
 		done.push(`begin ${asked.kind}`);
 		const inShort =
 			'request' in asked
@@ -134,31 +149,33 @@ beforeEach(() => {
 					? `Question: ${asked.question}`
 					: asked.kind;
 		const opening = `${inShort}\n\nThe tool's files now:\n- index.html (13 bytes)`;
-		return { instructions: 'You change a tool.', opening, inShort };
+		const begun = { instructions: 'You change a tool.', opening, inShort };
+		return { value: begun, changed: [] };
 	};
-	attempt.readFile = async (_, path) => {
+	commands.attemptReadFile = async (_, path) => {
 		done.push(`read ${path}`);
 		return '<h1>Hola</h1>';
 	};
-	attempt.editFile = async (_, path) => {
+	commands.attemptEditFile = async (_, path) => {
 		done.push(`edit ${path}`);
 		await editing;
 		return null;
 	};
-	attempt.listFiles = async () => '- index.html (13 bytes)';
-	attempt.failingCheck = async () => {
+	commands.attemptListFiles = async () => '- index.html (13 bytes)';
+	commands.attemptFailingCheck = async () => {
 		done.push('check');
 		return failing.shift() ?? null;
 	};
-	attempt.commit = async () => {
+	commands.attemptCommit = async () => {
 		done.push('commit');
-		return { changed: true };
+		return { value: { changed: true }, changed: [] };
 	};
-	attempt.abort = async () => {
+	commands.attemptAbort = async () => {
 		done.push('abort');
+		return { value: null, changed: [] };
 	};
-	backend.editor.conversation = async () => kept;
-	backend.editor.keepConversation = async (_, conversation) => {
+	commands.conversation = async () => kept;
+	commands.keepConversation = async (_, conversation) => {
 		kept = conversation;
 		return null;
 	};
@@ -348,7 +365,7 @@ test('a change that never finishes is dropped after so many turns', async () => 
 
 test('what was typed without a plan is back in the text box while the plan is offered', async () => {
 	const { conversation, access } = anEditor();
-	gateway.answers = [{ refuses: 402, kind: 'unpaid' }];
+	gateway.answers = [{ refuses: 402 }];
 	conversation.typed = 'Una llista';
 	assert.ok(conversation.send());
 
@@ -368,7 +385,6 @@ test('whoever was refused hears whether what was missing is there, once the offe
 	const { conversation, access } = anEditor();
 	const granted = conversation.refused('unpaid');
 	const again = conversation.refused('unpaid');
-	assert.equal(conversation.refused('stopped'), undefined);
 	await settled();
 
 	await access.offered(false);
@@ -481,7 +497,7 @@ test('the conversation is kept with the draft, and comes back with it', async ()
 
 test('a change request whose introduction is refused, and stays so, is introduced no further', async () => {
 	const { conversation, access } = anEditor();
-	gateway.answers = [{ refuses: 401, kind: 'signed_out' }];
+	gateway.answers = [{ refuses: 401 }];
 
 	const introducing = conversation.introduceRequest();
 	await until('sign-in is offered', () => access.offering === 'sign-in');
@@ -508,13 +524,13 @@ test('a step of the introduction refused until someone signs in runs again once 
 		conflicts: ['index.html'],
 	});
 	gateway.answers = [
-		{ refuses: 401, kind: 'signed_out' },
+		{ refuses: 401 },
 		{ says: 'Canvia el nom.' },
 		{ says: 'No he pogut.' },
 	];
-	backend.editor.attempt.commit = async () => {
+	commands.attemptCommit = async () => {
 		done.push('commit');
-		return { changed: false };
+		return { value: { changed: false }, changed: [] };
 	};
 
 	const introducing = conversation.introduceRequest();

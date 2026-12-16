@@ -1,19 +1,19 @@
 import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { f7 } from 'framework7-svelte';
 
-import { backend } from './backend';
-import { events } from './bindings';
+import { commands, events } from './bindings';
 import { withPreloader } from './dialogs';
 import { messageOf } from './errors';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
+import { mutate } from './queries/client';
 import { showTool } from './show-tool';
 
 /** Gets the tool a link or a tool file points to, shows it, and installs it
  * if the person agrees; one installed before just opens. */
 export async function installFrom(url: string) {
 	const checked = await withPreloader(m.link_opening(), m.link_failed(), () =>
-		backend.tools.check(url),
+		commands.checkTool(url),
 	);
 	if (!checked) return;
 	if (checked.kind === 'alreadyInstalled') {
@@ -37,7 +37,7 @@ export async function installFrom(url: string) {
 					strong: true,
 					onClick: () => {
 						installing = true;
-						backend.tools.install(pendingId).then(showTool).catch(failed);
+						mutate(commands.install(pendingId)).then(showTool).catch(failed);
 					},
 				},
 			],
@@ -46,7 +46,7 @@ export async function installFrom(url: string) {
 			on: {
 				closed: () => {
 					URL.revokeObjectURL(iconUrl);
-					if (!installing) backend.tools.cancelInstall(pendingId);
+					if (!installing) commands.cancelInstall(pendingId);
 				},
 			},
 		})
@@ -62,7 +62,7 @@ function failed(error: unknown) {
  * and any that arrive while it runs. */
 export async function installSharedTools() {
 	const installOpenedFiles = async () =>
-		(await backend.tools.takeOpenedFiles()).forEach(installFrom);
+		(await commands.takeOpenedFiles()).forEach(installFrom);
 	await events.toolFilesOpened.listen(installOpenedFiles);
 	await installOpenedFiles();
 	(await getCurrent())?.forEach(installFrom);

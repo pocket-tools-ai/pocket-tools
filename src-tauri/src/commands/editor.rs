@@ -15,22 +15,13 @@ use crate::{
     tools::Tools,
 };
 
-/// Whether a request to the coding model ended, whose cost the agent
-/// gateway took from the plan of whoever is signed in.
-#[derive(PartialEq)]
-enum Model {
-    Asked,
-    NotAsked,
-}
-
-/// Answers with what `work` gives and what it changed: of the tools, of the
-/// draft as it is shown, and of the credits left if the model was asked.
+/// Answers with what `work` gives and what it changed: of the tools, and of
+/// the draft as it is shown.
 async fn editing<T, E>(
     app: &AppHandle,
     tools: &Tools,
     editors: &Editors,
     editor_id: &str,
-    model: Model,
     work: impl Future<Output = Result<T, E>>,
 ) -> Result<Mutated<T>, CommandError>
 where
@@ -43,9 +34,6 @@ where
         only_here.push(Changed::Draft {
             editor_id: editor_id.to_string(),
         });
-    }
-    if model == Model::Asked {
-        only_here.push(Changed::Credits);
     }
     tell(app, &only_here);
     changed.extend(only_here);
@@ -94,15 +82,7 @@ pub async fn rename_draft(
     name: String,
 ) -> Result<Mutated<String>, CommandError> {
     let renaming = async { editors.rename(&editor_id, &name) };
-    editing(
-        &app,
-        &tools,
-        &editors,
-        &editor_id,
-        Model::NotAsked,
-        renaming,
-    )
-    .await
+    editing(&app, &tools, &editors, &editor_id, renaming).await
 }
 
 /// Begins what is asked of the coding agent on a copy of the draft, in
@@ -118,15 +98,7 @@ pub async fn attempt_begin(
     asked: Asked,
 ) -> Result<Mutated<Begun>, CommandError> {
     let beginning = async { editors.begin(&editor_id, asked) };
-    editing(
-        &app,
-        &tools,
-        &editors,
-        &editor_id,
-        Model::NotAsked,
-        beginning,
-    )
-    .await
+    editing(&app, &tools, &editors, &editor_id, beginning).await
 }
 
 /// Every file of the tool, with its size.
@@ -240,7 +212,7 @@ pub async fn attempt_commit(
     editor_id: String,
 ) -> Result<Mutated<Committed>, CommandError> {
     let committing = editors.commit(&editor_id);
-    editing(&app, &tools, &editors, &editor_id, Model::Asked, committing).await
+    editing(&app, &tools, &editors, &editor_id, committing).await
 }
 
 /// Drops the attempt at the request that runs: nothing of it stays, and a
@@ -257,7 +229,7 @@ pub async fn attempt_abort(
         editors.drop_attempt(&editor_id);
         Ok::<_, CommandError>(())
     };
-    editing(&app, &tools, &editors, &editor_id, Model::Asked, dropping).await
+    editing(&app, &tools, &editors, &editor_id, dropping).await
 }
 
 /// What the interface kept of the editor's conversation, which lasts as
@@ -292,15 +264,7 @@ pub async fn finish_editing(
     editor_id: String,
 ) -> Result<Mutated<Option<Finished>>, CommandError> {
     let finishing = editors.finish(&tools, &editor_id);
-    editing(
-        &app,
-        &tools,
-        &editors,
-        &editor_id,
-        Model::NotAsked,
-        finishing,
-    )
-    .await
+    editing(&app, &tools, &editors, &editor_id, finishing).await
 }
 
 /// Drops the draft and the copy of the data it ran on.
@@ -316,15 +280,7 @@ pub async fn discard_editing(
         editors.discard(&editor_id);
         Ok::<_, CommandError>(())
     };
-    editing(
-        &app,
-        &tools,
-        &editors,
-        &editor_id,
-        Model::NotAsked,
-        discarding,
-    )
-    .await
+    editing(&app, &tools, &editors, &editor_id, discarding).await
 }
 
 /// Starts trying a change request on the tool, as its author: a draft that is
@@ -353,15 +309,7 @@ pub async fn decline_change_request(
     editor_id: String,
 ) -> Result<Mutated<()>, CommandError> {
     let declining = editors.decline(&tools, &editor_id);
-    editing(
-        &app,
-        &tools,
-        &editors,
-        &editor_id,
-        Model::NotAsked,
-        declining,
-    )
-    .await
+    editing(&app, &tools, &editors, &editor_id, declining).await
 }
 
 /// What the interface found when it rendered a draft for the coding

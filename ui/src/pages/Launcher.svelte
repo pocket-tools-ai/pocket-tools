@@ -27,9 +27,9 @@
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import WaitingBadge from '../lib/WaitingBadge.svelte';
+	import { commands } from '../lib/bindings';
 	import { orTellWhy } from '../lib/dialogs';
 	import { installFrom } from '../lib/links';
-	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
 	import { type Tool, toolQueries } from '../lib/queries/tools';
 	import { showEditor } from '../lib/show-editor';
@@ -73,7 +73,7 @@
 	 * nothing, under a name that holds its place until it has one. */
 	async function createByTalking() {
 		const opened = await orTellWhy(m.editor_open_failed(), () =>
-			backend.editor.create(m.editor_new_tool_name()),
+			commands.createInEditor(m.editor_new_tool_name()),
 		);
 		if (opened) showEditor(opened);
 	}

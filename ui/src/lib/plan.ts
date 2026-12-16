@@ -11,7 +11,7 @@ import {
 	restorePurchases,
 } from '@choochmeque/tauri-plugin-iap-api';
 
-import { backend } from './backend';
+import { handOverPlan } from './gateway';
 
 /** The plan's product, under the same id in both stores. */
 const PLAN = 'plan_monthly';
@@ -47,7 +47,7 @@ export async function findPlan(): Promise<boolean> {
 		// No store to ask: a computer.
 	}
 	if (!plan) return false;
-	return backend.gateway.handOverPlan(plan).then(
+	return handOverPlan(plan).then(
 		() => true,
 		() => false,
 	);
@@ -76,5 +76,5 @@ export async function buyPlan(): Promise<void> {
 	if (!plan) throw new Error('The store has not let the purchase through');
 	// Google Play gives back what nobody acknowledged within three days.
 	if (!bought.isAcknowledged) await acknowledgePurchase(bought.purchaseToken);
-	await backend.gateway.handOverPlan(plan);
+	await handOverPlan(plan);
 }

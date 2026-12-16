@@ -3,13 +3,13 @@
 import { save } from '@tauri-apps/plugin-dialog';
 import { f7 } from 'framework7-svelte';
 
-import { backend } from './backend';
+import { commands } from './bindings';
 import { offerToCopy } from './copyable-dialog';
 import { orTellWhy, toast, withPreloader } from './dialogs';
 import { messageOf } from './errors';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
-import { queryClient } from './queries/client';
+import { mutate, queryClient } from './queries/client';
 import { type Tool, toolQueries } from './queries/tools';
 import { openShareSheet } from './share-sheet';
 import { showEditor } from './show-editor';
@@ -18,7 +18,7 @@ import { showEditor } from './show-editor';
  * its author suggests what they change there. */
 export async function editTool(tool: Tool) {
 	const opened = await orTellWhy(m.editor_open_failed(), () =>
-		backend.editor.open(tool.id),
+		commands.openEditor(tool.id),
 	);
 	if (opened) showEditor(opened);
 }
@@ -30,7 +30,7 @@ export async function shareTool(tool: Tool) {
 	const link = await withPreloader(
 		m.tool_sharing(),
 		m.tool_share_failed(),
-		() => backend.tools.share(tool.id),
+		() => commands.shareTool(tool.id),
 	);
 	if (!link) return;
 	const isPhone = f7.device.android || f7.device.ios;
@@ -67,7 +67,7 @@ export async function exportTool(tool: Tool) {
 	});
 	if (!path) return;
 	await orTellWhy(m.tool_save_failed(), async () => {
-		await backend.tools.saveFile(tool.id, path);
+		await commands.saveToolFile(tool.id, path);
 		toast(m.tool_saved_file());
 	});
 }
@@ -80,7 +80,7 @@ export function cloneTool(tool: Tool) {
 		async name => {
 			if (!name.trim()) return;
 			await withPreloader(m.tool_cloning(), m.tool_clone_failed(), async () => {
-				await backend.tools.clone(tool.id, name);
+				await mutate(commands.cloneTool(tool.id, name));
 				toast(m.tool_cloned());
 			});
 		},
@@ -95,7 +95,7 @@ export function deleteTool(tool: Tool, deleted?: () => void) {
 		m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
 		m.tool_delete(),
 		async () => {
-			await backend.tools.delete(tool.id);
+			await mutate(commands.deleteTool(tool.id));
 			deleted?.();
 		},
 	);

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { refusedOf } from '../src/lib/gateway.ts';
 import {
 	type LiveParts,
 	type LiveSocket,
@@ -20,7 +21,7 @@ import {
 import type { VoiceOptions } from '../src/lib/voice/voice.ts';
 
 const SESSION = {
-	url: 'wss://gateway.example/voice/live',
+	url: 'https://gateway.example',
 	session: 'the-session',
 };
 
@@ -120,7 +121,7 @@ function editor(overrides: Partial<VoiceOptions['calls']> = {}) {
 			if (newTurn) heard.turnsBegun.push(text);
 		},
 		onSpeaking: () => {},
-		onClosed: why => heard.closed.push(why),
+		onClosed: ended => heard.closed.push(refusedOf(ended) ?? ended.message),
 	};
 	return { heard, options };
 }
@@ -338,10 +339,10 @@ test('a session that cannot start says why, and one that ends tells the editor',
 	refused.socket.onclose?.({ code: 1011, reason: 'no model' });
 	await assert.rejects(starting, /no model/);
 
-	// Nobody signed in, or no plan pays for it: the editor knows each by
-	// one word.
-	for (const [code, word] of [
-		[4401, 'signed-out'],
+	// Nobody signed in, or no plan pays for it: the editor knows each from
+	// the status the gateway refused with.
+	for (const [code, refused] of [
+		[4401, 'signedOut'],
 		[4402, 'unpaid'],
 	] as const) {
 		const turnedAway = new Phone();
@@ -351,7 +352,7 @@ test('a session that cannot start says why, and one that ends tells the editor',
 			turnedAway.parts,
 		);
 		turnedAway.socket.onclose?.({ code, reason: 'no' });
-		await assert.rejects(starting, { message: word });
+		await assert.rejects(starting, error => refusedOf(error) === refused);
 	}
 
 	const mute = new Phone();

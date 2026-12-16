@@ -5,8 +5,7 @@
 
 	import PlanSheet from '../lib/PlanSheet.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
-	import { backend } from '../lib/backend';
-	import type { OpenedEditor } from '../lib/bindings';
+	import { type OpenedEditor, commands } from '../lib/bindings';
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
 	import TalkBar from '../lib/editor/TalkBar.svelte';
 	import TextBar from '../lib/editor/TextBar.svelte';
@@ -15,6 +14,9 @@
 	import { Draft } from '../lib/editor/draft';
 	import { Finishing } from '../lib/editor/finishing';
 	import { LiveTalk } from '../lib/editor/live-talk.svelte';
+	import { mutate } from '../lib/queries/client';
+	import { ToolApi } from '../lib/tool-api';
+	import { toolFileUrl } from '../lib/tool-files';
 
 	let {
 		opened,
@@ -27,7 +29,7 @@
 	// A page shows one editor for as long as it is there.
 	const draft = new Draft(untrack(() => opened));
 	const { editorId, mode } = draft;
-	const api = backend.editor.draftApi(editorId);
+	const api = new ToolApi({ editor: editorId });
 
 	const access = new Access();
 	const conversation = new Conversation(editorId, access);
@@ -67,7 +69,7 @@
 	});
 
 	// The editor starts in a live talk, a new tool's as an existing one's,
-	// once it is known who is signed in and whether the store has their plan;
+	// once the plan the store has for whoever is signed in was handed over;
 	// a change request once the coding agent has said what it does.
 	// Leaving the editor any way drops the draft, unless the person was done.
 	onMount(() => {
@@ -84,9 +86,9 @@
 			conversation.stop();
 			talk.leave();
 			if (!finishing.settled)
-				backend.editor
-					.discard(editorId)
-					.catch(error => console.error('Could not discard the draft', error));
+				mutate(commands.discardEditing(editorId)).catch(error =>
+					console.error('Could not discard the draft', error),
+				);
 		};
 	});
 </script>
@@ -107,7 +109,7 @@
 				{#key draft.files}
 					<ToolFrame
 						{api}
-						src={backend.editor.draftUrl(editorId, 'index.html')}
+						src={toolFileUrl(`${editorId}.draft`, 'index.html')}
 					/>
 				{/key}
 			{/if}

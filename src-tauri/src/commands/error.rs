@@ -3,8 +3,8 @@ use std::fmt::Display;
 use serde::Serialize;
 
 use crate::{
-    agent_gateway::GatewayError, editors::EditorsError, links::NotALink,
-    opened_files::OpenedFileError, sharing::SharingError, tools::ToolsError,
+    editors::EditorsError, links::NotALink, opened_files::OpenedFileError, sharing::SharingError,
+    tools::ToolsError,
 };
 
 /// What a command fails with: what kind of failure, for the interface to
@@ -18,11 +18,6 @@ pub enum CommandError {
     BrokenTool(String),
     /// What was asked can't be done, as it is now.
     Refused(String),
-    NoGateway(String),
-    SignedOut(String),
-    /// The plan of whoever is signed in has no credits left, or there is
-    /// none.
-    Unpaid(String),
     /// The tool editor's own, which its commands may tell apart.
     Editor(String),
     /// Something on this device or on the way to another did not work.
@@ -48,18 +43,6 @@ impl From<ToolsError> for CommandError {
             | ToolsError::Sharing(_)
             | ToolsError::ToolNode(_)
             | ToolsError::Store(_) => CommandError::Failed,
-        };
-        told(kind, error)
-    }
-}
-
-impl From<GatewayError> for CommandError {
-    fn from(error: GatewayError) -> Self {
-        let kind = match &error {
-            GatewayError::NoGateway => CommandError::NoGateway,
-            GatewayError::SignedOut(_) => CommandError::SignedOut,
-            GatewayError::Unpaid(_) => CommandError::Unpaid,
-            GatewayError::Refused(_) => CommandError::Refused,
         };
         told(kind, error)
     }

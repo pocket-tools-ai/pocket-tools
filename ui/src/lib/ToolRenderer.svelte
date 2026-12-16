@@ -1,12 +1,14 @@
 <script lang="ts">
-	import { backend } from './backend';
 	import {
 		type PageShown,
 		type RenderAsked,
 		type RenderReport,
+		commands,
 		events,
 	} from './bindings';
 	import ToolFrame from './ToolFrame.svelte';
+	import { ToolApi } from './tool-api';
+	import { toolFileUrl } from './tool-files';
 
 	// Each time the tool editor's coding agent checks a draft, the app asks
 	// for it to be shown here as on a phone, out of sight. A probe in the
@@ -26,7 +28,7 @@
 		giveUps.delete(request);
 		delete frames[request];
 		rendering = rendering.filter(asked => asked.request !== request);
-		backend.editor
+		commands
 			.draftRendered(request, page)
 			.catch(error => console.error('Could not hand back a render', error));
 	}
@@ -68,8 +70,8 @@
 	<!-- Not inert: that could keep the probe's hit tests from finding anything. -->
 	<div class="screen" aria-hidden="true">
 		<ToolFrame
-			api={backend.editor.renderApi(editorId)}
-			src={backend.editor.renderUrl(editorId, 'index.html')}
+			api={new ToolApi({ render: editorId })}
+			src={toolFileUrl(`${editorId}.render`, 'index.html')}
 			bind:frame={frames[request]}
 		/>
 	</div>

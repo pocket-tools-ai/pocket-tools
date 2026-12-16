@@ -15,22 +15,15 @@
 		Preloader,
 	} from 'framework7-svelte';
 
-	import PlanButtons from '../lib/PlanButtons.svelte';
-	import SignInButtons from '../lib/SignInButtons.svelte';
-	import { forgetSession, signIn } from '../lib/account';
+	import AccessStep from '../lib/AccessStep.svelte';
 	import { Attempts, done } from '../lib/attempts.svelte';
-	import { isCommandError, messageOf } from '../lib/errors';
+	import { messageOf } from '../lib/errors';
+	import { NoGateway, creditsQuery, refusedOf, signOut } from '../lib/gateway';
 	import { m } from '../lib/paraglide/messages.js';
 	import { getLocale } from '../lib/paraglide/runtime.js';
-	import { buyPlan, findPlan } from '../lib/plan';
-	import { gatewayQueries } from '../lib/queries/gateway';
 
-	const credits = createQuery(() => gatewayQueries.credits());
+	const credits = createQuery(() => creditsQuery());
 	const attempts = new Attempts();
-
-	const refusal = $derived(
-		isCommandError(credits.error) ? credits.error.kind : undefined,
-	);
 
 	const day = (millis: number) =>
 		new Date(millis).toLocaleDateString(getLocale());
@@ -41,19 +34,12 @@
 
 	{#if credits.isPending}
 		<Block class="text-align-center"><Preloader /></Block>
-	{:else if refusal === 'signedOut'}
+	{:else if refusedOf(credits.error) === 'signedOut'}
 		<Block data-testid="account-signed-out">
 			<p>{m.account_signed_out()}</p>
-			<SignInButtons
-				disabled={attempts.busy}
-				onsignin={provider =>
-					attempts.attempt(
-						done(() => signIn(provider)),
-						m.plan_sign_in_failed(),
-					)}
-			/>
+			<AccessStep step="sign-in" {attempts} />
 		</Block>
-	{:else if refusal === 'noGateway'}
+	{:else if credits.error instanceof NoGateway}
 		<Block data-testid="account-no-gateway">
 			<p>{m.account_no_gateway()}</p>
 		</Block>
@@ -70,7 +56,7 @@
 				{#snippet after()}
 					<Link
 						onClick={() =>
-							attempts.attempt(done(forgetSession), m.account_try_again())}
+							attempts.attempt(done(signOut), m.account_try_again())}
 						disabled={attempts.busy}
 						data-testid="account-sign-out"
 					>
@@ -90,12 +76,7 @@
 		{:else}
 			<BlockFooter>{m.account_no_plan()}</BlockFooter>
 			<Block data-testid="account-no-plan">
-				<PlanButtons
-					disabled={attempts.busy}
-					onsubscribe={() =>
-						attempts.attempt(done(buyPlan), m.plan_buy_failed())}
-					onrestore={() => attempts.attempt(findPlan, m.plan_not_found())}
-				/>
+				<AccessStep step="plan" {attempts} />
 			</Block>
 		{/if}
 	{/if}

@@ -1,8 +1,8 @@
 import { queryOptions } from '@tanstack/svelte-query';
 
-import { toolFileUrl } from '../backend/tool-files';
 import { type InstalledTool, commands } from '../bindings';
 import { m } from '../paraglide/messages.js';
+import { toolFileUrl } from '../tool-files';
 import { keys } from './keys';
 
 export interface Tool {

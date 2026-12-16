@@ -19,8 +19,7 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import { backend } from '../lib/backend';
-	import type { ChangeRequestInfo } from '../lib/bindings';
+	import { type ChangeRequestInfo, commands } from '../lib/bindings';
 	import { withPreloader } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
@@ -88,7 +87,7 @@
 		const opened = await withPreloader(
 			m.change_request_opening(),
 			m.change_request_open_failed(),
-			() => backend.editor.openChangeRequest(toolId, request.hash),
+			() => commands.openChangeRequest(toolId, request.hash),
 		);
 		if (opened) showEditor(opened);
 	}

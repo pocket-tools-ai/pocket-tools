@@ -5,10 +5,11 @@
 import { type UIMessage, toolDefinition } from '@tanstack/ai';
 import { createAnthropicChat } from '@tanstack/ai-anthropic';
 
-import { backend } from '../backend';
-import type { Asked, Template } from '../bindings';
+import { type Asked, type Template, commands } from '../bindings';
 import { messageOf } from '../errors';
+import { fetchGateway, gatewaySession } from '../gateway';
 import { m } from '../paraglide/messages.js';
+import { mutate } from '../queries/client';
 
 /** How many times the model may answer within one request. */
 export const MAX_TURNS = 40;
@@ -72,11 +73,10 @@ async function told<T>(command: Promise<T>): Promise<T> {
  * that may change nothing. Each is done on the attempt at the request,
  * which a stop drops, a check under way with it. */
 export function attemptTools(editorId: string, onlyReading: boolean) {
-	const { attempt } = backend.editor;
 	const stopping = (context?: { abortSignal?: AbortSignal }) =>
 		context?.abortSignal?.addEventListener(
 			'abort',
-			() => attempt.abort(editorId).catch(() => {}),
+			() => mutate(commands.attemptAbort(editorId)).catch(() => {}),
 			{ once: true },
 		);
 	const reading = [
@@ -84,7 +84,7 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 			name: 'list_files',
 			description: 'Lists every file of the tool with its size in bytes.',
 			inputSchema: { type: 'object', properties: {} },
-		}).server(() => told(attempt.listFiles(editorId))),
+		}).server(() => told(commands.attemptListFiles(editorId))),
 		toolDefinition({
 			name: 'read_file',
 			description: 'Reads one text file of the tool.',
@@ -96,7 +96,9 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 				required: ['path'],
 			},
 		}).server(input =>
-			told(attempt.readFile(editorId, given<{ path: string }>(input).path)),
+			told(
+				commands.attemptReadFile(editorId, given<{ path: string }>(input).path),
+			),
 		),
 	];
 	if (onlyReading) return reading;
@@ -113,7 +115,7 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 			},
 		}).server(input => {
 			const { template } = given<{ template: Template }>(input);
-			return told(attempt.startFromTemplate(editorId, template));
+			return told(commands.attemptStartFromTemplate(editorId, template));
 		}),
 		toolDefinition({
 			name: 'write_file',
@@ -131,7 +133,7 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 			const { path, contents } = given<{ path: string; contents: string }>(
 				input,
 			);
-			await told(attempt.writeFile(editorId, path, contents));
+			await told(commands.attemptWriteFile(editorId, path, contents));
 			return 'done';
 		}),
 		toolDefinition({
@@ -152,7 +154,9 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 			},
 		}).server(async input => {
 			const edit = given<{ path: string; old: string; new: string }>(input);
-			await told(attempt.editFile(editorId, edit.path, edit.old, edit.new));
+			await told(
+				commands.attemptEditFile(editorId, edit.path, edit.old, edit.new),
+			);
 			return 'done';
 		}),
 		toolDefinition({
@@ -165,7 +169,10 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 			},
 		}).server(async input => {
 			await told(
-				attempt.deleteFile(editorId, given<{ path: string }>(input).path),
+				commands.attemptDeleteFile(
+					editorId,
+					given<{ path: string }>(input).path,
+				),
 			);
 			return 'done';
 		}),
@@ -176,7 +183,7 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 			inputSchema: { type: 'object', properties: {} },
 		}).server((_input: unknown, context) => {
 			stopping(context);
-			return told(attempt.check(editorId));
+			return told(commands.attemptCheck(editorId));
 		}),
 	];
 }
@@ -277,15 +284,6 @@ export function forTheModel(
 	return [...before, ...whole(current)];
 }
 
-/** What the gateway refused a call for, when it did: what is missing, in the
- * words the interface offers it by. */
-export function refusalOf(error: unknown): 'signed-out' | 'unpaid' | undefined {
-	const status = (error as { status?: unknown } | undefined)?.status;
-	if (status === 401) return 'signed-out';
-	if (status === 402) return 'unpaid';
-	return undefined;
-}
-
 /** Why a call failed, in the words of whoever refused it. */
 export function whyOf(error: Error): string {
 	const raw = (error as { rawEvent?: { error?: unknown } }).rawEvent?.error;
@@ -298,7 +296,7 @@ export function whyOf(error: Error): string {
  * in now: a new session is a new model. The model named is the gateway's
  * to say; this one only sizes what the adapter asks for. */
 export async function codingModel() {
-	const coding = await told(backend.gateway.codingSession());
+	const coding = await gatewaySession();
 	// The session is the gateway's to check: one that charges nobody takes
 	// none.
 	return createAnthropicChat('claude-sonnet-5-5', coding.session ?? '', {
@@ -306,6 +304,6 @@ export async function codingModel() {
 		auth: 'bearer',
 		maxRetries: 0,
 		dangerouslyAllowBrowser: true,
-		fetch: backend.gateway.fetch,
+		fetch: fetchGateway,
 	});
 }

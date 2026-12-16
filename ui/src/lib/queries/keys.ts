@@ -8,7 +8,6 @@ export const keys = {
 	toolVersions: (toolId: string) => ['tool', toolId, 'versions'] as const,
 	toolChangeRequests: (toolId: string) =>
 		['tool', toolId, 'changeRequests'] as const,
-	credits: ['credits'] as const,
 	draft: (editorId: string) => ['draft', editorId] as const,
 };
 
@@ -22,8 +21,6 @@ export function keyOf(changed: Changed): readonly string[] {
 			return keys.toolVersions(changed.toolId);
 		case 'toolChangeRequests':
 			return keys.toolChangeRequests(changed.toolId);
-		case 'credits':
-			return keys.credits;
 		case 'draft':
 			return keys.draft(changed.editorId);
 	}

@@ -132,36 +132,13 @@ export const commands = {
 	 *  agent's check, as `request` asked.
 	 */
 	draftRendered: (request: number, page: PageShown, options?: InvokeOptions) => __TAURI_INVOKE<void>("draft_rendered", { request, page }, options),
-	/**
-	 *  What it takes to call the coding model through the agent gateway, as
-	 *  whoever is signed in now: the interface runs the tool editor's coding
-	 *  agent.
-	 */
-	codingSession: (options?: InvokeOptions) => __TAURI_INVOKE<CodingSession>("coding_session", undefined, options),
-	/**  What it takes to talk to the voice model through the agent gateway. */
-	voiceSession: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceSession>("voice_session", undefined, options),
+	/**  None in a build without an agent gateway to reach the models through. */
+	gatewayUrl: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("gateway_url", undefined, options),
 	/**
 	 *  The app's client at Google that this device signs in with. None in a
 	 *  build that signs nobody in.
 	 */
 	googleClient: (options?: InvokeOptions) => __TAURI_INVOKE<GoogleClient | null>("google_client", undefined, options),
-	/**
-	 *  Signs someone in at the agent gateway with the token the phone's sheet
-	 *  gave for them. Resolves with their session, for the interface to keep.
-	 */
-	signIn: (provider: string, token: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("sign_in", { provider, token }, options),
-	/**
-	 *  The session the interface kept from an earlier sign-in, or nothing: it
-	 *  goes with every call to the tool editor's models.
-	 */
-	setSession: (session: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_session", { session }, options),
-	/**
-	 *  Hands the agent gateway the plan this phone's store sold, for whoever
-	 *  is signed in: `{ platform, token, product }`.
-	 */
-	handOverPlan: (plan: Value, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("hand_over_plan", { plan }, options),
-	/**  What the plan of whoever is signed in has left, and when it renews. */
-	credits: (options?: InvokeOptions) => __TAURI_INVOKE<Credits>("credits", undefined, options),
 	/**  Starts the tool's network; it runs until the tool is closed. */
 	openTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_tool", { toolId }, options),
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),
@@ -226,18 +203,13 @@ export type ChangeRequestInfo = {
 
 export type Changed = 
 /**  Which tools there are, or what one is called or looks like. */
-{ kind: "installedTools" } | { kind: "tool"; toolId: string } | { kind: "toolVersions"; toolId: string } | { kind: "toolChangeRequests"; toolId: string } | { kind: "credits" } | { kind: "draft"; editorId: string };
+{ kind: "installedTools" } | { kind: "tool"; toolId: string } | { kind: "toolVersions"; toolId: string } | { kind: "toolChangeRequests"; toolId: string } | { kind: "draft"; editorId: string };
 
 /**
  *  A shared tool, checked: waiting for the person to agree to install it, or
  *  installed before.
  */
 export type Checked = { kind: "pending"; pendingId: string; name: string; icon: number[]; iconType: string } | { kind: "alreadyInstalled"; toolId: string };
-
-export type CodingSession = {
-	url: string,
-	session: string | null,
-};
 
 /**
  *  What a command fails with: what kind of failure, for the interface to
@@ -247,12 +219,7 @@ export type CommandError = { kind: "unknownTool"; message: string } | { kind: "n
 /**  Its files make no tool, or not the one they say. */
 { kind: "brokenTool"; message: string } | 
 /**  What was asked can't be done, as it is now. */
-{ kind: "refused"; message: string } | { kind: "noGateway"; message: string } | { kind: "signedOut"; message: string } | 
-/**
- *  The plan of whoever is signed in has no credits left, or there is
- *  none.
- */
-{ kind: "unpaid"; message: string } | 
+{ kind: "refused"; message: string } | 
 /**  The tool editor's own, which its commands may tell apart. */
 { kind: "editor"; message: string } | 
 /**  Something on this device or on the way to another did not work. */
@@ -261,15 +228,6 @@ export type CommandError = { kind: "unknownTool"; message: string } | { kind: "n
 export type Committed = {
 	/**  Whether the draft is other than before. */
 	changed: boolean,
-};
-
-/**
- *  `renews` is in milliseconds since the epoch; none without a plan that
- *  renews.
- */
-export type Credits = {
-	left: number,
-	renews: number | null,
 };
 
 /**  Whose draft an editor's is, which decides what being done makes of it. */
@@ -490,11 +448,6 @@ export type VersionInfo = {
 	running: boolean,
 	/**  The change request it takes in, if it does. */
 	accepts: string | null,
-};
-
-export type VoiceSession = {
-	url: string,
-	session: string | null,
 };
 
 export type WrittenOp = {

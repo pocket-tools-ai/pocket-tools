@@ -20,7 +20,7 @@
 			"capabilities": [
 				"main-capability",
 				"share-capability",
-				"coding-capability",
+				"gateway-capability",
 				"notifications-capability"
 			]
 		}

@@ -15,11 +15,3 @@ export function messageOf(error: unknown): string {
 	if (isCommandError(error) || error instanceof Error) return error.message;
 	return String(error);
 }
-
-/** Rejects as `command` does, with only the message: for whoever tells
- * failures apart by what they say. */
-export function byMessage<T>(command: Promise<T>): Promise<T> {
-	return command.catch((error: unknown) => {
-		throw messageOf(error);
-	});
-}

@@ -2,8 +2,8 @@
 // person goes between it and the text box. What is said in it is written
 // in the conversation, and what the voice model asks for runs there.
 import type { Talk } from '../VoiceOrb.svelte';
-import { backend } from '../backend';
 import { toast } from '../dialogs';
+import { type Refused, gatewaySession, refusedOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import {
@@ -73,7 +73,7 @@ export class LiveTalk {
 		const { draft, conversation } = this;
 		try {
 			const [session, { name, blank }] = await Promise.all([
-				backend.gateway.voiceSession(),
+				gatewaySession(),
 				draft.now(),
 			]);
 			const started = await startVoice(session, {
@@ -95,14 +95,15 @@ export class LiveTalk {
 				onSaid: (said, newTurn) => this.turnGrew('agent', said, newTurn),
 				onHeard: (heard, newTurn) => this.turnGrew('person', heard, newTurn),
 				onSpeaking: now => (this.speaking = now),
-				onClosed: why => {
+				onClosed: ended => {
 					// The person ended it: it is not renewed.
 					if (this.live === 'off') return;
 					this.hungUp();
 					if (this.left) return;
 					this.live = 'off';
-					if (!this.refused(why) && Date.now() - startedAt > RENEWED_AFTER_MS)
-						this.begin();
+					const refused = refusedOf(ended);
+					if (refused) void this.beginOnceGranted(refused);
+					else if (Date.now() - startedAt > RENEWED_AFTER_MS) this.begin();
 				},
 			});
 			// The person ended it, or left, while it was getting ready.
@@ -113,8 +114,9 @@ export class LiveTalk {
 		} catch (error) {
 			this.live = 'off';
 			if (asked) console.warn('The tool editor has no voice', error);
-			const why = error instanceof Error ? error.message : String(error);
-			if (this.refused(why) || !asked) return;
+			const refused = refusedOf(error);
+			if (refused) void this.beginOnceGranted(refused);
+			if (refused || !asked) return;
 			const noMicrophone =
 				error instanceof DOMException || !navigator.mediaDevices?.getUserMedia;
 			toast(
@@ -126,12 +128,8 @@ export class LiveTalk {
 
 	/** As the conversation's, and the person talks again once what was
 	 * missing is there. */
-	private refused(why: string): boolean {
-		const granted = this.conversation.refused(why);
-		granted?.then(now => {
-			if (now) this.begin(true);
-		});
-		return granted !== undefined;
+	private async beginOnceGranted(refused: Refused) {
+		if (await this.conversation.refused(refused)) this.begin(true);
 	}
 
 	private turnGrew(from: Line['from'], text: string, newTurn: boolean) {

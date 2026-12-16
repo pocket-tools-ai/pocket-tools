@@ -26,7 +26,6 @@ pub enum Changed {
     ToolChangeRequests {
         tool_id: NetworkId,
     },
-    Credits,
     Draft {
         editor_id: String,
     },

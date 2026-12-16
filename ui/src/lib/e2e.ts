@@ -1,16 +1,19 @@
 import { goBack } from './back-button';
-import { backend } from './backend';
 import {
 	type EphemeralMessage,
 	type LoggedOp,
 	type Member,
 	type TopicLog,
+	commands,
 	events,
 } from './bindings';
+import { keepSession } from './gateway';
 import { installFrom } from './links';
 import { queryClient } from './queries/client';
 import { toolQueries } from './queries/tools';
 import { setTheme } from './theme';
+import { ToolApi } from './tool-api';
+import { toolFileUrl } from './tool-files';
 import { toolOfThisWindow } from './tool-window';
 import { standInVoice } from './voice/voice';
 
@@ -46,6 +49,8 @@ function watch<T>(
 	return current.latest as T;
 }
 
+const toolApi = (toolId: string) => new ToolApi({ tool: toolId });
+
 // Each test's device has one tool at most: the one a tool's own window is
 // of, or the one the launcher lists.
 async function onlyToolId(): Promise<string> {
@@ -59,11 +64,10 @@ async function onlyToolId(): Promise<string> {
 const toolApiForTests = {
 	/** As the system hands the running app a link the person opened. */
 	openLink: installFrom,
-	/** A file of the version of the tool this device runs: the tool's frame
-	 * is sandboxed away from the tests. */
+	/** A file of the version of the tool this device runs. */
 	toolFile: async (path: string) => {
 		const toolId = await onlyToolId();
-		const response = await fetch(backend.data.fileUrl(toolId, path));
+		const response = await fetch(toolFileUrl(toolId, path));
 		return response.text();
 	},
 	/** As Android's back button or gesture: the app listens to it only
@@ -102,13 +106,15 @@ const toolApiForTests = {
 	},
 	/** The name the stand-in voice last gave a tool, once it was given. */
 	lastNamed: () => lastNamed,
+	/** What signing in leaves the app with, without the provider's sheet. */
+	signInAs: keepSession,
 	/** The link the person gets when they share the tool. */
-	shareLink: async () => backend.tools.share(await onlyToolId()),
+	shareLink: async () => commands.shareTool(await onlyToolId()),
 	call: async (method: string, args: unknown[]) =>
-		backend.data.api(await onlyToolId()).call(method, args),
+		toolApi(await onlyToolId()).call(method, args),
 	/** Every operation the topic's logs hold now. */
 	ops: async (topicId: string) => {
-		const api = backend.data.api(await onlyToolId());
+		const api = toolApi(await onlyToolId());
 		const logs = (await api.call('allLogsForTopic', [topicId])) as TopicLog[];
 		const whole = logs.map(
 			({ logId, length }) =>
@@ -121,7 +127,7 @@ const toolApiForTests = {
 		const toolId = await onlyToolId();
 		return watch<EphemeralMessage[]>(toolId, 'ephemeral', onHeard => {
 			const heard: EphemeralMessage[] = [];
-			return backend.data.api(toolId).onEphemeral(message => {
+			return toolApi(toolId).onEphemeral(message => {
 				heard.push(message);
 				onHeard([...heard]);
 			});
@@ -129,15 +135,16 @@ const toolApiForTests = {
 	},
 	/** Who is in the private topic now. */
 	members: async (topicId: string) =>
-		(await backend.data
-			.api(await onlyToolId())
-			.call('getMembers', [topicId])) as Member[],
+		(await toolApi(await onlyToolId()).call('getMembers', [
+			topicId,
+		])) as Member[],
 };
 
 export type ToolApiForTests = typeof toolApiForTests;
 
-/** Tools run in a cross-origin frame WebDriver can't enter, so the end-to-end
- * tests reach a tool's data the way the tool itself does. */
+/** The end-to-end tests reach a tool's data the way the tool itself does,
+ * from the launcher's window: without entering the tool's own window and
+ * frame, which a desktop shows only while the tool is open. */
 export function exposeToolApiToTests() {
 	window.toolApiForTests = toolApiForTests;
 	events.toolClosed.listen(({ payload: toolId }) => {
