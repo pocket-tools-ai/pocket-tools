@@ -41,12 +41,6 @@ pub struct ToolRecord {
     pub bundle_hash: BundleHash,
 }
 
-impl ToolRecord {
-    pub fn tool_id(&self) -> String {
-        self.network_id.to_string()
-    }
-}
-
 /// What can be published in the personal space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]

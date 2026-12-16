@@ -4,6 +4,7 @@ use std::{
 };
 
 use tauri::{AppHandle, Manager, Runtime};
+use tool::NetworkId;
 
 /// When `DATA_DIR` is set, isolate the XDG directories under it so desktop
 /// instances running side by side don't share WebKitGTK's own databases.
@@ -66,8 +67,18 @@ impl FileSystem {
 
     /// Everything one tool's node stores: every version of the tool keeps
     /// the same one.
-    pub fn network_dir(&self, network_id: &str) -> io::Result<PathBuf> {
-        let dir = self.app_data_dir.join("networks").join(network_id);
+    pub fn network_dir(&self, network: NetworkId) -> io::Result<PathBuf> {
+        self.dir_among_networks(&network.to_string())
+    }
+
+    /// Where a node runs for a tool that is only looked at: a folder of its
+    /// own each time, which whoever asks for it removes.
+    pub fn passing_network_dir(&self) -> io::Result<PathBuf> {
+        self.dir_among_networks(&format!("checking-{}", uuid::Uuid::new_v4().simple()))
+    }
+
+    fn dir_among_networks(&self, name: &str) -> io::Result<PathBuf> {
+        let dir = self.app_data_dir.join("networks").join(name);
         fs::create_dir_all(&dir)?;
         Ok(dir)
     }

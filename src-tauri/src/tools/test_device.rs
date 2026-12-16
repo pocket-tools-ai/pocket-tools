@@ -6,7 +6,7 @@
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use serde_json::{Value, json};
-use tool::{Author, OpHash, ToolBundle};
+use tool::{Author, NetworkId, OpHash, ToolBundle};
 
 use super::{Tools, ToolsParts};
 use crate::{
@@ -98,7 +98,7 @@ impl Device {
 
     /// Makes a tool from files that are nobody's yet: it becomes this
     /// device's.
-    pub async fn create(&self, files: BTreeMap<String, Vec<u8>>) -> String {
+    pub async fn create(&self, files: BTreeMap<String, Vec<u8>>) -> NetworkId {
         let checked = self
             .tools
             .check(ToolBundle::new(files).unwrap())
@@ -109,7 +109,7 @@ impl Device {
     }
 
     /// Installs the tool a link names.
-    pub async fn install_link(&self, link: &str) -> String {
+    pub async fn install_link(&self, link: &str) -> NetworkId {
         let bundle = self
             .sharing
             .fetch(crate::links::hash_in(link).unwrap())
@@ -120,13 +120,13 @@ impl Device {
     }
 
     /// The link that shares the tool as this device runs it.
-    pub async fn share(&self, tool_id: &str) -> String {
+    pub async fn share(&self, tool_id: NetworkId) -> String {
         crate::links::share_link(&self.tools.share(tool_id).await.unwrap())
     }
 
     pub async fn close(&self) {
         for record in self.tools.recorded() {
-            self.tools.close(&record.tool_id()).await;
+            self.tools.close(record.network_id).await;
         }
         self.node.close().await;
     }
@@ -148,13 +148,13 @@ pub async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> 
     .unwrap_or_else(|_| panic!("timed out waiting until {what}"))
 }
 
-pub fn record(device: &Device, tool_id: &str) -> ToolRecord {
+pub fn record(device: &Device, tool_id: NetworkId) -> ToolRecord {
     device.tools.record(tool_id).unwrap()
 }
 
 /// The node of the tool, as it is if the tool is open, or opened: which
 /// moves it to the author's newest version if it can.
-async fn opened(device: &Device, tool_id: &str) -> Arc<tool_node::ToolNode> {
+async fn opened(device: &Device, tool_id: NetworkId) -> Arc<tool_node::ToolNode> {
     match device.tools.node(tool_id).await {
         Ok(node) => node,
         Err(_) => device.tools.open(tool_id).await.unwrap(),
@@ -163,7 +163,7 @@ async fn opened(device: &Device, tool_id: &str) -> Arc<tool_node::ToolNode> {
 
 /// Every `add-item` the tool's interface reads, as `(author, text)`, sorted.
 /// Leaves the tool open.
-pub async fn items(device: &Device, tool_id: &str) -> Vec<(Author, String)> {
+pub async fn items(device: &Device, tool_id: NetworkId) -> Vec<(Author, String)> {
     let node = opened(device, tool_id).await;
     let topic = node.topic("items", "").await.unwrap();
     let mut items: Vec<(Author, String)> = topic
@@ -185,7 +185,7 @@ pub async fn items(device: &Device, tool_id: &str) -> Vec<(Author, String)> {
 
 /// Writes an item, once the author's version has reached the device. Leaves
 /// the tool open.
-pub async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<OpHash, String> {
+pub async fn add(device: &Device, tool_id: NetworkId, payload: Value) -> Result<OpHash, String> {
     let node = opened(device, tool_id).await;
     let topic = node.topic("items", "").await.unwrap();
     until("the tool can be written to", async || {
@@ -198,7 +198,7 @@ pub async fn add(device: &Device, tool_id: &str, payload: Value) -> Result<OpHas
         .map_err(|error| error.to_string())
 }
 
-pub async fn add_item(device: &Device, tool_id: &str, text: &str) {
+pub async fn add_item(device: &Device, tool_id: NetworkId, text: &str) {
     add(device, tool_id, json!({ "text": text })).await.unwrap();
 }
 
@@ -213,7 +213,7 @@ pub fn sorted(expected: &[(Author, &str)]) -> Vec<(Author, String)> {
 
 /// Waits until the tool's interface reads exactly these items on the device.
 /// Leaves the tool open.
-pub async fn until_items(device: &Device, tool_id: &str, expected: &[(Author, &str)]) {
+pub async fn until_items(device: &Device, tool_id: NetworkId, expected: &[(Author, &str)]) {
     let expected = sorted(expected);
     until("the list has what was written", async || {
         (items(device, tool_id).await == expected).then_some(())
@@ -247,14 +247,14 @@ pub fn with_quantities(name: &str) -> BTreeMap<String, Vec<u8>> {
     files
 }
 
-pub async fn file_of(device: &Device, tool_id: &str, path: &str) -> String {
+pub async fn file_of(device: &Device, tool_id: NetworkId, path: &str) -> String {
     let tool = device.tools.get(tool_id).await.unwrap();
     String::from_utf8(tool.files()[path].clone()).unwrap()
 }
 
 /// Opens and closes the tool, as someone using it would, until it opens on
 /// a newer version. Gives the hash of the bundle it now runs.
-pub async fn reopen_on_newer_version(device: &Device, tool_id: &str) -> tool::BundleHash {
+pub async fn reopen_on_newer_version(device: &Device, tool_id: NetworkId) -> tool::BundleHash {
     let before = record(device, tool_id).bundle_hash;
     until("the tool opens on a newer version", async || {
         device.tools.open(tool_id).await.unwrap();

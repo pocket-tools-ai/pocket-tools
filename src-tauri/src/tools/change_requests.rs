@@ -15,7 +15,7 @@ use std::{
 
 use futures::StreamExt;
 use serde::Serialize;
-use tool::{BundleHash, GENESIS_PATH, HISTORY_DIR, OpHash, Tool, ToolBundle};
+use tool::{BundleHash, GENESIS_PATH, HISTORY_DIR, NetworkId, OpHash, Tool, ToolBundle};
 use tool_node::{ChangeRequest, RequestState, ToolNode, Version};
 
 use super::{Tools, ToolsError, off_the_runtime, versions::next_version};
@@ -116,7 +116,7 @@ impl Tools {
         &self,
         node: &Arc<ToolNode>,
     ) -> tokio::task::JoinHandle<()> {
-        let tool_id = node.tool().network_id().to_string();
+        let tool_id = node.tool().network_id();
         // Listening before the first read, so nothing in between is missed.
         let mut events = node.versions().events();
         let node = node.clone();
@@ -149,7 +149,7 @@ impl Tools {
                     }
                 }
                 list.send_modify(|list| {
-                    list.insert(tool_id.clone(), Heard { versions, requests });
+                    list.insert(tool_id, Heard { versions, requests });
                 });
                 // Whatever changed, or was missed, both are read again.
                 if let Err(tokio::sync::broadcast::error::RecvError::Closed) = events.recv().await {
@@ -163,7 +163,7 @@ impl Tools {
     /// now and each time they or the tools change.
     pub fn watch_change_requests(
         &self,
-    ) -> impl futures::Stream<Item = Result<HashMap<String, ToolChangeRequests>, ToolsError>>
+    ) -> impl futures::Stream<Item = Result<HashMap<NetworkId, ToolChangeRequests>, ToolsError>>
     + Send
     + use<> {
         let tools = self.clone();
@@ -182,13 +182,13 @@ impl Tools {
 
     pub(crate) async fn change_requests_now(
         &self,
-    ) -> Result<HashMap<String, ToolChangeRequests>, ToolsError> {
+    ) -> Result<HashMap<NetworkId, ToolChangeRequests>, ToolsError> {
         let me = self.me()?;
         let heard = self.change_requests.borrow().clone();
         let mut all = HashMap::new();
         for record in self.recorded() {
-            let tool_id = record.network_id.to_string();
-            let Ok(tool) = self.get(&tool_id).await else {
+            let tool_id = record.network_id;
+            let Ok(tool) = self.get(tool_id).await else {
                 continue;
             };
             let is_author = tool.genesis().is_some_and(|genesis| genesis.author == me);
@@ -225,14 +225,10 @@ impl Tools {
         if self.catching_up.swap(true, Ordering::SeqCst) {
             return;
         }
-        let tool_ids: Vec<String> = self
-            .recorded()
-            .into_iter()
-            .map(|record| record.network_id.to_string())
-            .collect();
-        futures::stream::iter(tool_ids)
-            .for_each_concurrent(CATCHING_UP_AT_ONCE, |tool_id| async move {
-                let Ok(tool) = self.get(&tool_id).await else {
+        futures::stream::iter(self.recorded())
+            .for_each_concurrent(CATCHING_UP_AT_ONCE, |record| async move {
+                let tool_id = record.network_id;
+                let Ok(tool) = self.get(tool_id).await else {
                     return;
                 };
                 let held = self.with_node(tool, async |_| tokio::time::sleep(CATCH_UP).await);
@@ -249,7 +245,7 @@ impl Tools {
     /// and refuses one whose rules are not the ones it names.
     pub async fn change_request_bundles(
         &self,
-        tool_id: &str,
+        tool_id: NetworkId,
         change_request: OpHash,
     ) -> Result<RequestBundles, ToolsError> {
         let current = self.get(tool_id).await?;
@@ -279,7 +275,7 @@ impl Tools {
     /// tool's newest version, for everyone. Gives the version's bundle hash.
     pub async fn accept_change_request(
         &self,
-        tool_id: &str,
+        tool_id: NetworkId,
         change_request: OpHash,
         files: ToolBundle,
     ) -> Result<BundleHash, ToolsError> {
@@ -295,7 +291,7 @@ impl Tools {
     /// Turns a waiting change request down, as the tool's author.
     pub async fn decline_change_request(
         &self,
-        tool_id: &str,
+        tool_id: NetworkId,
         change_request: OpHash,
     ) -> Result<(), ToolsError> {
         let current = self.get(tool_id).await?;

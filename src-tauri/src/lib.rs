@@ -182,11 +182,11 @@ pub fn run() {
                     commands::data::emit_ephemeral(&events, tool_id, message)
                 }),
                 announce_new_operations: Arc::new(move |tool_id, new| {
-                    let target = commands::data::Target::Tool(tool_id.to_string());
+                    let target = commands::data::Target::Tool(tool_id);
                     commands::data::emit_new_operations(&announcements, &target, new)
                 }),
                 announce_members_changed: Arc::new(move |tool_id, topic| {
-                    let target = commands::data::Target::Tool(tool_id.to_string());
+                    let target = commands::data::Target::Tool(tool_id);
                     commands::data::emit_members_changed(&member_changes, &target, *topic)
                 }),
             }));

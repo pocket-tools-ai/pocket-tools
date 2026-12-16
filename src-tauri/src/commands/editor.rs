@@ -2,7 +2,7 @@
 //! up here, as `request_change` and `ask_question`.
 
 use tauri::State;
-use tool::OpHash;
+use tool::{NetworkId, OpHash};
 
 use super::CommandError;
 use crate::{
@@ -17,9 +17,9 @@ use crate::{
 pub async fn open_editor(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
-    tool_id: String,
+    tool_id: NetworkId,
 ) -> Result<String, CommandError> {
-    Ok(editors.open(&tools, &tool_id).await?)
+    Ok(editors.open(&tools, tool_id).await?)
 }
 
 /// Starts editing a blank tool called `name`, which becomes a tool when the
@@ -96,11 +96,11 @@ pub fn discard_editing(editors: State<'_, Editors>, editor_id: String) {
 pub async fn open_change_request(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
-    tool_id: String,
+    tool_id: NetworkId,
     change_request: OpHash,
 ) -> Result<String, CommandError> {
     Ok(editors
-        .open_change_request(&tools, &tool_id, change_request)
+        .open_change_request(&tools, tool_id, change_request)
         .await?)
 }
 

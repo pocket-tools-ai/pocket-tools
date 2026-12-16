@@ -6,6 +6,7 @@
 
 use std::collections::BTreeMap;
 
+use tool::NetworkId;
 use tool_node::{OpHash, RequestState};
 
 use crate::tools::{
@@ -18,7 +19,7 @@ use crate::tools::{
 
 /// Edits the tool as someone who is not its author: the edit goes to the
 /// author. Gives the change request's hash.
-async fn ask_for(device: &Device, tool_id: &str, files: BTreeMap<String, Vec<u8>>) -> OpHash {
+async fn ask_for(device: &Device, tool_id: NetworkId, files: BTreeMap<String, Vec<u8>>) -> OpHash {
     // The change request is made on the version the device runs, which has
     // to have arrived from the author.
     let node = device.tools.open(tool_id).await.unwrap();
@@ -33,16 +34,16 @@ async fn ask_for(device: &Device, tool_id: &str, files: BTreeMap<String, Vec<u8>
     }
 }
 
-async fn requests_of(device: &Device, tool_id: &str) -> ToolChangeRequests {
+async fn requests_of(device: &Device, tool_id: NetworkId) -> ToolChangeRequests {
     let mut all = device.tools.change_requests_now().await.unwrap();
-    all.remove(tool_id).unwrap()
+    all.remove(&tool_id).unwrap()
 }
 
 /// Catches up until `check` holds of what the device knows of the tool's
 /// change requests.
 async fn until_requests(
     device: &Device,
-    tool_id: &str,
+    tool_id: NetworkId,
     what: &str,
     check: impl Fn(&ToolChangeRequests) -> bool,
 ) -> ToolChangeRequests {
@@ -58,7 +59,7 @@ async fn until_requests(
 
 /// The change request brought onto the newest version, as the editor would
 /// show it to the author.
-async fn draft(author: &Device, tool_id: &str, change_request: OpHash) -> tool_editor::Merged {
+async fn draft(author: &Device, tool_id: NetworkId, change_request: OpHash) -> tool_editor::Merged {
     let RequestBundles { base, requested } = author
         .tools
         .change_request_bundles(tool_id, change_request)
@@ -70,7 +71,7 @@ async fn draft(author: &Device, tool_id: &str, change_request: OpHash) -> tool_e
 
 /// Waits until the change request reaches the author, and accepts it as the
 /// draft brings it onto the newest version.
-async fn accept(author: &Device, tool_id: &str, change_request: OpHash) {
+async fn accept(author: &Device, tool_id: NetworkId, change_request: OpHash) {
     until_requests(
         author,
         tool_id,
@@ -99,24 +100,24 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     let joan = Device::new(&relay).await;
     let pere = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
-    let link = marta.share(&compra).await;
+    let link = marta.share(compra).await;
     let joans = joan.install_link(&link).await;
     let peres = pere.install_link(&link).await;
-    add_item(&marta, &compra, "pomes").await;
-    marta.tools.close(&compra).await;
+    add_item(&marta, compra, "pomes").await;
+    marta.tools.close(compra).await;
     let martas_key = marta.author();
-    until_items(&joan, &joans, &[(martas_key, "pomes")]).await;
-    joan.tools.close(&joans).await;
-    let before = record(&joan, &joans);
+    until_items(&joan, joans, &[(martas_key, "pomes")]).await;
+    joan.tools.close(joans).await;
+    let before = record(&joan, joans);
 
-    let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
+    let change_request = ask_for(&joan, joans, restyled("Compra")).await;
     // Nothing changes for Joan until Marta accepts it, not even the look.
-    assert_eq!(record(&joan, &joans), before);
-    assert_eq!(file_of(&joan, &joans, "index.html").await, "<h1>Hola</h1>");
-    add_item(&joan, &joans, "pa").await;
-    assert_eq!(record(&joan, &joans), before);
-    joan.tools.close(&joans).await;
-    let joans_requests = requests_of(&joan, &joans).await;
+    assert_eq!(record(&joan, joans), before);
+    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Hola</h1>");
+    add_item(&joan, joans, "pa").await;
+    assert_eq!(record(&joan, joans), before);
+    joan.tools.close(joans).await;
+    let joans_requests = requests_of(&joan, joans).await;
     assert!(!joans_requests.is_author && joans_requests.waiting.is_empty());
     let mine = joans_requests.mine.unwrap();
     assert_eq!(
@@ -127,7 +128,7 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     // It reaches Marta, who is shown which files it changes.
     let martas = until_requests(
         &marta,
-        &compra,
+        compra,
         "the change request reaches the author",
         |requests| {
             requests
@@ -148,42 +149,39 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     // Only the author accepts it; then it is the tool's newest version.
     let not_the_author = pere
         .tools
-        .accept_change_request(&peres, change_request, bundle(restyled("Compra")))
+        .accept_change_request(peres, change_request, bundle(restyled("Compra")))
         .await;
     assert!(matches!(not_the_author, Err(ToolsError::Refused(_))));
-    accept(&marta, &compra, change_request).await;
+    accept(&marta, compra, change_request).await;
     assert_eq!(
-        file_of(&marta, &compra, "index.html").await,
+        file_of(&marta, compra, "index.html").await,
         "<h1>Llista</h1>"
     );
     until("accepting closes it", async || {
-        requests_of(&marta, &compra)
+        requests_of(&marta, compra)
             .await
             .waiting
             .is_empty()
             .then_some(())
     })
     .await;
-    let accepted = record(&marta, &compra).bundle_hash;
+    let accepted = record(&marta, compra).bundle_hash;
 
     // Joan gets it when opening the tool, as everyone does, with the data,
     // and sees it accepted.
-    assert_eq!(reopen_on_newer_version(&joan, &joans).await, accepted);
-    assert_eq!(
-        file_of(&joan, &joans, "index.html").await,
-        "<h1>Llista</h1>"
-    );
-    until_requests(&joan, &joans, "Joan hears it was accepted", |requests| {
+    assert_eq!(reopen_on_newer_version(&joan, joans).await, accepted);
+    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Llista</h1>");
+    until_requests(&joan, joans, "Joan hears it was accepted", |requests| {
         requests
             .mine
             .as_ref()
             .is_some_and(|mine| mine.state == RequestState::Accepted)
     })
     .await;
-    assert_eq!(reopen_on_newer_version(&pere, &peres).await, accepted);
+    assert_eq!(reopen_on_newer_version(&pere, peres).await, accepted);
     let joans_key = joan.author();
     let both = [(martas_key, "pomes"), (joans_key, "pa")];
-    until_items(&pere, &peres, &both).await;
+    until_items(&pere, peres, &both).await;
     marta.close().await;
     joan.close().await;
     pere.close().await;
@@ -195,30 +193,30 @@ async fn someone_elses_change_of_the_rules_waits_for_the_author() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
-    let joans = joan.install_link(&marta.share(&compra).await).await;
-    add_item(&joan, &joans, "pa").await;
-    joan.tools.close(&joans).await;
-    let before = record(&joan, &joans);
+    let joans = joan.install_link(&marta.share(compra).await).await;
+    add_item(&joan, joans, "pa").await;
+    joan.tools.close(joans).await;
+    let before = record(&joan, joans);
 
-    let change_request = ask_for(&joan, &joans, with_quantities("Compra")).await;
-    assert_eq!(record(&joan, &joans), before);
+    let change_request = ask_for(&joan, joans, with_quantities("Compra")).await;
+    assert_eq!(record(&joan, joans), before);
 
     let martas = until_requests(
         &marta,
-        &compra,
+        compra,
         "the change request reaches the author",
         |requests| !requests.waiting.is_empty(),
     )
     .await;
     assert!(martas.waiting[0].changes_rules && !martas.waiting[0].outdated);
-    accept(&marta, &compra, change_request).await;
+    accept(&marta, compra, change_request).await;
 
     // Now it is the tool's, for Joan too, and what was written stays.
-    let accepted = record(&marta, &compra).bundle_hash;
-    assert_eq!(reopen_on_newer_version(&joan, &joans).await, accepted);
+    let accepted = record(&marta, compra).bundle_hash;
+    assert_eq!(reopen_on_newer_version(&joan, joans).await, accepted);
     let joans_key = joan.author();
-    until_items(&joan, &joans, &[(joans_key, "pa")]).await;
-    until_items(&marta, &compra, &[(joans_key, "pa")]).await;
+    until_items(&joan, joans, &[(joans_key, "pa")]).await;
+    until_items(&marta, compra, &[(joans_key, "pa")]).await;
     marta.close().await;
     joan.close().await;
 }
@@ -229,31 +227,31 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
-    let joans = joan.install_link(&marta.share(&compra).await).await;
-    let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
+    let joans = joan.install_link(&marta.share(compra).await).await;
+    let change_request = ask_for(&joan, joans, restyled("Compra")).await;
 
     // Marta changes the rules meanwhile.
     marta
         .tools
-        .edit(&compra, bundle(with_quantities("Compra")))
+        .edit(compra, bundle(with_quantities("Compra")))
         .await
         .unwrap();
-    let new_rules = marta.tools.get(&compra).await.unwrap().rules_hash();
+    let new_rules = marta.tools.get(compra).await.unwrap().rules_hash();
 
     // Joan's look comes over, and Marta's rules stay.
     let martas = until_requests(
         &marta,
-        &compra,
+        compra,
         "the change request reaches the author",
         |requests| !requests.waiting.is_empty(),
     )
     .await;
     assert!(martas.waiting[0].outdated && !martas.waiting[0].changes_rules);
-    accept(&marta, &compra, change_request).await;
-    let accepted = marta.tools.get(&compra).await.unwrap();
+    accept(&marta, compra, change_request).await;
+    let accepted = marta.tools.get(compra).await.unwrap();
     assert_eq!(accepted.rules_hash(), new_rules);
     assert_eq!(
-        file_of(&marta, &compra, "index.html").await,
+        file_of(&marta, compra, "index.html").await,
         "<h1>Llista</h1>"
     );
     marta.close().await;
@@ -266,25 +264,25 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
-    let joans = joan.install_link(&marta.share(&compra).await).await;
-    let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
+    let joans = joan.install_link(&marta.share(compra).await).await;
+    let change_request = ask_for(&joan, joans, restyled("Compra")).await;
 
     // Marta changes the same file meanwhile.
     let mut another_look = shopping_list("Compra");
     another_look.insert("index.html".to_string(), b"<h1>Mercat</h1>".to_vec());
     marta
         .tools
-        .edit(&compra, bundle(another_look))
+        .edit(compra, bundle(another_look))
         .await
         .unwrap();
     until_requests(
         &marta,
-        &compra,
+        compra,
         "the change request reaches the author",
         |requests| !requests.waiting.is_empty(),
     )
     .await;
-    let draft = draft(&marta, &compra, change_request).await;
+    let draft = draft(&marta, compra, change_request).await;
     // Until it is resolved, the file is Marta's.
     assert_eq!(draft.files.files()["index.html"], b"<h1>Mercat</h1>");
     assert_eq!(draft.conflicts.len(), 1);
@@ -301,11 +299,11 @@ async fn a_declined_request_is_closed_for_everyone() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
-    let joans = joan.install_link(&marta.share(&compra).await).await;
-    let change_request = ask_for(&joan, &joans, restyled("Compra")).await;
+    let joans = joan.install_link(&marta.share(compra).await).await;
+    let change_request = ask_for(&joan, joans, restyled("Compra")).await;
     until_requests(
         &marta,
-        &compra,
+        compra,
         "the change request reaches the author",
         |requests| !requests.waiting.is_empty(),
     )
@@ -314,18 +312,18 @@ async fn a_declined_request_is_closed_for_everyone() {
     // Only the author declines.
     let not_the_author = joan
         .tools
-        .decline_change_request(&joans, change_request)
+        .decline_change_request(joans, change_request)
         .await;
     assert!(matches!(not_the_author, Err(ToolsError::Refused(_))));
-    let before = record(&marta, &compra);
+    let before = record(&marta, compra);
     marta
         .tools
-        .decline_change_request(&compra, change_request)
+        .decline_change_request(compra, change_request)
         .await
         .unwrap();
-    assert_eq!(record(&marta, &compra), before);
+    assert_eq!(record(&marta, compra), before);
     until("the decline closes it", async || {
-        requests_of(&marta, &compra)
+        requests_of(&marta, compra)
             .await
             .waiting
             .is_empty()
@@ -334,18 +332,18 @@ async fn a_declined_request_is_closed_for_everyone() {
     .await;
     let accepting = marta
         .tools
-        .accept_change_request(&compra, change_request, bundle(restyled("Compra")))
+        .accept_change_request(compra, change_request, bundle(restyled("Compra")))
         .await;
     assert!(matches!(accepting, Err(ToolsError::Refused(_))));
 
-    until_requests(&joan, &joans, "Joan hears it was declined", |requests| {
+    until_requests(&joan, joans, "Joan hears it was declined", |requests| {
         requests
             .mine
             .as_ref()
             .is_some_and(|mine| mine.state == RequestState::Declined)
     })
     .await;
-    assert_eq!(file_of(&joan, &joans, "index.html").await, "<h1>Hola</h1>");
+    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Hola</h1>");
     marta.close().await;
     joan.close().await;
 }
@@ -355,21 +353,21 @@ async fn the_authors_edit_of_an_open_tool_applies_at_once() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
-    add_item(&marta, &compra, "pomes").await;
+    add_item(&marta, compra, "pomes").await;
 
     let published = marta
         .tools
-        .edit(&compra, bundle(restyled("Compra")))
+        .edit(compra, bundle(restyled("Compra")))
         .await
         .unwrap();
     assert!(matches!(published, EditOutcome::Published { .. }));
     assert_eq!(
-        file_of(&marta, &compra, "index.html").await,
+        file_of(&marta, compra, "index.html").await,
         "<h1>Llista</h1>"
     );
-    add_item(&marta, &compra, "pa").await;
+    add_item(&marta, compra, "pa").await;
     let martas_key = marta.author();
     let both = [(martas_key, "pomes"), (martas_key, "pa")];
-    until_items(&marta, &compra, &both).await;
+    until_items(&marta, compra, &both).await;
     marta.close().await;
 }

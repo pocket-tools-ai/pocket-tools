@@ -1,6 +1,6 @@
 use tauri::http::{Response, StatusCode, header};
 
-use tool::BlobHash;
+use tool::{BlobHash, NetworkId};
 
 use crate::editors::Editors;
 
@@ -37,13 +37,13 @@ pub type ShownBlob = (Vec<u8>, Option<String>);
 #[allow(async_fn_in_trait)]
 pub trait ToolBlobs {
     /// A blob of the tool's, through its node, which reads private ones.
-    async fn tool_blob(&self, tool_id: &str, blob: &BlobHash) -> Option<ShownBlob>;
+    async fn tool_blob(&self, tool_id: NetworkId, blob: &BlobHash) -> Option<ShownBlob>;
 
     /// A blob on this device, as it is stored.
     async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>>;
 
     /// One file of the bundle the tool runs.
-    async fn tool_file(&self, tool_id: &str, path: &str) -> Option<Vec<u8>>;
+    async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>>;
 }
 
 /// A tool may load its own files and nothing else: no network, no other tool.
@@ -155,7 +155,10 @@ pub async fn respond(
                 // What the copy of the tool's data names.
                 None => tools.device_blob(&hash).await.map(|bytes| (bytes, None)),
             },
-            None => tools.tool_blob(id, &hash).await,
+            None => match id.parse() {
+                Ok(tool_id) => tools.tool_blob(tool_id, &hash).await,
+                Err(_) => None,
+            },
         };
         return blob_response(shown);
     }
@@ -169,7 +172,10 @@ pub async fn respond(
                 })
         }
         (None, Some(editor_id)) => editors.draft_file(editor_id, file_path),
-        (None, None) => tools.tool_file(id, file_path).await,
+        (None, None) => match id.parse() {
+            Ok(tool_id) => tools.tool_file(tool_id, file_path).await,
+            Err(_) => None,
+        },
     };
     match contents {
         Some(contents) => file_response(file_path, contents),
@@ -186,6 +192,10 @@ mod tests {
 
     const TOOL_ID: &str = "0000000000000000000000000000000000000000000000000000000000000001";
 
+    fn tool_id() -> NetworkId {
+        TOOL_ID.parse().unwrap()
+    }
+
     /// A tool's files and the blobs it shows, as if this device had them.
     #[derive(Default)]
     struct Device {
@@ -194,7 +204,7 @@ mod tests {
     }
 
     impl ToolBlobs for Device {
-        async fn tool_blob(&self, _tool_id: &str, blob: &BlobHash) -> Option<ShownBlob> {
+        async fn tool_blob(&self, _tool_id: NetworkId, blob: &BlobHash) -> Option<ShownBlob> {
             self.blobs.get(blob).cloned()
         }
 
@@ -202,8 +212,8 @@ mod tests {
             self.blobs.get(blob).map(|(bytes, _)| bytes.clone())
         }
 
-        async fn tool_file(&self, tool_id: &str, path: &str) -> Option<Vec<u8>> {
-            (tool_id == TOOL_ID).then(|| self.files.get(path).cloned())?
+        async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>> {
+            (tool_id == self::tool_id()).then(|| self.files.get(path).cloned())?
         }
     }
 

@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use tool::{GenesisNonce, Tool, ToolBundle};
+use tool::{GenesisNonce, NetworkId, Tool, ToolBundle};
 
 use super::{Tools, ToolsError, off_the_runtime};
 
@@ -15,7 +15,11 @@ const MAX_NAME_CHARS: usize = 80;
 
 impl Tools {
     /// Clones the tool as a new one called `name`; gives the clone's id.
-    pub async fn clone_tool(&self, tool_id: &str, name: &str) -> Result<String, ToolsError> {
+    pub async fn clone_tool(
+        &self,
+        tool_id: NetworkId,
+        name: &str,
+    ) -> Result<NetworkId, ToolsError> {
         let name: String = name.trim().chars().take(MAX_NAME_CHARS).collect();
         if name.is_empty() {
             return Err(ToolsError::Refused("a clone needs a name".to_string()));

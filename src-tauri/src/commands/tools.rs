@@ -4,6 +4,7 @@ use futures::{Stream, StreamExt};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 use tauri_plugin_subscriptions::subscription;
+use tool::NetworkId;
 
 use super::CommandError;
 
@@ -21,13 +22,13 @@ use crate::{
 pub async fn delete_tool(
     app: AppHandle,
     tools: State<'_, Tools>,
-    tool_id: String,
+    tool_id: NetworkId,
 ) -> Result<(), CommandError> {
     #[cfg(desktop)]
-    crate::tool_windows::close(&app, &tool_id);
+    crate::tool_windows::close(&app, tool_id);
     #[cfg(mobile)]
     let _ = app;
-    tools.uninstall(&tool_id).await?;
+    tools.uninstall(tool_id).await?;
     Ok(())
 }
 
@@ -37,12 +38,12 @@ pub async fn delete_tool(
 pub async fn show_tool_window(
     app: AppHandle,
     tools: State<'_, Tools>,
-    tool_id: String,
+    tool_id: NetworkId,
 ) -> Result<bool, CommandError> {
     #[cfg(desktop)]
     {
-        let tool = tools.get(&tool_id).await?;
-        crate::tool_windows::show(&app, &tool_id, &tool.manifest.name).await?;
+        let tool = tools.get(tool_id).await?;
+        crate::tool_windows::show(&app, tool_id, &tool.manifest.name).await?;
         Ok(true)
     }
     #[cfg(mobile)]
@@ -68,7 +69,7 @@ pub enum Checked {
         icon_type: &'static str,
     },
     AlreadyInstalled {
-        tool_id: String,
+        tool_id: NetworkId,
     },
 }
 
@@ -117,7 +118,7 @@ pub async fn install(
     tools: State<'_, Tools>,
     pending: State<'_, PendingInstalls>,
     pending_id: String,
-) -> Result<String, CommandError> {
+) -> Result<NetworkId, CommandError> {
     let tool = pending
         .take(&pending_id)
         .ok_or("that install is no longer pending")?;
@@ -132,8 +133,11 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
 /// Makes sure the relay holds the tool and gives the link that installs
 /// it, for a week.
 #[tauri::command]
-pub async fn share_tool(tools: State<'_, Tools>, tool_id: String) -> Result<String, CommandError> {
-    let hash = tools.share(&tool_id).await?;
+pub async fn share_tool(
+    tools: State<'_, Tools>,
+    tool_id: NetworkId,
+) -> Result<String, CommandError> {
+    let hash = tools.share(tool_id).await?;
     Ok(links::share_link(&hash))
 }
 
@@ -142,10 +146,10 @@ pub async fn share_tool(tools: State<'_, Tools>, tool_id: String) -> Result<Stri
 #[tauri::command]
 pub async fn save_tool_file(
     tools: State<'_, Tools>,
-    tool_id: String,
+    tool_id: NetworkId,
     path: std::path::PathBuf,
 ) -> Result<(), CommandError> {
-    std::fs::write(path, tools.zip(&tool_id).await?)?;
+    std::fs::write(path, tools.zip(tool_id).await?)?;
     Ok(())
 }
 
@@ -154,10 +158,10 @@ pub async fn save_tool_file(
 #[tauri::command]
 pub async fn clone_tool(
     tools: State<'_, Tools>,
-    tool_id: String,
+    tool_id: NetworkId,
     name: String,
-) -> Result<String, CommandError> {
-    Ok(tools.clone_tool(&tool_id, &name).await?)
+) -> Result<NetworkId, CommandError> {
+    Ok(tools.clone_tool(tool_id, &name).await?)
 }
 
 /// The tool files the system opened with the app since the last call.
@@ -173,7 +177,7 @@ pub fn take_opened_files(opened: State<'_, OpenedFiles>) -> Vec<String> {
 pub async fn subscribe_to_change_requests(
     tools: State<'_, Tools>,
 ) -> Result<
-    impl Stream<Item = Result<HashMap<String, ToolChangeRequests>, String>> + use<>,
+    impl Stream<Item = Result<HashMap<NetworkId, ToolChangeRequests>, String>> + use<>,
     CommandError,
 > {
     Ok(tools

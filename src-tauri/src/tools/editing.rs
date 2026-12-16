@@ -6,7 +6,7 @@
 
 use serde::Serialize;
 
-use tool::{BundleHash, OpHash, ToolBundle};
+use tool::{BundleHash, NetworkId, OpHash, ToolBundle};
 use tool_node::{Database, Member, ToolNodeError, TopicId};
 
 use super::{Tools, ToolsError, versions::next_version};
@@ -36,7 +36,11 @@ impl Tools {
     /// its newest version. Anyone else's goes to the author as a change
     /// request, which says nothing of what changed: the author's own side
     /// tells them. This device stays on the version it runs.
-    pub async fn edit(&self, tool_id: &str, files: ToolBundle) -> Result<EditOutcome, ToolsError> {
+    pub async fn edit(
+        &self,
+        tool_id: NetworkId,
+        files: ToolBundle,
+    ) -> Result<EditOutcome, ToolsError> {
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
         let current = self.get(tool_id).await?;
@@ -73,7 +77,7 @@ impl Tools {
 
     /// Everything the tool has on this device, private topics too: what the
     /// tool editor works on a copy of. It never leaves the device.
-    pub async fn data(&self, tool_id: &str) -> Result<DataCopy, ToolsError> {
+    pub async fn data(&self, tool_id: NetworkId) -> Result<DataCopy, ToolsError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
         let tool = self.get(tool_id).await?;
