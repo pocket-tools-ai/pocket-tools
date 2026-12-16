@@ -27,7 +27,9 @@ byte for byte from then on.
 - `nonce` tells apart two tools the same author makes with the same rules.
 - `rules` is what the tool began with. The first version must have those
   rules, so a tool's network can only begin one way. A bundle must still
-  hold them, as today's or under `history/`.
+  hold them, as today's or under `history/`. Rules with no topic type have
+  no files to keep there, so a tool that began with no topics carries them
+  by having begun so, and can still get topics later.
 - `manifest.json` is free to change: name and icon belong to each version.
 - Files without a genesis are not a tool, only files: they do not compile.
   Whoever makes a tool of them writes its genesis first: the editor when a
