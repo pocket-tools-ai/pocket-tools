@@ -66,11 +66,10 @@
 	/** A tool is made in the tool editor, by talking: it begins there from
 	 * nothing, under a name that holds its place until it has one. */
 	async function createByTalking() {
-		const name = m.editor_new_tool_name();
-		const editorId = await orTellWhy(m.editor_open_failed(), () =>
-			backend.createInEditor(name),
+		const opened = await orTellWhy(m.editor_open_failed(), () =>
+			backend.createInEditor(m.editor_new_tool_name()),
 		);
-		if (editorId) showEditor(editorId, name, { fresh: true });
+		if (opened) showEditor(opened);
 	}
 
 	const isToolFile = (path: string) => path.endsWith('.tool');

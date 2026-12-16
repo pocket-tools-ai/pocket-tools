@@ -77,13 +77,13 @@ export class Backend {
 	}
 
 	/** Starts editing the tool, on a draft of its files and a copy of its
-	 * data; resolves with the editor's id. */
+	 * data. */
 	openEditor(toolId: string) {
 		return commands.openEditor(toolId);
 	}
 
 	/** Starts editing a blank tool, which becomes a tool when the person is
-	 * done; resolves with the editor's id. */
+	 * done. */
 	createInEditor(name: string) {
 		return commands.createInEditor(name);
 	}
@@ -183,8 +183,7 @@ export class Backend {
 	}
 
 	/** Starts trying a change request, as the tool's author: a draft that is
-	 * the request on the newest version, on a copy of the tool's data.
-	 * Resolves with the editor's id. */
+	 * the request on the newest version, on a copy of the tool's data. */
 	openChangeRequest(toolId: string, changeRequest: string) {
 		return commands.openChangeRequest(toolId, changeRequest);
 	}

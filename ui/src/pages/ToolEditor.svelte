@@ -27,6 +27,7 @@
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import VoiceOrb, { type Talk } from '../lib/VoiceOrb.svelte';
 	import { backend } from '../lib/backend';
+	import type { OpenedEditor } from '../lib/bindings';
 	import { orTellWhy, toast } from '../lib/dialogs';
 	import { escapeHtml } from '../lib/html';
 	import { m } from '../lib/paraglide/messages.js';
@@ -42,31 +43,21 @@
 	} from '../lib/voice/voice';
 
 	let {
-		f7route,
+		opened,
 		f7router,
 	}: {
-		f7route: {
-			params: { editorId: string };
-			query: {
-				name?: string;
-				fresh?: string;
-				suggest?: string;
-				request?: string;
-			};
-		};
+		opened: OpenedEditor;
 		f7router: { back(): void };
 	} = $props();
 
+	// A page shows one editor for as long as it is there.
+	const { editorId, mode } = untrack(() => opened);
 	/** It changes here, by renaming. */
-	let name = $state(untrack(() => f7route.query.name ?? ''));
-	/** A tool that begins here, from nothing. */
-	const fresh = $derived(f7route.query.fresh !== undefined);
-	/** Someone else's tool: what is done here is suggested to its author. */
-	const suggesting = $derived(f7route.query.suggest !== undefined);
-	/** A change request its author tries, to accept or decline. */
-	const tryingRequest = $derived(f7route.query.request !== undefined);
-	const editorId = $derived(f7route.params.editorId);
-	const api = $derived(backend.draftApi(editorId));
+	let name = $state(untrack(() => opened.name));
+	const fresh = mode === 'creating';
+	const suggesting = mode === 'suggesting';
+	const tryingRequest = mode === 'tryingRequest';
+	const api = backend.draftApi(editorId);
 	const language = getLocale() === 'en' ? 'en-US' : 'ca-ES';
 
 	type Request = 'change' | 'question';
@@ -413,7 +404,6 @@
 	// a change request once the coding agent has said what it does.
 	// Leaving the editor any way drops the draft, unless the person was done.
 	$effect(() => {
-		const opened = editorId;
 		untrack(async () => {
 			await resumeSession();
 			hasPlan = await findPlan();
@@ -423,7 +413,7 @@
 		return () => {
 			left = true;
 			voice?.close();
-			if (!settled) backend.discardEditing(opened);
+			if (!settled) backend.discardEditing(editorId);
 		};
 	});
 

@@ -14,11 +14,10 @@ import { showEditor } from './show-editor';
 /** Opens the tool in the tool editor, to change it by talking. Anyone but
  * its author suggests what they change there. */
 export async function editTool(tool: Tool) {
-	const editorId = await orTellWhy(m.editor_open_failed(), () =>
+	const opened = await orTellWhy(m.editor_open_failed(), () =>
 		backend.openEditor(tool.id),
 	);
-	const suggest = !backend.changeRequests.value[tool.id]?.isAuthor;
-	if (editorId) showEditor(editorId, tool.name, { suggest });
+	if (opened) showEditor(opened);
 }
 
 /** Hands the tool to the relay, then offers its link to copy or to scan,
