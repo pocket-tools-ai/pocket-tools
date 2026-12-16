@@ -6,7 +6,7 @@ store. A blob belongs to the operations that name it, and travels with them.
 
 ## An operation names its blobs
 
-- Every operation carries `blobs: [hash]` beside its `deps` and `rules`,
+- Every operation carries `blobs: [hash]` beside its `rules`,
   signed with it. The node knows what an operation needs without reading its
   payload, and a tool's rules see `op.blobs` like the rest of the operation.
 - A tool stores bytes with `storeBlob(bytes, mime, { topic })`, which gives

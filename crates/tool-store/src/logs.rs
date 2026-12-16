@@ -2,7 +2,7 @@
 //! a log.
 
 use tool::{
-    Author, LogId, Op, OpHash, TopicId,
+    Author, LogId, Op, TopicId,
     api::{Log, LoggedOp, NewOperations, TopicLog},
 };
 
@@ -95,13 +95,6 @@ impl Logs {
             end,
         )?;
         Ok(logged(ops))
-    }
-
-    /// What the operation builds on: the topic's heads its author had seen.
-    /// Nothing for one this device does not have.
-    pub fn builds_on(&self, op: &OpHash) -> Result<Vec<OpHash>, StoreError> {
-        let deps = queries::deps(&self.database.lock().connection, op)?;
-        Ok(deps.into_iter().map(|(dep, _)| dep).collect())
     }
 }
 

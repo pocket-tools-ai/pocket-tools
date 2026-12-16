@@ -1,8 +1,9 @@
 use serde_json::{Map, Value, json};
 
 use crate::{
-    OpRules, OpType, OpTypeLookup, RulesHash, SandboxError, SchemaMismatch, Tool, TopicContext,
-    UnknownOpType, WrittenOp, rules::sandbox::VALIDATE_LIMITS,
+    InvalidReference, MissingOp, OpRules, OpType, OpTypeLookup, RulesHash, SandboxError,
+    SchemaMismatch, Tool, TopicContext, Unanswered, UnknownOpType, WrittenOp,
+    rules::sandbox::VALIDATE_LIMITS,
 };
 
 /// Why a tool's rules refuse an operation or a short-lived message.
@@ -20,44 +21,54 @@ pub enum Rejection {
     NotTrue(Value),
     #[error("validate {0}")]
     Failed(SandboxError),
+    #[error(transparent)]
+    InvalidReference(InvalidReference),
 }
 
 impl Tool {
     /// What every node decides about `op`, by the rules it was written
     /// under, today's or earlier ones: it must fit the schema, and then only
-    /// exactly `true` from `validate` accepts it. `context` must only answer
-    /// for operations in the `CausalPast` of `op`: anything else would let
-    /// two peers disagree.
+    /// exactly `true` from `validate` accepts it. Refused if `validate`
+    /// names what `context` holds to be no operation it may read, and no
+    /// verdict while it names one `context` does not have: `context` must
+    /// answer alike on every device, or two peers would disagree.
     pub fn validate(
         &self,
         topic_type: &str,
         op: &WrittenOp,
         context: &dyn TopicContext,
-    ) -> Result<(), Rejection> {
+    ) -> Result<Result<(), Rejection>, MissingOp> {
         // Group changes reach the tool as p2panda's space events, never as
         // operations: one by such a name is somebody's forgery.
-        let OpTypeLookup::DefinedByTool(OpType {
-            rules: OpRules::DefinedByTool { schema, validate },
-            ..
-        }) = self.op_type(&op.rules, topic_type, &op.op_type)?
-        else {
-            return Err(Rejection::GroupOp(op.op_type.clone()));
+        let validate = match self.op_type(&op.rules, topic_type, &op.op_type) {
+            Ok(OpTypeLookup::DefinedByTool(OpType {
+                rules: OpRules::DefinedByTool { schema, validate },
+                ..
+            })) => match schema.check(&op.payload) {
+                Ok(()) => validate,
+                Err(mismatch) => return Ok(Err(Rejection::Schema(mismatch))),
+            },
+            Ok(_) => return Ok(Err(Rejection::GroupOp(op.op_type.clone()))),
+            Err(unknown) => return Ok(Err(unknown.into())),
         };
-        schema.check(&op.payload).map_err(Rejection::Schema)?;
-        let verdict = validate
-            .call(
-                "validate",
-                &json!(op),
-                &Map::new(),
-                context,
-                VALIDATE_LIMITS,
-            )
-            .map_err(Rejection::Failed)?;
-        if verdict == Value::Bool(true) {
-            Ok(())
-        } else {
-            Err(Rejection::NotTrue(verdict))
-        }
+        let verdict = match validate.call(
+            "validate",
+            &json!(op),
+            &Map::new(),
+            context,
+            VALIDATE_LIMITS,
+        ) {
+            Ok(verdict) => verdict,
+            Err(Unanswered::Missing(missing)) => return Err(missing),
+            Err(Unanswered::Invalid(invalid)) => {
+                return Ok(Err(Rejection::InvalidReference(invalid)));
+            }
+        };
+        Ok(match verdict {
+            Ok(Value::Bool(true)) => Ok(()),
+            Ok(verdict) => Err(Rejection::NotTrue(verdict)),
+            Err(error) => Err(Rejection::Failed(error)),
+        })
     }
 
     /// A short-lived message against the rules with this hash.
@@ -79,8 +90,8 @@ mod tests {
     use serde_json::json;
 
     use crate::{
-        Author, NoContext, OpHash, Rejection, RulesHash, SandboxError, Tool, TopicContext,
-        UnknownOpType, WrittenOp,
+        Author, InvalidReference, MissingOp, NoContext, OpHash, Rejection, RulesHash, Tool,
+        TopicContext, Unanswered, UnknownOpType, WrittenOp,
     };
 
     /// A list of words, where `mark-learned` refers to an `add-word`.
@@ -132,11 +143,18 @@ mod tests {
         }
     }
 
+    /// A valid word and a refused operation: any other is missing.
     struct PastWithOneWord;
 
     impl TopicContext for PastWithOneWord {
-        fn get(&self, hash: &OpHash) -> Option<WrittenOp> {
-            (*hash == OpHash::of(b"word-hash")).then(|| WrittenOp {
+        fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered> {
+            if *hash == OpHash::of(b"refused") {
+                return Err(InvalidReference::NamesRejectedOp(*hash).into());
+            }
+            if *hash != OpHash::of(b"word-hash") {
+                return Err(MissingOp(*hash).into());
+            }
+            Ok(WrittenOp {
                 author: Author::stand_in("joan"),
                 op_type: "add-word".to_string(),
                 payload: json!({ "word": "poma" }),
@@ -145,8 +163,8 @@ mod tests {
             })
         }
 
-        fn get_log(&self, hash: &OpHash, _max_ops: usize) -> Vec<WrittenOp> {
-            self.get(hash).into_iter().collect()
+        fn get_log(&self, hash: &OpHash, _max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered> {
+            Ok(vec![self.get(hash)?])
         }
     }
 
@@ -154,7 +172,7 @@ mod tests {
     fn the_payload_must_fit_the_schema() {
         let tool = word_list(false, &[]);
         let fits = op(&tool, "add-word", json!({ "word": "poma" }));
-        assert_eq!(tool.validate("words", &fits, &NoContext), Ok(()));
+        assert_eq!(tool.validate("words", &fits, &NoContext), Ok(Ok(())));
         for payload in [
             json!({ "word": 3 }),
             json!({ "word": "poma", "extra": true }),
@@ -162,7 +180,7 @@ mod tests {
             let misfit = op(&tool, "add-word", payload);
             assert!(matches!(
                 tool.validate("words", &misfit, &NoContext),
-                Err(Rejection::Schema(_))
+                Ok(Err(Rejection::Schema(_)))
             ));
         }
     }
@@ -172,9 +190,9 @@ mod tests {
         let tool = word_list(false, &[]);
         assert_eq!(
             tool.validate("songs", &op(&tool, "add-word", json!({})), &NoContext),
-            Err(Rejection::UnknownOpType(UnknownOpType::TopicType(
+            Ok(Err(Rejection::UnknownOpType(UnknownOpType::TopicType(
                 "songs".to_string()
-            )))
+            ))))
         );
         assert!(matches!(
             tool.validate(
@@ -182,7 +200,7 @@ mod tests {
                 &op(&tool, "delete-everything", json!({})),
                 &NoContext
             ),
-            Err(Rejection::UnknownOpType(UnknownOpType::OpType { .. }))
+            Ok(Err(Rejection::UnknownOpType(UnknownOpType::OpType { .. })))
         ));
     }
 
@@ -192,7 +210,7 @@ mod tests {
         let blank = op(&tool, "add-word", json!({ "word": "  " }));
         assert_eq!(
             tool.validate("words", &blank, &NoContext),
-            Err(Rejection::NotTrue(serde_json::Value::Bool(false)))
+            Ok(Err(Rejection::NotTrue(serde_json::Value::Bool(false))))
         );
     }
 
@@ -204,17 +222,34 @@ mod tests {
             "mark-learned",
             json!({ "word": OpHash::of(b"word-hash") }),
         );
-        assert_eq!(tool.validate("words", &known, &PastWithOneWord), Ok(()));
+        assert_eq!(tool.validate("words", &known, &PastWithOneWord), Ok(Ok(())));
 
-        let elsewhere = op(
+        let refused = op(
             &tool,
             "mark-learned",
-            json!({ "word": OpHash::of(b"somewhere-else") }),
+            json!({ "word": OpHash::of(b"refused") }),
         );
-        assert!(matches!(
-            tool.validate("words", &elsewhere, &PastWithOneWord),
-            Err(Rejection::Failed(SandboxError::Threw(_)))
-        ));
+        assert_eq!(
+            tool.validate("words", &refused, &PastWithOneWord),
+            Ok(Err(Rejection::InvalidReference(
+                InvalidReference::NamesRejectedOp(OpHash::of(b"refused"))
+            )))
+        );
+
+        let no_hash = op(&tool, "mark-learned", json!({ "word": "poma" }));
+        assert_eq!(
+            tool.validate("words", &no_hash, &PastWithOneWord),
+            Ok(Err(Rejection::InvalidReference(
+                InvalidReference::NamesNoOp("poma".to_string())
+            )))
+        );
+
+        let missing = OpHash::of(b"not here yet");
+        let waiting = op(&tool, "mark-learned", json!({ "word": missing }));
+        assert_eq!(
+            tool.validate("words", &waiting, &PastWithOneWord),
+            Err(MissingOp(missing))
+        );
     }
 
     #[test]
@@ -235,7 +270,7 @@ mod tests {
         ];
         let tool = word_list(false, &peeking);
         let peek = op(&tool, "peek", json!({ "word": OpHash::of(b"word-hash") }));
-        assert_eq!(tool.validate("words", &peek, &PastWithOneWord), Ok(()));
+        assert_eq!(tool.validate("words", &peek, &PastWithOneWord), Ok(Ok(())));
     }
 
     #[test]
@@ -248,14 +283,14 @@ mod tests {
             let forged = op(&tool, "add-member", json!({ "anything": 1 }));
             assert_eq!(
                 tool.validate("words", &forged, &NoContext),
-                Err(Rejection::GroupOp("add-member".to_string()))
+                Ok(Err(Rejection::GroupOp("add-member".to_string())))
             );
         }
 
         let public = word_list(false, &[]);
         assert!(matches!(
             public.validate("words", &op(&public, "add-member", json!({})), &NoContext),
-            Err(Rejection::UnknownOpType(_))
+            Ok(Err(Rejection::UnknownOpType(_)))
         ));
     }
 }

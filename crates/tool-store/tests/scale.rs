@@ -14,17 +14,11 @@ const TOPIC_SIZE: usize = 5000;
 const HELD: u64 = 1000;
 const ON_FILE: usize = 200;
 
-/// The `nth` operation of a topic its authors take turns writing in, each
-/// on top of the one before: what a conversation looks like.
+/// The `nth` operation of a topic its authors take turns writing in: what a
+/// conversation looks like.
 fn nth_in_turns(nth: usize) -> ReceivedOp {
-    let by = |nth: usize| (AUTHORS[nth % AUTHORS.len()], (nth / AUTHORS.len()) as u64);
-    let previous = nth.checked_sub(1).map(|previous| {
-        let (author, seq) = by(previous);
-        format!("{author}-{seq}")
-    });
-    let deps: Vec<&str> = previous.iter().map(String::as_str).collect();
-    let (author, seq) = by(nth);
-    published(author, seq, "add-item", json!({ "text": "pomes" }), &deps)
+    let (author, seq) = (AUTHORS[nth % AUTHORS.len()], (nth / AUTHORS.len()) as u64);
+    published(author, seq, "add-item", json!({ "text": "pomes" }))
 }
 
 fn items(store: &ToolStore) -> TopicId {
@@ -100,17 +94,11 @@ fn how_long_a_growing_topic_takes() {
     });
     report("get_log_by_timestamp, 100 operations", by_time);
 
-    let (last_author, last_seq) = (
-        AUTHORS[(TOPIC_SIZE - 1) % AUTHORS.len()],
-        (TOPIC_SIZE - 1) / AUTHORS.len(),
-    );
-    let newest = format!("{last_author}-{last_seq}");
     let removes_the_first = published(
         "remover",
         0,
         "remove-item",
         json!({ "item": op_hash("marta-0") }),
-        &[&newest],
     );
     let ((), took) = timed(|| store.receive(&topic, &removes_the_first).unwrap());
     assert_eq!(
@@ -129,7 +117,7 @@ fn how_long_held_operations_take() {
     let store =
         released(ToolStore::new(list_tool(""), Database::open_in_memory().unwrap()).unwrap());
     let topic = items(&store);
-    let nth = |seq: u64| published("marta", seq, "add-item", json!({ "text": "pa" }), &[]);
+    let nth = |seq: u64| published("marta", seq, "add-item", json!({ "text": "pa" }));
 
     let ((), held) = timed(|| {
         for seq in (1..HELD).rev() {

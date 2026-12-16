@@ -64,7 +64,7 @@ fn kinds(findings: &[tool_fuzzer::Finding]) -> Vec<&str> {
 #[test]
 fn a_sound_tool_passes() {
     let report = report_on(
-        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }",
+        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }",
     );
 
     assert_eq!(
@@ -88,20 +88,19 @@ fn rules_that_do_not_compile_are_a_problem() {
 
 #[test]
 fn what_made_up_operations_show_is_in_the_report() {
-    // It compiles and no scenario says otherwise, but it looks the item up
-    // and then forgets to refuse when there is none.
+    // It compiles and no scenario says otherwise, but once it finds the
+    // item it names, it never ends.
     let report =
-        report_on("export function validate(op, ctx) { ctx.get(op.payload.item); return true; }");
+        report_on("export function validate(op, ctx) { ctx.get(op.payload.item); for (;;) {} }");
 
     assert!(!report.valid);
-    assert_eq!(kinds(&report.problems), ["accepts-missing-reference"]);
+    assert_eq!(kinds(&report.problems), ["ran-out-of-steps"]);
     assert_eq!(report.problems[0].at, "topics/items/ops/check-item");
-    assert!(kinds(&report.notes).contains(&"accepts-several-types"));
 }
 
 #[test]
 fn scenarios_the_rules_break_are_a_problem() {
-    let sound = "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }";
+    let sound = "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }";
     let breaks_it = r#"{ "items": [
         { "type": "check-item", "payload": { "item": "nothing" } }
     ] }"#;

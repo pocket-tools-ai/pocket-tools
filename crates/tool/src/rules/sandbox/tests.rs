@@ -1,4 +1,6 @@
-use super::{Limits, NoContext, SandboxError, TopicContext, quickjs};
+use super::{
+    InvalidReference, Limits, MissingOp, NoContext, SandboxError, TopicContext, Unanswered, quickjs,
+};
 use serde_json::{Map, Value, json};
 
 use crate::{Author, OpHash, RulesHash, WrittenOp};
@@ -19,7 +21,20 @@ fn call_with(
     host: &dyn TopicContext,
     limits: Limits,
 ) -> Result<Value, SandboxError> {
-    let bytecode = quickjs::compile(source)?;
+    call_missing(source, function, args, host, limits).expect("it names no missing operation")
+}
+
+fn call_missing(
+    source: &str,
+    function: &str,
+    args: Value,
+    host: &dyn TopicContext,
+    limits: Limits,
+) -> Result<Result<Value, SandboxError>, Unanswered> {
+    let bytecode = match quickjs::compile(source) {
+        Ok(bytecode) => bytecode,
+        Err(error) => return Ok(Err(error)),
+    };
     quickjs::call(&bytecode, function, &args, &Map::new(), host, limits)
 }
 
@@ -27,6 +42,15 @@ fn the_one_op() -> OpHash {
     OpHash::of(b"aa")
 }
 
+fn refused_op() -> OpHash {
+    OpHash::of(b"refused")
+}
+
+fn missing_op() -> OpHash {
+    OpHash::of(b"missing")
+}
+
+/// One valid operation, `the_one_op`, and one refused: any other is missing.
 struct OneOpPast;
 
 fn add_word(word: &str) -> WrittenOp {
@@ -40,19 +64,21 @@ fn add_word(word: &str) -> WrittenOp {
 }
 
 impl TopicContext for OneOpPast {
-    fn get(&self, hash: &OpHash) -> Option<WrittenOp> {
-        (*hash == the_one_op()).then(|| add_word("poma"))
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered> {
+        match *hash {
+            hash if hash == the_one_op() => Ok(add_word("poma")),
+            hash if hash == refused_op() => Err(InvalidReference::NamesRejectedOp(hash).into()),
+            hash => Err(MissingOp(hash).into()),
+        }
     }
 
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<WrittenOp> {
-        if *hash != the_one_op() {
-            return Vec::new();
-        }
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered> {
+        self.get(hash)?;
         let log = ["pa", "oli", "poma"];
-        log[log.len().saturating_sub(max_ops)..]
+        Ok(log[log.len().saturating_sub(max_ops)..]
             .iter()
             .map(|word| add_word(word))
-            .collect()
+            .collect())
     }
 }
 
@@ -220,7 +246,7 @@ fn a_module_cannot_import_another() {
 }
 
 #[test]
-fn lookups_reach_the_causal_past() {
+fn lookups_reach_the_valid_operations() {
     let source = "export function validate(op, ctx) {
         return ctx.get(op.payload.about).payload.word + ':' + ctx.getLog(op.payload.about, 2).length;
     }";
@@ -237,24 +263,44 @@ fn lookups_reach_the_causal_past() {
 }
 
 #[test]
-fn looking_up_outside_the_causal_past_finds_nothing() {
-    let source = "export function validate(op, ctx) {
-        return [
-            ctx.get(op.payload.elsewhere), ctx.getLog(op.payload.elsewhere, 3),
-            ctx.get('not a hash'), ctx.getLog('not a hash', 3),
-            ctx.get(op.payload.missing), ctx.getLog(op.payload.missing, 3),
-        ];
-    }";
-    assert_eq!(
-        call_with(
-            source,
-            "validate",
-            json!({ "payload": { "elsewhere": OpHash::of(b"bb") } }),
-            &OneOpPast,
-            LIMITS
-        ),
-        Ok(json!([null, [], null, [], null, []]))
-    );
+fn naming_no_operation_it_may_read_stops_the_rule_with_why() {
+    let payload = json!({ "payload": { "refused": refused_op() } });
+    let stopped = |lookup: &str| {
+        let source = format!("export function validate(op, ctx) {{ {lookup}; return true; }}");
+        call_missing(&source, "validate", payload.clone(), &OneOpPast, LIMITS)
+    };
+    let refused = Err(InvalidReference::NamesRejectedOp(refused_op()).into());
+    assert_eq!(stopped("ctx.get(op.payload.refused)"), refused);
+    assert_eq!(stopped("ctx.getLog(op.payload.refused, 3)"), refused);
+    let no_hash = Err(InvalidReference::NamesNoOp("not a hash".to_string()).into());
+    assert_eq!(stopped("ctx.get('not a hash')"), no_hash);
+    assert_eq!(stopped("ctx.getLog('not a hash', 3)"), no_hash);
+    let absent = Err(InvalidReference::NamesNoOp("undefined".to_string()).into());
+    assert_eq!(stopped("ctx.get(op.payload.absent)"), absent);
+    assert_eq!(stopped("ctx.get()"), absent);
+}
+
+#[test]
+fn looking_up_a_missing_operation_stops_the_rule_whatever_it_does_next() {
+    let missing = json!({ "payload": { "missing": missing_op(), "other": OpHash::of(b"other") } });
+    for source in [
+        "export function validate(op, ctx) { return ctx.get(op.payload.missing) === null; }",
+        "export function validate(op, ctx) { ctx.getLog(op.payload.missing, 2); return true; }",
+        "export function validate(op, ctx) {
+            try { ctx.get(op.payload.missing); } catch (e) { return true; }
+        }",
+        "export function validate(op, ctx) {
+            try { ctx.get(op.payload.missing); } catch (e) {}
+            try { ctx.get(op.payload.other); } catch (e) {}
+            for (;;) {}
+        }",
+    ] {
+        assert_eq!(
+            call_missing(source, "validate", missing.clone(), &OneOpPast, LIMITS),
+            Err(MissingOp(missing_op()).into()),
+            "{source}"
+        );
+    }
 }
 
 #[test]
@@ -293,5 +339,5 @@ fn ctx_carries_the_values_it_is_given() {
         &NoContext,
         LIMITS,
     );
-    assert_eq!(returned, Ok(json!(true)));
+    assert_eq!(returned, Ok(Ok(json!(true))));
 }

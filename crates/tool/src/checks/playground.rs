@@ -1,23 +1,28 @@
-use std::{cell::RefCell, collections::HashMap};
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+};
 
-use crate::{Author, CausalPast, OpHash, Rejection, Tool, TopicContext, WrittenOp};
+use crate::{
+    Author, InvalidReference, MissingOp, OpHash, Rejection, Tool, TopicContext, Unanswered,
+    WrittenOp,
+};
 
-/// A tool's rules applied to one topic kept in memory: each operation is
-/// written on top of some of those kept, validated as a device validates it,
-/// seeing only what its author had seen, and kept if accepted.
+/// A tool's rules applied to one topic kept in memory, its operations
+/// arriving one after the other: each validated as a device validates it,
+/// then kept or refused by whoever plays it.
 pub struct Playground<'a> {
     tool: &'a Tool,
     topic_type: String,
     ops: Vec<(OpHash, WrittenOp)>,
     kept_by_hash: HashMap<OpHash, Kept>,
     logs: HashMap<Author, Vec<OpHash>>,
-    heads: Vec<OpHash>,
+    refused: HashSet<OpHash>,
 }
 
 struct Kept {
     index: usize,
     seq: u64,
-    seen_through_it: CausalPast,
 }
 
 impl<'a> Playground<'a> {
@@ -28,58 +33,47 @@ impl<'a> Playground<'a> {
             ops: Vec::new(),
             kept_by_hash: HashMap::new(),
             logs: HashMap::new(),
-            heads: Vec::new(),
+            refused: HashSet::new(),
         }
     }
 
-    /// The verdict on the operation written on top of `deps`, keeping
-    /// nothing.
-    pub fn validate(&self, op: &WrittenOp, deps: &[OpHash]) -> Result<(), Rejection> {
-        let seen = self.seen_by(&op.author, deps);
-        let seen_ops = SeenOps {
-            playground: self,
-            seen: &seen,
-        };
-        self.tool.validate(&self.topic_type, op, &seen_ops)
+    /// The verdict on the operation, keeping nothing: none while it names
+    /// one that was neither kept nor refused, which a device waits for.
+    pub fn validate(&self, op: &WrittenOp) -> Result<Result<(), Rejection>, MissingOp> {
+        self.tool.validate(&self.topic_type, op, self)
     }
 
-    /// The verdict on the operation, and every hash its rules looked up with
-    /// `ctx.get` or `ctx.getLog`, in order.
-    pub fn validate_watching(
-        &self,
-        op: &WrittenOp,
-        deps: &[OpHash],
-    ) -> (Result<(), Rejection>, Vec<OpHash>) {
-        let seen = self.seen_by(&op.author, deps);
+    /// Every hash the operation's rules look up with `ctx.get` or
+    /// `ctx.getLog`, in order, up to the first that is not kept: the rules
+    /// stop there.
+    pub fn looked_up(&self, op: &WrittenOp) -> Vec<OpHash> {
         let watching = Watching {
-            seen_ops: SeenOps {
-                playground: self,
-                seen: &seen,
-            },
+            playground: self,
             asked: RefCell::default(),
         };
-        let verdict = self.tool.validate(&self.topic_type, op, &watching);
-        (verdict, watching.asked.into_inner())
+        let _ = self.tool.validate(&self.topic_type, op, &watching);
+        watching.asked.into_inner()
     }
 
-    /// For an operation the rules accepted on top of these `deps`, signed
-    /// as `hash`.
-    pub fn keep(&mut self, hash: OpHash, op: WrittenOp, deps: &[OpHash]) {
-        let seen = self.seen_by(&op.author, deps);
+    /// For an operation the rules accepted, signed as `hash`.
+    pub fn keep(&mut self, hash: OpHash, op: WrittenOp) {
         let log = self.logs.entry(op.author).or_default();
         let seq = log.len() as u64;
         log.push(hash);
-        self.heads.retain(|head| !deps.contains(head));
-        self.heads.push(hash);
         self.kept_by_hash.insert(
             hash,
             Kept {
                 index: self.ops.len(),
                 seq,
-                seen_through_it: seen.with(op.author, seq),
             },
         );
         self.ops.push((hash, op));
+    }
+
+    /// For an operation signed as `hash` that the rules refused: whatever
+    /// names it from then on is refused too.
+    pub fn refuse(&mut self, hash: OpHash) {
+        self.refused.insert(hash);
     }
 
     /// What the topic accepted, oldest first.
@@ -87,73 +81,45 @@ impl<'a> Playground<'a> {
         &self.ops
     }
 
-    /// The kept operations no other builds on: what whoever has seen
-    /// everything writes on top of.
-    pub fn heads(&self) -> &[OpHash] {
-        &self.heads
-    }
-
-    // Whoever writes builds on their own previous operation too. A dep that
-    // was not kept adds nothing: a device never validates an operation
-    // before what it builds on is valid.
-    fn seen_by(&self, author: &Author, deps: &[OpHash]) -> CausalPast {
-        let previous = self.logs.get(author).and_then(|log| log.last());
-        deps.iter()
-            .chain(previous)
-            .filter_map(|built_on| self.kept_by_hash.get(built_on))
-            .flat_map(|built_on| built_on.seen_through_it.furthest_seen())
-            .collect()
+    fn kept(&self, hash: &OpHash) -> Result<(&WrittenOp, u64), Unanswered> {
+        match self.kept_by_hash.get(hash) {
+            Some(kept) => Ok((&self.ops[kept.index].1, kept.seq)),
+            None if self.refused.contains(hash) => {
+                Err(InvalidReference::NamesRejectedOp(*hash).into())
+            }
+            None => Err(MissingOp(*hash).into()),
+        }
     }
 }
 
-struct SeenOps<'a> {
-    playground: &'a Playground<'a>,
-    seen: &'a CausalPast,
-}
-
-impl SeenOps<'_> {
-    fn seen_op(&self, hash: &OpHash) -> Option<(&WrittenOp, u64)> {
-        let kept = self.playground.kept_by_hash.get(hash)?;
-        let (_, op) = &self.playground.ops[kept.index];
-        self.seen
-            .holds(&op.author, kept.seq)
-            .then_some((op, kept.seq))
-    }
-}
-
-impl TopicContext for SeenOps<'_> {
-    fn get(&self, hash: &OpHash) -> Option<WrittenOp> {
-        self.seen_op(hash).map(|(op, _)| op.clone())
+impl TopicContext for Playground<'_> {
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered> {
+        Ok(self.kept(hash)?.0.clone())
     }
 
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<WrittenOp> {
-        let Some((newest, seq)) = self.seen_op(hash) else {
-            return Vec::new();
-        };
-        let up_to_newest = &self.playground.logs[&newest.author][..=seq as usize];
-        up_to_newest[up_to_newest.len().saturating_sub(max_ops)..]
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered> {
+        let (newest, seq) = self.kept(hash)?;
+        let up_to_newest = &self.logs[&newest.author][..=seq as usize];
+        Ok(up_to_newest[up_to_newest.len().saturating_sub(max_ops)..]
             .iter()
-            .map(|logged| {
-                let (_, op) = &self.playground.ops[self.playground.kept_by_hash[logged].index];
-                op.clone()
-            })
-            .collect()
+            .map(|logged| self.ops[self.kept_by_hash[logged].index].1.clone())
+            .collect())
     }
 }
 
 struct Watching<'a> {
-    seen_ops: SeenOps<'a>,
+    playground: &'a Playground<'a>,
     asked: RefCell<Vec<OpHash>>,
 }
 
 impl TopicContext for Watching<'_> {
-    fn get(&self, hash: &OpHash) -> Option<WrittenOp> {
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered> {
         self.asked.borrow_mut().push(*hash);
-        self.seen_ops.get(hash)
+        self.playground.get(hash)
     }
 
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<WrittenOp> {
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered> {
         self.asked.borrow_mut().push(*hash);
-        self.seen_ops.get_log(hash, max_ops)
+        self.playground.get_log(hash, max_ops)
     }
 }

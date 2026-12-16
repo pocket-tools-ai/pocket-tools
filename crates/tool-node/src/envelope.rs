@@ -1,8 +1,8 @@
 use p2panda::operation::Header;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId, WrittenOp};
-use tool_store::{Draft, ReceivedOp, StoreError, ToolStore};
+use tool::{Author, BlobHash, Op, RulesHash, TopicId, WrittenOp};
+use tool_store::{ReceivedOp, StoreError, ToolStore};
 
 use crate::p2panda_ids::{author, op_hash};
 
@@ -10,8 +10,6 @@ use crate::p2panda_ids::{author, op_hash};
 /// number, timestamp and hash come from the signed header around it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Envelope {
-    /// The topic's heads its author had seen.
-    pub deps: Vec<OpHash>,
     #[serde(rename = "type")]
     pub op_type: String,
     pub payload: Value,
@@ -31,7 +29,6 @@ pub(crate) fn take_in_envelope(
     let envelope = envelope.clone();
     let received = ReceivedOp {
         seq: u64::from(signed_with.seq_num),
-        deps: envelope.deps,
         op: Op {
             hash: op_hash(signed_with),
             timestamp: signed_with.extensions.timestamp().into(),
@@ -59,20 +56,15 @@ pub(crate) fn draft(
     payload: Value,
     blobs: Vec<BlobHash>,
 ) -> Result<Envelope, StoreError> {
-    let Draft {
-        deps,
-        written:
-            WrittenOp {
-                // The header says who it is by, as the key that signs it.
-                author: _,
-                op_type,
-                payload,
-                blobs,
-                rules,
-            },
+    let WrittenOp {
+        // The header says who it is by, as the key that signs it.
+        author: _,
+        op_type,
+        payload,
+        blobs,
+        rules,
     } = store.draft(topic_id, author, op_type, payload, blobs)?;
     Ok(Envelope {
-        deps,
         op_type,
         payload,
         blobs,

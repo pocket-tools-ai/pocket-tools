@@ -34,7 +34,7 @@ fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
         ),
         (
             "topics/words/ops/mark-learned/validate.js",
-            "export function validate(op, ctx) { return ctx.get(op.payload.word) !== null; }",
+            "export function validate(op, ctx) { return ctx.get(op.payload.word).type === 'add-word'; }",
         ),
     ];
     let files = base

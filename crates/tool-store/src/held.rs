@@ -1,8 +1,9 @@
 //! An operation is held until everything it builds on is valid, in the
-//! versions topic as in the tool's own. Nobody keeps a list of who waits:
-//! what an operation builds on is in indexed columns and rows, so whoever
-//! builds on one that just got its final status is read from them, and
-//! only those are looked at again.
+//! versions topic as in the tool's own, and in the tool's own topics until
+//! the operation its rules named has its final status. Nobody keeps a list
+//! of who waits: what an operation builds on or waits for is in indexed
+//! columns and rows, so whoever waits for one that just got its final
+//! status is read from them, and only those are looked at again.
 
 use std::collections::VecDeque;
 

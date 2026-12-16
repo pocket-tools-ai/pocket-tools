@@ -25,12 +25,12 @@ fn list_tool() -> BTreeMap<&'static str, String> {
         ("topics/items/ops/check-item/schema.json", item.to_string()),
         (
             "topics/items/ops/check-item/validate.js",
-            "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }".to_string(),
+            "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }".to_string(),
         ),
         ("topics/items/ops/remove-item/schema.json", item.to_string()),
         (
             "topics/items/ops/remove-item/validate.js",
-            "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item' && item.author === op.author; }".to_string(),
+            "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item' && item.author === op.author; }".to_string(),
         ),
     ])
 }
@@ -73,7 +73,7 @@ fn rules_that_do_other_than_the_scenarios_say_are_a_problem() {
     let mut anyone_removes = with("scenarios.json", SCENARIOS);
     anyone_removes.insert(
         "topics/items/ops/remove-item/validate.js",
-        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }".to_string(),
+        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }".to_string(),
     );
     let problems = scenario_problems(&anyone_removes);
     assert_eq!(problems[0].file, "scenarios.json");
@@ -99,7 +99,7 @@ fn rules_see_hashes_and_keys_where_the_scenarios_say_names() {
     );
     as_in_the_app.insert(
         "topics/items/ops/remove-item/validate.js",
-        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return /^[0-9a-f]{64}$/.test(op.payload.item) && item !== null && item.author === op.author; }".to_string(),
+        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return /^[0-9a-f]{64}$/.test(op.payload.item) && item.author === op.author; }".to_string(),
     );
     assert_eq!(scenario_problems(&as_in_the_app), []);
 }

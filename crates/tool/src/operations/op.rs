@@ -3,11 +3,8 @@ use serde_json::Value;
 
 use crate::{Author, BlobHash, OpHash, RulesHash};
 
-/// An operation of one of a tool's own topics as its page reads it. The
-/// operations it builds on are not here: a tool refers to other operations
-/// through the payload, so the topic's heads stay free to be encoded
-/// differently or trimmed, and only the store that validates in their order
-/// keeps them.
+/// An operation of one of a tool's own topics as its page reads it. A tool
+/// refers to other operations through the payload.
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 pub struct Op {
     pub hash: OpHash,

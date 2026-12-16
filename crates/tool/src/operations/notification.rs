@@ -1,4 +1,4 @@
-use crate::rules::sandbox::{SandboxError, TopicContext, VALIDATE_LIMITS};
+use crate::rules::sandbox::{SandboxError, TopicContext, Unanswered, VALIDATE_LIMITS};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
@@ -58,6 +58,8 @@ pub struct BlobIcon {
 pub enum NotifyError {
     #[error("notify {0}")]
     Failed(SandboxError),
+    #[error("notify {0}")]
+    Unanswered(#[from] Unanswered),
     #[error("notify returned something that is not a notification: {0}")]
     NotANotification(String),
 }
@@ -83,7 +85,7 @@ impl Tool {
         let mut ctx_values = Map::new();
         ctx_values.insert("me".to_string(), json!(me));
         let returned = notify
-            .call("notify", &json!(op), &ctx_values, context, VALIDATE_LIMITS)
+            .call("notify", &json!(op), &ctx_values, context, VALIDATE_LIMITS)?
             .map_err(NotifyError::Failed)?;
         serde_json::from_value(returned)
             .map_err(|error| NotifyError::NotANotification(error.to_string()))

@@ -11,13 +11,12 @@ const LINES = [
 export function validate(op, ctx) {
 	const earlier = [];
 	let step = ctx.get(op.payload.after);
-	while (step !== null && step.type === 'move') {
+	while (step.type === 'move') {
 		earlier.unshift(step);
 		step = ctx.get(step.payload.after);
 	}
-	if (step === null || step.type !== 'join') return false;
+	if (step.type !== 'join') return false;
 	const start = ctx.get(step.payload.start);
-	if (start === null) return false;
 
 	const players = [start.author, step.author];
 	const board = Array(9).fill(null);

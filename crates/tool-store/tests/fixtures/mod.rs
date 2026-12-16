@@ -119,18 +119,10 @@ pub fn list_tool_of(author: Author, style: &str) -> Arc<Tool> {
 }
 
 /// What whoever goes by `by` published at `seq` in their log, as it arrives
-/// from them: the operation tests call `{by}-{seq}`, on top of those called
-/// `deps`.
-pub fn published(
-    by: &str,
-    seq: u64,
-    op_type: &str,
-    payload: serde_json::Value,
-    deps: &[&str],
-) -> ReceivedOp {
+/// from them: the operation tests call `{by}-{seq}`.
+pub fn published(by: &str, seq: u64, op_type: &str, payload: serde_json::Value) -> ReceivedOp {
     ReceivedOp {
         seq,
-        deps: deps.iter().map(|dep| op_hash(dep)).collect(),
         op: Op {
             hash: op_hash(&format!("{by}-{seq}")),
             timestamp: seq,

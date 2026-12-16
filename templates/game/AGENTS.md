@@ -65,7 +65,9 @@ Tic-tac-toe for two. Two public topic types:
 - **Turns as a chain.** Each move names the one before it in `after`. The
   rule walks back the chain with `ctx.get` to rebuild the board, and refuses
   a move out of turn, on a taken cell, or after someone has won
-  (`topics/game/ops/move/validate.js`). Rules cannot import, so what they
+  (`topics/game/ops/move/validate.js`). A device that gets a move before
+  the one it names holds it until that one arrives and is judged, so moves
+  can arrive in any order. Rules cannot import, so what they
   share with `app.js`, such as the winning lines, is written in both.
 - **What rules cannot decide, the app does, the same way everywhere.** A rule
   cannot tell whether a `start` or `join` is the first of its topic. `play`
@@ -83,9 +85,11 @@ Tic-tac-toe for two. Two public topic types:
   the latest name per author, and "tu" for whoever `me()` is.
 - **A rule checks what it refers to**: a `join`'s `start` holds the hash of
   a `start`, a `move`'s `after` that of a `move` or a `join`, so each rule
-  looks it up with `ctx.get` and refuses when it is missing or of another
-  type. The check tries every rule with references to the wrong type and to
-  nothing. A rule sees an operation, its own or one `ctx.get` answers, as
+  looks it up with `ctx.get` and refuses when it is of another type.
+  `ctx.get` always gives an operation, never `null`: naming one that was
+  refused or is in another topic refuses the operation before its rule
+  runs. The check tries every rule with references to the wrong type. A
+  rule sees an operation, its own or one `ctx.get` answers, as
   `{ author, type, payload, blobs, rules }`: its `hash` and `timestamp` come
   with the signature, after the rules are asked.
 - **`scenarios.json`** says what this tool means each rule to do: steps it

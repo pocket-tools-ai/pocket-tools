@@ -20,11 +20,12 @@ fn problem(kind: impl FnOnce(String) -> ProblemKind, message: String) -> Problem
 // or phone checking for long.
 const MAX_STEPS: usize = 500;
 
-/// One operation of `scenarios.json`: written by someone who has seen every
-/// step accepted before it, and expected to be accepted unless it says `"refused": true`. Its
-/// `name` stands for its hash: wherever the payload of a later step holds
-/// that name, the rules are given the hash. Its `author` is a plain word
-/// too, which the rules see as the made-up key of whoever goes by it.
+/// One operation of `scenarios.json`: arriving after every step before it,
+/// and expected to be accepted unless it says `"refused": true`. Its `name`
+/// stands for its hash: wherever the payload of a later step holds that
+/// name, the rules are given the hash, and a step naming one that was
+/// refused is refused too. Its `author` is a plain word too, which the
+/// rules see as the made-up key of whoever goes by it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Step {
@@ -133,17 +134,29 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
         if let Some(name) = &step.name {
             hash_by_name.insert(name.clone(), hash);
         }
-        let everything_kept = playground.heads().to_vec();
-        let outcome = playground.validate(&op, &everything_kept);
-        match (outcome, step.refused) {
-            (Ok(()), false) => playground.keep(hash, op, &everything_kept),
-            (Ok(()), true) => problems.push(problem(
-                ProblemKind::ScenarioAccepted,
-                format!("{at} should be refused, but the rules accept it"),
-            )),
-            (Err(refusal), false) => problems.push(problem(
+        match (playground.validate(&op), step.refused) {
+            (Ok(Ok(())), false) => playground.keep(hash, op),
+            (Ok(Ok(())), true) => {
+                playground.refuse(hash);
+                problems.push(problem(
+                    ProblemKind::ScenarioAccepted,
+                    format!("{at} should be refused, but the rules accept it"),
+                ));
+            }
+            (Ok(Err(refusal)), refused) => {
+                playground.refuse(hash);
+                if !refused {
+                    problems.push(problem(
+                        ProblemKind::ScenarioRefused,
+                        format!("{at} should be accepted, but {refusal}"),
+                    ));
+                }
+            }
+            // A device holds it until that operation arrives, which none
+            // of these steps writes.
+            (Err(missing), false) => problems.push(problem(
                 ProblemKind::ScenarioRefused,
-                format!("{at} should be accepted, but {refusal}"),
+                format!("{at} should be accepted, but {missing}: no earlier step wrote it"),
             )),
             (Err(_), true) => {}
         }

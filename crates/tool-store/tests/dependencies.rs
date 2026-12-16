@@ -1,15 +1,73 @@
 mod fixtures;
 
-use fixtures::{list_tool, op_hash, published, released};
-use serde_json::json;
-use tool::{BlobHash, OpHash};
-use tool_store::{Database, ReceivedOp, ToolStore, TopicId};
+use std::{collections::BTreeMap, sync::Arc};
 
-fn list() -> (ToolStore, TopicId) {
-    let database = Database::open_in_memory().unwrap();
-    let store = released(ToolStore::new(list_tool(""), database).unwrap());
+use fixtures::{author, op_hash, released, the_tools_author};
+use serde_json::{Value, json};
+use tool::{
+    BlobHash, GenesisNonce, InvalidReference, MissingOp, Op, OpHash, Tool, ToolBundle, WrittenOp,
+};
+use tool_store::{Database, ReceivedOp, Rejection, StoreError, ToolStore, TopicId};
+
+const SCHEMA: &str = r#"{ "type": "object" }"#;
+
+/// Items, and what refers to them: a `step` names the one before it in
+/// `after`, back to an item, as the moves of a game do; `thank` reads its
+/// author's last two items.
+fn chain_tool() -> Arc<Tool> {
+    let files = [
+        (
+            "manifest.json",
+            r#"{ "name": "Cadena", "icon": "icon.svg" }"#,
+        ),
+        ("icon.svg", "<svg/>"),
+        ("topics/items/topic.json", r#"{ "private": false }"#),
+        ("topics/items/ops/add-item/schema.json", SCHEMA),
+        (
+            "topics/items/ops/add-item/validate.js",
+            "export function validate(op) { return op.payload.text.trim().length > 0; }",
+        ),
+        ("topics/items/ops/step/schema.json", SCHEMA),
+        (
+            "topics/items/ops/step/validate.js",
+            "export function validate(op, ctx) {
+                let step = ctx.get(op.payload.after);
+                while (step.type === 'step') {
+                    step = ctx.get(step.payload.after);
+                }
+                return step.type === 'add-item';
+            }",
+        ),
+        ("topics/items/ops/thank/schema.json", SCHEMA),
+        (
+            "topics/items/ops/thank/validate.js",
+            "export function validate(op, ctx) {
+                return ctx.getLog(op.payload.last, 2).length === 2;
+            }",
+        ),
+    ];
+    let files: BTreeMap<String, Vec<u8>> = files
+        .into_iter()
+        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
+        .collect();
+    let tool = ToolBundle::new(files)
+        .unwrap()
+        .made_by(the_tools_author(), GenesisNonce::from([0; 16]))
+        .compile()
+        .unwrap();
+    Arc::new(tool)
+}
+
+struct Chain {
+    store: ToolStore,
+    topic: TopicId,
+}
+
+fn chain() -> Chain {
+    let tool = chain_tool();
+    let store = released(ToolStore::new(tool, Database::open_in_memory().unwrap()).unwrap());
     let topic = store.topics.topic("items", "").unwrap().id;
-    (store, topic)
+    Chain { store, topic }
 }
 
 // A store stops naming the blobs of an operation once it refuses it, which
@@ -19,16 +77,61 @@ fn blob_of(op: &str) -> BlobHash {
     BlobHash::of(op.as_bytes())
 }
 
-/// What `author` adds at `seq`, called `{author}-{seq}`. The list's rules
-/// refuse an empty text.
-fn adds(author: &str, seq: u64, text: &str, deps: &[&str]) -> ReceivedOp {
-    let mut adds = published(author, seq, "add-item", json!({ "text": text }), deps);
-    adds.op.written.blobs = vec![blob_of(&format!("{author}-{seq}"))];
-    adds
+/// What `by` wrote at `seq`, called `{by}-{seq}`.
+fn written(chain: &Chain, by: &str, seq: u64, op_type: &str, payload: Value) -> ReceivedOp {
+    let name = format!("{by}-{seq}");
+    ReceivedOp {
+        seq,
+        op: Op {
+            hash: op_hash(&name),
+            timestamp: seq,
+            written: WrittenOp {
+                author: author(by),
+                op_type: op_type.to_string(),
+                payload,
+                blobs: vec![blob_of(&name)],
+                rules: chain.store.tool().rules_hash(),
+            },
+        },
+    }
 }
 
-fn receive(store: &ToolStore, topic: &TopicId, received: ReceivedOp) {
-    store.receive(topic, &received).unwrap();
+fn adds(chain: &Chain, by: &str, seq: u64, text: &str) -> ReceivedOp {
+    written(chain, by, seq, "add-item", json!({ "text": text }))
+}
+
+fn steps(chain: &Chain, by: &str, seq: u64, after: &str) -> ReceivedOp {
+    written(chain, by, seq, "step", json!({ "after": op_hash(after) }))
+}
+
+impl Chain {
+    fn receive(&self, received: ReceivedOp) {
+        self.store.receive(&self.topic, &received).unwrap();
+    }
+
+    /// The valid operations, by name, in the order of their hashes.
+    fn valid(&self) -> Vec<OpHash> {
+        let mut hashes: Vec<OpHash> = self
+            .store
+            .logs
+            .whole_logs(&self.topic)
+            .unwrap()
+            .into_iter()
+            .flat_map(|log| log.ops)
+            .map(|op| op.hash)
+            .collect();
+        hashes.sort();
+        hashes
+    }
+
+    fn is_refused(&self, op: &str) -> bool {
+        let named = self.store.blobs_named().unwrap();
+        !named.iter().any(|named| named.blob == blob_of(op))
+    }
+
+    fn is_held(&self, op: &str) -> bool {
+        !self.is_refused(op) && !self.valid().contains(&op_hash(op))
+    }
 }
 
 /// The operations called by these names, in the order of their hashes.
@@ -38,82 +141,184 @@ fn ops(names: &[&str]) -> Vec<OpHash> {
     hashes
 }
 
-fn valid(store: &ToolStore, topic: &TopicId) -> Vec<OpHash> {
-    let mut hashes: Vec<OpHash> = store
-        .logs
-        .whole_logs(topic)
-        .unwrap()
-        .into_iter()
-        .flat_map(|log| log.ops)
-        .map(|op| op.hash)
-        .collect();
-    hashes.sort();
-    hashes
-}
-
-fn is_refused(store: &ToolStore, op: &str) -> bool {
-    let named = store.blobs_named().unwrap();
-    !named.iter().any(|named| named.blob == blob_of(op))
-}
-
 #[test]
-fn an_op_that_builds_on_nothing_becomes_valid() {
-    let (store, topic) = list();
-    receive(&store, &topic, adds("marta", 0, "pomes", &[]));
-    assert_eq!(valid(&store, &topic), ops(&["marta-0"]));
+fn an_op_that_names_nothing_becomes_valid() {
+    let chain = chain();
+    chain.receive(adds(&chain, "marta", 0, "pomes"));
+    assert_eq!(chain.valid(), ops(&["marta-0"]));
 }
 
 #[test]
 fn an_op_waits_for_its_authors_previous_op() {
-    let (store, topic) = list();
-    receive(&store, &topic, adds("marta", 1, "pa", &[]));
-    assert!(valid(&store, &topic).is_empty());
-    assert!(!is_refused(&store, "marta-1"));
+    let chain = chain();
+    chain.receive(adds(&chain, "marta", 1, "pa"));
+    assert!(chain.is_held("marta-1"));
 
-    receive(&store, &topic, adds("marta", 0, "pomes", &[]));
-    assert_eq!(valid(&store, &topic), ops(&["marta-0", "marta-1"]));
-}
-
-#[test]
-fn an_op_waits_for_a_dependency_that_has_not_arrived() {
-    let (store, topic) = list();
-    receive(&store, &topic, adds("joan", 0, "pa", &["marta-0"]));
-    assert!(valid(&store, &topic).is_empty());
-    assert!(!is_refused(&store, "joan-0"));
-
-    receive(&store, &topic, adds("marta", 0, "pomes", &[]));
-    assert_eq!(valid(&store, &topic), ops(&["joan-0", "marta-0"]));
-}
-
-#[test]
-fn an_op_built_on_a_rejected_dependency_is_rejected() {
-    let (store, topic) = list();
-    receive(&store, &topic, adds("marta", 0, "", &[]));
-    assert!(is_refused(&store, "marta-0"));
-
-    receive(&store, &topic, adds("joan", 0, "pa", &["marta-0"]));
-    assert!(is_refused(&store, "joan-0"));
-    assert!(valid(&store, &topic).is_empty());
+    chain.receive(adds(&chain, "marta", 0, "pomes"));
+    assert_eq!(chain.valid(), ops(&["marta-0", "marta-1"]));
 }
 
 #[test]
 fn everything_after_a_rejected_op_in_its_authors_log_is_rejected() {
-    let (store, topic) = list();
-    receive(&store, &topic, adds("marta", 0, "", &[]));
+    let chain = chain();
+    chain.receive(adds(&chain, "marta", 0, ""));
 
-    receive(&store, &topic, adds("marta", 1, "pa", &[]));
-    assert!(is_refused(&store, "marta-1"));
-    receive(&store, &topic, adds("marta", 2, "oli", &[]));
-    assert!(is_refused(&store, "marta-2"));
-    assert!(valid(&store, &topic).is_empty());
+    chain.receive(adds(&chain, "marta", 1, "pa"));
+    assert!(chain.is_refused("marta-1"));
+    chain.receive(adds(&chain, "marta", 2, "oli"));
+    assert!(chain.is_refused("marta-2"));
+    assert!(chain.valid().is_empty());
 }
 
 #[test]
-fn a_rejected_dependency_wins_over_one_still_missing() {
-    let (store, topic) = list();
-    receive(&store, &topic, adds("marta", 0, "", &[]));
+fn an_op_naming_one_that_has_not_arrived_is_held_until_it_is_valid() {
+    let chain = chain();
+    chain.receive(steps(&chain, "joan", 0, "marta-0"));
+    assert!(chain.is_held("joan-0"));
 
-    let deps = ["not-arrived", "marta-0"];
-    receive(&store, &topic, adds("joan", 0, "pa", &deps));
-    assert!(is_refused(&store, "joan-0"));
+    chain.receive(adds(&chain, "marta", 0, "pomes"));
+    assert_eq!(chain.valid(), ops(&["joan-0", "marta-0"]));
+}
+
+#[test]
+fn an_op_naming_one_that_is_held_waits_with_it() {
+    let chain = chain();
+    chain.receive(adds(&chain, "marta", 1, "pa"));
+    chain.receive(steps(&chain, "joan", 0, "marta-1"));
+    assert!(chain.is_held("joan-0"));
+
+    chain.receive(adds(&chain, "marta", 0, "pomes"));
+    assert_eq!(chain.valid(), ops(&["joan-0", "marta-0", "marta-1"]));
+}
+
+#[test]
+fn a_chain_arriving_newest_first_becomes_valid_when_its_first_arrives() {
+    let chain = chain();
+    chain.receive(steps(&chain, "pau", 0, "anna-0"));
+    chain.receive(steps(&chain, "anna", 0, "joan-0"));
+    chain.receive(steps(&chain, "joan", 0, "marta-0"));
+    for held in ["pau-0", "anna-0", "joan-0"] {
+        assert!(chain.is_held(held), "{held}");
+    }
+
+    chain.receive(adds(&chain, "marta", 0, "pomes"));
+    assert_eq!(
+        chain.valid(),
+        ops(&["marta-0", "joan-0", "anna-0", "pau-0"])
+    );
+}
+
+#[test]
+fn a_chain_on_a_refused_first_is_refused_all_along() {
+    let chain = chain();
+    chain.receive(steps(&chain, "anna", 0, "joan-0"));
+    chain.receive(steps(&chain, "joan", 0, "marta-0"));
+
+    chain.receive(adds(&chain, "marta", 0, ""));
+    for refused in ["marta-0", "joan-0", "anna-0"] {
+        assert!(chain.is_refused(refused), "{refused}");
+    }
+}
+
+#[test]
+fn a_rule_reading_a_log_waits_for_the_operation_it_names() {
+    let chain = chain();
+    let thanks = |chain: &Chain| {
+        written(
+            chain,
+            "joan",
+            0,
+            "thank",
+            json!({ "last": op_hash("marta-1") }),
+        )
+    };
+    chain.receive(thanks(&chain));
+    chain.receive(adds(&chain, "marta", 1, "pa"));
+    assert!(chain.is_held("joan-0"));
+
+    chain.receive(adds(&chain, "marta", 0, "pomes"));
+    assert_eq!(chain.valid(), ops(&["joan-0", "marta-0", "marta-1"]));
+}
+
+#[test]
+fn an_op_naming_one_that_ends_up_refused_is_refused() {
+    let chain = chain();
+    chain.receive(steps(&chain, "joan", 0, "marta-0"));
+    assert!(chain.is_held("joan-0"));
+
+    chain.receive(adds(&chain, "marta", 0, "  "));
+    assert!(chain.is_refused("marta-0"));
+    assert!(chain.is_refused("joan-0"));
+}
+
+#[test]
+fn an_op_naming_one_of_another_topic_is_refused_once_that_arrives() {
+    let chain = chain();
+    let elsewhere = chain.store.topics.topic("items", "elsewhere").unwrap().id;
+    chain.receive(steps(&chain, "joan", 0, "marta-1"));
+    assert!(chain.is_held("joan-0"));
+
+    // Not judged there yet: where it is says enough.
+    let martas = adds(&chain, "marta", 1, "pa");
+    chain.store.receive(&elsewhere, &martas).unwrap();
+    assert!(chain.is_refused("joan-0"));
+    assert!(chain.valid().is_empty());
+}
+
+fn refused_by_rules(drafted: Result<WrittenOp, StoreError>) -> Option<InvalidReference> {
+    match drafted {
+        Err(StoreError::Rejected(Rejection::Rules(tool::Rejection::InvalidReference(why)))) => {
+            Some(why)
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn a_draft_names_only_operations_this_device_has_valid_in_its_topic() {
+    let chain = chain();
+    let draft = |after: Value| {
+        chain.store.draft(
+            &chain.topic,
+            &author("me"),
+            "step",
+            json!({ "after": after }),
+            Vec::new(),
+        )
+    };
+    let names = |name: &str| draft(json!(op_hash(name)));
+    assert!(matches!(
+        names("marta-0"),
+        Err(StoreError::NamesMissingOp(MissingOp(missing))) if missing == op_hash("marta-0")
+    ));
+
+    chain.receive(adds(&chain, "marta", 1, "pa"));
+    assert!(matches!(
+        names("marta-1"),
+        Err(StoreError::NamesMissingOp(MissingOp(missing))) if missing == op_hash("marta-1")
+    ));
+
+    chain.receive(adds(&chain, "marta", 0, "pomes"));
+    assert!(names("marta-1").is_ok());
+
+    chain.receive(adds(&chain, "joan", 0, " "));
+    assert_eq!(
+        refused_by_rules(names("joan-0")),
+        Some(InvalidReference::NamesRejectedOp(op_hash("joan-0")))
+    );
+
+    let elsewhere = chain.store.topics.topic("items", "elsewhere").unwrap().id;
+    chain
+        .store
+        .receive(&elsewhere, &adds(&chain, "anna", 0, "oli"))
+        .unwrap();
+    assert_eq!(
+        refused_by_rules(names("anna-0")),
+        Some(InvalidReference::NamesOpOfAnotherTopic(op_hash("anna-0")))
+    );
+
+    assert_eq!(
+        refused_by_rules(draft(json!("pomes"))),
+        Some(InvalidReference::NamesNoOp("pomes".to_string()))
+    );
 }

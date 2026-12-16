@@ -33,10 +33,14 @@ fn ops_by(topic: &TopicLogs, author: Author) -> Vec<Op> {
 
 /// What `author` published in the topic, once the node has some of it.
 async fn until_ops_by(topic: &TopicLogs, author: Author) -> Vec<Op> {
+    until_ops_by_at_least(topic, author, 1).await
+}
+
+async fn until_ops_by_at_least(topic: &TopicLogs, author: Author, count: usize) -> Vec<Op> {
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
             let ops = ops_by(topic, author);
-            if !ops.is_empty() {
+            if ops.len() >= count {
                 return ops;
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -66,26 +70,7 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn each_operation_depends_on_the_previous_heads() {
-    let dir = tempfile::tempdir().unwrap();
-    let network = open(dir.path(), &Credentials::generate()).await;
-    let items = network.topic("items", "").await.unwrap();
-    let first = items
-        .publish("add-item", json!({ "text": "pomes" }), Vec::new())
-        .await
-        .unwrap();
-    items
-        .publish("add-item", json!({ "text": "pa" }), Vec::new())
-        .await
-        .unwrap();
-
-    let ops = ops_by(items.logs(), network.author());
-    assert_eq!(items.logs().builds_on(&ops[1].hash).unwrap(), vec![first]);
-    network.close().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn rules_reach_what_the_payload_refers_to_through_the_heads() {
+async fn rules_reach_what_the_payload_refers_to() {
     let dir = tempfile::tempdir().unwrap();
     let network = open(dir.path(), &Credentials::generate()).await;
     let items = network.topic("items", "").await.unwrap();
@@ -97,17 +82,23 @@ async fn rules_reach_what_the_payload_refers_to_through_the_heads() {
         .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
-
-    // `pomes` is no longer a head: only `pa` is.
     items
         .publish("remove-item", json!({ "item": pomes }), Vec::new())
         .await
         .unwrap();
 
+    // What this device does not have, it can't judge: nothing is signed.
+    let elsewhere = tool::OpHash::of(b"not on this device");
+    let unknown = items
+        .publish("remove-item", json!({ "item": elsewhere }), Vec::new())
+        .await;
+    assert!(matches!(
+        unknown,
+        Err(ToolNodeError::Node(StoreError::NamesMissingOp(tool::MissingOp(missing)))) if missing == elsewhere
+    ));
+
     let ops = ops_by(items.logs(), network.author());
     assert_eq!(ops.len(), 3);
-    let seen_by_tools = serde_json::to_value(&ops[2]).unwrap();
-    assert!(seen_by_tools.get("deps").is_none());
     network.close().await;
 }
 
@@ -201,8 +192,16 @@ async fn two_devices_catch_up_through_the_relay() {
         .unwrap();
     let seen = until_ops_by(items.logs(), joan.author()).await;
     assert_eq!(seen[0].written.payload, json!({ "text": "pa" }));
-    let builds_on = items.logs().builds_on(&seen[0].hash).unwrap();
-    assert_eq!(builds_on.len(), 1, "Joan's item builds on Marta's");
+
+    // Joan's rules read Marta's item on his device, and hers on hers.
+    let removes_pomes =
+        json!({ "item": until_ops_by(joans_items.logs(), marta.author()).await[0].hash });
+    joans_items
+        .publish("remove-item", removes_pomes.clone(), Vec::new())
+        .await
+        .unwrap();
+    let seen = until_ops_by_at_least(items.logs(), joan.author(), 2).await;
+    assert_eq!(seen[1].written.payload, removes_pomes);
 
     marta.close().await;
     joan.close().await;

@@ -57,12 +57,14 @@ export const listTopics = () => call('listTopics');
 /**
  * Publishes an operation. To be about other operations (a reply, an edit, a
  * vote), put their hashes in the payload: its rules can then look them up with
- * `ctx.get`, since everything this device had seen is in its causal past.
- * To carry pictures or files, store each with `storeBlob` and name their
- * hashes in `blobs`: they travel with the operation, and its rules see them
- * as `op.blobs`. In a private topic, each must have been stored for it:
+ * `ctx.get`, which always answers an operation. A device that gets it before
+ * what it names holds it until that arrives and is judged; naming one that
+ * was refused or is in another topic refuses it. To carry pictures or
+ * files, store each with `storeBlob` and name their hashes in `blobs`: they
+ * travel with the operation, and its rules see them as `op.blobs`. In a
+ * private topic, each must have been stored for it:
  * `storeBlob(bytes, mime, { topic: topicId })`. Rejects if the tool's rules
- * refuse it.
+ * refuse it, or name an operation this device does not have.
  *
  * The rules see `{ author, type, payload, blobs, rules }`, of this operation
  * and of those `ctx.get` answers: no `hash` and no `timestamp`, which signing

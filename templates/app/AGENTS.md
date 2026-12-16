@@ -126,8 +126,12 @@ Patterns this template shows, to reuse:
   `add-comment` cannot check that the item exists.
 - **A rule checks what it refers to**: `item` in `check-item`, `edit-item`
   and `remove-item` holds the hash of an `add-item`, so each rule looks it up
-  with `ctx.get` and refuses when it is missing or of another type. The
-  check tries every rule with references to the wrong type and to nothing.
+  with `ctx.get` and refuses when it is of another type. `ctx.get` always
+  gives an operation, never `null`: naming one that was refused or is in
+  another topic refuses the operation before its rule runs, and a device
+  that gets an operation before the one it names holds it until that one
+  arrives and is judged. The check tries every rule with references to the
+  wrong type.
 - **`scenarios.json`** says what this tool means each rule to do: steps it
   must accept and steps it must refuse (such as someone else editing your
   item). The app plays them before installing the tool, and refuses it if

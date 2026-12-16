@@ -6,9 +6,9 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use tool::{Author, BlobHash, OpHash, RulesHash, TopicId};
+use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
 
-use crate::{ReceivedVersionOp, StoreError, ToolStore, VersionOp, operations::queries};
+use crate::{ReceivedOp, ReceivedVersionOp, StoreError, ToolStore, VersionOp, operations::queries};
 
 // Stamped as it is "signed", as p2panda stamps a header with its clock.
 fn now_micros() -> u64 {
@@ -35,11 +35,16 @@ impl ToolStore {
         payload: Value,
         blobs: Vec<BlobHash>,
     ) -> Result<OpHash, StoreError> {
-        let draft = self.draft(topic, author, op_type, payload, blobs)?;
+        let written = self.draft(topic, author, op_type, payload, blobs)?;
         let seq = queries::next_seq(&self.database.lock().connection, topic, author)?;
         let timestamp = now_micros();
         let hash = made_up_hash(topic, author, seq, timestamp);
-        self.receive(topic, &draft.signed(hash, seq, timestamp))?;
+        let op = Op {
+            hash,
+            timestamp,
+            written,
+        };
+        self.receive(topic, &ReceivedOp { seq, op })?;
         Ok(hash)
     }
 

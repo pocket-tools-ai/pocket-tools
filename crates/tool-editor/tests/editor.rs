@@ -251,12 +251,11 @@ fn check_item(validate: &str) -> Vec<Vec<Block>> {
 
 #[tokio::test]
 async fn the_check_tries_the_rules_on_made_up_operations() {
-    // The rule compiles, but accepts ticking off an item that is not there.
-    let mut script =
-        check_item("export function validate(op, ctx) { ctx.get(op.payload.item); return true; }");
+    // The rule compiles, but never ends.
+    let mut script = check_item("export function validate(op, ctx) { for (;;) {} }");
     script.push(asks("check", json!({})));
     script.extend(check_item(
-        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }",
+        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }",
     ));
     script.push(says("Ara es poden marcar les coses com a fetes."));
     let model = Scripted::saying(script);
@@ -274,10 +273,10 @@ async fn the_check_tries_the_rules_on_made_up_operations() {
     let (report, _) = &results(&sent[3])[0];
     let report: Value = serde_json::from_str(report).unwrap();
     assert_eq!(report["valid"], false);
-    assert_eq!(report["problems"][0]["kind"], "accepts-missing-reference");
+    assert_eq!(report["problems"][0]["kind"], "ran-out-of-steps");
     assert_eq!(report["problems"][0]["at"], "topics/items/ops/check-item");
-    // And the change was done only once the rule refused it.
-    assert!(file(&editor, "topics/items/ops/check-item/validate.js").contains("item !== null"));
+    // And the change was done only once the rule ended.
+    assert!(file(&editor, "topics/items/ops/check-item/validate.js").contains("item.type"));
 }
 
 #[tokio::test]

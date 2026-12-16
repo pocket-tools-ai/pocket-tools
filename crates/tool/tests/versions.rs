@@ -248,18 +248,18 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
     assert!(
         third
             .validate("items", &add_item(long, first_rules), &NoContext)
-            .is_ok()
+            .is_ok_and(|verdict| verdict.is_ok())
     );
     assert!(
         third
             .validate("items", &add_item(long, third.rules_hash()), &NoContext)
-            .is_err()
+            .is_ok_and(|verdict| verdict.is_err())
     );
     let never_the_tools = RulesHash::of(b"rules the tool never had");
     assert!(
         third
             .validate("items", &add_item(long, never_the_tools), &NoContext)
-            .is_err()
+            .is_ok_and(|verdict| verdict.is_err())
     );
 
     // Back to the first rules, as they were: each set of rules has one

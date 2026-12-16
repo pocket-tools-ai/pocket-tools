@@ -18,7 +18,6 @@ pub use ids::{
     TopicId,
 };
 pub use operations::{
-    causal_past::CausalPast,
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},
     op::{Op, WrittenOp},
     validation::Rejection,
@@ -26,6 +25,6 @@ pub use operations::{
 pub use rules::{
     GROUP_OP_TYPES, OpRules, OpType, OpTypeLookup, Tool, TopicType, UnknownOpType,
     VERSIONS_TOPIC_TYPE,
-    sandbox::{NoContext, SandboxError, TopicContext},
+    sandbox::{InvalidReference, MissingOp, NoContext, SandboxError, TopicContext, Unanswered},
     schema::{Schema, SchemaMismatch},
 };

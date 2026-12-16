@@ -100,12 +100,6 @@ impl TopicLogs {
         self.logs.whole_logs(&self.id)
     }
 
-    /// What an operation this device has builds on: the topic's heads its
-    /// author had seen.
-    pub fn builds_on(&self, op: &OpHash) -> Result<Vec<OpHash>, StoreError> {
-        self.logs.builds_on(op)
-    }
-
     /// Every log of the topic with its length.
     pub fn all_logs(&self) -> Result<Vec<TopicLog>, StoreError> {
         self.logs.all_logs_for_topic(&self.id)

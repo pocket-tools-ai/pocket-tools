@@ -26,12 +26,12 @@ fn list_tool() -> BTreeMap<&'static str, String> {
         ("topics/items/ops/check-item/schema.json", item.to_string()),
         (
             "topics/items/ops/check-item/validate.js",
-            "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }".to_string(),
+            "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }".to_string(),
         ),
         ("topics/items/ops/remove-item/schema.json", item.to_string()),
         (
             "topics/items/ops/remove-item/validate.js",
-            "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item' && item.author === op.author; }".to_string(),
+            "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item' && item.author === op.author; }".to_string(),
         ),
     ])
 }
@@ -72,15 +72,15 @@ fn a_sound_tool_has_nothing_to_report() {
 }
 
 #[test]
-fn accepting_a_reference_to_nothing_is_a_problem() {
-    // Looks the item up, then forgets to refuse when there is none.
+fn accepting_a_reference_to_any_type_is_noted() {
+    // Looks the item up, then forgets to check what it is.
     let findings = fuzz(&with(
         "topics/items/ops/check-item/validate.js",
         "export function validate(op, ctx) { ctx.get(op.payload.item); return true; }",
     ));
-    assert!(has(&findings.problems, Kind::AcceptsMissingReference));
     // Found by watching ctx.get: the schema says nothing about references.
     assert!(has(&findings.notes, Kind::AcceptsSeveralTypes));
+    assert_eq!(findings.problems, Vec::new());
 }
 
 #[test]

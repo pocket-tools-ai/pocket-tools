@@ -6,7 +6,10 @@ use rand::{RngExt, SeedableRng, seq::IndexedRandom};
 use rand_chacha::ChaCha8Rng;
 use serde::Serialize;
 use serde_json::{Value, json};
-use tool::{Author, OpHash, OpRules, Playground, Rejection, SandboxError, Schema, Tool, WrittenOp};
+use tool::{
+    Author, MissingOp, OpHash, OpRules, Playground, Rejection, SandboxError, Schema, Tool,
+    WrittenOp,
+};
 
 const MAX_EXAMPLE_CHARS: usize = 200;
 const NOT_EMPTY: &str = "picks only from lists that have something";
@@ -40,7 +43,6 @@ pub enum Kind {
     RanOutOfMemory,
     Threw,
     NotBoolean,
-    AcceptsMissingReference,
     AcceptsSeveralTypes,
     NoPayloadFits,
     NeverAccepted,
@@ -101,9 +103,8 @@ struct Rules<'a> {
 
 struct ReferenceField {
     path: String,
-    /// The type of the earlier operation it points at; None when it points
-    /// at nothing.
-    points_at: Option<String>,
+    /// The type of the earlier operation it points at.
+    points_at: String,
 }
 
 #[derive(Default)]
@@ -114,12 +115,11 @@ struct Tally {
 
 /// Tries every `validate.js` on operations made up from its schema, one
 /// after the other, as the app would see them, and reports what no rule
-/// should do: accept a reference to nothing, give two answers for one
-/// operation, or run out of steps.
+/// should do: give two answers for one operation, or run out of steps.
 ///
 /// Nothing in the schema says which fields refer to other operations: the
 /// checks watch which payload values `validate.js` looks up with `ctx.get`,
-/// then try those fields with hashes of earlier operations and of nothing.
+/// then try those fields with hashes of earlier operations of every type.
 pub fn run(tool: &Tool, seed: u32) -> Findings {
     let mut by_topic: BTreeMap<&str, Vec<Rules>> = BTreeMap::new();
     for (topic_type, op_type, schema) in defined_op_types(tool) {
@@ -174,8 +174,6 @@ fn fuzz_topic(
             rules: tool.rules_hash(),
         };
         let known = references.entry(op_rules.op_type).or_default();
-        // Each is written by someone who has seen every one before it.
-        let everything_kept = topic.heads().to_vec();
         if rng.random_bool(LOOK_FOR_REFERENCES) {
             let found = looked_up(&topic, op_rules.schema, &payload, rng, op);
             for path in found {
@@ -194,9 +192,9 @@ fn fuzz_topic(
         let op = op(payload.clone());
         let example = describe(&payload, &refs);
 
-        let first = topic.validate(&op, &everything_kept);
-        let second = topic.validate(&op, &everything_kept);
-        if first.is_ok() != second.is_ok() {
+        let first = topic.validate(&op);
+        let second = topic.validate(&op);
+        if accepted(&first) != accepted(&second) {
             findings.problem(
                 format!("{where_}/differs"),
                 Finding::new(
@@ -207,9 +205,9 @@ fn fuzz_topic(
             );
         }
         match &first {
-            Err(Rejection::Failed(
+            Ok(Err(Rejection::Failed(
                 error @ (SandboxError::OutOfSteps | SandboxError::OutOfMemory),
-            )) => {
+            ))) => {
                 let (kind, what) = if *error == SandboxError::OutOfSteps {
                     (Kind::RanOutOfSteps, "steps")
                 } else {
@@ -225,20 +223,18 @@ fn fuzz_topic(
                 );
                 continue;
             }
-            Err(Rejection::Failed(error)) => {
-                if refs.iter().all(|r| r.points_at.is_some()) {
-                    findings.note(
-                        format!("{where_}/threw"),
-                        Finding::new(
-                            Kind::Threw,
-                            &op_rules.folder,
-                            format!("{where_}: validate.js {error} on {example}, which refuses it; if that is meant, return false instead"),
-                        ),
-                    );
-                }
+            Ok(Err(Rejection::Failed(error))) => {
+                findings.note(
+                    format!("{where_}/threw"),
+                    Finding::new(
+                        Kind::Threw,
+                        &op_rules.folder,
+                        format!("{where_}: validate.js {error} on {example}, which refuses it; if that is meant, return false instead"),
+                    ),
+                );
                 continue;
             }
-            Err(Rejection::NotTrue(verdict)) if !verdict.is_boolean() => {
+            Ok(Err(Rejection::NotTrue(verdict))) if !verdict.is_boolean() => {
                 findings.note(
                     format!("{where_}/not-boolean"),
                     Finding::new(
@@ -249,27 +245,16 @@ fn fuzz_topic(
                 );
                 continue;
             }
-            Err(_) => continue,
-            Ok(()) => {}
+            Ok(Err(_)) | Err(_) => continue,
+            Ok(Ok(())) => {}
         }
         tally.accepted += 1;
-        topic.keep(hash, op, &everything_kept);
+        topic.keep(hash, op);
         for r in &refs {
-            let field = field_name(&r.path);
-            let shape = generic_path(&r.path);
-            match &r.points_at {
-                None => findings.problem(
-                    format!("{where_}/missing{shape}"),
-                    Finding::new(
-                        Kind::AcceptsMissingReference,
-                        &op_rules.folder,
-                        format!("{where_}: validate.js accepted one whose {field} refers to an operation that does not exist or that its author had not seen, such as {example}: refuse it when ctx.get({field}) is null"),
-                    ),
-                ),
-                Some(op_type) => {
-                    known.entry(shape).or_default().insert(op_type.clone());
-                }
-            }
+            known
+                .entry(generic_path(&r.path))
+                .or_default()
+                .insert(r.points_at.clone());
         }
     }
     note_several_types(topic_type, rules, &references, findings);
@@ -389,12 +374,23 @@ fn looked_up(
             paths_by_hash.insert(hash, path);
         }
     }
-    let (_, asked) = topic.validate_watching(&op(tagged), topic.heads());
-    asked
+    // The rules stop at the first tag they look up, which names nothing:
+    // pointed at an earlier operation instead, it lets them ask the next.
+    let mut found = Vec::new();
+    while let Some(path) = topic
+        .looked_up(&op(tagged.clone()))
         .iter()
-        .filter_map(|hash| paths_by_hash.get(hash))
-        .map(|path| generic_path(path))
-        .collect()
+        .find_map(|hash| paths_by_hash.remove(hash))
+    {
+        found.push(generic_path(&path));
+        let Some((earlier, _)) = pick_ref(topic, rng) else {
+            break;
+        };
+        *tagged
+            .pointer_mut(&path)
+            .expect("a path read from the payload") = json!(earlier);
+    }
+    found
 }
 
 fn string_paths(value: &Value, at: &str) -> Vec<String> {
@@ -418,7 +414,7 @@ fn escape(key: &str) -> String {
 }
 
 /// The payload with every field known to hold a reference pointing at an
-/// earlier operation of any type, or at nothing.
+/// earlier operation of any type.
 fn with_references(
     value: Value,
     at: &str,
@@ -428,8 +424,10 @@ fn with_references(
     refs: &mut Vec<ReferenceField>,
 ) -> Value {
     match value {
-        Value::String(_) if known.contains_key(&generic_path(at)) => {
-            let (hash, points_at) = pick_ref(topic, rng);
+        Value::String(text) if known.contains_key(&generic_path(at)) => {
+            let Some((hash, points_at)) = pick_ref(topic, rng) else {
+                return Value::String(text);
+            };
             refs.push(ReferenceField {
                 path: at.to_string(),
                 points_at,
@@ -458,14 +456,11 @@ fn with_references(
     }
 }
 
-/// Mostly an earlier operation, of whatever type, sometimes nothing at all.
-fn pick_ref(topic: &Playground, rng: &mut ChaCha8Rng) -> (OpHash, Option<String>) {
-    let earlier = topic.ops();
-    if earlier.is_empty() || rng.random_bool(0.25) {
-        return (OpHash::from(made_up(rng)), None);
-    }
-    let (hash, op) = earlier.choose(rng).expect(NOT_EMPTY);
-    (*hash, Some(op.op_type.clone()))
+/// An earlier operation, of whatever type, and its type: a rule never sees
+/// a reference to anything else.
+fn pick_ref(topic: &Playground, rng: &mut ChaCha8Rng) -> Option<(OpHash, String)> {
+    let (hash, op) = topic.ops().choose(rng)?;
+    Some((*hash, op.op_type.clone()))
 }
 
 /// A field accepted pointing at operations of several types may only mean
@@ -583,7 +578,7 @@ fn describe(payload: &Value, refs: &[ReferenceField]) -> String {
             } else {
                 field
             };
-            format!("{field} → {}", r.points_at.as_deref().unwrap_or("nothing"))
+            format!("{field} → {}", r.points_at)
         })
         .collect();
     if pointing.is_empty() {
@@ -611,6 +606,10 @@ fn with_short_hashes(value: &Value) -> Value {
 
 // ChaCha gives the same numbers for a seed in every version, so the app and
 // the server make up the same operations and agree on a tool.
+fn accepted(verdict: &Result<Result<(), Rejection>, MissingOp>) -> bool {
+    matches!(verdict, Ok(Ok(())))
+}
+
 fn made_up(rng: &mut ChaCha8Rng) -> [u8; 32] {
     std::array::from_fn(|_| rng.random::<u8>())
 }

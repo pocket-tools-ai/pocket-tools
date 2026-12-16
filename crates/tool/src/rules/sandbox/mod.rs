@@ -45,24 +45,55 @@ pub enum SandboxError {
     NotExported(String),
 }
 
-/// What `ctx.get` and `ctx.getLog` answer inside a tool's rules: the other
-/// operations of the topic they may look at. What a rule asks for that is
-/// not the hash of an operation never gets here: it names none.
+/// What `ctx.get` and `ctx.getLog` answer inside a tool's rules: always a
+/// valid operation of the topic. Anything else stops the rule, which never
+/// sees it. What a rule asks for that is not the hash of an operation never
+/// gets here: the sandbox refuses it itself.
 pub trait TopicContext {
-    fn get(&self, hash: &OpHash) -> Option<WrittenOp>;
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<WrittenOp>;
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered>;
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered>;
 }
 
-/// A topic with nothing in it to look up.
+// Every device must reach the same verdict, and one that lacks an operation,
+// or has not judged it yet, can't tell what the others answer for it: the
+// rule stops there, and its verdict waits until that operation has its own.
+#[derive(thiserror::Error, Debug, Clone, Copy, PartialEq, Eq)]
+#[error("it names operation {0}, which this device does not have")]
+pub struct MissingOp(pub OpHash);
+
+// As in Holochain, what an operation depends on being invalid makes it
+// invalid: a rule never has to handle a reference to nothing.
+#[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
+pub enum InvalidReference {
+    #[error("it names operation {0}, which was refused")]
+    NamesRejectedOp(OpHash),
+    #[error("it names operation {0}, which is in another topic")]
+    NamesOpOfAnotherTopic(OpHash),
+    #[error("it names operation {0}, written under later rules than its own")]
+    NamesOpUnderLaterRules(OpHash),
+    #[error("it names {0:?}, which is not an operation's hash")]
+    NamesNoOp(String),
+}
+
+#[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
+pub enum Unanswered {
+    #[error(transparent)]
+    Missing(#[from] MissingOp),
+    #[error(transparent)]
+    Invalid(#[from] InvalidReference),
+}
+
+/// A topic with nothing in it to look up: whatever a rule names, it waits
+/// for.
 pub struct NoContext;
 
 impl TopicContext for NoContext {
-    fn get(&self, _hash: &OpHash) -> Option<WrittenOp> {
-        None
+    fn get(&self, hash: &OpHash) -> Result<WrittenOp, Unanswered> {
+        Err(MissingOp(*hash).into())
     }
 
-    fn get_log(&self, _hash: &OpHash, _max_ops: usize) -> Vec<WrittenOp> {
-        Vec::new()
+    fn get_log(&self, hash: &OpHash, _max_ops: usize) -> Result<Vec<WrittenOp>, Unanswered> {
+        Err(MissingOp(*hash).into())
     }
 }
 
@@ -86,7 +117,9 @@ impl Script {
     }
 
     /// Calls `function(args, ctx)`, where `ctx` holds `ctx_values` plus
-    /// `ctx.get` and `ctx.getLog`, answered by `context`.
+    /// `ctx.get` and `ctx.getLog`, answered by `context`. It stops at the
+    /// first lookup `context` does not answer with an operation: what the
+    /// rule would ask next may depend on the answer.
     pub(crate) fn call(
         &self,
         function: &str,
@@ -94,7 +127,7 @@ impl Script {
         ctx_values: &Map<String, Value>,
         context: &dyn TopicContext,
         limits: Limits,
-    ) -> Result<Value, SandboxError> {
+    ) -> Result<Result<Value, SandboxError>, Unanswered> {
         quickjs::call(&self.bytecode, function, args, ctx_values, context, limits)
     }
 }

@@ -1,5 +1,5 @@
 use rusqlite::{Connection, OptionalExtension, params};
-use tool::{Author, BlobHash, CausalPast, Op, OpHash, RulesHash, TopicId, WrittenOp};
+use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId, WrittenOp};
 
 use crate::{
     ReceivedOp, Status,
@@ -20,6 +20,9 @@ CREATE TABLE IF NOT EXISTS operations (
     status TEXT NOT NULL,
     -- The hash of the rules files it was written under, as its author says.
     rules TEXT NOT NULL,
+    -- The operation its rules named and this device can't answer for yet,
+    -- while it is held for it.
+    waits_for TEXT,
     UNIQUE (topic, author, seq)
 );
 CREATE INDEX IF NOT EXISTS operations_by_time ON operations (topic, author, timestamp);
@@ -28,14 +31,8 @@ CREATE INDEX IF NOT EXISTS operations_by_status
     ON operations (topic, status, author, seq, position);
 CREATE INDEX IF NOT EXISTS operations_received
     ON operations (rules, position) WHERE status = 'received';
--- The topic's heads an operation's author had seen, in the order they gave.
-CREATE TABLE IF NOT EXISTS operation_deps (
-    op TEXT NOT NULL,
-    place INTEGER NOT NULL,
-    dep TEXT NOT NULL,
-    PRIMARY KEY (op, place)
-) WITHOUT ROWID;
-CREATE INDEX IF NOT EXISTS operation_deps_by_dep ON operation_deps (dep);
+CREATE INDEX IF NOT EXISTS operations_waiting
+    ON operations (waits_for, position) WHERE waits_for IS NOT NULL;
 CREATE TABLE IF NOT EXISTS operation_blobs (
     op TEXT NOT NULL,
     place INTEGER NOT NULL,
@@ -43,24 +40,6 @@ CREATE TABLE IF NOT EXISTS operation_blobs (
     PRIMARY KEY (op, place)
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS operation_blobs_by_blob ON operation_blobs (blob);
--- Each topic's valid operations that no other valid operation of the topic
--- depends on. Written only where an operation becomes valid.
-CREATE TABLE IF NOT EXISTS heads (
-    topic TEXT NOT NULL,
-    position INTEGER NOT NULL,
-    hash TEXT NOT NULL,
-    PRIMARY KEY (topic, position)
-) WITHOUT ROWID;
--- How far in each author's log of its topic the author of each valid
--- operation had seen when writing it, the operation itself included: what
--- whoever builds on it sees through it. Written only where an operation
--- becomes valid.
-CREATE TABLE IF NOT EXISTS operation_seen (
-    op_position INTEGER NOT NULL,
-    author TEXT NOT NULL,
-    seq INTEGER NOT NULL,
-    PRIMARY KEY (op_position, author)
-) WITHOUT ROWID;
 ";
 
 pub(crate) fn authors(
@@ -100,7 +79,7 @@ pub(crate) fn insert_received(
     topic: &TopicId,
     received: &ReceivedOp,
 ) -> Result<bool, DatabaseError> {
-    let ReceivedOp { seq, deps, op } = received;
+    let ReceivedOp { seq, op } = received;
     let hash = op.hash.to_string();
     let inserted = connection
         .prepare_cached(
@@ -121,11 +100,6 @@ pub(crate) fn insert_received(
         ])?;
     if inserted == 0 {
         return Ok(false);
-    }
-    let mut insert_dep = connection
-        .prepare_cached("INSERT INTO operation_deps (op, place, dep) VALUES (?1, ?2, ?3)")?;
-    for (place, dep) in deps.iter().enumerate() {
-        insert_dep.execute(params![hash, place, dep.to_string()])?;
     }
     let mut insert_blob = connection
         .prepare_cached("INSERT INTO operation_blobs (op, place, blob) VALUES (?1, ?2, ?3)")?;
@@ -171,92 +145,11 @@ pub(crate) fn previous_in_log(
     Ok(Some(previous))
 }
 
-/// Each operation `op` depends on, in the order its author gave them, with
-/// nothing beside one that has not arrived.
-pub(crate) fn deps(
-    connection: &Connection,
-    op: &OpHash,
-) -> Result<Vec<(OpHash, Option<BuiltOn>)>, DatabaseError> {
-    let mut query = connection.prepare_cached(
-        "SELECT operation_deps.dep, operations.status, operations.rules
-         FROM operation_deps LEFT JOIN operations ON operations.hash = operation_deps.dep
-         WHERE operation_deps.op = ?1
-         ORDER BY operation_deps.place",
-    )?;
-    let rows = query.query_map([op.to_string()], |row| {
-        let built_on = match row.get::<_, Option<Status>>(1)? {
-            Some(status) => Some(BuiltOn {
-                status,
-                rules: hex_column(row, 2)?,
-            }),
-            None => None,
-        };
-        Ok((hex_column(row, 0)?, built_on))
-    })?;
-    Ok(rows.collect::<Result<_, _>>()?)
-}
-
-/// What the author of `stored` had seen when writing it: whatever is seen
-/// through the operations it depends on and through the one before it in
-/// its author's log, all valid.
-pub(crate) fn seen_by_author_of(
-    connection: &Connection,
-    stored: &StoredOp,
-) -> Result<CausalPast, DatabaseError> {
-    // A dependency in another topic adds nothing: how far its author had
-    // seen is counted in that topic's logs.
-    let mut query = connection.prepare_cached(
-        "SELECT operation_seen.author, operation_seen.seq
-         FROM operation_deps
-         JOIN operations ON operations.hash = operation_deps.dep
-         JOIN operation_seen ON operation_seen.op_position = operations.position
-         WHERE operation_deps.op = ?1 AND operations.topic = ?2
-         UNION ALL
-         SELECT operation_seen.author, operation_seen.seq
-         FROM operations
-         JOIN operation_seen ON operation_seen.op_position = operations.position
-         WHERE operations.topic = ?2 AND operations.author = ?3 AND operations.seq = ?4 - 1",
-    )?;
-    let seen = query
-        .query_map(
-            params![
-                stored.op.hash.to_string(),
-                stored.topic.to_string(),
-                stored.op.written.author.to_string(),
-                stored.seq
-            ],
-            furthest_seen,
-        )?
-        .collect::<Result<_, _>>()?;
-    Ok(seen)
-}
-
-/// What whoever builds on the topic's heads has seen: every valid operation
-/// of the topic.
-pub(crate) fn seen_from_heads(
-    connection: &Connection,
-    topic: &TopicId,
-) -> Result<CausalPast, DatabaseError> {
-    let mut query = connection.prepare_cached(
-        "SELECT operation_seen.author, operation_seen.seq
-         FROM heads JOIN operation_seen ON operation_seen.op_position = heads.position
-         WHERE heads.topic = ?1",
-    )?;
-    let seen = query
-        .query_map([topic.to_string()], furthest_seen)?
-        .collect::<Result<_, _>>()?;
-    Ok(seen)
-}
-
-fn furthest_seen(row: &rusqlite::Row<'_>) -> rusqlite::Result<(Author, u64)> {
-    Ok((hex_column(row, 0)?, row.get(1)?))
-}
-
-// The final status of an operation that was waiting for it is written by
-// `set_valid` and `set_rejected`, and by nothing else.
+// The final status of an operation is written by `set_valid` and
+// `set_rejected`, and by nothing else: it waits for nothing any more.
 fn set_status(connection: &Connection, hash: &OpHash, status: Status) -> Result<(), DatabaseError> {
     connection
-        .prepare_cached("UPDATE operations SET status = ?1 WHERE hash = ?2")?
+        .prepare_cached("UPDATE operations SET status = ?1, waits_for = NULL WHERE hash = ?2")?
         .execute(params![status, hash.to_string()])?;
     Ok(())
 }
@@ -265,44 +158,26 @@ pub(crate) fn set_rejected(connection: &Connection, hash: &OpHash) -> Result<(),
     set_status(connection, hash, Status::Rejected)
 }
 
-/// `seen_through_it` is what its author had seen and the operation itself.
-pub(crate) fn set_valid(
+pub(crate) fn set_valid(connection: &Connection, hash: &OpHash) -> Result<(), DatabaseError> {
+    set_status(connection, hash, Status::Valid)
+}
+
+/// Holds the operation with this hash until `missing`, which its rules
+/// named, has its final status.
+pub(crate) fn set_waiting_for(
     connection: &Connection,
     hash: &OpHash,
-    seen_through_it: &CausalPast,
+    missing: &OpHash,
 ) -> Result<(), DatabaseError> {
-    set_status(connection, hash, Status::Valid)?;
-    let hash = hash.to_string();
-    // Everything it depends on was valid before it, so nothing valid
-    // depends on it yet: it is a head, and what it depends on in its
-    // topic no longer is.
     connection
-        .prepare_cached(
-            "DELETE FROM heads
-             WHERE topic = (SELECT topic FROM operations WHERE hash = ?1)
-               AND hash IN (SELECT dep FROM operation_deps WHERE op = ?1)",
-        )?
-        .execute([&hash])?;
-    connection
-        .prepare_cached(
-            "INSERT INTO heads (topic, position, hash)
-             SELECT topic, position, hash FROM operations WHERE hash = ?1",
-        )?
-        .execute([&hash])?;
-    let furthest_seen: Vec<(Author, u64)> = seen_through_it.furthest_seen().collect();
-    connection
-        .prepare_cached(
-            "INSERT INTO operation_seen (op_position, author, seq)
-             SELECT operations.position, seen.value ->> 0, seen.value ->> 1
-             FROM operations, json_each(?2) AS seen
-             WHERE operations.hash = ?1",
-        )?
-        .execute(params![hash, serde_json::json!(furthest_seen).to_string()])?;
+        .prepare_cached("UPDATE operations SET waits_for = ?1 WHERE hash = ?2")?
+        .execute(params![missing.to_string(), hash.to_string()])?;
     Ok(())
 }
 
 /// Operations that still wait for their final status and name these rules,
-/// in the order they arrived.
+/// in the order they arrived. Not those held for an operation their rules
+/// named: the rules arriving again changes nothing for them.
 pub(crate) fn held_naming(
     connection: &Connection,
     rules: &RulesHash,
@@ -310,7 +185,7 @@ pub(crate) fn held_naming(
     // Spelled as the `operations_received` index is, so it answers this.
     let mut query = connection.prepare_cached(
         "SELECT hash FROM operations
-         WHERE status = 'received' AND rules = ?1 ORDER BY position",
+         WHERE status = 'received' AND rules = ?1 AND waits_for IS NULL ORDER BY position",
     )?;
     let hashes = query
         .query_map([rules.to_string()], |row| hex_column(row, 0))?
@@ -318,8 +193,9 @@ pub(crate) fn held_naming(
     Ok(hashes)
 }
 
-/// The operations that build on `stored`, in the order they arrived: the
-/// next in its author's log, and those that depend on it.
+/// The operations that wait for `stored`, in the order they arrived: the
+/// next in its author's log, and those whose rules named it, in whatever
+/// topic.
 pub(crate) fn building_on(
     connection: &Connection,
     stored: &StoredOp,
@@ -328,9 +204,7 @@ pub(crate) fn building_on(
         "SELECT hash, position FROM operations
          WHERE topic = ?1 AND author = ?2 AND seq = ?3 + 1
          UNION
-         SELECT operations.hash, operations.position
-         FROM operation_deps JOIN operations ON operations.hash = operation_deps.op
-         WHERE operation_deps.dep = ?4
+         SELECT hash, position FROM operations WHERE waits_for = ?4
          ORDER BY 2",
     )?;
     let hashes = query
@@ -343,6 +217,24 @@ pub(crate) fn building_on(
             ],
             |row| hex_column(row, 0),
         )?
+        .collect::<Result<_, _>>()?;
+    Ok(hashes)
+}
+
+/// The operations held for `missing` outside `topic`, in the order they
+/// arrived.
+pub(crate) fn waiting_in_other_topics(
+    connection: &Connection,
+    topic: &TopicId,
+    missing: &OpHash,
+) -> Result<Vec<OpHash>, DatabaseError> {
+    let mut query = connection.prepare_cached(
+        "SELECT hash FROM operations WHERE waits_for = ?1 AND topic != ?2 ORDER BY position",
+    )?;
+    let hashes = query
+        .query_map(params![missing.to_string(), topic.to_string()], |row| {
+            hex_column(row, 0)
+        })?
         .collect::<Result<_, _>>()?;
     Ok(hashes)
 }
@@ -433,18 +325,6 @@ pub(crate) fn log_lengths(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-pub(crate) fn heads(
-    connection: &Connection,
-    topic: &TopicId,
-) -> Result<Vec<OpHash>, DatabaseError> {
-    let mut query =
-        connection.prepare_cached("SELECT hash FROM heads WHERE topic = ?1 ORDER BY position")?;
-    let heads = query
-        .query_map([topic.to_string()], |row| hex_column(row, 0))?
-        .collect::<Result<_, _>>()?;
-    Ok(heads)
-}
-
 /// The operation with this hash, whatever its status.
 pub(crate) fn op(
     connection: &Connection,
@@ -464,13 +344,6 @@ pub(crate) fn op(
             })
         })
         .optional()?)
-}
-
-pub(crate) fn valid_op(
-    connection: &Connection,
-    hash: &OpHash,
-) -> Result<Option<StoredOp>, DatabaseError> {
-    Ok(op(connection, hash)?.filter(|stored| stored.status == Status::Valid))
 }
 
 /// The topic of the first operation to arrive that names the blob and the

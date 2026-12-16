@@ -18,31 +18,39 @@ pub fn find(tool: &Tool, rules_oldest_first: &[RulesHash], stored: &StoredOp) ->
     Verdict::Ready
 }
 
-/// Refuses an operation that builds on one written after a later change of
-/// the rules, its author's own previous one included: a rule never has to
-/// read what later rules accepted, through `ctx.get` or `ctx.getLog`, and
-/// tightened rules can't be got around by writing under the old ones. Rules
-/// never come back once replaced, so the rules two operations name say which
-/// was written after more rule changes. Called once the operation's rules
-/// are found and everything it builds on is valid.
-pub fn validate_dependencies(
+/// Refuses an operation written under earlier rules than its author's
+/// previous one: tightened rules can't be got around by writing under the
+/// old ones. Rules never come back once replaced, so the rules two
+/// operations name say which was written after more rule changes. Called
+/// once the operation's rules are found and the previous one is valid.
+pub fn validate_after_previous(
     rules_oldest_first: &[RulesHash],
     stored: &StoredOp,
-    built_on: &[&Option<BuiltOn>],
+    previous: Option<&BuiltOn>,
 ) -> Verdict {
-    let place = |rules: RulesHash| {
+    let place = |rules: &RulesHash| {
         rules_oldest_first
             .iter()
-            .position(|published| *published == rules)
+            .position(|published| published == rules)
     };
-    let own = place(stored.op.written.rules);
-    let builds_on_later = built_on
-        .iter()
-        .filter_map(|built_on| built_on.as_ref())
-        .any(|built_on| place(built_on.rules) > own);
-    if builds_on_later {
+    let after_later =
+        previous.is_some_and(|previous| place(&previous.rules) > place(&stored.op.written.rules));
+    if after_later {
         Verdict::Rejected
     } else {
         Verdict::Ready
+    }
+}
+
+pub fn readable_under<'a>(
+    rules_oldest_first: &'a [RulesHash],
+    rules: &RulesHash,
+) -> &'a [RulesHash] {
+    match rules_oldest_first
+        .iter()
+        .position(|published| published == rules)
+    {
+        Some(place) => &rules_oldest_first[..=place],
+        None => &[],
     }
 }

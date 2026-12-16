@@ -38,7 +38,7 @@ pub fn shopping_list(name: &str) -> BTreeMap<String, Vec<u8>> {
         ),
         (
             "topics/items/ops/remove-item/validate.js",
-            "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.type === 'add-item'; }",
+            "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }",
         ),
     ]
     .into_iter()

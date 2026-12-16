@@ -54,6 +54,14 @@ fn list_files(validate: &str, title: &str) -> BTreeMap<String, Vec<u8>> {
             r#"{ "type": "object", "required": ["text"] }"#,
         ),
         ("topics/items/ops/add-item/validate.js", validate),
+        (
+            "topics/items/ops/remove-item/schema.json",
+            r#"{ "type": "object", "required": ["item"] }"#,
+        ),
+        (
+            "topics/items/ops/remove-item/validate.js",
+            "export function validate(op, ctx) { return ctx.get(op.payload.item).type === 'add-item'; }",
+        ),
     ]
     .into_iter()
     .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
@@ -145,11 +153,10 @@ fn release(store: &ToolStore, hash: &str, seq: u64, tool: &Tool) {
 }
 
 /// What Anna adds at `seq` in her log, called `hash`, written under the
-/// rules `under` on top of `deps`.
-fn add_item(hash: &str, seq: u64, text: &str, under: RulesHash, deps: &[&str]) -> ReceivedOp {
+/// rules `under`.
+fn add_item(hash: &str, seq: u64, text: &str, under: RulesHash) -> ReceivedOp {
     ReceivedOp {
         seq,
-        deps: deps.iter().map(|dep| op_hash(dep)).collect(),
         op: Op {
             hash: op_hash(hash),
             timestamp: seq,
@@ -307,13 +314,13 @@ fn nothing_is_written_or_read_until_a_version_has_its_rules() {
 
     // An operation that arrives before a version with its rules waits.
     store
-        .receive(&topic, &add_item("a1", 0, "pa", rules(&first()), &[]))
+        .receive(&topic, &add_item("a1", 0, "pa", rules(&first())))
         .unwrap();
     assert!(hashes(&store, &topic).is_empty());
     release(&store, "v1", 0, &first());
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
 
-    let prepared = store
+    store
         .draft(
             &topic,
             &author(ANNA),
@@ -322,7 +329,6 @@ fn nothing_is_written_or_read_until_a_version_has_its_rules() {
             Vec::new(),
         )
         .unwrap();
-    assert_eq!(prepared.deps, op_hashes(&["a1"]));
 }
 
 #[test]
@@ -331,10 +337,10 @@ fn an_operation_must_name_rules_the_author_published() {
     release(&store, "v1", 0, &first());
     let topic = items(&store);
     store
-        .receive(&topic, &add_item("a1", 0, "pa", rules(&first()), &[]))
+        .receive(&topic, &add_item("a1", 0, "pa", rules(&first())))
         .unwrap();
     // Rules no version has: it waits, in case one comes.
-    let mut misnamed = add_item("c1", 0, "pa", rules(&stricter()), &[]);
+    let mut misnamed = add_item("c1", 0, "pa", rules(&stricter()));
     misnamed.op.written.author = author("someone else");
     store.receive(&topic, &misnamed).unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
@@ -349,15 +355,12 @@ fn each_operation_is_validated_by_the_rules_it_names() {
     let long = "un text ben llarg";
     // Written under the first rules, which took any text: still valid.
     store
-        .receive(&topic, &add_item("a1", 0, long, rules(&first()), &[]))
+        .receive(&topic, &add_item("a1", 0, long, rules(&first())))
         .unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
     // The same under today's rules is refused.
     store
-        .receive(
-            &topic,
-            &add_item("a2", 1, long, rules(&stricter()), &["a1"]),
-        )
+        .receive(&topic, &add_item("a2", 1, long, rules(&stricter())))
         .unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
     // A tool tells them apart by the rules each was written under.
@@ -408,7 +411,7 @@ fn a_new_look_changes_nothing_about_the_data() {
     // the same rules, and is read.
     assert_eq!(rules(&restyled()), rules(&first()));
     store
-        .receive(&topic, &add_item("a1", 0, "pa", rules(&restyled()), &[]))
+        .receive(&topic, &add_item("a1", 0, "pa", rules(&restyled())))
         .unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
     let versions = store.versions.published().unwrap();
@@ -425,18 +428,15 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
         release(&store, "v2", 1, &stricter());
         let topic = items(&store);
         store
-            .receive(&topic, &add_item("a1", 0, "pa", rules(&first()), &[]))
+            .receive(&topic, &add_item("a1", 0, "pa", rules(&first())))
             .unwrap();
         // Written under rules this device's bundle does not carry.
         store
-            .receive(
-                &topic,
-                &add_item("a2", 1, "ous", rules(&stricter()), &["a1"]),
-            )
+            .receive(&topic, &add_item("a2", 1, "ous", rules(&stricter())))
             .unwrap();
         assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
-        // It keeps writing under its own rules, building on what it reads.
-        let prepared = store
+        // It keeps writing under its own rules.
+        store
             .draft(
                 &topic,
                 &author(ANNA),
@@ -445,7 +445,6 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
                 Vec::new(),
             )
             .unwrap();
-        assert_eq!(prepared.deps, op_hashes(&["a1"]));
         topic
     };
     // The device moves to the new version's bundle: what waited is
@@ -462,24 +461,33 @@ fn nothing_builds_on_what_later_rules_made() {
     let topic = items(&store);
     let (old, new) = (rules(&first()), rules(&stricter()));
     store
-        .receive(&topic, &add_item("a1", 0, "pa", new, &[]))
+        .receive(&topic, &add_item("a1", 0, "pa", new))
         .unwrap();
-    // Under the first rules, on top of something the later ones accepted:
-    // tightened rules can't be got around by writing under the old ones.
-    let mut builds_on_later = add_item("b1", 0, "ous", old, &["a1"]);
-    builds_on_later.op.written.author = author("bernat");
-    store.receive(&topic, &builds_on_later).unwrap();
+    // Under the first rules, naming something the later ones accepted: it
+    // is refused, as rules never read what later rules made.
+    let mut names_later = add_item("b1", 0, "ous", old);
+    names_later.op.written.author = author("bernat");
+    names_later.op.written.op_type = "remove-item".to_string();
+    names_later.op.written.payload = json!({ "item": op_hash("a1") });
+    store.receive(&topic, &names_later).unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
+    // Under the later rules, the same is accepted.
+    let mut names_same = names_later.clone();
+    names_same.op.hash = op_hash("d1");
+    names_same.op.written.author = author("dolors");
+    names_same.op.written.rules = new;
+    store.receive(&topic, &names_same).unwrap();
+    assert_eq!(hashes(&store, &topic), op_hashes(&["a1", "d1"]));
     // Nor does its own author go back to the first rules after it.
     store
-        .receive(&topic, &add_item("a2", 1, "ous", old, &[]))
+        .receive(&topic, &add_item("a2", 1, "ous", old))
         .unwrap();
-    assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
+    assert_eq!(hashes(&store, &topic), op_hashes(&["a1", "d1"]));
     // Side by side with it is fine: someone still on the old version.
-    let mut beside = add_item("c1", 0, "un text ben llarg", old, &[]);
+    let mut beside = add_item("c1", 0, "un text ben llarg", old);
     beside.op.written.author = author("carme");
     store.receive(&topic, &beside).unwrap();
-    assert_eq!(hashes(&store, &topic), op_hashes(&["a1", "c1"]));
+    assert_eq!(hashes(&store, &topic), op_hashes(&["a1", "c1", "d1"]));
 }
 
 #[test]
@@ -810,7 +818,7 @@ fn every_operation_taken_in_is_told_valid_yet_or_not() {
     };
     let topic = items(&store);
     // Waits for a version with its rules.
-    let waiting = add_item("a1", 0, "pa", rules(&first()), &[]);
+    let waiting = add_item("a1", 0, "pa", rules(&first()));
     store.receive(&topic, &waiting).unwrap();
     assert!(hashes(&store, &topic).is_empty());
     assert_eq!(taken_in(), 1);

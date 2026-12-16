@@ -1,28 +1,26 @@
 //! Taking in the operations of the tool's own topics, whoever published
 //! them and in whatever order they arrive, each validated by the tool's
-//! rules once everything it builds on is valid.
+//! rules once the one before it in its author's log is valid, and every
+//! operation its rules name has its final status.
 
 pub(crate) mod queries;
 mod validation;
 
 use rusqlite::Connection;
-use tool::{Op, OpHash, RulesHash, Tool, TopicId};
+use tool::{Op, RulesHash, Tool, TopicId};
 
 use crate::{StoreError, held::validate_woken, topics};
 pub(crate) use queries::StoredOp;
 use validation::ByTheToolsRules;
-pub(crate) use validation::SeenOps;
+pub(crate) use validation::{ReadableOps, readable_under};
 
 /// An operation of one of the tool's own topics as it arrives, signed: what
 /// the store keeps of it. Beside what the tool sees of it, where it sits in
-/// its author's log and what it builds on, which is the order it is
-/// validated in.
+/// its author's log: none is validated before the one before it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReceivedOp {
     /// Its position in its author's log, from 0.
     pub seq: u64,
-    /// The topic's heads its author had seen.
-    pub deps: Vec<OpHash>,
     pub op: Op,
 }
 
@@ -44,7 +42,15 @@ pub(crate) fn receive(
         return Ok(Vec::new());
     }
     let by_the_tools_rules = ByTheToolsRules::new(tool, connection)?;
-    validate_woken(&by_the_tools_rules, connection, vec![received.op.hash])
+    let mut woken = vec![received.op.hash];
+    // Whoever named it from another topic is refused for that as soon as it
+    // is here, judged or not, as on a device that had it all along.
+    woken.extend(queries::waiting_in_other_topics(
+        connection,
+        topic,
+        &received.op.hash,
+    )?);
+    validate_woken(&by_the_tools_rules, connection, woken)
 }
 
 /// Validates what was held for versions of the tool with these rules, which

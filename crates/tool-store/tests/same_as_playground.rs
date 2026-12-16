@@ -58,14 +58,12 @@ fn list_with_thanks() -> Arc<Tool> {
 }
 
 /// What whoever goes by `by` writes at `seq` of their log, called
-/// `{by}-{seq}`, having seen only the operations called `deps` and what
-/// those build on.
+/// `{by}-{seq}`.
 struct Written {
     by: &'static str,
     seq: u64,
     op_type: &'static str,
     payload: Value,
-    deps: &'static [&'static str],
     accepted: bool,
 }
 
@@ -77,7 +75,6 @@ impl Written {
     fn as_received(&self, tool: &Tool) -> ReceivedOp {
         ReceivedOp {
             seq: self.seq,
-            deps: self.deps.iter().map(|dep| op_hash(dep)).collect(),
             op: Op {
                 hash: op_hash(&self.name()),
                 timestamp: self.seq,
@@ -95,80 +92,28 @@ impl Written {
 
 // Whoever is refused writes nothing after it: a device refuses the rest of
 // their log, and a playground only keeps what was accepted.
-fn written_without_everyone_having_seen_everything() -> Vec<Written> {
+fn written_naming_what_was_accepted_and_refused() -> Vec<Written> {
     let adds = |text: &str| json!({ "text": text });
     let removes = |item: &str| json!({ "item": op_hash(item) });
     let thanks = |last: &str| json!({ "last": op_hash(last) });
-    let written = |by, seq, op_type, payload, deps, accepted| Written {
+    let written = |by, seq, op_type, payload, accepted| Written {
         by,
         seq,
         op_type,
         payload,
-        deps,
         accepted,
     };
     vec![
-        written("marta", 0, "add-item", adds("pomes"), &[], true),
-        written("marta", 1, "add-item", adds("pa"), &[], true),
-        // Joan has seen nothing, Anna the item itself.
-        written("joan", 0, "remove-item", removes("marta-0"), &[], false),
-        written(
-            "anna",
-            0,
-            "remove-item",
-            removes("marta-0"),
-            &["marta-0"],
-            true,
-        ),
-        // Seen as an earlier operation of a log Pau has seen further in,
-        // and of Marta's own.
-        written(
-            "pau",
-            0,
-            "remove-item",
-            removes("marta-0"),
-            &["marta-1"],
-            true,
-        ),
-        written("marta", 2, "remove-item", removes("marta-0"), &[], true),
-        // Seen through what Laia had seen.
-        written("laia", 0, "add-item", adds("oli"), &["marta-0"], true),
-        written(
-            "pere",
-            0,
-            "remove-item",
-            removes("marta-0"),
-            &["laia-0"],
-            true,
-        ),
-        // Laia and Marta wrote these without seeing each other's.
-        written(
-            "rosa",
-            0,
-            "remove-item",
-            removes("laia-0"),
-            &["marta-2"],
-            false,
-        ),
-        written("nuria", 0, "thank", thanks("marta-1"), &["marta-1"], true),
-        written("jordi", 0, "thank", thanks("marta-1"), &["marta-0"], false),
-        // Anna had seen Marta's first and Pau her second, neither her third.
-        written(
-            "marc",
-            0,
-            "thank",
-            thanks("marta-1"),
-            &["anna-0", "pau-0"],
-            true,
-        ),
-        written(
-            "carme",
-            0,
-            "thank",
-            thanks("marta-2"),
-            &["anna-0", "pau-0"],
-            false,
-        ),
+        written("marta", 0, "add-item", adds("pomes"), true),
+        written("marta", 1, "add-item", adds("pa"), true),
+        written("berta", 0, "add-item", adds("  "), false),
+        written("joan", 0, "remove-item", removes("marta-0"), true),
+        // Naming what was refused is refused.
+        written("anna", 0, "remove-item", removes("berta-0"), false),
+        written("pau", 0, "remove-item", removes("joan-0"), false),
+        written("nuria", 0, "thank", thanks("marta-1"), true),
+        written("jordi", 0, "thank", thanks("marta-0"), false),
+        written("marc", 0, "thank", thanks("berta-0"), false),
     ]
 }
 
@@ -177,10 +122,12 @@ fn accepted_by_a_playground(tool: &Tool, written: &[Written]) -> Vec<bool> {
     written
         .iter()
         .map(|written| {
-            let ReceivedOp { deps, op, .. } = written.as_received(tool);
-            let accepted = playground.validate(&op.written, &deps).is_ok();
+            let ReceivedOp { op, .. } = written.as_received(tool);
+            let accepted = playground.validate(&op.written) == Ok(Ok(()));
             if accepted {
-                playground.keep(op.hash, op.written, &deps);
+                playground.keep(op.hash, op.written);
+            } else {
+                playground.refuse(op.hash);
             }
             accepted
         })
@@ -215,7 +162,7 @@ fn accepted_by_a_device<'a>(
 #[test]
 fn a_playground_and_a_device_accept_the_same_operations() {
     let tool = list_with_thanks();
-    let written = written_without_everyone_having_seen_everything();
+    let written = written_naming_what_was_accepted_and_refused();
     let meant: Vec<bool> = written.iter().map(|written| written.accepted).collect();
 
     assert_eq!(accepted_by_a_playground(&tool, &written), meant);

@@ -1,20 +1,21 @@
 //! The steps every operation goes through, in order, before a tool sees it.
 //! Each only reads: what they decide together is written once, as the
-//! operation's status and, for a valid one, what is seen through it, here.
+//! operation's status or the operation it waits for, here.
 
+mod readable_ops;
 mod rules;
-mod seen_ops;
 
 use rusqlite::Connection;
-use tool::{CausalPast, OpHash, RulesHash, Tool};
+use tool::{MissingOp, OpHash, RulesHash, Tool};
 
-use super::queries::{self, BuiltOn, StoredOp};
+use super::queries::{self, StoredOp};
 use crate::{
     DatabaseError, Status, StoreError,
     held::{HeldOps, Verdict, validate_woken},
     topics, versions,
 };
-pub use seen_ops::SeenOps;
+pub use readable_ops::ReadableOps;
+pub(crate) use rules::readable_under;
 
 macro_rules! step {
     ($verdict:expr) => {
@@ -72,42 +73,41 @@ impl<'a> ByTheToolsRules<'a> {
         stored: &StoredOp,
     ) -> Result<Verdict, StoreError> {
         step!(rules::find(self.tool, &self.rules_oldest_first, stored));
-        let deps = queries::deps(connection, &stored.op.hash)?;
         let previous = queries::previous_in_log(connection, stored)?;
-        let built_on: Vec<&Option<BuiltOn>> = previous
-            .iter()
-            .chain(deps.iter().map(|(_, built_on)| built_on))
-            .collect();
-        step!(Verdict::by_what_it_builds_on(built_on.iter().map(
+        step!(Verdict::by_what_it_builds_on(previous.iter().map(
             |built_on| built_on.as_ref().map(|built_on| built_on.status)
         )));
-        Ok(rules::validate_dependencies(
+        Ok(rules::validate_after_previous(
             &self.rules_oldest_first,
             stored,
-            &built_on,
+            previous.as_ref().and_then(Option::as_ref),
         ))
     }
 
-    /// What is seen through an operation its rules accept, seeing only what
-    /// its author had: nothing for one they refuse. Asked once everything it
-    /// builds on is valid.
+    /// Asked once the one before it in its author's log is valid.
     fn validate_by_its_rules(
         &self,
         connection: &Connection,
         topic_type: &str,
         stored: &StoredOp,
-    ) -> Result<Option<CausalPast>, StoreError> {
-        let seen = queries::seen_by_author_of(connection, stored)?;
-        let seen_ops = SeenOps {
+    ) -> Result<Verdict, MissingOp> {
+        let readable_ops = ReadableOps {
             connection,
             topic: &stored.topic,
-            seen: &seen,
+            readable_rules: rules::readable_under(
+                &self.rules_oldest_first,
+                &stored.op.written.rules,
+            ),
         };
         let accepted = self
             .tool
-            .validate(topic_type, &stored.op.written, &seen_ops)
+            .validate(topic_type, &stored.op.written, &readable_ops)?
             .is_ok();
-        Ok(accepted.then(|| seen.with(stored.op.written.author, stored.seq)))
+        Ok(if accepted {
+            Verdict::Ready
+        } else {
+            Verdict::Rejected
+        })
     }
 }
 
@@ -128,17 +128,23 @@ impl HeldOps for ByTheToolsRules<'_> {
         let Some(topic_type) = topics::topic_type(connection, &stored.topic)? else {
             return Ok(None);
         };
-        let seen_through_it = match self.validate_what_it_builds_on(connection, &stored)? {
-            Verdict::Waiting => return Ok(None),
-            Verdict::Rejected => None,
-            Verdict::Ready => self.validate_by_its_rules(connection, &topic_type, &stored)?,
+        let verdict = match self.validate_what_it_builds_on(connection, &stored)? {
+            Verdict::Ready => match self.validate_by_its_rules(connection, &topic_type, &stored) {
+                Ok(verdict) => verdict,
+                Err(MissingOp(missing)) => {
+                    queries::set_waiting_for(connection, hash, &missing)?;
+                    return Ok(None);
+                }
+            },
+            verdict => verdict,
         };
-        let status = match seen_through_it {
-            Some(seen_through_it) => {
-                queries::set_valid(connection, hash, &seen_through_it)?;
+        let status = match verdict {
+            Verdict::Waiting => return Ok(None),
+            Verdict::Ready => {
+                queries::set_valid(connection, hash)?;
                 Status::Valid
             }
-            None => {
+            Verdict::Rejected => {
                 queries::set_rejected(connection, hash)?;
                 Status::Rejected
             }
