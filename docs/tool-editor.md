@@ -265,8 +265,13 @@ Its tools:
     targets under 32 px.
   - `on_screen` lists the visible elements, one per line: tag and classes,
     box, and the first words of their text, up to 80 lines.
-  - A draft that could not be rendered, or took more than ten seconds, is a
-    note that says so. It never fails the check.
+  - A page that does not finish loading and settling within ten seconds (a
+    loop that never ends, a call it waits on that never answers) is a
+    **problem**: the interface lets it go and says so. A busy loop in the
+    frame also freezes the interface's timer, so the app gives up on its
+    own at fifteen seconds.
+  - A draft that nothing could show (no window to render in) is a note that
+    says so. It never fails the check.
 - **How it is rendered.** The editor's renderer is behind a trait
   (`Renderer`), handed to it with the model; tests give one that finds
   nothing. In the app the files being checked are served apart from the

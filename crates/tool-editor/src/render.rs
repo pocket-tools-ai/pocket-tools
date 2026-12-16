@@ -5,16 +5,22 @@ use serde::{Deserialize, Serialize};
 use tool::ToolBundle;
 
 /// Shows a tool's files the way the person would see them, and says what
-/// came of it. Where nothing can show them, or it takes too long, it says
-/// why instead.
+/// came of it. Where nothing can show them, or the page takes too long, it
+/// says so instead.
 #[async_trait::async_trait]
 pub trait Renderer: Send + Sync {
     async fn render(&self, files: &ToolBundle) -> Result<RenderReport, NotRendered>;
 }
 
+/// A page that does not finish is the tool's to fix; nothing being there
+/// to show it is not.
 #[derive(thiserror::Error, Clone, Debug, PartialEq, Eq)]
-#[error("{0}")]
-pub struct NotRendered(pub String);
+pub enum NotRendered {
+    #[error("the page did not finish loading within {within_seconds} seconds")]
+    DidNotFinish { within_seconds: u64 },
+    #[error("{0}")]
+    NothingShowedIt(String),
+}
 
 /// What the page showed once it had loaded and settled.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]

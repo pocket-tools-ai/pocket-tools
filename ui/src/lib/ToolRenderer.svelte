@@ -12,9 +12,9 @@
 	// for it to be shown here as on a phone, out of sight. A probe in the
 	// page measures it and says what it found, which goes back to the check.
 
-	// How long a page may take to load, settle and be measured. The app
-	// waits for this answer however long it takes: only here is it known
-	// that the page is still silent, and only here can it be let go.
+	// Only here is it known that the page is still silent, and only here can
+	// it be let go. The app gives up a few seconds later, for a page whose
+	// busy loop keeps this timer from ever firing.
 	const PATIENCE_SECONDS = 10;
 
 	let rendering = $state<RenderAsked[]>([]);
@@ -50,7 +50,7 @@
 				setTimeout(
 					() =>
 						answer(payload.request, {
-							notRendered: `the page did not finish within ${PATIENCE_SECONDS} seconds`,
+							didNotFinishWithin: PATIENCE_SECONDS,
 						}),
 					PATIENCE_SECONDS * 1000,
 				),

@@ -328,7 +328,7 @@ export type PageFinding = {
 };
 
 /**  What the interface answers for one render. */
-export type PageShown = ({ rendered: RenderReport }) & { notRendered?: never } | ({ notRendered: string }) & { rendered?: never };
+export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: never; nothingShowedIt?: never } | ({ didNotFinishWithin: number }) & { nothingShowedIt?: never; rendered?: never } | ({ nothingShowedIt: string }) & { didNotFinishWithin?: never; rendered?: never };
 
 /**  What the interface hears when a draft is to be rendered. */
 export type RenderAsked = {

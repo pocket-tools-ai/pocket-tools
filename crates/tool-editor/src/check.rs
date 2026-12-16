@@ -74,11 +74,26 @@ fn finding(found: PageFinding) -> Finding {
     )
 }
 
-/// A page that could not be rendered is a note, never a reason to fail.
+/// A page that could not be shown is a note, never a reason to fail; one
+/// that never finished is the tool's own problem.
 fn fold(mut report: Report, rendered: Result<RenderReport, NotRendered>) -> CheckReport {
     let page = match rendered {
         Ok(page) => page,
-        Err(why) => {
+        Err(unfinished @ NotRendered::DidNotFinish { .. }) => {
+            report.problems.push(Finding::new(
+                "did-not-finish",
+                "index.html",
+                format!(
+                    "{unfinished}, so nothing on its screen was checked: look for a loop that never ends or a call it waits on that never answers"
+                ),
+            ));
+            report.valid = false;
+            return CheckReport {
+                report,
+                on_screen: Vec::new(),
+            };
+        }
+        Err(why @ NotRendered::NothingShowedIt(_)) => {
             report.notes.push(Finding::new(
                 "not-rendered",
                 "index.html",
@@ -185,12 +200,33 @@ mod tests {
     }
 
     #[test]
-    fn a_tool_that_could_not_be_rendered_is_only_a_note() {
-        let checked = fold(passing(), Err(NotRendered("it took too long".to_string())));
+    fn a_tool_nothing_could_show_is_only_a_note() {
+        let checked = fold(
+            passing(),
+            Err(NotRendered::NothingShowedIt("no window".to_string())),
+        );
 
         assert!(checked.report.valid);
+        assert!(checked.report.problems.is_empty());
         assert_eq!(checked.report.notes[0].kind, "not-rendered");
-        assert!(checked.report.notes[0].message.contains("it took too long"));
+        assert!(checked.report.notes[0].message.contains("no window"));
+        assert!(checked.on_screen.is_empty());
+    }
+
+    #[test]
+    fn a_page_that_never_finishes_is_a_problem() {
+        let checked = fold(
+            passing(),
+            Err(NotRendered::DidNotFinish { within_seconds: 10 }),
+        );
+
+        assert!(!checked.report.valid);
+        assert_eq!(checked.report.problems[0].kind, "did-not-finish");
+        assert!(
+            checked.report.problems[0]
+                .message
+                .contains("did not finish loading within 10 seconds")
+        );
         assert!(checked.on_screen.is_empty());
     }
 

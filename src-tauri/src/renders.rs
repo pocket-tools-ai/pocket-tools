@@ -11,12 +11,19 @@ use std::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicU64, Ordering},
     },
+    time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::{mpsc, oneshot};
 use tool::ToolBundle;
 use tool_editor::{NotRendered, RenderReport, Renderer};
+
+// The interface gives up on a silent page itself, at ten seconds, and tears
+// it down. But a busy loop in the frame runs on the interface's own thread
+// and freezes that timer too, so the check would wait until Stop: this one
+// ends the check a little after the interface would have.
+const BACKSTOP: Duration = Duration::from_secs(15);
 
 /// What the interface hears when a draft is to be rendered.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq, specta::Type, tauri_specta::Event)]
@@ -32,7 +39,8 @@ pub struct RenderAsked {
 #[serde(rename_all = "camelCase")]
 pub enum PageShown {
     Rendered(RenderReport),
-    NotRendered(String),
+    DidNotFinishWithin(u64),
+    NothingShowedIt(String),
 }
 
 type Waiting = oneshot::Sender<Result<RenderReport, NotRendered>>;
@@ -93,7 +101,10 @@ impl Renders {
         };
         let _ = waiting.send(match page {
             PageShown::Rendered(report) => Ok(report),
-            PageShown::NotRendered(why) => Err(NotRendered(why)),
+            PageShown::DidNotFinishWithin(within_seconds) => {
+                Err(NotRendered::DidNotFinish { within_seconds })
+            }
+            PageShown::NothingShowedIt(why) => Err(NotRendered::NothingShowedIt(why)),
         });
     }
 }
@@ -103,8 +114,8 @@ struct EditorRenderer {
     editor_id: String,
 }
 
-/// Forgets a render however it ends: answered, or dropped with the change
-/// it was part of.
+/// Forgets a render however it ends: answered, given up on, or dropped with
+/// the change it was part of.
 struct Forget<'a> {
     renders: &'a Renders,
     request: u64,
@@ -144,13 +155,18 @@ impl Renderer for EditorRenderer {
             editor_id: self.editor_id.clone(),
         };
         if renders.asked.send(asked).is_err() {
-            return Err(NotRendered("nothing here can show a tool".to_string()));
+            return Err(NotRendered::NothingShowedIt(
+                "nothing here can show a tool".to_string(),
+            ));
         }
-        // The interface always answers: it holds the page, and lets go of
-        // one that stays silent.
-        match answered.await {
-            Ok(page) => page,
-            Err(_) => Err(NotRendered("the render was dropped".to_string())),
+        match tokio::time::timeout(BACKSTOP, answered).await {
+            Ok(Ok(page)) => page,
+            Ok(Err(_)) => Err(NotRendered::NothingShowedIt(
+                "the render was dropped".to_string(),
+            )),
+            Err(_) => Err(NotRendered::DidNotFinish {
+                within_seconds: BACKSTOP.as_secs(),
+            }),
         }
     }
 }
@@ -201,12 +217,12 @@ mod tests {
         let asked = requests.recv().await.unwrap();
         renders.answered(
             asked.request,
-            PageShown::NotRendered("no frame".to_string()),
+            PageShown::NothingShowedIt("no frame".to_string()),
         );
 
         assert_eq!(
             rendering.await.unwrap(),
-            Err(NotRendered("no frame".to_string()))
+            Err(NotRendered::NothingShowedIt("no frame".to_string()))
         );
     }
 
@@ -223,7 +239,28 @@ mod tests {
         assert_eq!(renders.file("e1", "index.html"), None);
         assert!(locked(&renders.waiting).is_empty());
         // A late answer goes nowhere.
-        renders.answered(asked.request, PageShown::NotRendered("late".to_string()));
+        renders.answered(
+            asked.request,
+            PageShown::NothingShowedIt("late".to_string()),
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_page_never_answered_for_does_not_finish() {
+        let (renders, mut requests) = Renders::new();
+        let renderer = renders.for_editor("e1");
+
+        let rendering = tokio::spawn(async move { renderer.render(&page("x")).await });
+        let asked = requests.recv().await.unwrap();
+
+        assert_eq!(
+            rendering.await.unwrap(),
+            Err(NotRendered::DidNotFinish { within_seconds: 15 })
+        );
+        assert_eq!(renders.file("e1", "index.html"), None);
+        assert!(locked(&renders.waiting).is_empty());
+        // The interface, unfrozen at last, answers for nothing.
+        renders.answered(asked.request, PageShown::DidNotFinishWithin(10));
     }
 
     #[tokio::test]
@@ -251,8 +288,11 @@ mod tests {
             panic!("it was rendered");
         };
         assert_eq!(report.errors[0].at, "app.js:4");
-        let not: PageShown =
-            serde_json::from_value(serde_json::json!({ "notRendered": "no" })).unwrap();
-        assert!(matches!(not, PageShown::NotRendered(why) if why == "no"));
+        let unfinished: PageShown =
+            serde_json::from_value(serde_json::json!({ "didNotFinishWithin": 10 })).unwrap();
+        assert!(matches!(unfinished, PageShown::DidNotFinishWithin(10)));
+        let unshown: PageShown =
+            serde_json::from_value(serde_json::json!({ "nothingShowedIt": "no" })).unwrap();
+        assert!(matches!(unshown, PageShown::NothingShowedIt(why) if why == "no"));
     }
 }
