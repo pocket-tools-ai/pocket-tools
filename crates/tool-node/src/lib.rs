@@ -1,6 +1,7 @@
 mod api;
 mod blobs;
 mod envelope;
+mod error;
 mod ephemeral;
 mod node;
 mod open_topic;
@@ -16,7 +17,8 @@ pub use async_trait::async_trait;
 pub use blobs::{Blobs, NamesBlob, ShownBlob, ToolBlobs, fetch_bundle_from_relay};
 pub use envelope::Envelope;
 pub use ephemeral::EphemeralMessage;
-pub use node::{ToolNode, ToolNodeError, close_connection};
+pub use error::ToolNodeError;
+pub use node::{ToolNode, ToolNodeConfig};
 pub use p2panda::{Credentials, RelayUrl};
 pub use p2panda_core::SeqNum;
 pub use p2panda_ids::author;
@@ -24,7 +26,7 @@ pub use relay::{
     AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, Synced,
 };
 pub use spaces::SpaceTopic;
-pub use tool::api::{Log, LoggedOp, Member, NewOperations, TopicLog};
+pub use tool::api::{Access, Log, LoggedOp, Member, NewOperations, TopicLog};
 pub use tool::{Author, LogId, Op, OpHash, TopicId};
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 #[cfg(feature = "testing")]

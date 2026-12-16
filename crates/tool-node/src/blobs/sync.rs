@@ -132,10 +132,7 @@ impl BlobSync {
     /// Hands every blob of the bundle to the relay, whether the tool's
     /// versions name it or not. Refused without a relay.
     pub(super) async fn upload_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
-        let relay = self
-            .relay
-            .as_ref()
-            .ok_or_else(|| ToolNodeError::Relay("there is no relay".to_string()))?;
+        let relay = self.relay.as_ref().ok_or(ToolNodeError::NoRelay)?;
         for hash in self.blobs.bundle_blobs(bundle).await {
             if self.on_relay().contains(&hash) {
                 continue;

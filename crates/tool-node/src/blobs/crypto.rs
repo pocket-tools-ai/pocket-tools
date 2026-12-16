@@ -47,9 +47,9 @@ async fn encrypt(space: &Space<Envelope>, plaintext: &[u8]) -> Result<Vec<u8>, S
     }
 }
 
-async fn decrypt(space: &Space<Envelope>, blob: &[u8]) -> Result<Vec<u8>, String> {
+async fn decrypt(space: &Space<Envelope>, blob: &[u8]) -> Result<Vec<u8>, ToolNodeError> {
     if blob.len() < SECRET_ID_LEN + NONCE_LEN {
-        return Err("it is not an encrypted blob".to_string());
+        return Err(ToolNodeError::NotAnEncryptedBlob);
     }
     let (secret, rest) = blob.split_at(SECRET_ID_LEN);
     let (nonce, ciphertext) = rest.split_at(NONCE_LEN);
@@ -58,8 +58,8 @@ async fn decrypt(space: &Space<Envelope>, blob: &[u8]) -> Result<Vec<u8>, String
     space
         .with_secrets(|secrets| secrets.decrypt_aux(secret, BLOB_AUX_INFO, nonce, ciphertext))
         .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())
+        .map_err(failed)?
+        .map_err(failed)
 }
 
 fn failed(error: impl std::fmt::Display) -> ToolNodeError {
@@ -105,7 +105,7 @@ impl ToolBlobs {
             None => bytes,
         };
         if bytes.len() as u64 > MAX_BLOB_BYTES {
-            return Err(failed(format!("a blob may weigh {MAX_BLOB_BYTES} bytes")));
+            return Err(ToolNodeError::BlobTooLarge);
         }
         let kept = self.sync.blobs.put(bytes).await.map_err(failed)?;
         let hash = blob_hash(kept.hash());
@@ -134,9 +134,7 @@ impl ToolBlobs {
             None => store.topic_naming_blob(hash)?,
         };
         let bytes = match self.space_of(private_topic).await {
-            Ok(Some(open)) => decrypt(open.space.joined()?, &bytes)
-                .await
-                .map_err(failed)?,
+            Ok(Some(open)) => decrypt(open.space.joined()?, &bytes).await?,
             _ => bytes,
         };
         Ok(Some(ShownBlob {

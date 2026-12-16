@@ -9,14 +9,14 @@
 //! a version can do is read old data badly, which the next one can put
 //! right.
 
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{sync::Arc, time::Duration};
 
 use tokio::sync::broadcast::error::RecvError;
 use tool::{BundleHash, Tool};
 use tool_store::Version;
 
 use super::VersionsTopic;
-use crate::{Blobs, Credentials, RelayUrl, Relays, ToolNode, ToolNodeError};
+use crate::{ToolNode, ToolNodeConfig, ToolNodeError};
 
 /// Where a device stands with the author's newest version.
 #[derive(Clone, Debug, PartialEq)]
@@ -99,24 +99,19 @@ impl VersionsTopic {
     }
 }
 
-/// Whether the author `tool`'s genesis names has published exactly this
+/// Whether the author the tool's genesis names has published exactly this
 /// bundle, for someone who does not have the tool yet: joins its network in
-/// `dir` for as long as it takes the author's versions to arrive, up to
-/// `patience`, and leaves nothing behind.
+/// `passing.dir` for as long as it takes the author's versions to arrive, up
+/// to `patience`, and leaves nothing behind.
 pub async fn published_by_its_author(
-    tool: Arc<Tool>,
-    credentials: Credentials,
-    blobs: Blobs,
-    dir: &Path,
-    relays: Option<Relays>,
-    iroh_relay: Option<RelayUrl>,
+    passing: ToolNodeConfig,
     patience: Duration,
 ) -> Result<bool, ToolNodeError> {
-    let bundle = tool.bundle().hash();
-    let network = tool.network_id();
+    let bundle = passing.tool.bundle().hash();
+    let network = passing.tool.network_id();
+    let (blobs, dir) = (passing.blobs.clone(), passing.dir.clone());
     let published = async {
-        let node =
-            ToolNode::open(tool, credentials, blobs.clone(), relays, iroh_relay, dir).await?;
+        let node = ToolNode::open(passing).await?;
         // Listening before the first read, so a version that arrives in between
         // is not missed.
         let mut events = node.versions().events();

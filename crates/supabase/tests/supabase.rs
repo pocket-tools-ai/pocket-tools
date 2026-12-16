@@ -8,7 +8,10 @@ use p2panda::Topic;
 use serde_json::json;
 use supabase::Supabase;
 use tool::{Author, BlobHash, GenesisNonce, Tool, ToolBundle};
-use tool_node::{AuthorLog, BlobRelay, Blobs, Credentials, Got, Heights, OperationRelay, ToolNode};
+use tool_node::{
+    AuthorLog, BlobRelay, Blobs, Credentials, Got, Heights, OperationRelay, ToolNode,
+    ToolNodeConfig,
+};
 
 fn supabase() -> Supabase {
     let url = std::env::var("SUPABASE_URL").expect("SUPABASE_URL is set");
@@ -164,14 +167,14 @@ async fn open_list(
     let blobs = Blobs::open(&dir.join("blobs")).await.unwrap();
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
     blobs.keep_running(tool.network_id(), bundle).await.unwrap();
-    let node = ToolNode::open(
+    let node = ToolNode::open(ToolNodeConfig {
         tool,
-        credentials.clone(),
-        blobs.clone(),
-        Some(supabase().relays()),
-        None,
-        dir,
-    )
+        credentials: credentials.clone(),
+        blobs: blobs.clone(),
+        relays: Some(supabase().relays()),
+        iroh_relay: None,
+        dir: dir.to_path_buf(),
+    })
     .await
     .unwrap();
     if node.author() == author {

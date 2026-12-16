@@ -203,7 +203,16 @@ impl AppNode {
 
     pub async fn close(&self) {
         self.applying.abort();
-        tool_node::close_connection(&self.p2panda).await;
+        close_connection(&self.p2panda).await;
+    }
+}
+
+/// Dropping a p2panda node leaves its connection open.
+async fn close_connection(node: &p2panda::Node) {
+    if let Ok(endpoint) = node.endpoint()
+        && let Ok(iroh_endpoint) = endpoint.endpoint().await
+    {
+        let _ = tokio::time::timeout(Duration::from_secs(3), iroh_endpoint.close()).await;
     }
 }
 

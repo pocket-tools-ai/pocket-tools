@@ -6,7 +6,7 @@ use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
 use tool_store::{Rejection, StoreError};
 use tool_node::{
-    Author, Credentials, Op, SpaceTopic, ToolNode, ToolNodeError, TopicLogs,
+    Access, Author, Credentials, Op, SpaceTopic, ToolNode, ToolNodeError, TopicLogs,
     testing::MemRelay,
 };
 
@@ -296,7 +296,10 @@ async fn a_private_topic_reaches_only_its_members() {
     let joans_secrets = joan.join_space("secrets", secrets.id()).await.unwrap();
     let peres_secrets = pere.join_space("secrets", secrets.id()).await.unwrap();
     let joans_bundle = joan.key_bundle().await.unwrap();
-    secrets.add_member(&joans_bundle, "write").await.unwrap();
+    secrets
+        .add_member(&joans_bundle, Access::Write)
+        .await
+        .unwrap();
     secrets
         .publish("add-item", json!({ "text": "sorpresa" }), Vec::new())
         .await
@@ -361,14 +364,14 @@ async fn a_node_homes_on_the_iroh_relay_it_is_given() {
     let credentials = Credentials::generate();
     let tool = fixtures::list_tool_of(fixtures::key_of(&credentials), "");
     let blobs = fixtures::blobs_in(dir.path()).await;
-    let node = ToolNode::open(
+    let node = ToolNode::open(tool_node::ToolNodeConfig {
         tool,
         credentials,
         blobs,
-        None,
-        Some(relay.clone()),
-        dir.path(),
-    )
+        relays: None,
+        iroh_relay: Some(relay.clone()),
+        dir: dir.path().to_path_buf(),
+    })
     .await
     .unwrap();
     tokio::time::timeout(Duration::from_secs(30), async {

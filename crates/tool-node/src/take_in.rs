@@ -42,12 +42,12 @@ pub(crate) fn take_in_what_arrives<M: TakenIn>(
             // Left unacknowledged, so it comes again at the next start.
             if let Err(error) = operation.message().take_in(&store, &topic_id, header) {
                 let hash = header.hash();
-                eprintln!("Could not take in {hash} of {topic_id}: {error}");
+                log::warn!("Could not take in {hash} of {topic_id}: {error}");
                 continue;
             }
             // Only now, so it is not replayed at the next start.
             if let Err(error) = operation.ack().await {
-                eprintln!("Could not acknowledge {}: {error}", header.hash());
+                log::warn!("Could not acknowledge {}: {error}", header.hash());
             }
         }
     });

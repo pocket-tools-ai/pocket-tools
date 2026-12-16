@@ -76,7 +76,7 @@ impl ToolNode {
                 access,
             } => {
                 let space = self.open_space(&topic_id).await?;
-                json!(space.add_member(&key_bundle, &access).await?)
+                json!(space.add_member(&key_bundle, access).await?)
             }
             HostCall::RemoveMember { topic_id, member } => {
                 let space = self.open_space(&topic_id).await?;

@@ -6,7 +6,7 @@ use fixtures::{open_list, open_list_through, until_writable};
 use futures::TryStreamExt;
 use serde_json::json;
 use tool::BlobHash;
-use tool_node::{Credentials, ToolNode, testing::MemRelay};
+use tool_node::{Access, Credentials, ToolNode, testing::MemRelay};
 
 async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> T {
     tokio::time::timeout(Duration::from_secs(60), async {
@@ -369,7 +369,10 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
     let secrets = marta.create_space("secrets").await.unwrap();
     joan.join_space("secrets", secrets.id()).await.unwrap();
     let joans_bundle = joan.key_bundle().await.unwrap();
-    secrets.add_member(&joans_bundle, "read").await.unwrap();
+    secrets
+        .add_member(&joans_bundle, Access::Read)
+        .await
+        .unwrap();
 
     // Stored for the private topic, the picture is encrypted to it: its
     // hash is that of what travels, and what the operation names.

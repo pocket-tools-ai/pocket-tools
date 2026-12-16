@@ -19,7 +19,7 @@ pub mod versions;
 pub use api::{Call, HostCall, StoreCall};
 pub use database::{Database, DatabaseError};
 pub use draft::Draft;
-pub use ephemeral::{EphemeralBody, MAX_EPHEMERAL_BYTES};
+pub use ephemeral::{EphemeralBody, EphemeralRefusal, MAX_EPHEMERAL_BYTES};
 pub use error::{Rejection, StoreError};
 pub use logs::Logs;
 pub use named_blobs::NamedBlob;

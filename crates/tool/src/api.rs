@@ -65,12 +65,29 @@ pub struct LoggedOp {
     pub position: u64,
 }
 
-/// Someone in a private topic, and what they may do there: "read", "write"
-/// or "manage".
+/// What someone in a private topic may do there, each level with all a
+/// lower one has.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Access {
+    /// Holds the topic's operations without reading them: no tool gives it.
+    #[serde(skip_deserializing)]
+    Pull,
+    Read,
+    Write,
+    Manage,
+}
+
+impl Access {
+    pub fn may_write(self) -> bool {
+        self >= Access::Write
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Member {
     pub member: Author,
-    pub access: String,
+    pub access: Access,
 }
 
 /// Why an operation in a private topic is refused when it names a blob that

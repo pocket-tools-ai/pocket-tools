@@ -46,16 +46,15 @@ impl Tools {
         let tool = Arc::new(tool);
         // Somewhere of its own, gone once the answer is known: nothing of a
         // tool that was only looked at stays on the device.
-        let published = tool_node::published_by_its_author(
-            tool.clone(),
-            self.files.credentials()?,
-            self.blobs.clone(),
-            &self.files.passing_network_dir()?,
-            self.relays.clone(),
-            self.iroh_relay.clone(),
-            VERSIONS_TIMEOUT,
-        )
-        .await?;
+        let passing = tool_node::ToolNodeConfig {
+            tool: tool.clone(),
+            credentials: self.files.credentials()?,
+            blobs: self.blobs.clone(),
+            relays: self.relays.clone(),
+            iroh_relay: self.iroh_relay.clone(),
+            dir: self.files.passing_network_dir()?,
+        };
+        let published = tool_node::published_by_its_author(passing, VERSIONS_TIMEOUT).await?;
         if !published {
             return Err(ToolsError::Refused(
                 "this tool could not be checked: its author's versions have not arrived, or this is not one of them"

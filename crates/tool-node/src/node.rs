@@ -1,4 +1,8 @@
-use std::{path::Path, sync::Arc, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
 
 use iroh::EndpointAddr;
 use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy};
@@ -9,8 +13,8 @@ use tool::{Author, Tool, TopicId};
 use tool_store::{Database, StoreError, ToolStore, Topic};
 
 use crate::{
-    Blobs, Envelope, EphemeralMessage, NewOperations, Relays, SpaceTopic, ToolBlobs, ToolTopic,
-    VersionsTopic,
+    Blobs, Envelope, EphemeralMessage, NewOperations, Relays, SpaceTopic, ToolBlobs,
+    ToolNodeError, ToolTopic, VersionsTopic,
     ephemeral::Ephemeral,
     open_topic::OpenTopics,
     p2panda_ids::author,
@@ -23,22 +27,16 @@ use crate::{
 const DATA_DATABASE: &str = "data.db";
 const NETWORK_DATABASE: &str = "network.db";
 
-#[derive(thiserror::Error, Debug)]
-pub enum ToolNodeError {
-    #[error("the tool's node could not start: {0}")]
-    Spawn(String),
-    #[error("the tool's database could not be opened: {0}")]
-    Database(String),
-    #[error("the operation could not be published: {0}")]
-    Publish(String),
-    #[error("the relay could not be reached: {0}")]
-    Relay(String),
-    #[error("{0}")]
-    Space(String),
-    #[error("the tool's blobs could not be kept or fetched: {0}")]
-    Blobs(String),
-    #[error(transparent)]
-    Node(#[from] StoreError),
+pub struct ToolNodeConfig {
+    pub tool: Arc<Tool>,
+    pub credentials: Credentials,
+    /// Every tool on the device shares them.
+    pub blobs: Blobs,
+    pub relays: Option<Relays>,
+    /// Without one, others are found on the local network only.
+    pub iroh_relay: Option<RelayUrl>,
+    /// Holds this tool's databases.
+    pub dir: PathBuf,
 }
 
 /// Everything one tool has on this device, running while the tool is open:
@@ -114,7 +112,7 @@ async fn spawn_p2panda(
 }
 
 /// Dropping a p2panda node leaves its connection open.
-pub async fn close_connection(node: &p2panda::Node) {
+async fn close_connection(node: &p2panda::Node) {
     if let Ok(endpoint) = node.endpoint()
         && let Ok(iroh_endpoint) = endpoint.endpoint().await
     {
@@ -123,20 +121,18 @@ pub async fn close_connection(node: &p2panda::Node) {
 }
 
 impl ToolNode {
-    /// Opens the tool's node and looks for others in its network: on the
-    /// local network, and through `iroh_relay`, if given, over the internet.
-    /// Keeps it in step with `relays`, if given. `dir` holds this tool's databases;
-    /// the blobs its operations name are kept in, and served from, `blobs`,
-    /// which every tool on the device shares.
-    pub async fn open(
-        tool: Arc<Tool>,
-        credentials: Credentials,
-        blobs: Blobs,
-        relays: Option<Relays>,
-        iroh_relay: Option<RelayUrl>,
-        dir: &Path,
-    ) -> Result<Self, ToolNodeError> {
-        let store = open_store(tool, dir)?;
+    /// Opens the tool's node and looks for others in its network, and keeps
+    /// it in step with the relays, if given.
+    pub async fn open(config: ToolNodeConfig) -> Result<Self, ToolNodeError> {
+        let ToolNodeConfig {
+            tool,
+            credentials,
+            blobs,
+            relays,
+            iroh_relay,
+            dir,
+        } = config;
+        let store = open_store(tool, &dir)?;
         // Shared with p2panda so the relay sync can read its logs.
         let pool = open_pool(&dir.join(NETWORK_DATABASE)).await?;
         let p2panda = spawn_p2panda(store.tool(), &credentials, &pool, iroh_relay.as_ref()).await?;
@@ -209,17 +205,9 @@ impl ToolNode {
 
     /// What someone else needs to add this device to a private topic.
     pub async fn key_bundle(&self) -> Result<String, ToolNodeError> {
-        // The bundle is made when the node starts, and may not be ready yet.
-        let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
-        loop {
-            match self.p2panda.me().await {
-                Ok(me) => return Ok(hex::encode(me.to_bytes())),
-                Err(error) if tokio::time::Instant::now() > deadline => {
-                    return Err(space_error(error));
-                }
-                Err(_) => tokio::time::sleep(Duration::from_millis(100)).await,
-            }
-        }
+        // p2panda's node has made the bundle by the time it has started.
+        let me = self.p2panda.me().await.map_err(space_error)?;
+        Ok(hex::encode(me.to_bytes()))
     }
 
     /// The tool as this device runs it.
@@ -275,7 +263,7 @@ impl ToolNode {
             return Ok(open);
         }
         Err(match self.topics.get(topic_id).await {
-            Some(_) => space_error(format!("{topic_id} is not private")),
+            Some(_) => ToolNodeError::NotPrivate(*topic_id),
             None => StoreError::UnknownTopic(topic_id.to_string()).into(),
         })
     }
@@ -357,7 +345,7 @@ impl ToolNode {
                 Ok(true) if self.blobs.has_nothing_left_to_send().await => break,
                 Ok(_) => tokio::time::sleep(Duration::from_millis(200)).await,
                 Err(error) => {
-                    eprintln!("{error}");
+                    log::warn!("Could not tell what the relay holds: {error}");
                     break;
                 }
             }

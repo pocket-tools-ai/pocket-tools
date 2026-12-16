@@ -17,7 +17,7 @@ use futures::StreamExt;
 use tokio::sync::{broadcast, watch};
 use tool::{
     Author, BlobHash, OpHash,
-    api::{Member, not_stored_for_private_topic},
+    api::{Access, Member},
 };
 use tool_store::{StoreError, ToolStore, Topic};
 
@@ -25,7 +25,7 @@ use crate::{
     Blobs, Envelope, ToolNodeError, TopicId,
     envelope::draft,
     ephemeral::Ephemeral,
-    open_topic::{Payload, publish_error},
+    open_topic::Payload,
     p2panda_ids::{author, verifying_key},
     relay::NodeRelay,
     take_in::{publish_and_take_in, take_in_what_arrives},
@@ -58,9 +58,7 @@ impl<M: Payload> PrivateSpace<M> {
 
     /// p2panda's space, once this device is in it.
     pub fn joined(&self) -> Result<&Space<M>, ToolNodeError> {
-        self.joined
-            .get()
-            .ok_or_else(|| space_error("this device is not in that topic yet"))
+        self.joined.get().ok_or(ToolNodeError::NotInTopicYet)
     }
 
     pub async fn let_in(&self, space: Space<M>) {
@@ -72,9 +70,9 @@ impl<M: Payload> PrivateSpace<M> {
     pub fn show_members(&self, members: impl IntoIterator<Item = (ActorId, AccessLevel)>) {
         let mut members: Vec<Member> = members
             .into_iter()
-            .map(|(member, access)| Member {
+            .map(|(member, level)| Member {
                 member: author(&member),
-                access: access_name(access).to_string(),
+                access: access(level),
             })
             .collect();
         members.sort_by_key(|member| member.member);
@@ -98,21 +96,21 @@ impl<M: Payload> PrivateSpace<M> {
     }
 }
 
-fn access_name(access: AccessLevel) -> &'static str {
-    match access {
-        AccessLevel::Pull => "pull",
-        AccessLevel::Read => "read",
-        AccessLevel::Write => "write",
-        AccessLevel::Manage => "manage",
+fn access(level: AccessLevel) -> Access {
+    match level {
+        AccessLevel::Pull => Access::Pull,
+        AccessLevel::Read => Access::Read,
+        AccessLevel::Write => Access::Write,
+        AccessLevel::Manage => Access::Manage,
     }
 }
 
-pub(crate) fn access_level(name: &str) -> Option<AccessLevel> {
-    match name {
-        "read" => Some(AccessLevel::Read),
-        "write" => Some(AccessLevel::Write),
-        "manage" => Some(AccessLevel::Manage),
-        _ => None,
+fn access_level(access: Access) -> AccessLevel {
+    match access {
+        Access::Pull => AccessLevel::Pull,
+        Access::Read => AccessLevel::Read,
+        Access::Write => AccessLevel::Write,
+        Access::Manage => AccessLevel::Manage,
     }
 }
 
@@ -269,7 +267,7 @@ impl SpaceTopic {
         for blob in &blobs {
             let stored = spaces.store.stored_blobs.get(blob)?;
             if stored.and_then(|stored| stored.private_topic) != Some(id) {
-                return Err(publish_error(not_stored_for_private_topic(blob)));
+                return Err(ToolNodeError::NotStoredForPrivateTopic(*blob));
             }
         }
         let envelope = draft(&spaces.store, &spaces.me, &id, op_type, payload, blobs)?;
@@ -303,16 +301,13 @@ impl SpaceTopic {
         self.open.space.members.subscribe()
     }
 
-    /// Adds whoever this key bundle belongs to, and says who that is;
-    /// `access` is "read", "write" or "manage".
+    /// Adds whoever this key bundle belongs to, and says who that is.
     pub async fn add_member(
         &self,
         key_bundle: &str,
-        access: &str,
+        access: Access,
     ) -> Result<Author, ToolNodeError> {
-        let access = access_level(access)
-            .ok_or_else(|| space_error(format!("{access} is not read, write or manage")))?;
-        let bytes = hex::decode(key_bundle).map_err(|_| space_error("that is not a key bundle"))?;
+        let bytes = hex::decode(key_bundle).map_err(|_| ToolNodeError::NotAKeyBundle)?;
         let member = p2panda::spaces::Member::from_bytes(&bytes).map_err(space_error)?;
         let member_id = member.id();
         self.spaces
@@ -323,7 +318,7 @@ impl SpaceTopic {
         let space = &self.open.space;
         space
             .joined()?
-            .add(member_id, access)
+            .add(member_id, access_level(access))
             .await
             .map_err(space_error)?;
         space.refresh_members().await;
@@ -333,8 +328,7 @@ impl SpaceTopic {
 
     /// Removes the member: what is written from now on is out of their reach.
     pub async fn remove_member(&self, member: &Author) -> Result<(), ToolNodeError> {
-        let member = verifying_key(member)
-            .ok_or_else(|| space_error(format!("{member} is nobody's key")))?;
+        let member = verifying_key(member).ok_or(ToolNodeError::NobodysKey(*member))?;
         let space = &self.open.space;
         space
             .joined()?

@@ -31,9 +31,16 @@ pub async fn open_list_through(
     // As on a device that has the tool installed.
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
     blobs.keep_running(tool.network_id(), bundle).await.unwrap();
-    let node = tool_node::ToolNode::open(tool, credentials.clone(), blobs, relays, None, dir)
-        .await
-        .unwrap();
+    let node = tool_node::ToolNode::open(tool_node::ToolNodeConfig {
+        tool,
+        credentials: credentials.clone(),
+        blobs,
+        relays,
+        iroh_relay: None,
+        dir: dir.to_path_buf(),
+    })
+    .await
+    .unwrap();
     if node.author() == author && node.versions().list_versions().unwrap().is_empty() {
         node.versions()
             .publish_version(bundle, rules, None)

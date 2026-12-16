@@ -14,10 +14,11 @@ use std::{collections::HashMap, sync::Arc};
 use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, GenesisNonce, OpHash, Tool, ToolBundle, TopicId,
-    api::{Member, not_stored_for_private_topic},
+    api::{Access, Member, not_stored_for_private_topic},
 };
 use tool_store::{
-    Call, Database, DatabaseError, HostCall, MAX_BLOB_BYTES, StoreError, ToolStore, Topic,
+    Call, Database, DatabaseError, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError,
+    ToolStore, Topic,
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
@@ -31,6 +32,8 @@ fn nonce_of_a_new_tool() -> GenesisNonce {
 pub enum StandInError {
     #[error(transparent)]
     Store(#[from] StoreError),
+    #[error(transparent)]
+    Ephemeral(#[from] EphemeralRefusal),
     #[error("{0}")]
     Refused(String),
 }
@@ -188,23 +191,22 @@ impl StandIn {
         Ok(self.store.tool().is_private(&topic_type) == Some(true))
     }
 
-    fn access(&self, topic_id: &TopicId) -> Option<&str> {
+    fn access(&self, topic_id: &TopicId) -> Option<Access> {
         let members = self.members.get(topic_id)?;
         let me = members.iter().find(|member| member.member == self.me)?;
-        Some(me.access.as_str())
+        Some(me.access)
     }
 
     /// Refused in a private topic this device may only read, or is not in.
     fn writes_in(&self, topic_id: &TopicId) -> Result<(), StandInError> {
-        if self.is_private(topic_id)? && !matches!(self.access(topic_id), Some("write" | "manage"))
-        {
+        if self.is_private(topic_id)? && !self.access(topic_id).is_some_and(Access::may_write) {
             return refused("this device may not write in this private topic");
         }
         Ok(())
     }
 
     fn managed(&mut self, topic_id: &TopicId) -> Result<&mut Vec<Member>, StandInError> {
-        if self.access(topic_id) != Some("manage") {
+        if self.access(topic_id) != Some(Access::Manage) {
             return refused("this device may not manage this private topic");
         }
         Ok(self.members.entry(*topic_id).or_default())
@@ -324,7 +326,7 @@ impl StandIn {
         self.store.topics.space(topic_type, topic_id)?;
         let first = Member {
             member: self.me,
-            access: "manage".to_string(),
+            access: Access::Manage,
         };
         self.members.insert(topic_id, vec![first]);
         Ok(topic_id)
@@ -335,11 +337,8 @@ impl StandIn {
         &mut self,
         topic_id: &TopicId,
         key_bundle: &str,
-        access: String,
+        access: Access,
     ) -> Result<Author, StandInError> {
-        if !["read", "write", "manage"].contains(&access.as_str()) {
-            return refused(format!("{access} is not read, write or manage"));
-        }
         let members = self.managed(topic_id)?;
         let member = match key_bundle.strip_prefix(KEY_BUNDLE_PREFIX) {
             Some(member) => match member.parse() {

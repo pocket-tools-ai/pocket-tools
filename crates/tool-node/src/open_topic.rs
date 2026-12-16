@@ -120,7 +120,7 @@ impl<M: Payload> OpenTopic<M> {
             .await
             .map_err(publish_error)?;
         if processed.is_failed() {
-            return Err(publish_error("p2panda could not process it"));
+            return Err(ToolNodeError::NotProcessed);
         }
         Ok(Published {
             header: processed.header().clone(),

@@ -5,8 +5,8 @@ use std::{path::Path, time::Duration};
 use fixtures::{open_list, until_writable};
 use serde_json::{Value, json};
 use tokio::sync::broadcast::error::TryRecvError;
-use tool_node::{Credentials, EphemeralMessage, ToolNode, ToolNodeError};
-use tool_store::StoreError;
+use tool_node::{Access, Credentials, EphemeralMessage, ToolNode, ToolNodeError};
+use tool_store::{EphemeralRefusal, StoreError};
 
 /// The list on its author's device.
 async fn open(dir: &Path) -> (ToolNode, Credentials) {
@@ -73,19 +73,21 @@ async fn what_does_not_fit_its_type_is_not_sent() {
     let wrong_shape = items.send_ephemeral("typing", json!({ "text": 3 })).await;
     assert!(matches!(
         wrong_shape,
-        Err(ToolNodeError::Node(StoreError::EphemeralRefused(_)))
+        Err(ToolNodeError::Ephemeral(EphemeralRefusal::Schema(_)))
     ));
     let unknown_type = items.send_ephemeral("cursor", json!({})).await;
     assert!(matches!(
         unknown_type,
-        Err(ToolNodeError::Node(StoreError::UnknownTopicType(_)))
+        Err(ToolNodeError::Ephemeral(EphemeralRefusal::Store(
+            StoreError::UnknownTopicType(_)
+        )))
     ));
     let too_big = items
         .send_ephemeral("typing", json!({ "text": "a".repeat(5000) }))
         .await;
     assert!(matches!(
         too_big,
-        Err(ToolNodeError::Node(StoreError::EphemeralRefused(_)))
+        Err(ToolNodeError::Ephemeral(EphemeralRefusal::TooLarge { .. }))
     ));
 
     marta.close().await;
@@ -105,15 +107,12 @@ async fn in_a_private_topic_only_those_who_may_write_send() {
         .send_ephemeral("typing", json!({ "text": "hola" }))
         .await;
     assert!(
-        matches!(
-            refused,
-            Err(ToolNodeError::Node(StoreError::EphemeralRefused(_)))
-        ),
+        matches!(refused, Err(ToolNodeError::MayNotSend)),
         "someone not let in cannot send"
     );
 
     secrets
-        .add_member(&joan.key_bundle().await.unwrap(), "write")
+        .add_member(&joan.key_bundle().await.unwrap(), Access::Write)
         .await
         .unwrap();
     let mut joans_members = joans_secrets.members();

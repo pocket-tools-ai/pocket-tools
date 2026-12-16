@@ -3,12 +3,29 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tool::{Rejection, RulesHash, TopicId};
+use tool::{Rejection, RulesHash, SchemaMismatch, TopicId};
 
 use crate::{StoreError, ToolStore};
 
 /// What a short-lived message may weigh, as JSON.
 pub const MAX_EPHEMERAL_BYTES: usize = 4 * 1024;
+
+#[derive(thiserror::Error, Debug)]
+pub enum EphemeralRefusal {
+    #[error(
+        "the short-lived message was not sent: it weighs {bytes} bytes, and short-lived messages take up to {max}",
+        max = MAX_EPHEMERAL_BYTES
+    )]
+    TooLarge { bytes: usize },
+    #[error("the short-lived message was not sent: {0}")]
+    Schema(SchemaMismatch),
+    #[error("the short-lived message was not sent: {0}")]
+    Rules(Rejection),
+    #[error("the short-lived message was not sent: {0}")]
+    NotJson(#[from] serde_json::Error),
+    #[error(transparent)]
+    Store(#[from] StoreError),
+}
 
 /// A short-lived message as it travels.
 #[derive(Serialize, Deserialize)]
@@ -29,13 +46,13 @@ impl ToolStore {
         topic_id: &TopicId,
         message_type: &str,
         payload: Value,
-    ) -> Result<Vec<u8>, StoreError> {
+    ) -> Result<Vec<u8>, EphemeralRefusal> {
         let topic_type = self
             .topics
             .topic_type(topic_id)?
             .ok_or_else(|| StoreError::UnknownTopic(topic_id.to_string()))?;
         if !self.versions.can_write()? {
-            return Err(StoreError::NoVersion);
+            return Err(StoreError::NoVersion.into());
         }
         let rules = self.tool().rules_hash();
         self.validate_ephemeral(&rules, &topic_type, message_type, &payload)?;
@@ -43,13 +60,9 @@ impl ToolStore {
             message_type: message_type.to_string(),
             payload,
             rules,
-        })
-        .map_err(|error| StoreError::EphemeralRefused(error.to_string()))?;
+        })?;
         if body.len() > MAX_EPHEMERAL_BYTES {
-            return Err(StoreError::EphemeralRefused(format!(
-                "it weighs {} bytes, and short-lived messages take up to {MAX_EPHEMERAL_BYTES}",
-                body.len()
-            )));
+            return Err(EphemeralRefusal::TooLarge { bytes: body.len() });
         }
         Ok(body)
     }
@@ -61,13 +74,13 @@ impl ToolStore {
         topic_type: &str,
         message_type: &str,
         payload: &Value,
-    ) -> Result<(), StoreError> {
+    ) -> Result<(), EphemeralRefusal> {
         self.tool()
             .validate_ephemeral(rules, topic_type, message_type, payload)
             .map_err(|rejection| match rejection {
-                Rejection::UnknownOpType(unknown) => StoreError::from(unknown),
-                Rejection::Schema(mismatch) => StoreError::EphemeralRefused(mismatch.to_string()),
-                other => StoreError::EphemeralRefused(other.to_string()),
+                Rejection::UnknownOpType(unknown) => StoreError::from(unknown).into(),
+                Rejection::Schema(mismatch) => EphemeralRefusal::Schema(mismatch),
+                other => EphemeralRefusal::Rules(other),
             })
     }
 }

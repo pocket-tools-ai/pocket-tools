@@ -14,7 +14,10 @@ use std::{
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::Notify;
-use tool::{NetworkId, OpHash, Tool, ToolBundle, api::Member};
+use tool::{
+    NetworkId, OpHash, Tool, ToolBundle,
+    api::{Access, Member},
+};
 use tool_editor::{
     Change, Conflict, Draft, Editor, EditorError, Model, StandIn, StandInError, blank,
 };
@@ -269,7 +272,7 @@ impl Editors {
             if members.is_empty() {
                 members.push(Member {
                     member: me,
-                    access: "manage".to_string(),
+                    access: Access::Manage,
                 });
             }
             backend.set_members(topic_id, members);

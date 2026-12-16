@@ -11,7 +11,7 @@
 use base64::Engine;
 use serde::{Deserialize, Deserializer, de::DeserializeOwned};
 use serde_json::{Value, json};
-use tool::{Author, BlobHash, LogId, TopicId};
+use tool::{Author, BlobHash, LogId, TopicId, api::Access};
 
 use crate::{StoreError, ToolStore};
 
@@ -150,7 +150,7 @@ calls! {
         /// What someone in a private topic needs to add this device.
         "myKeyBundle" => MyKeyBundle(),
         /// Adds whoever the key bundle stands for; gives their member id.
-        "addMember" => AddMember(topic_id: TopicId, key_bundle: String, access: String),
+        "addMember" => AddMember(topic_id: TopicId, key_bundle: String, access: Access),
         "removeMember" => RemoveMember(topic_id: TopicId, member: Author),
     }
 }
@@ -306,6 +306,10 @@ mod tests {
         assert_eq!(
             refused("removeMember", &[json!(TOPIC), json!("joan")]),
             "removeMember(topicId, member) can't take that member: \"joan\" is not 64 lowercase hex digits"
+        );
+        assert_eq!(
+            refused("addMember", &[json!(TOPIC), json!("joan"), json!("pull")]),
+            "addMember(topicId, keyBundle, access) can't take that access: unknown variant `pull`, expected one of `read`, `write`, `manage`"
         );
         assert_eq!(
             refused("allLogsForTopic", &[json!("items")]),

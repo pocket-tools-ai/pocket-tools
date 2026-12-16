@@ -67,9 +67,7 @@ impl VersionsTopic {
     async fn has_bundle(&self, bundle: BundleHash) -> Result<(), ToolNodeError> {
         match self.blobs.read_bundle(bundle).await {
             Ok(Some(_)) => Ok(()),
-            Ok(None) => Err(ToolNodeError::Blobs(format!(
-                "the bundle {bundle} is not on this device"
-            ))),
+            Ok(None) => Err(ToolNodeError::BundleNotHere(bundle)),
             Err(error) => Err(ToolNodeError::Blobs(error.to_string())),
         }
     }

@@ -11,10 +11,10 @@ use serde_json::Value;
 use tokio::{sync::broadcast, task::AbortHandle};
 use tokio_stream::StreamExt;
 use tool::Author;
-use tool_store::{EphemeralBody, MAX_EPHEMERAL_BYTES, StoreError, ToolStore, Topic};
+use tool_store::{EphemeralBody, MAX_EPHEMERAL_BYTES, ToolStore, Topic};
 
 use crate::{
-    Envelope, TopicId, open_topic::EphemeralSubscription, p2panda_ids::author,
+    Envelope, ToolNodeError, TopicId, open_topic::EphemeralSubscription, p2panda_ids::author,
     spaces::PrivateSpace,
 };
 
@@ -128,14 +128,12 @@ impl Ephemeral {
         space: Option<&PrivateSpace<Envelope>>,
         message_type: &str,
         payload: Value,
-    ) -> Result<Vec<u8>, StoreError> {
+    ) -> Result<Vec<u8>, ToolNodeError> {
         let body = self
             .store
             .outgoing_ephemeral(topic_id, message_type, payload)?;
         if space.is_some_and(|space| !may_write(space, &self.me)) {
-            return Err(StoreError::EphemeralRefused(
-                "only members who may write in a private topic can send in it".to_string(),
-            ));
+            return Err(ToolNodeError::MayNotSend);
         }
         Ok(body)
     }
@@ -143,7 +141,8 @@ impl Ephemeral {
 
 /// Who may send in a private topic: the members who may also write in it.
 fn may_write(space: &PrivateSpace<Envelope>, author: &Author) -> bool {
-    space.members.borrow().iter().any(|member| {
-        member.member == *author && matches!(member.access.as_str(), "write" | "manage")
-    })
+    let members = space.members.borrow();
+    members
+        .iter()
+        .any(|member| member.member == *author && member.access.may_write())
 }

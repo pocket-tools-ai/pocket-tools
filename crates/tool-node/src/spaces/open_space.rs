@@ -86,7 +86,7 @@ impl<M: Payload> OpenSpace<M> {
         let joined = tokio::spawn(async move {
             match pending.joined().await {
                 Ok(joined) => joining.let_in(joined).await,
-                Err(error) => eprintln!("Could not join a private topic: {error}"),
+                Err(error) => log::warn!("Could not join a private topic: {error}"),
             }
         });
         let open = OpenSpace {
@@ -128,7 +128,7 @@ impl<M: Payload> OpenSpace<M> {
             .get_operation(&hash)
             .await
             .map_err(publish_error)?;
-        let operation = operation.ok_or_else(|| publish_error("p2panda did not keep it"))?;
+        let operation = operation.ok_or(ToolNodeError::NotKept)?;
         Ok(Published {
             header: operation.header,
             in_log_order,

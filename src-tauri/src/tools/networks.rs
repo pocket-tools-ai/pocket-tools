@@ -6,7 +6,7 @@ use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use tokio::task::JoinHandle;
 use tool::{NetworkId, Tool};
-use tool_node::{EphemeralMessage, NewOperations, ToolNode, TopicId, Update};
+use tool_node::{EphemeralMessage, NewOperations, ToolNode, ToolNodeConfig, TopicId, Update};
 
 use super::{Tools, ToolsError};
 
@@ -109,14 +109,14 @@ impl Tools {
             }
             let dir = self.files.network_dir(network)?;
             let credentials = self.files.credentials()?;
-            let opening = ToolNode::open(
-                tool.clone(),
+            let opening = ToolNode::open(ToolNodeConfig {
+                tool: tool.clone(),
                 credentials,
-                self.blobs.clone(),
-                self.relays.clone(),
-                self.iroh_relay.clone(),
-                &dir,
-            );
+                blobs: self.blobs.clone(),
+                relays: self.relays.clone(),
+                iroh_relay: self.iroh_relay.clone(),
+                dir,
+            });
             let node = Arc::new(opening.await?);
             self.deliver_ephemeral_of(&node, network);
             self.announce_members_changed_of(&node, network);

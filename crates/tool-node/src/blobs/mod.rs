@@ -150,9 +150,7 @@ impl Blobs {
     pub(crate) async fn has_all(&self, blobs: &[BlobHash]) -> Result<(), ToolNodeError> {
         for blob in blobs {
             if !self.has(*blob).await {
-                return Err(ToolNodeError::Blobs(format!(
-                    "the blob {blob} is not on this device"
-                )));
+                return Err(ToolNodeError::BlobNotHere(*blob));
             }
         }
         Ok(())
