@@ -11,6 +11,7 @@ use crate::{
 };
 
 const INSTRUCTIONS: &str = include_str!("instructions.md");
+const CHECK_FAILS: &str = include_str!("requests/check_fails.md").trim_ascii_end();
 /// How many times the model may answer within one request.
 const MAX_TURNS: usize = 40;
 /// Past this the oldest requests shrink to what was asked and answered. In
@@ -126,10 +127,8 @@ impl Conversation {
             }
             // It says it is done. It is, once what it changed passes.
             if let Some(failing) = attempt.failing_check().await {
-                messages.push(Message::user(format!(
-                    "The check does not pass, so the person cannot see this change yet. Fix every problem and check again.\n{}",
-                    failing.told()
-                )));
+                let told = format!("{CHECK_FAILS}\n{}", failing.told());
+                messages.push(Message::user(told));
                 continue;
             }
             self.exchanges.push(Exchange {

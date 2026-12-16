@@ -18,7 +18,7 @@ use crate::{
 /// What the draft's own files may weigh together. The app's limits on a
 /// version are looser; this keeps a model from filling the phone.
 const MAX_DRAFT_BYTES: usize = 4 * 1024 * 1024;
-const START_IT: &str = "\n\nThe tool is still blank. Start it from the template that suits what is asked with `start_from_template`, read its AGENTS.md, and make it what was asked.";
+const START_IT: &str = include_str!("requests/start_it.md").trim_ascii_end();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Mode {
@@ -96,14 +96,14 @@ const fn path(description: &'static str) -> Takes {
 static OFFERED: [Offered; 7] = [
     Offered {
         name: "list_files",
-        description: "Lists every file of the tool with its size in bytes.",
+        description: include_str!("tools/list_files.md").trim_ascii_end(),
         takes: &[],
         reads_only: true,
         read: |_| Ok(Call::ListFiles),
     },
     Offered {
         name: "read_file",
-        description: "Reads one text file of the tool.",
+        description: include_str!("tools/read_file.md").trim_ascii_end(),
         takes: &[path("Path inside the tool, such as index.html")],
         reads_only: true,
         read: |mut given| {
@@ -114,7 +114,7 @@ static OFFERED: [Offered; 7] = [
     },
     Offered {
         name: "start_from_template",
-        description: "Only for a tool that is still blank: makes it a copy of a template, a small whole tool of that kind to change into what was asked, and answers its files. It keeps the tool's name and icon. `app`: lists, trackers and everyday tools, made of Framework7 so they look native on the phone; what most tools start as. `game`: something playful drawn on a canvas, with a lobby and turns. `page`: plain HTML and CSS with no libraries, for a simple page that shares little or no data. Each has an AGENTS.md that says how it is built: read it before changing anything.",
+        description: include_str!("tools/start_from_template.md").trim_ascii_end(),
         takes: &[Takes {
             name: "template",
             text: Text::OneOf(&TEMPLATE_NAMES),
@@ -128,7 +128,7 @@ static OFFERED: [Offered; 7] = [
     },
     Offered {
         name: "write_file",
-        description: "Writes a whole text file, whether it is new or replaces one. For a small change to a large file use edit_file.",
+        description: include_str!("tools/write_file.md").trim_ascii_end(),
         takes: &[
             path("Path inside the tool"),
             Takes {
@@ -146,7 +146,7 @@ static OFFERED: [Offered; 7] = [
     },
     Offered {
         name: "edit_file",
-        description: "Replaces the one place where `old` appears in a file with `new`. `old` must appear exactly once: include enough around the change to make it so.",
+        description: include_str!("tools/edit_file.md").trim_ascii_end(),
         takes: &[
             path("Path inside the tool"),
             Takes {
@@ -169,7 +169,7 @@ static OFFERED: [Offered; 7] = [
     },
     Offered {
         name: "delete_file",
-        description: "Removes a file from the tool.",
+        description: include_str!("tools/delete_file.md").trim_ascii_end(),
         takes: &[path("Path inside the tool")],
         reads_only: false,
         read: |mut given| {
@@ -180,7 +180,7 @@ static OFFERED: [Offered; 7] = [
     },
     Offered {
         name: "check",
-        description: "Runs every check the tool must pass before the person can see the change: its files make a tool, its rules compile, its scenarios hold, made-up operations do not trip its rules, and its page loads on a phone-sized screen without errors. Answers { valid, problems, notes, on_screen }: errors on the page are problems; what the layout looks like (text something covers, the page wider than the screen, text cut short, small tap targets) are notes, since some are on purpose; on_screen lists the visible elements with their boxes.",
+        description: include_str!("tools/check.md").trim_ascii_end(),
         takes: &[],
         reads_only: false,
         read: |_| Ok(Call::Check),
@@ -298,14 +298,11 @@ impl<'a> Attempt<'a> {
     /// What a request is sent with: the files there are, and for a change
     /// to a tool that is still blank, how to start it.
     pub(crate) fn as_it_begins(&self) -> String {
-        let start_it = match self.mode {
-            Mode::Change if templates::is_blank(&self.files) => START_IT,
-            _ => "",
-        };
-        format!(
-            "{start_it}\n\nThe tool's files now:\n{}",
-            listing(&self.files)
-        )
+        let files = format!("\n\nThe tool's files now:\n{}", listing(&self.files));
+        match self.mode {
+            Mode::Change if templates::is_blank(&self.files) => format!("\n\n{START_IT}{files}"),
+            _ => files,
+        }
     }
 
     async fn check(&mut self) -> CheckReport {
