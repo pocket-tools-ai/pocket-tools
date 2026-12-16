@@ -37,7 +37,7 @@ function planIn(bought: Purchase): BoughtPlan | undefined {
 
 /** Looks for the plan in the phone's store, and hands it over for whoever
  * is signed in: a purchase that never reached the agent gateway does so
- * the next time. Resolves with whether the store has one. */
+ * the next time. Resolves with whether the gateway took one. */
 export async function findPlan(): Promise<boolean> {
 	let plan: BoughtPlan | undefined;
 	try {
@@ -46,8 +46,11 @@ export async function findPlan(): Promise<boolean> {
 	} catch {
 		// No store to ask: a computer.
 	}
-	if (plan) await backend.gateway.handOverPlan(plan).catch(() => {});
-	return plan !== undefined;
+	if (!plan) return false;
+	return backend.gateway.handOverPlan(plan).then(
+		() => true,
+		() => false,
+	);
 }
 
 /** What the plan costs here, as the store says it. Nothing where there is

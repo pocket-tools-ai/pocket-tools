@@ -95,6 +95,23 @@ describe('a change someone asks the author for, from editing to everyone having 
 	// Framework7's own text box, which takes an id and no test id.
 	const typed = (app: App) => app.browser.$('#editor-typed');
 
+	/** Until the editor waits on nothing: a change request opens with the
+	 * coding agent introducing it, and the buttons that end editing wait
+	 * for that. */
+	async function untilIdle(app: App) {
+		await app.browser.waitUntil(
+			() =>
+				app.browser.execute(
+					() =>
+						!document.querySelector('.page-current .message.awaiting') &&
+						!document.querySelector(
+							'.page-current [data-testid^="editor-"][aria-disabled="true"]',
+						),
+				),
+			{ timeoutMsg: 'the editor never stopped working' },
+		);
+	}
+
 	/** Says the tool is called `name`, in a talk, as nothing else renames it
 	 * in the editor, and goes back to typing. */
 	async function rename(app: App, name: string) {
@@ -217,14 +234,16 @@ describe('a change someone asks the author for, from editing to everyone having 
 		"opening it shows the change in the editor, as the author's agent describes it",
 		async () => {
 			await openEditorAtHome(marta, () => tapRequest(marta));
-			assert.match(
-				await marta.$('editor-conversation').getText(),
-				new RegExp(DESCRIBED),
+			await marta.browser.waitUntil(
+				async () =>
+					(await marta.$('editor-conversation').getText()).includes(DESCRIBED),
+				{ timeoutMsg: 'the change request was never described' },
 			);
 		},
 	);
 
 	step('accepting it publishes it, and the page has nothing left', async () => {
+		await untilIdle(marta);
 		await finishEditing(marta, 'editor-accept');
 		await marta.page('tool-manage-page');
 		await marta.$('change-requests-empty').waitForDisplayed();
@@ -256,11 +275,18 @@ describe('a change someone asks the author for, from editing to everyone having 
 			await rename(marta, 'Compra i sopar');
 			await finishEditing(marta, 'editor-done');
 			await marta.page('launcher-page');
+			// Published once the tile says so: she is not to be relaunched
+			// while it publishes.
+			await marta.browser.waitUntil(
+				async () => (await tileName(marta)) === 'Compra i sopar',
+				{ timeoutMsg: 'her edit was never published' },
+			);
 
 			await martaOpensChangeRequests();
 			const request = marta.$('change-request');
 			assert.equal(await request.getAttribute('data-outdated'), 'true');
 			await openEditorAtHome(marta, () => tapRequest(marta));
+			await untilIdle(marta);
 			// The draft is the request on the newest version: her name stays, as
 			// the tile says once it is accepted.
 			await finishEditing(marta, 'editor-accept');
@@ -279,6 +305,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await suggest(app => rename(app, 'Res'));
 		await martaOpensChangeRequests();
 		await openEditorAtHome(marta, () => tapRequest(marta));
+		await untilIdle(marta);
 		await marta.$('editor-decline').click();
 		await marta.page('tool-manage-page');
 		await marta.$('change-requests-empty').waitForDisplayed();

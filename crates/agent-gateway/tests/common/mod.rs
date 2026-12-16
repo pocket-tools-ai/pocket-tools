@@ -48,6 +48,16 @@ pub async fn post_as(url: &str, session: Option<&str>, body: &Value) -> (StatusC
     (status, response.json().await.unwrap_or_default())
 }
 
+pub async fn get_as(url: &str, session: Option<&str>) -> (StatusCode, Value) {
+    let mut call = reqwest::Client::new().get(url);
+    if let Some(session) = session {
+        call = call.bearer_auth(session);
+    }
+    let response = call.send().await.unwrap();
+    let status = StatusCode::from_u16(response.status().as_u16()).unwrap();
+    (status, response.json().await.unwrap_or_default())
+}
+
 pub async fn post_json(url: &str, body: &Value) -> (StatusCode, Value) {
     post_as(url, None, body).await
 }
@@ -218,6 +228,8 @@ pub struct Ledger {
     plan_gives: i64,
     /// The purchases handed over: the headers and the body of each.
     pub purchases: Arc<Mutex<Vec<Call>>>,
+    /// Each customer's, one for each purchase, renewing at `RENEWS_AT`.
+    subscriptions: Arc<Mutex<HashMap<String, Vec<Value>>>>,
     down: Arc<std::sync::atomic::AtomicBool>,
     takes_nothing: Arc<std::sync::atomic::AtomicBool>,
     /// How often credits were asked to be taken, taken or not.
@@ -225,6 +237,8 @@ pub struct Ledger {
 }
 
 pub const CURRENCY: &str = "CRD";
+/// When every plan bought renews, in milliseconds since the epoch.
+pub const RENEWS_AT: u64 = 1_900_000_000_000;
 
 impl Ledger {
     pub fn whose_plans_give(credits: i64) -> Self {
@@ -337,13 +351,44 @@ impl Ledger {
             let mut purchases = ledger.purchases.lock().unwrap();
             // A plan gives its credits once, however often it is handed over.
             if !purchases.iter().any(|known| known.body == body) {
-                *ledger.credits.lock().unwrap().entry(customer).or_default() += ledger.plan_gives;
+                *ledger
+                    .credits
+                    .lock()
+                    .unwrap()
+                    .entry(customer.clone())
+                    .or_default() += ledger.plan_gives;
+                let subscription = json!({
+                    "object": "subscription",
+                    "gives_access": true,
+                    "auto_renewal_status": "will_renew",
+                    "current_period_ends_at": RENEWS_AT,
+                });
+                let mut subscriptions = ledger.subscriptions.lock().unwrap();
+                subscriptions.entry(customer).or_default().push(subscription);
             }
             purchases.push(Call { headers, body });
             Json(json!({}))
         }
+        async fn subscriptions(
+            State(ledger): State<Ledger>,
+            Path((_, customer)): Path<(String, String)>,
+            headers: HeaderMap,
+        ) -> Result<Json<Value>, Refused> {
+            ledger.is_down()?;
+            secret(&headers)?;
+            ledger
+                .credits(&customer)
+                .ok_or((StatusCode::NOT_FOUND, Json(json!({}))))?;
+            let subscriptions = ledger.subscriptions.lock().unwrap();
+            let items = subscriptions.get(&customer).cloned().unwrap_or_default();
+            Ok(Json(json!({ "object": "list", "items": items })))
+        }
         let currencies = "/v2/projects/{project}/customers/{customer}/virtual_currencies";
         let app = Router::new()
+            .route(
+                "/v2/projects/{project}/customers/{customer}/subscriptions",
+                get(subscriptions),
+            )
             .route(currencies, get(balance))
             .route(&format!("{currencies}/transactions"), post(take))
             .route("/v1/receipts", post(purchase))

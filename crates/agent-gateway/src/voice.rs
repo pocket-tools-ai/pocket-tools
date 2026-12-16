@@ -14,13 +14,18 @@ use axum::{
 };
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
-use tokio::net::TcpStream;
+use tokio::{net::TcpStream, sync::mpsc};
 use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream,
     tungstenite::{self, Message as ToModel, client::IntoClientRequest},
 };
 
-use crate::{AppState, ModelApi, credits::Charged, models::VOICE, refusal::Refusal};
+use crate::{
+    AppState, ModelApi,
+    credits::{Charged, Payer},
+    models::VOICE,
+    refusal::Refusal,
+};
 
 /// The version of the Gemini API the talk runs on.
 const API_VERSION: &str = "v1beta";
@@ -28,6 +33,9 @@ const API_VERSION: &str = "v1beta";
 const TO_BEGIN: Duration = Duration::from_secs(15);
 /// How long a phone has to close a talk the gateway ended.
 const TO_CLOSE: Duration = Duration::from_secs(5);
+/// How long the model is listened to once the phone left, for what the
+/// turn it was saying cost.
+const TO_HEAR_THE_LAST_TURN: Duration = Duration::from_secs(5);
 /// Sound comes in pieces far smaller than this.
 const MAX_MESSAGE_BYTES: usize = 1024 * 1024;
 
@@ -133,8 +141,10 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
         .await
         .map_err(no_model)?;
 
+    let (turns, mut ended) = bill(payer);
     loop {
         tokio::select! {
+            Some(ended) = ended.recv() => return Err(ended),
             said = phone.recv() => match said {
                 Some(Ok(ToPhone::Text(text))) => {
                     model.send(ToModel::text(text.as_str())).await.map_err(no_model)?;
@@ -143,7 +153,7 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
                     model.send(ToModel::Binary(bytes)).await.map_err(no_model)?;
                 }
                 Some(Ok(ToPhone::Ping(_) | ToPhone::Pong(_))) => {}
-                _ => return Ok(()),
+                _ => break,
             },
             heard = model.next() => {
                 let (heard, usage) = match heard {
@@ -163,25 +173,58 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
                     }
                     _ => return Err((MODEL_LEFT, String::new())),
                 };
-                if phone.send(heard).await.is_err() {
-                    return Ok(());
+                if let Some(usage) = usage {
+                    let _ = turns.send(VOICE.credits_for(&usage));
                 }
-                // What a turn cost is taken as the model says it; the talk
-                // ends when nothing is left.
-                if let (Some(payer), Some(usage)) = (&payer, usage) {
-                    match payer.charge(VOICE.credits_for(&usage)).await {
-                        Charged::CreditsLeft => {}
-                        Charged::UsedUp => {
-                            return Err((UNPAID, "the plan's credits are used up".to_string()));
-                        }
-                        Charged::NotTaken => {
-                            return Err((REFUSED, "the plan could not be charged".to_string()));
-                        }
-                    }
+                if phone.send(heard).await.is_err() {
+                    break;
                 }
             },
         }
     }
+    // The phone left, perhaps while the model was answering: that turn is
+    // paid all the same, once the model says what it cost.
+    let last_turn = async {
+        while let Some(Ok(heard)) = model.next().await {
+            let usage = match &heard {
+                ToModel::Text(text) => usage_in(text.as_bytes()),
+                ToModel::Binary(bytes) => usage_in(bytes),
+                _ => None,
+            };
+            if let Some(usage) = usage {
+                let _ = turns.send(VOICE.credits_for(&usage));
+                return;
+            }
+        }
+    };
+    let _ = tokio::time::timeout(TO_HEAR_THE_LAST_TURN, last_turn).await;
+    Ok(())
+}
+
+/// Takes what each turn of a talk cost, as `turns` say it, apart from the
+/// talk, so that sound never waits on RevenueCat; turns that came while a
+/// charge was under way are taken together. Says why, once, if the talk is
+/// to end. Without a payer the talk is free, and nothing ever ends it.
+fn bill(payer: Option<Payer>) -> (mpsc::UnboundedSender<u64>, mpsc::Receiver<Ended>) {
+    let (turns, mut owed) = mpsc::unbounded_channel::<u64>();
+    let (end, ended) = mpsc::channel(1);
+    tokio::spawn(async move {
+        let Some(payer) = payer else { return };
+        // Until the talk is over and every turn of it taken: the turns
+        // close once the talk lets go of them.
+        while let Some(mut credits) = owed.recv().await {
+            while let Ok(more) = owed.try_recv() {
+                credits += more;
+            }
+            let ending = match payer.charge(credits).await {
+                Charged::CreditsLeft => continue,
+                Charged::UsedUp => (UNPAID, "the plan's credits are used up"),
+                Charged::NotTaken => (REFUSED, "the plan could not be charged"),
+            };
+            let _ = end.try_send((ending.0, ending.1.to_string()));
+        }
+    });
+    (turns, ended)
 }
 
 /// Opens the Live API's socket, with the gateway's key.

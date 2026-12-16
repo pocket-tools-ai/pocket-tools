@@ -106,9 +106,54 @@ test('whoever was refused hears whether what was missing is there, once the offe
 	const granted = conversation.refused('unpaid');
 	const again = conversation.refused('unpaid');
 	assert.equal(conversation.refused('stopped'), undefined);
+	await settled();
 
 	await access.offered(false);
 
 	assert.equal(access.offering.value, undefined);
 	assert.deepEqual([await granted, await again], [false, false]);
+});
+
+test('a change request whose introduction is refused, and stays so, is introduced no further', async () => {
+	const { conversation, access } = editing();
+	const steps: string[] = [];
+	backend.editor.describeChangeRequest = async () => {
+		steps.push('describe');
+		throw 'signed-out';
+	};
+	backend.editor.resolveConflicts = async () => {
+		steps.push('resolve');
+		return { change: null, leftOut: [] };
+	};
+
+	const introducing = conversation.introduceRequest();
+	await settled();
+	assert.equal(conversation.running.value, 'introduction');
+	assert.equal(access.offering.value, 'sign-in');
+	await access.offered(false);
+	await introducing;
+
+	assert.deepEqual(steps, ['describe']);
+	assert.deepEqual(said(conversation), []);
+	assert.equal(conversation.running.value, undefined);
+});
+
+test('a step of the introduction refused until someone signs in runs again once they have', async () => {
+	const { conversation, access } = editing();
+	let signedIn = false;
+	backend.editor.describeChangeRequest = async () => {
+		if (!signedIn) throw 'signed-out';
+		return 'Canvia el nom.';
+	};
+	backend.editor.resolveConflicts = async () => ({ change: null, leftOut: [] });
+
+	const introducing = conversation.introduceRequest();
+	await settled();
+	signedIn = true;
+	await access.offered(true);
+	await introducing;
+
+	assert.deepEqual(said(conversation), [
+		['agent', 'Canvia el nom.', undefined],
+	]);
 });

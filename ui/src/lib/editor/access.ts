@@ -4,18 +4,22 @@
 import { signal } from 'signalium';
 
 import { forgetSession, resumeSession } from '../account';
+import { backend } from '../backend';
+import type { Credits } from '../bindings';
 import { findPlan } from '../plan';
 
 export type Missing = 'sign-in' | 'plan';
 
 /** What a refusal comes to: what is missing is offered, and `granted` says
  * whether it is there once the person answered; or the plan is there, and
- * its week's credits are used up. */
-export type Refusal = { granted: Promise<boolean> } | 'credits-used-up';
+ * the credits it gave are used up until it gives more, when it `renews` if
+ * that is known. */
+export type Refusal =
+	{ granted: Promise<boolean> } | { usedUp: { renews: Date | undefined } };
 
 export class Access {
 	offering = signal<Missing | undefined>(undefined);
-	private storeHasPlan = false;
+	private planHandedOver = false;
 	private answerOffer?: (granted: boolean) => void;
 	private offerAnswered?: Promise<boolean>;
 
@@ -23,18 +27,34 @@ export class Access {
 	 * them is handed over. */
 	async resume() {
 		await resumeSession();
-		this.storeHasPlan = await findPlan();
+		this.planHandedOver = await findPlan();
 	}
 
 	/** Nothing if `why` is not the gateway refusing. */
-	refuse(why: string): Refusal | undefined {
+	refuse(why: string): Promise<Refusal> | undefined {
 		if (why === 'signed-out') {
-			forgetSession();
-			return this.offer('sign-in');
+			forgetSession().catch(error =>
+				console.error('Could not forget the session', error),
+			);
+			return Promise.resolve(this.offer('sign-in'));
 		}
-		if (why === 'unpaid')
-			return this.storeHasPlan ? 'credits-used-up' : this.offer('plan');
+		if (why === 'unpaid') return this.unpaid();
 		return undefined;
+	}
+
+	// The store's plan may never have reached the gateway: it is handed over
+	// again before anyone is told their credits are used up.
+	private async unpaid(): Promise<Refusal> {
+		const handedOverBefore = this.planHandedOver;
+		this.planHandedOver = await findPlan();
+		if (!this.planHandedOver) return this.offer('plan');
+		// It reached the gateway only now: nothing is missing any more.
+		if (!handedOverBefore) return { granted: Promise.resolve(true) };
+		const credits: Credits | undefined = await backend.gateway
+			.credits()
+			.catch(() => undefined);
+		const renews = credits?.renews ? new Date(credits.renews) : undefined;
+		return { usedUp: { renews } };
 	}
 
 	private offer(missing: Missing): Refusal {
@@ -45,12 +65,12 @@ export class Access {
 
 	/** The person answered the offer: `granted` if it is no longer missing. */
 	async offered(granted: boolean) {
-		const was = this.offering.value;
 		const answer = this.answerOffer;
 		this.offering.value = undefined;
 		this.answerOffer = this.offerAnswered = undefined;
-		// A plan bought before signing in is handed over now.
-		if (granted) this.storeHasPlan = was === 'plan' || (await findPlan());
+		// A plan bought before signing in, or under whoever signed in now, is
+		// handed over for them.
+		if (granted) this.planHandedOver = await findPlan();
 		answer?.(granted);
 	}
 }

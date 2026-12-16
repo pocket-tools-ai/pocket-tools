@@ -55,14 +55,16 @@ impl AgentGateway {
         Some(Arc::new(model))
     }
 
-    /// Asks the gateway for something as whoever is signed in.
-    async fn ask(&self, path: &str, body: Value) -> Result<Value, GatewayError> {
+    /// Asks the gateway for something as whoever is signed in: a `GET`
+    /// without a body.
+    async fn ask(&self, path: &str, body: Option<Value>) -> Result<Value, GatewayError> {
         let refused = |why: String| GatewayError::Refused(why);
-        let mut asking = self
-            .http
-            .post(format!("{}{path}", self.url()?))
-            .timeout(PATIENCE)
-            .json(&body);
+        let url = format!("{}{path}", self.url()?);
+        let mut asking = match body {
+            Some(body) => self.http.post(url).json(&body),
+            None => self.http.get(url),
+        }
+        .timeout(PATIENCE);
         if let Some(session) = self.session() {
             asking = asking.bearer_auth(session);
         }
@@ -86,7 +88,7 @@ impl AgentGateway {
     /// the next time the app starts.
     pub async fn sign_in(&self, provider: &str, token: &str) -> Result<String, GatewayError> {
         let who = json!({ "provider": provider, "token": token });
-        let answer = self.ask("/session", who).await?;
+        let answer = self.ask("/session", Some(who)).await?;
         let session = answer.get("session").and_then(Value::as_str);
         let session = session.ok_or_else(|| GatewayError::Refused("no session".to_string()))?;
         self.set_session(Some(session.to_string()));
@@ -105,7 +107,14 @@ impl AgentGateway {
     /// Hands over the plan this phone's store sold, for whoever is signed
     /// in: `{ platform, token, product }`.
     pub async fn hand_over_plan(&self, plan: Value) -> Result<(), GatewayError> {
-        self.ask("/purchases", plan).await.map(|_| ())
+        self.ask("/purchases", Some(plan)).await.map(|_| ())
+    }
+
+    /// What the plan of whoever is signed in has left, and when it renews.
+    pub async fn credits(&self) -> Result<Credits, GatewayError> {
+        let answer = self.ask("/credits", None).await?;
+        serde_json::from_value(answer)
+            .map_err(|why| GatewayError::Refused(format!("credits not understood: {why}")))
     }
 
     /// What the interface needs to talk to the voice model: the gateway's
@@ -117,6 +126,14 @@ impl AgentGateway {
             session: self.session(),
         })
     }
+}
+
+/// `renews` is in milliseconds since the epoch; none without a plan that
+/// renews.
+#[derive(serde::Serialize, serde::Deserialize, specta::Type, Debug)]
+pub struct Credits {
+    pub left: u64,
+    pub renews: Option<u64>,
 }
 
 #[derive(serde::Serialize, specta::Type)]

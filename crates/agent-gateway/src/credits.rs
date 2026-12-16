@@ -2,7 +2,9 @@
 //! credits, and RevenueCat keeps them: the gateway asks what an account has
 //! left, passes on the purchases phones hand it, and takes what each call
 //! cost. Nothing about anybody is kept here but what calls under way have
-//! reserved, and what a charge that failed left owed.
+//! reserved, what a charge that failed left owed, and for a minute what
+//! RevenueCat last said an account has left, so that a talk's turns and a
+//! change's calls do not each ask it again.
 
 use std::{
     collections::HashMap,
@@ -10,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     error::Error,
@@ -63,6 +65,14 @@ pub(crate) struct Plans {
     owed: Mutex<HashMap<String, u64>>,
 }
 
+/// `renews` is in milliseconds since the epoch, and missing without a plan
+/// that renews.
+#[derive(Serialize, Debug)]
+pub(crate) struct Credits {
+    left: u64,
+    renews: Option<u64>,
+}
+
 pub(crate) enum Charged {
     CreditsLeft,
     UsedUp,
@@ -83,13 +93,11 @@ impl Payer {
         self.reserved
     }
 
-    /// Takes what the call cost so far.
+    // Used up only once nothing at all is left: what other calls under way
+    // reserved is the most they may cost, not what they took, and a talk
+    // cut off for it would end on credits still there.
     pub async fn charge(&self, credits: u64) -> Charged {
-        let charged = self.plans.charge(&self.account, credits).await;
-        match charged {
-            Charged::CreditsLeft if self.plans.left_for_others(self) == 0 => Charged::UsedUp,
-            charged => charged,
-        }
+        self.plans.charge(&self.account, credits).await
     }
 }
 
@@ -159,13 +167,26 @@ impl Plans {
         Ok((payer, decided))
     }
 
-    fn left_for_others(&self, payer: &Payer) -> u64 {
-        let left = lock(&self.left)
-            .get(&payer.account)
-            .map_or(0, |(left, _)| *left);
-        let reserved = lock(&self.reserved).get(&payer.account).copied();
-        let by_others = reserved.unwrap_or(0).saturating_sub(payer.reserved);
-        left.saturating_sub(by_others)
+
+    /// What the plan of whoever this session is for has left, as RevenueCat
+    /// says it now, less what is owed, and when it renews.
+    pub async fn credits(&self, session: Option<&str>) -> Result<Credits, Refusal> {
+        let account = self.account(session)?;
+        let looked_up = async {
+            let left = self.revenuecat.balance(&account).await?;
+            self.remember(&account, left);
+            let renews = self.revenuecat.renews(&account).await?;
+            Ok::<_, Error>((left, renews))
+        };
+        let (left, renews) = looked_up.await.map_err(|why| {
+            tracing::warn!("RevenueCat did not say what an account has: {why}");
+            Refusal::PlanNotLookedUp
+        })?;
+        let owed = lock(&self.owed).get(&account).copied().unwrap_or(0);
+        Ok(Credits {
+            left: left.saturating_sub(owed),
+            renews,
+        })
     }
 
     async fn pay_what_is_owed(&self, account: &str) -> Result<(), Refusal> {

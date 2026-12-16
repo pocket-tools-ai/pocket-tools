@@ -80,12 +80,13 @@ credits a week.
 | --- | --- |
 | `POST /session` | Signs someone in: `{ provider, token }` in, `{ session }` out, where the provider is `google` or `apple`. `401` for a token they did not sign for this app, `502` if their keys could not be fetched. |
 | `POST /purchases` | Takes the plan a phone bought, `{ platform, token, product }`, for whoever is signed in, and passes it to RevenueCat, which checks it with the store, follows it there from then on, and gives the account its credits. `204`; `401` without a session; `400` for a store whose purchases the gateway has no key to pass on. |
+| `GET /credits` | What the plan of whoever is signed in has left, and when it renews: `{ left, renews }`, where `renews` is in milliseconds since the epoch, the soonest end of a period among the account's subscriptions that give access and renew, or `null`. `left` is what RevenueCat says now, less what is owed. `401` without a session, `503` while RevenueCat can't be asked. |
 | `POST /coding/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model and answers what it answered, errors too. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`; it picks the model, caps `max_tokens` at 32,000 and at what the credits left pay for, turns prompt caching on, and refuses tools the provider would run itself. `401` without a session, `402` without credits or with too few for 1,000 tokens, `502` if the provider refuses the gateway itself, `503` without a key, while RevenueCat can't be asked, or while an earlier call is owed. After the model answered, it counts the tokens of the answer and takes their price. |
 | `GET /voice/live` | A socket the phone talks to the voice model, the [Live API](https://ai.google.dev/api/live), through. The phone says `{ "session": … }` first, then the Live API's `setup`, whose tools may only be functions the phone answers itself; from then on everything is passed along both ways. The gateway opens the provider's socket with its key, says which model talks, and takes the price of the tokens the model reports as the talk goes on. It closes the socket with `4401` without a session, `4402` without credits or when they run out, `4400` if the talk began wrong, `1011` if the model can't be reached. `503` without a key. |
 | `GET /health` | `{ "status": "ok" }` |
 
-Sessions travel as `Authorization: Bearer …`. With `--free`, `/session` and
-`/purchases` answer `404`: there is nothing to sign in to.
+Sessions travel as `Authorization: Bearer …`. With `--free`, `/session`,
+`/purchases` and `/credits` answer `404`: there is nothing to sign in to.
 
 A refusal of the gateway's own is `{ "error": …, "kind": … }`: fixed words,
 and a kind such as `signed_out`, `sign_in_not_taken`, `unpaid`,
@@ -102,8 +103,12 @@ in the gateway's log, never in the answer.
   one phone or several, are let in while the credits cover them all. What
   a call reserved is let go when it ends, however it ends.
 - **A talk reserves nothing**: it is paid turn by turn, and begins only on
-  credits no call has reserved. It ends when what is left is all reserved
-  or used up.
+  credits no call has reserved. It ends only when nothing at all is left:
+  what a coding call reserved is the most it may cost, not what it took.
+  Turns are charged beside the talk, never in the way of its sound, those
+  that come during a charge together, and a talk the credits ran out on is
+  ended from there. When the phone leaves, the model is listened to for
+  five seconds more, for what the turn it was saying cost.
 - **Taking credits** is one call to RevenueCat, which refuses it when there
   are not enough. Then the gateway takes what is left: only a call that
   read far more than guessed, or a talk's last turn, goes over.
@@ -143,20 +148,32 @@ in the gateway's log, never in the answer.
 - **The session** is kept by the app's own page, and handed to the app
   when the editor opens.
 - **A call the gateway refuses** fails with `signed-out` or `unpaid`. The
-  editor then asks to sign in, offers the plan, or says the week's credits
-  are spent if the phone's store has the plan.
+  editor then asks to sign in, or hands the store's plan over again: if the
+  gateway takes it only now, what was refused can be asked again; if it
+  had it already, the editor says the week's credits are spent, and when
+  the plan renews; if there is none, it offers the plan.
+- **The plan's sheet** says what is left and when the plan renews, from
+  `GET /credits`, and signs out: the session is forgotten, and the sheet
+  asks to sign in again.
+- **Apple's button** shows on iPhones, beside Google's, and calls
+  `tauri-plugin-sign-in-with-apple` by its command's name. The app does not
+  register that plugin yet: see below.
 - **Voice** opens the gateway's socket. The rest of the voice module is as
   it was.
 
 ## Left out on purpose
 
-- **Apple's button**, until there is an iPhone build. The gateway takes
-  Apple's tokens already, checked the way Google's are; what is missing is
-  the sheet on the phone, and the plugin that shows it.
-- **A meter** of how much of the week is left.
+- **Apple's plugin**, until there is an iPhone build to try it in. The
+  gateway takes Apple's tokens already, checked the way Google's are, and
+  the interface asks for one. What is missing: `tauri-plugin-sign-in-with-apple`
+  in `src-tauri/Cargo.toml` for iOS, `.plugin(tauri_plugin_sign_in_with_apple::init())`
+  in `src-tauri/src/lib.rs`, its `sign-in-with-apple:default` permission in
+  `src-tauri/capabilities/main.json`, the `com.apple.developer.applesignin`
+  entitlement in the iOS project `tauri ios init` makes, Sign in with Apple
+  turned on for the app's id at Apple, and `APPLE_BUNDLE_ID` on the
+  gateway.
 - **More than one plan.** A second one is a product in the stores, a line
   in RevenueCat and a second id in `plan.ts`.
-- **Signing out.**
 
 ## Not known yet
 
@@ -166,6 +183,9 @@ stand in for all three, by their documentation.
 - Whether weekly credits on a monthly plan behave as RevenueCat's pages
   suggest, and how soon after a purchase is handed over its credits are
   there. If not at once, a first call right after buying is refused.
+- Whether a subscription's `current_period_ends_at` is when the next
+  credits land. On a monthly plan that gives credits weekly it is not: the
+  sheet and the editor then name the plan's renewal, not the next week.
 - Which of RevenueCat's keys `POST /v1/receipts` takes from a server. The
   gateway sends the public key of the store's app, as RevenueCat's own SDKs
   do.

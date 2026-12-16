@@ -1,4 +1,4 @@
-//! Signing in, and handing over the plan a phone bought.
+//! Signing in, handing over the plan a phone bought, and what it has left.
 
 use std::sync::Arc;
 
@@ -6,29 +6,31 @@ use axum::{
     Json, Router,
     extract::State,
     http::{HeaderMap, StatusCode},
-    routing::post,
+    routing::{get, post},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::{
-    credits::{Plans, Purchase},
+    credits::{Credits, Plans, Purchase},
     error::Error,
     refusal::Refusal,
     session,
 };
 
-/// `/session` and `/purchases`. On a gateway that charges nobody there is
-/// nobody to be, and both answer so.
+/// `/session`, `/purchases` and `/credits`. On a gateway that charges
+/// nobody there is nobody to be, and each answers so.
 pub(crate) fn routes<S: Clone + Send + Sync + 'static>(plans: Option<Arc<Plans>>) -> Router<S> {
     match plans {
         Some(plans) => Router::new()
             .route("/session", post(sign_in))
             .route("/purchases", post(purchase))
+            .route("/credits", get(credits))
             .with_state(plans),
         None => Router::new()
             .route("/session", post(charges_nobody))
-            .route("/purchases", post(charges_nobody)),
+            .route("/purchases", post(charges_nobody))
+            .route("/credits", get(charges_nobody)),
     }
 }
 
@@ -76,4 +78,11 @@ async fn purchase(
 ) -> Result<StatusCode, Refusal> {
     plans.hand_over(session(&headers), plan).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+async fn credits(
+    State(plans): State<Arc<Plans>>,
+    headers: HeaderMap,
+) -> Result<Json<Credits>, Refusal> {
+    Ok(Json(plans.credits(session(&headers)).await?))
 }

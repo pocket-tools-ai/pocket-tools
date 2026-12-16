@@ -1,6 +1,9 @@
 mod common;
 
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use agent_gateway::{Config, router};
 use axum::{
@@ -9,21 +12,22 @@ use axum::{
         State, WebSocketUpgrade,
         ws::{Message as FromModel, WebSocket},
     },
-    http::HeaderMap,
+    http::{HeaderMap, StatusCode},
     response::Response,
     routing::get,
 };
-use common::{Ledger, Signer, buy, paying, serve, sign_in};
+use common::{Ledger, Provider, Signer, buy, paying, post_as, said, serve, sign_in};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite::Message};
 
 /// Stands for the Live API: says it is set up, and answers whatever it
-/// hears next with a second of sound that cost what `usage` says. Keeps the
-/// key it was called with and what it heard.
+/// hears next, after `thinks_for`, with a second of sound that cost what
+/// `usage` says. Keeps the key it was called with and what it heard.
 #[derive(Clone, Default)]
 struct VoiceModel {
     usage: Value,
+    thinks_for: Duration,
     key: Arc<Mutex<String>>,
     heard: Arc<Mutex<Vec<Value>>>,
 }
@@ -62,7 +66,11 @@ impl VoiceModel {
                     json!({ "serverContent": { "turnComplete": true }, "usageMetadata": self.usage }),
                 ]
             };
+            let setup = heard.get("setup").is_some();
             self.heard.lock().unwrap().push(heard);
+            if !setup {
+                tokio::time::sleep(self.thinks_for).await;
+            }
             for answer in answers {
                 if socket.send(say(answer)).await.is_err() {
                     return;
@@ -161,24 +169,48 @@ async fn a_talk_is_passed_along_both_ways_with_the_gateways_key_and_model() {
     );
 }
 
+/// What a turn that heard 1000 tokens of sound and said 500 is reported to
+/// have used: it costs 0.9 cents, 90 credits.
+fn a_turns_usage() -> Value {
+    let sound = |tokens: u64| json!([{ "modality": "AUDIO", "tokenCount": tokens }]);
+    json!({
+        "promptTokenCount": 1000,
+        "promptTokensDetails": sound(1000),
+        "responseTokenCount": 500,
+        "responseTokensDetails": sound(500),
+    })
+}
+
+const A_TURN: i64 = 90;
+
+/// A gateway whose voice model is `model`, for whoever signs in, with their
+/// plans' credits in `ledger`.
+async fn paying_voice_config(model: &VoiceModel, ledger: &Ledger) -> Config {
+    let mut config = voice_config(model).await;
+    config.paying = Some(paying(ledger).await);
+    config.other_calls = common::UNHURRIED;
+    config
+}
+
+/// Until `ledger` says its only customer has `credits`, for a while.
+async fn until_left(ledger: &Ledger, credits: i64) {
+    for _ in 0..100 {
+        if ledger.credits(&ledger.customer()) == Some(credits) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    assert_eq!(ledger.credits(&ledger.customer()), Some(credits));
+}
+
 #[tokio::test]
 async fn a_talk_is_paid_turn_by_turn_and_ends_when_the_credits_do() {
-    // A turn that heard 1000 tokens of sound and said 500 costs 0.9 cents.
-    let sound = |tokens: u64| json!([{ "modality": "AUDIO", "tokenCount": tokens }]);
     let model = VoiceModel {
-        usage: json!({
-            "promptTokenCount": 1000,
-            "promptTokensDetails": sound(1000),
-            "responseTokenCount": 500,
-            "responseTokensDetails": sound(500),
-        }),
+        usage: a_turns_usage(),
         ..VoiceModel::default()
     };
     let (google, ledger) = (Signer::google(), Ledger::whose_plans_give(100));
-    let mut config = voice_config(&model).await;
-    config.paying = Some(paying(&ledger).await);
-    config.other_calls = common::UNHURRIED;
-    let gateway = serve(router(config)).await;
+    let gateway = serve(router(paying_voice_config(&model, &ledger).await)).await;
 
     // Nobody signed in, then nobody's plan: no talk begins, and the model
     // hears nothing.
@@ -208,4 +240,66 @@ async fn a_talk_is_paid_turn_by_turn_and_ends_when_the_credits_do() {
     hear(&mut phone).await.unwrap();
     assert_eq!(hear(&mut phone).await, Err(4402));
     assert_eq!(ledger.credits(&ledger.customer()), Some(0));
+}
+
+#[tokio::test]
+async fn a_talk_goes_on_while_a_coding_call_holds_back_the_rest_of_the_credits() {
+    let model = VoiceModel {
+        usage: a_turns_usage(),
+        ..VoiceModel::default()
+    };
+    let coding = Provider::answering(vec![said(json!([]), 1000, 100)])
+        .slowly(Duration::from_secs(1));
+    let (google, ledger) = (Signer::google(), Ledger::whose_plans_give(1_000));
+    let mut config = paying_voice_config(&model, &ledger).await;
+    config.coding.api_key = Some("the-secret-key".to_string());
+    config.coding.api_url = coding.serve("/v1/messages").await;
+    let gateway = serve(router(config)).await;
+    let maria = sign_in(&gateway, &google, "maria").await;
+    buy(&gateway, &maria, "token-1").await;
+
+    let mut phone = begin(&gateway, Some(&maria), usual_setup()).await;
+    hear(&mut phone).await.unwrap();
+    // A change's call, let in for all the credits no call reserved.
+    let changing = {
+        let (gateway, maria) = (gateway.clone(), maria.clone());
+        let asked = json!({ "messages": [{ "role": "user", "content": "Hola" }] });
+        tokio::spawn(async move {
+            post_as(&format!("{gateway}/coding/messages"), Some(&maria), &asked).await
+        })
+    };
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    for _ in 0..2 {
+        say(&mut phone, "Hola").await;
+        hear(&mut phone).await.unwrap();
+        hear(&mut phone).await.unwrap();
+    }
+    until_left(&ledger, 1_000 - 2 * A_TURN).await;
+
+    assert_eq!(changing.await.unwrap().0, StatusCode::OK);
+    say(&mut phone, "Hola").await;
+    hear(&mut phone).await.unwrap();
+    hear(&mut phone).await.unwrap();
+    until_left(&ledger, 1_000 - 3 * A_TURN - 30).await;
+}
+
+#[tokio::test]
+async fn the_turn_the_model_was_saying_when_the_phone_left_is_paid() {
+    let model = VoiceModel {
+        usage: a_turns_usage(),
+        thinks_for: Duration::from_millis(300),
+        ..VoiceModel::default()
+    };
+    let (google, ledger) = (Signer::google(), Ledger::whose_plans_give(1_000));
+    let gateway = serve(router(paying_voice_config(&model, &ledger).await)).await;
+    let maria = sign_in(&gateway, &google, "maria").await;
+    buy(&gateway, &maria, "token-1").await;
+
+    let mut phone = begin(&gateway, Some(&maria), usual_setup()).await;
+    hear(&mut phone).await.unwrap();
+    say(&mut phone, "Hola").await;
+    phone.close(None).await.unwrap();
+
+    until_left(&ledger, 1_000 - A_TURN).await;
 }

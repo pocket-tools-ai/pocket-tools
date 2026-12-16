@@ -10,6 +10,9 @@ use crate::error::Error;
 const PATIENCE: Duration = Duration::from_secs(15);
 /// The code of the RevenueCat currency a credit is.
 const CURRENCY: &str = "CRD";
+/// The `auto_renewal_status`es of a subscription that goes on past its
+/// period; changing product is still a plan.
+const RENEWING: [&str; 3] = ["will_renew", "has_already_renewed", "will_change_product"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Store {
@@ -134,11 +137,41 @@ impl RevenueCat {
         }
     }
 
+    /// When the account's plan next renews, in milliseconds since the
+    /// epoch: the soonest end of a period among its subscriptions that give
+    /// access and go on past it.
+    pub(crate) async fn renews(&self, account: &str) -> Result<Option<u64>, Error> {
+        let answer = self
+            .http
+            .get(self.customer(account, "/subscriptions"))
+            .bearer_auth(&self.secret_key)
+            .timeout(PATIENCE)
+            .send()
+            .await?;
+        if answer.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        let subscriptions = told(answer).await?;
+        let renewing = |subscription: &&Value| {
+            subscription["gives_access"] == true
+                && RENEWING.contains(&subscription["auto_renewal_status"].as_str().unwrap_or(""))
+        };
+        let ends = subscriptions["items"].as_array().into_iter().flatten();
+        Ok(ends
+            .filter(renewing)
+            .filter_map(|subscription| subscription["current_period_ends_at"].as_u64())
+            .min())
+    }
+
     fn currencies(&self, account: &str, path: &str) -> String {
+        self.customer(account, &format!("/virtual_currencies{path}"))
+    }
+
+    fn customer(&self, account: &str, path: &str) -> String {
         let RevenueCat {
             api_url, project, ..
         } = self;
-        format!("{api_url}/v2/projects/{project}/customers/{account}/virtual_currencies{path}")
+        format!("{api_url}/v2/projects/{project}/customers/{account}{path}")
     }
 }
 

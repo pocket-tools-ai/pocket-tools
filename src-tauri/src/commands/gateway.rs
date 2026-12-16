@@ -5,7 +5,7 @@ use serde_json::Value;
 use tauri::State;
 
 use super::CommandError;
-use crate::agent_gateway::{AgentGateway, VoiceSession};
+use crate::agent_gateway::{AgentGateway, Credits, VoiceSession};
 
 /// What it takes to talk to the voice model through the agent gateway.
 #[tauri::command]
@@ -51,4 +51,11 @@ pub async fn hand_over_plan(
     plan: Value,
 ) -> Result<(), CommandError> {
     Ok(gateway.hand_over_plan(plan).await?)
+}
+
+/// What the plan of whoever is signed in has left, and when it renews.
+#[tauri::command]
+#[specta::specta]
+pub async fn credits(gateway: State<'_, AgentGateway>) -> Result<Credits, CommandError> {
+    Ok(gateway.credits().await?)
 }
