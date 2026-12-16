@@ -61,8 +61,13 @@ fn files(validate: &str) -> ToolBundle {
 const SOME_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
 const LONG_TEXT: &str = "export function validate(op) { return op.payload.text.length > 4; }";
 
+fn made_just_now(files: ToolBundle) -> StandIn {
+    let made = files.made_by_stand_in("me").compile().unwrap();
+    StandIn::of_a_new_tool(Arc::new(made)).unwrap()
+}
+
 fn new_tool(validate: &str) -> StandIn {
-    StandIn::of_a_new_tool(me(), files(validate)).unwrap()
+    made_just_now(files(validate))
 }
 
 /// The draft becomes these files, as after a change in the editor.
@@ -251,19 +256,30 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
 }
 
 #[test]
-fn a_new_tools_topics_keep_their_ids_while_its_rules_change() {
-    let mut stand_in = StandIn::of_a_new_tool(me(), blank("Compra")).unwrap();
+fn a_new_tool_is_the_one_its_first_version_would_begin() {
+    let mut stand_in = made_just_now(blank("Compra"));
     assert!(call(&mut stand_in, "topic", &[json!("items"), json!("")]).is_err());
 
     change_draft(&mut stand_in, files(SOME_TEXT));
     let items = items_topic(&mut stand_in);
     add(&mut stand_in, &items, "pa").unwrap();
-    change_draft(&mut stand_in, files(LONG_TEXT));
-
-    // A tool is named after what it began as, not after the rules it has.
+    // The same rules: the same tool, with what was written in it.
+    change_draft(&mut stand_in, files(SOME_TEXT));
     assert_eq!(items_topic(&mut stand_in), items);
-    assert!(texts(&mut stand_in, &items).is_empty());
-    add(&mut stand_in, &items, "formatge").unwrap();
+    assert_eq!(texts(&mut stand_in, &items), ["pa"]);
+
+    // Nothing was published under the rules it had, so with others it
+    // begins with those, as its first version will: the same author's,
+    // with no past, and named after them.
+    let stricter = stand_in.next_version(files(LONG_TEXT)).compile().unwrap();
+    assert_eq!(stricter.genesis().author, me());
+    assert_eq!(stricter.genesis().rules, stricter.rules_hash());
+    assert_eq!(stricter.earlier_rules().count(), 0);
+    change_draft(&mut stand_in, files(LONG_TEXT));
+    let items_now = items_topic(&mut stand_in);
+    assert_ne!(items_now, items);
+    assert!(texts(&mut stand_in, &items_now).is_empty());
+    add(&mut stand_in, &items_now, "formatge").unwrap();
 }
 
 #[test]
@@ -364,11 +380,12 @@ fn a_private_topic_has_members_and_only_they_write() {
 }
 
 #[test]
-fn a_blank_tool_is_a_tool() {
-    let tool = blank("Llista <de> la \"compra\"").compile().unwrap();
+fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
+    let blank = blank("Llista <de> la \"compra\"");
+    assert!(!blank.files().contains_key("genesis.json"));
+    let tool = blank.made_by_stand_in("me").compile().unwrap();
 
     assert_eq!(tool.manifest.name, "Llista <de> la \"compra\"");
-    assert!(tool.genesis().is_none());
     // Renaming changes only the manifest, which the page reads its name from.
     let index = String::from_utf8(tool.files()["index.html"].clone()).unwrap();
     assert!(!index.contains("compra"));

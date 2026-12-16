@@ -94,8 +94,7 @@ impl Device {
         tool_node::author(&self.files.credentials().unwrap().verifying_key())
     }
 
-    /// Makes a tool from files that are nobody's yet: it becomes this
-    /// device's.
+    /// Makes a tool from files that are nobody's: it is this device's.
     pub async fn create(&self, files: BTreeMap<String, Vec<u8>>) -> NetworkId {
         let checked = self
             .tools

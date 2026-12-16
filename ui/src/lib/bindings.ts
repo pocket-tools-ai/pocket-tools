@@ -18,7 +18,7 @@ export const commands = {
 	showToolWindow: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId }, options),
 	/**
 	 *  Gets the tool a link or a tool file points to, and checks it: its rules
-	 *  must compile, and if it is someone's tool, its
+	 *  must compile, and if its files name an author, that
 	 *  author must have published exactly this version. Files are those the
 	 *  system opened with the app or that were dropped on it.
 	 */

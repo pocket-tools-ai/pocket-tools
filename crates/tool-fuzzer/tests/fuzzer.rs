@@ -44,6 +44,7 @@ fn tool_of(files: &BTreeMap<&'static str, String>) -> Tool {
             .collect(),
     )
     .unwrap()
+    .made_by_stand_in("the author")
     .compile()
     .unwrap()
 }

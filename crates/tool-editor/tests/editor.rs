@@ -453,11 +453,9 @@ fn renaming_writes_the_name_and_keeps_an_icon_of_its_own() {
 
 #[test]
 fn a_blank_tools_letter_follows_its_name() {
-    let blank = Arc::new(tool_editor::blank("Eina nova").compile().unwrap());
-    let mut editor = editing(
+    let mut editor = making(
         Scripted::saying(Vec::new()),
         ScriptedRenderer::finding_nothing(),
-        blank,
     );
 
     editor.draft.rename("compra").unwrap();
@@ -503,8 +501,11 @@ async fn a_tool_renamed_first_is_not_named_again() {
     assert!(!model.sent()[0].messages[0].text().contains("working name"));
 }
 
-fn blank_tool() -> Arc<Tool> {
-    Arc::new(tool_editor::blank("Eina nova").compile().unwrap())
+/// The editor of a tool made just now, still blank.
+fn making(model: Arc<Scripted>, renderer: Arc<ScriptedRenderer>) -> Editor {
+    let blank = tool_editor::blank("Eina nova").made_by_stand_in("me");
+    let made = Arc::new(blank.compile().unwrap());
+    Editor::new(model, renderer, Draft::of_a_new_tool(made))
 }
 
 #[tokio::test]
@@ -513,11 +514,7 @@ async fn a_blank_tool_starts_from_a_template_and_keeps_its_name() {
         asks("start_from_template", json!({ "template": "app" })),
         says("Ara és una llista."),
     ]);
-    let mut editor = editing(
-        model.clone(),
-        ScriptedRenderer::finding_nothing(),
-        blank_tool(),
-    );
+    let mut editor = making(model.clone(), ScriptedRenderer::finding_nothing());
     editor.draft.rename("Compra").unwrap();
 
     let change = editor.request_change("una llista").await.unwrap();
@@ -572,11 +569,7 @@ async fn there_is_no_template_but_the_ones_offered() {
         asks("start_from_template", json!({ "template": "../crates" })),
         says("No n’hi ha cap."),
     ]);
-    let mut editor = editing(
-        model.clone(),
-        ScriptedRenderer::finding_nothing(),
-        blank_tool(),
-    );
+    let mut editor = making(model.clone(), ScriptedRenderer::finding_nothing());
 
     let change = editor.request_change("una llista").await.unwrap();
 
@@ -591,7 +584,8 @@ fn every_template_passes_the_check_a_tool_must_pass() {
     for name in tool_editor::TEMPLATE_NAMES {
         let files = ToolBundle::new(tool_editor::template(name).unwrap()).unwrap();
         assert!(files.files().contains_key("AGENTS.md"), "{name}");
-        let checked = tool_fuzzer::report::check(files, 1);
+        assert!(!files.files().contains_key("genesis.json"), "{name}");
+        let checked = tool_fuzzer::report::check(files.made_by_stand_in("me"), 1);
         assert!(checked.valid, "{name}: {:?}", checked.problems);
     }
 }

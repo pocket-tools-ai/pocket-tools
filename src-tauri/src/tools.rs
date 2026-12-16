@@ -17,6 +17,7 @@ use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 pub use change_requests::{RequestBundles, ToolChangeRequests};
 pub use editing::EditOutcome;
 pub use networks::HeardFromTool;
+pub use versions::CheckedTool;
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
@@ -222,7 +223,7 @@ impl Tools {
     /// versions.
     pub(crate) fn is_author(&self, tool: &Tool) -> Result<bool, ToolsError> {
         let me = self.me()?;
-        Ok(tool.genesis().is_some_and(|genesis| genesis.author == me))
+        Ok(tool.genesis().author == me)
     }
 
     async fn save_record(&self, record: ToolRecord) -> Result<(), ToolsError> {

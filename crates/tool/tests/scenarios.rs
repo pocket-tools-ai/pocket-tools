@@ -43,6 +43,7 @@ fn read(files: &BTreeMap<&'static str, String>) -> Result<Tool, ToolError> {
             .collect(),
     )
     .unwrap()
+    .made_by_stand_in("the author")
     .compile()
 }
 

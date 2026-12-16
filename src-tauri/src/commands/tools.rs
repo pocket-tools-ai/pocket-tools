@@ -83,7 +83,7 @@ pub enum Checked {
 }
 
 /// Gets the tool a link or a tool file points to, and checks it: its rules
-/// must compile, and if it is someone's tool, its
+/// must compile, and if its files name an author, that
 /// author must have published exactly this version. Files are those the
 /// system opened with the app or that were dropped on it.
 #[tauri::command]
@@ -99,15 +99,16 @@ pub async fn check_tool(
         Some(file) => opened_files::read(&app, file)?,
         None => sharing.fetch(links::hash_in(&url)?).await?,
     };
-    let tool = match tools.check(bundle).await? {
-        Ok(tool) => tool,
+    let checked = match tools.check(bundle).await? {
+        Ok(checked) => checked,
         Err(tool_id) => return Ok(Checked::AlreadyInstalled { tool_id }),
     };
+    let tool = checked.tool();
     let name = tool.manifest.name.clone();
     let icon = tool.files()[&tool.manifest.icon].clone();
     let icon_type = image_type(&tool.manifest.icon);
     Ok(Checked::Pending {
-        pending_id: pending.keep(tool),
+        pending_id: pending.keep(checked),
         name,
         icon,
         icon_type,

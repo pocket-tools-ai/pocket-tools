@@ -54,7 +54,7 @@ pub struct Tool {
     /// their files: what was written under them is still judged by them.
     pub(crate) history: BTreeMap<RulesHash, BTreeMap<String, TopicType>>,
     pub(crate) rules_hash: RulesHash,
-    pub(crate) genesis: Option<Genesis>,
+    pub(crate) genesis: Genesis,
     pub(crate) network_id: NetworkId,
     pub(crate) bundle: ToolBundle,
 }
@@ -116,9 +116,8 @@ impl Tool {
             .map(|topic_type| topic_type.private)
     }
 
-    /// What the tool is from the day it was made, if it is someone's yet.
-    pub fn genesis(&self) -> Option<&Genesis> {
-        self.genesis.as_ref()
+    pub fn genesis(&self) -> &Genesis {
+        &self.genesis
     }
 
     /// Today's rules: what the operations this version writes say they were
@@ -190,9 +189,8 @@ impl Tool {
         self.bundle.files()
     }
 
-    /// The network the tool's data lives in: named after its genesis, the same for
-    /// every version. A bundle that is nobody's tool yet stands alone in the
-    /// network of its rules.
+    /// The network the tool's data lives in: named after its genesis, the
+    /// same for every version.
     pub fn network_id(&self) -> NetworkId {
         self.network_id
     }

@@ -29,8 +29,10 @@ byte for byte from then on.
   rules, so a tool's network can only begin one way. A bundle must still
   hold them, as today's or under `history/`.
 - `manifest.json` is free to change: name and icon belong to each version.
-- A bundle without a genesis is nobody's yet: it compiles and can be tried
-  out, and becomes somebody's when installed.
+- Files without a genesis are not a tool, only files: they do not compile.
+  Whoever makes a tool of them writes its genesis first: the editor when a
+  tool is created in it, the app when a tool file that has none is opened,
+  and a check or a test with a made-up author.
 - Somebody who puts another author in the genesis has made another file, so
   another tool in a network of its own. Nobody can pass a bundle off as a
   version of someone else's tool.
@@ -135,9 +137,11 @@ that names it.
 
 Looking at a tool and not installing it leaves nothing behind.
 
-A bundle that is nobody's yet has no id until it is installed: installing
-gives it its genesis, and so its network, and so its id. While the person
-decides, it waits under a number that means nothing else.
+A tool file without a genesis is nobody's: before it is checked, this device
+makes a tool of it, with itself as the author and a new nonce. Installing it
+publishes its first version; if the person does not, the tool is dropped,
+and nothing of it was ever anywhere. While the person decides, either kind
+waits under a number that means nothing else.
 
 ## Updates
 

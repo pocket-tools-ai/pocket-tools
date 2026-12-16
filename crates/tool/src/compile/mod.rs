@@ -74,14 +74,11 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
             ProblemKind::GenesisRulesMissing,
         ));
     }
-    let Some(manifest) = manifest.filter(|_| problems.is_empty()) else {
+    let (Some(manifest), Some(genesis), true) = (manifest, genesis, problems.is_empty()) else {
         return Err(ToolError(problems));
     };
     // The tool is named after its genesis, whatever version this is.
-    let network_id = match files.get(layout::GENESIS_PATH) {
-        Some(genesis) => NetworkId::of(genesis),
-        None => NetworkId::from(rules_hash),
-    };
+    let network_id = NetworkId::of(&files[layout::GENESIS_PATH]);
     Ok(Tool {
         manifest,
         topic_types,

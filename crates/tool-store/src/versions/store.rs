@@ -191,10 +191,7 @@ pub(crate) fn rules_in_order(
 /// Whether this device can write: the author has published a version with
 /// the rules of the bundle it runs, which is what it writes under.
 pub(crate) fn can_write(connection: &Connection, tool: &Tool) -> Result<bool, DatabaseError> {
-    let Some(genesis) = tool.genesis() else {
-        return Ok(false);
-    };
-    Ok(rules_in_order(connection, genesis)?.contains(&tool.rules_hash()))
+    Ok(rules_in_order(connection, tool.genesis())?.contains(&tool.rules_hash()))
 }
 
 /// The author's answer to each change request they answered.
@@ -438,21 +435,18 @@ impl VersionsStore {
         VersionsStore { tool, database }
     }
 
-    fn genesis(&self) -> &Genesis {
-        self.tool
-            .genesis()
-            .expect("a store is only made for a tool that is someone's")
-    }
-
     /// Every version the author published that this device has, oldest first.
     pub fn published(&self) -> Result<Vec<Version>, StoreError> {
-        Ok(published(&self.database.lock().connection, self.genesis())?)
+        Ok(published(
+            &self.database.lock().connection,
+            self.tool.genesis(),
+        )?)
     }
 
     /// Every change request, each as the author answered it, oldest first.
     pub fn change_requests(&self) -> Result<Vec<ChangeRequest>, StoreError> {
         let database = self.database.lock();
-        let answers = answers(&database.connection, self.genesis())?;
+        let answers = answers(&database.connection, self.tool.genesis())?;
         let requests = list(
             &database.connection,
             "status = ?1 AND kind = ?2 ORDER BY timestamp, hash",
@@ -483,7 +477,7 @@ impl VersionsStore {
     /// and everything they write after a refused operation is refused too.
     pub fn validate_draft(&self, author: &Author, draft: &VersionOp) -> Result<(), StoreError> {
         let database = self.database.lock();
-        validate(&database.connection, self.genesis(), author, draft)?
+        validate(&database.connection, self.tool.genesis(), author, draft)?
             .map_err(|rejection| StoreError::Rejected(Rejection::from(rejection)))
     }
 
@@ -503,7 +497,7 @@ impl VersionsStore {
     /// tool's author or asked for it. An earlier version's is let go once a
     /// newer one arrives.
     pub fn bundles_wanted(&self, me: &Author) -> Result<Vec<WantedBundle>, StoreError> {
-        let genesis = self.genesis();
+        let genesis = self.tool.genesis();
         let database = self.database.lock();
         let newest = published(&database.connection, genesis)?
             .pop()

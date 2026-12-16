@@ -40,7 +40,7 @@ impl ToolStore {
     /// author could not publish them either.
     pub fn publish_unsigned_versions(&self) -> Result<(), StoreError> {
         if self.versions.published()?.is_empty() {
-            self.publish_unsigned_version(self.genesis().rules)?;
+            self.publish_unsigned_version(self.tool().genesis().rules)?;
         }
         if !self.versions.can_write()? {
             self.publish_unsigned_version(self.tool().rules_hash())?;
@@ -52,7 +52,7 @@ impl ToolStore {
     }
 
     fn publish_unsigned_version(&self, rules: RulesHash) -> Result<(), StoreError> {
-        let author = self.genesis().author;
+        let author = self.tool().genesis().author;
         let version = VersionOp::Version {
             bundle: self.tool().bundle().hash(),
             rules,

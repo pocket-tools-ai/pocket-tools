@@ -1,14 +1,12 @@
 //! What the coding model may do to the draft: every tool it is offered, in
 //! one list, and what each does when asked for.
 
-use std::sync::Arc;
-
 use serde_json::{Value, json};
-use tool::{Tool, ToolBundle};
+use tool::ToolBundle;
 
 use crate::{
     check::{CheckReport, check},
-    draft::Draft,
+    draft::{Began, Draft},
     model::ToolSpec,
     render::Renderer,
     templates::{self, TEMPLATE_NAMES},
@@ -36,8 +34,7 @@ pub(crate) struct Attempt<'a> {
     /// Nothing changed since the check last passed, or since the request
     /// began.
     checked: bool,
-    /// The version the files are checked as coming after.
-    running: &'a Arc<Tool>,
+    began: &'a Began,
     renderer: &'a dyn Renderer,
 }
 
@@ -290,7 +287,7 @@ impl<'a> Attempt<'a> {
             mode,
             files: draft.files().clone(),
             checked: true,
-            running: &draft.running,
+            began: &draft.began,
             renderer,
         }
     }
@@ -306,7 +303,7 @@ impl<'a> Attempt<'a> {
     }
 
     async fn check(&mut self) -> CheckReport {
-        let checked = check(&self.files, self.running, self.renderer).await;
+        let checked = check(&self.files, self.began, self.renderer).await;
         self.checked = checked.report.valid;
         checked
     }

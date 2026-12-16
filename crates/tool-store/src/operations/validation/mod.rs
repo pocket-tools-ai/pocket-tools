@@ -34,12 +34,9 @@ pub(crate) struct ByTheToolsRules<'a> {
 
 impl<'a> ByTheToolsRules<'a> {
     pub(crate) fn new(tool: &'a Tool, connection: &Connection) -> Result<Self, DatabaseError> {
-        let genesis = tool
-            .genesis()
-            .expect("a store is only made for a tool that is someone's");
         Ok(ByTheToolsRules {
             tool,
-            rules_oldest_first: versions::store::rules_in_order(connection, genesis)?,
+            rules_oldest_first: versions::store::rules_in_order(connection, tool.genesis())?,
         })
     }
 

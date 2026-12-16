@@ -33,10 +33,6 @@ fn list_files(validate: &str) -> BTreeMap<String, Vec<u8>> {
 const ANY_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
 const SHORT_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0 && op.payload.text.length < 5; }";
 
-fn compile(files: BTreeMap<String, Vec<u8>>) -> Tool {
-    ToolBundle::new(files).unwrap().compile().unwrap()
-}
-
 fn author() -> Author {
     Author::from([0xab; 32])
 }
@@ -78,7 +74,7 @@ fn a_tool_is_named_after_its_genesis() {
         nonce: nonce(),
         rules: first.rules_hash(),
     };
-    assert_eq!(first.genesis(), Some(&genesis));
+    assert_eq!(first.genesis(), &genesis);
     // The manifest is left as it was: it is free to change.
     assert_eq!(
         first.files()["manifest.json"],
@@ -105,7 +101,7 @@ fn a_tool_is_named_after_its_genesis() {
         stricter.files()["genesis.json"],
         first.files()["genesis.json"]
     );
-    assert_eq!(stricter.genesis(), Some(&genesis));
+    assert_eq!(stricter.genesis(), &genesis);
     assert_eq!(stricter.manifest.name, "Compra");
     assert_eq!(first.network_id(), stricter.network_id());
     assert_eq!(first.versions_topic_id(), stricter.versions_topic_id());
@@ -126,9 +122,21 @@ fn a_tool_is_named_after_its_genesis() {
         made_by(author(), nonce(), restyled).network_id(),
         first.network_id()
     );
+}
 
-    // Nobody's tool yet: no genesis.
-    assert_eq!(compile(list_files(ANY_TEXT)).genesis(), None);
+#[test]
+fn files_without_a_genesis_are_not_a_tool() {
+    let nobodys = ToolBundle::new(list_files(ANY_TEXT)).unwrap().compile();
+    let Err(ToolError(problems)) = nobodys else {
+        panic!("files nobody made a tool of compiled");
+    };
+    assert_eq!(problems.len(), 1);
+    assert_eq!(problems[0].file, "genesis.json");
+    assert_eq!(problems[0].kind, ProblemKind::NobodysFiles);
+    assert_eq!(
+        problems[0].to_string(),
+        "genesis.json: is missing: files are a tool once its genesis says who made it"
+    );
 }
 
 #[test]
@@ -195,7 +203,7 @@ fn a_clone_is_a_tool_of_its_own() {
         .made_by(cloner, GenesisNonce::from([0; 16]))
         .compile()
         .unwrap();
-    let genesis = clone.genesis().unwrap();
+    let genesis = clone.genesis();
     assert_eq!(genesis.author, cloner);
     // It begins with the rules it was cloned with, and none of the past.
     assert_eq!(genesis.rules, stricter.rules_hash());
@@ -367,4 +375,42 @@ fn a_topic_type_stays_public_or_private() {
             .unwrap()
             .contains_key("items")
     );
+}
+
+// A set of rules is kept under `history/<hash>/` as its files, and rules
+// with no topic type have no files: nothing can be put there for them.
+#[test]
+fn a_tool_that_began_with_no_topics_can_never_get_one() {
+    let without_topics: BTreeMap<String, Vec<u8>> = list_files(ANY_TEXT)
+        .into_iter()
+        .filter(|(path, _)| !path.starts_with("topics/"))
+        .collect();
+    let page = authored(without_topics.clone());
+    assert!(page.topic_types.is_empty());
+
+    // Its look can still change.
+    let mut restyled = without_topics;
+    restyled.insert("index.html".to_string(), b"<h1>Llista</h1>".to_vec());
+    let restyled = ToolBundle::new(restyled)
+        .unwrap()
+        .as_version_after(&page)
+        .compile()
+        .unwrap();
+    assert_eq!(restyled.genesis(), page.genesis());
+
+    let with_a_topic = ToolBundle::new(list_files(ANY_TEXT))
+        .unwrap()
+        .as_version_after(&page);
+    assert!(
+        with_a_topic
+            .files()
+            .keys()
+            .all(|path| !path.starts_with("history/"))
+    );
+    let Err(ToolError(problems)) = with_a_topic.compile() else {
+        panic!("a tool that began with no topics got one");
+    };
+    assert_eq!(problems.len(), 1);
+    assert_eq!(problems[0].file, "genesis.json");
+    assert_eq!(problems[0].kind, ProblemKind::GenesisRulesMissing);
 }

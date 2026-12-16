@@ -26,9 +26,39 @@ fn own_files(files: &ToolBundle) -> ToolBundle {
     ToolBundle::new(own).expect("every path came from a bundle")
 }
 
+/// The tool as it was when the editor opened on it: what every draft of
+/// it comes after.
+#[derive(Clone)]
+pub(crate) enum Began {
+    Unpublished(Arc<Tool>),
+    /// As the version this device runs.
+    Published(Arc<Tool>),
+}
+
+impl Began {
+    pub(crate) fn tool(&self) -> &Arc<Tool> {
+        match self {
+            Began::Unpublished(tool) | Began::Published(tool) => tool,
+        }
+    }
+
+    /// These files as the version the tool would have next.
+    pub(crate) fn next_version(&self, files: ToolBundle) -> ToolBundle {
+        match self {
+            // Nothing was published under the rules it had until now, so
+            // there are none for its first version to come after: it is
+            // the same author's tool, beginning with these rules.
+            Began::Unpublished(tool) => {
+                let genesis = tool.genesis();
+                files.made_by(genesis.author, genesis.nonce)
+            }
+            Began::Published(running) => files.as_version_after(running),
+        }
+    }
+}
+
 pub struct Draft {
-    /// The version the draft began as, and comes after.
-    pub(crate) running: Arc<Tool>,
+    pub(crate) began: Began,
     // Never one the app keeps: the app puts those in when the draft becomes
     // a version.
     files: ToolBundle,
@@ -39,9 +69,19 @@ pub struct Draft {
 impl Draft {
     /// `running` is the version of the tool this device runs.
     pub fn of(running: Arc<Tool>) -> Self {
+        Self::since(Began::Published(running))
+    }
+
+    /// `made` is a tool this device made and has not published: the draft
+    /// is of its first version.
+    pub fn of_a_new_tool(made: Arc<Tool>) -> Self {
+        Self::since(Began::Unpublished(made))
+    }
+
+    fn since(began: Began) -> Self {
         Draft {
-            files: own_files(running.bundle()),
-            running,
+            files: own_files(began.tool().bundle()),
+            began,
             placeholder_name: false,
         }
     }
@@ -65,9 +105,15 @@ impl Draft {
         &self.files
     }
 
+    /// The draft as the version the tool would have next, with what the
+    /// app keeps in it.
+    pub fn next_version(&self) -> ToolBundle {
+        self.began.next_version(self.files.clone())
+    }
+
     /// Also false when changes undid each other.
     pub fn is_changed(&self) -> bool {
-        self.files != own_files(self.running.bundle())
+        self.files != own_files(self.began.tool().bundle())
     }
 
     pub(crate) fn has_placeholder_name(&self) -> bool {

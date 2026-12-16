@@ -43,7 +43,7 @@ async fn making_a_tool_makes_this_device_its_author() {
     let tool = marta.tools.get(compra).await.unwrap();
     // Its genesis says who made it and the rules it began with, and the
     // tool is named after it.
-    let genesis = tool.genesis().unwrap();
+    let genesis = tool.genesis();
     assert_eq!(genesis.author, marta.author());
     assert_eq!(genesis.rules, tool.rules_hash());
     assert_eq!(
@@ -87,14 +87,7 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
         record(&marta, compra).bundle_hash
     );
     // The author is still Marta.
-    let author = joan
-        .tools
-        .get(joans)
-        .await
-        .unwrap()
-        .genesis()
-        .unwrap()
-        .author;
+    let author = joan.tools.get(joans).await.unwrap().genesis().author;
     assert_eq!(author, marta.author());
 
     // Installing it again finds it installed.
@@ -133,7 +126,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     );
     // Marta's edit said nothing of whose tool it is: it is still hers.
     let tool = marta.tools.get(compra).await.unwrap();
-    assert_eq!(tool.genesis().unwrap().author, marta.author());
+    assert_eq!(tool.genesis().author, marta.author());
 
     // Joan gets it the next time the tool is open, and moves to it on
     // closing it.
@@ -586,7 +579,7 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
 
     // Checked, and then the person does not install it.
     let checked = pere.tools.check(files).await.unwrap().unwrap();
-    assert_eq!(checked.manifest.name, "Compra");
+    assert_eq!(checked.tool().manifest.name, "Compra");
     assert!(networks_on(&pere).is_empty(), "{:?}", networks_on(&pere));
     assert!(pere.tools.recorded().is_empty());
     marta.close().await;

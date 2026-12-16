@@ -81,7 +81,7 @@ pub(crate) fn manifest_file(manifest: &Manifest) -> Vec<u8> {
     format!("{written}\n").into_bytes()
 }
 
-/// The files of a new tool called `name`. It is nobody's until installed.
+/// The files a new tool called `name` begins with.
 pub fn blank(name: &str) -> ToolBundle {
     let mut files = files_in(BLANK).expect("the app carries the blank template");
     let manifest = Manifest {

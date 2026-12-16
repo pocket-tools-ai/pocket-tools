@@ -200,10 +200,13 @@ looking as it was made whatever Framework7 the app moves to. The one thing
 the app passes is the look chosen in it, in the frame's address as
 `?theme=`, which the `app` template starts Framework7 with.
 
-It is nobody's and nowhere until **Save**, which installs it as any tool
-that is nobody's yet: this device becomes its author, and its genesis names
-the rules it has then as the ones it began with. Left without a change, or
-discarded, it never existed.
+It is this device's from the moment it is created: its genesis names this
+device as its author, with a nonce of its own. It is nowhere but the editor
+until **Save**, which publishes its first version. Until then nothing was
+published under the rules it had, so its genesis names the rules the draft
+has as the ones it began with, and the tool's id follows them: it is settled
+once the first version is published. Left without a change, or discarded,
+nothing of it was ever anywhere.
 
 ## A change request
 

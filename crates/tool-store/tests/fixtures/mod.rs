@@ -48,7 +48,7 @@ pub fn released(store: ToolStore) -> ToolStore {
     let tool = store.tool();
     let version = ReceivedVersionOp {
         hash: op_hash("version-1"),
-        author: tool.genesis().unwrap().author,
+        author: tool.genesis().author,
         seq: 0,
         timestamp: 0,
         op: VersionOp::Version {

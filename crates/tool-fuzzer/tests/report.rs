@@ -46,7 +46,12 @@ fn report_with(check_item: &str, scenarios: Option<&str>) -> Report {
         .into_iter()
         .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
         .collect();
-    check(ToolBundle::new(files).unwrap(), 1)
+    check(
+        ToolBundle::new(files)
+            .unwrap()
+            .made_by_stand_in("the author"),
+        1,
+    )
 }
 
 fn kinds(findings: &[tool_fuzzer::Finding]) -> Vec<&str> {
