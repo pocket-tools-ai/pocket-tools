@@ -1,9 +1,15 @@
+import { fetch } from '@tauri-apps/plugin-http';
+
 import type { Provider } from '../account';
 import { commands } from '../bindings';
 import type { BoughtPlan } from '../plan';
 import { mutate } from '../queries/client';
 
 export const gateway = {
+	codingSession: commands.codingSession,
+	/** What the coding model is called with: the app's own, past what the
+	 * webview may fetch. */
+	fetch: fetch as typeof globalThis.fetch,
 	voiceSession: commands.voiceSession,
 	googleClient: commands.googleClient,
 	signIn: (provider: Provider, token: string) =>

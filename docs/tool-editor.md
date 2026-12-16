@@ -232,9 +232,16 @@ declining goes back to that page:
 
 ## The coding agent
 
-It runs on the phone, in `crates/tool-editor`: a loop that sends the
-conversation to the coding model, runs the tools the model asks for on the
-draft, and sends back what they answered, until the model answers in words.
+It runs on the phone. Its loop is TanStack AI's, in the interface
+(`ui/src/lib/editor/conversation.svelte.ts`): it streams the conversation to
+the coding model through the agent gateway, has the app do the tools the
+model asks for, and sends back what they answered, until the model answers
+in words. What the tools do is the app's, in `crates/tool-editor`: each
+request works on an attempt, a copy of the draft (`attempt_*` commands),
+which becomes the draft only when the request finishes. The model's replies
+stream into the conversation, and while it works its line says which tool
+it is at ("Editant index.html…"). The conversation is kept with the draft,
+and comes back when the editor opens on it again.
 
 Its tools:
 
@@ -253,6 +260,8 @@ Its tools:
   every `validate.js` on made-up operations.
   A change is not done until the check passes: if the model stops with edits
   it has not checked, the loop checks for it and hands back what failed.
+  Stop drops the attempt, a check under way with it, and hangs up on the
+  model.
 - **`check` also renders the draft**, as it is at that moment of the change,
   not as last shown, while the rest of the check runs. It answers
   `{ valid, problems, notes, on_screen }`:
@@ -295,15 +304,17 @@ Its tools:
   before installing it; updating or opening it only compiles it, and it
   judges operations by the rules alone.
 - `genesis.json` and `history/` are out of its reach, to read or to write.
-- A session lasts while the editor is open, and remembers: "a bit bigger"
+- A session lasts while the draft does, and remembers: "a bit bigger"
   means bigger than what it just did. When the conversation grows past a
   budget, the oldest requests shrink to what was asked and what was
-  answered.
+  answered; a question gets them all so. A request that was stopped or
+  failed was never said.
 - A request gets at most 40 turns of the model.
 
-The model is behind a trait (`Model`): one function from a conversation to
-the model's next message. Tests script it. The app's talks to the agent
-gateway.
+The model is TanStack AI's Anthropic adapter, pointed at the agent
+gateway with the session of whoever is signed in, through the app's own
+HTTP (the launcher's window only: a tool's window can't reach the gateway).
+Tests stand in for the gateway.
 
 ## The agent gateway
 
@@ -317,8 +328,8 @@ gateway.
 - The gateway says which models those are, so they change with a new
   gateway, without a new app.
 - Each call carries the session of whoever is signed in. One the gateway
-  refuses fails with `signed-out` or `unpaid`, and the editor asks to sign
-  in or offers the plan.
+  refuses answers `401` or `402`, and the editor asks to sign in or offers
+  the plan.
 
 The models, written in the gateway's code: Claude Sonnet 5.5 codes, Gemini
 Live talks.

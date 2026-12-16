@@ -80,6 +80,8 @@
 		})();
 		return () => {
 			left = true;
+			// Its call to the model would go on, and be paid for.
+			conversation.stop();
 			talk.leave();
 			if (!finishing.settled)
 				backend.editor

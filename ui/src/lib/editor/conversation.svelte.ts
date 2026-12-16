@@ -1,68 +1,285 @@
 // Everything the person and the tool editor say to each other, typed or
-// spoken, for as long as the editor is open, and the one request to the
-// coding agent that runs meanwhile.
+// spoken, and the one request to the coding agent that runs meanwhile.
+// It is one TanStack AI chat, kept with the draft: what the coding model
+// was sent and answered, and the lines that are only for the person, which
+// the model never sees. The coding agent's loop runs here; what its tools
+// do, the app does on the request's attempt.
+import {
+	type UIMessage,
+	chat,
+	combineStrategies,
+	untilFinishReason,
+} from '@tanstack/ai';
+import {
+	type ChatClientPersistence,
+	type ChatPersistedState,
+	stream,
+} from '@tanstack/ai-client';
+import { createChat } from '@tanstack/ai-svelte';
+
 import { backend } from '../backend';
+import type { Asked, Value } from '../bindings';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { queryClient } from '../queries/client';
+import { editorQueries } from '../queries/editor';
 import type { Line } from '../voice/voice';
 import type { Access } from './access.svelte';
+import {
+	type Ended,
+	MAX_TURNS,
+	NOTHING_SAID,
+	type Opening,
+	type Work,
+	attemptTools,
+	codingModel,
+	forTheModel,
+	openingOf,
+	readsOnly,
+	refusalOf,
+	stepOf,
+	textOf,
+	whyOf,
+	workOf,
+} from './coding-agent';
 
 export type Request = 'change' | 'question';
-/** What runs: a request, or a change request being introduced, which
- * nothing stops. */
-export type Work = Request | 'introduction';
+export type { Work };
 
 export interface ConversationLine extends Line {
-	id: number;
+	id: string;
 	/** The work it waits for, while that runs. */
 	awaiting?: Work;
 }
 
 /** What a request rejects with when the gateway refused it: the person was
- * told, and offered what was missing. */
+ * told, and offered what was missing; `granted` says whether it is there
+ * once they answered. */
 export class Refused extends Error {
-	constructor() {
+	granted: Promise<boolean>;
+
+	constructor(granted: Promise<boolean>) {
 		super('It needs signing in, or a plan. The person was told.');
+		this.granted = granted;
 	}
 }
 
+const STOPPED = 'The person stopped it. Nothing changed.';
+const TOO_MANY_STEPS = 'the change took too many steps and was dropped';
+/** A line the person sees and the model never does. */
+const SAID = 'editor.said';
+
+interface Said {
+	from: Line['from'];
+	text: string;
+}
+
+type Outcome =
+	| { answered: string; changed: boolean }
+	| { ended: Exclude<Ended, { answered: string }> }
+	| { refused: Promise<boolean> };
+
+/** A request on its way to the coding model, before the message it opens
+ * with is there: its lines show at once. */
+interface Asking {
+	id: string;
+	asked: Asked['kind'];
+	typed?: string;
+}
+
+const saidOf = (message: UIMessage): Said | undefined => {
+	const part = message.parts[0];
+	return message.role === 'activity' &&
+		part?.type === 'activity' &&
+		part.activityType === SAID
+		? (part.content as Said)
+		: undefined;
+};
+
+/** What the person sees of the request that runs, until it answers: what
+ * the model says, or the tool it is at, or what the request is. */
+function progressOf(asked: Asked['kind'], after: UIMessage[]) {
+	const part = after
+		.filter(message => message.role === 'assistant')
+		.flatMap(message => message.parts)
+		.at(-1);
+	if (part?.type === 'tool-call') {
+		let input = part.input as Record<string, unknown> | undefined;
+		try {
+			input ??= JSON.parse(part.arguments);
+		} catch {
+			// Its arguments are still coming.
+		}
+		return stepOf(part.name, input ?? {});
+	}
+	if (part?.type === 'text' && part.content.trim()) return part.content.trim();
+	return readsOnly(asked) ? '' : m.editor_changing();
+}
+
+function endedText(ended: Ended): string {
+	if ('answered' in ended) return ended.answered;
+	if ('stopped' in ended) return m.editor_stopped();
+	return m.editor_failed({ why: ended.failed });
+}
+
+/** Kept with the draft in the app, for as long as it is: the latest of it,
+ * as the chat changes, one write at a time. */
+function keptWithTheDraft(editorId: string): ChatClientPersistence {
+	let latest: ChatPersistedState | null | undefined;
+	let writing: Promise<void> | undefined;
+	const write = async () => {
+		while (latest !== undefined) {
+			const state = latest;
+			latest = undefined;
+			await backend.editor
+				.keepConversation(editorId, state as unknown as Value)
+				.catch(error => console.warn('The conversation was not kept', error));
+		}
+		writing = undefined;
+	};
+	const keep = (state: ChatPersistedState | null) => {
+		latest = state;
+		writing ??= write();
+	};
+	return {
+		getItem: async () =>
+			(await backend.editor.conversation(
+				editorId,
+			)) as unknown as ChatPersistedState | null,
+		setItem: (_, state) => keep(state),
+		removeItem: () => keep(null),
+	};
+}
+
 export class Conversation {
-	lines = $state<ConversationLine[]>([]);
 	/** Nothing queues behind it. */
 	running = $state<Work>();
 	typed = $state('');
-	private linesSaid = 0;
+	readonly chat: ReturnType<typeof createChat>;
+	lines = $derived(this.linesNow());
+	private asking = $state<Asking>();
 	private editorId: string;
 	private access: Access;
+	private instructions = '';
+	private turnsLeft = 0;
+	private turnsTaken = 0;
+	private stopping = false;
 
+	/** Within a component, which the conversation is shown in. */
 	constructor(editorId: string, access: Access) {
 		this.editorId = editorId;
 		this.access = access;
+		this.chat = createChat({
+			threadId: editorId,
+			connection: stream((_messages, _data, signal, input) =>
+				this.modelRun(signal, input),
+			),
+			persistence: keptWithTheDraft(editorId),
+		});
+	}
+
+	private linesNow(): ConversationLine[] {
+		const messages = this.chat.messages;
+		const lines: ConversationLine[] = [];
+		const last = messages.filter(message => openingOf(message)).at(-1);
+		messages.forEach((message, at) => {
+			const said = saidOf(message);
+			if (said) return lines.push({ id: message.id, ...said });
+			const opening = openingOf(message);
+			if (!opening) return;
+			if (opening.typed)
+				lines.push({
+					id: `${message.id}-typed`,
+					from: 'person',
+					text: opening.typed,
+				});
+			const work = workOf(opening.asked);
+			if (opening.ended)
+				return lines.push({
+					id: message.id,
+					from: 'agent',
+					text: endedText(opening.ended),
+				});
+			// One left while it ran never ended.
+			if (message !== last || !this.running)
+				return lines.push({
+					id: message.id,
+					from: 'agent',
+					text: m.editor_stopped(),
+				});
+			const after = messages.slice(at + 1);
+			const text = progressOf(opening.asked, after);
+			lines.push({ id: message.id, from: 'agent', text, awaiting: work });
+		});
+		const asking = this.asking;
+		if (asking) {
+			if (asking.typed)
+				lines.push({
+					id: `${asking.id}-typed`,
+					from: 'person',
+					text: asking.typed,
+				});
+			const text = progressOf(asking.asked, []);
+			const awaiting = workOf(asking.asked);
+			lines.push({ id: asking.id, from: 'agent', text, awaiting });
+		}
+		return lines;
 	}
 
 	/** Gives the line's id, to say it otherwise later. */
-	say(from: Line['from'], text: string, awaiting?: Work): number {
-		const id = this.linesSaid++;
-		this.lines.push({ id, from, text, awaiting });
+	say(from: Line['from'], text: string): string {
+		const id = `said-${crypto.randomUUID()}`;
+		const said: UIMessage = {
+			id,
+			role: 'activity',
+			parts: [
+				{ type: 'activity', activityType: SAID, content: { from, text } },
+			],
+		};
+		this.chat.setMessages([...this.chat.messages, said]);
 		return id;
 	}
 
-	/** What a line says now: a turn of a talk as it grows, or the answer
-	 * that was awaited. */
-	resay(id: number, text: string) {
-		this.lines = this.lines.map(line =>
-			line.id === id ? { id, from: line.from, text } : line,
+	/** What a line says now: a turn of a talk, as it grows. */
+	resay(id: string, text: string) {
+		this.chat.setMessages(
+			this.chat.messages.map(message => {
+				const said = saidOf(message);
+				if (message.id !== id || !said) return message;
+				const content = { ...said, text };
+				return {
+					...message,
+					parts: [{ type: 'activity', activityType: SAID, content }],
+				};
+			}),
 		);
 	}
 
-	private unsay(id: number) {
-		this.lines = this.lines.filter(line => line.id !== id);
+	/** The request the opening `id` opened ended so. */
+	private end(id: string, ended: Ended) {
+		this.chat.setMessages(
+			this.chat.messages.map(message => {
+				const opening = openingOf(message);
+				if (message.id !== id || !opening) return message;
+				return {
+					...message,
+					metadata: { ...message.metadata, opening: { ...opening, ended } },
+				};
+			}),
+		);
 	}
 
-	/** The agent gateway refused a call with `why`: what is missing is
-	 * offered, or the person is told their plan's credits are used up.
-	 * Nothing if `why` is no such refusal; otherwise whether what was missing
-	 * is there, once the person answered. */
+	/** Takes back the request `id` opened, and all of it: it was never said. */
+	private unsay(id: string) {
+		const messages = this.chat.messages;
+		const at = messages.findIndex(message => message.id === id);
+		if (at >= 0) this.chat.setMessages(messages.slice(0, at));
+	}
+
+	/** The gateway refused a call with `why`: what is missing is offered, or
+	 * the person is told their plan's credits are used up. Nothing if `why`
+	 * is no such refusal; otherwise whether what was missing is there, once
+	 * the person answered. */
 	refused(why: string): Promise<boolean> | undefined {
 		return this.access.refuse(why)?.then(refusal => {
 			if ('granted' in refusal) return refusal.granted;
@@ -79,39 +296,148 @@ export class Conversation {
 		});
 	}
 
+	/** One run of the coding agent's loop, on the request the conversation
+	 * ends with, as whoever is signed in now: it ends when the model answers
+	 * without asking for a tool, or has taken the turns the request has
+	 * left. */
+	private async *modelRun(
+		signal: AbortSignal | undefined,
+		input: { threadId: string; runId: string },
+	) {
+		// stop() aborts `signal`; chat() only stops its fetch and its tools
+		// on an AbortController of its own.
+		const abortController = new AbortController();
+		if (signal?.aborted) abortController.abort();
+		signal?.addEventListener('abort', () => abortController.abort(), {
+			once: true,
+		});
+		const messages = forTheModel(this.chat.messages);
+		const current = messages.filter(message => openingOf(message)).at(-1);
+		const onlyReading = !current || readsOnly(openingOf(current)!.asked);
+		const turnsLeft = this.turnsLeft;
+		yield* chat({
+			adapter: await codingModel(),
+			messages,
+			systemPrompts: [this.instructions],
+			tools: attemptTools(this.editorId, onlyReading),
+			agentLoopStrategy: combineStrategies([
+				({ iterationCount }) => {
+					this.turnsTaken = iterationCount;
+					return iterationCount < turnsLeft;
+				},
+				untilFinishReason(['length']),
+			]),
+			abortController,
+			threadId: input.threadId,
+			runId: input.runId,
+			debug: false,
+		});
+	}
+
+	/** The last thing the model said within the request `id` opened. */
+	private answerTo(id: string): string {
+		const messages = this.chat.messages;
+		const after = messages.slice(
+			messages.findIndex(message => message.id === id) + 1,
+		);
+		const answer = after.filter(message => message.role === 'assistant').at(-1);
+		return (answer && textOf(answer)) || NOTHING_SAID;
+	}
+
+	/** Has the coding agent do what is `asked`, until its model answers in
+	 * words, and a change until what it changed passes the check too. Its
+	 * attempt's files then become the draft's; otherwise nothing of it
+	 * stays. Resolves with what the model answered, and whether the draft
+	 * changed. */
+	private async run(asked: Asked, typed?: string) {
+		const id = `asked-${crypto.randomUUID()}`;
+		this.stopping = false;
+		this.turnsLeft = MAX_TURNS;
+		this.asking = { id, asked: asked.kind, typed };
+		const outcome = await this.runToItsEnd(id, asked, typed).catch(
+			(error): Outcome => ({
+				ended: this.stopping
+					? { stopped: true }
+					: { failed: error instanceof Error ? error.message : String(error) },
+			}),
+		);
+		this.asking = undefined;
+		if ('answered' in outcome) {
+			this.end(id, { answered: outcome.answered });
+			return outcome;
+		}
+		await backend.editor.attempt.abort(this.editorId).catch(() => {});
+		if ('refused' in outcome) {
+			this.unsay(id);
+			throw new Refused(outcome.refused);
+		}
+		this.end(id, outcome.ended);
+		throw new Error(
+			'stopped' in outcome.ended ? STOPPED : outcome.ended.failed,
+		);
+	}
+
+	private async runToItsEnd(
+		id: string,
+		asked: Asked,
+		typed?: string,
+	): Promise<Outcome> {
+		const { editorId, chat } = this;
+		const { attempt } = backend.editor;
+		const stopped: Outcome = { ended: { stopped: true } };
+		const begun = await attempt.begin(editorId, asked);
+		if (this.stopping) return stopped;
+		this.instructions = begun.instructions;
+		const opening: Opening = {
+			asked: asked.kind,
+			inShort: begun.inShort,
+			typed,
+		};
+		let sending = chat.sendMessage({
+			id,
+			content: begun.opening,
+			metadata: { opening },
+		});
+		this.asking = undefined;
+		for (;;) {
+			this.turnsTaken = 0;
+			await sending;
+			this.turnsLeft -= this.turnsTaken;
+			if (this.stopping) return stopped;
+			const error = chat.error;
+			if (error) {
+				const refusal = refusalOf(error);
+				const granted = refusal && this.refused(refusal);
+				return granted
+					? { refused: granted }
+					: { ended: { failed: whyOf(error) } };
+			}
+			if (this.turnsLeft <= 0) return { ended: { failed: TOO_MANY_STEPS } };
+			// It says it is done. It is, once what it changed passes.
+			const failing = await attempt.failingCheck(editorId);
+			if (this.stopping) return stopped;
+			if (!failing) break;
+			sending = chat.sendMessage(failing);
+		}
+		const { changed } = await attempt.commit(editorId);
+		return { answered: this.answerTo(id), changed };
+	}
+
 	/** Both of the voice model's calls, and what is typed, end up here.
 	 * Resolves with what to tell the person, and rejects with why it could
 	 * not be done, as the voice model is told either. */
-	async ask(request: Request, asked: string): Promise<string> {
+	async ask(request: Request, asked: string, typed?: string): Promise<string> {
 		if (this.running)
 			throw new Error('The tool editor is busy with another request.');
 		this.running = request;
-		const answer = this.say(
-			'agent',
-			request === 'change' ? m.editor_changing() : '',
-			request,
-		);
 		try {
-			const said =
-				request === 'question'
-					? await backend.editor.askQuestion(this.editorId, asked)
-					: (await backend.editor.requestChange(this.editorId, asked)).said;
-			this.resay(answer, said);
-			return said;
-		} catch (error) {
-			const why = String(error);
-			if (this.refused(why)) {
-				this.unsay(answer);
-				throw new Refused();
-			}
-			const stopped = why === 'stopped';
-			this.resay(
-				answer,
-				stopped ? m.editor_stopped() : m.editor_failed({ why }),
+			const { answered } = await this.run(
+				request === 'change'
+					? { kind: 'change', request: asked }
+					: { kind: 'question', question: asked },
+				typed,
 			);
-			throw new Error(
-				stopped ? 'The person stopped it. Nothing changed.' : why,
-			);
+			return answered;
 		} finally {
 			this.running = undefined;
 		}
@@ -123,42 +449,37 @@ export class Conversation {
 		const asked = this.typed.trim();
 		if (!asked || this.running) return false;
 		this.typed = '';
-		const line = this.say('person', asked);
-		this.ask('change', asked).catch(error => {
+		this.ask('change', asked, asked).catch(error => {
 			// What was refused is still there to send once what was missing
 			// is there.
-			if (!(error instanceof Refused)) return;
-			this.unsay(line);
-			this.typed = asked;
+			if (error instanceof Refused) this.typed = asked;
 		});
 		return true;
 	}
 
+	/** Stops the request that runs, if one does: nothing of it stays. */
 	stop() {
-		return backend.editor.stopRequest(this.editorId);
+		if (!this.running) return;
+		this.stopping = true;
+		this.chat.stop();
+		backend.editor.attempt.abort(this.editorId).catch(() => {});
 	}
 
 	/** A change request opens with the coding agent saying what it does, from
 	 * its files, and then bringing over what it and the newest version both
 	 * changed. */
 	async introduceRequest() {
-		const { editorId } = this;
 		this.running = 'introduction';
 		try {
-			const described = await this.introducing('', () =>
-				backend.editor.describeChangeRequest(editorId),
-			);
-			if (described === 'refused') return;
-			if (described !== 'failed') this.resay(described.line, described.done);
-			const resolved = await this.introducing(m.editor_changing(), () =>
-				backend.editor.resolveConflicts(editorId),
-			);
-			if (resolved === 'refused' || resolved === 'failed') return;
-			const { line, done } = resolved;
-			if (done.change) this.resay(line, done.change.said);
-			else this.unsay(line);
-			if (done.leftOut.length > 0) {
-				const files = done.leftOut.join(', ');
+			if ((await this.introducing({ kind: 'description' })) === 'refused')
+				return;
+			const draft = await queryClient.query(editorQueries.draft(this.editorId));
+			if (draft.conflicts.length === 0) return;
+			const resolved = await this.introducing({ kind: 'resolution' });
+			if (resolved === 'refused') return;
+			if (resolved === 'failed') this.unsayLast();
+			if (resolved === 'failed' || !resolved.changed) {
+				const files = draft.conflicts.join(', ');
 				this.say('agent', m.editor_request_left_out({ files }));
 			}
 		} finally {
@@ -166,27 +487,24 @@ export class Conversation {
 		}
 	}
 
-	/** One step of introducing a change request, on a line that says
-	 * `saying` while it runs. A step the gateway refused runs again once
-	 * what was missing is there; `refused` if it stays missing, and the rest
-	 * of the introduction would be refused too. */
-	private async introducing<T>(
-		saying: string,
-		step: () => Promise<T>,
-	): Promise<{ line: number; done: T } | 'failed' | 'refused'> {
+	/** Takes back the last request, which came to nothing. */
+	private unsayLast() {
+		const last = this.chat.messages
+			.filter(message => openingOf(message))
+			.at(-1);
+		if (last) this.unsay(last.id);
+	}
+
+	/** One step of introducing a change request. A step the gateway refused
+	 * runs again once what was missing is there; `refused` if it stays
+	 * missing, and the rest of the introduction would be refused too. */
+	private async introducing(asked: Asked) {
 		for (;;) {
-			const line = this.say('agent', saying, 'introduction');
 			try {
-				return { line, done: await step() };
+				return await this.run(asked);
 			} catch (error) {
-				const why = String(error);
-				const granted = this.refused(why);
-				if (!granted) {
-					this.resay(line, m.editor_failed({ why }));
-					return 'failed';
-				}
-				this.unsay(line);
-				if (!(await granted)) return 'refused';
+				if (!(error instanceof Refused)) return 'failed';
+				if (!(await error.granted)) return 'refused';
 			}
 		}
 	}

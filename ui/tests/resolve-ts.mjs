@@ -1,6 +1,6 @@
 // The interface's modules import each other without extensions, as its
-// bundler lets them: this tries `.ts` when a relative import is not found
-// as written. And Svelte compiles what has runes in it, as the bundler has
+// bundler lets them, and so does TanStack AI's Svelte package: this tries
+// `.ts`, then `.js`, when a relative import is not found as written. And Svelte compiles what has runes in it, as the bundler has
 // it do: components, and modules named `.svelte.ts` or `.svelte.js`.
 import { readFileSync } from 'node:fs';
 import { registerHooks, stripTypeScriptTypes } from 'node:module';
@@ -13,7 +13,11 @@ registerHooks({
 			return nextResolve(specifier, context);
 		} catch (error) {
 			if (!specifier.startsWith('.')) throw error;
-			return nextResolve(`${specifier}.ts`, context);
+			try {
+				return nextResolve(`${specifier}.ts`, context);
+			} catch {
+				return nextResolve(`${specifier}.js`, context);
+			}
 		}
 	},
 	load(url, context, nextLoad) {

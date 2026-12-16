@@ -1,4 +1,4 @@
-import { createServer } from 'node:http';
+import { type ServerResponse, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 export interface CodingModel {
@@ -17,11 +17,55 @@ export interface FileEdit {
 	new: string;
 }
 
-/** A stand-in for the agent gateway's coding model: it answers each request
- * with what `answer` gives for it, or never, for a change that keeps
- * running, when `answer` gives nothing. An answer with an edit first asks the
- * editor to make it, as the real model does with `edit_file`, and answers in
- * words once the editor says it is done. */
+function event(response: ServerResponse, type: string, data: object) {
+	const said = JSON.stringify({ type, ...data });
+	response.write(`event: ${type}\ndata: ${said}\n\n`);
+}
+
+/** One block of an answer, streamed as the Messages API streams it. */
+function streamed(
+	response: ServerResponse,
+	block: { type: 'text'; text: string } | { type: 'tool_use'; input: FileEdit },
+) {
+	response.writeHead(200, { 'content-type': 'text/event-stream' });
+	event(response, 'message_start', {
+		message: {
+			id: 'stand-in',
+			type: 'message',
+			role: 'assistant',
+			content: [],
+			stop_reason: null,
+			usage: { input_tokens: 1, output_tokens: 1 },
+		},
+	});
+	const [began, delta] =
+		block.type === 'text'
+			? [
+					{ type: 'text', text: '' },
+					{ type: 'text_delta', text: block.text },
+				]
+			: [
+					{ type: 'tool_use', id: 'stand-in-edit', name: 'edit_file', input: {} },
+					{ type: 'input_json_delta', partial_json: JSON.stringify(block.input) },
+				];
+	event(response, 'content_block_start', { index: 0, content_block: began });
+	event(response, 'content_block_delta', { index: 0, delta });
+	event(response, 'content_block_stop', { index: 0 });
+	const stop_reason = block.type === 'text' ? 'end_turn' : 'tool_use';
+	event(response, 'message_delta', {
+		delta: { stop_reason },
+		usage: { output_tokens: 1 },
+	});
+	event(response, 'message_stop', {});
+	response.end();
+}
+
+/** A stand-in for the agent gateway's coding model, at the Messages API's
+ * own path, streaming: it answers each request with what `answer` gives
+ * for it, or never, for a change that keeps running, when `answer` gives
+ * nothing. An answer with an edit first asks the editor to make it, as the
+ * real model does with `edit_file`, and answers in words once the editor
+ * says it is done. */
 export async function startCodingModel(
 	answer: (asked: string) => Answer | undefined,
 ): Promise<CodingModel> {
@@ -32,25 +76,13 @@ export async function startCodingModel(
 			const answered = answer(body);
 			if (answered === undefined) return;
 			const edited = body.includes('"tool_result"');
-			const content =
+			streamed(
+				response,
 				typeof answered === 'string'
-					? [{ type: 'text', text: answered }]
+					? { type: 'text', text: answered }
 					: edited
-						? [{ type: 'text', text: answered.said }]
-						: [
-								{
-									type: 'tool_use',
-									id: 'stand-in-edit',
-									name: 'edit_file',
-									input: answered.edit,
-								},
-							];
-			response.setHeader('content-type', 'application/json');
-			response.end(
-				JSON.stringify({
-					content,
-					stop_reason: content[0].type === 'tool_use' ? 'tool_use' : 'end_turn',
-				}),
+						? { type: 'text', text: answered.said }
+						: { type: 'tool_use', input: answered.edit },
 			);
 		});
 	});

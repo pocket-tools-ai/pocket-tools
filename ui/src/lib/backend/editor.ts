@@ -8,19 +8,29 @@ export const editor = {
 	create: commands.createInEditor,
 	renameDraft: (editorId: string, name: string) =>
 		mutate(commands.renameDraft(editorId, name)),
-	requestChange: (editorId: string, request: string) =>
-		mutate(commands.requestChange(editorId, request)),
-	askQuestion: (editorId: string, question: string) =>
-		mutate(commands.askQuestion(editorId, question)),
-	stopRequest: commands.stopRequest,
 	finish: (editorId: string) => mutate(commands.finishEditing(editorId)),
 	discard: (editorId: string) => mutate(commands.discardEditing(editorId)),
 
+	/** What the coding agent's tools do, on the attempt at the request that
+	 * runs. */
+	attempt: {
+		begin: (...asked: Parameters<typeof commands.attemptBegin>) =>
+			mutate(commands.attemptBegin(...asked)),
+		listFiles: commands.attemptListFiles,
+		readFile: commands.attemptReadFile,
+		startFromTemplate: commands.attemptStartFromTemplate,
+		writeFile: commands.attemptWriteFile,
+		editFile: commands.attemptEditFile,
+		deleteFile: commands.attemptDeleteFile,
+		check: commands.attemptCheck,
+		failingCheck: commands.attemptFailingCheck,
+		commit: (editorId: string) => mutate(commands.attemptCommit(editorId)),
+		abort: (editorId: string) => mutate(commands.attemptAbort(editorId)),
+	},
+	conversation: commands.conversation,
+	keepConversation: commands.keepConversation,
+
 	openChangeRequest: commands.openChangeRequest,
-	describeChangeRequest: (editorId: string) =>
-		mutate(commands.describeChangeRequest(editorId)),
-	resolveConflicts: (editorId: string) =>
-		mutate(commands.resolveConflicts(editorId)),
 	declineChangeRequest: (editorId: string) =>
 		mutate(commands.declineChangeRequest(editorId)),
 
