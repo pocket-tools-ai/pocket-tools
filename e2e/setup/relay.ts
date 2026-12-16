@@ -7,6 +7,9 @@ export interface Relay {
 	key: string;
 }
 
+/** Syncing goes through the relay, which is polled. */
+export const SYNC_TIMEOUT = 60_000;
+
 export function localRelay(): Relay {
 	const url = process.env.SUPABASE_URL;
 	const key = process.env.SUPABASE_KEY;
