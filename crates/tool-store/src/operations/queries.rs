@@ -3,7 +3,7 @@ use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
 
 use crate::{
     ReceivedOp, Status,
-    database::{DatabaseError, hex_column, hex_column_if_written, not_as_written},
+    database::{DatabaseError, hex_column, not_as_written},
 };
 
 pub(crate) const SCHEMA: &str = "
@@ -186,25 +186,24 @@ pub(crate) fn deps(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// What a valid operation depends on. Nothing for one that is not valid.
-pub(crate) fn deps_of_valid(
+/// Whether `sought` is one of `deps`, or of what those depend on, however
+/// far back.
+pub(crate) fn is_reachable_from(
     connection: &Connection,
-    op: &OpHash,
-) -> Result<Option<Vec<OpHash>>, DatabaseError> {
+    deps: &[OpHash],
+    sought: &OpHash,
+) -> Result<bool, DatabaseError> {
+    let deps: Vec<String> = deps.iter().map(|dep| format!("\"{dep}\"")).collect();
     let mut query = connection.prepare_cached(
-        "SELECT operation_deps.dep
-         FROM operations LEFT JOIN operation_deps ON operation_deps.op = operations.hash
-         WHERE operations.hash = ?1 AND operations.status = ?2
-         ORDER BY operation_deps.place",
+        "WITH RECURSIVE past(hash) AS (
+             SELECT value FROM json_each(?1)
+             UNION
+             SELECT operation_deps.dep
+             FROM past JOIN operation_deps ON operation_deps.op = past.hash
+         )
+         SELECT 1 FROM past WHERE hash = ?2 LIMIT 1",
     )?;
-    let mut rows = query.query(params![op.to_string(), Status::Valid])?;
-    let mut deps = None;
-    while let Some(row) = rows.next()? {
-        // One row with no dependency in it for an operation that has none.
-        deps.get_or_insert_with(Vec::new)
-            .extend(hex_column_if_written::<OpHash>(row, 0)?);
-    }
-    Ok(deps)
+    Ok(query.exists(params![format!("[{}]", deps.join(",")), sought.to_string()])?)
 }
 
 /// Writes the final status of an operation that was waiting for it, which

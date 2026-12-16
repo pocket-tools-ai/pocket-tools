@@ -1,5 +1,3 @@
-use std::collections::BTreeSet;
-
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use tool::{OpHash, TopicContext};
@@ -11,26 +9,19 @@ use super::queries::{self, StoredOp};
 /// the operation can answer the same.
 pub struct CausalPast<'a> {
     pub connection: &'a Connection,
+    /// All valid: what an operation is validated on, or a draft drafted on.
     pub deps: &'a [OpHash],
 }
 
 impl CausalPast<'_> {
     fn reachable(&self, hash: &OpHash) -> Option<StoredOp> {
-        // Only a valid operation is ever reached, so nothing is walked for
-        // one that is not.
+        // Whatever a valid operation depends on is valid, so only the
+        // status of the one sought is read, and nothing is walked for one
+        // that is not valid.
         let sought = queries::valid_op(self.connection, hash).ok()??;
-        let mut to_visit: Vec<OpHash> = self.deps.to_vec();
-        let mut visited = BTreeSet::new();
-        while let Some(visiting) = to_visit.pop() {
-            if !visited.insert(visiting) {
-                continue;
-            }
-            if visiting == *hash {
-                return Some(sought);
-            }
-            to_visit.extend(queries::deps_of_valid(self.connection, &visiting).ok()??);
-        }
-        None
+        queries::is_reachable_from(self.connection, self.deps, hash)
+            .ok()?
+            .then_some(sought)
     }
 }
 
