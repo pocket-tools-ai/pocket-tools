@@ -46,7 +46,7 @@ pub fn iroh_relay() -> Option<tool_node::RelayUrl> {
         .filter(|url| !url.is_empty())
         .unwrap_or_else(|| "https://euc1-1.relay.n0.iroh.link.".to_string());
     url.parse()
-        .inspect_err(|error| eprintln!("The iroh relay {url} is no URL: {error}"))
+        .inspect_err(|error| log::error!("The iroh relay {url} is no URL: {error}"))
         .ok()
 }
 
@@ -78,6 +78,63 @@ pub fn google_client() -> Option<GoogleClient> {
 pub struct GoogleClient {
     pub id: String,
     pub secret: Option<String>,
+}
+
+fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let files = FileSystem::new(app.handle())?;
+    let relays = supabase().map(|supabase| supabase.relays());
+    let (node, blobs) = tauri::async_runtime::block_on(async {
+        let node = app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
+        let blobs = tool_node::Blobs::open(&files.blob_store_dir()).await?;
+        Ok::<_, Box<dyn std::error::Error>>((node, blobs))
+    })?;
+    let sharing = sharing::Sharing::new(
+        blobs.clone(),
+        relays.as_ref().map(|relays| relays.blobs.clone()),
+    );
+    let node = Arc::new(node);
+    app.manage(pending_installs::PendingInstalls::default());
+    #[cfg(target_os = "linux")]
+    app.manage(voice_sound::VoiceSound::default());
+    #[cfg(desktop)]
+    app.manage(tool_windows::ToolWindows::default());
+    let events = app.handle().clone();
+    let announcements = app.handle().clone();
+    let member_changes = app.handle().clone();
+    app.manage(tools::Tools::new(tools::ToolsParts {
+        files: files.clone(),
+        blobs: blobs.clone(),
+        node: node.clone(),
+        relays,
+        iroh_relay: iroh_relay(),
+        deliver_ephemeral: Arc::new(move |tool_id, message| {
+            commands::data::emit_ephemeral(&events, tool_id, message)
+        }),
+        announce_new_operations: Arc::new(move |tool_id, new| {
+            let target = commands::data::Target::Tool(tool_id);
+            commands::data::emit_new_operations(&announcements, &target, new)
+        }),
+        announce_members_changed: Arc::new(move |tool_id, topic| {
+            let target = commands::data::Target::Tool(tool_id);
+            commands::data::emit_members_changed(&member_changes, &target, *topic)
+        }),
+    }));
+    let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
+    let renders_in = app.handle().clone();
+    // Only the launcher's window renders: a tool's own window runs
+    // the same interface, and would render each draft again.
+    let ask_to_render: renders::AskToRender = Box::new(move |asked| {
+        use tauri::Emitter;
+        renders_in
+            .emit_to("main", renders::RENDER_EVENT, asked)
+            .map_err(|error| error.to_string())
+    });
+    app.manage(editors::Editors::new(gateway.model()).rendering_in(ask_to_render));
+    app.manage(gateway);
+    app.manage(node);
+    app.manage(sharing);
+    app.manage(files);
+    Ok(())
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -148,64 +205,10 @@ pub fn run() {
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
                 if let Err(error) = app.deep_link().register_all() {
-                    eprintln!("Could not register the link scheme: {error}");
+                    log::error!("Could not register the link scheme: {error}");
                 }
             }
-            let files = FileSystem::new(app.handle())?;
-            let relays = supabase().map(|supabase| supabase.relays());
-            let (node, blobs) = tauri::async_runtime::block_on(async {
-                let node =
-                    app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
-                let blobs = tool_node::Blobs::open(&files.blob_store_dir()).await?;
-                Ok::<_, Box<dyn std::error::Error>>((node, blobs))
-            })?;
-            let sharing = sharing::Sharing::new(
-                blobs.clone(),
-                relays.as_ref().map(|relays| relays.blobs.clone()),
-            );
-            let node = Arc::new(node);
-            app.manage(pending_installs::PendingInstalls::default());
-            #[cfg(target_os = "linux")]
-            app.manage(voice_sound::VoiceSound::default());
-            #[cfg(desktop)]
-            app.manage(tool_windows::ToolWindows::default());
-            let events = app.handle().clone();
-            let announcements = app.handle().clone();
-            let member_changes = app.handle().clone();
-            app.manage(tools::Tools::new(tools::ToolsParts {
-                files: files.clone(),
-                blobs: blobs.clone(),
-                node: node.clone(),
-                relays,
-                iroh_relay: iroh_relay(),
-                deliver_ephemeral: Arc::new(move |tool_id, message| {
-                    commands::data::emit_ephemeral(&events, tool_id, message)
-                }),
-                announce_new_operations: Arc::new(move |tool_id, new| {
-                    let target = commands::data::Target::Tool(tool_id);
-                    commands::data::emit_new_operations(&announcements, &target, new)
-                }),
-                announce_members_changed: Arc::new(move |tool_id, topic| {
-                    let target = commands::data::Target::Tool(tool_id);
-                    commands::data::emit_members_changed(&member_changes, &target, *topic)
-                }),
-            }));
-            let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
-            let renders_in = app.handle().clone();
-            // Only the launcher's window renders: a tool's own window runs
-            // the same interface, and would render each draft again.
-            let ask_to_render: renders::AskToRender = Box::new(move |asked| {
-                use tauri::Emitter;
-                renders_in
-                    .emit_to("main", renders::RENDER_EVENT, asked)
-                    .map_err(|error| error.to_string())
-            });
-            app.manage(editors::Editors::new(gateway.model()).rendering_in(ask_to_render));
-            app.manage(gateway);
-            app.manage(node);
-            app.manage(sharing);
-            app.manage(files);
-            Ok(())
+            manage_state(app)
         })
         .register_asynchronous_uri_scheme_protocol(
             tool_protocol::SCHEME,
@@ -213,7 +216,7 @@ pub fn run() {
                 let app = context.app_handle().clone();
                 tauri::async_runtime::spawn(async move {
                     let response = tool_protocol::respond(
-                        &*app.state::<tools::Tools>(),
+                        &app.state::<tools::Tools>(),
                         &app.state::<editors::Editors>(),
                         request.uri().path(),
                     )

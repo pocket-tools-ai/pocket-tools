@@ -22,11 +22,8 @@ use tool_node::Call;
 
 use crate::{
     renders::{AskToRender, PageShown, Renders},
-    tools::{EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime},
+    tools::{EditOutcome, RequestBundles, Tools, ToolsError, kept_name, off_the_runtime},
 };
-
-/// What a new tool's name may be.
-const MAX_NAME_CHARS: usize = 80;
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -144,11 +141,7 @@ fn new_editor_id() -> String {
 }
 
 fn tool_name(asked: &str) -> Result<String, EditorsError> {
-    let name: String = asked.trim().chars().take(MAX_NAME_CHARS).collect();
-    if name.is_empty() {
-        return Err(EditorsError::Refused("a tool needs a name".to_string()));
-    }
-    Ok(name)
+    kept_name(asked).ok_or_else(|| EditorsError::Refused("a tool needs a name".to_string()))
 }
 
 async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
@@ -343,10 +336,11 @@ impl Editors {
         &self,
         editor_id: &str,
         blob: &tool::BlobHash,
-    ) -> Option<crate::tool_protocol::ShownBlob> {
+    ) -> Option<tool_node::ShownBlob> {
         let session = self.session(editor_id).ok()?;
         let (bytes, mime) = session.backend.lock().await.blob(blob)?;
-        Some((bytes, Some(mime)))
+        let mime = Some(mime);
+        Some(tool_node::ShownBlob { bytes, mime })
     }
 
     /// Changes the draft as asked: always an edit, never an answer alone.

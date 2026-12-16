@@ -1,8 +1,9 @@
 use tauri::http::{Response, StatusCode, header};
 
 use tool::{BlobHash, NetworkId};
+use tool_node::ShownBlob;
 
-use crate::editors::Editors;
+use crate::{editors::Editors, tools::Tools};
 
 pub const SCHEME: &str = "tool";
 
@@ -27,23 +28,35 @@ const OWN_FILES: &str = "http://tool.localhost";
 #[cfg(not(any(windows, target_os = "android")))]
 const OWN_FILES: &str = "tool:";
 
-/// A blob as a tool shows it: its bytes, and what the tool said they are
-/// when it stored them on this device.
-pub type ShownBlob = (Vec<u8>, Option<String>);
+enum Folder<'a> {
+    Tool(NetworkId),
+    DraftOfEditor(&'a str),
+    RenderOfEditor(&'a str),
+}
 
-/// Where tools' files and the blobs they show come from.
-// Only ever awaited on a type that is known, so its futures are as `Send`
-// as they are.
-#[allow(async_fn_in_trait)]
-pub trait ToolBlobs {
-    /// A blob of the tool's, through its node, which reads private ones.
-    async fn tool_blob(&self, tool_id: NetworkId, blob: &BlobHash) -> Option<ShownBlob>;
+enum Asked<'a> {
+    ToolApi,
+    Blob(BlobHash),
+    File(&'a str),
+}
 
-    /// A blob on this device, as it is stored.
-    async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>>;
-
-    /// One file of the bundle the tool runs.
-    async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>>;
+fn parse(uri_path: &str) -> Option<(Folder<'_>, Asked<'_>)> {
+    let (folder, file_path) = uri_path.trim_start_matches('/').split_once('/')?;
+    let folder = if let Some(editor_id) = folder.strip_suffix(RENDER_SUFFIX) {
+        Folder::RenderOfEditor(editor_id)
+    } else if let Some(editor_id) = folder.strip_suffix(DRAFT_SUFFIX) {
+        Folder::DraftOfEditor(editor_id)
+    } else {
+        Folder::Tool(folder.parse().ok()?)
+    };
+    let asked = if file_path == TOOL_API_PATH {
+        Asked::ToolApi
+    } else if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
+        Asked::Blob(hash.parse().ok()?)
+    } else {
+        Asked::File(file_path)
+    };
+    Some((folder, asked))
 }
 
 /// A tool may load its own files and nothing else: no network, no other tool.
@@ -92,7 +105,7 @@ fn blob_type(bytes: &[u8], said: Option<String>) -> String {
 
 fn blob_response(shown: Option<ShownBlob>) -> Response<Vec<u8>> {
     match shown {
-        Some((bytes, said)) => response(&blob_type(&bytes, said), bytes),
+        Some(ShownBlob { bytes, mime }) => response(&blob_type(&bytes, mime), bytes),
         // Not on this device yet: the tool may try again.
         None => status(StatusCode::NOT_FOUND),
     }
@@ -132,50 +145,43 @@ fn with_probe(page: &[u8]) -> Vec<u8> {
 /// `tool://localhost/<editor id>.draft/<file path>` from the draft of a
 /// tool editor, and `tool://localhost/<editor id>.render/<file path>` from
 /// what its check renders.
-pub async fn respond(
-    tools: &impl ToolBlobs,
-    editors: &Editors,
-    uri_path: &str,
-) -> Response<Vec<u8>> {
-    let Some((id, file_path)) = uri_path.trim_start_matches('/').split_once('/') else {
+pub async fn respond(tools: &Tools, editors: &Editors, uri_path: &str) -> Response<Vec<u8>> {
+    let Some((folder, asked)) = parse(uri_path) else {
         return status(StatusCode::NOT_FOUND);
     };
-    let rendered_by = id.strip_suffix(RENDER_SUFFIX);
-    let draft_of = id.strip_suffix(DRAFT_SUFFIX).or(rendered_by);
-    if file_path == TOOL_API_PATH {
-        return file_response(file_path, TOOL_API.as_bytes().to_vec());
-    }
-    if let Some(hash) = file_path.strip_prefix(TOOL_BLOBS_PREFIX) {
-        let Ok(hash) = hash.parse::<BlobHash>() else {
-            return status(StatusCode::NOT_FOUND);
-        };
-        let shown = match draft_of {
-            Some(editor_id) => match editors.draft_blob(editor_id, &hash).await {
+    let (file_path, contents) = match (asked, folder) {
+        (Asked::ToolApi, _) => (TOOL_API_PATH, Some(TOOL_API.as_bytes().to_vec())),
+        (Asked::Blob(hash), Folder::Tool(tool_id)) => {
+            return blob_response(tools.tool_blob(tool_id, &hash).await);
+        }
+        (
+            Asked::Blob(hash),
+            Folder::DraftOfEditor(editor_id) | Folder::RenderOfEditor(editor_id),
+        ) => {
+            let shown = match editors.draft_blob(editor_id, &hash).await {
                 Some(shown) => Some(shown),
                 // What the copy of the tool's data names.
-                None => tools.device_blob(&hash).await.map(|bytes| (bytes, None)),
-            },
-            None => match id.parse() {
-                Ok(tool_id) => tools.tool_blob(tool_id, &hash).await,
-                Err(_) => None,
-            },
-        };
-        return blob_response(shown);
-    }
-    let contents = match (rendered_by, draft_of) {
-        (Some(editor_id), _) => {
-            editors
-                .rendered_file(editor_id, file_path)
-                .map(|contents| match file_path {
+                None => tools
+                    .device_blob(&hash)
+                    .await
+                    .map(|bytes| ShownBlob { bytes, mime: None }),
+            };
+            return blob_response(shown);
+        }
+        (Asked::File(path), Folder::Tool(tool_id)) => (path, tools.tool_file(tool_id, path).await),
+        (Asked::File(path), Folder::DraftOfEditor(editor_id)) => {
+            (path, editors.draft_file(editor_id, path))
+        }
+        (Asked::File(path), Folder::RenderOfEditor(editor_id)) => {
+            let rendered = editors.rendered_file(editor_id, path);
+            (
+                path,
+                rendered.map(|contents| match path {
                     RENDERED_PAGE => with_probe(&contents),
                     _ => contents,
-                })
+                }),
+            )
         }
-        (None, Some(editor_id)) => editors.draft_file(editor_id, file_path),
-        (None, None) => match id.parse() {
-            Ok(tool_id) => tools.tool_file(tool_id, file_path).await,
-            Err(_) => None,
-        },
     };
     match contents {
         Some(contents) => file_response(file_path, contents),
@@ -185,53 +191,23 @@ pub async fn respond(
 
 #[cfg(test)]
 mod tests {
-    use std::collections::{BTreeMap, HashMap};
-
     use super::*;
-    use crate::tools::test_device::shopping_list;
+    use crate::tools::test_device::{Device, MemRelay, shopping_list};
 
-    const TOOL_ID: &str = "0000000000000000000000000000000000000000000000000000000000000001";
-
-    fn tool_id() -> NetworkId {
-        TOOL_ID.parse().unwrap()
-    }
-
-    /// A tool's files and the blobs it shows, as if this device had them.
-    #[derive(Default)]
-    struct Device {
-        files: BTreeMap<String, Vec<u8>>,
-        blobs: HashMap<BlobHash, ShownBlob>,
-    }
-
-    impl ToolBlobs for Device {
-        async fn tool_blob(&self, _tool_id: NetworkId, blob: &BlobHash) -> Option<ShownBlob> {
-            self.blobs.get(blob).cloned()
-        }
-
-        async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>> {
-            self.blobs.get(blob).map(|(bytes, _)| bytes.clone())
-        }
-
-        async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>> {
-            (tool_id == self::tool_id()).then(|| self.files.get(path).cloned())?
-        }
-    }
-
-    fn with_tool() -> Device {
-        Device {
-            files: shopping_list("Compra"),
-            ..Device::default()
-        }
+    async fn with_tool() -> (Device, NetworkId) {
+        let device = Device::new(&MemRelay::default()).await;
+        let compra = device.create(shopping_list("Compra")).await;
+        (device, compra)
     }
 
     async fn respond(device: &Device, uri_path: &str) -> Response<Vec<u8>> {
-        super::respond(device, &Editors::new(None), uri_path).await
+        super::respond(&device.tools, &Editors::new(None), uri_path).await
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn serves_a_tools_own_files_with_their_type() {
-        let device = with_tool();
-        let response = respond(&device, &format!("/{TOOL_ID}/index.html")).await;
+        let (device, compra) = with_tool().await;
+        let response = respond(&device, &format!("/{compra}/index.html")).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.headers()[header::CONTENT_TYPE], "text/html");
         assert!(
@@ -240,15 +216,18 @@ mod tests {
                 .contains_key(header::CONTENT_SECURITY_POLICY)
         );
 
-        let nested = respond(&device, &format!("/{TOOL_ID}/topics/items/topic.json")).await;
+        let nested = respond(&device, &format!("/{compra}/topics/items/topic.json")).await;
         assert_eq!(nested.status(), StatusCode::OK);
+        device.close().await;
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn serves_the_tool_api_inside_every_tool() {
-        let response = respond(&with_tool(), &format!("/{TOOL_ID}/__api.js")).await;
+        let (device, compra) = with_tool().await;
+        let response = respond(&device, &format!("/{compra}/__api.js")).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.body().as_slice(), TOOL_API.as_bytes());
+        device.close().await;
     }
 
     #[test]
@@ -278,40 +257,42 @@ mod tests {
         assert!(!RENDER_PROBE.to_ascii_lowercase().contains("</script"));
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn what_no_check_renders_is_not_found() {
-        let response = respond(&with_tool(), "/some-editor.render/index.html").await;
+        let (device, _) = with_tool().await;
+        let response = respond(&device, "/some-editor.render/index.html").await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         // The tool API and Framework7 are there as in any tool.
-        let api = respond(&with_tool(), "/some-editor.render/__api.js").await;
+        let api = respond(&device, "/some-editor.render/__api.js").await;
         assert_eq!(api.status(), StatusCode::OK);
+        device.close().await;
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn a_missing_file_or_tool_is_not_found() {
-        let device = with_tool();
-        let response = respond(&device, &format!("/{TOOL_ID}/nope.js")).await;
+        let (device, compra) = with_tool().await;
+        let response = respond(&device, &format!("/{compra}/nope.js")).await;
         assert_eq!(response.status(), StatusCode::NOT_FOUND);
         let no_tool = respond(&device, "/../credentials.json").await;
         assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
+        let not_installed = NetworkId::of(b"some other tool");
+        let no_tool = respond(&device, &format!("/{not_installed}/index.html")).await;
+        assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
+        device.close().await;
     }
 
-    #[tokio::test]
+    #[tokio::test(flavor = "multi_thread")]
     async fn serves_blobs_inside_every_tool_with_the_type_they_were_stored_as() {
-        let picture = BlobHash::of(b"a picture");
-        let drawing = BlobHash::of(b"<svg/>");
-        let device = Device {
-            blobs: HashMap::from([
-                (
-                    picture,
-                    (b"a picture".to_vec(), Some("image/png".to_string())),
-                ),
-                (drawing, (b"<svg/>".to_vec(), None)),
-            ]),
-            ..with_tool()
-        };
+        let (device, compra) = with_tool().await;
+        // A tool shows blobs while it is open.
+        let node = device.tools.open(compra).await.unwrap();
+        let blobs = node.blobs();
+        let picture = blobs.store(b"a picture".to_vec(), "image/png", None).await;
+        let picture = picture.unwrap();
+        // Stored without saying what it is.
+        let drawing = blobs.store(b"<svg/>".to_vec(), "", None).await.unwrap();
         let served =
-            async |hash: String| respond(&device, &format!("/{TOOL_ID}/__blobs/{hash}")).await;
+            async |hash: String| respond(&device, &format!("/{compra}/__blobs/{hash}")).await;
 
         let shown = served(picture.to_string()).await;
         assert_eq!(shown.body().as_slice(), b"a picture");
@@ -324,5 +305,6 @@ mod tests {
         assert_eq!(missing.status(), StatusCode::NOT_FOUND);
         let nonsense = served("nope".to_string()).await;
         assert_eq!(nonsense.status(), StatusCode::NOT_FOUND);
+        device.close().await;
     }
 }

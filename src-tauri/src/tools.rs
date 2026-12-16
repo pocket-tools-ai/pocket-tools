@@ -11,7 +11,7 @@ use std::{
 };
 
 use tool::{Author, BlobHash, BundleError, NetworkId, Tool, ToolError};
-use tool_node::{Blobs, RelayUrl, Relays};
+use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests};
 pub use editing::EditOutcome;
@@ -20,7 +20,6 @@ use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
     filesystem::FileSystem,
     sharing::SharingError,
-    tool_protocol::{ShownBlob, ToolBlobs},
     tools::networks::{AnnounceMembersChanged, AnnounceNewOperations, DeliverEphemeral, Networks},
 };
 
@@ -191,24 +190,22 @@ impl Tools {
         self.node.publish(PersonalOp::ToolInstalled(record)).await?;
         Ok(())
     }
-}
 
-impl ToolBlobs for Tools {
-    /// Through the node of the tool on show: a tool shows blobs while it is
-    /// open.
-    async fn tool_blob(&self, tool_id: NetworkId, blob: &BlobHash) -> Option<ShownBlob> {
+    /// A blob the tool shows, through the node of the tool on show, which
+    /// reads private ones: a tool shows blobs while it is open.
+    pub async fn tool_blob(&self, tool_id: NetworkId, blob: &BlobHash) -> Option<ShownBlob> {
         let node = self.node(tool_id).await.ok()?;
-        let shown = node.blobs().read(blob).await.ok()??;
-        Some((shown.bytes, shown.mime))
+        node.blobs().read(blob).await.ok()?
     }
 
-    async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>> {
+    /// A blob on this device, as it is stored.
+    pub async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>> {
         self.blobs.read(blob).await
     }
 
-    /// Straight from its bundle: showing a tool needs its files, not its
-    /// rules compiled.
-    async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>> {
+    /// One file of the bundle the tool runs, straight from its bundle:
+    /// showing a tool needs its files, not its rules compiled.
+    pub async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>> {
         let record = self.record(tool_id).ok()?;
         self.blobs.bundle_file(record.bundle_hash, path).await
     }
@@ -218,6 +215,13 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+const MAX_NAME_CHARS: usize = 80;
+
+pub(crate) fn kept_name(typed: &str) -> Option<String> {
+    let name: String = typed.trim().chars().take(MAX_NAME_CHARS).collect();
+    (!name.is_empty()).then_some(name)
 }
 
 pub(crate) async fn off_the_runtime<T: Send + 'static>(

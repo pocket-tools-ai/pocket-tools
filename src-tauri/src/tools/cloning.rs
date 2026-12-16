@@ -8,10 +8,7 @@ use std::sync::Arc;
 
 use tool::{GenesisNonce, NetworkId, Tool, ToolBundle};
 
-use super::{Tools, ToolsError, off_the_runtime};
-
-/// What a clone's name may be.
-const MAX_NAME_CHARS: usize = 80;
+use super::{Tools, ToolsError, kept_name, off_the_runtime};
 
 impl Tools {
     /// Clones the tool as a new one called `name`; gives the clone's id.
@@ -20,10 +17,8 @@ impl Tools {
         tool_id: NetworkId,
         name: &str,
     ) -> Result<NetworkId, ToolsError> {
-        let name: String = name.trim().chars().take(MAX_NAME_CHARS).collect();
-        if name.is_empty() {
-            return Err(ToolsError::Refused("a clone needs a name".to_string()));
-        }
+        let name = kept_name(name)
+            .ok_or_else(|| ToolsError::Refused("a clone needs a name".to_string()))?;
         let _changing = self.changing.lock().await;
         let original = self.get(tool_id).await?;
         let nonce = GenesisNonce::from(uuid::Uuid::new_v4().into_bytes());
