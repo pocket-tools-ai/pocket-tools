@@ -1,12 +1,11 @@
 use serde_json::{Map, Value, json};
 
 use crate::{
-    GroupOp, InvalidReference, MissingOp, OpRules, OpType, OpTypeLookup, RulesHash, SandboxError,
-    SchemaMismatch, Tool, TopicContext, Unanswered, UnknownOpType, WrittenOp,
-    rules::sandbox::VALIDATE_LIMITS,
+    GroupOp, InvalidReference, MissingOp, OpType, OpTypeLookup, SandboxError, SchemaMismatch, Tool,
+    TopicContext, Unanswered, UnknownOpType, WrittenOp, rules::sandbox::VALIDATE_LIMITS,
 };
 
-/// Why a tool's rules refuse an operation or a short-lived message.
+/// Why a tool's rules refuse an operation.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
 pub enum Rejection {
     #[error(transparent)]
@@ -42,19 +41,14 @@ impl Tool {
         // operations: one by such a name is somebody's forgery.
         let validate = match self.op_type(&op.rules, topic_type, &op.op_type) {
             Ok(OpTypeLookup::DefinedByTool(OpType {
-                rules: OpRules::DefinedByTool { schema, validate },
-                ..
+                schema, validate, ..
             })) => match schema.check(&op.payload) {
                 Ok(()) => validate,
                 Err(mismatch) => return Ok(Err(Rejection::Schema(mismatch))),
             },
-            Ok(
-                OpTypeLookup::GroupManagement(group_op, _)
-                | OpTypeLookup::DefinedByTool(&OpType {
-                    rules: OpRules::GroupManagement(group_op),
-                    ..
-                }),
-            ) => return Ok(Err(Rejection::GroupOp(group_op))),
+            Ok(OpTypeLookup::GroupManagement(group_op, _)) => {
+                return Ok(Err(Rejection::GroupOp(group_op)));
+            }
             Err(unknown) => return Ok(Err(unknown.into())),
         };
         let verdict = match validate.call(
@@ -75,19 +69,6 @@ impl Tool {
             Ok(verdict) => Err(Rejection::NotTrue(verdict)),
             Err(error) => Err(Rejection::Failed(error)),
         })
-    }
-
-    /// A short-lived message against the rules with this hash.
-    pub fn validate_ephemeral(
-        &self,
-        rules: &RulesHash,
-        topic_type: &str,
-        message_type: &str,
-        payload: &Value,
-    ) -> Result<(), Rejection> {
-        self.ephemeral_schema(rules, topic_type, message_type)?
-            .check(payload)
-            .map_err(Rejection::Schema)
     }
 }
 

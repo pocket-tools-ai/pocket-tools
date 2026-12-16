@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tool::{Rejection, RulesHash, SchemaMismatch, TopicId};
+use tool::{RulesHash, SchemaMismatch, TopicId};
 
 use crate::{StoreError, ToolStore};
 
@@ -19,8 +19,6 @@ pub enum EphemeralRefusal {
     TooLarge { bytes: usize },
     #[error("the short-lived message was not sent: {0}")]
     Schema(SchemaMismatch),
-    #[error("the short-lived message was not sent: {0}")]
-    Rules(Rejection),
     #[error("the short-lived message was not sent: {0}")]
     NotJson(#[from] serde_json::Error),
     #[error(transparent)]
@@ -76,11 +74,9 @@ impl ToolStore {
         payload: &Value,
     ) -> Result<(), EphemeralRefusal> {
         self.tool()
-            .validate_ephemeral(rules, topic_type, message_type, payload)
-            .map_err(|rejection| match rejection {
-                Rejection::UnknownOpType(unknown) => StoreError::from(unknown).into(),
-                Rejection::Schema(mismatch) => EphemeralRefusal::Schema(mismatch),
-                other => EphemeralRefusal::Rules(other),
-            })
+            .ephemeral_schema(rules, topic_type, message_type)
+            .map_err(StoreError::from)?
+            .check(payload)
+            .map_err(EphemeralRefusal::Schema)
     }
 }

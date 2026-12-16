@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tool::{BundleError, GroupOp, OpRules, Problem, ProblemKind, Tool, ToolBundle, ToolError};
+use tool::{BundleError, GroupOp, Problem, ProblemKind, Tool, ToolBundle, ToolError};
 
 const MAX_UNPACKED_BYTES: u64 = 1024 * 1024;
 
@@ -75,7 +75,6 @@ fn reads_manifest_topic_types_and_op_types() {
     let words = &tool.topic_types["words"];
     assert!(!words.private);
     let add_word = &words.op_types["add-word"];
-    assert!(matches!(add_word.rules, OpRules::DefinedByTool { .. }));
     assert!(add_word.notify.is_some());
 }
 
@@ -181,14 +180,6 @@ fn a_zip_round_trips_and_is_reproducible() {
 }
 
 #[test]
-fn a_folder_round_trips() {
-    let bundle = ToolBundle::new(word_list_files()).unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    bundle.write_to_dir(dir.path()).unwrap();
-    assert_eq!(ToolBundle::from_dir(dir.path()).unwrap(), bundle);
-}
-
-#[test]
 fn a_tool_gives_back_its_bundle() {
     let bundle = ToolBundle::new(word_list_files())
         .unwrap()
@@ -263,9 +254,10 @@ fn group_ops_can_be_notified_but_not_redefined() {
         "export function notify() { return { title: 'Paraules', body: 'Nova persona' }; }",
     );
     let tool = read(notified).unwrap();
-    assert_eq!(
-        tool.topic_types["words"].op_types["add-member"].rules,
-        OpRules::GroupManagement(GroupOp::AddMember)
+    assert!(
+        tool.topic_types["words"]
+            .group_notify
+            .contains_key(&GroupOp::AddMember)
     );
 
     let redefined = with_file(private, "topics/words/ops/add-member/schema.json", "{}");

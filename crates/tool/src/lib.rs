@@ -11,7 +11,7 @@ pub use bundle::{
     layout::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, is_plain_relative_path},
     lineage::Genesis,
 };
-pub use checks::{playground::Playground, scenarios::SCENARIOS_FILE};
+pub use checks::playground::Playground;
 pub use compile::problems::{Problem, ProblemKind, ToolError};
 pub use ids::{
     Author, BlobHash, BundleHash, GenesisNonce, LogId, NetworkId, NotHex, OpHash, RulesHash,
@@ -23,8 +23,7 @@ pub use operations::{
     validation::Rejection,
 };
 pub use rules::{
-    GroupOp, Name, OpRules, OpType, OpTypeLookup, Tool, TopicType, UnknownOpType,
-    VERSIONS_TOPIC_TYPE,
+    GroupOp, Name, OpType, OpTypeLookup, Tool, TopicType, UnknownOpType, VERSIONS_TOPIC_TYPE,
     sandbox::{InvalidReference, MissingOp, NoContext, SandboxError, TopicContext, Unanswered},
     schema::{Schema, SchemaMismatch},
 };
