@@ -5,13 +5,19 @@
 //! its own that it signed and that runs out. Nothing is kept: a session is
 //! believed for its signature.
 
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::{
+    fmt,
+    str::FromStr,
+    time::{Duration, Instant, UNIX_EPOCH},
+};
 
 use jsonwebtoken::{
     Algorithm, DecodingKey, EncodingKey, Header, Validation, decode, decode_header, encode,
     jwk::JwkSet,
 };
 use serde::{Deserialize, Serialize};
+
+use crate::error::Error;
 
 /// The app at someone whose tokens sign people in: Google, Apple.
 #[derive(Clone, Debug)]
@@ -77,12 +83,51 @@ struct Claims {
     exp: u64,
 }
 
-/// Someone whose tokens sign people in here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Provider {
+    Google,
+    Apple,
+}
+
+impl Provider {
+    /// What the phone calls them, and what an account is named after:
+    /// under another name everybody would have another account.
+    fn name(self) -> &'static str {
+        match self {
+            Provider::Google => "google",
+            Provider::Apple => "apple",
+        }
+    }
+
+    fn names_in_its_tokens(self) -> &'static [&'static str] {
+        match self {
+            Provider::Google => &["accounts.google.com", "https://accounts.google.com"],
+            Provider::Apple => &["https://appleid.apple.com"],
+        }
+    }
+}
+
+impl fmt::Display for Provider {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+impl FromStr for Provider {
+    type Err = Error;
+
+    fn from_str(name: &str) -> Result<Self, Error> {
+        match name {
+            "google" => Ok(Provider::Google),
+            "apple" => Ok(Provider::Apple),
+            _ => Err(Error::NobodySignsInWith(name.to_string())),
+        }
+    }
+}
+
+/// A provider whose tokens sign people in here.
 struct Signer {
-    /// What the phone calls them: `google`, `apple`.
-    name: &'static str,
-    /// What they call themselves in their tokens.
-    issuers: &'static [&'static str],
+    provider: Provider,
     issuer: Issuer,
     keys: tokio::sync::Mutex<Option<(JwkSet, Instant)>>,
 }
@@ -95,18 +140,16 @@ pub(crate) struct Sessions {
 
 impl Sessions {
     pub fn new(signin: SignIn, http: reqwest::Client) -> Self {
-        let signer = |name, issuers, issuer: &Option<Issuer>| {
+        let signer = |provider, issuer: &Option<Issuer>| {
             issuer.clone().map(|issuer| Signer {
-                name,
-                issuers,
+                provider,
                 issuer,
                 keys: tokio::sync::Mutex::default(),
             })
         };
-        let google = &["accounts.google.com", "https://accounts.google.com"];
         let signers = [
-            signer("google", google, &signin.google),
-            signer("apple", &["https://appleid.apple.com"], &signin.apple),
+            signer(Provider::Google, &signin.google),
+            signer(Provider::Apple, &signin.apple),
         ];
         Sessions {
             signin,
@@ -116,7 +159,7 @@ impl Sessions {
     }
 
     /// The key of a signer's that signed a token, by the id the token names.
-    async fn key(&self, signer: &Signer, id: &str) -> Result<DecodingKey, String> {
+    async fn key(&self, signer: &Signer, id: &str) -> Result<DecodingKey, Error> {
         let mut keys = signer.keys.lock().await;
         // Signers change their keys now and then: one that is not known may
         // be new, but is not asked after more than once a minute.
@@ -130,19 +173,18 @@ impl Sessions {
                 .get(&signer.issuer.keys_url)
                 .timeout(PATIENCE)
                 .send()
-                .await
-                .map_err(|error| error.to_string())?;
-            let fetched = fetched.json().await.map_err(|error| error.to_string())?;
+                .await?;
+            let fetched = fetched.json().await?;
             *keys = Some((fetched, Instant::now()));
         }
         let key = keys.as_ref().and_then(|(keys, _)| keys.find(id));
-        let key = key.ok_or("the signer has no such key")?;
-        DecodingKey::from_jwk(key).map_err(|error| error.to_string())
+        let key = key.ok_or(Error::SignerHasNoSuchKey)?;
+        Ok(DecodingKey::from_jwk(key)?)
     }
 
     /// The account of whoever a signer signed this token for, in this app.
-    async fn account_at(&self, signer: &Signer, token: &str) -> Result<String, String> {
-        let unsigned = || format!("{} did not sign this for the app", signer.name);
+    async fn account_at(&self, signer: &Signer, token: &str) -> Result<String, Error> {
+        let unsigned = || Error::NotSignedForTheApp(signer.provider);
         let header = decode_header(token).map_err(|_| unsigned())?;
         // Signed with one of the signer's published keys, never with a
         // secret: a token cannot pick a way of signing that needs no key.
@@ -152,27 +194,28 @@ impl Sessions {
         let key = self.key(signer, &header.kid.unwrap_or_default()).await?;
         let mut expected = Validation::new(header.alg);
         expected.set_audience(&signer.issuer.apps);
-        expected.set_issuer(signer.issuers);
+        expected.set_issuer(signer.provider.names_in_its_tokens());
         let signed = decode::<Claims>(token, &key, &expected).map_err(|_| unsigned())?;
         // Not the person's number itself: that is theirs, and stays here.
-        let account = blake3::hash(format!("{}:{}", signer.name, signed.claims.sub).as_bytes());
+        let account =
+            blake3::hash(format!("{}:{}", signer.provider.name(), signed.claims.sub).as_bytes());
         Ok(account.to_hex().to_string())
     }
 
     /// Signs someone in with the token their provider signed for them.
     /// Gives the session their calls then come with.
-    pub async fn sign_in(&self, provider: &str, token: &str) -> Result<String, String> {
-        let signer = self.signers.iter().find(|signer| signer.name == provider);
-        let signer = signer.ok_or_else(|| format!("nobody signs in with {provider} here"))?;
+    pub async fn sign_in(&self, provider: Provider, token: &str) -> Result<String, Error> {
+        let mut signers = self.signers.iter();
+        let signer = signers.find(|signer| signer.provider == provider);
+        let signer = signer.ok_or_else(|| Error::NobodySignsInWith(provider.to_string()))?;
         let account = self.account_at(signer, token).await?;
-        let now = UNIX_EPOCH.elapsed().map_err(|error| error.to_string())?;
+        let now = UNIX_EPOCH.elapsed()?;
         let session = Claims {
             sub: account,
             exp: (now + SESSION_LASTS).as_secs(),
         };
-        let secret = EncodingKey::from_secret(self.signin.session_secret.as_bytes());
-        let secret = secret.map_err(|error| error.to_string())?;
-        encode(&Header::default(), &session, &secret).map_err(|error| error.to_string())
+        let secret = EncodingKey::from_secret(self.signin.session_secret.as_bytes())?;
+        Ok(encode(&Header::default(), &session, &secret)?)
     }
 
     /// The account a session is for, if this gateway signed it and it has

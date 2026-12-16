@@ -7,7 +7,9 @@
 mod account;
 mod coding;
 mod credits;
-mod prices;
+mod error;
+mod models;
+mod revenuecat;
 mod signin;
 mod voice;
 
@@ -20,7 +22,8 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-pub use credits::{Paying, RevenueCat};
+pub use credits::Paying;
+pub use revenuecat::RevenueCat;
 use serde_json::json;
 pub use signin::{Issuer, SignIn};
 use tower_governor::{
@@ -38,26 +41,19 @@ pub struct RateLimit {
     pub every: Duration,
 }
 
-/// The coding model: the Messages API of whoever serves it.
 #[derive(Clone, Debug)]
-pub struct Coding {
+pub struct ModelApi {
     pub api_url: String,
-    /// Without a key the route answers that coding is not set up.
-    pub api_key: Option<String>,
-}
-
-/// The voice model: Gemini's Live API.
-#[derive(Clone, Debug)]
-pub struct Voice {
-    pub api_url: String,
-    /// Without a key the route answers that voice is not set up.
+    /// Without a key the model's route answers that it is not set up.
     pub api_key: Option<String>,
 }
 
 #[derive(Clone)]
 pub struct Config {
-    pub coding: Coding,
-    pub voice: Voice,
+    /// The Messages API of whoever serves the coding model.
+    pub coding: ModelApi,
+    /// Gemini's Live API.
+    pub voice: ModelApi,
     /// Who signs in, and where their plans' credits are. Without it nobody
     /// is charged and anybody may call: for development only.
     pub paying: Option<Paying>,
@@ -69,11 +65,11 @@ pub struct Config {
 impl Config {
     pub fn new(anthropic_api_key: Option<String>, gemini_api_key: Option<String>) -> Self {
         Config {
-            coding: Coding {
+            coding: ModelApi {
                 api_url: "https://api.anthropic.com".to_string(),
                 api_key: anthropic_api_key,
             },
-            voice: Voice {
+            voice: ModelApi {
                 api_url: "https://generativelanguage.googleapis.com".to_string(),
                 api_key: gemini_api_key,
             },
@@ -101,15 +97,15 @@ struct AppState {
 }
 
 impl AppState {
-    /// Who pays for a call of this `kind` that comes with this session;
-    /// nobody on a gateway that charges nobody.
+    /// Who pays for a call that comes with this session; nobody on a
+    /// gateway that charges nobody.
     async fn payer(
         &self,
         session: Option<&str>,
-        kind: &'static str,
+        call: credits::Call,
     ) -> Result<Option<credits::Payer>, ApiError> {
         match &self.plans {
-            Some(plans) => Ok(Some(plans.admit(session, kind).await?)),
+            Some(plans) => Ok(Some(plans.admit(session, call).await?)),
             None => Ok(None),
         }
     }

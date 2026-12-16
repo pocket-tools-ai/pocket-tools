@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 use crate::{
     ApiError,
     credits::{Plans, Purchase},
+    error::Error,
     session,
 };
 
@@ -51,8 +52,13 @@ async fn sign_in(
     State(plans): State<Arc<Plans>>,
     Json(who): Json<SigningIn>,
 ) -> Result<Json<Value>, ApiError> {
-    let signing_in = plans.sessions.sign_in(&who.provider, &who.token).await;
-    let session = signing_in.map_err(|why| ApiError(StatusCode::UNAUTHORIZED, why))?;
+    let signing_in = async {
+        let provider = who.provider.parse()?;
+        plans.sessions.sign_in(provider, &who.token).await
+    };
+    let session = signing_in
+        .await
+        .map_err(|why: Error| ApiError(StatusCode::UNAUTHORIZED, why.to_string()))?;
     Ok(Json(json!({ "session": session })))
 }
 
