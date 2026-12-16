@@ -5,11 +5,11 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
+use base64::{Engine, display::Base64Display, engine::general_purpose::STANDARD as BASE64};
 use bytes::Bytes;
 use p2panda::Topic;
 use reqwest::{StatusCode, header};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::json;
 use tool::BlobHash;
 use tool_relay::{
@@ -37,17 +37,51 @@ pub struct Supabase {
     http: reqwest::Client,
 }
 
+struct Base64(Vec<u8>);
+
+impl Serialize for Base64 {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&Base64Display::new(&self.0, &BASE64))
+    }
+}
+
+impl<'de> Deserialize<'de> for Base64 {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        let bytes = BASE64.decode(text).map_err(serde::de::Error::custom)?;
+        Ok(Base64(bytes))
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 struct StoredOperation {
-    log: String,
+    log: AuthorLog,
     seq: SeqNum,
-    header: String,
-    body: Option<String>,
+    header: Base64,
+    body: Option<Base64>,
+}
+
+impl From<&RelayedOperation> for StoredOperation {
+    fn from(operation: &RelayedOperation) -> Self {
+        StoredOperation {
+            log: operation.log(),
+            seq: operation.seq(),
+            header: Base64(operation.header_bytes()),
+            body: operation.body_bytes().map(Base64),
+        }
+    }
+}
+
+impl StoredOperation {
+    fn decode(&self) -> Result<RelayedOperation, anyhow::Error> {
+        let body = self.body.as_ref().map(|body| body.0.as_slice());
+        RelayedOperation::from_bytes(&self.header.0, body)
+    }
 }
 
 #[derive(Deserialize)]
 struct SyncAnswer {
-    differing: BTreeMap<String, Option<SeqNum>>,
+    differing: BTreeMap<AuthorLog, Option<SeqNum>>,
     operations: Vec<StoredOperation>,
 }
 
@@ -117,80 +151,43 @@ impl Supabase {
     }
 }
 
-fn decode(stored: StoredOperation) -> Result<RelayedOperation, anyhow::Error> {
-    let header = BASE64.decode(stored.header)?;
-    let body = stored.body.map(|body| BASE64.decode(body)).transpose()?;
-    RelayedOperation::from_bytes(&header, body.as_deref())
-}
-
 #[async_trait::async_trait]
 impl OperationRelay for Supabase {
     async fn sync(
         &self,
         ours: &BTreeMap<Topic, Heights>,
     ) -> Result<BTreeMap<Topic, Synced>, anyhow::Error> {
-        let by_hex: BTreeMap<String, Topic> =
-            ours.keys().map(|topic| (topic.to_hex(), *topic)).collect();
-        let ours: BTreeMap<String, BTreeMap<String, SeqNum>> = ours
-            .iter()
-            .map(|(topic, heights)| {
-                let heights = heights
-                    .iter()
-                    .map(|(log, height)| (log.to_string(), *height))
-                    .collect();
-                (topic.to_hex(), heights)
-            })
-            .collect();
-        let answers: BTreeMap<String, SyncAnswer> = self
+        let answers: BTreeMap<Topic, SyncAnswer> = self
             .rpc("sync_operations", json!({ "ours": ours }))
             .await?
             .json()
             .await?;
-        let mut synced = BTreeMap::new();
-        for (topic, answer) in answers {
-            let Some(topic) = by_hex.get(&topic) else {
-                continue;
-            };
-            let mut differing = BTreeMap::new();
-            for (log, height) in answer.differing {
-                differing.insert(log.parse::<AuthorLog>()?, height);
-            }
-            // Anyone may store anything: what does not even decode is left
-            // out, and every device checks the rest.
-            let operations = answer
-                .operations
-                .into_iter()
-                .filter_map(|stored| decode(stored).ok())
-                .collect();
-            synced.insert(
-                *topic,
-                Synced {
-                    differing,
+        Ok(answers
+            .into_iter()
+            .map(|(topic, answer)| {
+                // Anyone may store anything: what does not even decode is left
+                // out, and every device checks the rest.
+                let operations = answer
+                    .operations
+                    .iter()
+                    .filter_map(|stored| stored.decode().ok())
+                    .collect();
+                let synced = Synced {
+                    differing: answer.differing,
                     operations,
-                },
-            );
-        }
-        Ok(synced)
+                };
+                (topic, synced)
+            })
+            .collect())
     }
 
     async fn store(
         &self,
         operations: BTreeMap<Topic, Vec<RelayedOperation>>,
     ) -> Result<(), anyhow::Error> {
-        let operations: BTreeMap<String, Vec<StoredOperation>> = operations
+        let operations: BTreeMap<Topic, Vec<StoredOperation>> = operations
             .iter()
-            .map(|(topic, operations)| {
-                let operations = operations
-                    .iter()
-                    .map(|operation| StoredOperation {
-                        log: operation.log().to_string(),
-                        seq: operation.seq(),
-                        header: BASE64.encode(operation.header_bytes()),
-                        body: operation.body_bytes().map(|body| BASE64.encode(body)),
-                    })
-                    .collect();
-                (topic.to_hex(), operations)
-            })
+            .map(|(topic, operations)| (*topic, operations.iter().map(Into::into).collect()))
             .collect();
         self.rpc("store_operations", json!({ "operations": operations }))
             .await?;

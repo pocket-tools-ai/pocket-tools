@@ -9761,6 +9761,7 @@ dependencies = [
  "bytes",
  "p2panda",
  "p2panda-core",
+ "serde",
  "tool",
 ]
 

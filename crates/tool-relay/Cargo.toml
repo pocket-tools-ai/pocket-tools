@@ -9,6 +9,7 @@ async-trait = "0.1"
 bytes = "1"
 p2panda = { workspace = true }
 p2panda-core = { workspace = true }
+serde = { workspace = true }
 tool = { workspace = true }
 
 [features]

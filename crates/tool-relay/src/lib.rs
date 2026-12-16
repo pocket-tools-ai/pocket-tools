@@ -15,6 +15,7 @@ use p2panda::{
 };
 use p2panda_core::Body;
 pub use p2panda_core::SeqNum;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use tool::BlobHash;
 
 /// One author's log, written `<author>.<log id>`.
@@ -49,6 +50,19 @@ impl FromStr for AuthorLog {
             author: author.parse()?,
             log_id: LogId::from(log_id.parse::<Hash>()?),
         })
+    }
+}
+
+impl Serialize for AuthorLog {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for AuthorLog {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let key = String::deserialize(deserializer)?;
+        key.parse().map_err(serde::de::Error::custom)
     }
 }
 
