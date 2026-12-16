@@ -5,15 +5,13 @@ mod networks;
 mod versions;
 
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     fs, io,
     sync::{Arc, Mutex, MutexGuard, atomic::AtomicBool},
 };
 
 use serde::Serialize;
-use tool::{
-    Author, BlobHash, BundleError, BundleHash, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError,
-};
+use tool::{Author, BlobHash, BundleError, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
@@ -65,7 +63,7 @@ pub struct Tools {
     node: Arc<AppNode>,
     relays: Option<Relays>,
     iroh_relay: Option<RelayUrl>,
-    networks: Arc<tokio::sync::Mutex<Networks>>,
+    networks: Arc<Networks>,
     heard: tokio::sync::mpsc::UnboundedSender<HeardFromTool>,
     compiled: Arc<Mutex<HashMap<NetworkId, Arc<Tool>>>>,
     /// One change to a tool's files or record at a time.
@@ -73,8 +71,6 @@ pub struct Tools {
     /// What each tool's network last said about its versions and change
     /// requests.
     versions_heard: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, Heard>>>,
-    /// The change requests' bundles being waited for.
-    awaited_bundles: Arc<Mutex<HashSet<BundleHash>>>,
     catching_up: Arc<AtomicBool>,
 }
 
@@ -173,7 +169,6 @@ impl Tools {
             compiled: Arc::default(),
             changing: Arc::default(),
             versions_heard: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
-            awaited_bundles: Arc::default(),
             catching_up: Arc::default(),
         };
         (tools, heard_from_tools)
@@ -195,12 +190,10 @@ impl Tools {
     /// kept, but for those something else keeps.
     pub async fn uninstall(&self, tool_id: NetworkId) -> Result<(), ToolsError> {
         let _changing = self.changing.lock().await;
-        self.release(tool_id).await;
         // As recorded, so a tool whose files no longer compile can still go.
         self.record(tool_id)?;
         locked(&self.compiled).remove(&tool_id);
-        // Its databases are in use until its node has delivered and closed.
-        self.closed(tool_id).await;
+        self.shut(tool_id).await;
         fs::remove_dir_all(self.files.network_dir(tool_id)?)?;
         self.node
             .publish(PersonalOp::ToolRemoved {

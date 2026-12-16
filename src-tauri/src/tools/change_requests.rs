@@ -15,11 +15,12 @@ use std::{
 
 use futures::StreamExt;
 use serde::Serialize;
+use tokio::sync::broadcast::error::RecvError;
 use tool::{BundleHash, GENESIS_PATH, HISTORY_DIR, NetworkId, OpHash, Tool, ToolBundle};
 use tool_node::ToolNode;
 use tool_store::{ChangeRequest, RequestState, Version};
 
-use super::{Tools, ToolsError, locked, off_the_runtime, versions::next_version};
+use super::{Tools, ToolsError, off_the_runtime, versions::next_version};
 
 /// How long a catch-up keeps each tool's network open, for the relay to
 /// hand over what it holds.
@@ -123,7 +124,8 @@ impl Tools {
     }
 
     /// Keeps what `node` has now of the tool's versions and change
-    /// requests, and waits for the requests' bundles not here yet.
+    /// requests: it is heard again as blobs arrive, so a request's files
+    /// show once its bundle is here.
     pub(super) async fn hear_versions(
         &self,
         node: &ToolNode,
@@ -135,8 +137,6 @@ impl Tools {
         for request in &requests {
             if self.blobs.has(request.bundle).await {
                 arrived.insert(request.bundle);
-            } else {
-                self.await_bundle(tool_id, request.bundle);
             }
         }
         let heard = Heard {
@@ -147,30 +147,6 @@ impl Tools {
         self.versions_heard
             .send_if_modified(|all| all.insert(tool_id, heard.clone()).as_ref() != Some(&heard));
         Ok(())
-    }
-
-    fn await_bundle(&self, tool_id: NetworkId, bundle: BundleHash) {
-        if !locked(&self.awaited_bundles).insert(bundle) {
-            return;
-        }
-        let tools = self.clone();
-        tokio::spawn(async move {
-            let arriving = async {
-                while !tools.blobs.has(bundle).await {
-                    tokio::time::sleep(Duration::from_millis(500)).await;
-                }
-            };
-            let arrived = tokio::time::timeout(BUNDLE_TIMEOUT, arriving).await.is_ok();
-            // One that has not arrived is waited for again the next time it is
-            // heard of.
-            locked(&tools.awaited_bundles).remove(&bundle);
-            if arrived {
-                tools.versions_heard.send_if_modified(|all| {
-                    all.get_mut(&tool_id)
-                        .is_some_and(|heard| heard.arrived.insert(bundle))
-                });
-            }
-        });
     }
 
     /// The tool's change requests as this device is concerned with them,
@@ -350,12 +326,17 @@ impl Tools {
     ) -> Result<ToolBundle, ToolsError> {
         let arrived = self
             .with_node(tool.clone(), async |node| {
+                // Listening before the first read, so nothing in between
+                // is missed.
+                let mut arrivals = node.blobs().arrived();
                 let waiting = async {
                     loop {
                         if let Ok(Some(files)) = node.blobs().device().read_bundle(bundle).await {
                             return files;
                         }
-                        tokio::time::sleep(Duration::from_millis(250)).await;
+                        if let Err(RecvError::Closed) = arrivals.recv().await {
+                            std::future::pending::<()>().await;
+                        }
                     }
                 };
                 tokio::time::timeout(BUNDLE_TIMEOUT, waiting).await.ok()

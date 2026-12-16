@@ -251,8 +251,12 @@ pub fn run() {
         .expect("the app could not start")
         .run(|app, event| match event {
             tauri::RunEvent::Exit => {
+                let tools = app.state::<tools::Tools>();
                 let node = app.state::<Arc<app_node::AppNode>>();
-                tauri::async_runtime::block_on(node.close());
+                tauri::async_runtime::block_on(async {
+                    tools.close_all().await;
+                    node.close().await;
+                });
             }
             // How macOS, iOS and Android open a file with the app.
             #[cfg(any(target_os = "macos", mobile))]
