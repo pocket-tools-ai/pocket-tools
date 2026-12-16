@@ -1,0 +1,26 @@
+[package]
+name = "relay-verifier"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+# cdylib is the WebAssembly the store-operations Edge Function loads
+# (`just build-store-operations`); rlib is for the tests.
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# What a header's extensions decode to when read as the CBOR they are.
+cbor-core = { version = "0.10.1", features = ["serde"] }
+p2panda-core = { workspace = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# p2panda-core's keys depend on rand, which has no source of randomness on
+# wasm32-unknown-unknown; checking a signature asks for none, so it is given
+# one that always fails.
+getrandom = { version = "0.2", features = ["custom"] }
+
+[dev-dependencies]
+p2panda = { workspace = true }
+
+[lints]
+workspace = true
