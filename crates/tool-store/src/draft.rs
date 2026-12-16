@@ -10,7 +10,7 @@ use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
 
 use crate::{
     ReceivedOp, Rejection, StoreError, ToolStore,
-    operations::{CausalPast, queries},
+    operations::{SeenOps, queries},
     topics, versions,
 };
 
@@ -54,7 +54,7 @@ impl ToolStore {
     /// the tool's author has published a version with the rules it is
     /// written under.
     /// Whatever the payload refers to is valid on this device, so it is
-    /// reachable from the heads the draft builds on.
+    /// seen through the heads the draft builds on.
     pub fn draft(
         &self,
         topic: &TopicId,
@@ -80,12 +80,14 @@ impl ToolStore {
             blobs,
             rules: self.tool().rules_hash(),
         };
-        let causal_past = CausalPast {
+        let seen = queries::seen_from_heads(connection, topic)?;
+        let seen_ops = SeenOps {
             connection,
-            deps: &deps,
+            topic,
+            seen: &seen,
         };
         self.tool()
-            .validate(&topic_type, &not_signed_yet, &causal_past)
+            .validate(&topic_type, &not_signed_yet, &seen_ops)
             .map_err(Rejection::from)?;
         let Op {
             timestamp,

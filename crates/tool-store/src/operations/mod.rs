@@ -11,7 +11,7 @@ use tool::{Op, OpHash, RulesHash, Tool, TopicId};
 use crate::{StoreError, held::validate_woken, topics};
 pub(crate) use queries::StoredOp;
 use validation::ByTheToolsRules;
-pub(crate) use validation::CausalPast;
+pub(crate) use validation::SeenOps;
 
 /// An operation of one of the tool's own topics as it arrives, signed: what
 /// the store keeps of it. Beside what the tool sees of it, where it sits in

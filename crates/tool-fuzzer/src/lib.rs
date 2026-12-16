@@ -176,6 +176,8 @@ fn fuzz_topic(
             rules: tool.rules_hash(),
         };
         let known = references.entry(op_rules.op_type).or_default();
+        // Each is written by someone who has seen every one before it.
+        let everything_kept = topic.heads().to_vec();
         if rng.random_bool(LOOK_FOR_REFERENCES) {
             let found = looked_up(&topic, op_rules.schema, &payload, rng, |payload| {
                 op(OpHash::NOT_SIGNED_YET, payload)
@@ -195,8 +197,8 @@ fn fuzz_topic(
         let op = op(OpHash::from(made_up(rng)), payload.clone());
         let example = describe(&payload, &refs);
 
-        let first = topic.validate(&op);
-        let second = topic.validate(&op);
+        let first = topic.validate(&op, &everything_kept);
+        let second = topic.validate(&op, &everything_kept);
         if first.is_ok() != second.is_ok() {
             findings.problem(
                 format!("{where_}/differs"),
@@ -254,7 +256,7 @@ fn fuzz_topic(
             Ok(()) => {}
         }
         tally.accepted += 1;
-        topic.keep(op);
+        topic.keep(op, &everything_kept);
         for r in &refs {
             let field = field_name(&r.path);
             let shape = generic_path(&r.path);
@@ -390,7 +392,7 @@ fn looked_up(
             paths_by_hash.insert(hash, path);
         }
     }
-    let (_, asked) = topic.validate_watching(&op(tagged));
+    let (_, asked) = topic.validate_watching(&op(tagged), topic.heads());
     asked
         .iter()
         .filter_map(|hash| paths_by_hash.get(hash))

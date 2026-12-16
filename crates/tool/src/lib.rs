@@ -18,6 +18,7 @@ pub use ids::{
     TopicId,
 };
 pub use operations::{
+    causal_past::CausalPast,
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},
     op::Op,
     validation::Rejection,

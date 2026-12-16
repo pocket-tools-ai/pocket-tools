@@ -1,12 +1,12 @@
 //! The steps every operation goes through, in order, before a tool sees it.
 //! Each only reads: what they decide together is written once, as the
-//! operation's status, here.
+//! operation's status and, for a valid one, what is seen through it, here.
 
-mod causal_past;
 mod rules;
+mod seen_ops;
 
 use rusqlite::Connection;
-use tool::{OpHash, RulesHash, Tool};
+use tool::{CausalPast, OpHash, RulesHash, Tool};
 
 use super::queries::{self, BuiltOn, StoredOp};
 use crate::{
@@ -14,7 +14,7 @@ use crate::{
     held::{HeldOps, Verdict, validate_woken},
     topics, versions,
 };
-pub use causal_past::CausalPast;
+pub use seen_ops::SeenOps;
 
 macro_rules! step {
     ($verdict:expr) => {
@@ -66,13 +66,12 @@ impl<'a> ByTheToolsRules<'a> {
         self.validate_held_naming(connection, &self.rules_oldest_first)
     }
 
-    /// An operation of the tool's own topics, step by step: first of all the
-    /// rules that validate it, the ones it names, which the author may not
-    /// have published yet as far as this device knows.
-    fn validate(
+    /// The steps before an operation's own rules are asked: first of all
+    /// finding them, the ones it names, which the author may not have
+    /// published yet as far as this device knows.
+    fn validate_what_it_builds_on(
         &self,
         connection: &Connection,
-        topic_type: &str,
         stored: &StoredOp,
     ) -> Result<Verdict, StoreError> {
         step!(rules::find(self.tool, &self.rules_oldest_first, stored));
@@ -85,22 +84,33 @@ impl<'a> ByTheToolsRules<'a> {
         step!(Verdict::by_what_it_builds_on(built_on.iter().map(
             |built_on| built_on.as_ref().map(|built_on| built_on.status)
         )));
-        step!(rules::validate_dependencies(
+        Ok(rules::validate_dependencies(
             &self.rules_oldest_first,
             stored,
-            &built_on
-        ));
-        let deps: Vec<OpHash> = deps.iter().map(|(dep, _)| *dep).collect();
-        let causal_past = CausalPast {
+            &built_on,
+        ))
+    }
+
+    /// What is seen through an operation its rules accept, seeing only what
+    /// its author had: nothing for one they refuse. Asked once everything it
+    /// builds on is valid.
+    fn validate_by_its_rules(
+        &self,
+        connection: &Connection,
+        topic_type: &str,
+        stored: &StoredOp,
+    ) -> Result<Option<CausalPast>, StoreError> {
+        let seen = queries::seen_by_author_of(connection, stored)?;
+        let seen_ops = SeenOps {
             connection,
-            deps: &deps,
+            topic: &stored.topic,
+            seen: &seen,
         };
-        Ok(
-            match self.tool.validate(topic_type, &stored.op, &causal_past) {
-                Ok(()) => Verdict::Ready,
-                Err(_) => Verdict::Rejected,
-            },
-        )
+        let accepted = self
+            .tool
+            .validate(topic_type, &stored.op, &seen_ops)
+            .is_ok();
+        Ok(accepted.then(|| seen.with(stored.op.author, stored.seq)))
     }
 }
 
@@ -121,12 +131,21 @@ impl HeldOps for ByTheToolsRules<'_> {
         let Some(topic_type) = topics::topic_type(connection, &stored.topic)? else {
             return Ok(None);
         };
-        let status = match self.validate(connection, &topic_type, &stored)? {
+        let seen_through_it = match self.validate_what_it_builds_on(connection, &stored)? {
             Verdict::Waiting => return Ok(None),
-            Verdict::Ready => Status::Valid,
-            Verdict::Rejected => Status::Rejected,
+            Verdict::Rejected => None,
+            Verdict::Ready => self.validate_by_its_rules(connection, &topic_type, &stored)?,
         };
-        queries::set_final_status(connection, hash, status)?;
+        let status = match seen_through_it {
+            Some(seen_through_it) => {
+                queries::set_valid(connection, hash, &seen_through_it)?;
+                Status::Valid
+            }
+            None => {
+                queries::set_rejected(connection, hash)?;
+                Status::Rejected
+            }
+        };
         Ok(Some((StoredOp { status, ..stored }, status)))
     }
 

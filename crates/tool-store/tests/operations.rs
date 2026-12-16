@@ -240,6 +240,31 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
 }
 
 #[tokio::test]
+async fn validate_does_not_see_the_operations_of_another_topic() {
+    let tool = list();
+    let weekly = tool.topics.topic("items", "weekly").unwrap().id;
+    let party = tool.topics.topic("items", "party").unwrap().id;
+    tool.receive(
+        &weekly,
+        &published("marta", 0, "add-item", json!({ "text": "pomes" }), &[]),
+    )
+    .unwrap();
+    tool.receive(
+        &party,
+        &published(
+            "joan",
+            0,
+            "remove-item",
+            json!({ "item": op_hash("marta-0") }),
+            &["marta-0"],
+        ),
+    )
+    .unwrap();
+
+    assert_eq!(tool.logs.whole_logs(&party).unwrap(), Vec::new());
+}
+
+#[tokio::test]
 async fn data_survives_reopening_the_file() {
     let dir = tempfile::tempdir().unwrap();
     let database = dir.path().join("node.db");
