@@ -19,9 +19,13 @@ export function goBack() {
 		-1,
 	);
 	if (topmost) {
-		// A preloader is work under way, which back does not stop.
-		if (!topmost.classList.contains('dialog-preloader'))
-			topmost.f7Modal?.close();
+		// A preloader is work under way, which back does not stop; so is a
+		// modal marked busy, as the plan's sheet is while someone signs in
+		// or buys.
+		const working =
+			topmost.classList.contains('dialog-preloader') ||
+			topmost.dataset.busy !== undefined;
+		if (!working) topmost.f7Modal?.close();
 		return;
 	}
 	// A page whose way back asks first, as the editor's does, marks it.

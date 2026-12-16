@@ -23,24 +23,31 @@ export async function installFrom(url: string) {
 	const iconUrl = URL.createObjectURL(
 		new Blob([new Uint8Array(icon)], { type: iconType }),
 	);
+	let installing = false;
 	f7.dialog
 		.create({
 			title: m.install_title(),
 			cssClass: 'install-dialog',
 			content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong></div>`,
 			buttons: [
-				{
-					text: m.cancel(),
-					onClick: () => backend.tools.cancelInstall(pendingId),
-				},
+				{ text: m.cancel() },
 				{
 					text: m.install_accept(),
 					strong: true,
-					onClick: () =>
-						backend.tools.install(pendingId).then(showTool).catch(failed),
+					onClick: () => {
+						installing = true;
+						backend.tools.install(pendingId).then(showTool).catch(failed);
+					},
 				},
 			],
-			on: { closed: () => URL.revokeObjectURL(iconUrl) },
+			// Cancel, back, or anything else that closes it: what was
+			// fetched for it goes, unless it is being installed.
+			on: {
+				closed: () => {
+					URL.revokeObjectURL(iconUrl);
+					if (!installing) backend.tools.cancelInstall(pendingId);
+				},
+			},
 		})
 		.open();
 }
