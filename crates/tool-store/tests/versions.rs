@@ -9,8 +9,8 @@ use std::{collections::BTreeMap, sync::Arc};
 use serde_json::json;
 use tool::{Author, BundleHash, GenesisNonce, OpHash, RulesHash, Tool, ToolBundle};
 use tool_store::{
-    Database, Op, ReceivedOp, ReceivedVersionOp, Rejection, RequestState, StoreError, StoreEvent,
-    ToolStore, TopicId, VersionOp, WrittenOp,
+    Database, Op, OwnPreviousOp, ReceivedOp, ReceivedVersionOp, Rejection, RequestState,
+    StoreError, StoreEvent, ToolStore, TopicId, VersionOp, WrittenOp,
 };
 
 /// Who made the list.
@@ -377,28 +377,27 @@ fn each_operation_is_validated_by_the_rules_it_names() {
         vec![read.written.rules]
     );
     // What this device writes is under its own bundle's rules.
-    let refused = store.draft(
-        &topic,
-        &author(ANNA),
-        "add-item",
-        json!({ "text": long }),
-        Vec::new(),
-    );
+    let draft = |by: &str, text: &str| {
+        store.draft(
+            &topic,
+            &author(by),
+            "add-item",
+            json!({ "text": text }),
+            Vec::new(),
+        )
+    };
     assert!(matches!(
-        refused,
+        draft("pau", long),
         Err(StoreError::Rejected(Rejection::Rules(_)))
     ));
-    assert!(
-        store
-            .draft(
-                &topic,
-                &author(ANNA),
-                "add-item",
-                json!({ "text": "pa" }),
-                Vec::new(),
-            )
-            .is_ok()
-    );
+    assert!(draft("pau", "pa").is_ok());
+    // Whatever anna writes comes after her refused operation.
+    assert!(matches!(
+        draft(ANNA, "pa"),
+        Err(StoreError::Rejected(Rejection::AfterOwnPreviousOp(
+            OwnPreviousOp::Refused
+        )))
+    ));
 }
 
 #[test]
@@ -439,7 +438,7 @@ fn what_newer_rules_made_waits_for_the_bundle_that_carries_them() {
         store
             .draft(
                 &topic,
-                &author(ANNA),
+                &author("pau"),
                 "add-item",
                 json!({ "text": "un text llarg" }),
                 Vec::new(),

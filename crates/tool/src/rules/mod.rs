@@ -1,22 +1,92 @@
 pub(crate) mod sandbox;
 pub(crate) mod schema;
 
-use std::collections::BTreeMap;
+use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
 use sandbox::Script;
 
-use crate::{Genesis, Manifest, NetworkId, RulesHash, Schema, ToolBundle, TopicId};
+use crate::{Genesis, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, TopicId};
 
-/// Group changes come from p2panda's own group rules, so a tool can react to
-/// them (notify) but cannot define what they look like or when they are
-/// valid, nor write an operation of its own by one of these names.
-pub const GROUP_OP_TYPES: [&str; 5] = [
-    "create-group",
-    "add-member",
-    "remove-member",
-    "promote",
-    "demote",
-];
+// Group changes come from p2panda's own group rules, so a tool can react to
+// them (notify) but cannot define what they look like or when they are
+// valid, nor write an operation of its own by one of these names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GroupOp {
+    CreateGroup,
+    AddMember,
+    RemoveMember,
+    Promote,
+    Demote,
+}
+
+impl GroupOp {
+    const ALL: [GroupOp; 5] = [
+        GroupOp::CreateGroup,
+        GroupOp::AddMember,
+        GroupOp::RemoveMember,
+        GroupOp::Promote,
+        GroupOp::Demote,
+    ];
+
+    pub fn named(op_type: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|group_op| group_op.name() == op_type)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            GroupOp::CreateGroup => "create-group",
+            GroupOp::AddMember => "add-member",
+            GroupOp::RemoveMember => "remove-member",
+            GroupOp::Promote => "promote",
+            GroupOp::Demote => "demote",
+        }
+    }
+}
+
+impl fmt::Display for GroupOp {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name())
+    }
+}
+
+// What a folder under `topics/` may be called: lowercase letters, digits
+// and dashes, the same in every file system and in an address.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Name(String);
+
+impl Name {
+    pub(crate) fn parse(name: &str) -> Result<Self, ProblemKind> {
+        let usable = !name.is_empty()
+            && name
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
+        if usable {
+            Ok(Name(name.to_string()))
+        } else {
+            Err(ProblemKind::InvalidName(name.to_string()))
+        }
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+// Looked up by the text an operation or a call names, which orders as the
+// name does.
+impl Borrow<str> for Name {
+    fn borrow(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for Name {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
+    }
+}
 
 /// The topic every tool has for its own versions, which no tool can declare:
 /// its name is not one a topic type can have.
@@ -25,10 +95,10 @@ pub const VERSIONS_TOPIC_TYPE: &str = "$versions";
 #[derive(Clone, Debug, PartialEq)]
 pub struct TopicType {
     pub private: bool,
-    pub op_types: BTreeMap<String, OpType>,
-    /// The JSON Schema of each kind of short-lived message, which reaches only
-    /// whoever has the tool open and is never stored.
-    pub ephemeral_schemas: BTreeMap<String, Schema>,
+    pub op_types: BTreeMap<Name, OpType>,
+    // Short-lived messages reach only whoever has the tool open and are
+    // never stored: a schema is all their rules.
+    pub ephemeral_schemas: BTreeMap<Name, Schema>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -40,7 +110,7 @@ pub struct OpType {
 #[derive(Clone, Debug, PartialEq)]
 pub enum OpRules {
     DefinedByTool { schema: Schema, validate: Script },
-    GroupManagement,
+    GroupManagement(GroupOp),
 }
 
 /// What a tool's files mean, read once: its manifest, the rules of its topics
@@ -48,22 +118,19 @@ pub enum OpRules {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tool {
     pub manifest: Manifest,
-    /// Today's rules.
-    pub topic_types: BTreeMap<String, TopicType>,
-    /// The earlier rules the bundle carries in `history/`, by the hash of
-    /// their files: what was written under them is still judged by them.
-    pub(crate) history: BTreeMap<RulesHash, BTreeMap<String, TopicType>>,
+    pub topic_types: BTreeMap<Name, TopicType>,
+    // What was written under earlier rules is still judged by them.
+    pub(crate) history: BTreeMap<RulesHash, BTreeMap<Name, TopicType>>,
     pub(crate) rules_hash: RulesHash,
     pub(crate) genesis: Genesis,
-    pub(crate) network_id: NetworkId,
     pub(crate) bundle: ToolBundle,
 }
 
 pub enum OpTypeLookup<'a> {
     DefinedByTool(&'a OpType),
-    /// p2panda's group rules already decided these are valid; the tool may
-    /// still have declared a notify function for them.
-    GroupManagement(Option<&'a OpType>),
+    // p2panda's group rules already decided these are valid; the tool may
+    // still have declared a notify function for them.
+    GroupManagement(GroupOp, Option<&'a OpType>),
 }
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
@@ -100,12 +167,12 @@ impl Tool {
         if self.is_private(topic_type).is_none() {
             return Err(UnknownOpType::TopicType(topic_type.to_string()));
         }
-        Ok(topic_id(&self.network_id, topic_type, key))
+        Ok(topic_id(&self.network_id(), topic_type, key))
     }
 
     /// The topic where the tool's author publishes its versions.
     pub fn versions_topic_id(&self) -> TopicId {
-        topic_id(&self.network_id, VERSIONS_TOPIC_TYPE, "")
+        topic_id(&self.network_id(), VERSIONS_TOPIC_TYPE, "")
     }
 
     /// Whether topics of this type are private by today's rules; `None` if
@@ -127,10 +194,16 @@ impl Tool {
     }
 
     /// The rules with this hash: today's, or earlier ones the bundle
-    /// carries.
-    pub fn rules(&self, rules: &RulesHash) -> Option<&BTreeMap<String, TopicType>> {
+    /// carries. Every tool carries the rules of no files, which have no
+    /// topic type, whether it ever had them or not: there is nothing of
+    /// them to keep under `history/`.
+    pub fn rules(&self, rules: &RulesHash) -> Option<&BTreeMap<Name, TopicType>> {
+        static NO_TOPIC_TYPES: BTreeMap<Name, TopicType> = BTreeMap::new();
         if *rules == self.rules_hash {
             return Some(&self.topic_types);
+        }
+        if *rules == RulesHash::of_no_files() {
+            return Some(&NO_TOPIC_TYPES);
         }
         self.history.get(rules)
     }
@@ -152,8 +225,10 @@ impl Tool {
             .get(topic_type)
             .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()))?;
         let declared = topic.op_types.get(op_type);
-        if topic.private && GROUP_OP_TYPES.contains(&op_type) {
-            return Ok(OpTypeLookup::GroupManagement(declared));
+        if topic.private
+            && let Some(group_op) = GroupOp::named(op_type)
+        {
+            return Ok(OpTypeLookup::GroupManagement(group_op, declared));
         }
         declared
             .map(OpTypeLookup::DefinedByTool)
@@ -192,7 +267,7 @@ impl Tool {
     /// The network the tool's data lives in: named after its genesis, the
     /// same for every version.
     pub fn network_id(&self) -> NetworkId {
-        self.network_id
+        self.genesis.network_id()
     }
 
     pub fn bundle(&self) -> &ToolBundle {

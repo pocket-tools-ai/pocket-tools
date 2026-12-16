@@ -4,14 +4,14 @@ use serde::{Deserialize, Serialize};
 
 use super::{
     ToolBundle,
-    layout::{self, GENESIS_PATH, HISTORY_DIR, TOPICS_DIR, parse_json},
+    layout::{self, GENESIS_PATH, HISTORY_DIR, parse_json},
 };
-use crate::{Author, GenesisNonce, Problem, ProblemKind, RulesHash, Tool};
+use crate::{Author, GenesisNonce, NetworkId, Problem, ProblemKind, RulesHash, Tool};
 
 /// What a tool is from the day it is made, and never changes: the contents
 /// of its `genesis.json`, which every version's bundle carries as it was
-/// first written. The tool is named after it: the hash of that file is the
-/// network its data lives in. Files without one are not a tool.
+/// first written. The tool is named after it: its network is the hash of
+/// what it says. Files without one are not a tool.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Genesis {
@@ -21,6 +21,20 @@ pub struct Genesis {
     /// The rules the tool began with: its first version has them, so a
     /// tool's network can only begin one way.
     pub rules: RulesHash,
+}
+
+impl Genesis {
+    // Named after what the genesis says, not how its file spells it: the
+    // same genesis written with other spaces is the same tool, in the same
+    // network, and every part has a fixed length, so none runs into the
+    // next.
+    pub fn network_id(&self) -> NetworkId {
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(self.author.as_bytes());
+        hasher.update(self.nonce.as_bytes());
+        hasher.update(self.rules.as_bytes());
+        hasher.finalize().into()
+    }
 }
 
 impl ToolBundle {
@@ -68,7 +82,7 @@ impl ToolBundle {
         for (path, contents) in previous.files() {
             if path.starts_with(layout::HISTORY_DIR) {
                 self.files.insert(path.clone(), contents.clone());
-            } else if path.starts_with(layout::TOPICS_DIR) && rules != previous_rules {
+            } else if layout::is_rules_file(path) && rules != previous_rules {
                 self.files.insert(
                     format!("{}{previous_rules}/{path}", layout::HISTORY_DIR),
                     contents.clone(),
@@ -137,7 +151,7 @@ pub(crate) fn history(
         };
         match inside.split_once('/') {
             Some((hash, rest))
-                if rest.starts_with(TOPICS_DIR)
+                if layout::is_rules_file(rest)
                     && let Ok(hash) = hash.parse() =>
             {
                 history

@@ -12,7 +12,7 @@ use tool::{Op, RulesHash, Tool, TopicId};
 use crate::{StoreError, held::validate_woken, topics};
 pub(crate) use queries::StoredOp;
 use validation::ByTheToolsRules;
-pub(crate) use validation::{ReadableOps, readable_under};
+pub(crate) use validation::{ReadableOps, readable_under, validate_after_previous};
 
 /// An operation of one of the tool's own topics as it arrives, signed: what
 /// the store keeps of it. Beside what the tool sees of it, where it sits in
@@ -42,14 +42,11 @@ pub(crate) fn receive(
         return Ok(Vec::new());
     }
     let by_the_tools_rules = ByTheToolsRules::new(tool, connection)?;
-    let mut woken = vec![received.op.hash];
-    // Whoever named it from another topic is refused for that as soon as it
-    // is here, judged or not, as on a device that had it all along.
-    woken.extend(queries::waiting_in_other_topics(
-        connection,
-        topic,
-        &received.op.hash,
-    )?);
+    // Another already at its place in the log, if the author forked it
+    // there, is looked at again with it.
+    let at_its_place =
+        queries::at_place_in_log(connection, topic, &received.op.written.author, received.seq)?;
+    let woken = at_its_place.into_iter().map(|(hash, _)| hash).collect();
     validate_woken(&by_the_tools_rules, connection, woken)
 }
 

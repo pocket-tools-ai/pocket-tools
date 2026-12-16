@@ -9,6 +9,25 @@ pub enum Rejection {
     Rules(#[from] tool::Rejection),
     #[error(transparent)]
     Version(#[from] VersionRejection),
+    #[error(transparent)]
+    AfterOwnPreviousOp(#[from] OwnPreviousOp),
+}
+
+/// Every device judges an author's operation after the one before it in
+/// their log, so what comes after one that is not valid, or that later
+/// rules accepted, would be refused whatever it says.
+#[derive(thiserror::Error, Debug, PartialEq, Eq)]
+pub enum OwnPreviousOp {
+    #[error(
+        "this device's previous operation in the topic was refused, and so is all it writes there after it"
+    )]
+    Refused,
+    #[error("this device's previous operation in the topic has not been judged yet")]
+    Unjudged,
+    #[error(
+        "this device's previous operation in the topic was written under later rules than the ones it runs"
+    )]
+    UnderLaterRules,
 }
 
 #[derive(thiserror::Error, Debug)]

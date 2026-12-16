@@ -5,12 +5,14 @@ use std::{
 
 use rquickjs::{
     Coerced, Context, Ctx, Error, Exception, Function, Module, Object, Runtime, WriteOptions,
-    context::intrinsic, prelude::Opt,
+    allocator::{Allocator, RustAllocator},
+    context::intrinsic,
+    prelude::Opt,
 };
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::{InvalidReference, Limits, SandboxError, TopicContext, Unanswered};
+use super::{InvalidReference, Limits, MAX_LOG_OPS, SandboxError, TopicContext, Unanswered};
 use crate::OpHash;
 
 type CompileIntrinsics = (
@@ -34,6 +36,84 @@ type CallIntrinsics = (
 
 type Stopped = Rc<RefCell<Option<Unanswered>>>;
 
+// QuickJS counts its memory by what the platform's malloc says it handed
+// out, plus an overhead that differs between Apple's platforms and the
+// rest, and collects garbage when that count passes a threshold: a rule
+// could run out of memory on one phone and not on another. So QuickJS is
+// given no limit and never collects on its own, and this allocator refuses
+// what goes over `left`, counting the bytes QuickJS asks for, rounded as
+// `RustAllocator` rounds them: the same on every device.
+struct Budgeted {
+    left: usize,
+}
+
+impl Budgeted {
+    fn take(&mut self, allocated: *mut u8) -> *mut u8 {
+        if allocated.is_null() {
+            return allocated;
+        }
+        // SAFETY: `allocated` was just handed out by `RustAllocator`.
+        let size = unsafe { RustAllocator::usable_size(allocated) };
+        if size > self.left {
+            // SAFETY: as above, and nobody else has it yet.
+            unsafe { RustAllocator.dealloc(allocated) };
+            return std::ptr::null_mut();
+        }
+        self.left -= size;
+        allocated
+    }
+}
+
+// SAFETY: every pointer comes from `RustAllocator` and goes back to it.
+unsafe impl Allocator for Budgeted {
+    fn alloc(&mut self, size: usize) -> *mut u8 {
+        let allocated = RustAllocator.alloc(size);
+        self.take(allocated)
+    }
+
+    fn calloc(&mut self, count: usize, size: usize) -> *mut u8 {
+        let allocated = RustAllocator.calloc(count, size);
+        self.take(allocated)
+    }
+
+    unsafe fn dealloc(&mut self, ptr: *mut u8) {
+        // SAFETY: the caller hands back what this allocator gave.
+        unsafe {
+            self.left += RustAllocator::usable_size(ptr);
+            RustAllocator.dealloc(ptr);
+        }
+    }
+
+    unsafe fn realloc(&mut self, ptr: *mut u8, new_size: usize) -> *mut u8 {
+        // Always moved, so the old and the new are both counted for a
+        // moment, whatever the platform's realloc could do in place.
+        let moved = self.alloc(new_size);
+        if ptr.is_null() || moved.is_null() {
+            return moved;
+        }
+        // SAFETY: the caller hands back what this allocator gave, and
+        // `moved` is a fresh allocation of at least `new_size` bytes.
+        unsafe {
+            let kept = RustAllocator::usable_size(ptr).min(new_size);
+            std::ptr::copy_nonoverlapping(ptr, moved, kept);
+            self.dealloc(ptr);
+        }
+        moved
+    }
+
+    unsafe fn usable_size(ptr: *mut u8) -> usize {
+        // SAFETY: the caller hands over what this allocator gave.
+        unsafe { RustAllocator::usable_size(ptr) }
+    }
+}
+
+fn budgeted_runtime(memory_bytes: usize) -> Result<Runtime, SandboxError> {
+    let runtime = Runtime::new_with_alloc(Budgeted { left: memory_bytes })
+        .map_err(|error| SandboxError::Threw(error.to_string()))?;
+    runtime.set_gc_threshold(usize::MAX);
+    Ok(runtime)
+}
+
 pub(super) fn compile(source: &str) -> Result<Vec<u8>, SandboxError> {
     let runtime = Runtime::new().map_err(|error| SandboxError::Threw(error.to_string()))?;
     let context = Context::custom::<CompileIntrinsics>(&runtime)
@@ -54,7 +134,7 @@ fn in_fresh_runtime<T>(
 ) -> Result<T, SandboxError> {
     // A fresh runtime per call: nothing a module keeps in memory survives
     // into the next call, and the step count always starts from zero.
-    let runtime = Runtime::new().map_err(|error| SandboxError::Threw(error.to_string()))?;
+    let runtime = budgeted_runtime(limits.memory_bytes)?;
     let context = Context::custom::<CallIntrinsics>(&runtime)
         .map_err(|error| SandboxError::Threw(error.to_string()))?;
 
@@ -77,7 +157,6 @@ fn in_fresh_runtime<T>(
             false
         }
     })));
-    runtime.set_memory_limit(limits.memory_bytes);
 
     context.with(|ctx| {
         body(&ctx).map_err(|error| {
@@ -108,22 +187,44 @@ pub(super) fn call(
         run(ctx, bytecode, function, args, ctx_values, context, &stopped)
     });
     // Whatever the rule did after that lookup, it decided nothing.
-    match stopped.take() {
-        Some(unanswered) => Err(unanswered),
-        None => Ok(returned),
+    if let Some(unanswered) = stopped.take() {
+        return Err(unanswered);
     }
+    Ok(returned.and_then(|returned| match returned {
+        Returned::Json(json) => Ok(json),
+        Returned::Promise => Err(SandboxError::Async(function.to_string())),
+    }))
 }
 
 /// Whether the module loads and exports `function`, without calling it.
 pub(super) fn exports(bytecode: &[u8], function: &str, limits: Limits) -> Result<(), SandboxError> {
     let exported = in_fresh_runtime(limits, &Stopped::default(), |ctx| {
         let module = evaluate(ctx, bytecode)?;
-        Ok(module.get::<_, rquickjs::Value>(function)?.is_function())
+        let exported = module.get::<_, rquickjs::Value>(function)?;
+        let Some(exported) = exported.as_function() else {
+            return Ok(Exported::Not);
+        };
+        let made_by: Option<Object> = exported.get("constructor")?;
+        let made_by: Option<String> = match made_by {
+            Some(made_by) => made_by.get("name")?,
+            None => None,
+        };
+        Ok(match made_by.as_deref() {
+            Some("AsyncFunction" | "AsyncGeneratorFunction") => Exported::Async,
+            _ => Exported::Function,
+        })
     })?;
-    if !exported {
-        return Err(SandboxError::NotExported(function.to_string()));
+    match exported {
+        Exported::Function => Ok(()),
+        Exported::Not => Err(SandboxError::NotExported(function.to_string())),
+        Exported::Async => Err(SandboxError::Async(function.to_string())),
     }
-    Ok(())
+}
+
+enum Exported {
+    Function,
+    Async,
+    Not,
 }
 
 fn evaluate<'js>(ctx: &Ctx<'js>, bytecode: &[u8]) -> rquickjs::Result<Object<'js>> {
@@ -143,17 +244,38 @@ fn run<'js>(
     ctx_values: &Map<String, Value>,
     host: &'static dyn TopicContext,
     stopped: &Stopped,
-) -> rquickjs::Result<Value> {
+) -> rquickjs::Result<Returned> {
     let module = evaluate(ctx, bytecode)?;
     let function: Function = module.get(function)?;
     let args = ctx.json_parse(args.to_string())?;
     let lookups = ctx_object(ctx, ctx_values, host, stopped)?;
     let returned: rquickjs::Value = function.call((args, lookups))?;
+    if is_thenable(&returned)? {
+        return Ok(Returned::Promise);
+    }
 
     let Some(json) = ctx.json_stringify(returned)? else {
-        return Ok(Value::Null);
+        return Ok(Returned::Json(Value::Null));
     };
-    serde_json::from_str(&json.to_string()?).map_err(|_| Error::Unknown)
+    serde_json::from_str(&json.to_string()?)
+        .map(Returned::Json)
+        .map_err(|_| Error::Unknown)
+}
+
+enum Returned {
+    Json(Value),
+    // What it resolves to would only be known once the rule had stopped.
+    Promise,
+}
+
+fn is_thenable(returned: &rquickjs::Value<'_>) -> rquickjs::Result<bool> {
+    if returned.is_promise() {
+        return Ok(true);
+    }
+    let Some(object) = returned.as_object() else {
+        return Ok(false);
+    };
+    Ok(object.get::<_, rquickjs::Value>("then")?.is_function())
 }
 
 /// What `host` answers for what the rule named, unless it or an earlier
@@ -205,9 +327,19 @@ fn ctx_object<'js>(
         "getLog",
         Function::new(ctx.clone(), {
             let stopped = stopped.clone();
-            move |ctx: Ctx<'js>, named: Opt<Coerced<String>>, max_ops: Opt<u32>| {
-                let max_ops = max_ops.0.unwrap_or(0) as usize;
-                look_up(&ctx, &stopped, named, |hash| host.get_log(hash, max_ops))
+            move |ctx: Ctx<'js>, named: Opt<Coerced<String>>, n: Opt<rquickjs::Value<'js>>| {
+                let max_ops =
+                    n.0.and_then(|n| n.as_number())
+                        .filter(|n| n.fract() == 0.0 && (1.0..=MAX_LOG_OPS as f64).contains(n));
+                let Some(max_ops) = max_ops else {
+                    return Err(Exception::throw_type(
+                        &ctx,
+                        &format!("getLog(hash, n) takes n, a whole number from 1 to {MAX_LOG_OPS}"),
+                    ));
+                };
+                look_up(&ctx, &stopped, named, |hash| {
+                    host.get_log(hash, max_ops as usize)
+                })
             }
         })?,
     )?;

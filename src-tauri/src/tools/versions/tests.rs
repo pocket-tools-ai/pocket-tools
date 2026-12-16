@@ -46,10 +46,7 @@ async fn making_a_tool_makes_this_device_its_author() {
     let genesis = tool.genesis();
     assert_eq!(genesis.author, marta.author());
     assert_eq!(genesis.rules, tool.rules_hash());
-    assert_eq!(
-        tool.network_id(),
-        NetworkId::of(&tool.files()["genesis.json"])
-    );
+    assert_eq!(tool.network_id(), genesis.network_id());
     assert_eq!(record(&marta, compra).network_id, tool.network_id());
 
     // Its first version is published: it pins the bundle the tool runs.

@@ -59,7 +59,9 @@ export const listTopics = () => call('listTopics');
  * vote), put their hashes in the payload: its rules can then look them up with
  * `ctx.get`, which always answers an operation. A device that gets it before
  * what it names holds it until that arrives and is judged; naming one that
- * was refused or is in another topic refuses it. To carry pictures or
+ * was refused, or one written under later rules, refuses it, and one of
+ * another topic is never answered. Every reason is listed under "When an
+ * operation is refused" in the tool editor's instructions. To carry pictures or
  * files, store each with `storeBlob` and name their hashes in `blobs`: they
  * travel with the operation, and its rules see them as `op.blobs`. In a
  * private topic, each must have been stored for it:

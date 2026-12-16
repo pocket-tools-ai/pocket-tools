@@ -15,7 +15,7 @@ use crate::draft::Began;
 use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, OpHash, Tool, ToolBundle, TopicId,
-    api::{Access, Member, not_stored_for_private_topic},
+    api::{Access, Member, NotStoredForPrivateTopic},
 };
 use tool_store::{
     Call, Database, DatabaseError, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError,
@@ -297,7 +297,7 @@ impl StandIn {
                 return refused(format!("the blob {blob} is not on this device"));
             };
             if in_private_topic && held.private_topic != Some(topic_id) {
-                return refused(not_stored_for_private_topic(blob));
+                return refused(NotStoredForPrivateTopic(*blob).to_string());
             }
         }
         let store = &self.store;

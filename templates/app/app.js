@@ -10,14 +10,19 @@ const itemsTopic = await topic('items');
 // ---- What each type of topic works out from its operations ----
 
 // The rules let only an item's author edit or remove it, so every operation
-// that reaches the log can be applied as it comes.
+// that reaches the log can be applied. Items first: operations are in the
+// order of their authors' clocks, and an edit from a phone whose clock is
+// behind can come before the item it is about.
 function itemsFrom(ops) {
 	const byHash = new Map();
 	for (const op of ops) {
-		const { payload } = op;
 		if (op.type === 'add-item') {
-			byHash.set(op.hash, { hash: op.hash, author: op.author, text: payload.text.trim(), done: false });
-		} else if (op.type === 'edit-item') {
+			byHash.set(op.hash, { hash: op.hash, author: op.author, text: op.payload.text.trim(), done: false });
+		}
+	}
+	for (const op of ops) {
+		const { payload } = op;
+		if (op.type === 'edit-item') {
 			const item = byHash.get(payload.item);
 			if (item) item.text = payload.text.trim();
 		} else if (op.type === 'check-item') {

@@ -1,7 +1,7 @@
 use rusqlite::types::{FromSql, FromSqlError, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 
-/// Whether the processors have judged an operation. `Valid` and `Rejected`
-/// are final.
+/// Whether this device has judged an operation. `Valid` and `Rejected` are
+/// final.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Status {
     Received,

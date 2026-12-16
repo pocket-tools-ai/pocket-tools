@@ -251,17 +251,24 @@ fn an_op_naming_one_that_ends_up_refused_is_refused() {
     assert!(chain.is_refused("joan-0"));
 }
 
+// A device that does not follow the other topic never learns where the
+// operation is, so none may answer for it: every device holds it alike.
 #[test]
-fn an_op_naming_one_of_another_topic_is_refused_once_that_arrives() {
+fn an_op_naming_one_of_another_topic_waits_for_ever() {
     let chain = chain();
     let elsewhere = chain.store.topics.topic("items", "elsewhere").unwrap().id();
-    chain.receive(steps(&chain, "joan", 0, "marta-1"));
+    chain.receive(steps(&chain, "joan", 0, "marta-0"));
     assert!(chain.is_held("joan-0"));
 
-    // Not judged there yet: where it is says enough.
-    let martas = adds(&chain, "marta", 1, "pa");
-    chain.store.receive(&elsewhere, &martas).unwrap();
-    assert!(chain.is_refused("joan-0"));
+    chain
+        .store
+        .receive(&elsewhere, &adds(&chain, "marta", 0, "pa"))
+        .unwrap();
+    assert!(chain.is_held("joan-0"));
+
+    // Nor is the versions topic's own.
+    chain.receive(steps(&chain, "anna", 0, "version-1"));
+    assert!(chain.is_held("anna-0"));
     assert!(chain.valid().is_empty());
 }
 
@@ -312,13 +319,61 @@ fn a_draft_names_only_operations_this_device_has_valid_in_its_topic() {
         .store
         .receive(&elsewhere, &adds(&chain, "anna", 0, "oli"))
         .unwrap();
-    assert_eq!(
-        refused_by_rules(names("anna-0")),
-        Some(InvalidReference::NamesOpOfAnotherTopic(op_hash("anna-0")))
-    );
+    assert!(matches!(
+        names("anna-0"),
+        Err(StoreError::NamesMissingOp(MissingOp(missing))) if missing == op_hash("anna-0")
+    ));
 
     assert_eq!(
         refused_by_rules(draft(json!("pomes"))),
         Some(InvalidReference::NamesNoOp("pomes".to_string()))
     );
+}
+
+/// What `by` signed at `seq` beside `{by}-{seq}`, forking their log there:
+/// called `{by}-{seq}-fork`.
+fn forks(chain: &Chain, by: &str, seq: u64, text: &str) -> ReceivedOp {
+    let mut fork = adds(chain, by, seq, text);
+    let name = format!("{by}-{seq}-fork");
+    fork.op.hash = op_hash(&name);
+    fork.op.written.blobs = vec![blob_of(&name)];
+    fork
+}
+
+#[test]
+fn a_log_forked_before_it_is_judged_is_refused_from_the_fork_on_whatever_comes_first() {
+    let arrivals = [
+        ["marta-1", "marta-1-fork", "marta-2", "marta-0"],
+        ["marta-2", "marta-1-fork", "marta-1", "marta-0"],
+        ["marta-1-fork", "marta-2", "marta-1", "marta-0"],
+    ];
+    for order in arrivals {
+        let chain = chain();
+        for name in order {
+            chain.receive(match name {
+                "marta-0" => adds(&chain, "marta", 0, "pomes"),
+                "marta-1" => adds(&chain, "marta", 1, "pa"),
+                "marta-1-fork" => forks(&chain, "marta", 1, "oli"),
+                _ => adds(&chain, "marta", 2, "sal"),
+            });
+        }
+        assert_eq!(chain.valid(), ops(&["marta-0"]), "{order:?}");
+        for refused in ["marta-1", "marta-1-fork", "marta-2"] {
+            assert!(chain.is_refused(refused), "{refused} in {order:?}");
+        }
+    }
+}
+
+// A valid operation is never taken back: the rules of others may have read
+// it. Only what was not judged yet goes with the fork.
+#[test]
+fn a_fork_found_after_the_first_was_valid_refuses_the_rest() {
+    let chain = chain();
+    chain.receive(adds(&chain, "marta", 0, "pomes"));
+    chain.receive(adds(&chain, "marta", 1, "pa"));
+    chain.receive(forks(&chain, "marta", 1, "oli"));
+    chain.receive(adds(&chain, "marta", 2, "sal"));
+    assert_eq!(chain.valid(), ops(&["marta-0", "marta-1"]));
+    assert!(chain.is_refused("marta-1-fork"));
+    assert!(chain.is_refused("marta-2"));
 }

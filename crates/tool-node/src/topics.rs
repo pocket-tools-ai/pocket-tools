@@ -6,9 +6,9 @@ use std::sync::Arc;
 use serde_json::Value;
 use tool::{
     Author, BlobHash, LogId, OpHash, TopicId,
-    api::{Log, LoggedOp, TopicLog},
+    api::{LoggedOp, TopicLog},
 };
-use tool_store::{Logs, StoreError, ToolStore, Topic};
+use tool_store::{Log, Logs, StoreError, ToolStore, Topic};
 
 use crate::{
     Blobs, Envelope, ToolNodeError,

@@ -15,8 +15,10 @@ byte for byte from then on.
 { "author": "<device public key, 64 hex>", "nonce": "<32 hex>", "rules": "<hash of the rules files it began with>" }
 ```
 
-- **The tool's network is the hash of that file.** Any version's bundle is
-  enough to work it out, the same way.
+- **The tool's network is the hash of what that file says**: its author's
+  key, its nonce and its rules, as bytes, one after the other. Any
+  version's bundle is enough to work it out, the same way, and the same
+  genesis written with other spaces is the same tool.
 - **The tool's id is its network's**, written as 64 lowercase hex: the same
   on every device that has it. Its data's folder, its record in the
   personal space and its URLs (`tool://localhost/<id>/…`) go by it. A
@@ -28,8 +30,8 @@ byte for byte from then on.
 - `rules` is what the tool began with. The first version must have those
   rules, so a tool's network can only begin one way. A bundle must still
   hold them, as today's or under `history/`. Rules with no topic type have
-  no files to keep there, so a tool that began with no topics carries them
-  by having begun so, and can still get topics later.
+  no files to keep there, so every tool carries them: one that began with
+  no topics, or dropped them all for a while, can still get topics later.
 - `manifest.json` is free to change: name and icon belong to each version.
 - Files without a genesis are not a tool, only files: they do not compile.
   Whoever makes a tool of them writes its genesis first: the editor when a
@@ -45,7 +47,7 @@ Every tool's network has one topic the tool doesn't declare, `$versions`
 (no topic type of a tool can have that name). Its rules are the app's own, the
 same for every tool:
 
-- The author writes `version`: `{ "bundle": <hash of the bundle>, "rules": <hash of the files under topics/> }`,
+- The author writes `version`: `{ "bundle": <hash of the bundle>, "rules": <hash of the files under topics/ but notify.js> }`,
   naming the bundle as its one blob (see [Blobs](blobs.md)): the bundle travels
   with the version.
 - Anyone else writes `change-request` (see [Change requests](#change-requests)).
@@ -67,17 +69,26 @@ A device judges a received operation in this order:
    - No version with them has arrived, or they aren't in this device's
      bundle (the operation is newer than the bundle): it waits.
    - It names no rules: rejected.
-2. Dependencies, as before.
-3. **It can't build on what later rules accepted.** Neither what it depends
-   on nor its author's previous operation may have been written after more
-   rule changes than itself. Otherwise anybody could get around tightened
-   rules by writing under the old ones.
+2. Its author's previous operation in the topic must be valid; until it
+   has arrived and been judged, this one waits.
+3. **It can't build on what later rules accepted.** Neither its author's
+   previous operation nor one its rule reads with `ctx.get` or `ctx.getLog`
+   may have been written after more rule changes than itself. Otherwise
+   anybody could get around tightened rules by writing under the old ones.
 4. Schema and `validate.js`, **of the rules it was written under**. One
    named like a change of who is in a private topic (`create-group`,
    `add-member`, `remove-member`, `promote`, `demote`) is refused, written
    here or received: those changes are p2panda's spaces' alone, and reach
    a tool as who is in the space, never as its operations. A tool may still
    have a `notify.js` for them.
+
+Every reason an operation is refused is listed in one place, under "When
+an operation is refused" in the tool editor's instructions
+(`crates/tool-editor/src/instructions.md`).
+
+A `notify.js` is not part of the rules: it doesn't count in their hash,
+isn't kept under `history/`, and today's shows whatever was written,
+under any rules.
 
 So new rules are never applied to what was written before them, and a device
 that hasn't got the newest version keeps writing operations everybody accepts.
@@ -90,7 +101,10 @@ told, and tries again in a moment. Nothing waits for the author's versions.
 the tool's past, which is how the rules an operation names also say when it
 was written. A version that returns to rules the tool had before is refused
 by every device, and a bundle whose `history/` holds its own rules doesn't
-compile. Undoing a rule change takes rules that differ in something.
+compile. Undoing a rule change takes rules that differ in something. The
+one exception is having no topic type at all: nothing can be written under
+those rules, so where they come in the tool's past says nothing, and a tool
+may drop all its topics more than once.
 
 ## Earlier rules travel in the bundle
 
@@ -311,11 +325,12 @@ name.
   loses who wrote them and breaks the hashes payloads refer to each other
   by; keeping them as they were means a network accepting another's
   operations. Moving data between tools is a design of its own, for later.
-- **An author who signs two conflicting versions.** Two first versions must
-  both have the rules the genesis names, so they can only differ in look and
-  data flows either way. But an author who bypasses the app can still sign
-  two later ones with different rules. A device keeps the one it saw first and
-  drops the other without telling anybody. Noticing it and freezing the tool
-  is its own piece of work.
+- **An author who signs two conflicting versions.** Two operations at one
+  place in an author's log, in `$versions` or in any of the tool's topics,
+  are both refused, with everything after them in that log: which one
+  counts can't depend on which a device got first. But one a device already
+  judged valid before the other arrived stays valid there, since others may
+  have built on it. Telling anybody, and freezing the tool, is its own piece
+  of work.
 - **Tools made before this.** They have no author and their operations name no
   version. There is no path from them: development data has to be wiped.

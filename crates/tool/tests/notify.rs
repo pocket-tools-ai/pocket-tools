@@ -1,5 +1,5 @@
 use serde_json::json;
-use tool::{Author, LargeIcon, NoContext, NotifyError, Tool, ToolBundle, WrittenOp};
+use tool::{Author, LargeIcon, NoContext, NotifyError, Op, OpHash, Tool, ToolBundle, WrittenOp};
 
 /// A list of words that tells of each word someone else adds.
 fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
@@ -49,15 +49,89 @@ fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
         .unwrap()
 }
 
-/// An operation Marta wrote under `tool`'s rules.
-fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> WrittenOp {
-    WrittenOp {
-        author: marta(),
-        op_type: op_type.to_string(),
-        payload,
-        blobs: Vec::new(),
-        rules: tool.rules_hash(),
+/// An operation Marta signed under `tool`'s rules.
+fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
+    Op {
+        hash: OpHash::of(payload.to_string().as_bytes()),
+        timestamp: 1_700_000_000_000_000,
+        written: WrittenOp {
+            author: marta(),
+            op_type: op_type.to_string(),
+            payload,
+            blobs: Vec::new(),
+            rules: tool.rules_hash(),
+        },
     }
+}
+
+#[test]
+fn sees_what_the_signature_gave_the_operation() {
+    let signed = [(
+        "topics/words/ops/mark-learned/notify.js",
+        "export function notify(op) { return { title: op.hash, body: String(op.timestamp) }; }",
+    )];
+    let tool = word_list(false, &signed);
+    let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
+    let shown = tool
+        .notify("words", &learned, &NoContext, &guillem())
+        .unwrap()
+        .unwrap();
+    assert_eq!(shown.title, learned.hash.to_string());
+    assert_eq!(shown.body, learned.timestamp.to_string());
+}
+
+#[test]
+fn notifications_are_not_rules() {
+    let tool = word_list(false, &[]);
+    let quieter = word_list(
+        false,
+        &[(
+            "topics/words/ops/add-word/notify.js",
+            "export function notify() { return null; }",
+        )],
+    );
+    let louder = word_list(
+        false,
+        &[(
+            "topics/words/ops/mark-learned/notify.js",
+            "export function notify() { return { title: 'Paraules', body: 'Apresa' }; }",
+        )],
+    );
+    assert_eq!(quieter.rules_hash(), tool.rules_hash());
+    assert_eq!(louder.rules_hash(), tool.rules_hash());
+
+    // What was written under earlier rules is shown by today's notify.js.
+    let later = ToolBundle::new(
+        tool.files()
+            .iter()
+            .filter(|(path, _)| !path.starts_with("genesis.json"))
+            .map(|(path, contents)| (path.clone(), contents.clone()))
+            .chain([(
+                "topics/words/ops/add-word/notify.js".to_string(),
+                b"export function notify() { return { title: 'Ara', body: 'nou' }; }".to_vec(),
+            )])
+            .chain([(
+                "topics/words/ops/add-word/validate.js".to_string(),
+                b"export function validate(op) { return op.payload.word.length < 9; }".to_vec(),
+            )])
+            .collect(),
+    )
+    .unwrap()
+    .as_version_after(&tool)
+    .compile()
+    .unwrap();
+    assert!(
+        later
+            .files()
+            .keys()
+            .all(|path| !(path.starts_with("history/") && path.ends_with("notify.js")))
+    );
+    let earlier = op(&tool, "add-word", json!({ "word": "poma" }));
+    let shown = later
+        .notify("words", &earlier, &NoContext, &guillem())
+        .unwrap()
+        .unwrap();
+    assert_eq!(shown.title, "Ara");
 }
 
 fn marta() -> Author {

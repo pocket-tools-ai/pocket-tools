@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tool::{BundleError, OpRules, Problem, ProblemKind, Tool, ToolBundle, ToolError};
+use tool::{BundleError, GroupOp, OpRules, Problem, ProblemKind, Tool, ToolBundle, ToolError};
 
 const MAX_UNPACKED_BYTES: u64 = 1024 * 1024;
 
@@ -161,7 +161,8 @@ fn changing_the_rules_changes_the_network() {
     .unwrap();
     assert_ne!(original.network_id(), stricter.network_id());
     assert_ne!(original.network_id(), made_private.network_id());
-    assert_ne!(original.network_id(), with_notify_removed.network_id());
+    // A notification is not a rule.
+    assert_eq!(original.network_id(), with_notify_removed.network_id());
 }
 
 #[test]
@@ -264,7 +265,7 @@ fn group_ops_can_be_notified_but_not_redefined() {
     let tool = read(notified).unwrap();
     assert_eq!(
         tool.topic_types["words"].op_types["add-member"].rules,
-        OpRules::GroupManagement
+        OpRules::GroupManagement(GroupOp::AddMember)
     );
 
     let redefined = with_file(private, "topics/words/ops/add-member/schema.json", "{}");

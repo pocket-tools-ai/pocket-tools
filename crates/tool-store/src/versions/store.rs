@@ -28,9 +28,11 @@ CREATE TABLE IF NOT EXISTS version_ops (
     rules TEXT,
     -- The change request a version accepts or a decline turns down, or the
     -- version a change request was made on.
-    refers_to TEXT,
-    UNIQUE (author, seq)
+    refers_to TEXT
 );
+-- Not unique: an author who signs two operations at one place in their log
+-- forks it, and both are kept to be refused.
+CREATE INDEX IF NOT EXISTS version_ops_in_log ON version_ops (author, seq);
 CREATE INDEX IF NOT EXISTS version_ops_by_what_they_refer_to ON version_ops (refers_to);
 ";
 
@@ -148,18 +150,20 @@ fn valid_with_hash(
     Ok(with_hash(connection, hash)?.filter(|stored| stored.status == Status::Valid))
 }
 
-fn status_in_log(
+/// The operations at this place in the author's log, in the order they
+/// arrived: more than one where the author forked it.
+fn at_place_in_log(
     connection: &Connection,
     author: &Author,
     seq: u64,
-) -> Result<Option<Status>, DatabaseError> {
-    Ok(connection
-        .query_row(
-            "SELECT status FROM version_ops WHERE author = ?1 AND seq = ?2",
-            params![author.to_string(), seq],
-            |row| row.get(0),
-        )
-        .optional()?)
+) -> Result<Vec<(OpHash, Status)>, DatabaseError> {
+    let mut query = connection.prepare_cached(
+        "SELECT hash, status FROM version_ops WHERE author = ?1 AND seq = ?2 ORDER BY position",
+    )?;
+    let rows = query.query_map(params![author.to_string(), seq], |row| {
+        Ok((hex_column(row, 0)?, row.get(1)?))
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
 }
 
 /// Every version the author published that this device has, oldest first. One
@@ -174,7 +178,8 @@ fn published(connection: &Connection, genesis: &Genesis) -> Result<Vec<Version>,
 }
 
 /// Each set of rules the tool has had, oldest first. Rules never come back
-/// once replaced, so each has one place here.
+/// once replaced, so each has one place here, but for the rules of no
+/// files, under which nothing is written.
 pub(crate) fn rules_in_order(
     connection: &Connection,
     genesis: &Genesis,
@@ -273,7 +278,10 @@ fn validate(
             if in_order.is_empty() && *rules != genesis.rules {
                 return Ok(Err(VersionRejection::NotTheGenesisRules));
             }
-            if in_order.last() != Some(rules) && in_order.contains(rules) {
+            // Nothing is written under the rules of no files, so where they
+            // come in the tool's past says nothing.
+            let came_back = in_order.last() != Some(rules) && in_order.contains(rules);
+            if came_back && *rules != RulesHash::of_no_files() {
                 return Ok(Err(VersionRejection::RulesCameBack));
             }
             if let Some(accepted) = accepts
@@ -305,25 +313,32 @@ impl HeldOps for ByTheAppsRules<'_> {
         if status.is_final() {
             return Ok(None);
         }
-        let previous_in_log = match received.seq.checked_sub(1) {
-            Some(previous) => Some(status_in_log(connection, &received.author, previous)?),
-            None => None,
-        };
-        let referred_to = match received.op.refers_to() {
-            Some(referred) => Some(with_hash(connection, &referred)?.map(|stored| stored.status)),
-            None => None,
-        };
-        let status =
-            match Verdict::by_what_it_builds_on(previous_in_log.into_iter().chain(referred_to)) {
-                Verdict::Waiting => return Ok(None),
-                Verdict::Rejected => Status::Rejected,
-                Verdict::Ready => {
-                    match validate(connection, self.genesis, &received.author, &received.op)? {
-                        Ok(()) => Status::Valid,
-                        Err(_) => Status::Rejected,
-                    }
+        // Two operations the author signed at one place in their log are
+        // both refused, with all after them: otherwise which one counts
+        // would depend on which a device got first.
+        let forked = at_place_in_log(connection, &received.author, received.seq)?.len() > 1;
+        let mut builds_on = Vec::new();
+        if let Some(previous) = received.seq.checked_sub(1) {
+            let previous = at_place_in_log(connection, &received.author, previous)?;
+            if previous.is_empty() {
+                builds_on.push(None);
+            }
+            builds_on.extend(previous.into_iter().map(|(_, status)| Some(status)));
+        }
+        if let Some(referred) = received.op.refers_to() {
+            builds_on.push(with_hash(connection, &referred)?.map(|stored| stored.status));
+        }
+        let status = match Verdict::by_what_it_builds_on(builds_on) {
+            _ if forked => Status::Rejected,
+            Verdict::Waiting => return Ok(None),
+            Verdict::Rejected => Status::Rejected,
+            Verdict::Ready => {
+                match validate(connection, self.genesis, &received.author, &received.op)? {
+                    Ok(()) => Status::Valid,
+                    Err(_) => Status::Rejected,
                 }
-            };
+            }
+        };
         connection.execute(
             "UPDATE version_ops SET status = ?1 WHERE hash = ?2",
             params![status, received.hash.to_string()],
@@ -356,8 +371,8 @@ impl HeldOps for ByTheAppsRules<'_> {
 
 /// Takes in an operation of the versions topic, whoever published it and in
 /// whatever order it arrives, and validates everything that was waiting for
-/// it. Gives those that became valid, in the order they did, for
-/// `VersionsStore::announce`. An operation this device already has changes
+/// it. Gives those that became valid, in the order they did, each told as
+/// `became_valid` says. An operation this device already has changes
 /// nothing.
 pub(crate) fn receive(
     connection: &Connection,
@@ -391,7 +406,11 @@ pub(crate) fn receive(
     if inserted == 0 {
         return Ok(Vec::new());
     }
-    validate_woken(&ByTheAppsRules { genesis }, connection, vec![received.hash])
+    // Another already at its place in the log, if the author forked it
+    // there, is looked at again with it.
+    let at_its_place = at_place_in_log(connection, &received.author, received.seq)?;
+    let woken = at_its_place.into_iter().map(|(hash, _)| hash).collect();
+    validate_woken(&ByTheAppsRules { genesis }, connection, woken)
 }
 
 pub(crate) fn became_valid(received: ReceivedVersionOp) -> StoreEvent {

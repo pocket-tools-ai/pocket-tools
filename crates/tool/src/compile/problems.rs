@@ -40,6 +40,8 @@ pub enum ProblemKind {
     InvalidScript(String),
     #[error("does not export a function called {0}")]
     NotExported(String),
+    #[error("exports {0} as an async function: it must return its answer synchronously")]
+    AsyncExport(String),
     #[error("could not be loaded: it {0}")]
     FailedToLoad(String),
     #[error(
@@ -53,7 +55,7 @@ pub enum ProblemKind {
     #[error("holds rules that do not hash to its name")]
     HistoryMismatch,
     #[error(
-        "is not a file a tool can contain under history/: only earlier rules, as history/<hash>/topics/…"
+        "is not a file a tool can contain under history/: only earlier rules, as history/<hash>/topics/…, and no notify.js"
     )]
     UnexpectedHistoryFile,
     #[error("holds today's rules: rules that were replaced can't come back as they were")]
@@ -88,6 +90,7 @@ impl From<SandboxError> for ProblemKind {
         match error {
             SandboxError::InvalidSource(reason) => ProblemKind::InvalidScript(reason),
             SandboxError::NotExported(function) => ProblemKind::NotExported(function),
+            SandboxError::Async(function) => ProblemKind::AsyncExport(function),
             other => ProblemKind::FailedToLoad(other.to_string()),
         }
     }

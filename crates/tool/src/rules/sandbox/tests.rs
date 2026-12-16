@@ -1,5 +1,6 @@
 use super::{
-    InvalidReference, Limits, MissingOp, NoContext, SandboxError, TopicContext, Unanswered, quickjs,
+    InvalidReference, Limits, MAX_LOG_OPS, MissingOp, NoContext, SandboxError, TopicContext,
+    Unanswered, quickjs,
 };
 use serde_json::{Map, Value, json};
 
@@ -204,6 +205,75 @@ fn the_step_budget_gives_the_same_verdict_every_run() {
     let first_run = verdicts();
     assert!(first_run.contains(&true) && first_run.contains(&false));
     assert_eq!(first_run, verdicts());
+}
+
+#[test]
+fn the_memory_budget_gives_the_same_verdict_every_run() {
+    let source = "export function validate() {
+        const kept = [];
+        for (let i = 0; i < 400; i++) kept.push(new Uint8Array(1000 + i));
+        return kept.length > 0;
+    }";
+    let verdicts = || -> Vec<bool> {
+        (0..60)
+            .map(|step| {
+                let limits = Limits {
+                    steps: 1_000_000,
+                    memory_bytes: 100_000 + step * 50_000,
+                };
+                call_with(source, "validate", json!({}), &NoContext, limits).is_ok()
+            })
+            .collect()
+    };
+    let first_run = verdicts();
+    assert!(first_run.contains(&true) && first_run.contains(&false));
+    assert_eq!(first_run, verdicts());
+}
+
+#[test]
+fn async_rules_are_refused() {
+    for source in [
+        "export async function validate() { return true; }",
+        "export function validate() { return Promise.resolve(true); }",
+        "export function validate() { return { then(resolve) { resolve(true); } }; }",
+    ] {
+        assert_eq!(
+            call(source, "validate", json!({})),
+            Err(SandboxError::Async("validate".to_string())),
+            "{source}"
+        );
+    }
+    let bytecode = quickjs::compile("export async function validate() { return true; }").unwrap();
+    assert_eq!(
+        quickjs::exports(&bytecode, "validate", LIMITS),
+        Err(SandboxError::Async("validate".to_string()))
+    );
+}
+
+#[test]
+fn get_log_takes_how_many_it_reads() {
+    let payload = json!({ "payload": { "about": the_one_op() } });
+    let reads = |n: &str| {
+        let source = format!(
+            "export function validate(op, ctx) {{ return ctx.getLog(op.payload.about{n}).length; }}"
+        );
+        call_with(&source, "validate", payload.clone(), &OneOpPast, LIMITS)
+    };
+    assert_eq!(reads(", 1"), Ok(json!(1)));
+    assert_eq!(reads(&format!(", {MAX_LOG_OPS}")), Ok(json!(3)));
+    for n in [
+        "",
+        ", 0",
+        ", 2.5",
+        ", '2'",
+        &format!(", {}", MAX_LOG_OPS + 1),
+    ] {
+        assert!(
+            matches!(reads(n), Err(SandboxError::Threw(_))),
+            "{n}: {:?}",
+            reads(n)
+        );
+    }
 }
 
 #[test]
