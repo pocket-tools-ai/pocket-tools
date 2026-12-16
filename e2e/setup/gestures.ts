@@ -1,0 +1,107 @@
+import { type App, UI_TIMEOUT } from './app.ts';
+
+export async function openToolMenu(app: App) {
+	// The WebDriver server's right click sends no contextmenu event, which is
+	// what a right click opens the menu with.
+	const tile = await app.$('tool-tile');
+	await app.browser.execute(
+		tile =>
+			tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
+		tile,
+	);
+}
+
+type ToolAction = 'delete' | 'share' | 'edit' | 'manage';
+
+// The WebDriver server clicks the element itself, and a menu item is tapped
+// on its link.
+export const toolMenuItem = (app: App, action: ToolAction) =>
+	app.browser.$(`[data-testid="tool-menu-${action}"] .item-link`);
+
+/** What a right click on the tool offers, in a menu over its tile. */
+export async function toolAction(app: App, action: ToolAction) {
+	await openToolMenu(app);
+	await toolMenuItem(app, action).click();
+}
+
+/** Taps the arrow at the top of the page, as a person does: the app keeps
+ * no browser history, so the driver's own back goes nowhere. */
+export async function goBack(app: App) {
+	await app.browser.$('.page-current .navbar .back').click();
+}
+
+export function dialog(app: App) {
+	return app.browser.$('.dialog.modal-in');
+}
+
+const LAUNCHER_WINDOW = 'main';
+
+export async function toolWindow(app: App) {
+	const windows = await app.browser.getWindowHandles();
+	return windows.find(window => window.startsWith('tool-'));
+}
+
+/** Waits for the tool to show in its own window, as on a desktop, and goes
+ * back to driving the launcher's. */
+export async function untilToolShown(app: App, timeout = UI_TIMEOUT) {
+	await app.browser.waitUntil(
+		async () => (await toolWindow(app)) !== undefined,
+		{ timeout, timeoutMsg: 'the tool never got its window' },
+	);
+	await app.browser.switchToWindow((await toolWindow(app))!);
+	await app.$('tool-frame').waitForDisplayed({ timeout });
+	await app.browser.switchToWindow(LAUNCHER_WINDOW);
+}
+
+/** As a person closes the tool's window. */
+export async function leaveTool(app: App) {
+	await app.browser.switchToWindow((await toolWindow(app))!);
+	await app.browser.closeWindow();
+	await app.browser.switchToWindow(LAUNCHER_WINDOW);
+	await app.browser.waitUntil(
+		async () => (await toolWindow(app)) === undefined,
+		{ timeoutMsg: "the tool's window never closed" },
+	);
+}
+
+export async function openTool(app: App) {
+	await app.$('tool-tile').click();
+	await untilToolShown(app);
+}
+
+/** Does `use` inside the tool itself, as a person touching its screen, and
+ * goes back to driving the launcher's window. */
+export async function inTool<T>(app: App, use: () => Promise<T>): Promise<T> {
+	await app.browser.switchToWindow((await toolWindow(app))!);
+	await app.browser.switchFrame(app.$('tool-frame'));
+	try {
+		return await use();
+	} finally {
+		await app.browser.switchFrame(null);
+		await app.browser.switchToWindow(LAUNCHER_WINDOW);
+	}
+}
+
+/** Says yes when the app asks whether to install a shared tool. Someone's
+ * tool is only offered once its author's versions arrived, through the
+ * relay. */
+export async function agreeToInstall(app: App, timeout = UI_TIMEOUT) {
+	// The checking dialog may still be fading out.
+	const buttons = () =>
+		app.browser.$$('.install-dialog.modal-in:not(.modal-out) .dialog-button');
+	await app.browser.waitUntil(async () => (await buttons().length) === 2, {
+		timeout,
+		timeoutMsg: 'the app never asked whether to install the tool',
+	});
+	await buttons()[1].click();
+}
+
+/** The link to the app's tool, as sharing it from the launcher gives it and
+ * as a desktop app gets it: the web link opens the website, which hands the
+ * app its own kind of link. */
+export async function sharedLink(app: App): Promise<string> {
+	const webLink = await app.browser.execute(() =>
+		window.toolApiForTests.shareLink(),
+	);
+	return `einesdebutxaca://install${new URL(webLink).search}`;
+}

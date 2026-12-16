@@ -1,0 +1,93 @@
+import { execFileSync } from 'node:child_process';
+import {
+	cpSync,
+	mkdirSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
+import path from 'node:path';
+
+const SHOPPING_LIST = path.join(
+	import.meta.dirname,
+	'..',
+	'fixtures',
+	'shopping-list',
+);
+const TEMPLATES = path.join(import.meta.dirname, '..', '..', 'templates');
+
+function write(tool: string, file: string, content: string) {
+	mkdirSync(path.dirname(path.join(tool, file)), { recursive: true });
+	writeFileSync(path.join(tool, file), content);
+}
+
+function replace(tool: string, file: string, old: string, replacement: string) {
+	const content = readFileSync(path.join(tool, file), 'utf8');
+	write(tool, file, content.replace(old, replacement));
+}
+
+function rename(tool: string, name: string) {
+	replace(tool, 'manifest.json', 'Compra', name);
+	replace(tool, 'index.html', 'Compra', name);
+}
+
+/** What each fixture tool changes in a copy of the shopping list's files,
+ * the only fixture tool kept whole. */
+const CHANGES = {
+	'shopping-list': () => {},
+	'broken-list': tool => {
+		rename(tool, 'Trencada');
+		// Not JavaScript: the parenthesis never closes.
+		write(
+			tool,
+			'topics/items/ops/add-item/validate.js',
+			'export function validate(op {\n\treturn true;\n}\n',
+		);
+	},
+	'secret-lists': tool => {
+		rename(tool, 'Llistes secretes');
+		// Beside the shopping list's tile in the launcher's screenshots.
+		replace(tool, 'icon.svg', '#3a6', '#7a3');
+		renameSync(
+			path.join(tool, 'topics/items'),
+			path.join(tool, 'topics/lists'),
+		);
+		write(tool, 'topics/lists/topic.json', '{ "private": true }\n');
+		write(
+			tool,
+			'topics/lists/ephemeral/typing/schema.json',
+			JSON.stringify({
+				type: 'object',
+				required: ['text'],
+				properties: { text: { type: 'string', maxLength: 200 } },
+			}),
+		);
+	},
+} satisfies Record<string, (tool: string) => void>;
+
+export type FixtureTool = keyof typeof CHANGES;
+
+function zipped(folder: string, file: string): string {
+	execFileSync('zip', ['-q', '-X', '-r', file, '.'], { cwd: folder });
+	return file;
+}
+
+/** Zips the fixture tool into `<dir>/<name>.tool`, as an agent publishes a
+ * tool, and returns the file's path. */
+export function toolFile(name: FixtureTool, dir: string): string {
+	const tool = path.join(dir, `${name}-files`);
+	// A copy left by an earlier call would keep what this one renames.
+	rmSync(tool, { recursive: true, force: true });
+	cpSync(SHOPPING_LIST, tool, { recursive: true });
+	CHANGES[name](tool);
+	return zipped(tool, path.join(dir, `${name}.tool`));
+}
+
+/** A template as it is, zipped into `<dir>/template-<name>.tool`. */
+export function templateFile(name: string, dir: string): string {
+	return zipped(
+		path.join(TEMPLATES, name),
+		path.join(dir, `template-${name}.tool`),
+	);
+}
