@@ -1,10 +1,18 @@
 import { type ServerResponse, createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { after, before } from 'node:test';
 
-export interface CodingModel {
-	/** Where the app finds it, as its agent gateway. */
+export interface Gateway {
+	/** Where the app finds it. */
 	url: string;
 	stop(): void;
+}
+
+/** What whoever comes with a session has: `renews` in milliseconds since
+ * the epoch, none without a plan. */
+export interface Credits {
+	left: number;
+	renews: number | null;
 }
 
 /** What the stand-in does for a request: answers in words, after replacing
@@ -45,8 +53,16 @@ function streamed(
 					{ type: 'text_delta', text: block.text },
 				]
 			: [
-					{ type: 'tool_use', id: 'stand-in-edit', name: 'edit_file', input: {} },
-					{ type: 'input_json_delta', partial_json: JSON.stringify(block.input) },
+					{
+						type: 'tool_use',
+						id: 'stand-in-edit',
+						name: 'edit_file',
+						input: {},
+					},
+					{
+						type: 'input_json_delta',
+						partial_json: JSON.stringify(block.input),
+					},
 				];
 	event(response, 'content_block_start', { index: 0, content_block: began });
 	event(response, 'content_block_delta', { index: 0, delta });
@@ -60,16 +76,26 @@ function streamed(
 	response.end();
 }
 
-/** A stand-in for the agent gateway's coding model, at the Messages API's
- * own path, streaming: it answers each request with what `answer` gives
+/** A stand-in for the agent gateway. Its coding model answers at the
+ * Messages API's own path, streaming: each request with what `answer` gives
  * for it, or never, for a change that keeps running, when `answer` gives
  * nothing. An answer with an edit first asks the editor to make it, as the
  * real model does with `edit_file`, and answers in words once the editor
- * says it is done. */
-export async function startCodingModel(
+ * says it is done. Whoever comes with a session has `credits` left; anyone
+ * else is signed out. */
+export async function startGateway(
 	answer: (asked: string) => Answer | undefined,
-): Promise<CodingModel> {
+	{ credits = { left: 40, renews: null } }: { credits?: Credits } = {},
+): Promise<Gateway> {
 	const server = createServer((request, response) => {
+		if (request.url === '/credits') {
+			response.setHeader('content-type', 'application/json');
+			if (!request.headers.authorization) {
+				response.statusCode = 401;
+				return response.end(JSON.stringify({ error: 'sign in first' }));
+			}
+			return response.end(JSON.stringify(credits));
+		}
 		let body = '';
 		request.on('data', chunk => (body += chunk));
 		request.on('end', () => {
@@ -95,4 +121,18 @@ export async function startCodingModel(
 			server.close();
 		},
 	};
+}
+
+/** For the spec being described: the app finds the stand-in as its agent
+ * gateway from the spec's start to its end. */
+export function standInGateway(
+	answer: (asked: string) => Answer | undefined,
+	options?: { credits?: Credits },
+) {
+	let gateway: Gateway | undefined;
+	before(async () => {
+		gateway = await startGateway(answer, options);
+		process.env.AGENT_GATEWAY_URL = gateway.url;
+	});
+	after(() => gateway?.stop());
 }

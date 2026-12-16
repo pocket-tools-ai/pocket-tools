@@ -19,6 +19,21 @@ const BINARY = path.join(TARGET, 'debug', 'einesdebutxaca');
 export const UI_TIMEOUT = 20_000;
 const QUIT_TIMEOUT = 10_000;
 
+/** Framework7's router ignores taps until a move between pages ends: the
+ * app's, or a tool's when the driver is in its frame. */
+export async function untilRouterSettled(
+	browser: WebdriverIO.Browser,
+	timeout = UI_TIMEOUT,
+) {
+	await browser.waitUntil(
+		() =>
+			browser.execute(
+				() => !document.querySelector('[class*="router-transition"]'),
+			),
+		{ timeout, timeoutMsg: 'the move between pages never ended' },
+	);
+}
+
 /** One person's app on their device, driven through the WebDriver server the
  * e2e build embeds. */
 export class App {
@@ -78,13 +93,7 @@ export class App {
 		await this.browser
 			.$(`.page-current${onPage}, .page-current ${onPage}`)
 			.waitForDisplayed({ timeout });
-		await this.browser.waitUntil(
-			() =>
-				this.browser.execute(
-					() => !document.querySelector('[class*="router-transition"]'),
-				),
-			{ timeout, timeoutMsg: `the move to ${testId} never ended` },
-		);
+		await untilRouterSettled(this.browser, timeout);
 	}
 
 	$(testId: string) {

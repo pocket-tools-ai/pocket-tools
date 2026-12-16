@@ -1,6 +1,6 @@
 import { describe } from 'node:test';
 
-import { type App, UI_TIMEOUT } from '../setup/app.ts';
+import { type App, UI_TIMEOUT, untilRouterSettled } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import { inTool, sharedLink } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
@@ -32,17 +32,6 @@ describe('the app template, used by two people', () => {
 		);
 	}
 
-	/** Framework7's router ignores taps until a move between pages ends. */
-	async function untilSettled(app: App) {
-		await app.browser.waitUntil(
-			() =>
-				app.browser.execute(
-					() => !document.querySelector('[class*="router-transition"]'),
-				),
-			{ timeoutMsg: 'the tool never stopped moving between pages' },
-		);
-	}
-
 	step('it installs and opens on an empty list', async () => {
 		marta = await devices.launchToInstall(
 			'marta',
@@ -60,7 +49,9 @@ describe('the app template, used by two people', () => {
 			await marta.browser.$('#item-save').click();
 		});
 		await untilShown(marta, '#items', text => text.includes('pomes'));
-		await untilShown(marta, '#items', text => text.includes('Ho has afegit tu'));
+		await untilShown(marta, '#items', text =>
+			text.includes('Ho has afegit tu'),
+		);
 	});
 
 	step('someone else with the tool sees it', async () => {
@@ -73,28 +64,31 @@ describe('the app template, used by two people', () => {
 		);
 	});
 
-	step('a comment written on its own page reaches the list of the other', async () => {
-		await inTool(joan, async () => {
-			await joan.browser.$('#items .comments-link').click();
-			await joan.browser.$('#add-comment').waitForDisplayed();
-			await untilSettled(joan);
-			await joan.browser.$('#add-comment').click();
-			const comment = joan.browser.$('.dialog.modal-in input.dialog-input');
-			await comment.waitForDisplayed();
-			await comment.setValue('que siguin madures');
-			await joan.browser.$$('.dialog.modal-in .dialog-button')[1].click();
-		});
-		await untilShown(joan, '#comments', text =>
-			text.includes('que siguin madures'),
-		);
-		// The count is a topic of its own, found while the list shows.
-		await untilShown(
-			marta,
-			'#items .badge',
-			text => text.trim() === '1',
-			SYNC_TIMEOUT,
-		);
-	});
+	step(
+		'a comment written on its own page reaches the list of the other',
+		async () => {
+			await inTool(joan, async () => {
+				await joan.browser.$('#items .comments-link').click();
+				await joan.browser.$('#add-comment').waitForDisplayed();
+				await untilRouterSettled(joan.browser);
+				await joan.browser.$('#add-comment').click();
+				const comment = joan.browser.$('.dialog.modal-in input.dialog-input');
+				await comment.waitForDisplayed();
+				await comment.setValue('que siguin madures');
+				await joan.browser.$$('.dialog.modal-in .dialog-button')[1].click();
+			});
+			await untilShown(joan, '#comments', text =>
+				text.includes('que siguin madures'),
+			);
+			// The count is a topic of its own, found while the list shows.
+			await untilShown(
+				marta,
+				'#items .badge',
+				text => text.trim() === '1',
+				SYNC_TIMEOUT,
+			);
+		},
+	);
 
 	step('ticking it shows for both', async () => {
 		await inTool(marta, () =>

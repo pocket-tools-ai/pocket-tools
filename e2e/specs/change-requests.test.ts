@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { after, before, describe } from 'node:test';
+import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
-import { type CodingModel, startCodingModel } from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
+import { endTalk, standInVoice, typedBox } from '../setup/editor.ts';
+import { standInGateway } from '../setup/gateway.ts';
 import {
 	dialog,
 	goBack,
@@ -21,40 +22,34 @@ const DESCRIBED = "Canvia el nom de l'eina i la salutació.";
 describe('a change someone asks the author for, from editing to everyone having it', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
-	let model: CodingModel;
 	/** The tool's author: the first to install it. */
 	let marta: App;
 	let joan: App;
 
-	before(async () => {
-		model = await startCodingModel(asked => {
-			// The author's coding agent says what a request does, from its files.
-			if (asked.includes('asks you, its author, to take in a change'))
-				return DESCRIBED;
-			if (asked.includes('Saluda en català'))
-				return {
-					edit: {
-						path: 'index.html',
-						old: '<p>A shopping list',
-						new: '<p>Una llista de la compra',
-					},
-					said: 'Ara saluda en català.',
-				};
-			if (asked.includes('Afegeix un peu'))
-				return {
-					edit: {
-						path: 'index.html',
-						old: '</body>',
-						new: '<footer>Fet a casa</footer></body>',
-					},
-					said: 'Hi he posat un peu.',
-				};
-			return "D'acord.";
-		});
-		process.env.AGENT_GATEWAY_URL = model.url;
+	standInGateway(asked => {
+		// The author's coding agent says what a request does, from its files.
+		if (asked.includes('asks you, its author, to take in a change'))
+			return DESCRIBED;
+		if (asked.includes('Saluda en català'))
+			return {
+				edit: {
+					path: 'index.html',
+					old: '<p>A shopping list',
+					new: '<p>Una llista de la compra',
+				},
+				said: 'Ara saluda en català.',
+			};
+		if (asked.includes('Afegeix un peu'))
+			return {
+				edit: {
+					path: 'index.html',
+					old: '</body>',
+					new: '<footer>Fet a casa</footer></body>',
+				},
+				said: 'Hi he posat un peu.',
+			};
+		return "D'acord.";
 	});
-
-	after(() => model?.stop());
 
 	const relaunch = async (person: string) => {
 		const again = await devices.launch(person);
@@ -83,18 +78,11 @@ describe('a change someone asks the author for, from editing to everyone having 
 	/** Opens the editor by `opening` it, which starts a live talk, and ends
 	 * the talk to type. */
 	async function openEditorAtHome(app: App, opening: () => Promise<void>) {
-		await app.browser.execute(
-			said => window.toolApiForTests.standInVoice(said),
-			{ said: 'Hola! Què hi vols canviar?' },
-		);
+		await standInVoice(app, { said: 'Hola! Què hi vols canviar?' });
 		await opening();
 		await app.page('tool-editor-page');
-		await app.$('editor-end-talk').click();
-		await typed(app).waitForDisplayed();
+		await endTalk(app);
 	}
-
-	// Framework7's own text box, which takes an id and no test id.
-	const typed = (app: App) => app.browser.$('#editor-typed');
 
 	/** Until the editor waits on nothing: a change request opens with the
 	 * coding agent introducing it, and the buttons that end editing wait
@@ -116,10 +104,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	/** Says the tool is called `name`, in a talk, as nothing else renames it
 	 * in the editor, and goes back to typing. */
 	async function rename(app: App, name: string) {
-		await app.browser.execute(
-			named => window.toolApiForTests.standInVoice({ named }),
-			name,
-		);
+		await standInVoice(app, { named: name });
 		await app.$('editor-talk').click();
 		await app.browser.waitUntil(
 			async () =>
@@ -128,8 +113,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 				)) === name,
 			{ timeoutMsg: `the tool was never called ${name}` },
 		);
-		await app.$('editor-end-talk').click();
-		await typed(app).waitForDisplayed();
+		await endTalk(app);
 	}
 
 	/** Taps the bottom right button that ends editing, and says yes to it. */
@@ -141,7 +125,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	/** Types a change and waits for the editor to answer it, and to be done
 	 * with it. */
 	async function ask(app: App, change: string, answer: string) {
-		await typed(app).setValue(change);
+		await typedBox(app).setValue(change);
 		await app.$('editor-send').click();
 		await app.browser.waitUntil(
 			async () =>

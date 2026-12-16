@@ -1,37 +1,22 @@
 import assert from 'node:assert/strict';
-import { after, before, describe } from 'node:test';
+import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
-import { type CodingModel, startCodingModel } from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
+import { endTalk, standInVoice, typedBox } from '../setup/editor.ts';
+import { standInGateway } from '../setup/gateway.ts';
 
 describe('the tool editor, talked and typed to', () => {
 	const { launch, step } = temporaryDevices();
-	let model: CodingModel;
 	let app: App;
 
-	before(async () => {
-		// A change asked for in green keeps running, for it to be stopped. The
-		// whole request is matched: the editor's instructions say "verdict".
-		model = await startCodingModel(asked =>
-			asked.includes('Fes el fons verd')
-				? undefined
-				: 'De moment no he canviat res.',
-		);
-		process.env.AGENT_GATEWAY_URL = model.url;
-	});
-
-	after(() => model?.stop());
-
-	const standInVoice = (said: {
-		heard?: string;
-		said?: string;
-		requested?: string;
-	}) =>
-		app.browser.execute(
-			said => window.toolApiForTests.standInVoice(said),
-			said,
-		);
+	// A change asked for in green keeps running, for it to be stopped. The
+	// whole request is matched: the editor's instructions say "verdict".
+	standInGateway(asked =>
+		asked.includes('Fes el fons verd')
+			? undefined
+			: 'De moment no he canviat res.',
+	);
 
 	/** The conversation's lines, each as who said it and what. */
 	const lines = () =>
@@ -57,7 +42,7 @@ describe('the tool editor, talked and typed to', () => {
 	step('a new tool starts in a live talk, asking which tool', async () => {
 		app = await launch('marta');
 		await app.page('launcher-empty');
-		await standInVoice({ said: 'Quina eina fem avui?' });
+		await standInVoice(app, { said: 'Quina eina fem avui?' });
 		await app.$('launcher-make').click();
 		await app.page('tool-editor-page');
 		await app.$('editor-end-talk').waitForDisplayed();
@@ -65,17 +50,14 @@ describe('the tool editor, talked and typed to', () => {
 	});
 
 	step('ending the talk leaves the text box, and what was said', async () => {
-		await app.$('editor-end-talk').click();
-		await app.browser.$('#editor-typed').waitForDisplayed();
+		await endTalk(app);
 		// The voice bar fades out while the text box fades in.
 		await app.$('editor-end-talk').waitForExist({ reverse: true });
 		await untilLines([['agent', 'Quina eina fem avui?']]);
 	});
 
 	step('the text box takes what is typed', async () => {
-		await app.browser
-			.$('#editor-typed')
-			.setValue('Una llista de la compra amb preus');
+		await typedBox(app).setValue('Una llista de la compra amb preus');
 	});
 
 	step('what is sent is answered in the same conversation', async () => {
@@ -85,17 +67,17 @@ describe('the tool editor, talked and typed to', () => {
 			['person', 'Una llista de la compra amb preus'],
 			['agent', 'De moment no he canviat res.'],
 		]);
-		assert.equal(await app.browser.$('#editor-typed').getValue(), '');
+		assert.equal(await typedBox(app).getValue(), '');
 	});
 
 	step('a change asked for by voice runs until it is stopped', async () => {
-		await standInVoice({
+		await standInVoice(app, {
 			heard: 'Fes el fons verd',
 			requested: 'Fes el fons verd',
 		});
 		await app.$('editor-talk').click();
 		// The text bar has a stop of its own, there until it has faded out.
-		await app.browser.$('#editor-typed').waitForExist({ reverse: true });
+		await typedBox(app).waitForExist({ reverse: true });
 		// While it runs, the mic is what stops it.
 		await app.$('editor-stop').waitForDisplayed();
 		await app.$('editor-stop').click();

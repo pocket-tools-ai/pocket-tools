@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { App } from './setup/app.ts';
-import { startCodingModel } from './setup/coding-model.ts';
+import { endTalk, standInVoice, typedBox } from './setup/editor.ts';
+import { startGateway } from './setup/gateway.ts';
 import {
 	agreeToInstall,
 	openToolMenu,
@@ -22,10 +23,10 @@ const dir = await mkdtemp(path.join(tmpdir(), 'eines-shots-'));
 const relay = localRelay();
 // The tool editor opens only where there is an agent gateway. This one's
 // coding model answers in words, and keeps a change to green running.
-const model = await startCodingModel(asked =>
+const gateway = await startGateway(asked =>
 	asked.includes('verd') ? undefined : 'He fet el títol més gran i en negreta.',
 );
-process.env.AGENT_GATEWAY_URL = model.url;
+process.env.AGENT_GATEWAY_URL = gateway.url;
 const settle = () => new Promise(resolve => setTimeout(resolve, 800));
 
 /** Every screen in one platform's look, into `<root>/<theme>`, from a device
@@ -102,8 +103,8 @@ async function screensIn(theme: 'md' | 'ios') {
 		await toolAction(app, 'edit');
 		await app.page('tool-editor-page');
 		await untilAnswers(app, 1);
-		await app.$('editor-end-talk').click();
-		await app.$('editor-typed').setValue('Fes el títol més gran');
+		await endTalk(app);
+		await typedBox(app).setValue('Fes el títol més gran');
 		await app.$('editor-send').click();
 		await untilAnswers(app, 2);
 		await shotInBothModes('10-tool-editor');
@@ -116,7 +117,7 @@ async function screensIn(theme: 'md' | 'ios') {
 		await untilAnswers(app, 3);
 		await shotInBothModes('11-tool-editor-talking');
 
-		await app.$('editor-end-talk').click();
+		await endTalk(app);
 		await standInVoice(app, {
 			heard: 'Fes el fons verd',
 			requested: 'Fes el fons verd',
@@ -129,12 +130,6 @@ async function screensIn(theme: 'md' | 'ios') {
 		await app.quit();
 	}
 }
-
-const standInVoice = (
-	app: App,
-	said: { heard?: string; said?: string; requested?: string },
-) =>
-	app.browser.execute(said => window.toolApiForTests.standInVoice(said), said);
 
 /** Waits for the editor's conversation to have this many answers. */
 const untilAnswers = (app: App, count: number) =>
@@ -152,6 +147,6 @@ try {
 	await screensIn('md');
 	await screensIn('ios');
 } finally {
-	model.stop();
+	gateway.stop();
 }
 console.log(`Screenshots are in ${root}`);

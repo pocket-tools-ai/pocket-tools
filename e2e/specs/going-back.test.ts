@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { after, before, describe } from 'node:test';
+import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
-import { type CodingModel, startCodingModel } from '../setup/coding-model.ts';
 import { temporaryDevices } from '../setup/devices.ts';
+import { standInVoice } from '../setup/editor.ts';
+import { standInGateway } from '../setup/gateway.ts';
 import {
 	dialog,
 	leaveTool,
@@ -17,15 +18,9 @@ import { toolFile } from '../setup/tool-files.ts';
 describe("Android's back, from wherever the person is", () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
-	let model: CodingModel;
 	let marta: App;
 
-	before(async () => {
-		model = await startCodingModel(() => "D'acord.");
-		process.env.AGENT_GATEWAY_URL = model.url;
-	});
-
-	after(() => model?.stop());
+	standInGateway(() => "D'acord.");
 
 	const pressBack = () =>
 		marta.browser.execute(() => window.toolApiForTests.pressBack());
@@ -87,9 +82,7 @@ describe("Android's back, from wherever the person is", () => {
 	);
 
 	step('leaves the editor for the page it was opened from', async () => {
-		await marta.browser.execute(() =>
-			window.toolApiForTests.standInVoice({ said: 'Hola!' }),
-		);
+		await standInVoice(marta, { said: 'Hola!' });
 		await toolAction(marta, 'edit');
 		await marta.page('tool-editor-page');
 		await pressBack();
