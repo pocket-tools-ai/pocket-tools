@@ -1,20 +1,44 @@
-use std::collections::HashMap;
-
-use futures::{Stream, StreamExt};
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tauri_plugin_subscriptions::subscription;
 use tool::NetworkId;
 
-use super::CommandError;
+use super::{CommandError, changing_tools};
 
 use crate::{
+    changed::Mutated,
     links,
     opened_files::{self, OpenedFiles},
     pending_installs::PendingInstalls,
     sharing::Sharing,
-    tools::{ToolChangeRequests, Tools},
+    tools::{ToolChangeRequests, ToolInfo, Tools, VersionInfo},
 };
+
+#[tauri::command]
+#[specta::specta]
+pub async fn tool(tools: State<'_, Tools>, tool_id: NetworkId) -> Result<ToolInfo, CommandError> {
+    Ok(tools.tool_info(tool_id).await?)
+}
+
+/// The tool's versions, newest first, as its network last said.
+#[tauri::command]
+#[specta::specta]
+pub fn tool_versions(
+    tools: State<'_, Tools>,
+    tool_id: NetworkId,
+) -> Result<Vec<VersionInfo>, CommandError> {
+    Ok(tools.tool_versions(tool_id)?)
+}
+
+/// The tool's change requests as this device is concerned with them: for
+/// the author those waiting for an answer, for anyone else their newest.
+#[tauri::command]
+#[specta::specta]
+pub async fn tool_change_requests(
+    tools: State<'_, Tools>,
+    tool_id: NetworkId,
+) -> Result<ToolChangeRequests, CommandError> {
+    Ok(tools.tool_change_requests(tool_id).await?)
+}
 
 /// Removes the tool from this device, with its data, closing its window
 /// first where it has one.
@@ -24,13 +48,12 @@ pub async fn delete_tool(
     app: AppHandle,
     tools: State<'_, Tools>,
     tool_id: NetworkId,
-) -> Result<(), CommandError> {
+) -> Result<Mutated<()>, CommandError> {
     #[cfg(desktop)]
     crate::tool_windows::close(&app, tool_id);
     #[cfg(mobile)]
     let _ = app;
-    tools.uninstall(tool_id).await?;
-    Ok(())
+    changing_tools(&tools, tools.uninstall(tool_id)).await
 }
 
 /// Tells the other windows that a tool's window, and its network, closed.
@@ -130,11 +153,11 @@ pub async fn install(
     tools: State<'_, Tools>,
     pending: State<'_, PendingInstalls>,
     pending_id: String,
-) -> Result<NetworkId, CommandError> {
+) -> Result<Mutated<NetworkId>, CommandError> {
     let tool = pending
         .take(&pending_id)
         .ok_or("that install is no longer pending")?;
-    Ok(tools.install(tool).await?)
+    changing_tools(&tools, tools.install(tool)).await
 }
 
 #[tauri::command]
@@ -176,8 +199,8 @@ pub async fn clone_tool(
     tools: State<'_, Tools>,
     tool_id: NetworkId,
     name: String,
-) -> Result<NetworkId, CommandError> {
-    Ok(tools.clone_tool(tool_id, &name).await?)
+) -> Result<Mutated<NetworkId>, CommandError> {
+    changing_tools(&tools, tools.clone_tool(tool_id, &name)).await
 }
 
 /// The tool files the system opened with the app since the last call.
@@ -187,23 +210,8 @@ pub fn take_opened_files(opened: State<'_, OpenedFiles>) -> Vec<String> {
     opened.take().into_iter().map(String::from).collect()
 }
 
-/// Every tool's change requests as this device is concerned with them: for
-/// the author those waiting for an answer, for anyone else their newest. Now
-/// and each time they or the tools change.
-#[subscription]
-pub async fn subscribe_to_change_requests(
-    tools: State<'_, Tools>,
-) -> Result<
-    impl Stream<Item = Result<HashMap<NetworkId, ToolChangeRequests>, String>> + use<>,
-    CommandError,
-> {
-    Ok(tools
-        .watch_change_requests()
-        .map(|requests| requests.map_err(|error| error.to_string())))
-}
-
 /// Opens every tool's network for a moment, so that change requests and
-/// their answers come in. Resolves once done.
+/// their answers come in, told as they do. Resolves once done.
 #[tauri::command]
 #[specta::specta]
 pub async fn catch_up_on_change_requests(tools: State<'_, Tools>) -> Result<(), CommandError> {

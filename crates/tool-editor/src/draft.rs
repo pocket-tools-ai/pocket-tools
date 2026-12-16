@@ -7,7 +7,7 @@ use tool::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, Manifest, Tool, ToolBundle}
 
 use crate::{
     EditorError,
-    templates::{letter_icon, manifest_file},
+    templates::{self, letter_icon, manifest_file},
 };
 
 /// The genesis and the earlier rules are the app's to write: whatever a
@@ -57,6 +57,7 @@ impl Began {
     }
 }
 
+#[derive(Clone)]
 pub struct Draft {
     pub(crate) began: Began,
     // Never one the app keeps: the app puts those in when the draft becomes
@@ -114,6 +115,12 @@ impl Draft {
     /// Also false when changes undid each other.
     pub fn is_changed(&self) -> bool {
         self.files != own_files(self.began.tool().bundle())
+    }
+
+    /// A tool made from nothing that nothing was made of yet, whatever it
+    /// was named since.
+    pub fn is_blank(&self) -> bool {
+        matches!(self.began, Began::Unpublished(_)) && templates::is_blank(&self.files)
     }
 
     pub(crate) fn has_placeholder_name(&self) -> bool {

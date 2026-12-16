@@ -4,11 +4,15 @@
 use tauri::{Wry, ipc::Invoke};
 use tauri_specta::{Builder, collect_commands, collect_events};
 
-use crate::{commands, opened_files, renders, tools};
+use crate::{changed, commands, opened_files, renders};
 
 pub fn typed() -> Builder<Wry> {
     Builder::new()
         .commands(collect_commands![
+            commands::personal::installed_tools,
+            commands::tools::tool,
+            commands::tools::tool_versions,
+            commands::tools::tool_change_requests,
             commands::tools::delete_tool,
             commands::tools::show_tool_window,
             commands::tools::check_tool,
@@ -25,6 +29,7 @@ pub fn typed() -> Builder<Wry> {
             commands::editor::resolve_conflicts,
             commands::editor::decline_change_request,
             commands::editor::create_in_editor,
+            commands::editor::draft,
             commands::editor::rename_draft,
             commands::editor::request_change,
             commands::editor::ask_question,
@@ -43,6 +48,7 @@ pub fn typed() -> Builder<Wry> {
             commands::data::tool_call,
         ])
         .events(collect_events![
+            changed::Changed,
             commands::data::NewOperationsEvent,
             commands::data::MembersChangedEvent,
             commands::data::EphemeralEvent,
@@ -50,10 +56,8 @@ pub fn typed() -> Builder<Wry> {
             opened_files::ToolFilesOpened,
             renders::RenderAsked,
         ])
-        // What the subscriptions send, and what `tool_call` answers as plain
-        // JSON: no typed command names them.
-        .typ::<tools::InstalledTool>()
-        .typ::<tools::ToolChangeRequests>()
+        // What `tool_call` answers as plain JSON: no typed command names
+        // them.
         .typ::<tool::api::TopicLog>()
         .typ::<tool::api::LoggedOp>()
         .typ::<tool::api::Member>()
@@ -83,12 +87,10 @@ pub fn invoke_handler(
     typed: &Builder<Wry>,
 ) -> impl Fn(Invoke<Wry>) -> bool + Send + Sync + 'static {
     let typed = typed.invoke_handler();
-    // specta can describe neither a subscription's subscriber nor the raw
-    // bytes the voice goes as, and the voice is there on Linux only, where
-    // the bindings must read the same as anywhere.
+    // specta can't describe the raw bytes the voice goes as, and the voice
+    // is there on Linux only, where the bindings must read the same as
+    // anywhere.
     let (names, by_name) = called_by_name![
-        personal::subscribe_to_tools,
-        tools::subscribe_to_change_requests,
         #[cfg(target_os = "linux")]
         voice::open_microphone,
         #[cfg(target_os = "linux")]

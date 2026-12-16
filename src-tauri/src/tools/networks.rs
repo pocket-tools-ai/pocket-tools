@@ -2,11 +2,7 @@
 //! tool is open (and briefly after, to deliver); closed tools catch up
 //! through the relay when opened.
 
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-    time::Duration,
-};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 
 use tokio::{sync::broadcast::error::RecvError, task::JoinHandle};
 use tool::{NetworkId, Tool};
@@ -188,21 +184,20 @@ impl Tools {
 
     /// Everything `node` says, from the one stream it has, until the task
     /// this gives is aborted, as its network closes: whoever shows the tool
-    /// gets it all, and the live list of change requests is kept up to date
-    /// with what it says of them.
+    /// gets it all, and what it says of the tool's versions and change
+    /// requests is kept.
     fn listen_to(&self, node: &Arc<ToolNode>) -> JoinHandle<()> {
         let tool_id = node.tool().network_id();
         // Listening before the first read, so nothing in between is missed.
         let mut events = node.events();
         let (tools, node) = (self.clone(), node.clone());
         tokio::spawn(async move {
-            let mut awaited = HashSet::new();
             // What the node has already is read first.
             let mut versions_topic_changed = true;
             let mut heard = Vec::new();
             loop {
                 if versions_topic_changed {
-                    let listed = tools.list_change_requests_of(&node, &mut awaited).await;
+                    let listed = tools.hear_versions(&node).await;
                     if let Err(error) = listed {
                         log::warn!("The versions of {tool_id} can't be read: {error}");
                         return;

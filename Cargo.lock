@@ -2172,7 +2172,6 @@ dependencies = [
  "tauri-plugin-log",
  "tauri-plugin-sharekit",
  "tauri-plugin-single-instance",
- "tauri-plugin-subscriptions",
  "tauri-plugin-wdio-webdriver",
  "tauri-specta",
  "tempfile",
@@ -9132,30 +9131,6 @@ dependencies = [
  "tracing",
  "windows-sys 0.61.2",
  "zbus",
-]
-
-[[package]]
-name = "tauri-plugin-subscriptions"
-version = "0.1.0"
-source = "git+https://github.com/dash-chat/tauri-plugin-subscriptions?rev=30d1a889a4d7fca0a28bc9d77a7662b6f95cec29#30d1a889a4d7fca0a28bc9d77a7662b6f95cec29"
-dependencies = [
- "futures",
- "log",
- "serde",
- "tauri",
- "tauri-plugin-subscriptions-macros",
- "tokio",
- "tokio-util",
-]
-
-[[package]]
-name = "tauri-plugin-subscriptions-macros"
-version = "0.1.0"
-source = "git+https://github.com/dash-chat/tauri-plugin-subscriptions?rev=30d1a889a4d7fca0a28bc9d77a7662b6f95cec29#30d1a889a4d7fca0a28bc9d77a7662b6f95cec29"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]

@@ -6,11 +6,21 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
+	/**  The installed tools as the launcher lists them. */
+	installedTools: (options?: InvokeOptions) => __TAURI_INVOKE<InstalledTool[]>("installed_tools", undefined, options),
+	tool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolInfo>("tool", { toolId }, options),
+	/**  The tool's versions, newest first, as its network last said. */
+	toolVersions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<VersionInfo[]>("tool_versions", { toolId }, options),
+	/**
+	 *  The tool's change requests as this device is concerned with them: for
+	 *  the author those waiting for an answer, for anyone else their newest.
+	 */
+	toolChangeRequests: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolChangeRequests>("tool_change_requests", { toolId }, options),
 	/**
 	 *  Removes the tool from this device, with its data, closing its window
 	 *  first where it has one.
 	 */
-	deleteTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("delete_tool", { toolId }, options),
+	deleteTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("delete_tool", { toolId }, options),
 	/**
 	 *  Shows the tool in a window of its own and answers true, where there are
 	 *  windows; a phone answers false and shows it in the one it has.
@@ -23,7 +33,7 @@ export const commands = {
 	 *  system opened with the app or that were dropped on it.
 	 */
 	checkTool: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<Checked>("check_tool", { url }, options),
-	install: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("install", { pendingId }, options),
+	install: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("install", { pendingId }, options),
 	cancelInstall: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_install", { pendingId }, options),
 	/**
 	 *  Makes sure the relay holds the tool and gives the link that installs
@@ -37,14 +47,14 @@ export const commands = {
 	saveToolFile: (toolId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("save_tool_file", { toolId, path }, options),
 	/**
 	 *  Opens every tool's network for a moment, so that change requests and
-	 *  their answers come in. Resolves once done.
+	 *  their answers come in, told as they do. Resolves once done.
 	 */
 	catchUpOnChangeRequests: (options?: InvokeOptions) => __TAURI_INVOKE<null>("catch_up_on_change_requests", undefined, options),
 	/**
 	 *  Clones the tool as a new tool of this device's, called `name`; gives the
 	 *  clone's id.
 	 */
-	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("clone_tool", { toolId, name }, options),
+	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("clone_tool", { toolId, name }, options),
 	/**  The tool files the system opened with the app since the last call. */
 	takeOpenedFiles: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("take_opened_files", undefined, options),
 	/**
@@ -62,41 +72,42 @@ export const commands = {
 	 *  Has the coding agent tell the author what the change request the editor
 	 *  tries does, from its files. Changes nothing.
 	 */
-	describeChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("describe_change_request", { editorId }, options),
+	describeChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("describe_change_request", { editorId }, options),
 	/**
 	 *  Has the coding agent bring over what a change request and the newest
 	 *  version both changed: the first change of an editor trying a request.
 	 */
-	resolveConflicts: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Resolved>("resolve_conflicts", { editorId }, options),
+	resolveConflicts: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Resolved>>("resolve_conflicts", { editorId }, options),
 	/**  Turns down the change request the editor tries, and closes the editor. */
-	declineChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("decline_change_request", { editorId }, options),
+	declineChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("decline_change_request", { editorId }, options),
 	/**
 	 *  Starts editing a blank tool called `name`, which becomes a tool when the
 	 *  person is done.
 	 */
 	createInEditor: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("create_in_editor", { name }, options),
+	draft: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<ShownDraft>("draft", { editorId }, options),
 	/**
 	 *  Gives the draft another name, without asking the coding agent. Resolves
 	 *  with the name as it was kept.
 	 */
-	renameDraft: (editorId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("rename_draft", { editorId, name }, options),
+	renameDraft: (editorId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("rename_draft", { editorId, name }, options),
 	/**
 	 *  Has the coding agent change the draft as asked. Resolves once the change
 	 *  passes every check, with what to tell the person; fails with `stopped`
 	 *  if `stop_request` cut it short, and the draft is then as it was.
 	 */
-	requestChange: (editorId: string, request: string, options?: InvokeOptions) => __TAURI_INVOKE<Change>("request_change", { editorId, request }, options),
+	requestChange: (editorId: string, request: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Change>>("request_change", { editorId, request }, options),
 	/**  Has the coding agent answer a question about the tool, changing nothing. */
-	askQuestion: (editorId: string, question: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("ask_question", { editorId, question }, options),
+	askQuestion: (editorId: string, question: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("ask_question", { editorId, question }, options),
 	/**  Stops the change or the question that runs in the editor. */
 	stopRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("stop_request", { editorId }, options),
 	/**
 	 *  The person is done: the draft becomes one edit of the tool, or a new
 	 *  tool. Resolves with what became of it, or nothing if nothing was changed.
 	 */
-	finishEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Finished | null>("finish_editing", { editorId }, options),
+	finishEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Finished | null>>("finish_editing", { editorId }, options),
 	/**  Drops the draft and the copy of the data it ran on. */
-	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("discard_editing", { editorId }, options),
+	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("discard_editing", { editorId }, options),
 	/**
 	 *  What the interface found when it rendered a draft for the coding
 	 *  agent's check, as `request` asked.
@@ -113,17 +124,17 @@ export const commands = {
 	 *  Signs someone in at the agent gateway with the token the phone's sheet
 	 *  gave for them. Resolves with their session, for the interface to keep.
 	 */
-	signIn: (provider: string, token: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("sign_in", { provider, token }, options),
+	signIn: (provider: string, token: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("sign_in", { provider, token }, options),
 	/**
 	 *  The session the interface kept from an earlier sign-in, or nothing: it
 	 *  goes with every call to the tool editor's models.
 	 */
-	setSession: (session: string | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("set_session", { session }, options),
+	setSession: (session: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_session", { session }, options),
 	/**
 	 *  Hands the agent gateway the plan this phone's store sold, for whoever
 	 *  is signed in: `{ platform, token, product }`.
 	 */
-	handOverPlan: (plan: Value, options?: InvokeOptions) => __TAURI_INVOKE<null>("hand_over_plan", { plan }, options),
+	handOverPlan: (plan: Value, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("hand_over_plan", { plan }, options),
 	/**  What the plan of whoever is signed in has left, and when it renews. */
 	credits: (options?: InvokeOptions) => __TAURI_INVOKE<Credits>("credits", undefined, options),
 	/**  Starts the tool's network; it runs until the tool is closed. */
@@ -138,6 +149,7 @@ export const commands = {
 
 /** Events */
 export const events = {
+	changed: makeEvent<Changed, Changed>("changed"),
 	ephemeralMessage: makeEvent<EphemeralEvent, EphemeralEvent>("ephemeral-message"),
 	membersChanged: makeEvent<MembersChangedEvent, MembersChangedEvent>("members-changed"),
 	newOperations: makeEvent<NewOperationsEvent, NewOperationsEvent>("new-operations"),
@@ -174,6 +186,10 @@ export type ChangeRequestInfo = {
 	 */
 	touches: string[] | null,
 };
+
+export type Changed = 
+/**  Which tools there are, or what one is called or looks like. */
+{ kind: "installedTools" } | { kind: "tool"; toolId: string } | { kind: "toolVersions"; toolId: string } | { kind: "toolChangeRequests"; toolId: string } | { kind: "credits" } | { kind: "draft"; editorId: string };
 
 /**
  *  A shared tool, checked: waiting for the person to agree to install it, or
@@ -273,6 +289,11 @@ export type MembersChangedEvent = {
 	topicId: string,
 };
 
+export type Mutated<T> = {
+	value: T,
+	changed: Changed[],
+};
+
 export type NewOperations = {
 	topicId: string,
 	logId: string,
@@ -350,6 +371,20 @@ export type Resolved = {
 	leftOut: string[],
 };
 
+export type ShownDraft = {
+	name: string,
+	mode: EditorMode,
+	/**  Other than what the editor opened on, also when only renamed. */
+	changed: boolean,
+	/**
+	 *  A tool made from nothing that nothing was made of yet: the editor
+	 *  asks which tool it will be.
+	 */
+	blank: boolean,
+	/**  Its files, which the draft is shown anew from each time they change. */
+	files: string,
+};
+
 /**
  *  Whose calls these are: those of an open tool, of the draft on show in a
  *  tool editor, or of the page a tool editor's check renders.
@@ -358,8 +393,6 @@ export type Target = ({ tool: string }) & { editor?: never; render?: never } | (
 
 /**  A tool's change requests, as this device is concerned with them. */
 export type ToolChangeRequests = {
-	/**  This device made the tool: it answers requests, and asks for none. */
-	isAuthor: boolean,
 	/**  For the author: the requests waiting for an answer, newest first. */
 	waiting: ChangeRequestInfo[],
 	/**  For anyone else: the newest they asked for. */
@@ -372,6 +405,17 @@ export type ToolClosed = string;
 /**  Tells the UI to take the files that just arrived. */
 export type ToolFilesOpened = null;
 
+export type ToolInfo = {
+	id: string,
+	/**  None when its files no longer make a tool. */
+	manifest: Manifest | null,
+	/**
+	 *  This device made the tool: it answers change requests, and asks for
+	 *  none.
+	 */
+	isAuthor: boolean,
+};
+
 export type TopicLog = {
 	logId: string,
 	author: string,
@@ -379,6 +423,14 @@ export type TopicLog = {
 };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };
+
+export type VersionInfo = {
+	hash: string,
+	/**  The one this device runs. */
+	running: boolean,
+	/**  The change request it takes in, if it does. */
+	accepts: string | null,
+};
 
 export type VoiceSession = {
 	url: string,

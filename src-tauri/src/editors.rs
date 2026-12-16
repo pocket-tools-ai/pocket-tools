@@ -15,7 +15,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::{Notify, mpsc};
 use tool::{
-    NetworkId, OpHash, Tool, ToolBundle,
+    BundleHash, NetworkId, OpHash, Tool, ToolBundle,
     api::{Access, Member},
 };
 use tool_editor::{
@@ -75,6 +75,20 @@ pub struct OpenedEditor {
     pub mode: EditorMode,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ShownDraft {
+    pub name: String,
+    pub mode: EditorMode,
+    /// Other than what the editor opened on, also when only renamed.
+    pub changed: bool,
+    /// A tool made from nothing that nothing was made of yet: the editor
+    /// asks which tool it will be.
+    pub blank: bool,
+    /// Its files, which the draft is shown anew from each time they change.
+    pub files: BundleHash,
+}
+
 /// What became of a draft when the person was done.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -112,14 +126,17 @@ struct TriedRequest {
 struct Session {
     /// The tool being edited; none for a tool made from nothing.
     tool_id: Option<NetworkId>,
+    mode: EditorMode,
+    /// What the tool is called while the draft's manifest can't be read.
+    name_if_unreadable: String,
     /// The change request the draft is, when the author tries one.
     change_request: Option<TriedRequest>,
     /// What of the request is still for the coding agent to bring over.
     conflicts: Mutex<Vec<Conflict>>,
     editor: tokio::sync::Mutex<Editor>,
-    /// The draft as it is shown: the files after the last finished change.
+    /// The draft as it is shown: as the last finished change left it.
     /// Apart from the editor, which is held for as long as a request runs.
-    shown: Mutex<Arc<ToolBundle>>,
+    shown: Mutex<Arc<Draft>>,
     backend: tokio::sync::Mutex<StandIn>,
     /// A copy of the stand-in backend for the render a check asked for, on
     /// the files it renders, and the request it is for: what the draft on
@@ -129,6 +146,15 @@ struct Session {
 }
 
 impl Session {
+    fn name(&self) -> String {
+        let name = locked(&self.shown).name();
+        if name.is_empty() {
+            self.name_if_unreadable.clone()
+        } else {
+            name
+        }
+    }
+
     /// Waits for a request to the editor, unless `stop` comes first.
     async fn unless_stopped<T>(
         &self,
@@ -182,7 +208,7 @@ fn not_trying_a_request() -> EditorsError {
 /// Shows the draft as the change left it, running on its rules.
 async fn show(session: &Session, editor: &Editor, change: &Change) -> Result<(), EditorsError> {
     if change.changed {
-        *locked(&session.shown) = Arc::new(editor.draft.files().clone());
+        *locked(&session.shown) = Arc::new(editor.draft.clone());
         let mut backend = session.backend.lock().await;
         // It passed the check as the tool's next version, so it compiles.
         let next = compiled(backend.next_version(editor.draft.files().clone())).await?;
@@ -230,33 +256,52 @@ impl Editors {
         self.model.clone().ok_or(EditorsError::NoGateway)
     }
 
+    /// `running` is the tool as this device runs it; none for a tool made
+    /// from nothing.
     fn start(
         &self,
         editor_id: String,
-        tool_id: Option<NetworkId>,
+        running: Option<&Tool>,
         editor: Editor,
         backend: StandIn,
         change_request: Option<(TriedRequest, Vec<Conflict>)>,
         mode: EditorMode,
     ) -> OpenedEditor {
         let (change_request, conflicts) = change_request.unzip();
-        let name = editor.draft.name();
         let session = Session {
-            tool_id,
+            tool_id: running.map(Tool::network_id),
+            mode,
+            // A request may leave the draft's manifest unreadable.
+            name_if_unreadable: running
+                .map(|running| running.manifest.name.clone())
+                .unwrap_or_default(),
             change_request,
             conflicts: Mutex::new(conflicts.unwrap_or_default()),
-            shown: Mutex::new(Arc::new(editor.draft.files().clone())),
+            shown: Mutex::new(Arc::new(editor.draft.clone())),
             editor: tokio::sync::Mutex::new(editor),
             backend: tokio::sync::Mutex::new(backend),
             rendered: tokio::sync::Mutex::default(),
             stop: Notify::new(),
         };
+        let name = session.name();
         locked(&self.sessions).insert(editor_id.clone(), Arc::new(session));
         OpenedEditor {
             editor_id,
             name,
             mode,
         }
+    }
+
+    pub fn draft(&self, editor_id: &str) -> Result<ShownDraft, EditorsError> {
+        let session = self.session(editor_id)?;
+        let draft = locked(&session.shown).clone();
+        Ok(ShownDraft {
+            name: session.name(),
+            mode: session.mode,
+            changed: draft.is_changed(),
+            blank: draft.is_blank(),
+            files: draft.files().hash(),
+        })
     }
 
     /// Starts editing the tool as this device runs it: a draft of its files,
@@ -337,19 +382,14 @@ impl Editors {
             }
         };
         let editor = Editor::new(model, renderer, draft);
-        let mut opened = self.start(
+        Ok(self.start(
             editor_id,
-            Some(tool_id),
+            Some(&running),
             editor,
             backend,
             change_request,
             mode,
-        );
-        // A request may leave the draft's manifest unreadable.
-        if opened.name.is_empty() {
-            opened.name = running.manifest.name.clone();
-        }
-        Ok(opened)
+        ))
     }
 
     /// Starts editing a tool this device makes now: a blank one called
@@ -374,7 +414,7 @@ impl Editors {
         let session = self.session(editor_id)?;
         let mut editor = session.editor.lock().await;
         editor.draft.rename(&name)?;
-        *locked(&session.shown) = Arc::new(editor.draft.files().clone());
+        *locked(&session.shown) = Arc::new(editor.draft.clone());
         Ok(name)
     }
 
@@ -383,7 +423,7 @@ impl Editors {
     pub fn draft_file(&self, editor_id: &str, path: &str) -> Option<Vec<u8>> {
         let session = self.session(editor_id).ok()?;
         let shown = locked(&session.shown).clone();
-        shown.files().get(path).cloned()
+        shown.files().files().get(path).cloned()
     }
 
     /// A blob the draft stored in the editor's stand-in backend.

@@ -5,25 +5,28 @@ mod networks;
 mod versions;
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs, io,
     sync::{Arc, Mutex, MutexGuard, atomic::AtomicBool},
 };
 
 use serde::Serialize;
-use tool::{Author, BlobHash, BundleError, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError};
+use tool::{
+    Author, BlobHash, BundleError, BundleHash, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError,
+};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
-pub use change_requests::{RequestBundles, ToolChangeRequests};
+pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;
 pub use networks::HeardFromTool;
 pub use versions::CheckedTool;
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
+    changed::Changed,
     filesystem::FileSystem,
     sharing::SharingError,
-    tools::networks::Networks,
+    tools::{change_requests::Heard, networks::Networks},
 };
 
 #[derive(thiserror::Error, Debug)]
@@ -67,8 +70,11 @@ pub struct Tools {
     compiled: Arc<Mutex<HashMap<NetworkId, Arc<Tool>>>>,
     /// One change to a tool's files or record at a time.
     changing: Arc<tokio::sync::Mutex<()>>,
-    /// What each tool's network last said about its change requests.
-    change_requests: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, change_requests::Heard>>>,
+    /// What each tool's network last said about its versions and change
+    /// requests.
+    versions_heard: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, Heard>>>,
+    /// The change requests' bundles being waited for.
+    awaited_bundles: Arc<Mutex<HashSet<BundleHash>>>,
     catching_up: Arc<AtomicBool>,
 }
 
@@ -79,6 +85,67 @@ pub struct InstalledTool {
     /// None when its files no longer make a tool: it is still listed, so
     /// that it can be deleted.
     pub manifest: Option<Manifest>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolInfo {
+    pub id: NetworkId,
+    /// None when its files no longer make a tool.
+    pub manifest: Option<Manifest>,
+    /// This device made the tool: it answers change requests, and asks for
+    /// none.
+    pub is_author: bool,
+}
+
+/// Everything the interface shows of the tools comes from these: the
+/// record of each in the personal space, and what each one's network last
+/// said of its versions. Whatever differs between two of them is what
+/// changed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Snapshot {
+    records: Vec<ToolRecord>,
+    heard: HashMap<NetworkId, Heard>,
+}
+
+impl Snapshot {
+    pub fn changed_since(&self, before: &Snapshot) -> Vec<Changed> {
+        let mut changed = Vec::new();
+        let mut tell = |change: Changed| {
+            if !changed.contains(&change) {
+                changed.push(change);
+            }
+        };
+        // The list shows what each tool is called, from the files of the
+        // version it runs.
+        if self.records != before.records {
+            tell(Changed::InstalledTools);
+        }
+        let record = |of: &Snapshot, tool_id: NetworkId| {
+            of.records
+                .iter()
+                .find(|record| record.network_id == tool_id)
+                .cloned()
+        };
+        for tool_id in self.records.iter().chain(&before.records) {
+            let tool_id = tool_id.network_id;
+            if record(self, tool_id) != record(before, tool_id) {
+                tell(Changed::Tool { tool_id });
+            }
+        }
+        for &tool_id in self.heard.keys().chain(before.heard.keys()) {
+            let (now, then) = (self.heard.get(&tool_id), before.heard.get(&tool_id));
+            if now == then {
+                continue;
+            }
+            // Whether a request is outdated depends on the versions too.
+            tell(Changed::ToolChangeRequests { tool_id });
+            if now.map(|heard| &heard.versions) != then.map(|heard| &heard.versions) {
+                tell(Changed::ToolVersions { tool_id });
+            }
+        }
+        changed
+    }
 }
 
 impl Tools {
@@ -105,7 +172,8 @@ impl Tools {
             heard,
             compiled: Arc::default(),
             changing: Arc::default(),
-            change_requests: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
+            versions_heard: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
+            awaited_bundles: Arc::default(),
             catching_up: Arc::default(),
         };
         (tools, heard_from_tools)
@@ -158,26 +226,58 @@ impl Tools {
             .ok_or(ToolsError::NoBundle)
     }
 
-    /// Now, and each time a tool is installed, moves to another version or
-    /// goes.
-    pub fn watch_installed(
-        &self,
-    ) -> impl futures::Stream<Item = Vec<InstalledTool>> + Send + use<> {
+    pub async fn installed_tools(&self) -> Vec<InstalledTool> {
+        let mut installed = Vec::new();
+        for record in self.recorded() {
+            installed.push(InstalledTool {
+                id: record.network_id,
+                manifest: self.manifest(&record).await,
+            });
+        }
+        installed
+    }
+
+    pub async fn tool_info(&self, tool_id: NetworkId) -> Result<ToolInfo, ToolsError> {
+        let record = self.record(tool_id)?;
+        let is_author = match self.get(tool_id).await {
+            Ok(tool) => self.is_author(&tool)?,
+            // Its files no longer make a tool: it is only there to delete.
+            Err(_) => false,
+        };
+        Ok(ToolInfo {
+            id: tool_id,
+            manifest: self.manifest(&record).await,
+            is_author,
+        })
+    }
+
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            records: self.recorded(),
+            heard: self.versions_heard.borrow().clone(),
+        }
+    }
+
+    /// What changes from now on, each time it does: a tool is installed,
+    /// moves to another version or goes, here or on another of the
+    /// person's devices, or a tool's network hears of its versions and
+    /// change requests.
+    pub fn changes(&self) -> impl futures::Stream<Item = Vec<Changed>> + Send + use<> {
         let tools = self.clone();
         let mut personal = self.node.personal();
+        let mut heard = self.versions_heard.subscribe();
+        let mut before = self.snapshot();
         async_stream::stream! {
             loop {
-                let records = personal.borrow_and_update().tools.clone();
-                let mut installed = Vec::with_capacity(records.len());
-                for record in records {
-                    installed.push(InstalledTool {
-                        id: record.network_id,
-                        manifest: tools.manifest(&record).await,
-                    });
+                tokio::select! {
+                    changed = personal.changed() => if changed.is_err() { break },
+                    changed = heard.changed() => if changed.is_err() { break },
                 }
-                yield installed;
-                if personal.changed().await.is_err() {
-                    break;
+                let now = tools.snapshot();
+                let changed = now.changed_since(&before);
+                before = now;
+                if !changed.is_empty() {
+                    yield changed;
                 }
             }
         }
@@ -279,28 +379,76 @@ pub(crate) mod test_device;
 
 #[cfg(test)]
 mod tests {
-    use futures::StreamExt;
-
     use super::*;
-    use crate::tools::test_device::{Device, MemRelay, bundle, shopping_list};
+    use crate::tools::test_device::{Device, MemRelay, bundle, shopping_list, told};
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_installed_tools_are_listed_with_their_names_and_icons() {
         let relay = MemRelay::default();
         let marta = Device::new(&relay).await;
-        let mut installed = Box::pin(marta.tools.watch_installed());
-        assert_eq!(installed.next().await.unwrap(), Vec::new());
+        let mut changes = Box::pin(marta.tools.changes());
+        assert_eq!(marta.tools.installed_tools().await, Vec::new());
 
         let compra = marta.create(shopping_list("Compra")).await;
 
+        let manifest = Some(Manifest {
+            name: "Compra".to_string(),
+            icon: "icon.svg".to_string(),
+        });
         let listed = InstalledTool {
             id: compra,
-            manifest: Some(Manifest {
-                name: "Compra".to_string(),
-                icon: "icon.svg".to_string(),
-            }),
+            manifest: manifest.clone(),
         };
-        assert_eq!(installed.next().await.unwrap(), vec![listed]);
+        assert_eq!(marta.tools.installed_tools().await, vec![listed]);
+        let about = ToolInfo {
+            id: compra,
+            manifest,
+            is_author: true,
+        };
+        assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);
+        told(
+            &mut changes,
+            &[
+                Changed::InstalledTools,
+                Changed::Tool { tool_id: compra },
+                Changed::ToolVersions { tool_id: compra },
+            ],
+        )
+        .await;
+        marta.close().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn what_a_change_did_is_what_differs_before_and_after_it() {
+        let relay = MemRelay::default();
+        let marta = Device::new(&relay).await;
+        let compra = marta.create(shopping_list("Compra")).await;
+        let mercat = marta.create(shopping_list("Mercat")).await;
+
+        let before = marta.tools.snapshot();
+        let mut renamed = shopping_list("Compra");
+        renamed.insert("index.html".to_string(), b"<h1>Compra</h1>".to_vec());
+        marta.tools.edit(compra, bundle(renamed)).await.unwrap();
+        let changed = marta.tools.snapshot().changed_since(&before);
+        for expected in [
+            Changed::InstalledTools,
+            Changed::Tool { tool_id: compra },
+            Changed::ToolVersions { tool_id: compra },
+            Changed::ToolChangeRequests { tool_id: compra },
+        ] {
+            assert!(
+                changed.contains(&expected),
+                "{expected:?} is not in {changed:?}"
+            );
+        }
+        assert_eq!(changed.len(), 4, "{changed:?}");
+
+        let before = marta.tools.snapshot();
+        marta.tools.uninstall(mercat).await.unwrap();
+        assert_eq!(
+            marta.tools.snapshot().changed_since(&before),
+            vec![Changed::InstalledTools, Changed::Tool { tool_id: mercat }]
+        );
         marta.close().await;
     }
 

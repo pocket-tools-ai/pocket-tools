@@ -1,6 +1,7 @@
 mod agent_gateway;
 mod app_node;
 mod bindings;
+mod changed;
 mod commands;
 mod editors;
 mod filesystem;
@@ -106,13 +107,21 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         relays,
         iroh_relay(),
     );
-    app.manage(tools);
     let shown_in = app.handle().clone();
     tauri::async_runtime::spawn(async move {
         while let Some(heard) = heard_from_tools.recv().await {
             commands::data::emit_heard_from_tool(&shown_in, heard);
         }
     });
+    let mut changes = Box::pin(tools.changes());
+    let told_in = app.handle().clone();
+    tauri::async_runtime::spawn(async move {
+        use futures::StreamExt;
+        while let Some(changed) = changes.next().await {
+            changed::tell(&told_in, &changed);
+        }
+    });
+    app.manage(tools);
     let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
     let (editors, mut asked_to_render) = editors::Editors::new(gateway.model()).rendering();
     app.manage(editors);
@@ -202,7 +211,6 @@ pub fn run() {
     let invoke_handler = bindings::invoke_handler(&bindings);
     builder
         .manage(opened_files)
-        .plugin(tauri_plugin_subscriptions::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_deep_link::init())

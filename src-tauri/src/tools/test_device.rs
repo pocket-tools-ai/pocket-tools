@@ -5,15 +5,31 @@
 
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
+use futures::{Stream, StreamExt};
 use serde_json::{Value, json};
 use tool::{Author, NetworkId, OpHash, ToolBundle};
 
 use super::Tools;
 use crate::{
     app_node::{AppNode, ToolRecord},
+    changed::Changed,
     filesystem::FileSystem,
     sharing::Sharing,
 };
+
+/// Hears what `changes` tells until it has told each of `expected`.
+pub async fn told(changes: &mut (impl Stream<Item = Vec<Changed>> + Unpin), expected: &[Changed]) {
+    let mut heard = Vec::new();
+    let hearing = async {
+        while !expected.iter().all(|change| heard.contains(change)) {
+            let changed = changes.next().await;
+            heard.extend(changed.expect("it tells for as long as the tools are"));
+        }
+    };
+    if tokio::time::timeout(PATIENCE, hearing).await.is_err() {
+        panic!("{expected:?} were never all told, only {heard:?}");
+    }
+}
 
 /// The files of a small shopping list: `add-item` needs some text, and
 /// `remove-item` must name an item that exists.

@@ -10,11 +10,14 @@ use tool::NetworkId;
 use tool_node::OpHash;
 use tool_store::RequestState;
 
-use crate::tools::{
-    EditOutcome, RequestBundles, ToolChangeRequests, ToolsError,
-    test_device::{
-        Device, MemRelay, add_item, bundle, file_of, record, reopen_on_newer_version, restyled,
-        shopping_list, until, until_items, with_quantities,
+use crate::{
+    changed::Changed,
+    tools::{
+        EditOutcome, RequestBundles, ToolChangeRequests, ToolsError,
+        test_device::{
+            Device, MemRelay, add_item, bundle, file_of, record, reopen_on_newer_version, restyled,
+            shopping_list, told, until, until_items, with_quantities,
+        },
     },
 };
 
@@ -36,8 +39,7 @@ async fn ask_for(device: &Device, tool_id: NetworkId, files: BTreeMap<String, Ve
 }
 
 async fn requests_of(device: &Device, tool_id: NetworkId) -> ToolChangeRequests {
-    let mut all = device.tools.change_requests_now().await.unwrap();
-    all.remove(&tool_id).unwrap()
+    device.tools.tool_change_requests(tool_id).await.unwrap()
 }
 
 /// Catches up until `check` holds of what the device knows of the tool's
@@ -110,16 +112,24 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     until_items(&joan, joans, &[(martas_key, "pomes")]).await;
     joan.tools.close(joans).await;
     let before = record(&joan, joans);
+    let joans_before = joan.tools.snapshot();
+    let mut martas_changes = Box::pin(marta.tools.changes());
 
     let change_request = ask_for(&joan, joans, restyled("Compra")).await;
-    // Nothing changes for Joan until Marta accepts it, not even the look.
+    // Nothing changes for Joan until Marta accepts it, not even the look:
+    // only what Joan asked for.
+    assert_eq!(
+        joan.tools.snapshot().changed_since(&joans_before),
+        vec![Changed::ToolChangeRequests { tool_id: joans }]
+    );
     assert_eq!(record(&joan, joans), before);
     assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Hola</h1>");
     add_item(&joan, joans, "pa").await;
     assert_eq!(record(&joan, joans), before);
     joan.tools.close(joans).await;
     let joans_requests = requests_of(&joan, joans).await;
-    assert!(!joans_requests.is_author && joans_requests.waiting.is_empty());
+    assert!(!joan.tools.tool_info(joans).await.unwrap().is_author);
+    assert!(joans_requests.waiting.is_empty());
     let mine = joans_requests.mine.unwrap();
     assert_eq!(
         (mine.hash, mine.state),
@@ -139,7 +149,13 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
         },
     )
     .await;
-    assert!(martas.is_author && martas.mine.is_none());
+    told(
+        &mut martas_changes,
+        &[Changed::ToolChangeRequests { tool_id: compra }],
+    )
+    .await;
+    assert!(marta.tools.tool_info(compra).await.unwrap().is_author);
+    assert!(martas.mine.is_none());
     let request = &martas.waiting[0];
     assert!(!request.changes_rules && !request.outdated);
     assert_eq!(

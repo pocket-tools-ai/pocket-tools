@@ -1,14 +1,14 @@
 //! Change requests as this device knows them. A tool's network hears of
 //! requests and of the author's answers while it runs: while the tool is
 //! open, and during a catch-up, which opens every tool's network for a
-//! moment. Whatever any of them hears goes into one live list.
+//! moment. What each of them last heard is kept until it hears more.
 //!
 //! The author tries a request in the tool editor, on a draft that is the
 //! request brought onto the newest version, and accepts it, as the author
 //! changed it or not, or declines it.
 
 use std::{
-    collections::{BTreeMap, BTreeSet, HashMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     sync::{Arc, atomic::Ordering},
     time::Duration,
 };
@@ -19,7 +19,7 @@ use tool::{BundleHash, GENESIS_PATH, HISTORY_DIR, NetworkId, OpHash, Tool, ToolB
 use tool_node::ToolNode;
 use tool_store::{ChangeRequest, RequestState, Version};
 
-use super::{Tools, ToolsError, off_the_runtime, versions::next_version};
+use super::{Tools, ToolsError, locked, off_the_runtime, versions::next_version};
 
 /// How long a catch-up keeps each tool's network open, for the relay to
 /// hand over what it holds.
@@ -32,8 +32,11 @@ const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
 /// What a tool's network last said about its versions and change requests.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Heard {
-    versions: Vec<Version>,
+    pub(super) versions: Vec<Version>,
     requests: Vec<ChangeRequest>,
+    /// Which files a request touches shows once its bundle is on this
+    /// device.
+    arrived: HashSet<BundleHash>,
 }
 
 /// A change request's bundle and the bundle of the version it was made on.
@@ -47,8 +50,6 @@ pub struct RequestBundles {
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolChangeRequests {
-    /// This device made the tool: it answers requests, and asks for none.
-    pub is_author: bool,
     /// For the author: the requests waiting for an answer, newest first.
     pub waiting: Vec<ChangeRequestInfo>,
     /// For anyone else: the newest they asked for.
@@ -69,6 +70,16 @@ pub struct ChangeRequestInfo {
     /// on, once its bundle is on this device. What it says it changes, it
     /// doesn't say: the author's coding agent tells them, from its files.
     pub touches: Option<Vec<String>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct VersionInfo {
+    pub hash: OpHash,
+    /// The one this device runs.
+    pub running: bool,
+    /// The change request it takes in, if it does.
+    pub accepts: Option<OpHash>,
 }
 
 impl Tools {
@@ -111,97 +122,103 @@ impl Tools {
         )
     }
 
-    /// Puts the versions and the change requests `node` has now in the live
-    /// list. `awaited` are the bundles of the requests already listed: which
-    /// files a request touches shows once its bundle is here, and the list
-    /// is sent again then.
-    pub(super) async fn list_change_requests_of(
+    /// Keeps what `node` has now of the tool's versions and change
+    /// requests, and waits for the requests' bundles not here yet.
+    pub(super) async fn hear_versions(
         &self,
         node: &ToolNode,
-        awaited: &mut HashSet<BundleHash>,
     ) -> Result<(), tool_store::StoreError> {
         let versions = node.versions().list_versions()?;
         let requests = node.versions().list_change_requests()?;
+        let tool_id = node.tool().network_id();
+        let mut arrived = HashSet::new();
         for request in &requests {
-            if awaited.insert(request.bundle) && !self.blobs.has(request.bundle).await {
-                let (blobs, list) = (self.blobs.clone(), self.change_requests.clone());
-                let bundle = request.bundle;
-                tokio::spawn(async move {
-                    let arriving = async {
-                        while !blobs.has(bundle).await {
-                            tokio::time::sleep(Duration::from_millis(500)).await;
-                        }
-                    };
-                    if tokio::time::timeout(BUNDLE_TIMEOUT, arriving).await.is_ok() {
-                        list.send_modify(|_| {});
-                    }
-                });
+            if self.blobs.has(request.bundle).await {
+                arrived.insert(request.bundle);
+            } else {
+                self.await_bundle(tool_id, request.bundle);
             }
         }
-        let tool_id = node.tool().network_id();
-        self.change_requests.send_modify(|list| {
-            list.insert(tool_id, Heard { versions, requests });
-        });
+        let heard = Heard {
+            versions,
+            requests,
+            arrived,
+        };
+        self.versions_heard
+            .send_if_modified(|all| all.insert(tool_id, heard.clone()).as_ref() != Some(&heard));
         Ok(())
     }
 
-    /// Every tool's change requests as this device is concerned with them,
-    /// now and each time they or the tools change.
-    pub fn watch_change_requests(
-        &self,
-    ) -> impl futures::Stream<Item = Result<HashMap<NetworkId, ToolChangeRequests>, ToolsError>>
-    + Send
-    + use<> {
-        let tools = self.clone();
-        let mut heard = self.change_requests.subscribe();
-        let mut installed = self.node.personal();
-        async_stream::stream! {
-            loop {
-                yield tools.change_requests_now().await;
-                tokio::select! {
-                    changed = heard.changed() => if changed.is_err() { break },
-                    changed = installed.changed() => if changed.is_err() { break },
-                }
-            }
+    fn await_bundle(&self, tool_id: NetworkId, bundle: BundleHash) {
+        if !locked(&self.awaited_bundles).insert(bundle) {
+            return;
         }
+        let tools = self.clone();
+        tokio::spawn(async move {
+            let arriving = async {
+                while !tools.blobs.has(bundle).await {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                }
+            };
+            let arrived = tokio::time::timeout(BUNDLE_TIMEOUT, arriving).await.is_ok();
+            // One that has not arrived is waited for again the next time it is
+            // heard of.
+            locked(&tools.awaited_bundles).remove(&bundle);
+            if arrived {
+                tools.versions_heard.send_if_modified(|all| {
+                    all.get_mut(&tool_id)
+                        .is_some_and(|heard| heard.arrived.insert(bundle))
+                });
+            }
+        });
     }
 
-    pub(crate) async fn change_requests_now(
+    /// The tool's change requests as this device is concerned with them,
+    /// as its network last said.
+    pub async fn tool_change_requests(
         &self,
-    ) -> Result<HashMap<NetworkId, ToolChangeRequests>, ToolsError> {
+        tool_id: NetworkId,
+    ) -> Result<ToolChangeRequests, ToolsError> {
         let me = self.me()?;
-        let heard = self.change_requests.borrow().clone();
-        let mut all = HashMap::new();
-        for record in self.recorded() {
-            let tool_id = record.network_id;
-            let Ok(tool) = self.get(tool_id).await else {
-                continue;
-            };
-            let is_author = tool.genesis().author == me;
-            let mut requests = ToolChangeRequests {
-                is_author,
-                ..Default::default()
-            };
-            if let Some(Heard {
-                versions,
-                requests: asked,
-            }) = heard.get(&tool_id)
-            {
-                let newest_first = asked.iter().rev();
-                if is_author {
-                    let waiting =
-                        newest_first.filter(|request| request.state == RequestState::Waiting);
-                    for request in waiting {
-                        requests.waiting.push(self.info(request, versions).await);
-                    }
-                } else if let Some(mine) = newest_first.clone().find(|request| request.author == me)
-                {
-                    requests.mine = Some(self.info(mine, versions).await);
-                }
+        let tool = self.get(tool_id).await?;
+        let is_author = self.is_author(&tool)?;
+        let heard = self.versions_heard.borrow().get(&tool_id).cloned();
+        let mut requests = ToolChangeRequests::default();
+        let Some(Heard {
+            versions,
+            requests: asked,
+            ..
+        }) = heard
+        else {
+            return Ok(requests);
+        };
+        let newest_first = asked.iter().rev();
+        if is_author {
+            let waiting = newest_first.filter(|request| request.state == RequestState::Waiting);
+            for request in waiting {
+                requests.waiting.push(self.info(request, &versions).await);
             }
-            all.insert(tool_id, requests);
+        } else if let Some(mine) = newest_first.clone().find(|request| request.author == me) {
+            requests.mine = Some(self.info(mine, &versions).await);
         }
-        Ok(all)
+        Ok(requests)
+    }
+
+    /// The tool's versions as its network last said, newest first.
+    pub fn tool_versions(&self, tool_id: NetworkId) -> Result<Vec<VersionInfo>, ToolsError> {
+        let running = self.record(tool_id)?.bundle_hash;
+        let heard = self.versions_heard.borrow();
+        let versions = heard.get(&tool_id).map(|heard| &heard.versions[..]);
+        Ok(versions
+            .unwrap_or_default()
+            .iter()
+            .rev()
+            .map(|version| VersionInfo {
+                hash: version.hash,
+                running: version.bundle == running,
+                accepts: version.accepts,
+            })
+            .collect())
     }
 
     /// Opens every tool's network for a moment, a few at a time, so that
@@ -283,10 +300,13 @@ impl Tools {
         let current = self.get(tool_id).await?;
         self.waiting_request(&current, change_request).await?;
         self.with_node(current, async |node| {
-            node.versions().decline_change_request(change_request).await
+            node.versions()
+                .decline_change_request(change_request)
+                .await?;
+            self.hear_versions(node).await?;
+            Ok::<_, ToolsError>(())
         })
-        .await??;
-        Ok(())
+        .await?
     }
 
     /// The tool's versions and the waiting request with this hash, for its

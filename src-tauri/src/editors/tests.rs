@@ -235,8 +235,8 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Hola</h1>");
     marta.tools.open(compra).await.unwrap();
     let asked = until("the change request reaches the author", async || {
-        let mut requests = marta.tools.change_requests_now().await.unwrap();
-        let waiting = requests.remove(&compra).unwrap().waiting;
+        let requests = marta.tools.tool_change_requests(compra).await.unwrap();
+        let waiting = requests.waiting;
         waiting
             .into_iter()
             .find(|request| request.touches.is_some())
@@ -311,6 +311,10 @@ async fn a_discarded_draft_is_gone() {
     editors.discard(&editor);
 
     assert!(editors.draft_file(&editor, "index.html").is_none());
+    assert!(matches!(
+        editors.draft(&editor),
+        Err(EditorsError::NotEditing)
+    ));
     let gone = editors.finish(&marta.tools, &editor).await;
     assert!(matches!(gone, Err(EditorsError::NotEditing)));
     assert_eq!(file_of(&marta, compra, "index.html").await, "<h1>Hola</h1>");
@@ -435,6 +439,55 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let (model, editors) = editors();
+    let editor = editors
+        .create(&marta.tools, "Eina nova")
+        .await
+        .unwrap()
+        .editor_id;
+    let opened = editors.draft(&editor).unwrap();
+    assert_eq!(
+        (
+            opened.name.as_str(),
+            opened.mode,
+            opened.changed,
+            opened.blank
+        ),
+        ("Eina nova", EditorMode::Creating, false, true)
+    );
+
+    // Named, nothing is made of it yet.
+    editors.rename(&editor, "Compra").await.unwrap();
+    let named = editors.draft(&editor).unwrap();
+    assert_eq!(
+        (named.name.as_str(), named.changed, named.blank),
+        ("Compra", true, true)
+    );
+    assert_ne!(named.files, opened.files);
+
+    // A question changes nothing.
+    model.then(vec![says("Encara no fa res.")]);
+    editors.ask(&editor, "què fa?").await.unwrap();
+    assert_eq!(editors.draft(&editor).unwrap(), named);
+
+    model.then(vec![
+        asks(
+            "write_file",
+            json!({ "path": "index.html", "contents": "<h1>Compra</h1>" }),
+        ),
+        says("Fet."),
+    ]);
+    editors.request_change(&editor, "un títol").await.unwrap();
+    let made = editors.draft(&editor).unwrap();
+    assert!(made.changed && !made.blank, "{made:?}");
+    assert_ne!(made.files, named.files);
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_tool_made_from_nothing_and_left_alone_never_exists() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
@@ -542,8 +595,8 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
         marta.tools.open(compra).await.unwrap();
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
         marta.tools.close(compra).await;
-        let mut requests = marta.tools.change_requests_now().await.unwrap();
-        let waiting = requests.remove(&compra).unwrap().waiting;
+        let requests = marta.tools.tool_change_requests(compra).await.unwrap();
+        let waiting = requests.waiting;
         waiting.into_iter().next().map(|request| request.hash)
     })
     .await;
@@ -580,13 +633,8 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
         "<h1>Llista del Mercat</h1>"
     );
     until("accepting closes it", async || {
-        let mut requests = marta.tools.change_requests_now().await.unwrap();
-        requests
-            .remove(&compra)
-            .unwrap()
-            .waiting
-            .is_empty()
-            .then_some(())
+        let requests = marta.tools.tool_change_requests(compra).await.unwrap();
+        requests.waiting.is_empty().then_some(())
     })
     .await;
     marta.close().await;
@@ -608,7 +656,9 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
         .await
         .unwrap_err();
 
-    let files = (*super::locked(&editors.session(&editor).unwrap().shown)).clone();
+    let files = super::locked(&editors.session(&editor).unwrap().shown)
+        .files()
+        .clone();
     let renderer = editors.renders.for_editor(&editor);
     let rendering = tokio::spawn(async move { renderer.render(&files).await });
     let render = requests.recv().await.unwrap();

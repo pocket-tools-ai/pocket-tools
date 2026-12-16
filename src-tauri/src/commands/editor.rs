@@ -1,15 +1,53 @@
 //! What the tool editor's screen asks for. The voice model's two calls end
 //! up here, as `request_change` and `ask_question`.
 
-use tauri::State;
+use tauri::{AppHandle, State};
 use tool::{NetworkId, OpHash};
 
-use super::CommandError;
+use super::{CommandError, changing_tools};
 use crate::{
-    editors::{Editors, Finished, OpenedEditor, Resolved},
+    changed::{Changed, Mutated, tell},
+    editors::{Editors, Finished, OpenedEditor, Resolved, ShownDraft},
     renders::PageShown,
     tools::Tools,
 };
+
+/// Whether a command asks the coding model, whose cost the agent gateway
+/// takes from the plan of whoever is signed in.
+#[derive(PartialEq)]
+enum Model {
+    Asked,
+    NotAsked,
+}
+
+/// Answers with what `work` gives and what it changed: of the tools, of the
+/// draft as it is shown, and of the credits left if it asked the model.
+async fn editing<T, E>(
+    app: &AppHandle,
+    tools: &Tools,
+    editors: &Editors,
+    editor_id: &str,
+    model: Model,
+    work: impl Future<Output = Result<T, E>>,
+) -> Result<Mutated<T>, CommandError>
+where
+    CommandError: From<E>,
+{
+    let draft = editors.draft(editor_id).ok();
+    let Mutated { value, mut changed } = changing_tools(tools, work).await?;
+    let mut only_here = Vec::new();
+    if editors.draft(editor_id).ok() != draft {
+        only_here.push(Changed::Draft {
+            editor_id: editor_id.to_string(),
+        });
+    }
+    if model == Model::Asked {
+        only_here.push(Changed::Credits);
+    }
+    tell(app, &only_here);
+    changed.extend(only_here);
+    Ok(Mutated { value, changed })
+}
 
 /// Starts editing the tool, on a draft of the version this device runs and
 /// a copy of its data.
@@ -35,16 +73,33 @@ pub async fn create_in_editor(
     Ok(editors.create(&tools, &name).await?)
 }
 
+#[tauri::command]
+#[specta::specta]
+pub fn draft(editors: State<'_, Editors>, editor_id: String) -> Result<ShownDraft, CommandError> {
+    Ok(editors.draft(&editor_id)?)
+}
+
 /// Gives the draft another name, without asking the coding agent. Resolves
 /// with the name as it was kept.
 #[tauri::command]
 #[specta::specta]
 pub async fn rename_draft(
+    app: AppHandle,
     editors: State<'_, Editors>,
+    tools: State<'_, Tools>,
     editor_id: String,
     name: String,
-) -> Result<String, CommandError> {
-    Ok(editors.rename(&editor_id, &name).await?)
+) -> Result<Mutated<String>, CommandError> {
+    let renaming = editors.rename(&editor_id, &name);
+    editing(
+        &app,
+        &tools,
+        &editors,
+        &editor_id,
+        Model::NotAsked,
+        renaming,
+    )
+    .await
 }
 
 /// Has the coding agent change the draft as asked. Resolves once the change
@@ -53,22 +108,28 @@ pub async fn rename_draft(
 #[tauri::command]
 #[specta::specta]
 pub async fn request_change(
+    app: AppHandle,
     editors: State<'_, Editors>,
+    tools: State<'_, Tools>,
     editor_id: String,
     request: String,
-) -> Result<tool_editor::Change, CommandError> {
-    Ok(editors.request_change(&editor_id, &request).await?)
+) -> Result<Mutated<tool_editor::Change>, CommandError> {
+    let changing = editors.request_change(&editor_id, &request);
+    editing(&app, &tools, &editors, &editor_id, Model::Asked, changing).await
 }
 
 /// Has the coding agent answer a question about the tool, changing nothing.
 #[tauri::command]
 #[specta::specta]
 pub async fn ask_question(
+    app: AppHandle,
     editors: State<'_, Editors>,
+    tools: State<'_, Tools>,
     editor_id: String,
     question: String,
-) -> Result<String, CommandError> {
-    Ok(editors.ask(&editor_id, &question).await?)
+) -> Result<Mutated<String>, CommandError> {
+    let asking = editors.ask(&editor_id, &question);
+    editing(&app, &tools, &editors, &editor_id, Model::Asked, asking).await
 }
 
 /// Stops the change or the question that runs in the editor.
@@ -83,18 +144,45 @@ pub fn stop_request(editors: State<'_, Editors>, editor_id: String) {
 #[tauri::command]
 #[specta::specta]
 pub async fn finish_editing(
+    app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
-) -> Result<Option<Finished>, CommandError> {
-    Ok(editors.finish(&tools, &editor_id).await?)
+) -> Result<Mutated<Option<Finished>>, CommandError> {
+    let finishing = editors.finish(&tools, &editor_id);
+    editing(
+        &app,
+        &tools,
+        &editors,
+        &editor_id,
+        Model::NotAsked,
+        finishing,
+    )
+    .await
 }
 
 /// Drops the draft and the copy of the data it ran on.
 #[tauri::command]
 #[specta::specta]
-pub fn discard_editing(editors: State<'_, Editors>, editor_id: String) {
-    editors.discard(&editor_id);
+pub async fn discard_editing(
+    app: AppHandle,
+    editors: State<'_, Editors>,
+    tools: State<'_, Tools>,
+    editor_id: String,
+) -> Result<Mutated<()>, CommandError> {
+    let discarding = async {
+        editors.discard(&editor_id);
+        Ok::<_, CommandError>(())
+    };
+    editing(
+        &app,
+        &tools,
+        &editors,
+        &editor_id,
+        Model::NotAsked,
+        discarding,
+    )
+    .await
 }
 
 /// Starts trying a change request on the tool, as its author: a draft that is
@@ -118,21 +206,34 @@ pub async fn open_change_request(
 #[tauri::command]
 #[specta::specta]
 pub async fn resolve_conflicts(
+    app: AppHandle,
     editors: State<'_, Editors>,
+    tools: State<'_, Tools>,
     editor_id: String,
-) -> Result<Resolved, CommandError> {
-    Ok(editors.resolve(&editor_id).await?)
+) -> Result<Mutated<Resolved>, CommandError> {
+    let resolving = editors.resolve(&editor_id);
+    editing(&app, &tools, &editors, &editor_id, Model::Asked, resolving).await
 }
 
 /// Turns down the change request the editor tries, and closes the editor.
 #[tauri::command]
 #[specta::specta]
 pub async fn decline_change_request(
+    app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
-) -> Result<(), CommandError> {
-    Ok(editors.decline(&tools, &editor_id).await?)
+) -> Result<Mutated<()>, CommandError> {
+    let declining = editors.decline(&tools, &editor_id);
+    editing(
+        &app,
+        &tools,
+        &editors,
+        &editor_id,
+        Model::NotAsked,
+        declining,
+    )
+    .await
 }
 
 /// Has the coding agent tell the author what the change request the editor
@@ -140,10 +241,13 @@ pub async fn decline_change_request(
 #[tauri::command]
 #[specta::specta]
 pub async fn describe_change_request(
+    app: AppHandle,
     editors: State<'_, Editors>,
+    tools: State<'_, Tools>,
     editor_id: String,
-) -> Result<String, CommandError> {
-    Ok(editors.describe(&editor_id).await?)
+) -> Result<Mutated<String>, CommandError> {
+    let describing = editors.describe(&editor_id);
+    editing(&app, &tools, &editors, &editor_id, Model::Asked, describing).await
 }
 
 /// What the interface found when it rendered a draft for the coding

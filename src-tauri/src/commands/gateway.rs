@@ -2,10 +2,20 @@
 //! requests: signing in, and the plan that pays for the models.
 
 use serde_json::Value;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 use super::CommandError;
-use crate::agent_gateway::{AgentGateway, Credits, VoiceSession};
+use crate::{
+    agent_gateway::{AgentGateway, Credits, VoiceSession},
+    changed::{Changed, Mutated, tell},
+};
+
+/// Whoever is signed in, or their plan, is another now.
+fn credits_changed<T>(app: &AppHandle, value: T) -> Mutated<T> {
+    let changed = vec![Changed::Credits];
+    tell(app, &changed);
+    Mutated { value, changed }
+}
 
 /// What it takes to talk to the voice model through the agent gateway.
 #[tauri::command]
@@ -27,19 +37,26 @@ pub fn google_client() -> Option<crate::GoogleClient> {
 #[tauri::command]
 #[specta::specta]
 pub async fn sign_in(
+    app: AppHandle,
     gateway: State<'_, AgentGateway>,
     provider: String,
     token: String,
-) -> Result<String, CommandError> {
-    Ok(gateway.sign_in(&provider, &token).await?)
+) -> Result<Mutated<String>, CommandError> {
+    let session = gateway.sign_in(&provider, &token).await?;
+    Ok(credits_changed(&app, session))
 }
 
 /// The session the interface kept from an earlier sign-in, or nothing: it
 /// goes with every call to the tool editor's models.
 #[tauri::command]
 #[specta::specta]
-pub fn set_session(gateway: State<'_, AgentGateway>, session: Option<String>) {
+pub fn set_session(
+    app: AppHandle,
+    gateway: State<'_, AgentGateway>,
+    session: Option<String>,
+) -> Mutated<()> {
     gateway.set_session(session);
+    credits_changed(&app, ())
 }
 
 /// Hands the agent gateway the plan this phone's store sold, for whoever
@@ -47,10 +64,12 @@ pub fn set_session(gateway: State<'_, AgentGateway>, session: Option<String>) {
 #[tauri::command]
 #[specta::specta]
 pub async fn hand_over_plan(
+    app: AppHandle,
     gateway: State<'_, AgentGateway>,
     plan: Value,
-) -> Result<(), CommandError> {
-    Ok(gateway.hand_over_plan(plan).await?)
+) -> Result<Mutated<()>, CommandError> {
+    gateway.hand_over_plan(plan).await?;
+    Ok(credits_changed(&app, ()))
 }
 
 /// What the plan of whoever is signed in has left, and when it renews.

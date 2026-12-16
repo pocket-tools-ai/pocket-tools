@@ -67,10 +67,12 @@ impl Tools {
                     })?;
                 // Kept until the request names it, which takes it to the author.
                 let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
-                let request =
-                    node.versions()
-                        .request_change(bundle_hash, rules, based_on.hash);
-                Ok::<_, ToolsError>(request.await?)
+                let request = node
+                    .versions()
+                    .request_change(bundle_hash, rules, based_on.hash)
+                    .await?;
+                self.hear_versions(node).await?;
+                Ok::<_, ToolsError>(request)
             })
             .await??;
         Ok(EditOutcome::Requested { change_request })
