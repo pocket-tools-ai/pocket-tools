@@ -1,6 +1,6 @@
 //! The blobs of one tool, as the node hands them out: what the tool stores
-//! and shows (`crypto.rs`), and the sync that keeps what its operations
-//! name (`sync.rs`), for as long as the node runs.
+//! and shows, and the sync that keeps what its operations name (`sync.rs`),
+//! for as long as the node runs.
 
 use std::sync::{Arc, Mutex};
 
@@ -11,11 +11,11 @@ use iroh_blobs::{
     provider::events::{ConnectMode, EventMask, EventSender, ObserveMode, RequestMode},
 };
 use tokio::{sync::broadcast, task::AbortHandle};
-use tool::{Author, BlobHash, BundleHash};
-use tool_store::ToolStore;
+use tool::{Author, BlobHash, BundleHash, TopicId};
+use tool_store::{MAX_BLOB_BYTES, StoredBlob, ToolStore};
 
-use super::sync::BlobSync;
-use crate::{Blobs, Envelope, ToolNodeError, relay::BlobRelay, spaces::OpenSpaces};
+use super::{blob_hash, sync::BlobSync};
+use crate::{Blobs, ToolNodeError, relay::BlobRelay};
 
 /// A blob as a tool shows it.
 pub struct ShownBlob {
@@ -25,12 +25,17 @@ pub struct ShownBlob {
     pub mime: Option<String>,
 }
 
+/// A blob as this device keeps it: one of a private topic is encrypted to
+/// the topic's space.
+pub(crate) struct KeptBlob {
+    pub bytes: Vec<u8>,
+    pub mime: Option<String>,
+    pub of_topic: Option<TopicId>,
+}
+
 pub struct ToolBlobs {
-    pub(super) sync: BlobSync,
+    sync: BlobSync,
     iroh: iroh::Endpoint,
-    /// The node's private topics: what is stored for one of them is
-    /// encrypted to its space.
-    pub(super) open_spaces: Arc<OpenSpaces<Envelope>>,
     /// What the tool stored, kept until the node closes: an operation that
     /// names one keeps it from then on.
     stored: Mutex<Vec<TempTag>>,
@@ -49,7 +54,6 @@ impl ToolBlobs {
         p2panda: &p2panda::Node,
         relay: Option<Arc<dyn BlobRelay>>,
         me: Author,
-        open_spaces: Arc<OpenSpaces<Envelope>>,
     ) -> Result<Self, ToolNodeError> {
         let spawn_error = |error: String| ToolNodeError::Spawn(error);
         let endpoint = p2panda
@@ -79,7 +83,6 @@ impl ToolBlobs {
         Ok(ToolBlobs {
             sync,
             iroh,
-            open_spaces,
             stored: Mutex::default(),
             serving_and_syncing: [serving.abort_handle(), syncing.abort_handle()],
         })
@@ -98,8 +101,43 @@ impl ToolBlobs {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    pub(super) fn keep_until_closed(&self, stored: TempTag) {
-        self.stored().push(stored);
+    /// Keeps bytes the tool stored until the node closes, and for good once
+    /// an operation names them; gives the hash it names them by.
+    pub(crate) async fn store(
+        &self,
+        bytes: Vec<u8>,
+        stored: &StoredBlob,
+    ) -> Result<BlobHash, ToolNodeError> {
+        if bytes.len() as u64 > MAX_BLOB_BYTES {
+            return Err(ToolNodeError::BlobTooLarge);
+        }
+        let kept = self.sync.blobs.put(bytes).await;
+        let kept = kept.map_err(|error| ToolNodeError::Blobs(error.to_string()))?;
+        let hash = blob_hash(kept.hash());
+        self.stored().push(kept);
+        self.sync.store.stored_blobs.remember(&hash, stored)?;
+        Ok(hash)
+    }
+
+    /// A blob the tool stored, or one an operation names, once it is on
+    /// this device.
+    pub(crate) async fn kept(&self, hash: &BlobHash) -> Result<Option<KeptBlob>, ToolNodeError> {
+        let Some(bytes) = self.sync.blobs.read(hash).await else {
+            return Ok(None);
+        };
+        let store = &self.sync.store;
+        let stored = store.stored_blobs.get(hash)?;
+        let of_topic = match &stored {
+            Some(stored) => stored.private_topic,
+            // It arrived from someone else: the operation that names it
+            // says where it belongs.
+            None => store.topic_naming_blob(hash)?,
+        };
+        Ok(Some(KeptBlob {
+            bytes,
+            mime: stored.map(|stored| stored.mime),
+            of_topic,
+        }))
     }
 
     /// Each blob that arrives on this device from someone else.

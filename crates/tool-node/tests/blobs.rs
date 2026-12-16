@@ -36,8 +36,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
     let items = marta.topic("items", "").await.unwrap();
     let picture_hash = marta
-        .blobs()
-        .store(picture(), "image/png", Some(items.id()))
+        .store_blob(picture(), "image/png", Some(items.id()))
         .await
         .unwrap();
     // In a topic in the open, the bytes are kept as they are.
@@ -77,7 +76,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     assert_eq!(op.blobs, vec![picture_hash]);
 
     let shown = until("the picture arrives", async || {
-        joan.blobs().read(&picture_hash).await.unwrap()
+        joan.read_blob(&picture_hash).await.unwrap()
     })
     .await;
     assert_eq!(shown.bytes, picture());
@@ -123,8 +122,7 @@ async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
         open_list_through(martas_dir.path(), &martas, &martas, Some(operations_only())).await;
     let items = marta.topic("items", "").await.unwrap();
     let picture_hash = marta
-        .blobs()
-        .store(picture(), "image/png", Some(items.id()))
+        .store_blob(picture(), "image/png", Some(items.id()))
         .await
         .unwrap();
     items
@@ -139,7 +137,7 @@ async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
     until_writable(&joan).await;
     joan.topic("items", "").await.unwrap();
     let shown = until("the picture arrives", async || {
-        joan.blobs().read(&picture_hash).await.unwrap()
+        joan.read_blob(&picture_hash).await.unwrap()
     })
     .await;
     assert_eq!(shown.bytes, picture());
@@ -162,9 +160,9 @@ async fn an_operation_can_only_name_blobs_on_the_device() {
     assert!(refused.is_err());
 
     let too_large = vec![0u8; tool_store::MAX_BLOB_BYTES as usize + 1];
-    assert!(node.blobs().store(too_large, "", None).await.is_err());
+    assert!(node.store_blob(too_large, "", None).await.is_err());
     let nowhere = tool_node::TopicId::from([7; 32]);
-    let for_no_topic = node.blobs().store(b"pa".to_vec(), "", Some(nowhere));
+    let for_no_topic = node.store_blob(b"pa".to_vec(), "", Some(nowhere));
     assert!(for_no_topic.await.is_err());
     node.close().await;
 }
@@ -222,13 +220,15 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     let credentials = Credentials::generate();
     let node = open_list(dir.path(), &credentials, &credentials).await;
     let items = node.topic("items", "").await.unwrap();
-    let blobs = node.blobs();
-    let named = blobs.store(picture(), "image/png", None).await.unwrap();
+    let named = node.store_blob(picture(), "image/png", None).await.unwrap();
     items
         .publish("add-item", json!({ "text": "pa" }), vec![named])
         .await
         .unwrap();
-    let unnamed = blobs.store(b"not yet".to_vec(), "", None).await.unwrap();
+    let unnamed = node
+        .store_blob(b"not yet".to_vec(), "", None)
+        .await
+        .unwrap();
     let network = *node.tool().network_id().as_bytes();
 
     let in_the_network = alpn_in(&network);
@@ -377,8 +377,7 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
     // Stored for the private topic, the picture is encrypted to it: its
     // hash is that of what travels, and what the operation names.
     let encrypted = marta
-        .blobs()
-        .store(picture(), "image/png", Some(secrets.id()))
+        .store_blob(picture(), "image/png", Some(secrets.id()))
         .await
         .unwrap();
     let plain = BlobHash::of(&picture());
@@ -397,13 +396,13 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
         .find(|op| op.hash == named)
         .unwrap();
     assert_eq!(op.blobs, vec![encrypted]);
-    let shown = marta.blobs().read(&encrypted).await.unwrap().unwrap();
+    let shown = marta.read_blob(&encrypted).await.unwrap().unwrap();
     assert_eq!(shown.bytes, picture());
     assert_eq!(shown.mime.as_deref(), Some("image/png"));
 
     // A member reads it.
     let joans = until("the picture reaches Joan", async || {
-        joan.blobs().read(&encrypted).await.ok().flatten()
+        joan.read_blob(&encrypted).await.ok().flatten()
     })
     .await;
     assert_eq!(joans.bytes, picture());
@@ -437,7 +436,6 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
     let secrets = node.create_space("secrets").await.unwrap();
     let others = node.create_space("secrets").await.unwrap();
     let items = node.topic("items", "").await.unwrap();
-    let blobs = node.blobs();
     let in_secrets = async |blob: BlobHash| {
         secrets
             .publish("add-item", json!({ "text": "foto" }), vec![blob])
@@ -446,21 +444,21 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
 
     // Stored for no topic, or for one in the open, the picture is not
     // encrypted: naming it here would hand it to everyone.
-    let plain = blobs.store(picture(), "image/png", None).await.unwrap();
+    let plain = node.store_blob(picture(), "image/png", None).await.unwrap();
     let refused = in_secrets(plain).await.unwrap_err().to_string();
     assert!(refused.contains("was not stored for this private topic"));
     assert!(refused.contains("storeBlob(bytes, mime, { topic })"));
-    let for_items = blobs.store(picture(), "image/png", Some(items.id()));
+    let for_items = node.store_blob(picture(), "image/png", Some(items.id()));
     assert_eq!(for_items.await.unwrap(), plain);
     assert!(in_secrets(plain).await.is_err());
 
     // Encrypted for another private topic, nobody here could read it.
-    let for_others = blobs.store(picture(), "image/png", Some(others.id()));
+    let for_others = node.store_blob(picture(), "image/png", Some(others.id()));
     let for_others = for_others.await.unwrap();
     assert!(in_secrets(for_others).await.is_err());
     assert!(secrets.logs().whole_logs().unwrap().is_empty());
 
-    let for_secrets = blobs.store(picture(), "image/png", Some(secrets.id()));
+    let for_secrets = node.store_blob(picture(), "image/png", Some(secrets.id()));
     let for_secrets = for_secrets.await.unwrap();
     assert_ne!(for_secrets, for_others);
     in_secrets(for_secrets).await.unwrap();

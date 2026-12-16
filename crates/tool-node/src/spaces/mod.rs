@@ -1,19 +1,20 @@
 //! The tool's own private topics: the ones its rules mark private, which
 //! only their members read and write.
 
+mod blob_crypto;
 mod open_space;
 
 pub(crate) use open_space::{OpenSpace, OpenSpaces};
 
 use std::sync::{Arc, OnceLock};
 
+use futures::StreamExt;
 use p2panda::{
     spaces::{AccessLevel, ActorId, Space, SpaceSubscription},
     streams::StreamEvent,
 };
 use p2panda_store::SqliteStore;
 use serde_json::Value;
-use futures::StreamExt;
 use tokio::sync::{broadcast, watch};
 use tool::{
     Author, BlobHash, OpHash,
@@ -117,9 +118,7 @@ fn access_level(access: Access) -> AccessLevel {
 /// The tool's own private topics that this device syncs, with what it has
 /// of them.
 pub(crate) struct ToolSpaces {
-    /// Shared with the node's blobs, which encrypts to a space what is
-    /// stored for it, and reads it.
-    pub(crate) open_spaces: Arc<OpenSpaces<Envelope>>,
+    pub(crate) open_spaces: OpenSpaces<Envelope>,
     pub(crate) p2panda: Arc<p2panda::Node>,
     /// p2panda's own store of the tool's logs, as signed.
     pub(crate) logs: SqliteStore,
@@ -272,14 +271,7 @@ impl SpaceTopic {
         }
         let envelope = draft(&spaces.store, &spaces.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.publish(envelope.clone());
-        publish_and_take_in(
-            &spaces.store,
-            &spaces.relay,
-            &id,
-            &envelope,
-            publishing,
-        )
-        .await
+        publish_and_take_in(&spaces.store, &spaces.relay, &id, &envelope, publishing).await
     }
 
     /// Sends a short-lived message to whoever has the tool open on the
@@ -330,11 +322,7 @@ impl SpaceTopic {
     pub async fn remove_member(&self, member: &Author) -> Result<(), ToolNodeError> {
         let member = verifying_key(member).ok_or(ToolNodeError::NobodysKey(*member))?;
         let space = &self.open.space;
-        space
-            .joined()?
-            .remove(member)
-            .await
-            .map_err(space_error)?;
+        space.joined()?.remove(member).await.map_err(space_error)?;
         space.refresh_members().await;
         self.spaces.relay.nudge();
         Ok(())

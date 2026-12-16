@@ -13,8 +13,8 @@ use tool::{Author, Tool, TopicId};
 use tool_store::{Database, StoreError, ToolStore, Topic};
 
 use crate::{
-    Blobs, Envelope, EphemeralMessage, NewOperations, Relays, SpaceTopic, ToolBlobs,
-    ToolNodeError, ToolTopic, VersionsTopic,
+    Blobs, EphemeralMessage, NewOperations, Relays, SpaceTopic, ToolBlobs, ToolNodeError,
+    ToolTopic, VersionsTopic,
     ephemeral::Ephemeral,
     open_topic::OpenTopics,
     p2panda_ids::author,
@@ -139,10 +139,8 @@ impl ToolNode {
         let logs = SqliteStore::from_pool(pool.clone());
         let me = author(&credentials.verifying_key());
 
-        let open_spaces = Arc::<OpenSpaces<Envelope>>::default();
         let blob_relay = relays.as_ref().map(|relays| relays.blobs.clone());
-        let blobs =
-            ToolBlobs::start(blobs, &store, &p2panda, blob_relay, me, open_spaces.clone()).await?;
+        let blobs = ToolBlobs::start(blobs, &store, &p2panda, blob_relay, me).await?;
         let relay = NodeRelay::new(relays.as_ref(), &logs);
         let ephemeral = Ephemeral::new(store.clone(), me);
         // The author's versions first: everything else is validated by them.
@@ -158,7 +156,7 @@ impl ToolNode {
             me,
         });
         let spaces = Arc::new(ToolSpaces {
-            open_spaces,
+            open_spaces: OpenSpaces::default(),
             p2panda: p2panda.clone(),
             logs,
             store: store.clone(),

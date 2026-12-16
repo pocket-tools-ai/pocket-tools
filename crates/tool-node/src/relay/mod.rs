@@ -22,9 +22,7 @@ pub use tool_relay::{
     AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, Synced,
 };
 
-use crate::{
-    ToolNodeError, p2panda_ids::p2panda_topic, spaces::ToolSpaces, topics::ToolTopics,
-};
+use crate::{ToolNodeError, p2panda_ids::p2panda_topic, spaces::ToolSpaces, topics::ToolTopics};
 use sync::{TopicHeights, holds_all_of, import, our_heights_of, pull, push};
 
 const SHORTEST_WAIT: Duration = Duration::from_secs(2);

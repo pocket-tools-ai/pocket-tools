@@ -2,10 +2,11 @@
 //! those bytes, in one iroh-blobs store every tool shares. A tool's bundle is
 //! a collection there: one blob per file, and the list of names and hashes.
 
-mod crypto;
 mod fetching;
+mod from_peers;
 mod needed;
 mod relay;
+mod retries;
 mod serving;
 mod sync;
 mod tool_blobs;

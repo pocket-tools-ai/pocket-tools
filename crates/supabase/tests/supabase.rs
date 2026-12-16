@@ -197,8 +197,7 @@ async fn devices_never_online_together_catch_up_through_supabase() {
     let items = marta.topic("items", "").await.unwrap();
     let picture = unique_bytes(300_000);
     let picture_hash = marta
-        .blobs()
-        .store(picture.clone(), "image/png", None)
+        .store_blob(picture.clone(), "image/png", None)
         .await
         .unwrap();
     for (text, blobs) in [("pomes", vec![picture_hash]), ("peres", vec![])] {
@@ -231,7 +230,7 @@ async fn devices_never_online_together_catch_up_through_supabase() {
     .await;
     assert_eq!(texts, ["pomes", "peres"]);
     let shown = until("the picture arrives", async || {
-        joan.blobs().read(&picture_hash).await.unwrap()
+        joan.read_blob(&picture_hash).await.unwrap()
     })
     .await;
     assert_eq!(shown.bytes, picture);

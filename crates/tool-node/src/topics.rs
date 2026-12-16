@@ -157,14 +157,7 @@ impl ToolTopic {
         let id = self.id();
         let envelope = draft(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.publish(envelope.clone());
-        publish_and_take_in(
-            &topics.store,
-            &topics.relay,
-            &id,
-            &envelope,
-            publishing,
-        )
-        .await
+        publish_and_take_in(&topics.store, &topics.relay, &id, &envelope, publishing).await
     }
 
     /// Sends a short-lived message to whoever has the tool open on the topic.

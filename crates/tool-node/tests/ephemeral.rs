@@ -58,7 +58,10 @@ async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept
     assert_eq!(heard.author, marta.author());
     assert_eq!(heard.message_type, "typing");
     assert_eq!(heard.payload, json!({ "text": "pom" }));
-    assert!(joans_items.logs().whole_logs().unwrap().is_empty(), "nothing was stored");
+    assert!(
+        joans_items.logs().whole_logs().unwrap().is_empty(),
+        "nothing was stored"
+    );
 
     marta.close().await;
     joan.close().await;

@@ -286,11 +286,12 @@ mod tests {
         let (device, compra) = with_tool().await;
         // A tool shows blobs while it is open.
         let node = device.tools.open(compra).await.unwrap();
-        let blobs = node.blobs();
-        let picture = blobs.store(b"a picture".to_vec(), "image/png", None).await;
+        let picture = node
+            .store_blob(b"a picture".to_vec(), "image/png", None)
+            .await;
         let picture = picture.unwrap();
         // Stored without saying what it is.
-        let drawing = blobs.store(b"<svg/>".to_vec(), "", None).await.unwrap();
+        let drawing = node.store_blob(b"<svg/>".to_vec(), "", None).await.unwrap();
         let served =
             async |hash: String| respond(&device, &format!("/{compra}/__blobs/{hash}")).await;
 

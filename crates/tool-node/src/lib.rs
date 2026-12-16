@@ -1,8 +1,8 @@
 mod api;
 mod blobs;
 mod envelope;
-mod error;
 mod ephemeral;
+mod error;
 mod node;
 mod open_topic;
 mod p2panda_ids;

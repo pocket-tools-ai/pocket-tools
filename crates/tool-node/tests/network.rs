@@ -4,11 +4,11 @@ use std::{path::Path, time::Duration};
 
 use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
-use tool_store::{Rejection, StoreError};
 use tool_node::{
     Access, Author, Credentials, Op, SpaceTopic, ToolNode, ToolNodeError, TopicLogs,
     testing::MemRelay,
 };
+use tool_store::{Rejection, StoreError};
 
 /// The list on its author's device.
 async fn open(dir: &Path, credentials: &Credentials) -> ToolNode {
@@ -328,8 +328,15 @@ async fn a_private_topic_reaches_only_its_members() {
 
     // Long enough for anything that could arrive to arrive.
     tokio::time::sleep(Duration::from_secs(3)).await;
-    assert_eq!(texts_by(joans_secrets.logs(), marta.author()).await, ["sorpresa"]);
-    assert!(texts_by(peres_secrets.logs(), marta.author()).await.is_empty());
+    assert_eq!(
+        texts_by(joans_secrets.logs(), marta.author()).await,
+        ["sorpresa"]
+    );
+    assert!(
+        texts_by(peres_secrets.logs(), marta.author())
+            .await
+            .is_empty()
+    );
     assert!(
         peres_secrets.members().borrow().is_empty(),
         "Pere was never let in"

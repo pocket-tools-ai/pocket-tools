@@ -1,10 +1,10 @@
 //! A tool's calls answered from its network, and from its store.
 
 use serde_json::{Value, json};
-use tool::TopicId;
-use tool_store::{Call, Database, HostCall, StoreError};
+use tool::{BlobHash, TopicId};
+use tool_store::{Call, Database, HostCall, StoreError, StoredBlob};
 
-use crate::{SpaceTopic, ToolNode, ToolNodeError, ToolTopic};
+use crate::{ShownBlob, SpaceTopic, ToolNode, ToolNodeError, ToolTopic};
 
 /// A tool names a topic by its id alone, private or not.
 enum Named {
@@ -26,6 +26,60 @@ impl ToolNode {
         self.store.copy_in_memory()
     }
 
+    /// Keeps bytes the tool stored, `mime` saying what they are; gives the
+    /// hash an operation names them by. `topic` is the topic of that
+    /// operation, which a private one needs: the bytes are encrypted to its
+    /// space before they are kept, so the hash is the ciphertext's. They are
+    /// kept until the node closes, and for good once an operation names
+    /// them.
+    pub async fn store_blob(
+        &self,
+        bytes: Vec<u8>,
+        mime: &str,
+        topic: Option<TopicId>,
+    ) -> Result<BlobHash, ToolNodeError> {
+        let space = match &topic {
+            None => None,
+            Some(topic) => match self.spaces.get(topic).await {
+                Some(space) => Some(space),
+                // What is stored for an operation in a topic in the open
+                // stays as it is.
+                None if self.store.topics.topic_type(topic)?.is_some() => None,
+                None => return Err(StoreError::UnknownTopic(topic.to_string()).into()),
+            },
+        };
+        let bytes = match &space {
+            Some(space) => space.encrypt_blob(&bytes).await?,
+            None => bytes,
+        };
+        let stored = StoredBlob {
+            mime: mime.to_string(),
+            private_topic: space.map(|space| space.id()),
+        };
+        self.blobs().store(bytes, &stored).await
+    }
+
+    /// A blob the tool shows: one it stored, or one an operation names,
+    /// once it is on this device. Decrypted, if it is of a private topic
+    /// this device is in.
+    pub async fn read_blob(&self, hash: &BlobHash) -> Result<Option<ShownBlob>, ToolNodeError> {
+        let Some(kept) = self.blobs().kept(hash).await? else {
+            return Ok(None);
+        };
+        let space = match kept.of_topic {
+            Some(topic) => self.spaces.get(&topic).await,
+            None => None,
+        };
+        let bytes = match space {
+            Some(space) => space.decrypt_blob(&kept.bytes).await?,
+            None => kept.bytes,
+        };
+        Ok(Some(ShownBlob {
+            bytes,
+            mime: kept.mime,
+        }))
+    }
+
     /// Answers a call the tool makes through the tool API.
     pub async fn answer(&self, call: Call) -> Result<Value, ToolNodeError> {
         let call = match call {
@@ -39,7 +93,7 @@ impl ToolNode {
                 bytes,
                 mime,
                 options,
-            } => json!(self.blobs().store(bytes.0, &mime, options.topic).await?),
+            } => json!(self.store_blob(bytes.0, &mime, options.topic).await?),
             HostCall::CreateOperation {
                 topic_id,
                 op_type,

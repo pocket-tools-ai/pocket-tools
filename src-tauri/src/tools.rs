@@ -195,7 +195,7 @@ impl Tools {
     /// reads private ones: a tool shows blobs while it is open.
     pub async fn tool_blob(&self, tool_id: NetworkId, blob: &BlobHash) -> Option<ShownBlob> {
         let node = self.node(tool_id).await.ok()?;
-        node.blobs().read(blob).await.ok()?
+        node.read_blob(blob).await.ok()?
     }
 
     /// A blob on this device, as it is stored.
