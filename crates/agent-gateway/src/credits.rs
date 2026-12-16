@@ -167,7 +167,6 @@ impl Plans {
         Ok((payer, decided))
     }
 
-
     /// What the plan of whoever this session is for has left, as RevenueCat
     /// says it now, less what is owed, and when it renews.
     pub async fn credits(&self, session: Option<&str>) -> Result<Credits, Refusal> {

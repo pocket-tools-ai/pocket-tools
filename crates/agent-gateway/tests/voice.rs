@@ -248,8 +248,8 @@ async fn a_talk_goes_on_while_a_coding_call_holds_back_the_rest_of_the_credits()
         usage: a_turns_usage(),
         ..VoiceModel::default()
     };
-    let coding = Provider::answering(vec![said(json!([]), 1000, 100)])
-        .slowly(Duration::from_secs(1));
+    let coding =
+        Provider::answering(vec![said(json!([]), 1000, 100)]).slowly(Duration::from_secs(1));
     let (google, ledger) = (Signer::google(), Ledger::whose_plans_give(1_000));
     let mut config = paying_voice_config(&model, &ledger).await;
     config.coding.api_key = Some("the-secret-key".to_string());

@@ -364,7 +364,10 @@ impl Ledger {
                     "current_period_ends_at": RENEWS_AT,
                 });
                 let mut subscriptions = ledger.subscriptions.lock().unwrap();
-                subscriptions.entry(customer).or_default().push(subscription);
+                subscriptions
+                    .entry(customer)
+                    .or_default()
+                    .push(subscription);
             }
             purchases.push(Call { headers, body });
             Json(json!({}))

@@ -154,7 +154,7 @@ fn verdicts_after(order: &[usize]) -> Verdicts {
     let (first, stricter) = versions();
     let arrivals = arrivals(&first, &stricter);
     let store = ToolStore::new(stricter.into(), Database::open_in_memory().unwrap()).unwrap();
-    let topic: TopicId = store.topics.topic("items", "").unwrap().id;
+    let topic: TopicId = store.topics.topic("items", "").unwrap().id();
     for &index in order {
         match &arrivals[index] {
             Arrival::Version(version) => store.receive_version(version).unwrap(),
