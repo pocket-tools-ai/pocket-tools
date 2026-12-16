@@ -95,10 +95,6 @@ struct NoBlobs;
 
 #[tool_node::async_trait]
 impl tool_node::BlobRelay for NoBlobs {
-    async fn size(&self, _: &BlobHash) -> Result<Option<u64>, anyhow::Error> {
-        Ok(None)
-    }
-
     async fn get(&self, _: &BlobHash, _: u64) -> Result<tool_node::Got, anyhow::Error> {
         Ok(tool_node::Got::Missing)
     }
@@ -143,6 +139,43 @@ async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
     assert_eq!(shown.bytes, picture());
     assert_eq!(arrived.recv().await.unwrap(), picture_hash);
     assert!(!relay.holds_blob(&picture_hash));
+    marta.close().await;
+    joan.close().await;
+}
+
+/// What a relay says of a blob's size is only its word: a device fetches
+/// from whoever wrote in the topic all the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_picture_squatted_on_at_the_relay_comes_from_whoever_wrote_in_the_topic() {
+    let relay = MemRelay::default();
+    let martas_dir = tempfile::tempdir().unwrap();
+    let joans_dir = tempfile::tempdir().unwrap();
+    let martas = Credentials::generate();
+    let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
+    let items = marta.topic("items", "").await.unwrap();
+    let picture_hash = BlobHash::of(&picture());
+    let larger_than_any = (tool_store::MAX_BLOB_BYTES + 1).to_le_bytes().to_vec();
+    relay.hold_blob_as_is(picture_hash, larger_than_any.into());
+    let stored = marta
+        .store_blob(picture(), "image/png", Some(items.id()))
+        .await
+        .unwrap();
+    assert_eq!(stored, picture_hash);
+    items
+        .publish("add-item", json!({ "text": "pomes" }), vec![picture_hash])
+        .await
+        .unwrap();
+
+    let joans = Credentials::generate();
+    let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(relay.relays())).await;
+    joan.meet_at(marta.endpoint_addr()).await.unwrap();
+    until_writable(&joan).await;
+    joan.topic("items", "").await.unwrap();
+    let shown = until("the picture arrives", async || {
+        joan.read_blob(&picture_hash).await.unwrap()
+    })
+    .await;
+    assert_eq!(shown.bytes, picture());
     marta.close().await;
     joan.close().await;
 }
@@ -545,7 +578,7 @@ async fn what_the_relay_holds_under_another_hash_is_refused() {
         panic!("the relay holds the bundle")
     };
     let claimed = BlobHash::of(b"something else");
-    relay.put(&claimed, encoded).await.unwrap();
+    relay.hold_blob_as_is(claimed, encoded);
 
     let elsewhere = tempfile::tempdir().unwrap();
     let blobs = tool_node::Blobs::open(elsewhere.path()).await.unwrap();

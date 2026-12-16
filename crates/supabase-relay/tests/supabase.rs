@@ -5,19 +5,20 @@
 use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
 
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
+use iroh_blobs::protocol::ChunkRanges;
 use p2panda::{
     SigningKey, Topic,
     operation::{Extensions, Header},
 };
 use reqwest::StatusCode;
 use serde_json::json;
-use supabase_relay::{Refusal, RefusedOperation, Supabase, SupabaseError};
+use supabase_relay::{BlobRefusal, Supabase, SupabaseError};
 use tool::{Author, BlobHash, GenesisNonce, Tool, ToolBundle};
 use tool_node::{
-    AuthorLog, BlobRelay, Blobs, Credentials, Got, Heights, OperationRelay, ToolNode,
-    ToolNodeConfig,
+    AuthorLog, BlobRelay, Blobs, Change, Changes, Credentials, Got, OperationRelay, Refusal,
+    RefusedLog, ToolNode, ToolNodeConfig, Wanted,
 };
-use tool_relay::{RelayedOperation, SeqNum, Synced};
+use tool_relay::{RelayedOperation, SeqNum};
 
 fn supabase() -> Supabase {
     let url = std::env::var("SUPABASE_URL").expect("SUPABASE_URL is set");
@@ -48,41 +49,95 @@ async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> T {
     .unwrap_or_else(|_| panic!("timed out waiting until {what}"))
 }
 
+/// The blob's hash and its verified streaming encoding, as a node hands it
+/// to the relay.
+async fn encoded(bytes: Vec<u8>) -> (BlobHash, Vec<u8>) {
+    let dir = tempfile::tempdir().unwrap();
+    let blobs = Blobs::open(dir.path()).await.unwrap();
+    let kept = blobs.put(bytes).await.unwrap();
+    let encoding = blobs
+        .store()
+        .export_bao(kept.hash(), ChunkRanges::all())
+        .bao_to_vec()
+        .await
+        .unwrap();
+    (BlobHash::from(*kept.hash().as_bytes()), encoding)
+}
+
+async fn post_bypassing_the_client(path: &str, body: reqwest::Body) -> reqwest::Response {
+    reqwest::Client::new()
+        .post(format!("{}/{path}", std::env::var("SUPABASE_URL").unwrap()))
+        .header("apikey", std::env::var("SUPABASE_KEY").unwrap())
+        .header("Content-Type", "application/json")
+        .body(body)
+        .send()
+        .await
+        .unwrap()
+}
+
+async fn post_json_bypassing_the_client(path: &str, body: serde_json::Value) -> reqwest::Response {
+    post_bypassing_the_client(path, body.to_string().into()).await
+}
+
 #[tokio::test]
 #[ignore = "needs a local Supabase"]
-async fn the_bucket_keeps_a_blob_once_and_reads_its_size_from_the_front() {
+async fn the_bucket_keeps_a_blob_only_under_its_own_hash() {
     let supabase = supabase();
-    // An encoding starts with the size of what it encodes; the bucket only
-    // keeps the bytes.
-    let mut encoded = 70_000u64.to_le_bytes().to_vec();
-    encoded.extend(unique_bytes(70_320));
-    let blob = BlobHash::of(&encoded);
+    let (blob, encoding) = encoded(unique_bytes(70_000)).await;
 
-    assert_eq!(supabase.size(&blob).await.unwrap(), None);
     assert_eq!(supabase.get(&blob, 1 << 20).await.unwrap(), Got::Missing);
-    supabase.put(&blob, encoded.clone().into()).await.unwrap();
+    supabase.put(&blob, encoding.clone().into()).await.unwrap();
     // Again is fine, and changes nothing.
-    supabase.put(&blob, vec![0; 16].into()).await.unwrap();
-
-    assert_eq!(supabase.size(&blob).await.unwrap(), Some(70_000));
+    supabase.put(&blob, encoding.clone().into()).await.unwrap();
     let got = supabase.get(&blob, 1 << 20).await.unwrap();
-    assert_eq!(got, Got::Encoded(encoded.into()));
+    assert_eq!(got, Got::Encoded(encoding.clone().into()));
     assert_eq!(
         supabase.get(&blob, 1000).await.unwrap(),
         Got::TooLarge(70_000)
     );
 
-    // Longer than a blob of the size it says can be.
-    let mut padded = 10u64.to_le_bytes().to_vec();
-    padded.extend(unique_bytes(100_000));
-    let blob = BlobHash::of(&padded);
-    supabase.put(&blob, padded.into()).await.unwrap();
-    assert!(supabase.get(&blob, 1 << 20).await.is_err());
+    // Nobody takes a name first with other bytes.
+    let (squatted, _) = encoded(unique_bytes(1000)).await;
+    let refused = supabase.put(&squatted, encoding.into()).await.unwrap_err();
+    assert!(matches!(
+        refused.downcast::<SupabaseError>(),
+        Ok(SupabaseError::BlobRefused(BlobRefusal::NotItsHash))
+    ));
+    assert_eq!(
+        supabase.get(&squatted, 1 << 20).await.unwrap(),
+        Got::Missing
+    );
+}
+
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn a_device_stores_a_blob_only_through_the_function() {
+    let (blob, encoding) = encoded(unique_bytes(1000)).await;
+    let answer = reqwest::Client::new()
+        .post(format!(
+            "{}/storage/v1/object/blobs/{blob}",
+            std::env::var("SUPABASE_URL").unwrap()
+        ))
+        .header("apikey", std::env::var("SUPABASE_KEY").unwrap())
+        .header("Content-Type", "application/octet-stream")
+        .body(encoding)
+        .send()
+        .await
+        .unwrap();
+    assert!(!answer.status().is_success(), "{answer:?}");
+    assert_eq!(supabase().get(&blob, 1 << 20).await.unwrap(), Got::Missing);
+}
+
+/// What the relay holds of the topic, as a device that holds nothing of it
+/// is told.
+async fn held(topic: Topic) -> Option<Changes> {
+    let since = BTreeMap::from([(topic, Change::default())]);
+    supabase().changes(&since).await.unwrap().remove(&topic)
 }
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs a local Supabase"]
-async fn supabase_answers_only_where_it_differs_from_the_device() {
+async fn supabase_answers_only_what_changed_since_the_device_last_asked() {
     let martas_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let (marta, _) = open_list(martas_dir.path(), &martas, &martas).await;
@@ -97,37 +152,24 @@ async fn supabase_answers_only_where_it_differs_from_the_device() {
 
     let supabase = supabase();
     let topic = Topic::from(*items.id().as_bytes());
-    let ask = async |ours: Heights| {
-        let asked = BTreeMap::from([(topic, ours)]);
-        supabase.sync(&asked).await.unwrap().remove(&topic)
-    };
-
-    let whole = ask(Heights::new()).await.unwrap();
-    let [(log, Some(height))] = whole.differing.into_iter().collect::<Vec<_>>()[..] else {
+    let whole = held(topic).await.unwrap();
+    let [(log, height)] = whole.heights.into_iter().collect::<Vec<_>>()[..] else {
         panic!("Marta wrote one log there")
     };
-    assert_eq!(whole.operations.len(), 2);
-    assert_eq!(whole.operations[1].seq(), height);
+    assert_eq!(height, 1);
+    let since = BTreeMap::from([(topic, whole.last)]);
+    assert!(supabase.changes(&since).await.unwrap().is_empty());
 
-    assert!(ask(Heights::from([(log, height)])).await.is_none());
-
-    let behind = ask(Heights::from([(log, height - 1)])).await.unwrap();
-    assert_eq!(behind.differing, BTreeMap::from([(log, Some(height))]));
-    assert_eq!(behind.operations.len(), 1);
-
-    let ahead = ask(Heights::from([(log, height + 3)])).await.unwrap();
-    assert_eq!(ahead.differing, BTreeMap::from([(log, Some(height))]));
-    assert!(ahead.operations.is_empty());
-
-    let only_here = AuthorLog {
-        author: Credentials::generate().verifying_key(),
-        log_id: log.log_id,
+    let ask = async |from: Option<SeqNum>| {
+        let wanted = Wanted::from([(topic, BTreeMap::from([(log, from)]))]);
+        let mut operations = supabase.operations(&wanted).await.unwrap();
+        operations.remove(&topic).unwrap_or_default()
     };
-    let lacking = ask(Heights::from([(log, height), (only_here, 4)]))
-        .await
-        .unwrap();
-    assert_eq!(lacking.differing, BTreeMap::from([(only_here, None)]));
-    assert!(lacking.operations.is_empty());
+    assert_eq!(ask(None).await.len(), 2);
+    let above = ask(Some(0)).await;
+    assert_eq!(above.len(), 1);
+    assert_eq!(above[0].seq(), 1);
+    assert!(ask(Some(1)).await.is_empty());
 }
 
 fn log_of(author: &SigningKey, topic: Topic, count: SeqNum) -> Vec<RelayedOperation> {
@@ -144,78 +186,80 @@ fn log_of(author: &SigningKey, topic: Topic, count: SeqNum) -> Vec<RelayedOperat
     log
 }
 
-fn refusals(stored: Result<(), anyhow::Error>) -> Vec<RefusedOperation> {
-    match stored.unwrap_err().downcast::<SupabaseError>() {
-        Ok(SupabaseError::OperationsRefused(refused)) => refused,
-        other => panic!("not a refusal: {other:?}"),
-    }
-}
-
-async fn held(topic: Topic) -> Option<Synced> {
-    let asked = BTreeMap::from([(topic, Heights::new())]);
-    supabase().sync(&asked).await.unwrap().remove(&topic)
-}
-
-async fn post_bypassing_the_client(path: &str, body: serde_json::Value) -> reqwest::Response {
-    reqwest::Client::new()
-        .post(format!("{}/{path}", std::env::var("SUPABASE_URL").unwrap()))
-        .header("apikey", std::env::var("SUPABASE_KEY").unwrap())
-        .json(&body)
-        .send()
-        .await
-        .unwrap()
-}
-
 #[tokio::test]
 #[ignore = "needs a local Supabase"]
-async fn an_operation_not_signed_by_its_author_is_refused() {
+async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
     let supabase = supabase();
     let topic = Topic::random();
     let marta = SigningKey::generate();
     let martas = log_of(&marta, topic, 2);
+    let peres = log_of(&SigningKey::generate(), topic, 1);
 
     // Joan signs an operation that says it is Marta's.
     let mut forged = log_of(&SigningKey::generate(), topic, 1).remove(0);
     forged.header.verifying_key = marta.verifying_key();
-    let refused = refusals(
-        supabase
-            .store(BTreeMap::from([(topic, vec![martas[0].clone(), forged])]))
-            .await,
-    );
+    let refused = supabase
+        .store(BTreeMap::from([(
+            topic,
+            vec![martas[0].clone(), forged, peres[0].clone()],
+        )]))
+        .await
+        .unwrap();
     assert_eq!(
         refused,
-        [RefusedOperation {
+        [RefusedLog {
             topic,
-            refusal: Refusal::NotSigned
+            log: martas[0].log(),
+            refusal: Refusal::NotSigned { seq: 0 }
         }]
+    );
+    // What came before it in Marta's log, and Pere's log, are kept.
+    let kept = held(topic).await.unwrap();
+    assert_eq!(
+        kept.heights,
+        BTreeMap::from([(martas[0].log(), 0), (peres[0].log(), 0)])
     );
 
     let another_body =
         RelayedOperation::from_bytes(&martas[1].header_bytes(), Some(b"junk")).unwrap();
-    let refused = refusals(
-        supabase
-            .store(BTreeMap::from([(
-                topic,
-                vec![martas[0].clone(), another_body],
-            )]))
-            .await,
-    );
-    assert_eq!(refused[0].refusal, Refusal::NotItsBody);
+    let refused = supabase
+        .store(BTreeMap::from([(topic, vec![another_body])]))
+        .await
+        .unwrap();
+    assert_eq!(refused[0].refusal, Refusal::NotItsBody { seq: 1 });
 
     let mut tampered = martas[0].header_bytes();
     let last = tampered.len() - 1;
     tampered[last] ^= 1;
-    let answer = post_bypassing_the_client(
+    let answer = post_json_bypassing_the_client(
         "functions/v1/store-operations",
         json!({ "operations": { topic.to_hex(): [
             { "header": BASE64.encode(tampered), "body": null },
         ] } }),
     )
     .await;
-    assert_eq!(answer.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(answer.status(), StatusCode::BAD_REQUEST);
+}
 
-    // Nothing was kept of a request with one refused operation in it.
-    assert!(held(topic).await.is_none());
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn an_operation_of_another_topic_is_refused() {
+    let supabase = supabase();
+    let (written_in, replayed_in) = (Topic::random(), Topic::random());
+    let log = log_of(&SigningKey::generate(), written_in, 1);
+    let refused = supabase
+        .store(BTreeMap::from([(replayed_in, log.clone())]))
+        .await
+        .unwrap();
+    assert_eq!(
+        refused,
+        [RefusedLog {
+            topic: replayed_in,
+            log: log[0].log(),
+            refusal: Refusal::NotOfTopic { seq: 0 }
+        }]
+    );
+    assert!(held(replayed_in).await.is_none());
 }
 
 #[tokio::test]
@@ -228,7 +272,7 @@ async fn an_operation_is_kept_where_its_header_says() {
         author: SigningKey::generate().verifying_key(),
         log_id: first.log().log_id,
     };
-    let answer = post_bypassing_the_client(
+    let answer = post_json_bypassing_the_client(
         "functions/v1/store-operations",
         json!({ "operations": { topic.to_hex(): [{
             "log": elsewhere.to_string(),
@@ -240,70 +284,83 @@ async fn an_operation_is_kept_where_its_header_says() {
     .await;
     assert!(answer.status().is_success(), "{answer:?}");
 
-    let synced = held(topic).await.unwrap();
-    assert_eq!(synced.differing, BTreeMap::from([(first.log(), Some(0))]));
-    assert_eq!(synced.operations.len(), 1);
+    let kept = held(topic).await.unwrap();
+    assert_eq!(kept.heights, BTreeMap::from([(first.log(), 0)]));
 }
 
 #[tokio::test]
 #[ignore = "needs a local Supabase"]
-async fn a_log_is_kept_without_gaps() {
+async fn a_log_is_kept_without_gaps_or_forks() {
     let supabase = supabase();
     let topic = Topic::random();
-    let log = log_of(&SigningKey::generate(), topic, 4);
-    let store = async |seqs: &[usize]| {
-        let operations = seqs.iter().map(|seq| log[*seq].clone()).collect();
-        supabase.store(BTreeMap::from([(topic, operations)])).await
+    let marta = SigningKey::generate();
+    let log = log_of(&marta, topic, 4);
+    let store = async |operations: Vec<RelayedOperation>| {
+        supabase
+            .store(BTreeMap::from([(topic, operations)]))
+            .await
+            .unwrap()
+    };
+    let refusal = |refusal| RefusedLog {
+        topic,
+        log: log[0].log(),
+        refusal,
     };
 
-    store(&[0]).await.unwrap();
+    assert!(store(vec![log[0].clone()]).await.is_empty());
     assert_eq!(
-        refusals(store(&[2]).await),
-        [RefusedOperation {
-            topic,
-            refusal: Refusal::NotNext {
-                log: log[0].log(),
-                seq: 2,
-                next: 1
-            }
-        }]
+        store(vec![log[2].clone()]).await,
+        [refusal(Refusal::NotNext { seq: 2, next: 1 })]
     );
     assert_eq!(
-        refusals(store(&[1, 3]).await)[0].refusal,
-        Refusal::NotNext {
-            log: log[0].log(),
-            seq: 3,
-            next: 2
-        }
+        store(vec![log[1].clone(), log[3].clone()]).await,
+        [refusal(Refusal::NotNext { seq: 3, next: 2 })]
     );
     // What is held already is left as it is.
-    store(&[0, 1, 2]).await.unwrap();
+    assert!(store(log[..3].to_vec()).await.is_empty());
+    assert_eq!(held(topic).await.unwrap().heights[&log[0].log()], 2);
 
-    let synced = held(topic).await.unwrap();
-    assert_eq!(synced.differing, BTreeMap::from([(log[0].log(), Some(2))]));
-    assert_eq!(synced.operations.len(), 3);
+    // Marta signs another third operation after her second: a fork.
+    let body = b"peres".to_vec();
+    let fork = Header::builder()
+        .body(&body)
+        .chain(2, log[1].header.hash())
+        .build(&marta, Extensions::from_topic(topic));
+    let fork = RelayedOperation::from_bytes(&fork.encode(), Some(&body)).unwrap();
+    let after_fork = Header::builder()
+        .body(&body)
+        .chain(3, fork.header.hash())
+        .build(&marta, Extensions::from_topic(topic));
+    let after_fork = RelayedOperation::from_bytes(&after_fork.encode(), Some(&body)).unwrap();
+    assert_eq!(
+        store(vec![fork, after_fork]).await,
+        [refusal(Refusal::NotLinked { seq: 3 })]
+    );
+    assert_eq!(held(topic).await.unwrap().heights[&log[0].log()], 2);
 }
 
 #[tokio::test]
 #[ignore = "needs a local Supabase"]
-async fn a_device_stores_only_through_the_function() {
+async fn a_device_stores_operations_only_through_the_function() {
     let topic = Topic::random();
     let first = log_of(&SigningKey::generate(), topic, 1).remove(0);
     let row = json!({
         "topic": topic.to_hex(),
         "log": first.log().to_string(),
         "seq": 0,
+        "hash": first.header.hash().to_hex(),
+        "backlink": null,
         "header": BASE64.encode(first.header_bytes()),
         "body": first.body_bytes().map(|body| BASE64.encode(body)),
     });
 
-    let called = post_bypassing_the_client(
+    let called = post_json_bypassing_the_client(
         "rest/v1/rpc/store_operations",
         json!({ "operations": [row] }),
     )
     .await;
     assert!(!called.status().is_success(), "{called:?}");
-    let inserted = post_bypassing_the_client("rest/v1/operations", row).await;
+    let inserted = post_json_bypassing_the_client("rest/v1/operations", row).await;
     assert!(!inserted.status().is_success(), "{inserted:?}");
 
     assert!(held(topic).await.is_none());
@@ -315,13 +372,14 @@ async fn a_push_longer_than_one_request_is_kept_whole() {
     let topic = Topic::random();
     let log = log_of(&SigningKey::generate(), topic, 2500);
     let author_log = log[0].log();
-    supabase()
+    let refused = supabase()
         .store(BTreeMap::from([(topic, log)]))
         .await
         .unwrap();
+    assert!(refused.is_empty());
 
-    let synced = held(topic).await.unwrap();
-    assert_eq!(synced.differing, BTreeMap::from([(author_log, Some(2499))]));
+    let kept = held(topic).await.unwrap();
+    assert_eq!(kept.heights, BTreeMap::from([(author_log, 2499)]));
 }
 
 fn list_tool_of(author: Author) -> Arc<Tool> {

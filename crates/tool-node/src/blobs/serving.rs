@@ -6,18 +6,35 @@ use iroh_blobs::{
     provider::events::{AbortReason, ProviderMessage},
 };
 
-use super::{needed::needed, sync::BlobSync};
+use super::{blob_hash, sync::BlobSync};
+use crate::ToolNodeError;
 
 impl BlobSync {
-    async fn verdict(&self, asked: impl IntoIterator<Item = Hash>) -> Result<(), AbortReason> {
-        let needed = needed(&self.store, &self.blobs, &self.me)
-            .await
-            .map_err(|_| AbortReason::Permission)?;
-        if asked.into_iter().all(|hash| needed.contains_key(&hash)) {
-            Ok(())
-        } else {
-            Err(AbortReason::Permission)
+    /// Asked of the store for each blob, not worked out for every blob the
+    /// tool needs: every request asks it.
+    async fn needs(&self, hash: Hash) -> Result<bool, ToolNodeError> {
+        if self.store.topic_naming_blob(&blob_hash(hash))?.is_some() {
+            return Ok(true);
         }
+        for wanted in self.store.versions.bundles_wanted(&self.me)? {
+            if self.blobs.bundle_blobs(wanted.bundle).await.contains(&hash) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    async fn verdict(&self, asked: impl IntoIterator<Item = Hash>) -> Result<(), AbortReason> {
+        for hash in asked {
+            if !self
+                .needs(hash)
+                .await
+                .map_err(|_| AbortReason::Permission)?
+            {
+                return Err(AbortReason::Permission);
+            }
+        }
+        Ok(())
     }
 
     pub(super) async fn serve(self, mut requests: tokio::sync::mpsc::Receiver<ProviderMessage>) {

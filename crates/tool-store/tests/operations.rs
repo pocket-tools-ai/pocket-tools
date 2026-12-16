@@ -94,7 +94,7 @@ async fn a_tool_never_writes_a_group_change() {
         .topics
         .space("secrets", TopicId::from(blake3::hash(b"a space")))
         .unwrap()
-        .id;
+        .id();
 
     let forged = tool.draft(
         &secrets,
@@ -126,7 +126,7 @@ async fn a_topic_must_be_of_one_of_the_tools_types() {
 #[tokio::test]
 async fn a_log_is_read_by_position() {
     let tool = list();
-    let topic = tool.topics.topic("items", "").unwrap().id;
+    let topic = tool.topics.topic("items", "").unwrap().id();
     assert_eq!(tool.logs.all_logs_for_topic(&topic).unwrap(), Vec::new());
     for (seq, text) in ["pomes", "pa", "oli"].into_iter().enumerate() {
         marta_adds(&tool, &topic, seq as u64, text);
@@ -146,7 +146,7 @@ async fn a_log_is_read_by_position() {
 #[tokio::test]
 async fn a_log_is_read_by_timestamp_with_either_side_open() {
     let tool = list();
-    let topic = tool.topics.topic("items", "").unwrap().id;
+    let topic = tool.topics.topic("items", "").unwrap().id();
     // The fixture stamps each operation with its sequence number.
     for (seq, text) in ["pomes", "pa", "oli"].into_iter().enumerate() {
         marta_adds(&tool, &topic, seq as u64, text);
@@ -166,7 +166,7 @@ async fn a_log_is_read_by_timestamp_with_either_side_open() {
 #[tokio::test]
 async fn a_log_that_gets_new_operations_is_told_with_its_length() {
     let tool = list();
-    let topic = tool.topics.topic("items", "").unwrap().id;
+    let topic = tool.topics.topic("items", "").unwrap().id();
     marta_adds(&tool, &topic, 0, "pomes");
 
     // What was there before is read, not told.
@@ -176,7 +176,7 @@ async fn a_log_that_gets_new_operations_is_told_with_its_length() {
     marta_adds(&tool, &topic, 1, "pa");
     assert_eq!(next(&mut told).await, grown(&topic, "marta", 2));
 
-    let other_topic = tool.topics.topic("items", "other").unwrap().id;
+    let other_topic = tool.topics.topic("items", "other").unwrap().id();
     tool.receive(
         &other_topic,
         &published("joan", 0, "add-item", json!({ "text": "pa" })),
@@ -189,7 +189,7 @@ async fn a_log_that_gets_new_operations_is_told_with_its_length() {
 #[tokio::test]
 async fn what_the_rules_refuse_never_shows() {
     let tool = list();
-    let topic = tool.topics.topic("items", "").unwrap().id;
+    let topic = tool.topics.topic("items", "").unwrap().id();
     tool.receive(
         &topic,
         &published("marta", 0, "add-item", json!({ "text": 3 })),
@@ -207,7 +207,7 @@ async fn what_the_rules_refuse_never_shows() {
 #[tokio::test]
 async fn validate_can_look_at_what_an_operation_refers_to() {
     let tool = list();
-    let topic = tool.topics.topic("items", "").unwrap().id;
+    let topic = tool.topics.topic("items", "").unwrap().id();
     tool.receive(
         &topic,
         &published("marta", 0, "add-item", json!({ "text": "pomes" })),
@@ -247,8 +247,8 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
 #[tokio::test]
 async fn validate_does_not_see_the_operations_of_another_topic() {
     let tool = list();
-    let weekly = tool.topics.topic("items", "weekly").unwrap().id;
-    let party = tool.topics.topic("items", "party").unwrap().id;
+    let weekly = tool.topics.topic("items", "weekly").unwrap().id();
+    let party = tool.topics.topic("items", "party").unwrap().id();
     tool.receive(
         &weekly,
         &published("marta", 0, "add-item", json!({ "text": "pomes" })),
@@ -300,7 +300,7 @@ fn from_peer(hash: &str, seq: u64, text: &str) -> ReceivedOp {
 #[tokio::test]
 async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
     let tool = list();
-    let topic = tool.topics.topic("items", "").unwrap().id;
+    let topic = tool.topics.topic("items", "").unwrap().id();
     let mut told = new_operations(&tool);
 
     tool.receive(&topic, &from_peer("j1", 1, "pa")).unwrap();
@@ -317,7 +317,7 @@ async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
 #[tokio::test]
 async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
     let tool = list();
-    let topic = tool.topics.topic("items", "").unwrap().id;
+    let topic = tool.topics.topic("items", "").unwrap().id();
 
     tool.receive(&topic, &from_peer("j0", 0, "pomes")).unwrap();
     tool.receive(&topic, &from_peer("j1", 1, "   ")).unwrap();
@@ -338,7 +338,7 @@ async fn the_same_type_and_key_give_the_same_topic_on_every_device() {
     assert_eq!(on_martas, on_joans);
 
     let keyed = martas.topics.topic("items", "weekend").unwrap();
-    assert_ne!(keyed.id, on_martas.id);
+    assert_ne!(keyed.id(), on_martas.id());
 }
 
 #[tokio::test]
@@ -362,7 +362,7 @@ async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
 #[tokio::test]
 async fn a_draft_is_signed_as_the_rules_saw_it() {
     let tool = list();
-    let topic = tool.topics.topic("items", "").unwrap().id;
+    let topic = tool.topics.topic("items", "").unwrap().id();
     marta_adds(&tool, &topic, 0, "pomes");
 
     let blob = tool::BlobHash::of(b"a picture");
@@ -424,7 +424,7 @@ async fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
         },
     };
     tool.receive_version(&change_request).unwrap();
-    let topic = tool.topics.topic("items", "").unwrap().id;
+    let topic = tool.topics.topic("items", "").unwrap().id();
     let adds = |by: &str, text: &str| {
         let op = published(by, 0, "add-item", json!({ "text": text }));
         tool.receive(&topic, &op).unwrap();

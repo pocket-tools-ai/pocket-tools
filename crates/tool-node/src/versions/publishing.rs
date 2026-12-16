@@ -55,7 +55,6 @@ impl VersionsTopic {
         let publishing = self.topic.publish(version_op.clone());
         publish_and_take_in(
             &self.store,
-            &self.relay,
             &self.store.versions_topic_id(),
             &version_op,
             super::take_in_version,
@@ -69,7 +68,7 @@ impl VersionsTopic {
         match self.blobs.read_bundle(bundle).await {
             Ok(Some(_)) => Ok(()),
             Ok(None) => Err(ToolNodeError::BundleNotHere(bundle)),
-            Err(error) => Err(ToolNodeError::Blobs(error.to_string())),
+            Err(error) => Err(ToolNodeError::blobs(error)),
         }
     }
 }

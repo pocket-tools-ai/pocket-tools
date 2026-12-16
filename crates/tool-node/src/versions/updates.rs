@@ -12,7 +12,7 @@
 use std::{sync::Arc, time::Duration};
 
 use tokio::sync::broadcast::error::RecvError;
-use tool::{BundleHash, Tool};
+use tool::{BundleHash, Problem, Tool, ToolError};
 use tool_store::{StoreEvent, Version};
 
 use super::VersionsTopic;
@@ -26,33 +26,44 @@ pub enum Update {
     /// Arrived and checked: the tool it makes, and its bundle.
     Ready { tool: Arc<Tool>, bundle: BundleHash },
     /// Its bundle has not arrived yet: not the author's doing.
-    Later(String),
+    Later,
     /// Not a version this device can move to: it stays on the one it has,
     /// and looks again the next time.
-    Refused(String),
+    Refused(Unsound),
 }
 
-/// Why a device that runs `current` can't move to `tool`, the bundle the
-/// version `newest` names, if it can't. `versions` are all the author
-/// published up to it.
+#[derive(thiserror::Error, Clone, Debug, PartialEq)]
+pub enum Unsound {
+    #[error("its files are not a tool that works: {0:?}")]
+    NotATool(Vec<Problem>),
+    #[error("its bundle is another tool's")]
+    AnotherTools,
+    #[error("its rules are not the ones it names")]
+    NotTheRulesItNames,
+    #[error("it does not carry the rules of the versions before it")]
+    DropsEarlierRules,
+}
+
+/// `versions` are all the author published up to `newest`, which names
+/// `tool`.
 fn sound(
     tool: &Tool,
     current: &Tool,
     newest: &Version,
     versions: &[Version],
-) -> Result<(), String> {
+) -> Result<(), Unsound> {
     if tool.genesis() != current.genesis() {
-        return Err("its bundle is another tool's".to_string());
+        return Err(Unsound::AnotherTools);
     }
     if tool.rules_hash() != newest.rules {
-        return Err("its rules are not the ones it names".to_string());
+        return Err(Unsound::NotTheRulesItNames);
     }
     // Everything written so far keeps the rules it is judged by.
     if versions
         .iter()
         .any(|version| tool.rules(&version.rules).is_none())
     {
-        return Err("it does not carry the rules of the versions before it".to_string());
+        return Err(Unsound::DropsEarlierRules);
     }
     Ok(())
 }
@@ -74,23 +85,21 @@ impl VersionsTopic {
             .blobs
             .read_bundle(newest.bundle)
             .await
-            .map_err(|error| ToolNodeError::Blobs(error.to_string()))?;
+            .map_err(ToolNodeError::blobs)?;
         let Some(bundle) = bundle else {
-            return Ok(Update::Later(
-                "the newest version's bundle has not arrived yet".to_string(),
-            ));
+            return Ok(Update::Later);
         };
         // The author named exactly these files: what is wrong with them is
         // theirs.
         let compiled = tokio::task::spawn_blocking(move || bundle.compile())
             .await
-            .map_err(|error| ToolNodeError::Blobs(error.to_string()))?;
+            .map_err(ToolNodeError::blobs)?;
         let tool = match compiled {
             Ok(tool) => tool,
-            Err(problems) => return Ok(Update::Refused(problems.to_string())),
+            Err(ToolError(problems)) => return Ok(Update::Refused(Unsound::NotATool(problems))),
         };
-        if let Err(reason) = sound(&tool, self.store.tool(), newest, &versions) {
-            return Ok(Update::Refused(reason));
+        if let Err(unsound) = sound(&tool, self.store.tool(), newest, &versions) {
+            return Ok(Update::Refused(unsound));
         }
         Ok(Update::Ready {
             tool: Arc::new(tool),

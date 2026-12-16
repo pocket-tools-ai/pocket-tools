@@ -12,11 +12,11 @@ enum Named {
     Topic(ToolTopic),
 }
 
-async fn named(node: &ToolNode, topic_id: &TopicId) -> Result<Named, ToolNodeError> {
-    if let Some(space) = node.spaces.get(topic_id).await {
+fn named(node: &ToolNode, topic_id: &TopicId) -> Result<Named, ToolNodeError> {
+    if let Some(space) = node.spaces.get(topic_id) {
         return Ok(Named::Space(space));
     }
-    node.open_topic(topic_id).await.map(Named::Topic)
+    node.open_topic(topic_id).map(Named::Topic)
 }
 
 impl ToolNode {
@@ -40,7 +40,7 @@ impl ToolNode {
     ) -> Result<BlobHash, ToolNodeError> {
         let space = match &topic {
             None => None,
-            Some(topic) => match self.spaces.get(topic).await {
+            Some(topic) => match self.spaces.get(topic) {
                 Some(space) => Some(space),
                 // What is stored for an operation in a topic in the open
                 // stays as it is.
@@ -67,7 +67,7 @@ impl ToolNode {
             return Ok(None);
         };
         let space = match kept.of_topic {
-            Some(topic) => self.spaces.get(&topic).await,
+            Some(topic) => self.spaces.get(&topic),
             None => None,
         };
         let bytes = match space {
@@ -99,7 +99,7 @@ impl ToolNode {
                 op_type,
                 payload,
                 options,
-            } => json!(match named(self, &topic_id).await? {
+            } => json!(match named(self, &topic_id)? {
                 Named::Space(space) => space.publish(&op_type, payload, options.blobs).await?,
                 Named::Topic(open) => open.publish(&op_type, payload, options.blobs).await?,
             }),
@@ -107,7 +107,7 @@ impl ToolNode {
                 topic_id,
                 message_type,
                 payload,
-            } => json!(match named(self, &topic_id).await? {
+            } => json!(match named(self, &topic_id)? {
                 Named::Space(space) => space.send_ephemeral(&message_type, payload).await?,
                 Named::Topic(open) => open.send_ephemeral(&message_type, payload).await?,
             }),
@@ -119,7 +119,7 @@ impl ToolNode {
                 topic_id,
             } => json!(self.join_space(&topic_type, topic_id).await?.id()),
             HostCall::GetMembers { topic_id } => {
-                let space = self.open_space(&topic_id).await?;
+                let space = self.open_space(&topic_id)?;
                 let members = space.members().borrow().clone();
                 json!(members)
             }
@@ -129,11 +129,11 @@ impl ToolNode {
                 key_bundle,
                 access,
             } => {
-                let space = self.open_space(&topic_id).await?;
+                let space = self.open_space(&topic_id)?;
                 json!(space.add_member(&key_bundle, access).await?)
             }
             HostCall::RemoveMember { topic_id, member } => {
-                let space = self.open_space(&topic_id).await?;
+                let space = self.open_space(&topic_id)?;
                 json!(space.remove_member(&member).await?)
             }
         })

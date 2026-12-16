@@ -4,9 +4,12 @@
 mod blob_crypto;
 mod open_space;
 
-pub(crate) use open_space::{OpenSpace, OpenSpaces};
+pub(crate) use open_space::OpenSpace;
 
-use std::sync::{Arc, OnceLock};
+use std::sync::{
+    Arc, OnceLock,
+    atomic::{AtomicBool, Ordering},
+};
 
 use futures::StreamExt;
 use p2panda::{
@@ -15,10 +18,7 @@ use p2panda::{
 };
 use p2panda_store::SqliteStore;
 use serde_json::Value;
-use tokio::{
-    sync::{broadcast, watch},
-    task::AbortHandle,
-};
+use tokio::sync::{broadcast, watch};
 use tool::{
     Author, BlobHash, OpHash,
     api::{Access, Member},
@@ -29,22 +29,18 @@ use crate::{
     Blobs, Envelope, NodeEvent, ToolNodeError, TopicId,
     envelope::{draft, take_in_envelope},
     ephemeral::Ephemeral,
-    open_topic::Payload,
+    open_topic::{OpenTopics, Payload, Task, spawn},
     p2panda_ids::{author, verifying_key},
-    relay::NodeRelay,
     take_in::{publish_and_take_in, take_in_what_arrives},
     topics::TopicLogs,
 };
-
-pub(crate) fn space_error(error: impl std::fmt::Display) -> ToolNodeError {
-    ToolNodeError::Space(error.to_string())
-}
 
 /// A private topic as this device is subscribed to it: p2panda's space once this
 /// device is in it, and who else is.
 pub(crate) struct PrivateSpace<M: Payload> {
     pub topic: TopicId,
     joined: OnceLock<Space<M>>,
+    could_not_join: AtomicBool,
     pub members: watch::Sender<Vec<Member>>,
 }
 
@@ -53,6 +49,7 @@ impl<M: Payload> PrivateSpace<M> {
         PrivateSpace {
             topic,
             joined: OnceLock::new(),
+            could_not_join: AtomicBool::new(false),
             members: watch::Sender::default(),
         }
     }
@@ -66,6 +63,16 @@ impl<M: Payload> PrivateSpace<M> {
         // A device is let into a space once.
         let _ = self.joined.set(space);
         self.refresh_members().await;
+    }
+
+    /// p2panda gave up waiting for this device to be let in: it waits again
+    /// only once the space is opened again.
+    pub fn could_not_join(&self) {
+        self.could_not_join.store(true, Ordering::Relaxed);
+    }
+
+    fn gave_up_joining(&self) -> bool {
+        self.could_not_join.load(Ordering::Relaxed)
     }
 
     pub fn show_members(&self, members: impl IntoIterator<Item = (ActorId, AccessLevel)>) {
@@ -127,13 +134,12 @@ fn access_level(access: Access) -> AccessLevel {
 /// The tool's own private topics that this device syncs, with what it has
 /// of them.
 pub(crate) struct ToolSpaces {
-    pub(crate) open_spaces: OpenSpaces<Envelope>,
+    pub(crate) open_spaces: OpenTopics<OpenSpace<Envelope>>,
     pub(crate) p2panda: Arc<p2panda::Node>,
     /// p2panda's own store of the tool's logs, as signed.
     pub(crate) logs: SqliteStore,
     pub(crate) store: ToolStore,
     pub(crate) blobs: Blobs,
-    pub(crate) relay: NodeRelay,
     pub(crate) ephemeral: Ephemeral,
     pub(crate) me: Author,
     pub(crate) events: broadcast::Sender<NodeEvent>,
@@ -155,9 +161,8 @@ impl ToolSpaces {
         self.attach_what_arrives(&mut open, &topic, operations, ephemeral_messages);
         let open = self
             .open_spaces
-            .get_or_open(topic.id, async { Ok(open) })
+            .get_or_open(topic.id(), async { Ok(open) })
             .await?;
-        self.relay.nudge();
         Ok(self.handle(open))
     }
 
@@ -167,19 +172,26 @@ impl ToolSpaces {
         self: &Arc<Self>,
         topic: &Topic,
     ) -> Result<SpaceTopic, ToolNodeError> {
+        let id = topic.id();
+        if self
+            .open_spaces
+            .get(&id)
+            .is_some_and(|open| open.space.gave_up_joining())
+        {
+            self.close(&id).await;
+        }
         let opening = async {
             let (mut open, operations, ephemeral_messages) =
-                OpenSpace::wait_to_join(&self.p2panda, topic.id, self.logs.clone()).await?;
+                OpenSpace::wait_to_join(&self.p2panda, id, self.logs.clone()).await?;
             self.attach_what_arrives(&mut open, topic, operations, ephemeral_messages);
-            self.relay.nudge();
             Ok(open)
         };
-        let open = self.open_spaces.get_or_open(topic.id, opening).await?;
+        let open = self.open_spaces.get_or_open(id, opening).await?;
         Ok(self.handle(open))
     }
 
-    pub(crate) async fn get(self: &Arc<Self>, topic_id: &TopicId) -> Option<SpaceTopic> {
-        let open = self.open_spaces.get(topic_id).await?;
+    pub(crate) fn get(self: &Arc<Self>, topic_id: &TopicId) -> Option<SpaceTopic> {
+        let open = self.open_spaces.get(topic_id)?;
         Some(self.handle(open))
     }
 
@@ -214,7 +226,7 @@ impl ToolSpaces {
         });
         open.attach(take_in_what_arrives(
             self.store.clone(),
-            topic.id,
+            topic.id(),
             operations,
             take_in_envelope,
         ));
@@ -226,11 +238,10 @@ impl ToolSpaces {
         open.attach(self.ephemeral.listen(topic.clone(), from_who_may_write));
     }
 
-    /// Until the task it gives is aborted.
-    fn tell_when_members_change(&self, space: &PrivateSpace<Envelope>) -> AbortHandle {
+    fn tell_when_members_change(&self, space: &PrivateSpace<Envelope>) -> Task {
         let mut members = space.members.subscribe();
         let (topic, events) = (space.topic, self.events.clone());
-        let telling = tokio::spawn(async move {
+        spawn(async move {
             // Nobody is in it as far as this device knows until it is let
             // in, which may be before this starts: what differs from that
             // is told too.
@@ -246,12 +257,18 @@ impl ToolSpaces {
                     return;
                 }
             }
-        });
-        telling.abort_handle()
+        })
     }
 
-    pub(crate) async fn close(&self) {
-        for open in self.open_spaces.take_all().await {
+    /// Stops syncing the space, if it is open.
+    pub(crate) async fn close(&self, topic_id: &TopicId) {
+        if let Some(open) = self.open_spaces.remove(topic_id) {
+            open.close().await;
+        }
+    }
+
+    pub(crate) async fn close_all(&self) {
+        for open in self.open_spaces.take_all() {
             open.close().await;
         }
     }
@@ -298,15 +315,7 @@ impl SpaceTopic {
         }
         let envelope = draft(&spaces.store, &spaces.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.publish(envelope.clone());
-        publish_and_take_in(
-            &spaces.store,
-            &spaces.relay,
-            &id,
-            &envelope,
-            take_in_envelope,
-            publishing,
-        )
-        .await
+        publish_and_take_in(&spaces.store, &id, &envelope, take_in_envelope, publishing).await
     }
 
     /// Sends a short-lived message to whoever has the tool open on the
@@ -339,21 +348,21 @@ impl SpaceTopic {
         access: Access,
     ) -> Result<Author, ToolNodeError> {
         let bytes = hex::decode(key_bundle).map_err(|_| ToolNodeError::NotAKeyBundle)?;
-        let member = p2panda::spaces::Member::from_bytes(&bytes).map_err(space_error)?;
+        let member = p2panda::spaces::Member::from_bytes(&bytes)
+            .map_err(|_| ToolNodeError::NotAKeyBundle)?;
         let member_id = member.id();
         self.spaces
             .p2panda
             .register_member(member)
             .await
-            .map_err(space_error)?;
+            .map_err(ToolNodeError::space)?;
         let space = &self.open.space;
         space
             .joined()?
             .add(member_id, access_level(access))
             .await
-            .map_err(space_error)?;
+            .map_err(ToolNodeError::space)?;
         space.refresh_members().await;
-        self.spaces.relay.nudge();
         Ok(author(&member_id))
     }
 
@@ -361,9 +370,12 @@ impl SpaceTopic {
     pub async fn remove_member(&self, member: &Author) -> Result<(), ToolNodeError> {
         let member = verifying_key(member).ok_or(ToolNodeError::NobodysKey(*member))?;
         let space = &self.open.space;
-        space.joined()?.remove(member).await.map_err(space_error)?;
+        space
+            .joined()?
+            .remove(member)
+            .await
+            .map_err(ToolNodeError::space)?;
         space.refresh_members().await;
-        self.spaces.relay.nudge();
         Ok(())
     }
 }

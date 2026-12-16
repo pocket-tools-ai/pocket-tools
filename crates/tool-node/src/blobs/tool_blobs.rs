@@ -10,12 +10,16 @@ use iroh_blobs::{
     api::TempTag,
     provider::events::{ConnectMode, EventMask, EventSender, ObserveMode, RequestMode},
 };
-use tokio::{sync::broadcast, task::AbortHandle};
+use tokio::sync::broadcast;
 use tool::{Author, BlobHash, BundleHash, TopicId};
 use tool_store::{MAX_BLOB_BYTES, StoredBlob, ToolStore};
 
 use super::{blob_hash, sync::BlobSync};
-use crate::{Blobs, ToolNodeError, relay::BlobRelay};
+use crate::{
+    Blobs, ToolNodeError,
+    open_topic::{Task, spawn},
+    relay::BlobRelay,
+};
 
 /// A blob as a tool shows it.
 pub struct ShownBlob {
@@ -39,7 +43,7 @@ pub struct ToolBlobs {
     /// What the tool stored, kept until the node closes: an operation that
     /// names one keeps it from then on.
     stored: Mutex<Vec<TempTag>>,
-    serving_and_syncing: [AbortHandle; 2],
+    serving_and_syncing: [Task; 2],
 }
 
 impl ToolBlobs {
@@ -55,14 +59,8 @@ impl ToolBlobs {
         relay: Option<Arc<dyn BlobRelay>>,
         me: Author,
     ) -> Result<Self, ToolNodeError> {
-        let spawn_error = |error: String| ToolNodeError::Spawn(error);
-        let endpoint = p2panda
-            .endpoint()
-            .map_err(|error| spawn_error(error.to_string()))?;
-        let iroh = endpoint
-            .endpoint()
-            .await
-            .map_err(|error| spawn_error(error.to_string()))?;
+        let endpoint = p2panda.endpoint().map_err(ToolNodeError::spawn)?;
+        let iroh = endpoint.endpoint().await.map_err(ToolNodeError::spawn)?;
         let mask = EventMask {
             connected: ConnectMode::None,
             get: RequestMode::Intercept,
@@ -76,18 +74,20 @@ impl ToolBlobs {
         endpoint
             .accept(iroh_blobs::ALPN, protocol)
             .await
-            .map_err(|error| spawn_error(error.to_string()))?;
+            .map_err(ToolNodeError::spawn)?;
         let sync = BlobSync::new(blobs, store, me, relay, &iroh);
-        let serving = tokio::spawn(sync.clone().serve(requests));
-        let syncing = tokio::spawn(sync.clone().run());
+        let serving = spawn(sync.clone().serve(requests));
+        let syncing = spawn(sync.clone().run());
         Ok(ToolBlobs {
             sync,
             iroh,
             stored: Mutex::default(),
-            serving_and_syncing: [serving.abort_handle(), syncing.abort_handle()],
+            serving_and_syncing: [serving, syncing],
         })
     }
 
+    /// Stops before the node lets go of it, which may be later: what the
+    /// tool stored and no operation names is let go of too.
     pub(crate) fn stop(&self) {
         for task in &self.serving_and_syncing {
             task.abort();
@@ -112,7 +112,7 @@ impl ToolBlobs {
             return Err(ToolNodeError::BlobTooLarge);
         }
         let kept = self.sync.blobs.put(bytes).await;
-        let kept = kept.map_err(|error| ToolNodeError::Blobs(error.to_string()))?;
+        let kept = kept.map_err(ToolNodeError::blobs)?;
         let hash = blob_hash(kept.hash());
         self.stored().push(kept);
         self.sync.store.stored_blobs.remember(&hash, stored)?;

@@ -2,7 +2,7 @@
 //! p2panda does with them. What their operations mean is up to whoever opens
 //! them.
 
-use std::{collections::HashMap, sync::Arc};
+use std::sync::Arc;
 
 use p2panda::{
     operation::Operation,
@@ -10,15 +10,15 @@ use p2panda::{
     streams::{StreamFrom, StreamPublisher},
 };
 use p2panda_store::{SqliteStore, operations::OperationStore};
-use tokio::{sync::Mutex, task::AbortHandle};
+use tokio::sync::Mutex;
 use tool::TopicId;
 
-use super::{PrivateSpace, space_error};
+use super::PrivateSpace;
 use crate::{
     ToolNodeError,
     open_topic::{
-        EphemeralPublisher, EphemeralSubscription, Payload, Published, ephemeral_stream,
-        publish_error, send_ephemeral,
+        EphemeralPublisher, EphemeralSubscription, Payload, Published, Task, ephemeral_stream,
+        send_ephemeral, spawn,
     },
 };
 
@@ -32,8 +32,8 @@ pub(crate) struct OpenSpace<M: Payload> {
     logs: SqliteStore,
     ephemeral: EphemeralPublisher,
     /// Waiting to be let in, until this device is, and what whoever opened
-    /// the topic runs on it, for as long as it is open.
-    tasks: Vec<AbortHandle>,
+    /// the topic runs on it.
+    tasks: Vec<Task>,
 }
 
 impl<M: Payload> OpenSpace<M> {
@@ -44,7 +44,10 @@ impl<M: Payload> OpenSpace<M> {
         p2panda: &p2panda::Node,
         logs: SqliteStore,
     ) -> Result<(Self, SpaceSubscription<M>, EphemeralSubscription), ToolNodeError> {
-        let (created, operations) = p2panda.create_space::<M>().await.map_err(space_error)?;
+        let (created, operations) = p2panda
+            .create_space::<M>()
+            .await
+            .map_err(ToolNodeError::space)?;
         let topic_id = TopicId::from(*created.id().as_bytes());
         let space = Arc::new(PrivateSpace::new(topic_id));
         let (ephemeral, ephemeral_messages) = ephemeral_stream(p2panda, &space.topic).await?;
@@ -74,13 +77,16 @@ impl<M: Payload> OpenSpace<M> {
         let (pending, operations) = p2panda
             .space_from::<M>(*space.topic.as_bytes(), StreamFrom::Frontier, None)
             .await
-            .map_err(space_error)?;
+            .map_err(ToolNodeError::space)?;
         let importer = pending.publisher().clone();
         let joining = space.clone();
-        let joined = tokio::spawn(async move {
+        let joined = spawn(async move {
             match pending.joined().await {
                 Ok(joined) => joining.let_in(joined).await,
-                Err(error) => log::warn!("Could not join a private topic: {error}"),
+                Err(error) => {
+                    log::warn!("Could not join a private topic: {error}");
+                    joining.could_not_join();
+                }
             }
         });
         let open = OpenSpace {
@@ -89,13 +95,13 @@ impl<M: Payload> OpenSpace<M> {
             importer,
             logs,
             ephemeral,
-            tasks: vec![joined.abort_handle()],
+            tasks: vec![joined],
         };
         Ok((open, operations, ephemeral_messages))
     }
 
-    /// From now on the task runs until the topic closes.
-    pub(crate) fn attach(&mut self, task: AbortHandle) {
+    /// From now on the task runs until the topic is let go of.
+    pub(crate) fn attach(&mut self, task: Task) {
         self.tasks.push(task);
     }
 
@@ -110,9 +116,12 @@ impl<M: Payload> OpenSpace<M> {
         let in_log_order = self.publishing.lock().await;
         let hash = {
             let joined = self.space.joined()?;
-            let published = joined.publish(message).await.map_err(publish_error)?;
+            let published = joined
+                .publish(message)
+                .await
+                .map_err(ToolNodeError::publish)?;
             let hash = published.hash();
-            published.await.map_err(publish_error)?;
+            published.await.map_err(ToolNodeError::publish)?;
             hash
         };
         // A space says only the hash of what it published: the header is
@@ -121,7 +130,7 @@ impl<M: Payload> OpenSpace<M> {
             .logs
             .get_operation(&hash)
             .await
-            .map_err(publish_error)?;
+            .map_err(ToolNodeError::publish)?;
         let operation = operation.ok_or(ToolNodeError::NotKept)?;
         Ok(Published {
             header: operation.header,
@@ -133,50 +142,9 @@ impl<M: Payload> OpenSpace<M> {
         send_ephemeral(&self.ephemeral, body).await
     }
 
+    /// Ends p2panda's sync of the space, whether this device is in it or
+    /// not, so it can be opened again at once.
     pub(crate) async fn close(&self) {
-        for task in &self.tasks {
-            task.abort();
-        }
-        // The space's own publisher, whether this device is in it or not.
         let _ = self.importer.close().await;
-    }
-}
-
-/// The private topics that this device syncs, by their id.
-pub(crate) struct OpenSpaces<M: Payload>(Mutex<HashMap<TopicId, Arc<OpenSpace<M>>>>);
-
-impl<M: Payload> Default for OpenSpaces<M> {
-    fn default() -> Self {
-        OpenSpaces(Mutex::default())
-    }
-}
-
-impl<M: Payload> OpenSpaces<M> {
-    pub(crate) async fn get(&self, topic_id: &TopicId) -> Option<Arc<OpenSpace<M>>> {
-        self.0.lock().await.get(topic_id).cloned()
-    }
-
-    /// The space, opened with `opening` unless it is open already. Locked
-    /// until it is among the open ones, so nobody opens it twice.
-    pub(crate) async fn get_or_open(
-        &self,
-        topic_id: TopicId,
-        opening: impl Future<Output = Result<OpenSpace<M>, ToolNodeError>>,
-    ) -> Result<Arc<OpenSpace<M>>, ToolNodeError> {
-        let mut open = self.0.lock().await;
-        if let Some(already) = open.get(&topic_id) {
-            return Ok(already.clone());
-        }
-        let opened = Arc::new(opening.await?);
-        open.insert(topic_id, opened.clone());
-        Ok(opened)
-    }
-
-    pub(crate) async fn ids(&self) -> Vec<TopicId> {
-        self.0.lock().await.keys().copied().collect()
-    }
-
-    pub(crate) async fn take_all(&self) -> Vec<Arc<OpenSpace<M>>> {
-        self.0.lock().await.drain().map(|(_, open)| open).collect()
     }
 }

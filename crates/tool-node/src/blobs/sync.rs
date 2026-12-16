@@ -122,7 +122,7 @@ impl BlobSync {
         self.blobs
             .keep_only(network, needed.keys().copied().collect())
             .await
-            .map_err(|error| ToolNodeError::Blobs(error.to_string()))?;
+            .map_err(ToolNodeError::blobs)?;
         retries.keep_only(|hash| needed.contains_key(hash));
 
         let now = Instant::now();
@@ -193,7 +193,6 @@ impl BlobSync {
                     self.on_relay().insert(hash);
                     return Ok(());
                 }
-                Err(Missed::TooLarge(size)) => return Err(Missed::TooLarge(size)),
                 Err(failed) => missed = failed,
             }
         }
@@ -213,7 +212,7 @@ impl BlobSync {
             }
             upload_blob(&self.blobs, relay.as_ref(), hash)
                 .await
-                .map_err(|error| ToolNodeError::Relay(error.to_string()))?;
+                .map_err(ToolNodeError::relay)?;
             self.on_relay().insert(hash);
         }
         Ok(())

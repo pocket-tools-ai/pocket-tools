@@ -96,8 +96,9 @@ calls! {
     /// What the store answers alone: what this device has of the tool's
     /// topics.
     StoreCall {
-        /// `{ id, topicType, key }` for every topic this device is
-        /// subscribed to.
+        /// `{ kind: "open", id, topicType, key }` or
+        /// `{ kind: "space", id, topicType }` for every topic this device
+        /// is subscribed to.
         "listTopics" => ListTopics(),
         /// `{ logId, author, length }` for every log of the topic, whether
         /// this device syncs it right now or not.

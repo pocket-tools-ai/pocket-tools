@@ -75,10 +75,11 @@ fn store_over(tool: Arc<Tool>, data: Database) -> Result<ToolStore, StandInError
 }
 
 fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError> {
-    if store.topics.is_private(&topic.topic_type)? {
-        store.topics.space(&topic.topic_type, topic.id)
-    } else {
-        store.topics.topic(&topic.topic_type, &topic.key)
+    match topic {
+        Topic::Space { id, topic_type } => store.topics.space(topic_type, *id),
+        Topic::Open {
+            topic_type, key, ..
+        } => store.topics.topic(topic_type, key),
     }
 }
 
@@ -205,7 +206,7 @@ impl StandIn {
         Ok(match call {
             HostCall::Me {} => json!(self.me),
             HostCall::Topic { topic_type, key } => {
-                json!(self.store.topics.topic(&topic_type, &key)?.id)
+                json!(self.store.topics.topic(&topic_type, &key)?.id())
             }
             HostCall::StoreBlob {
                 bytes,

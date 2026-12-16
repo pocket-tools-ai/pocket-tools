@@ -1,7 +1,8 @@
 //! The relay: somewhere always reachable that keeps every topic's logs and
 //! the blobs they name, so devices that are never online at the same time
 //! still catch up. The app hands the node one; the node only knows these
-//! traits. It checks nothing: every device checks what it takes in.
+//! traits. A relay keeps only what is signed, linked and named as it says;
+//! every device still checks what it takes in.
 
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -117,55 +118,87 @@ impl From<RelayedOperation> for Operation {
     }
 }
 
-/// What the relay answers about one topic.
-pub struct Synced {
-    /// Only the logs the relay holds to another height than the device sent:
-    /// `None` is a log it holds nothing of. Every other log the device
-    /// named, the relay holds up to the height sent.
-    pub differing: BTreeMap<AuthorLog, Option<SeqNum>>,
-    /// Ordered by log, then sequence number. May be only the first of them: the
-    /// node asks again from where they end.
-    pub operations: Vec<RelayedOperation>,
+/// The number the relay gave the latest change to a topic's logs that a
+/// device has seen; the relay numbers every change higher than the ones
+/// before it. `Change::default()` is before every change.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Change(pub u64);
+
+/// What changed of a topic's logs since a device last asked.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Changes {
+    /// How far each log that changed is held now.
+    pub heights: Heights,
+    pub last: Change,
 }
 
-impl Synced {
-    pub fn is_empty(&self) -> bool {
-        self.differing.is_empty() && self.operations.is_empty()
-    }
+/// Why the relay turned down a log, from the operation at `seq` on: whatever
+/// came before it in the log is kept.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "reason", rename_all = "kebab-case")]
+pub enum Refusal {
+    NotSigned {
+        seq: SeqNum,
+    },
+    NotItsBody {
+        seq: SeqNum,
+    },
+    /// Its log is another topic's.
+    NotOfTopic {
+        seq: SeqNum,
+    },
+    /// The relay holds the log up to just before `next`.
+    NotNext {
+        seq: SeqNum,
+        next: SeqNum,
+    },
+    /// It does not follow the operation the relay holds before it: the log
+    /// forked.
+    NotLinked {
+        seq: SeqNum,
+    },
 }
 
-/// What the relay holds of a topic, from the heights `sent` to it and what
-/// it `answered`: no answer is a topic it holds exactly as sent.
-pub fn held_by_relay(sent: &Heights, answered: Option<&Synced>) -> Heights {
-    let mut held = sent.clone();
-    for (log, height) in answered.iter().flat_map(|synced| &synced.differing) {
-        match height {
-            Some(height) => held.insert(*log, *height),
-            None => held.remove(log),
-        };
-    }
-    held
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub struct RefusedLog {
+    pub topic: Topic,
+    pub log: AuthorLog,
+    #[serde(flatten)]
+    pub refusal: Refusal,
 }
+
+/// Which logs of each topic are wanted, from above the height held of
+/// each: `None` for a log held nothing of.
+pub type Wanted = BTreeMap<Topic, BTreeMap<AuthorLog, Option<SeqNum>>>;
 
 /// Where every topic's logs are kept. It is asked about several topics at
 /// once, so a node makes one request however many it has open.
 #[async_trait::async_trait]
 pub trait OperationRelay: Send + Sync + 'static {
-    /// For each topic the relay holds otherwise than `ours` says: where it
-    /// differs, and what it holds above `ours`, logs missing from `ours`
-    /// whole. A topic it holds exactly as `ours` says is left out, so asking
-    /// again while nothing changes is answered with nothing.
-    async fn sync(
+    /// For each topic whose logs changed after the change given for it:
+    /// how far each of those logs is held, and the last change. A topic
+    /// with no change since is left out, so asking again while nothing
+    /// changes is answered with nothing.
+    async fn changes(
         &self,
-        ours: &BTreeMap<Topic, Heights>,
-    ) -> Result<BTreeMap<Topic, Synced>, anyhow::Error>;
+        since: &BTreeMap<Topic, Change>,
+    ) -> Result<BTreeMap<Topic, Changes>, anyhow::Error>;
 
-    /// Keeps the operations of each topic; what the relay holds already
-    /// stays as it is.
+    /// What the relay holds of the wanted logs above the heights given, by
+    /// log then sequence number. May be only the first of them: the node
+    /// asks again from where they end.
+    async fn operations(
+        &self,
+        wanted: &Wanted,
+    ) -> Result<BTreeMap<Topic, Vec<RelayedOperation>>, anyhow::Error>;
+
+    /// Keeps the operations of each topic, each log in order; what the
+    /// relay holds already stays as it is. Gives the logs it turned down.
     async fn store(
         &self,
         operations: BTreeMap<Topic, Vec<RelayedOperation>>,
-    ) -> Result<(), anyhow::Error>;
+    ) -> Result<Vec<RefusedLog>, anyhow::Error>;
 }
 
 /// Where blobs are kept, each in its verified streaming (BAO) encoding: the
@@ -173,16 +206,13 @@ pub trait OperationRelay: Send + Sync + 'static {
 /// takes it in.
 #[async_trait::async_trait]
 pub trait BlobRelay: Send + Sync + 'static {
-    /// The blob's size, read from the front of its encoding, if the relay has
-    /// it.
-    async fn size(&self, blob: &BlobHash) -> Result<Option<u64>, anyhow::Error>;
-
     /// The blob's encoding, unless the size at its front is over `max_size`:
     /// then only that front is taken. An encoding longer than a blob of that
     /// size has is refused.
     async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error>;
 
-    /// Keeps the blob's encoding; one the relay has stays as it is.
+    /// Keeps the blob's encoding once it matches the hash; one the relay
+    /// has stays as it is.
     async fn put(&self, blob: &BlobHash, encoded: Bytes) -> Result<(), anyhow::Error>;
 }
 
@@ -190,7 +220,8 @@ pub trait BlobRelay: Send + Sync + 'static {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Got {
     Missing,
-    /// The blob weighs this many bytes, more than was asked for.
+    /// The relay says the blob weighs this many bytes, more than was asked
+    /// for: only its encoding would prove it.
     TooLarge(u64),
     Encoded(Bytes),
 }

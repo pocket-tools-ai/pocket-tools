@@ -18,14 +18,15 @@ pub use async_trait::async_trait;
 pub use blobs::{Blobs, NamesBlob, ShownBlob, ToolBlobs, fetch_bundle_from_relay};
 pub use envelope::Envelope;
 pub use ephemeral::EphemeralMessage;
-pub use error::ToolNodeError;
+pub use error::{Cause, ToolNodeError};
 pub use events::{NodeEvent, NodeEvents};
 pub use node::{ToolNode, ToolNodeConfig};
 pub use p2panda::{Credentials, RelayUrl};
 pub use p2panda_core::SeqNum;
 pub use p2panda_ids::author;
 pub use relay::{
-    AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, Synced,
+    AuthorLog, BlobRelay, Change, Changes, Got, Heights, OperationRelay, Refusal, RefusedLog,
+    RelayedOperation, Relays, Wanted,
 };
 pub use spaces::SpaceTopic;
 pub use tool::api::{Access, Log, LoggedOp, Member, NewOperations, TopicLog};
@@ -34,4 +35,4 @@ pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 #[cfg(feature = "testing")]
 pub use tool_relay::testing;
 pub use topics::{ToolTopic, TopicLogs};
-pub use versions::{Update, VersionsTopic, published_by_its_author};
+pub use versions::{Unsound, Update, VersionsTopic, published_by_its_author};

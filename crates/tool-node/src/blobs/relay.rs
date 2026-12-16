@@ -8,15 +8,14 @@ use tool_store::MAX_BLOB_BYTES;
 
 use super::{Blobs, blob_hash};
 
-/// Hands the blob to the relay, unless it has it.
+/// Hands the blob to the relay. Whatever the relay already holds under its
+/// name is not asked about: only the relay can tell whether that is this
+/// blob.
 pub(crate) async fn upload_blob(
     blobs: &Blobs,
     relay: &dyn BlobRelay,
     hash: IrohHash,
 ) -> Result<(), anyhow::Error> {
-    if relay.size(&blob_hash(hash)).await?.is_some() {
-        return Ok(());
-    }
     let encoded = blobs
         .store()
         .export_bao(hash, ChunkRanges::all())
@@ -27,14 +26,17 @@ pub(crate) async fn upload_blob(
 
 /// Why a blob could not be fetched from someone.
 pub(crate) enum Missed {
-    /// Larger than any blob may be: nobody is asked for it again.
+    /// Larger than any blob may be, by a size checked against its hash:
+    /// nobody is asked for it again.
     TooLarge(u64),
     Failed(String),
 }
 
 /// Takes the blob from the relay into `blobs` in one request, which stops
 /// at the blob's size if it is larger than any may be, so nobody can fill
-/// this device, and checking every chunk against the hash.
+/// this device, and checking every chunk against the hash. A size the relay
+/// states is nothing but its word, which anyone could have put there: the
+/// blob is still asked of others.
 pub(crate) async fn download_blob(
     blobs: &Blobs,
     relay: &dyn BlobRelay,
@@ -46,7 +48,11 @@ pub(crate) async fn download_blob(
         .map_err(|error| Missed::Failed(error.to_string()))?;
     let encoded = match got {
         Got::Missing => return Err(Missed::Failed("the relay does not have it".to_string())),
-        Got::TooLarge(size) => return Err(Missed::TooLarge(size)),
+        Got::TooLarge(size) => {
+            return Err(Missed::Failed(format!(
+                "the relay says it weighs {size} bytes"
+            )));
+        }
         Got::Encoded(encoded) => encoded,
     };
     blobs
@@ -74,10 +80,6 @@ mod tests {
 
     #[async_trait::async_trait]
     impl BlobRelay for Counted {
-        async fn size(&self, _: &BlobHash) -> Result<Option<u64>, anyhow::Error> {
-            panic!("a download does not ask the size apart")
-        }
-
         async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error> {
             self.blobs_asked_for.fetch_add(1, Ordering::SeqCst);
             self.relay.get(blob, max_size).await
@@ -110,21 +112,21 @@ mod tests {
     }
 
     /// The size at the front of an encoding is all a device takes of a blob
-    /// larger than any may be.
+    /// the relay says is larger than any may be; it is only the relay's
+    /// word, so the blob is not given up on.
     #[tokio::test(flavor = "multi_thread")]
-    async fn a_blob_over_the_cap_at_the_relay_is_refused_by_its_size() {
+    async fn a_blob_the_relay_says_is_over_the_cap_is_asked_of_others() {
         let counted = Counted::default();
         let too_large = MAX_BLOB_BYTES + 1;
-        let hash = IrohHash::new(b"larger than any blob may be");
+        let hash = IrohHash::new(b"a picture someone squats on");
         let only_its_size = too_large.to_le_bytes().to_vec();
         counted
-            .put(&blob_hash(hash), only_its_size.into())
-            .await
-            .unwrap();
+            .relay
+            .hold_blob_as_is(blob_hash(hash), only_its_size.into());
 
         let (_ours, ours) = store().await;
-        let refused = download_blob(&ours, &counted, hash).await;
-        assert!(matches!(refused, Err(Missed::TooLarge(size)) if size == too_large));
+        let missed = download_blob(&ours, &counted, hash).await;
+        assert!(matches!(missed, Err(Missed::Failed(_))));
         assert!(!ours.has(hash).await);
         assert_eq!(counted.blobs_asked_for.load(Ordering::SeqCst), 1);
     }
@@ -137,7 +139,7 @@ mod tests {
         let hash = IrohHash::new(b"says little, holds much");
         let mut encoded = 10u64.to_le_bytes().to_vec();
         encoded.extend(vec![0u8; 1_000_000]);
-        relay.put(&blob_hash(hash), encoded.into()).await.unwrap();
+        relay.hold_blob_as_is(blob_hash(hash), encoded.into());
 
         let (_ours, ours) = store().await;
         let refused = download_blob(&ours, &relay, hash).await;

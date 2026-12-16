@@ -172,7 +172,7 @@ fn add_item(hash: &str, seq: u64, text: &str, under: RulesHash) -> ReceivedOp {
 }
 
 fn items(store: &ToolStore) -> TopicId {
-    store.topics.topic("items", "").unwrap().id
+    store.topics.topic("items", "").unwrap().id()
 }
 
 fn hashes(store: &ToolStore, topic: &TopicId) -> Vec<OpHash> {
@@ -289,7 +289,7 @@ fn the_versions_topic_is_not_one_of_the_tools() {
         .subscribed()
         .unwrap()
         .into_iter()
-        .map(|t| t.topic_type)
+        .map(|t| t.topic_type().to_string())
         .collect();
     assert_eq!(listed, vec!["items"]);
     let versions = store.versions_topic_id();

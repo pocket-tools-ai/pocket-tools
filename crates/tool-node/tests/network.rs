@@ -239,6 +239,44 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
     joan.close().await;
 }
 
+/// A relay that hands one topic's operations over as another's: they were
+/// written in the first, so the second never takes them in.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_operation_replayed_into_another_topic_is_refused() {
+    let relay = MemRelay::default();
+    let martas_dir = tempfile::tempdir().unwrap();
+    let joans_dir = tempfile::tempdir().unwrap();
+    let martas = Credentials::generate();
+    let marta = open_through(martas_dir.path(), &martas, &relay).await;
+    let items = marta.topic("items", "").await.unwrap();
+    items
+        .publish("add-item", json!({ "text": "pomes" }), Vec::new())
+        .await
+        .unwrap();
+    let p2panda_topic = |id: tool_node::TopicId| p2panda::Topic::from(*id.as_bytes());
+    let weekend = marta.topic("items", "weekend").await.unwrap().id();
+    marta.close_once_delivered(Duration::from_secs(10)).await;
+    let replayed = relay.operations_of(&p2panda_topic(items.id()));
+    assert!(!replayed.is_empty());
+    relay.hold_as_is(p2panda_topic(weekend), replayed);
+
+    // Joan never opens the topic it was written in: it reaches him only as
+    // the other's.
+    let joan = open_list_through(
+        joans_dir.path(),
+        &Credentials::generate(),
+        &martas,
+        Some(relay.relays()),
+    )
+    .await;
+    until_writable(&joan).await;
+    let joans_weekend = joan.topic("items", "weekend").await.unwrap();
+    // Long enough for anything that could arrive to arrive.
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    assert!(ops_by(joans_weekend.logs(), marta.author()).is_empty());
+    joan.close().await;
+}
+
 async fn texts_by(topic: &TopicLogs, author: Author) -> Vec<String> {
     ops_by(topic, author)
         .iter()
@@ -370,6 +408,29 @@ async fn private_and_public_topics_are_reached_differently() {
         node.topic("secrets", "").await,
         Err(ToolNodeError::Node(StoreError::PrivateTopicType(_)))
     ));
+    node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_topic_left_is_neither_synced_nor_listed_until_opened_again() {
+    let dir = tempfile::tempdir().unwrap();
+    let node = open(dir.path(), &Credentials::generate()).await;
+    let items = node.topic("items", "").await.unwrap();
+    let secrets = node.create_space("secrets").await.unwrap();
+    assert_eq!(node.list_topics().unwrap().len(), 2);
+
+    node.leave(&items.id()).await.unwrap();
+    node.leave(&secrets.id()).await.unwrap();
+    assert!(node.list_topics().unwrap().is_empty());
+    assert!(node.open_topic(&items.id()).is_err());
+    assert!(node.open_space(&secrets.id()).is_err());
+
+    let again = node.topic("items", "").await.unwrap();
+    assert_eq!(again.id(), items.id());
+    again
+        .publish("add-item", json!({ "text": "pa" }), Vec::new())
+        .await
+        .unwrap();
     node.close().await;
 }
 

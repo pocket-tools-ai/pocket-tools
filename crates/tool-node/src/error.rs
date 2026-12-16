@@ -1,15 +1,16 @@
 use tool::{Author, BlobHash, BundleHash, TopicId, api::not_stored_for_private_topic};
 use tool_store::{EphemeralRefusal, MAX_BLOB_BYTES, StoreError};
 
-/// The variants that carry text carry what p2panda, iroh or the disk said.
+pub type Cause = Box<dyn std::error::Error + Send + Sync>;
+
 #[derive(thiserror::Error, Debug)]
 pub enum ToolNodeError {
     #[error("the tool's node could not start: {0}")]
-    Spawn(String),
+    Spawn(#[source] Cause),
     #[error("the tool's database could not be opened: {0}")]
-    Database(String),
+    Database(#[source] Cause),
     #[error("the operation could not be published: {0}")]
-    Publish(String),
+    Publish(#[source] Cause),
     #[error("the operation could not be published: p2panda could not process it")]
     NotProcessed,
     #[error("the operation could not be published: p2panda did not keep it")]
@@ -17,11 +18,11 @@ pub enum ToolNodeError {
     #[error("the operation could not be published: {}", not_stored_for_private_topic(.0))]
     NotStoredForPrivateTopic(BlobHash),
     #[error("the relay could not be reached: {0}")]
-    Relay(String),
+    Relay(#[source] Cause),
     #[error("the relay could not be reached: there is no relay")]
     NoRelay,
-    #[error("{0}")]
-    Space(String),
+    #[error("the private topic could not be reached: {0}")]
+    Space(#[source] Cause),
     #[error("this device is not in that topic yet")]
     NotInTopicYet,
     #[error("{0} is not private")]
@@ -37,7 +38,7 @@ pub enum ToolNodeError {
     #[error(transparent)]
     Ephemeral(#[from] EphemeralRefusal),
     #[error("the tool's blobs could not be kept or fetched: {0}")]
-    Blobs(String),
+    Blobs(#[source] Cause),
     #[error("the tool's blobs could not be kept or fetched: the blob {0} is not on this device")]
     BlobNotHere(BlobHash),
     #[error("the tool's blobs could not be kept or fetched: the bundle {0} is not on this device")]
@@ -51,4 +52,30 @@ pub enum ToolNodeError {
     NotAnEncryptedBlob,
     #[error(transparent)]
     Node(#[from] StoreError),
+}
+
+impl ToolNodeError {
+    pub(crate) fn spawn(cause: impl Into<Cause>) -> Self {
+        ToolNodeError::Spawn(cause.into())
+    }
+
+    pub(crate) fn database(cause: impl Into<Cause>) -> Self {
+        ToolNodeError::Database(cause.into())
+    }
+
+    pub(crate) fn publish(cause: impl Into<Cause>) -> Self {
+        ToolNodeError::Publish(cause.into())
+    }
+
+    pub(crate) fn relay(cause: impl Into<Cause>) -> Self {
+        ToolNodeError::Relay(cause.into())
+    }
+
+    pub(crate) fn space(cause: impl Into<Cause>) -> Self {
+        ToolNodeError::Space(cause.into())
+    }
+
+    pub(crate) fn blobs(cause: impl Into<Cause>) -> Self {
+        ToolNodeError::Blobs(cause.into())
+    }
 }

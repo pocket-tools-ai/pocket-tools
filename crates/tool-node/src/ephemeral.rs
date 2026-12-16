@@ -7,12 +7,16 @@ use p2panda::streams::EphemeralMessage as Gossiped;
 use serde::Serialize;
 use serde_bytes::ByteBuf;
 use serde_json::Value;
-use tokio::{sync::broadcast, task::AbortHandle};
+use tokio::sync::broadcast;
 use tokio_stream::StreamExt;
 use tool::Author;
 use tool_store::{EphemeralBody, MAX_EPHEMERAL_BYTES, ToolStore, Topic};
 
-use crate::{NodeEvent, TopicId, p2panda_ids::author};
+use crate::{
+    NodeEvent, TopicId,
+    open_topic::{Task, spawn},
+    p2panda_ids::author,
+};
 
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -34,23 +38,22 @@ pub(crate) struct Ephemeral {
 }
 
 impl Ephemeral {
-    /// Hears the topic's short-lived messages as they arrive, until the
-    /// task it gives is aborted.
+    /// Hears the topic's short-lived messages as they arrive, for as long
+    /// as the task it gives is held.
     pub(crate) fn listen(
         &self,
         topic: Topic,
         mut arriving: impl Stream<Item = Gossiped<ByteBuf>> + Send + Unpin + 'static,
-    ) -> AbortHandle {
+    ) -> Task {
         let this = self.clone();
-        let listening = tokio::spawn(async move {
+        spawn(async move {
             while let Some(gossiped) = arriving.next().await {
                 if let Some(message) = this.accept(&topic, &gossiped) {
                     // Nobody listening is fine: the message was for whoever was.
                     let _ = this.events.send(NodeEvent::EphemeralHeard(message));
                 }
             }
-        });
-        listening.abort_handle()
+        })
     }
 
     /// The message as tools see it, if someone else sent it, under a version
@@ -75,13 +78,13 @@ impl Ephemeral {
         self.store
             .validate_ephemeral(
                 &body.rules,
-                &topic.topic_type,
+                topic.topic_type(),
                 &body.message_type,
                 &body.payload,
             )
             .ok()?;
         Some(EphemeralMessage {
-            topic_id: topic.id,
+            topic_id: topic.id(),
             author,
             timestamp: gossiped.timestamp(),
             message_type: body.message_type,

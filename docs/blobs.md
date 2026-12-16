@@ -99,26 +99,34 @@ above:
   in a table, blobs in a public bucket named by their hash. The app hands a
   tool's node the relay when it opens it; the node knows only its traits. A
   blob is kept there in its verified streaming (BAO) encoding, which the
-  node makes and checks against the hash as it takes it in, so the relay is
-  trusted with nothing. Operations and blobs reach it apart, so an
+  node makes, the relay's store-blob function checks against the name
+  before keeping it, and the node checks again as it takes it in, so the
+  relay is trusted with nothing. Operations and blobs reach it apart, so an
   operation may be there a moment before the blobs it names; a node that is
-  closing waits for both. The node asks the relay about each blob once while
-  it runs, and remembers which ones it holds. Nothing expires.
+  closing waits for both. The node hands the relay each blob once while it
+  runs, and remembers which ones it took. Nothing expires.
 - **Fetching.** A few blobs are fetched at a time, each asking its size
   before anything else: from the relay first, then, through iroh-blobs' own
   downloader, from the operation's author and everyone else who wrote in
   the topic. From a peer the size is the blob's last chunk, checked against
-  the hash. A blob still missing is tried again, waiting longer each time,
-  up to half a minute; that is all the loop remembers.
+  the hash; only that size gives a blob up as too large. The size at the
+  front of the relay's encoding is only the relay's word, so a blob it says
+  is too large is still asked of peers. A blob still missing is tried
+  again, waiting longer each time, up to half a minute; that is all the
+  loop remembers.
 - **Which bundles a device wants** is the versions' to say, not the blobs':
   the bundle of the author's newest version, and that of a change request
   only on the device of the tool's author and of whoever asked.
 - **Asking the relay.** A node asks about every topic it has open in one
-  request, saying how far it holds each log, and the relay answers only
-  where it differs. It asks every two seconds while operations come or go,
-  and less and less often while none do, down to every half minute;
-  publishing asks at once. A blob is asked of the relay in one request,
-  which starts with its size and stops there if it is over the cap.
+  request, saying the last change of each it was told of, and the relay
+  answers with the logs changed since; the node then asks for what it lacks
+  of those logs and hands over what the relay lacks. A log the relay turns
+  down is not handed to it again while the node runs. It asks every two
+  seconds while operations come or go, and less and less often while none
+  do, down to every half minute; the store taking in an operation, a
+  topic opening and a private topic's members changing ask at once. A blob
+  is asked of the relay in one request, which starts with its size and
+  stops there if it is over the cap.
 - **Installing from a link** fetches the bundle's files from the relay a few
   at a time.
 - **Tools have no folders of their own any more.** The app compiles a tool,

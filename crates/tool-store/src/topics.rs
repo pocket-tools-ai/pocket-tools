@@ -12,23 +12,51 @@ use crate::{
     database::{DatabaseError, SharedDatabase, hex_column},
 };
 
+// A topic's key is null for a space: p2panda names a space, not the tool.
 pub(crate) const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS topics (
     position INTEGER PRIMARY KEY AUTOINCREMENT,
     topic TEXT NOT NULL UNIQUE,
     topic_type TEXT NOT NULL,
-    key TEXT NOT NULL
+    key TEXT
 );
 ";
 
+/// Whether a topic is private is a fact of the topic, settled when this
+/// device subscribed to it: rules that later make its type private, or no
+/// longer, do not turn one kind into the other.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Topic {
-    pub id: TopicId,
-    pub topic_type: String,
-    /// What the tool named this topic within its type; empty for the one
-    /// topic of that type the whole tool shares.
-    pub key: String,
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Topic {
+    /// Its id is worked out from its type and key, the same on every
+    /// device.
+    Open {
+        id: TopicId,
+        topic_type: String,
+        /// What the tool named this topic within its type; empty for the
+        /// one topic of that type the whole tool shares.
+        key: String,
+    },
+    /// A private topic: p2panda's space, which gives it its id.
+    Space { id: TopicId, topic_type: String },
+}
+
+impl Topic {
+    pub fn id(&self) -> TopicId {
+        match self {
+            Topic::Open { id, .. } | Topic::Space { id, .. } => *id,
+        }
+    }
+
+    pub fn topic_type(&self) -> &str {
+        match self {
+            Topic::Open { topic_type, .. } | Topic::Space { topic_type, .. } => topic_type,
+        }
+    }
 }
 
 /// Cheap to clone: every clone is the same data.
@@ -49,7 +77,7 @@ impl Topics {
         if self.is_private(topic_type)? {
             return Err(StoreError::PrivateTopicType(topic_type.to_string()));
         }
-        self.subscribe(Topic {
+        self.subscribe(Topic::Open {
             id: self.tool.topic_id(topic_type, key)?,
             topic_type: topic_type.to_string(),
             key: key.to_string(),
@@ -62,15 +90,14 @@ impl Topics {
         if !self.is_private(topic_type)? {
             return Err(StoreError::PublicTopicType(topic_type.to_string()));
         }
-        self.subscribe(Topic {
+        self.subscribe(Topic::Space {
             id: topic_id,
             topic_type: topic_type.to_string(),
-            key: String::new(),
         })
     }
 
-    /// Whether topics of this type are private, by today's rules: a type
-    /// they don't have is unknown, whatever earlier rules said.
+    /// Whether new topics of this type are private, by today's rules: a
+    /// type they don't have is unknown, whatever earlier rules said.
     pub fn is_private(&self, topic_type: &str) -> Result<bool, StoreError> {
         self.tool
             .is_private(topic_type)
@@ -78,11 +105,25 @@ impl Topics {
     }
 
     fn subscribe(&self, topic: Topic) -> Result<Topic, StoreError> {
+        let key = match &topic {
+            Topic::Open { key, .. } => Some(key.as_str()),
+            Topic::Space { .. } => None,
+        };
         self.database.lock().connection.execute(
             "INSERT OR IGNORE INTO topics (topic, topic_type, key) VALUES (?1, ?2, ?3)",
-            params![topic.id.to_string(), topic.topic_type, topic.key],
+            params![topic.id().to_string(), topic.topic_type(), key],
         )?;
         Ok(topic)
+    }
+
+    /// What this device has of the topic stays, and nothing more of it is
+    /// taken in.
+    pub fn unsubscribe(&self, topic: &TopicId) -> Result<(), StoreError> {
+        self.database.lock().connection.execute(
+            "DELETE FROM topics WHERE topic = ?1",
+            params![topic.to_string()],
+        )?;
+        Ok(())
     }
 
     /// Nothing for a topic this device is not subscribed to.
@@ -91,8 +132,8 @@ impl Topics {
     }
 
     /// As they are now, in the order they were first opened: those of a
-    /// type today's rules have. One of a type they dropped can't be opened
-    /// any more, so it is not one of the tool's.
+    /// type today's rules have. One of a type they dropped can't be written
+    /// in any more, so it is not one of the tool's.
     pub fn subscribed(&self) -> Result<Vec<Topic>, StoreError> {
         let database = self.database.lock();
         let mut query = database
@@ -100,16 +141,21 @@ impl Topics {
             .prepare_cached("SELECT topic, topic_type, key FROM topics ORDER BY position")?;
         let topics = query
             .query_map([], |row| {
-                Ok(Topic {
-                    id: hex_column(row, 0)?,
-                    topic_type: row.get(1)?,
-                    key: row.get(2)?,
+                let id = hex_column(row, 0)?;
+                let topic_type = row.get(1)?;
+                Ok(match row.get::<_, Option<String>>(2)? {
+                    Some(key) => Topic::Open {
+                        id,
+                        topic_type,
+                        key,
+                    },
+                    None => Topic::Space { id, topic_type },
                 })
             })?
             .collect::<Result<Vec<Topic>, _>>()?;
         Ok(topics
             .into_iter()
-            .filter(|topic| self.tool.topic_types.contains_key(&topic.topic_type))
+            .filter(|topic| self.tool.topic_types.contains_key(topic.topic_type()))
             .collect())
     }
 }

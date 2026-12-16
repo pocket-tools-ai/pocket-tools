@@ -22,7 +22,7 @@ fn nth_in_turns(nth: usize) -> ReceivedOp {
 }
 
 fn items(store: &ToolStore) -> TopicId {
-    store.topics.topic("items", "").unwrap().id
+    store.topics.topic("items", "").unwrap().id()
 }
 
 fn timed<T>(work: impl FnOnce() -> T) -> (T, Duration) {

@@ -4,7 +4,7 @@
 mod publishing;
 mod updates;
 
-pub use updates::{Update, published_by_its_author};
+pub use updates::{Unsound, Update, published_by_its_author};
 
 use p2panda::{operation::Header, streams::StreamPublisher};
 use tool::{Author, TopicId};
@@ -14,7 +14,6 @@ use crate::{
     Blobs, ToolNodeError,
     open_topic::OpenTopic,
     p2panda_ids::{author, op_hash},
-    relay::NodeRelay,
     take_in::take_in_what_arrives,
 };
 
@@ -24,7 +23,6 @@ pub struct VersionsTopic {
     topic: OpenTopic<VersionOp>,
     store: ToolStore,
     blobs: Blobs,
-    relay: NodeRelay,
     me: Author,
 }
 
@@ -33,10 +31,9 @@ impl VersionsTopic {
         p2panda: &p2panda::Node,
         store: &ToolStore,
         blobs: &Blobs,
-        relay: &NodeRelay,
         me: Author,
     ) -> Result<Self, ToolNodeError> {
-        let (store, blobs, relay) = (store.clone(), blobs.clone(), relay.clone());
+        let (store, blobs) = (store.clone(), blobs.clone());
         let topic_id = store.versions_topic_id();
         let (mut topic, operations) = OpenTopic::open(p2panda, topic_id).await?;
         topic.attach(take_in_what_arrives(
@@ -49,7 +46,6 @@ impl VersionsTopic {
             topic,
             store,
             blobs,
-            relay,
             me,
         })
     }

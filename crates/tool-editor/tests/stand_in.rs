@@ -125,7 +125,7 @@ fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
     let running = Arc::new(running);
     let real = ToolStore::new(running.clone(), Database::open_in_memory().unwrap()).unwrap();
     real.publish_unsigned_versions().unwrap();
-    let items = real.topics.topic("items", "").unwrap().id;
+    let items = real.topics.topic("items", "").unwrap().id();
     real.write_unsigned(
         &items,
         &anna(),
@@ -162,7 +162,7 @@ fn what_is_written_is_validated_by_the_drafts_rules_and_kept_apart() {
     assert_eq!(call(&mut stand_in, "me", &[]).unwrap(), json!(me()));
     assert_eq!(
         call(&mut stand_in, "listTopics", &[]).unwrap(),
-        json!([{ "id": items, "topicType": "items", "key": "" }])
+        json!([{ "kind": "open", "id": items, "topicType": "items", "key": "" }])
     );
 }
 

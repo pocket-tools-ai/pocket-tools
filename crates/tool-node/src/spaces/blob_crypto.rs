@@ -19,7 +19,7 @@ const SECRET_WAIT: Duration = Duration::from_secs(10);
 const AUTHENTICATION_TAG_LEN: usize = 16;
 
 fn failed(error: impl std::fmt::Display) -> ToolNodeError {
-    ToolNodeError::Blobs(error.to_string())
+    ToolNodeError::blobs(error.to_string())
 }
 
 impl SpaceTopic {

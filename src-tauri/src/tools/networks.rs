@@ -66,7 +66,7 @@ impl Tools {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
                 return Ok(node);
             }
-            Update::UpToDate | Update::Later(_) => return Ok(node),
+            Update::UpToDate | Update::Later => return Ok(node),
         };
         // Its network starts again, on the newer version.
         self.release(tool_id).await;

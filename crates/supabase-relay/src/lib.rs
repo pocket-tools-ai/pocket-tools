@@ -1,19 +1,21 @@
 //! The Supabase project the app keeps its relay in: every topic's logs in a
-//! table, reached through the functions in `supabase/migrations`, and blobs in
-//! a public bucket, each named by its hash and kept in the encoding the node
-//! hands over and checks.
+//! table, read through the functions in `supabase/migrations` and stored
+//! through the store-operations Edge Function, and blobs in a public bucket,
+//! each named by its hash, kept in the encoding the node hands over and
+//! stored through the store-blob Edge Function, which checks it against the
+//! name.
 
 use std::{collections::BTreeMap, sync::Arc};
 
 use base64::{Engine, display::Base64Display, engine::general_purpose::STANDARD as BASE64};
 use bytes::Bytes;
 use p2panda::Topic;
-use reqwest::{StatusCode, header};
+use reqwest::StatusCode;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::json;
 use tool::BlobHash;
 use tool_relay::{
-    AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, SeqNum, Synced,
+    BlobRelay, Change, Changes, Got, OperationRelay, RefusedLog, RelayedOperation, Relays, Wanted,
     encoded_length, size_at_front,
 };
 
@@ -29,11 +31,19 @@ pub enum SupabaseError {
     Request(#[from] reqwest::Error),
     #[error("supabase answered {status}: {answer}")]
     Refused { status: StatusCode, answer: String },
-    #[error("the relay refused operations: {0:?}")]
-    OperationsRefused(Vec<RefusedOperation>),
+    #[error("the relay refused the blob: {0:?}")]
+    BlobRefused(BlobRefusal),
     #[error("the blob's encoding has no size")]
     NoSize,
     #[error("the blob's encoding is longer than a blob of its size has")]
+    LongerThanItsSize,
+}
+
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum BlobRefusal {
+    NoSize,
+    NotItsHash,
     LongerThanItsSize,
 }
 
@@ -88,34 +98,13 @@ impl TryFrom<&SignedOperation> for RelayedOperation {
 }
 
 #[derive(Deserialize)]
-struct SyncAnswer {
-    differing: BTreeMap<AuthorLog, Option<SeqNum>>,
-    operations: Vec<SignedOperation>,
-}
-
-#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
-pub struct RefusedOperation {
-    pub topic: Topic,
-    pub refusal: Refusal,
-}
-
-#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
-#[serde(tag = "reason", rename_all = "kebab-case")]
-pub enum Refusal {
-    /// Not a header, or not signed by the key inside it.
-    NotSigned,
-    NoLog,
-    NotItsBody,
-    NotNext {
-        log: AuthorLog,
-        seq: SeqNum,
-        next: SeqNum,
-    },
+struct StoreAnswer {
+    refused: Vec<RefusedLog>,
 }
 
 #[derive(Deserialize)]
-struct StoreRefusal {
-    refused: Vec<RefusedOperation>,
+struct BlobRefused {
+    refusal: BlobRefusal,
 }
 
 // The function keeps a log free of gaps, so a log split over two requests
@@ -171,13 +160,13 @@ impl Supabase {
         ))
     }
 
-    async fn rpc(
+    async fn rpc<T: for<'de> Deserialize<'de>>(
         &self,
         function: &str,
         arguments: serde_json::Value,
-    ) -> Result<reqwest::Response, SupabaseError> {
+    ) -> Result<T, SupabaseError> {
         let call = self.post_with_key(&format!("rest/v1/rpc/{function}"));
-        answered(call.json(&arguments)).await
+        Ok(answered(call.json(&arguments)).await?.json().await?)
     }
 }
 
@@ -218,22 +207,26 @@ async fn public_blob_if_held(
 
 #[async_trait::async_trait]
 impl OperationRelay for Supabase {
-    async fn sync(
+    async fn changes(
         &self,
-        ours: &BTreeMap<Topic, Heights>,
-    ) -> Result<BTreeMap<Topic, Synced>, anyhow::Error> {
-        let answers: BTreeMap<Topic, SyncAnswer> = self
-            .rpc("sync_operations", json!({ "ours": ours }))
-            .await?
-            .json()
+        since: &BTreeMap<Topic, Change>,
+    ) -> Result<BTreeMap<Topic, Changes>, anyhow::Error> {
+        Ok(self.rpc("changed_logs", json!({ "since": since })).await?)
+    }
+
+    async fn operations(
+        &self,
+        wanted: &Wanted,
+    ) -> Result<BTreeMap<Topic, Vec<RelayedOperation>>, anyhow::Error> {
+        let answers: BTreeMap<Topic, Vec<SignedOperation>> = self
+            .rpc("operations_above", json!({ "above": wanted }))
             .await?;
         Ok(answers
             .into_iter()
-            .map(|(topic, answer)| {
+            .map(|(topic, signed)| {
                 // One row that is no operation must not keep the rest from
                 // arriving; every device checks what does arrive.
-                let operations = answer
-                    .operations
+                let operations = signed
                     .iter()
                     .filter_map(|signed| match RelayedOperation::try_from(signed) {
                         Ok(operation) => Some(operation),
@@ -245,11 +238,7 @@ impl OperationRelay for Supabase {
                         }
                     })
                     .collect();
-                let synced = Synced {
-                    differing: answer.differing,
-                    operations,
-                };
-                (topic, synced)
+                (topic, operations)
             })
             .collect())
     }
@@ -257,40 +246,21 @@ impl OperationRelay for Supabase {
     async fn store(
         &self,
         operations: BTreeMap<Topic, Vec<RelayedOperation>>,
-    ) -> Result<(), anyhow::Error> {
+    ) -> Result<Vec<RefusedLog>, anyhow::Error> {
+        let mut refused = Vec::new();
         for request in in_requests(&operations) {
             let call = self
                 .post_with_key("functions/v1/store-operations")
                 .json(&json!({ "operations": request }));
-            match answered(call).await {
-                Ok(_) => {}
-                Err(SupabaseError::Refused {
-                    status: StatusCode::UNPROCESSABLE_ENTITY,
-                    answer,
-                }) => {
-                    let StoreRefusal { refused } = serde_json::from_str(&answer)?;
-                    return Err(SupabaseError::OperationsRefused(refused).into());
-                }
-                Err(error) => return Err(error.into()),
-            }
+            let answer: StoreAnswer = answered(call).await?.json().await?;
+            refused.extend(answer.refused);
         }
-        Ok(())
+        Ok(refused)
     }
 }
 
 #[async_trait::async_trait]
 impl BlobRelay for Supabase {
-    async fn size(&self, blob: &BlobHash) -> Result<Option<u64>, anyhow::Error> {
-        let read_front = self
-            .get_public_blob(blob)
-            .header(header::RANGE, "bytes=0-7");
-        let Some(response) = public_blob_if_held(read_front).await? else {
-            return Ok(None);
-        };
-        let front = response.bytes().await?;
-        Ok(Some(size_at_front(&front).ok_or(SupabaseError::NoSize)?))
-    }
-
     async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error> {
         let Some(mut response) = public_blob_if_held(self.get_public_blob(blob)).await? else {
             return Ok(Got::Missing);
@@ -320,17 +290,17 @@ impl BlobRelay for Supabase {
 
     async fn put(&self, blob: &BlobHash, encoded: Bytes) -> Result<(), anyhow::Error> {
         let upload = self
-            .post_with_key(&format!("storage/v1/object/{BUCKET}/{blob}"))
-            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .post_with_key(&format!("functions/v1/store-blob/{blob}"))
             .body(encoded);
         match answered(upload).await {
             Ok(_) => Ok(()),
-            // The bucket lets nobody replace a blob, so there is no asking
-            // Storage to keep it either way: a name taken is a refusal.
             Err(SupabaseError::Refused {
-                status: StatusCode::CONFLICT,
-                ..
-            }) => Ok(()),
+                status: StatusCode::UNPROCESSABLE_ENTITY,
+                answer,
+            }) => {
+                let BlobRefused { refusal } = serde_json::from_str(&answer)?;
+                Err(SupabaseError::BlobRefused(refusal).into())
+            }
             Err(error) => Err(error.into()),
         }
     }
@@ -342,6 +312,7 @@ mod tests {
         SigningKey,
         operation::{Extensions, Header},
     };
+    use tool_relay::SeqNum;
 
     use super::*;
 

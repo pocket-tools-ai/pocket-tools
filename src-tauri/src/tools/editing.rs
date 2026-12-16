@@ -8,7 +8,7 @@ use serde::Serialize;
 
 use tool::{BundleHash, NetworkId, OpHash, ToolBundle};
 use tool_node::{Member, ToolNodeError, TopicId};
-use tool_store::Database;
+use tool_store::{Database, Topic};
 
 use super::{Tools, ToolsError, versions::next_version};
 
@@ -85,14 +85,14 @@ impl Tools {
         let read = self.with_node(tool, async |node| {
             let mut members = Vec::new();
             for topic in node.list_topics()? {
-                if node.tool().is_private(&topic.topic_type) != Some(true) {
+                let Topic::Space { id, .. } = topic else {
                     continue;
-                }
-                let in_it = match node.open_space(&topic.id).await {
+                };
+                let in_it = match node.open_space(&id) {
                     Ok(space) => space.members().borrow().clone(),
                     Err(_) => Vec::new(),
                 };
-                members.push((topic.id, in_it));
+                members.push((id, in_it));
             }
             let store = node.store_copy()?;
             Ok::<_, ToolNodeError>(DataCopy { store, members })

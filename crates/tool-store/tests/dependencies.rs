@@ -66,7 +66,7 @@ struct Chain {
 fn chain() -> Chain {
     let tool = chain_tool();
     let store = released(ToolStore::new(tool, Database::open_in_memory().unwrap()).unwrap());
-    let topic = store.topics.topic("items", "").unwrap().id;
+    let topic = store.topics.topic("items", "").unwrap().id();
     Chain { store, topic }
 }
 
@@ -254,7 +254,7 @@ fn an_op_naming_one_that_ends_up_refused_is_refused() {
 #[test]
 fn an_op_naming_one_of_another_topic_is_refused_once_that_arrives() {
     let chain = chain();
-    let elsewhere = chain.store.topics.topic("items", "elsewhere").unwrap().id;
+    let elsewhere = chain.store.topics.topic("items", "elsewhere").unwrap().id();
     chain.receive(steps(&chain, "joan", 0, "marta-1"));
     assert!(chain.is_held("joan-0"));
 
@@ -307,7 +307,7 @@ fn a_draft_names_only_operations_this_device_has_valid_in_its_topic() {
         Some(InvalidReference::NamesRejectedOp(op_hash("joan-0")))
     );
 
-    let elsewhere = chain.store.topics.topic("items", "elsewhere").unwrap().id;
+    let elsewhere = chain.store.topics.topic("items", "elsewhere").unwrap().id();
     chain
         .store
         .receive(&elsewhere, &adds(&chain, "anna", 0, "oli"))

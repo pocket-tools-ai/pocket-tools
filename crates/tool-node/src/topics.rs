@@ -15,7 +15,6 @@ use crate::{
     envelope::{draft, take_in_envelope},
     ephemeral::Ephemeral,
     open_topic::{EphemeralPublisher, OpenTopic, OpenTopics, ephemeral_stream, send_ephemeral},
-    relay::NodeRelay,
     take_in::{publish_and_take_in, take_in_what_arrives},
 };
 
@@ -33,7 +32,6 @@ pub(crate) struct ToolTopics {
     pub(crate) p2panda: Arc<p2panda::Node>,
     pub(crate) store: ToolStore,
     pub(crate) blobs: Blobs,
-    pub(crate) relay: NodeRelay,
     pub(crate) ephemeral: Ephemeral,
     pub(crate) me: Author,
 }
@@ -41,28 +39,28 @@ pub(crate) struct ToolTopics {
 impl ToolTopics {
     /// Starts syncing the topic, unless it is open already.
     pub(crate) async fn open(self: &Arc<Self>, topic: &Topic) -> Result<ToolTopic, ToolNodeError> {
+        let id = topic.id();
         let opening = async {
-            let (mut open, operations) = OpenTopic::open(&self.p2panda, topic.id).await?;
+            let (mut open, operations) = OpenTopic::open(&self.p2panda, id).await?;
             open.attach(take_in_what_arrives(
                 self.store.clone(),
-                topic.id,
+                id,
                 operations,
                 take_in_envelope,
             ));
-            let (short_lived, heard) = ephemeral_stream(&self.p2panda, &topic.id).await?;
+            let (short_lived, heard) = ephemeral_stream(&self.p2panda, &id).await?;
             open.attach(self.ephemeral.listen(topic.clone(), heard));
-            self.relay.nudge();
             Ok(SyncedTopic {
                 operations: open,
                 short_lived,
             })
         };
-        let open = self.open_topics.get_or_open(topic.id, opening).await?;
-        Ok(self.handle(topic.id, open))
+        let open = self.open_topics.get_or_open(id, opening).await?;
+        Ok(self.handle(id, open))
     }
 
-    pub(crate) async fn get(self: &Arc<Self>, topic_id: &TopicId) -> Option<ToolTopic> {
-        let open = self.open_topics.get(topic_id).await?;
+    pub(crate) fn get(self: &Arc<Self>, topic_id: &TopicId) -> Option<ToolTopic> {
+        let open = self.open_topics.get(topic_id)?;
         Some(self.handle(*topic_id, open))
     }
 
@@ -77,8 +75,15 @@ impl ToolTopics {
         }
     }
 
-    pub(crate) async fn close(&self) {
-        for open in self.open_topics.take_all().await {
+    /// Stops syncing the topic, if it is open.
+    pub(crate) async fn close(&self, topic_id: &TopicId) {
+        if let Some(open) = self.open_topics.remove(topic_id) {
+            open.operations.close().await;
+        }
+    }
+
+    pub(crate) async fn close_all(&self) {
+        for open in self.open_topics.take_all() {
             open.operations.close().await;
         }
     }
@@ -159,15 +164,7 @@ impl ToolTopic {
         let id = self.id();
         let envelope = draft(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.operations.publish(envelope.clone());
-        publish_and_take_in(
-            &topics.store,
-            &topics.relay,
-            &id,
-            &envelope,
-            take_in_envelope,
-            publishing,
-        )
-        .await
+        publish_and_take_in(&topics.store, &id, &envelope, take_in_envelope, publishing).await
     }
 
     /// Sends a short-lived message to whoever has the tool open on the topic.

@@ -2,17 +2,18 @@
 //! the ones p2panda delivers, and the ones this device publishes.
 
 use futures_core::Stream;
-use p2panda::{operation::Header, streams::StreamEvent};
-use tokio::task::AbortHandle;
+use p2panda::{
+    operation::{ExtensionsVariantV1, Header, LogId, SpacesHeaderArgs},
+    streams::StreamEvent,
+};
 use tokio_stream::StreamExt;
 use tool::{OpHash, TopicId};
 use tool_store::{StoreError, ToolStore};
 
 use crate::{
     ToolNodeError,
-    open_topic::{Payload, Published},
-    p2panda_ids::op_hash,
-    relay::NodeRelay,
+    open_topic::{Payload, Published, Task, spawn},
+    p2panda_ids::{op_hash, p2panda_topic},
 };
 
 // The same operation can come more than once: when it is published and
@@ -20,21 +21,48 @@ use crate::{
 // second time changes nothing.
 pub(crate) type TakeIn<M> = fn(&ToolStore, &TopicId, &M, &Header) -> Result<(), StoreError>;
 
-/// Until the task it gives is aborted.
+/// Whether the operation was written in `topic`. p2panda takes whatever
+/// it is handed into the topic it is handed in, so whoever hands it over,
+/// a peer or the relay, could replay one topic's operations in another.
+pub(crate) fn written_in(header: &Header, topic: &TopicId) -> bool {
+    match &header.extensions.variant {
+        ExtensionsVariantV1::Basic(basic) => {
+            basic.log_id == LogId::from_topic(p2panda_topic(topic))
+        }
+        ExtensionsVariantV1::Space(space) => match &space.args {
+            SpacesHeaderArgs::KeyAgreement { space_id, .. }
+            | SpacesHeaderArgs::SpaceUpdate { space_id, .. }
+            | SpacesHeaderArgs::Application { space_id, .. } => {
+                space_id.as_bytes() == topic.as_bytes()
+            }
+            // A member's key bundles and a group's members are of no one
+            // space.
+            SpacesHeaderArgs::Member | SpacesHeaderArgs::Group { .. } => true,
+        },
+    }
+}
+
 pub(crate) fn take_in_what_arrives<M: Payload>(
     store: ToolStore,
     topic_id: TopicId,
     mut events: impl Stream<Item = StreamEvent<M>> + Send + Unpin + 'static,
     take_in: TakeIn<M>,
-) -> AbortHandle {
-    let taking_in = tokio::spawn(async move {
+) -> Task {
+    spawn(async move {
         while let Some(event) = events.next().await {
             let StreamEvent::Processed { operation, .. } = event else {
                 continue;
             };
             let header = operation.processed().header();
-            // Left unacknowledged, so it comes again at the next start.
-            if let Err(error) = take_in(&store, &topic_id, operation.message(), header) {
+            if !written_in(header, &topic_id) {
+                // Acknowledged, so it is not handed over again: it never
+                // belongs here.
+                log::warn!(
+                    "Refused {} in {topic_id}: it was written in another topic",
+                    header.hash()
+                );
+            } else if let Err(error) = take_in(&store, &topic_id, operation.message(), header) {
+                // Left unacknowledged, so it comes again at the next start.
                 let hash = header.hash();
                 log::warn!("Could not take in {hash} of {topic_id}: {error}");
                 continue;
@@ -44,15 +72,13 @@ pub(crate) fn take_in_what_arrives<M: Payload>(
                 log::warn!("Could not acknowledge {}: {error}", header.hash());
             }
         }
-    });
-    taking_in.abort_handle()
+    })
 }
 
 /// Resolves once what was published has been taken in here, so whoever
 /// reads right after sees it.
 pub(crate) async fn publish_and_take_in<M: Payload>(
     store: &ToolStore,
-    relay: &NodeRelay,
     topic_id: &TopicId,
     message: &M,
     take_in: TakeIn<M>,
@@ -61,6 +87,26 @@ pub(crate) async fn publish_and_take_in<M: Payload>(
     let published = publishing.await?;
     take_in(store, topic_id, message, &published.header)?;
     drop(published.in_log_order);
-    relay.nudge();
     Ok(op_hash(&published.header))
+}
+
+#[cfg(test)]
+mod tests {
+    use p2panda::{
+        SigningKey,
+        operation::{Extensions, Header},
+    };
+
+    use super::*;
+
+    #[test]
+    fn an_operation_is_written_only_in_the_topic_its_log_is_of() {
+        let (items, secrets) = (TopicId::from([1; 32]), TopicId::from([2; 32]));
+        let header = Header::builder().build(
+            &SigningKey::generate(),
+            Extensions::from_topic(p2panda_topic(&items)),
+        );
+        assert!(written_in(&header, &items));
+        assert!(!written_in(&header, &secrets));
+    }
 }

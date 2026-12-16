@@ -18,6 +18,7 @@ tool = { workspace = true }
 tool-relay = { workspace = true }
 
 [dev-dependencies]
+iroh-blobs = { workspace = true }
 tool-node = { workspace = true }
 tempfile = "3.27.0"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

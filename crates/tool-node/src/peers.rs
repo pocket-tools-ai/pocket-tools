@@ -6,22 +6,25 @@
 use std::{collections::HashSet, sync::Arc};
 
 use p2panda::{RelayUrl, VerifyingKey};
-use tokio::{sync::broadcast::error::RecvError, task::AbortHandle};
+use tokio::sync::broadcast::error::RecvError;
 use tool::Author;
 use tool_store::{StoreEvent, ToolStore};
 
-use crate::p2panda_ids::verifying_key;
+use crate::{
+    open_topic::{Task, spawn},
+    p2panda_ids::verifying_key,
+};
 
 /// Dials, through the relay, everyone who has written in the tool: those
-/// the store already has, then each new author as their operations arrive.
-/// Until the task it gives is aborted.
+/// the store already has, then each new author as their operations arrive,
+/// for as long as the task it gives is held.
 pub(crate) fn dial_authors(
     p2panda: Arc<p2panda::Node>,
     relay: RelayUrl,
     me: Author,
     store: ToolStore,
-) -> AbortHandle {
-    let dialing = tokio::spawn(async move {
+) -> Task {
+    spawn(async move {
         // Listening before reading, so nobody who arrives in between is missed.
         let mut events = store.events();
         let mut dialed = Dialed::default();
@@ -54,8 +57,7 @@ pub(crate) fn dial_authors(
                 dial(author).await;
             }
         }
-    });
-    dialing.abort_handle()
+    })
 }
 
 /// Whoever p2panda was already told to dial in this run: it is told of each

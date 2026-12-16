@@ -51,7 +51,7 @@ function call(method, ...args) {
  */
 export const topic = (topicType, key = '') => call('topic', topicType, key);
 
-/** Resolves with `{ id, topicType, key }` for every topic this device is subscribed to. */
+/** Resolves with `{ kind: "open", id, topicType, key }` or `{ kind: "space", id, topicType }` for every topic this device is subscribed to. */
 export const listTopics = () => call('listTopics');
 
 /**

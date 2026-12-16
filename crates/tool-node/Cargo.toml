@@ -27,6 +27,7 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 tokio = { version = "1", features = ["sync", "rt", "macros", "time"] }
 tokio-stream = "0.1"
+tokio-util = { version = "0.7.20", features = ["rt"] }
 tool = { workspace = true }
 
 [features]
