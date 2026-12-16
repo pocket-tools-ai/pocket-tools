@@ -37,6 +37,7 @@ pub fn typed() -> Builder<Wry> {
             commands::gateway::sign_in,
             commands::gateway::set_session,
             commands::gateway::hand_over_plan,
+            commands::gateway::credits,
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::tool_call,

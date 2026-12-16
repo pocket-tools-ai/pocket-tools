@@ -124,6 +124,8 @@ export const commands = {
 	 *  is signed in: `{ platform, token, product }`.
 	 */
 	handOverPlan: (plan: Value, options?: InvokeOptions) => __TAURI_INVOKE<null>("hand_over_plan", { plan }, options),
+	/**  What the plan of whoever is signed in has left, and when it renews. */
+	credits: (options?: InvokeOptions) => __TAURI_INVOKE<Credits>("credits", undefined, options),
 	/**  Starts the tool's network; it runs until the tool is closed. */
 	openTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_tool", { toolId }, options),
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),
@@ -185,6 +187,15 @@ export type Checked = { kind: "pending"; pendingId: string; name: string; icon: 
 
 /**  What a command fails with: the error's message, which the frontend shows. */
 export type CommandError = string;
+
+/**
+ *  `renews` is in milliseconds since the epoch; none without a plan that
+ *  renews.
+ */
+export type Credits = {
+	left: number,
+	renews: number | null,
+};
 
 /**  Whose draft an editor's is, which decides what being done makes of it. */
 export type EditorMode = 
