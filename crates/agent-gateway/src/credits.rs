@@ -12,7 +12,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     error::Error,
@@ -63,6 +63,14 @@ pub(crate) struct Plans {
     // gateway is one process, and a restart forgets only what went unpaid
     // while RevenueCat was down.
     owed: Mutex<HashMap<String, u64>>,
+}
+
+/// `renews` is in milliseconds since the epoch, and missing without a plan
+/// that renews.
+#[derive(Serialize, Debug)]
+pub(crate) struct Credits {
+    left: u64,
+    renews: Option<u64>,
 }
 
 pub(crate) enum Charged {
@@ -159,6 +167,27 @@ impl Plans {
         Ok((payer, decided))
     }
 
+
+    /// What the plan of whoever this session is for has left, as RevenueCat
+    /// says it now, less what is owed, and when it renews.
+    pub async fn credits(&self, session: Option<&str>) -> Result<Credits, Refusal> {
+        let account = self.account(session)?;
+        let looked_up = async {
+            let left = self.revenuecat.balance(&account).await?;
+            self.remember(&account, left);
+            let renews = self.revenuecat.renews(&account).await?;
+            Ok::<_, Error>((left, renews))
+        };
+        let (left, renews) = looked_up.await.map_err(|why| {
+            tracing::warn!("RevenueCat did not say what an account has: {why}");
+            Refusal::PlanNotLookedUp
+        })?;
+        let owed = lock(&self.owed).get(&account).copied().unwrap_or(0);
+        Ok(Credits {
+            left: left.saturating_sub(owed),
+            renews,
+        })
+    }
 
     async fn pay_what_is_owed(&self, account: &str) -> Result<(), Refusal> {
         let owed = lock(&self.owed).remove(account);

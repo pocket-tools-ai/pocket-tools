@@ -8,8 +8,8 @@ use std::{
 use agent_gateway::router;
 use axum::http::StatusCode;
 use common::{
-    DESKTOP_CLIENT_ID, Ledger, Provider, Signer, buy, free_coding_config, paying, post_as,
-    post_json, said, serve, sign_in,
+    DESKTOP_CLIENT_ID, Ledger, Provider, RENEWS_AT, Signer, buy, free_coding_config, get_as,
+    paying, post_as, post_json, said, serve, sign_in,
 };
 use serde_json::{Value, json};
 use tool_editor::{EditorError, GatewayModel, Message, Model, ModelError, Request};
@@ -421,6 +421,33 @@ async fn the_agents_model_brings_the_session_and_knows_why_a_call_is_refused() {
         "signed-out"
     );
     assert_eq!(EditorError::from(ModelError::Unpaid).to_string(), "unpaid");
+}
+
+#[tokio::test]
+async fn whoever_is_signed_in_can_ask_what_their_plan_has_left_and_when_it_renews() {
+    let provider = Provider::answering(vec![said(json!([]), 1000, 100)]);
+    let (google, ledger) = (Signer::google(), Ledger::whose_plans_give(500));
+    let gateway = gateway(&provider, &ledger).await;
+    let credits = format!("{gateway}/credits");
+
+    assert_eq!(get_as(&credits, None).await.0, StatusCode::UNAUTHORIZED);
+    let maria = sign_in(&gateway, &google, "maria").await;
+    assert_eq!(
+        get_as(&credits, Some(&maria)).await,
+        (StatusCode::OK, json!({ "left": 0, "renews": null }))
+    );
+
+    buy(&gateway, &maria, "token-1").await;
+    assert_eq!(call(&gateway, Some(&maria)).await.0, StatusCode::OK);
+    assert_eq!(
+        get_as(&credits, Some(&maria)).await,
+        (StatusCode::OK, json!({ "left": 470, "renews": RENEWS_AT }))
+    );
+
+    // A gateway that charges nobody has nothing to say.
+    let free = serve(router(free_coding_config(&Provider::default()).await)).await;
+    let asked = get_as(&format!("{free}/credits"), None).await;
+    assert_eq!(asked.0, StatusCode::NOT_FOUND);
 }
 
 #[tokio::test]
