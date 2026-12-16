@@ -11,7 +11,7 @@ use crate::{Author, GenesisNonce, Problem, ProblemKind, RulesHash, Tool};
 /// What a tool is from the day it is made, and never changes: the contents
 /// of its `genesis.json`, which every version's bundle carries as it was
 /// first written. The tool is named after it: the hash of that file is the
-/// network its data lives in. A bundle without one is nobody's tool yet.
+/// network its data lives in. Files without one are not a tool.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Genesis {
@@ -24,8 +24,8 @@ pub struct Genesis {
 }
 
 impl ToolBundle {
-    /// The same files as a tool `author` makes now: what turns a bundle that
-    /// is nobody's yet, or a clone of someone's, into the one a tool begins
+    /// The same files as a tool `author` makes now: what turns files that
+    /// are nobody's, or a clone of someone's, into the bundle a tool begins
     /// as, by writing its genesis. It begins with none of the past the files
     /// carried, since its data starts empty. `nonce` tells it apart from
     /// another the same author makes with the same rules.
@@ -45,6 +45,12 @@ impl ToolBundle {
         self
     }
 
+    /// For whoever compiles files nobody made a tool of, to check them or
+    /// to test with them: the same made-up tool each time.
+    pub fn made_by_stand_in(self, name: &str) -> Self {
+        self.made_by(Author::stand_in(name), GenesisNonce::from([0; 16]))
+    }
+
     /// These files as the version of the tool that comes after `previous`:
     /// the same genesis, byte for byte, whatever these files said, and every
     /// earlier rule set kept under `history/`, `previous`'s own too if these
@@ -53,12 +59,10 @@ impl ToolBundle {
     pub fn as_version_after(mut self, previous: &Tool) -> Self {
         self.files
             .retain(|path, _| !path.starts_with(layout::HISTORY_DIR));
-        match previous.files().get(layout::GENESIS_PATH) {
-            Some(genesis) => self
-                .files
-                .insert(layout::GENESIS_PATH.to_string(), genesis.clone()),
-            None => self.files.remove(layout::GENESIS_PATH),
-        };
+        self.files.insert(
+            layout::GENESIS_PATH.to_string(),
+            previous.files()[layout::GENESIS_PATH].clone(),
+        );
         let rules = layout::rules_hash(&self.files);
         let previous_rules = previous.rules_hash();
         for (path, contents) in previous.files() {
@@ -75,13 +79,15 @@ impl ToolBundle {
     }
 }
 
-/// The tool's genesis, if its files have one: who made it, a nonce and the
-/// rules it began with, all as lowercase hex.
+/// The tool's genesis: who made it, a nonce and the rules it began with,
+/// all as lowercase hex. Files without one are a problem like one that
+/// can't be read.
 pub(crate) fn genesis(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
 ) -> Option<Genesis> {
     if !files.contains_key(GENESIS_PATH) {
+        problems.push(Problem::new(GENESIS_PATH, ProblemKind::NobodysFiles));
         return None;
     }
     let written = match parse_json::<WrittenGenesis>(files, GENESIS_PATH) {

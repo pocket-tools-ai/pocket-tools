@@ -732,18 +732,6 @@ fn the_author_answers_each_request_once() {
 }
 
 #[test]
-fn a_tool_that_is_nobodys_has_no_data() {
-    let nobodys = Arc::new(
-        ToolBundle::new(list_files(ANY_TEXT, "<h1>Hola</h1>"))
-            .unwrap()
-            .compile()
-            .unwrap(),
-    );
-    let opened = ToolStore::new(nobodys, Database::open_in_memory().unwrap());
-    assert!(matches!(opened, Err(StoreError::NobodysTool)));
-}
-
-#[test]
 fn a_topic_type_the_rules_dropped_can_not_be_opened() {
     let dir = tempfile::tempdir().unwrap();
     let database = || Database::open(&dir.path().join("data.db")).unwrap();

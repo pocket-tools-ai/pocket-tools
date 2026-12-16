@@ -27,8 +27,6 @@ pub enum StoreError {
         "the tool can't be written to yet: the version this device runs has not arrived from the tool's author. Try again in a moment"
     )]
     NoVersion,
-    #[error("this tool is nobody's yet, so it has no data: install it first")]
-    NobodysTool,
     #[error(transparent)]
     Database(#[from] DatabaseError),
 }

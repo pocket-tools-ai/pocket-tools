@@ -427,6 +427,7 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     assert!(genesis.contains(&marta.author().to_string()));
     let tool = marta.tools.get(tool_id).await.unwrap();
     assert_eq!(tool.manifest.name, "Compra");
+    assert_eq!(tool.genesis().rules, tool.rules_hash());
     assert_eq!(tool.earlier_rules().count(), 0);
     add_item(&marta, tool_id, "llet").await;
     until_items(&marta, tool_id, &[(marta.author(), "llet")]).await;
@@ -449,6 +450,28 @@ async fn a_tool_made_from_nothing_and_left_alone_never_exists() {
 
     assert_eq!(outcome, None);
     assert!(marta.tools.recorded().is_empty());
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_made_and_discarded_was_only_ever_in_its_editor() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let (_model, editors) = editors();
+    let editor = editors
+        .create(&marta.tools, "Eina nova")
+        .await
+        .unwrap()
+        .editor_id;
+    editors.rename(&editor, "Compra").await.unwrap();
+
+    editors.discard(&editor);
+
+    assert!(marta.tools.recorded().is_empty());
+    let passing = marta.files.passing_network_dir().unwrap();
+    std::fs::remove_dir(&passing).unwrap();
+    let networks = std::fs::read_dir(passing.parent().unwrap()).unwrap();
+    assert_eq!(networks.count(), 0);
     marta.close().await;
 }
 

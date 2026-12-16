@@ -42,7 +42,11 @@ fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
         .chain(extra_files)
         .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
         .collect();
-    ToolBundle::new(files).unwrap().compile().unwrap()
+    ToolBundle::new(files)
+        .unwrap()
+        .made_by_stand_in("the author")
+        .compile()
+        .unwrap()
 }
 
 /// An operation Marta wrote under `tool`'s rules.

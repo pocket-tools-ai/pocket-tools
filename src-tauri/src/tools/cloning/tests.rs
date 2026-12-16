@@ -35,7 +35,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
         file_of(&joan, joans, "index.html").await
     );
     // It is Joan's, in a network of its own.
-    assert_eq!(cloned.genesis().unwrap().author, joans_key);
+    assert_eq!(cloned.genesis().author, joans_key);
     let its_record = record(&joan, clone);
     assert_ne!(its_record.network_id, original.network_id);
 

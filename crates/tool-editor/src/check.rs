@@ -3,16 +3,17 @@
 //! found folded in. The page's errors are problems; what its layout looks
 //! like, and what is on the screen, are for the model to know.
 
-use std::sync::Arc;
-
 use serde::Serialize;
-use tool::{Tool, ToolBundle};
+use tool::ToolBundle;
 use tool_fuzzer::{
     Finding,
     report::{self, Report},
 };
 
-use crate::render::{NotRendered, PageFinding, RenderReport, Renderer};
+use crate::{
+    draft::Began,
+    render::{NotRendered, PageFinding, RenderReport, Renderer},
+};
 
 /// The made-up operations are the same on every check, so a problem does not
 /// come and go between two of them.
@@ -38,14 +39,14 @@ impl CheckReport {
     }
 }
 
-/// Checks `files` as the version they would become after `running`, and
+/// Checks `files` as the version the tool that `began` would have next, and
 /// renders them as they are now, mid-change.
 pub(crate) async fn check(
     files: &ToolBundle,
-    running: &Arc<Tool>,
+    began: &Began,
     renderer: &dyn Renderer,
 ) -> CheckReport {
-    let next = files.clone().as_version_after(running);
+    let next = began.next_version(files.clone());
     let checked = tokio::task::spawn_blocking(move || report::check(next, CHECK_SEED));
     let (checked, rendered) = tokio::join!(checked, renderer.render(files));
     let report = checked.unwrap_or_else(|error| {

@@ -197,14 +197,6 @@ impl LogId {
     }
 }
 
-// A bundle that is nobody's tool yet stands alone in the network of its
-// rules.
-impl From<RulesHash> for NetworkId {
-    fn from(rules: RulesHash) -> Self {
-        Self(rules.0)
-    }
-}
-
 // A bundle travels as a blob like any other an operation names.
 impl From<BundleHash> for BlobHash {
     fn from(bundle: BundleHash) -> Self {

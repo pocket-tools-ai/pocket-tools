@@ -46,6 +46,8 @@ pub enum ProblemKind {
         "is not a tool's genesis: the author's key, a nonce, and the hash of the rules it began with, as lowercase hex"
     )]
     InvalidGenesis,
+    #[error("is missing: files are a tool once its genesis says who made it")]
+    NobodysFiles,
     #[error("names rules the tool began with that are neither today's nor under history/")]
     GenesisRulesMissing,
     #[error("holds rules that do not hash to its name")]

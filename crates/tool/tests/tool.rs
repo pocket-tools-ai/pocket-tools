@@ -5,7 +5,10 @@ use tool::{BundleError, OpRules, Problem, ProblemKind, Tool, ToolBundle, ToolErr
 const MAX_UNPACKED_BYTES: u64 = 1024 * 1024;
 
 fn read(files: BTreeMap<String, Vec<u8>>) -> Result<Tool, ToolError> {
-    ToolBundle::new(files).unwrap().compile()
+    ToolBundle::new(files)
+        .unwrap()
+        .made_by_stand_in("the author")
+        .compile()
 }
 
 fn problems(read: Result<Tool, ToolError>) -> Vec<Problem> {
@@ -163,7 +166,9 @@ fn changing_the_rules_changes_the_network() {
 
 #[test]
 fn a_zip_round_trips_and_is_reproducible() {
-    let bundle = ToolBundle::new(word_list_files()).unwrap();
+    let bundle = ToolBundle::new(word_list_files())
+        .unwrap()
+        .made_by_stand_in("the author");
     let zip = bundle.to_zip().unwrap();
     assert_eq!(zip, bundle.to_zip().unwrap());
     let reopened = ToolBundle::from_zip(&zip, MAX_UNPACKED_BYTES).unwrap();
@@ -184,7 +189,9 @@ fn a_folder_round_trips() {
 
 #[test]
 fn a_tool_gives_back_its_bundle() {
-    let bundle = ToolBundle::new(word_list_files()).unwrap();
+    let bundle = ToolBundle::new(word_list_files())
+        .unwrap()
+        .made_by_stand_in("the author");
     assert_eq!(bundle.clone().compile().unwrap().bundle(), &bundle);
 }
 

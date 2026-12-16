@@ -11,9 +11,10 @@
 
 use std::{collections::HashMap, sync::Arc};
 
+use crate::draft::Began;
 use serde_json::{Value, json};
 use tool::{
-    Author, BlobHash, GenesisNonce, OpHash, Tool, ToolBundle, TopicId,
+    Author, BlobHash, OpHash, Tool, ToolBundle, TopicId,
     api::{Access, Member, not_stored_for_private_topic},
 };
 use tool_store::{
@@ -22,11 +23,6 @@ use tool_store::{
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
-/// Of the tool a draft that began from nothing is, for as long as it is
-/// edited: it gets its own once it is installed.
-fn nonce_of_a_new_tool() -> GenesisNonce {
-    GenesisNonce::from([0; 16])
-}
 
 #[derive(thiserror::Error, Debug)]
 pub enum StandInError {
@@ -60,8 +56,7 @@ struct HeldBlob {
 
 pub struct StandIn {
     me: Author,
-    /// The version every draft comes after.
-    began: Arc<Tool>,
+    began: Began,
     /// The tool's data as it was copied, which nothing is written to.
     copied: Database,
     /// The copy and what was written in the editor, by the draft's rules.
@@ -77,10 +72,6 @@ fn store_over(tool: Arc<Tool>, data: Database) -> Result<ToolStore, StandInError
     let store = ToolStore::new(tool, data)?;
     store.publish_unsigned_versions()?;
     Ok(store)
-}
-
-fn has_no_rules(tool: &Tool) -> bool {
-    tool.topic_types.is_empty() && tool.earlier_rules().next().is_none()
 }
 
 fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError> {
@@ -99,23 +90,26 @@ impl StandIn {
         running: Arc<Tool>,
         copied: Database,
     ) -> Result<Self, StandInError> {
+        Self::since(me, Began::Published(running), copied)
+    }
+
+    /// For `made`, a tool this device made and has not published, which
+    /// has no data.
+    pub fn of_a_new_tool(made: Arc<Tool>) -> Result<Self, StandInError> {
+        let me = made.genesis().author;
+        Self::since(me, Began::Unpublished(made), Database::open_in_memory()?)
+    }
+
+    fn since(me: Author, began: Began, copied: Database) -> Result<Self, StandInError> {
         Ok(StandIn {
             me,
-            store: store_over(running.clone(), copied.copy_in_memory()?)?,
-            began: running,
+            store: store_over(began.tool().clone(), copied.copy_in_memory()?)?,
+            began,
             copied,
             blobs: HashMap::new(),
             members: HashMap::new(),
             spaces_started: 0,
         })
-    }
-
-    /// For a tool that does not exist yet, with these files and no data.
-    /// Here it is `me`'s, as it will be once it is installed.
-    pub fn of_a_new_tool(me: Author, files: ToolBundle) -> Result<Self, StandInError> {
-        let began = files.made_by(me, nonce_of_a_new_tool()).compile();
-        let began = began.map_err(|problems| StandInError::Refused(problems.to_string()))?;
-        Self::on_a_copy(me, Arc::new(began), Database::open_in_memory()?)
     }
 
     /// Who is in a private topic the tool really has, as far as this device
@@ -125,16 +119,9 @@ impl StandIn {
     }
 
     /// These files as the version the stand-in can run next: the one after
-    /// the version it began as, whatever it runs now.
+    /// what it began as, whatever it runs now.
     pub fn next_version(&self, files: ToolBundle) -> ToolBundle {
-        // A tool with no rules has none for a later version to carry as the
-        // ones it began with: it begins again, as the same author's.
-        if has_no_rules(&self.began) {
-            let genesis = self.began.genesis();
-            let genesis = genesis.expect("a store is only made for a tool that is someone's");
-            return files.made_by(genesis.author, genesis.nonce);
-        }
-        files.as_version_after(&self.began)
+        self.began.next_version(files)
     }
 
     /// The draft changed: `tool` is one `next_version` gave, compiled. With
@@ -156,9 +143,6 @@ impl StandIn {
                 // Unless the draft dropped its type.
                 let _ = subscribe_again(&store, &topic);
             }
-        }
-        if has_no_rules(&self.began) {
-            self.began = tool;
         }
         self.store = store;
         Ok(())

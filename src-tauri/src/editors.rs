@@ -293,9 +293,6 @@ impl Editors {
     ) -> Result<OpenedEditor, EditorsError> {
         let model = self.model()?;
         let running = tools.get(tool_id).await?;
-        if running.genesis().is_none() {
-            return Err(ToolsError::Refused("this tool is nobody's yet".to_string()).into());
-        }
         let mode = if change_request.is_some() {
             EditorMode::TryingRequest
         } else if tools.is_author(&running)? {
@@ -351,17 +348,17 @@ impl Editors {
         Ok(opened)
     }
 
-    /// Starts editing a tool that does not exist yet: a blank one called
-    /// `name`, with no data. It becomes a tool only when the person is done.
+    /// Starts editing a tool this device makes now: a blank one called
+    /// `name`, with no data. Nothing of it leaves the editor until the
+    /// person is done, which publishes its first version.
     pub async fn create(&self, tools: &Tools, name: &str) -> Result<OpenedEditor, EditorsError> {
         let model = self.model()?;
-        let blank = blank(&tool_name(name)?);
-        let backend = StandIn::of_a_new_tool(tools.me()?, blank.clone())?;
-        let running = compiled(blank).await?;
+        let made = compiled(tools.made_here(blank(&tool_name(name)?))?).await?;
+        let backend = StandIn::of_a_new_tool(made.clone())?;
         // A tool made from nothing begins with a name for the time being.
         let editor_id = new_editor_id();
         let renderer = self.renders.for_editor(&editor_id);
-        let draft = Draft::of(running).with_placeholder_name();
+        let draft = Draft::of_a_new_tool(made).with_placeholder_name();
         let editor = Editor::new(model, renderer, draft);
         Ok(self.start(editor_id, None, editor, backend, None, EditorMode::Creating))
     }
@@ -532,16 +529,9 @@ impl Editors {
                 EditOutcome::Published { .. } => Finished::Published,
                 EditOutcome::Requested { .. } => Finished::Requested,
             },
-            None => {
-                let Ok(checked) = tools.check(editor.draft.files().clone()).await? else {
-                    return Err(EditorsError::Refused(
-                        "a tool that is nobody's yet can't be installed already".to_string(),
-                    ));
-                };
-                Finished::Created {
-                    tool_id: tools.install(checked).await?,
-                }
-            }
+            None => Finished::Created {
+                tool_id: tools.install_made_here(editor.draft.next_version()).await?,
+            },
         };
         self.discard(editor_id);
         Ok(Some(finished))

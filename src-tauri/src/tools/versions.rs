@@ -10,7 +10,9 @@
 
 use std::{sync::Arc, time::Duration};
 
-use tool::{BundleHash, GenesisNonce, NetworkId, OpHash, Tool, ToolBundle, ToolError};
+use tool::{
+    BundleHash, GENESIS_PATH, GenesisNonce, NetworkId, OpHash, Tool, ToolBundle, ToolError,
+};
 use tool_store::MAX_BLOB_BYTES;
 
 use super::{Tools, ToolsError, locked, off_the_runtime};
@@ -19,26 +21,61 @@ use crate::app_node::ToolRecord;
 /// How long installing waits for the author's versions to arrive.
 const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
 
-impl Tools {
-    /// Checks a tool's bundle before it is installed: its rules must keep
-    /// the scenarios it comes with. One that is nobody's yet will become
-    /// this device's own. One that is someone's must be a version its
-    /// author published, which its network says. Gives the id of the tool
-    /// if it is installed already.
-    pub async fn check(&self, bundle: ToolBundle) -> Result<Result<Tool, NetworkId>, ToolsError> {
-        let tool = off_the_runtime(move || {
-            let tool = bundle.compile()?;
-            // Once, here: the versions that follow are its author's to check.
-            let broken = tool.check_scenarios();
-            if !broken.is_empty() {
-                return Err(ToolError(broken).into());
-            }
-            Ok(tool)
-        })
-        .await?;
-        if tool.genesis().is_none() {
-            return Ok(Ok(tool));
+/// A tool whose files passed `check`, for the person to install or not.
+#[derive(Debug)]
+pub enum CheckedTool {
+    /// Its files named no author, so this device made a tool of them:
+    /// installing it publishes its first version.
+    MadeHere(Tool),
+    /// Someone's, in a version its author published.
+    Published(Tool),
+}
+
+impl CheckedTool {
+    pub fn tool(&self) -> &Tool {
+        match self {
+            CheckedTool::MadeHere(tool) | CheckedTool::Published(tool) => tool,
         }
+    }
+}
+
+/// The tool these files make, if its rules keep the scenarios it comes with.
+async fn keeping_its_scenarios(bundle: ToolBundle) -> Result<Tool, ToolsError> {
+    off_the_runtime(move || {
+        let tool = bundle.compile()?;
+        let broken = tool.check_scenarios();
+        if !broken.is_empty() {
+            return Err(ToolError(broken).into());
+        }
+        Ok(tool)
+    })
+    .await
+}
+
+impl Tools {
+    /// These files as a tool this device makes now. Nothing of it exists
+    /// anywhere until its first version is published.
+    pub(crate) fn made_here(&self, files: ToolBundle) -> Result<ToolBundle, ToolsError> {
+        let nonce = GenesisNonce::from(uuid::Uuid::new_v4().into_bytes());
+        Ok(files.made_by(self.me()?, nonce))
+    }
+
+    /// Checks a tool's files before it is installed: its rules must keep
+    /// the scenarios it comes with. Files that name no author are nobody's:
+    /// this device makes a tool of them, which is dropped unless it is
+    /// installed. Files that name one must be a version that author
+    /// published, which the tool's network says. Gives the id of the tool
+    /// if it is installed already.
+    pub async fn check(
+        &self,
+        bundle: ToolBundle,
+    ) -> Result<Result<CheckedTool, NetworkId>, ToolsError> {
+        if !bundle.files().contains_key(GENESIS_PATH) {
+            let made = keeping_its_scenarios(self.made_here(bundle)?).await?;
+            return Ok(Ok(CheckedTool::MadeHere(made)));
+        }
+        // Once, here: the versions that follow are its author's to check.
+        let tool = keeping_its_scenarios(bundle).await?;
         let network = tool.network_id();
         if self.installed(network).is_some() {
             return Ok(Err(network));
@@ -61,43 +98,47 @@ impl Tools {
                     .to_string(),
             ));
         }
-        Ok(Ok(Arc::unwrap_or_clone(tool)))
+        Ok(Ok(CheckedTool::Published(Arc::unwrap_or_clone(tool))))
     }
 
-    /// Installs a checked tool; gives its id. One that was nobody's becomes
-    /// this device's: it gets its genesis, which the tool is named after
-    /// from then on, and it is published as its first version.
-    pub async fn install(&self, checked: Tool) -> Result<NetworkId, ToolsError> {
+    /// Installs a checked tool; gives its id.
+    pub async fn install(&self, checked: CheckedTool) -> Result<NetworkId, ToolsError> {
         let _changing = self.changing.lock().await;
-        let joining = checked.genesis().is_some();
-        let tool = if joining {
-            checked
-        } else {
-            let nonce = GenesisNonce::from(uuid::Uuid::new_v4().into_bytes());
-            let bundle = checked.bundle().clone().made_by(self.me()?, nonce);
-            off_the_runtime(move || Ok(bundle.compile()?)).await?
-        };
-        let network = tool.network_id();
-        if self.installed(network).is_some() {
-            return Ok(network);
+        match checked {
+            CheckedTool::MadeHere(made) => self.begin(Arc::new(made)).await,
+            CheckedTool::Published(tool) => {
+                let network = tool.network_id();
+                if self.installed(network).is_some() {
+                    return Ok(network);
+                }
+                let bundle_hash = self.blobs.put_bundle(tool.bundle()).await?.0;
+                self.keep(Arc::new(tool), bundle_hash).await
+            }
         }
-        self.add(Arc::new(tool), joining).await
     }
 
-    /// Keeps the tool's bundle and writes its record; gives its id. One
-    /// `joining` someone's tool has its versions already. Any other is this
-    /// device's own and new: it is published as its first version.
-    /// Whoever calls holds the tool's changes.
-    pub(super) async fn add(
+    /// Installs a tool this device made in its editor, from the files of
+    /// its first version, which must keep the scenarios they come with;
+    /// gives its id.
+    pub async fn install_made_here(&self, first: ToolBundle) -> Result<NetworkId, ToolsError> {
+        let made = keeping_its_scenarios(first).await?;
+        let _changing = self.changing.lock().await;
+        self.begin(Arc::new(made)).await
+    }
+
+    /// Publishes the first version of a tool this device made, and installs
+    /// it; gives its id. Whoever calls holds the tool's changes.
+    pub(super) async fn begin(&self, made: Arc<Tool>) -> Result<NetworkId, ToolsError> {
+        let bundle_hash = self.publish(&made, &made, None).await?;
+        self.keep(made, bundle_hash).await
+    }
+
+    /// Keeps the bundle the tool runs and writes its record; gives its id.
+    async fn keep(
         &self,
         tool: Arc<Tool>,
-        joining: bool,
+        bundle_hash: BundleHash,
     ) -> Result<NetworkId, ToolsError> {
-        let bundle_hash = if joining {
-            self.blobs.put_bundle(tool.bundle()).await?.0
-        } else {
-            self.publish(&tool, &tool, None).await?
-        };
         let network_id = tool.network_id();
         self.blobs.keep_running(network_id, bundle_hash).await?;
         locked(&self.compiled).insert(network_id, tool);

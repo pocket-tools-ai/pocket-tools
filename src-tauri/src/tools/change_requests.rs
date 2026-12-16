@@ -192,7 +192,7 @@ impl Tools {
             let Ok(tool) = self.get(tool_id).await else {
                 continue;
             };
-            let is_author = tool.genesis().is_some_and(|genesis| genesis.author == me);
+            let is_author = tool.genesis().author == me;
             let mut requests = ToolChangeRequests {
                 is_author,
                 ..Default::default()

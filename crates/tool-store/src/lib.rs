@@ -42,7 +42,7 @@ pub use tool::{
 
 use database::SharedDatabase;
 use tokio::sync::watch;
-use tool::{Genesis, RulesHash, Tool};
+use tool::{RulesHash, Tool};
 
 /// The tool's versions, its own topics with the logs of valid operations in
 /// them, and what this device knows of the blobs it stored.
@@ -59,12 +59,7 @@ pub struct ToolStore {
 }
 
 impl ToolStore {
-    /// The store of a tool that is someone's: one that is nobody's yet has
-    /// no author to publish its versions, and so no data.
     pub fn new(tool: Arc<Tool>, database: Database) -> Result<Self, StoreError> {
-        if tool.genesis().is_none() {
-            return Err(StoreError::NobodysTool);
-        }
         let database = SharedDatabase::new(database);
         // Nobody listens yet: what becomes valid here is read like the rest.
         database.in_one_transaction(|connection| {
@@ -83,12 +78,6 @@ impl ToolStore {
 
     pub fn tool(&self) -> &Arc<Tool> {
         &self.tool
-    }
-
-    pub(crate) fn genesis(&self) -> &Genesis {
-        self.tool
-            .genesis()
-            .expect("a store is only made for a tool that is someone's")
     }
 
     /// Everything the store holds, copied to a database in memory: a store
@@ -121,7 +110,7 @@ impl ToolStore {
     /// operation this device already has changes nothing.
     pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
         let (versions, operations) = self.database.in_one_transaction(|connection| {
-            let versions = versions::store::receive(connection, self.genesis(), received)?;
+            let versions = versions::store::receive(connection, self.tool.genesis(), received)?;
             let newly_published: Vec<RulesHash> = versions
                 .iter()
                 .filter_map(|became_valid| match became_valid.op {
@@ -159,8 +148,7 @@ impl ToolStore {
     /// Everyone who has written in the tool: its author, and whoever has a
     /// valid operation in the versions topic or in any of the tool's own.
     pub fn every_author(&self) -> Result<Vec<Author>, StoreError> {
-        let genesis = self.tool.genesis();
-        let mut authors: Vec<Author> = genesis.map(|genesis| genesis.author).into_iter().collect();
+        let mut authors = vec![self.tool.genesis().author];
         let in_the_versions_topic = self.versions.authors()?;
         let in_its_own_topics = self.logs.authors_of_every_topic()?;
         for author in in_the_versions_topic.into_iter().chain(in_its_own_topics) {

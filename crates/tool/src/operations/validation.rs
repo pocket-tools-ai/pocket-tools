@@ -114,7 +114,11 @@ mod tests {
             .chain(extra_files)
             .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
             .collect();
-        crate::ToolBundle::new(files).unwrap().compile().unwrap()
+        crate::ToolBundle::new(files)
+            .unwrap()
+            .made_by_stand_in("the author")
+            .compile()
+            .unwrap()
     }
 
     fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
