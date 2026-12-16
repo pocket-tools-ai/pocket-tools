@@ -1,5 +1,5 @@
 use rusqlite::{Connection, OptionalExtension, params};
-use tool::{Author, BlobHash, CausalPast, Op, OpHash, RulesHash, TopicId};
+use tool::{Author, BlobHash, CausalPast, Op, OpHash, RulesHash, TopicId, WrittenOp};
 
 use crate::{
     ReceivedOp, Status,
@@ -110,14 +110,14 @@ pub(crate) fn insert_received(
         )?
         .execute(params![
             topic.to_string(),
-            op.author.to_string(),
+            op.written.author.to_string(),
             seq,
             hash,
-            op.op_type,
-            op.payload.to_string(),
+            op.written.op_type,
+            op.written.payload.to_string(),
             op.timestamp,
             Status::Received,
-            op.rules.to_string(),
+            op.written.rules.to_string(),
         ])?;
     if inserted == 0 {
         return Ok(false);
@@ -129,7 +129,7 @@ pub(crate) fn insert_received(
     }
     let mut insert_blob = connection
         .prepare_cached("INSERT INTO operation_blobs (op, place, blob) VALUES (?1, ?2, ?3)")?;
-    for (place, blob) in op.blobs.iter().enumerate() {
+    for (place, blob) in op.written.blobs.iter().enumerate() {
         insert_blob.execute(params![hash, place, blob.to_string()])?;
     }
     Ok(true)
@@ -157,7 +157,7 @@ pub(crate) fn previous_in_log(
         .query_row(
             params![
                 stored.topic.to_string(),
-                stored.op.author.to_string(),
+                stored.op.written.author.to_string(),
                 previous_seq
             ],
             |row| {
@@ -222,7 +222,7 @@ pub(crate) fn seen_by_author_of(
             params![
                 stored.op.hash.to_string(),
                 stored.topic.to_string(),
-                stored.op.author.to_string(),
+                stored.op.written.author.to_string(),
                 stored.seq
             ],
             furthest_seen,
@@ -337,7 +337,7 @@ pub(crate) fn building_on(
         .query_map(
             params![
                 stored.topic.to_string(),
-                stored.op.author.to_string(),
+                stored.op.written.author.to_string(),
                 stored.seq,
                 stored.op.hash.to_string()
             ],
@@ -531,20 +531,22 @@ fn logged_op(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<(u64, Op
     let blobs: Option<String> = row.get(first + 7)?;
     let op = Op {
         hash: hex_column(row, first + 1)?,
-        author: hex_column(row, first + 2)?,
         timestamp: row.get(first + 3)?,
-        op_type: row.get(first + 4)?,
-        payload: serde_json::from_str(&payload)
-            .map_err(|error| not_as_written(first + 5, error))?,
-        rules: hex_column(row, first + 6)?,
-        blobs: blobs
-            .iter()
-            .flat_map(|blobs| blobs.split(','))
-            .map(|blob| {
-                blob.parse()
-                    .map_err(|error| not_as_written(first + 7, error))
-            })
-            .collect::<Result<_, _>>()?,
+        written: WrittenOp {
+            author: hex_column(row, first + 2)?,
+            op_type: row.get(first + 4)?,
+            payload: serde_json::from_str(&payload)
+                .map_err(|error| not_as_written(first + 5, error))?,
+            rules: hex_column(row, first + 6)?,
+            blobs: blobs
+                .iter()
+                .flat_map(|blobs| blobs.split(','))
+                .map(|blob| {
+                    blob.parse()
+                        .map_err(|error| not_as_written(first + 7, error))
+                })
+                .collect::<Result<_, _>>()?,
+        },
     };
     Ok((row.get(first)?, op))
 }

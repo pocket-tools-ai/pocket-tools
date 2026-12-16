@@ -10,7 +10,7 @@ use serde_json::json;
 use tool::{Author, BundleHash, GenesisNonce, OpHash, RulesHash, Tool, ToolBundle};
 use tool_store::{
     Database, Op, ReceivedOp, ReceivedVersionOp, Rejection, RequestState, StoreError, StoreEvent,
-    ToolStore, TopicId, VersionOp,
+    ToolStore, TopicId, VersionOp, WrittenOp,
 };
 
 /// Who made the list.
@@ -152,12 +152,14 @@ fn add_item(hash: &str, seq: u64, text: &str, under: RulesHash, deps: &[&str]) -
         deps: deps.iter().map(|dep| op_hash(dep)).collect(),
         op: Op {
             hash: op_hash(hash),
-            author: author(ANNA),
             timestamp: seq,
-            op_type: "add-item".to_string(),
-            payload: json!({ "text": text }),
-            blobs: Vec::new(),
-            rules: under,
+            written: WrittenOp {
+                author: author(ANNA),
+                op_type: "add-item".to_string(),
+                payload: json!({ "text": text }),
+                blobs: Vec::new(),
+                rules: under,
+            },
         },
     }
 }
@@ -333,7 +335,7 @@ fn an_operation_must_name_rules_the_author_published() {
         .unwrap();
     // Rules no version has: it waits, in case one comes.
     let mut misnamed = add_item("c1", 0, "pa", rules(&stricter()), &[]);
-    misnamed.op.author = author("someone else");
+    misnamed.op.written.author = author("someone else");
     store.receive(&topic, &misnamed).unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
 }
@@ -366,10 +368,10 @@ fn each_operation_is_validated_by_the_rules_it_names() {
         .remove(0)
         .ops
         .remove(0);
-    assert_eq!(read.rules, rules(&first()));
+    assert_eq!(read.written.rules, rules(&first()));
     assert_eq!(
         stricter().earlier_rules().collect::<Vec<_>>(),
-        vec![read.rules]
+        vec![read.written.rules]
     );
     // What this device writes is under its own bundle's rules.
     let refused = store.draft(
@@ -465,7 +467,7 @@ fn nothing_builds_on_what_later_rules_made() {
     // Under the first rules, on top of something the later ones accepted:
     // tightened rules can't be got around by writing under the old ones.
     let mut builds_on_later = add_item("b1", 0, "ous", old, &["a1"]);
-    builds_on_later.op.author = author("bernat");
+    builds_on_later.op.written.author = author("bernat");
     store.receive(&topic, &builds_on_later).unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
     // Nor does its own author go back to the first rules after it.
@@ -475,7 +477,7 @@ fn nothing_builds_on_what_later_rules_made() {
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
     // Side by side with it is fine: someone still on the old version.
     let mut beside = add_item("c1", 0, "un text ben llarg", old, &[]);
-    beside.op.author = author("carme");
+    beside.op.written.author = author("carme");
     store.receive(&topic, &beside).unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1", "c1"]));
 }

@@ -1,6 +1,5 @@
 use rusqlite::Connection;
-use serde_json::{Value, json};
-use tool::{CausalPast, OpHash, TopicContext, TopicId};
+use tool::{CausalPast, OpHash, TopicContext, TopicId, WrittenOp};
 
 use super::queries::{self, StoredOp};
 
@@ -19,17 +18,18 @@ impl SeenOps<'_> {
         queries::valid_op(self.connection, hash)
             .ok()?
             .filter(|stored| {
-                stored.topic == *self.topic && self.seen.holds(&stored.op.author, stored.seq)
+                stored.topic == *self.topic
+                    && self.seen.holds(&stored.op.written.author, stored.seq)
             })
     }
 }
 
 impl TopicContext for SeenOps<'_> {
-    fn get(&self, hash: &OpHash) -> Option<Value> {
-        self.seen_op(hash).map(|stored| json!(stored.op))
+    fn get(&self, hash: &OpHash) -> Option<WrittenOp> {
+        self.seen_op(hash).map(|stored| stored.op.written)
     }
 
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<Value> {
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<WrittenOp> {
         let Some(newest) = self.seen_op(hash) else {
             return Vec::new();
         };
@@ -37,13 +37,13 @@ impl TopicContext for SeenOps<'_> {
         queries::log_range(
             self.connection,
             &newest.topic,
-            &newest.op.author,
+            &newest.op.written.author,
             from_seq,
             newest.seq + 1,
         )
         .unwrap_or_default()
         .into_iter()
-        .map(|(_, op)| json!(op))
+        .map(|(_, op)| op.written)
         .collect()
     }
 }

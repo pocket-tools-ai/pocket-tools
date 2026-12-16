@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use serde_json::json;
 use tool::{
-    Author, Genesis, GenesisNonce, NetworkId, NoContext, Op, OpHash, ProblemKind, RulesHash, Tool,
-    ToolBundle, ToolError,
+    Author, Genesis, GenesisNonce, NetworkId, NoContext, ProblemKind, RulesHash, Tool, ToolBundle,
+    ToolError, WrittenOp,
 };
 
 fn list_files(validate: &str) -> BTreeMap<String, Vec<u8>> {
@@ -54,11 +54,9 @@ fn made_by(author: Author, nonce: GenesisNonce, files: BTreeMap<String, Vec<u8>>
         .unwrap()
 }
 
-fn add_item(text: &str, rules: RulesHash) -> Op {
-    Op {
-        hash: OpHash::of(b"h"),
+fn add_item(text: &str, rules: RulesHash) -> WrittenOp {
+    WrittenOp {
         author: Author::stand_in("anna"),
-        timestamp: 0,
         op_type: "add-item".to_string(),
         payload: json!({ "text": text }),
         blobs: Vec::new(),

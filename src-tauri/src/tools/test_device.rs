@@ -169,11 +169,14 @@ pub async fn items(device: &Device, tool_id: NetworkId) -> Vec<(Author, String)>
         .unwrap()
         .into_iter()
         .flat_map(|log| log.ops)
-        .filter(|op| op.op_type == "add-item")
+        .filter(|op| op.written.op_type == "add-item")
         .map(|op| {
             (
-                op.author,
-                op.payload["text"].as_str().unwrap_or_default().to_string(),
+                op.written.author,
+                op.written.payload["text"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string(),
             )
         })
         .collect();

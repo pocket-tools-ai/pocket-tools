@@ -1,7 +1,7 @@
 use p2panda::operation::Header;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
+use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId, WrittenOp};
 use tool_store::{Draft, ReceivedOp, StoreError, ToolStore};
 
 use crate::{
@@ -38,12 +38,14 @@ impl TakenIn for Envelope {
             deps: envelope.deps,
             op: Op {
                 hash: op_hash(signed_with),
-                author: author(&signed_with.verifying_key),
                 timestamp: signed_with.extensions.timestamp().into(),
-                op_type: envelope.op_type,
-                payload: envelope.payload,
-                blobs: envelope.blobs,
-                rules: envelope.rules,
+                written: WrittenOp {
+                    author: author(&signed_with.verifying_key),
+                    op_type: envelope.op_type,
+                    payload: envelope.payload,
+                    blobs: envelope.blobs,
+                    rules: envelope.rules,
+                },
             },
         };
         store.receive(topic_id, &received)
@@ -64,13 +66,15 @@ pub(crate) fn draft(
 ) -> Result<Envelope, StoreError> {
     let Draft {
         deps,
-        // Not signed with the rest: p2panda's publisher stamps the header
-        // with its own clock as it signs, and takes no timestamp.
-        timestamp: _,
-        op_type,
-        payload,
-        blobs,
-        rules,
+        written:
+            WrittenOp {
+                // The header says who it is by, as the key that signs it.
+                author: _,
+                op_type,
+                payload,
+                blobs,
+                rules,
+            },
     } = store.draft(topic_id, author, op_type, payload, blobs)?;
     Ok(Envelope {
         deps,

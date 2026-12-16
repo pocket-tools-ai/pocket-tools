@@ -1,7 +1,7 @@
 use super::{Limits, NoContext, SandboxError, TopicContext, quickjs};
 use serde_json::{Map, Value, json};
 
-use crate::OpHash;
+use crate::{Author, OpHash, RulesHash, WrittenOp};
 
 const LIMITS: Limits = Limits {
     steps: 100,
@@ -29,18 +29,29 @@ fn the_one_op() -> OpHash {
 
 struct OneOpPast;
 
+fn add_word(word: &str) -> WrittenOp {
+    WrittenOp {
+        author: Author::stand_in("marta"),
+        op_type: "add-word".to_string(),
+        payload: json!({ "word": word }),
+        blobs: Vec::new(),
+        rules: RulesHash::of(b"rules"),
+    }
+}
+
 impl TopicContext for OneOpPast {
-    fn get(&self, hash: &OpHash) -> Option<Value> {
-        (*hash == the_one_op())
-            .then(|| json!({ "type": "add-word", "payload": { "word": "poma" } }))
+    fn get(&self, hash: &OpHash) -> Option<WrittenOp> {
+        (*hash == the_one_op()).then(|| add_word("poma"))
     }
 
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<Value> {
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<WrittenOp> {
         if *hash != the_one_op() {
             return Vec::new();
         }
-        (0..max_ops.min(3))
-            .map(|seq| json!({ "seq": seq }))
+        let log = ["pa", "oli", "poma"];
+        log[log.len().saturating_sub(max_ops)..]
+            .iter()
+            .map(|word| add_word(word))
             .collect()
     }
 }

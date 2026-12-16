@@ -208,9 +208,12 @@ async fn new_rules_leave_what_was_written_as_it_was() {
             .unwrap()
             .into_iter()
             .flat_map(|log| log.ops)
-            .find(|op| op.payload["text"] == "ous")
+            .find(|op| op.written.payload["text"] == "ous")
             .unwrap();
-        assert_eq!(ous.rules, first_rules, "a tool tells old data by its rules");
+        assert_eq!(
+            ous.written.rules, first_rules,
+            "a tool tells old data by its rules"
+        );
     }
 
     // Joan's old interface never reads what the new rules made.

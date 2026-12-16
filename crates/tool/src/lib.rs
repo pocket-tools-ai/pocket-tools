@@ -20,7 +20,7 @@ pub use ids::{
 pub use operations::{
     causal_past::CausalPast,
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},
-    op::Op,
+    op::{Op, WrittenOp},
     validation::Rejection,
 };
 pub use rules::{

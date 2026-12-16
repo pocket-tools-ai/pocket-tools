@@ -38,7 +38,7 @@ pub use versions::{
 use std::sync::Arc;
 
 pub use tool::{
-    Author, Op, OpHash, TopicId,
+    Author, Op, OpHash, TopicId, WrittenOp,
     api::{Log, LoggedOp, NewOperations, TopicLog},
 };
 

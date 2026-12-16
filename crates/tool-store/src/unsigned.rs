@@ -3,12 +3,20 @@
 //! written is validated as anything this device writes, then taken in as
 //! if it had arrived, under a hash made up here.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use serde_json::Value;
 use tool::{Author, BlobHash, OpHash, RulesHash, TopicId};
 
-use crate::{
-    ReceivedVersionOp, StoreError, ToolStore, VersionOp, draft::now_micros, operations::queries,
-};
+use crate::{ReceivedVersionOp, StoreError, ToolStore, VersionOp, operations::queries};
+
+// Stamped as it is "signed", as p2panda stamps a header with its clock.
+fn now_micros() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|since_epoch| since_epoch.as_micros() as u64)
+        .unwrap_or_default()
+}
 
 /// Stands for the hash a signed operation has: no two operations taken in
 /// here share their place in a log.
@@ -29,8 +37,9 @@ impl ToolStore {
     ) -> Result<OpHash, StoreError> {
         let draft = self.draft(topic, author, op_type, payload, blobs)?;
         let seq = queries::next_seq(&self.database.lock().connection, topic, author)?;
-        let hash = made_up_hash(topic, author, seq, draft.timestamp);
-        self.receive(topic, &draft.signed(hash, *author, seq))?;
+        let timestamp = now_micros();
+        let hash = made_up_hash(topic, author, seq, timestamp);
+        self.receive(topic, &draft.signed(hash, seq, timestamp))?;
         Ok(hash)
     }
 

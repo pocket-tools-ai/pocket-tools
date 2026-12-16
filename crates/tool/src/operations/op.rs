@@ -3,16 +3,25 @@ use serde_json::Value;
 
 use crate::{Author, BlobHash, OpHash, RulesHash};
 
-/// An operation of one of a tool's own topics as the tool sees it: what its
-/// rules are asked about and what its page reads. The operations it builds
-/// on are not here: a tool refers to other operations through the payload,
-/// so the topic's heads stay free to be encoded differently or trimmed, and
-/// only the store that validates in their order keeps them.
+/// An operation of one of a tool's own topics as its page reads it. The
+/// operations it builds on are not here: a tool refers to other operations
+/// through the payload, so the topic's heads stay free to be encoded
+/// differently or trimmed, and only the store that validates in their order
+/// keeps them.
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 pub struct Op {
     pub hash: OpHash,
-    pub author: Author,
     pub timestamp: u64,
+    #[serde(flatten)]
+    pub written: WrittenOp,
+}
+
+/// All a tool's rules see of an operation. Its hash and timestamp come with
+/// the signature, after the author's device has asked the rules: seeing
+/// them, the rules could accept there what every other device refuses.
+#[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
+pub struct WrittenOp {
+    pub author: Author,
     #[serde(rename = "type")]
     pub op_type: String,
     pub payload: Value,

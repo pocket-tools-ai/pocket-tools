@@ -105,9 +105,9 @@ impl<'a> ByTheToolsRules<'a> {
         };
         let accepted = self
             .tool
-            .validate(topic_type, &stored.op, &seen_ops)
+            .validate(topic_type, &stored.op.written, &seen_ops)
             .is_ok();
-        Ok(accepted.then(|| seen.with(stored.op.author, stored.seq)))
+        Ok(accepted.then(|| seen.with(stored.op.written.author, stored.seq)))
     }
 }
 

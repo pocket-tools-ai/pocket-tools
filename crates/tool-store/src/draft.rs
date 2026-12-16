@@ -3,10 +3,8 @@
 //! be taken back, and everything they write after a refused one is refused
 //! too.
 
-use std::time::{SystemTime, UNIX_EPOCH};
-
 use serde_json::Value;
-use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
+use tool::{Author, BlobHash, Op, OpHash, TopicId, WrittenOp};
 
 use crate::{
     ReceivedOp, Rejection, StoreError, ToolStore,
@@ -14,36 +12,25 @@ use crate::{
     topics, versions,
 };
 
-/// An operation the tool's rules accept from its author, with everything
-/// they sign but who they are and its place in their log, which come with
-/// the signature, as its hash does.
+/// An operation the tool's rules accept from its author. What the rules
+/// saw is all of it the signature does not add: signed, it is the same
+/// operation to every device that validates it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draft {
     /// The topic's heads on this device, which it builds on.
     pub deps: Vec<OpHash>,
-    /// The one the rules saw: signed with another, an operation they
-    /// accepted here could be one they refuse everywhere else.
-    pub timestamp: u64,
-    pub op_type: String,
-    pub payload: Value,
-    pub blobs: Vec<BlobHash>,
-    /// Those of the bundle this device runs.
-    pub rules: RulesHash,
+    pub written: WrittenOp,
 }
 
 impl Draft {
-    pub fn signed(self, hash: OpHash, author: Author, seq: u64) -> ReceivedOp {
+    pub fn signed(self, hash: OpHash, seq: u64, timestamp: u64) -> ReceivedOp {
         ReceivedOp {
             seq,
             deps: self.deps,
             op: Op {
                 hash,
-                author,
-                timestamp: self.timestamp,
-                op_type: self.op_type,
-                payload: self.payload,
-                blobs: self.blobs,
-                rules: self.rules,
+                timestamp,
+                written: self.written,
             },
         }
     }
@@ -52,7 +39,7 @@ impl Draft {
 impl ToolStore {
     /// Refused unless the tool's rules accept it from `author`, and until
     /// the tool's author has published a version with the rules it is
-    /// written under.
+    /// written under, the rules of the bundle this device runs.
     /// Whatever the payload refers to is valid on this device, so it is
     /// seen through the heads the draft builds on.
     pub fn draft(
@@ -70,11 +57,8 @@ impl ToolStore {
         if !versions::store::can_write(connection, self.tool())? {
             return Err(StoreError::NoVersion);
         }
-        let deps = queries::heads(connection, topic)?;
-        let not_signed_yet = Op {
-            hash: OpHash::NOT_SIGNED_YET,
+        let written = WrittenOp {
             author: *author,
-            timestamp: now_micros(),
             op_type: op_type.to_string(),
             payload,
             blobs,
@@ -87,30 +71,11 @@ impl ToolStore {
             seen: &seen,
         };
         self.tool()
-            .validate(&topic_type, &not_signed_yet, &seen_ops)
+            .validate(&topic_type, &written, &seen_ops)
             .map_err(Rejection::from)?;
-        let Op {
-            timestamp,
-            op_type,
-            payload,
-            blobs,
-            rules,
-            ..
-        } = not_signed_yet;
         Ok(Draft {
-            deps,
-            timestamp,
-            op_type,
-            payload,
-            blobs,
-            rules,
+            deps: queries::heads(connection, topic)?,
+            written,
         })
     }
-}
-
-pub(crate) fn now_micros() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|since_epoch| since_epoch.as_micros() as u64)
-        .unwrap_or_default()
 }

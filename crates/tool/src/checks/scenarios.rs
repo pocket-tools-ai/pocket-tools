@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use crate::{
-    Author, Op, OpHash, OpRules, OpType, OpTypeLookup, Playground, Problem, ProblemKind, Tool,
+    Author, OpHash, OpRules, OpType, OpTypeLookup, Playground, Problem, ProblemKind, Tool,
+    WrittenOp,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -121,10 +122,8 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             // Its place among the steps, which the hash of no name is.
             None => OpHash::from(place_as_hash(index + 1)),
         };
-        let op = Op {
-            hash,
+        let op = WrittenOp {
             author: Author::stand_in(author),
-            timestamp: (index as u64 + 1) * 1000,
             op_type: step.op_type.clone(),
             payload: naming_hashes(&step.payload, &hash_by_name),
             blobs: Vec::new(),
@@ -137,7 +136,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
         let everything_kept = playground.heads().to_vec();
         let outcome = playground.validate(&op, &everything_kept);
         match (outcome, step.refused) {
-            (Ok(()), false) => playground.keep(op, &everything_kept),
+            (Ok(()), false) => playground.keep(hash, op, &everything_kept),
             (Ok(()), true) => problems.push(problem(
                 ProblemKind::ScenarioAccepted,
                 format!("{at} should be refused, but the rules accept it"),

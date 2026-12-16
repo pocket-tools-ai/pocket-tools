@@ -112,7 +112,9 @@ Patterns this template shows, to reuse:
 - **Only the author may change something**: the rule looks the item up and
   compares authors (`topics/items/ops/edit-item/validate.js`). Put such
   checks in the rules, never only in `app.js`: anyone can write to a public
-  topic, and only the rules hold for everyone.
+  topic, and only the rules hold for everyone. A rule sees an operation as
+  `{ author, type, payload, blobs, rules }`: its `hash` and `timestamp` come
+  with the signature, after the rules are asked, so only the page reads them.
 - **Names**: the app keeps none. A `set-name` operation, a map of the latest
   name per author worked out from the topic, and "tu" for whoever `me()` is.
 - **Adding and editing in one popup with two addresses**, `/item/new/` and

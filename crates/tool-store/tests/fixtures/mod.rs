@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use tool::{Author, GenesisNonce, OpHash, RulesHash, Tool, ToolBundle};
-use tool_store::{ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp};
+use tool_store::{Op, ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp, WrittenOp};
 
 /// Whoever goes by this name in a test.
 pub fn author(name: &str) -> Author {
@@ -131,14 +131,16 @@ pub fn published(
     ReceivedOp {
         seq,
         deps: deps.iter().map(|dep| op_hash(dep)).collect(),
-        op: tool_store::Op {
+        op: Op {
             hash: op_hash(&format!("{by}-{seq}")),
-            author: author(by),
             timestamp: seq,
-            op_type: op_type.to_string(),
-            payload,
-            blobs: Vec::new(),
-            rules: list_rules(),
+            written: WrittenOp {
+                author: author(by),
+                op_type: op_type.to_string(),
+                payload,
+                blobs: Vec::new(),
+                rules: list_rules(),
+            },
         },
     }
 }

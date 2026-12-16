@@ -9,7 +9,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use fixtures::{author, op_hash, released, the_tools_author};
 use serde_json::{Value, json};
-use tool::{GenesisNonce, Op, OpHash, Playground, Tool, ToolBundle};
+use tool::{GenesisNonce, Op, OpHash, Playground, Tool, ToolBundle, WrittenOp};
 use tool_store::{Database, ReceivedOp, ToolStore};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
@@ -80,12 +80,14 @@ impl Written {
             deps: self.deps.iter().map(|dep| op_hash(dep)).collect(),
             op: Op {
                 hash: op_hash(&self.name()),
-                author: author(self.by),
                 timestamp: self.seq,
-                op_type: self.op_type.to_string(),
-                payload: self.payload.clone(),
-                blobs: Vec::new(),
-                rules: tool.rules_hash(),
+                written: WrittenOp {
+                    author: author(self.by),
+                    op_type: self.op_type.to_string(),
+                    payload: self.payload.clone(),
+                    blobs: Vec::new(),
+                    rules: tool.rules_hash(),
+                },
             },
         }
     }
@@ -176,9 +178,9 @@ fn accepted_by_a_playground(tool: &Tool, written: &[Written]) -> Vec<bool> {
         .iter()
         .map(|written| {
             let ReceivedOp { deps, op, .. } = written.as_received(tool);
-            let accepted = playground.validate(&op, &deps).is_ok();
+            let accepted = playground.validate(&op.written, &deps).is_ok();
             if accepted {
-                playground.keep(op, &deps);
+                playground.keep(op.hash, op.written, &deps);
             }
             accepted
         })

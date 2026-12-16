@@ -73,7 +73,7 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
             .find(|op| op.hash == named)
     })
     .await;
-    assert_eq!(op.blobs, vec![picture_hash]);
+    assert_eq!(op.written.blobs, vec![picture_hash]);
 
     let shown = until("the picture arrives", async || {
         joan.read_blob(&picture_hash).await.unwrap()
@@ -395,7 +395,7 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
         .flat_map(|log| log.ops)
         .find(|op| op.hash == named)
         .unwrap();
-    assert_eq!(op.blobs, vec![encrypted]);
+    assert_eq!(op.written.blobs, vec![encrypted]);
     let shown = marta.read_blob(&encrypted).await.unwrap().unwrap();
     assert_eq!(shown.bytes, picture());
     assert_eq!(shown.mime.as_deref(), Some("image/png"));

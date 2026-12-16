@@ -60,8 +60,8 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
     let ops = ops_by(items.logs(), network.author());
     assert_eq!(ops.len(), 1);
     assert_eq!(ops[0].hash, hash);
-    assert_eq!(ops[0].author, network.author());
-    assert_eq!(ops[0].payload, json!({ "text": "pomes" }));
+    assert_eq!(ops[0].written.author, network.author());
+    assert_eq!(ops[0].written.payload, json!({ "text": "pomes" }));
     network.close().await;
 }
 
@@ -162,7 +162,7 @@ async fn everything_is_still_there_after_reopening() {
         .unwrap();
     let texts: Vec<_> = ops_by(items.logs(), reopened.author())
         .into_iter()
-        .map(|op| op.payload["text"].clone())
+        .map(|op| op.written.payload["text"].clone())
         .collect();
     assert_eq!(texts, vec![json!("pomes"), json!("pa")]);
     reopened.close().await;
@@ -192,15 +192,15 @@ async fn two_devices_catch_up_through_the_relay() {
 
     let joans_items = joan.topic("items", "").await.unwrap();
     let seen = until_ops_by(joans_items.logs(), marta.author()).await;
-    assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
-    assert_eq!(seen[0].author, marta.author());
+    assert_eq!(seen[0].written.payload, json!({ "text": "pomes" }));
+    assert_eq!(seen[0].written.author, marta.author());
 
     joans_items
         .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
     let seen = until_ops_by(items.logs(), joan.author()).await;
-    assert_eq!(seen[0].payload, json!({ "text": "pa" }));
+    assert_eq!(seen[0].written.payload, json!({ "text": "pa" }));
     let builds_on = items.logs().builds_on(&seen[0].hash).unwrap();
     assert_eq!(builds_on.len(), 1, "Joan's item builds on Marta's");
 
@@ -236,14 +236,19 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
     .await;
     let joans_items = joan.topic("items", "").await.unwrap();
     let seen = until_ops_by(joans_items.logs(), marta.author()).await;
-    assert_eq!(seen[0].payload, json!({ "text": "pomes" }));
+    assert_eq!(seen[0].written.payload, json!({ "text": "pomes" }));
     joan.close().await;
 }
 
 async fn texts_by(topic: &TopicLogs, author: Author) -> Vec<String> {
     ops_by(topic, author)
         .iter()
-        .map(|op| op.payload["text"].as_str().unwrap_or_default().to_string())
+        .map(|op| {
+            op.written.payload["text"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string()
+        })
         .collect()
 }
 

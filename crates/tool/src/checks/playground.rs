@@ -1,7 +1,6 @@
 use std::{cell::RefCell, collections::HashMap};
 
-use crate::{Author, CausalPast, Op, OpHash, Rejection, Tool, TopicContext};
-use serde_json::{Value, json};
+use crate::{Author, CausalPast, OpHash, Rejection, Tool, TopicContext, WrittenOp};
 
 /// A tool's rules applied to one topic kept in memory: each operation is
 /// written on top of some of those kept, validated as a device validates it,
@@ -9,7 +8,7 @@ use serde_json::{Value, json};
 pub struct Playground<'a> {
     tool: &'a Tool,
     topic_type: String,
-    ops: Vec<Op>,
+    ops: Vec<(OpHash, WrittenOp)>,
     kept_by_hash: HashMap<OpHash, Kept>,
     logs: HashMap<Author, Vec<OpHash>>,
     heads: Vec<OpHash>,
@@ -35,7 +34,7 @@ impl<'a> Playground<'a> {
 
     /// The verdict on the operation written on top of `deps`, keeping
     /// nothing.
-    pub fn validate(&self, op: &Op, deps: &[OpHash]) -> Result<(), Rejection> {
+    pub fn validate(&self, op: &WrittenOp, deps: &[OpHash]) -> Result<(), Rejection> {
         let seen = self.seen_by(&op.author, deps);
         let seen_ops = SeenOps {
             playground: self,
@@ -48,7 +47,7 @@ impl<'a> Playground<'a> {
     /// `ctx.get` or `ctx.getLog`, in order.
     pub fn validate_watching(
         &self,
-        op: &Op,
+        op: &WrittenOp,
         deps: &[OpHash],
     ) -> (Result<(), Rejection>, Vec<OpHash>) {
         let seen = self.seen_by(&op.author, deps);
@@ -63,27 +62,28 @@ impl<'a> Playground<'a> {
         (verdict, watching.asked.into_inner())
     }
 
-    /// For an operation the rules accepted on top of these `deps`.
-    pub fn keep(&mut self, op: Op, deps: &[OpHash]) {
+    /// For an operation the rules accepted on top of these `deps`, signed
+    /// as `hash`.
+    pub fn keep(&mut self, hash: OpHash, op: WrittenOp, deps: &[OpHash]) {
         let seen = self.seen_by(&op.author, deps);
         let log = self.logs.entry(op.author).or_default();
         let seq = log.len() as u64;
-        log.push(op.hash);
+        log.push(hash);
         self.heads.retain(|head| !deps.contains(head));
-        self.heads.push(op.hash);
+        self.heads.push(hash);
         self.kept_by_hash.insert(
-            op.hash,
+            hash,
             Kept {
                 index: self.ops.len(),
                 seq,
                 seen_through_it: seen.with(op.author, seq),
             },
         );
-        self.ops.push(op);
+        self.ops.push((hash, op));
     }
 
     /// What the topic accepted, oldest first.
-    pub fn ops(&self) -> &[Op] {
+    pub fn ops(&self) -> &[(OpHash, WrittenOp)] {
         &self.ops
     }
 
@@ -112,9 +112,9 @@ struct SeenOps<'a> {
 }
 
 impl SeenOps<'_> {
-    fn seen_op(&self, hash: &OpHash) -> Option<(&Op, u64)> {
+    fn seen_op(&self, hash: &OpHash) -> Option<(&WrittenOp, u64)> {
         let kept = self.playground.kept_by_hash.get(hash)?;
-        let op = &self.playground.ops[kept.index];
+        let (_, op) = &self.playground.ops[kept.index];
         self.seen
             .holds(&op.author, kept.seq)
             .then_some((op, kept.seq))
@@ -122,18 +122,21 @@ impl SeenOps<'_> {
 }
 
 impl TopicContext for SeenOps<'_> {
-    fn get(&self, hash: &OpHash) -> Option<Value> {
-        self.seen_op(hash).map(|(op, _)| json!(op))
+    fn get(&self, hash: &OpHash) -> Option<WrittenOp> {
+        self.seen_op(hash).map(|(op, _)| op.clone())
     }
 
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<Value> {
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<WrittenOp> {
         let Some((newest, seq)) = self.seen_op(hash) else {
             return Vec::new();
         };
         let up_to_newest = &self.playground.logs[&newest.author][..=seq as usize];
         up_to_newest[up_to_newest.len().saturating_sub(max_ops)..]
             .iter()
-            .map(|logged| json!(self.playground.ops[self.playground.kept_by_hash[logged].index]))
+            .map(|logged| {
+                let (_, op) = &self.playground.ops[self.playground.kept_by_hash[logged].index];
+                op.clone()
+            })
             .collect()
     }
 }
@@ -144,12 +147,12 @@ struct Watching<'a> {
 }
 
 impl TopicContext for Watching<'_> {
-    fn get(&self, hash: &OpHash) -> Option<Value> {
+    fn get(&self, hash: &OpHash) -> Option<WrittenOp> {
         self.asked.borrow_mut().push(*hash);
         self.seen_ops.get(hash)
     }
 
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<Value> {
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<WrittenOp> {
         self.asked.borrow_mut().push(*hash);
         self.seen_ops.get_log(hash, max_ops)
     }

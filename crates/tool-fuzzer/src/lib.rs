@@ -6,7 +6,7 @@ use rand::{RngExt, SeedableRng, seq::IndexedRandom};
 use rand_chacha::ChaCha8Rng;
 use serde::Serialize;
 use serde_json::{Value, json};
-use tool::{Author, Op, OpHash, OpRules, Playground, Rejection, SandboxError, Schema, Tool};
+use tool::{Author, OpHash, OpRules, Playground, Rejection, SandboxError, Schema, Tool, WrittenOp};
 
 const MAX_EXAMPLE_CHARS: usize = 200;
 const NOT_EMPTY: &str = "picks only from lists that have something";
@@ -156,7 +156,7 @@ fn fuzz_topic(
     // By operation type: the generic path of each field validate.js looked
     // up, and the types of the operations it accepted it pointing at.
     let mut references: HashMap<&str, BTreeMap<String, BTreeSet<String>>> = HashMap::new();
-    for round in 0..rounds {
+    for _ in 0..rounds {
         let op_rules = rules.choose(rng).expect(NOT_EMPTY);
         let where_ = format!(
             "operation type {} of topic type {topic_type}",
@@ -166,10 +166,8 @@ fn fuzz_topic(
             continue;
         };
         let author = *authors.choose(rng).expect(NOT_EMPTY);
-        let op = |hash: OpHash, payload: Value| Op {
-            hash,
+        let op = |payload: Value| WrittenOp {
             author,
-            timestamp: (round as u64 + 1) * 1000,
             op_type: op_rules.op_type.to_string(),
             payload,
             blobs: Vec::new(),
@@ -179,9 +177,7 @@ fn fuzz_topic(
         // Each is written by someone who has seen every one before it.
         let everything_kept = topic.heads().to_vec();
         if rng.random_bool(LOOK_FOR_REFERENCES) {
-            let found = looked_up(&topic, op_rules.schema, &payload, rng, |payload| {
-                op(OpHash::NOT_SIGNED_YET, payload)
-            });
+            let found = looked_up(&topic, op_rules.schema, &payload, rng, op);
             for path in found {
                 known.entry(path).or_default();
             }
@@ -194,7 +190,8 @@ fn fuzz_topic(
         }
         let tally = tallies.entry(op_rules.op_type).or_default();
         tally.tried += 1;
-        let op = op(OpHash::from(made_up(rng)), payload.clone());
+        let hash = OpHash::from(made_up(rng));
+        let op = op(payload.clone());
         let example = describe(&payload, &refs);
 
         let first = topic.validate(&op, &everything_kept);
@@ -256,7 +253,7 @@ fn fuzz_topic(
             Ok(()) => {}
         }
         tally.accepted += 1;
-        topic.keep(op, &everything_kept);
+        topic.keep(hash, op, &everything_kept);
         for r in &refs {
             let field = field_name(&r.path);
             let shape = generic_path(&r.path);
@@ -376,7 +373,7 @@ fn looked_up(
     schema: &Schema,
     payload: &Value,
     rng: &mut ChaCha8Rng,
-    op: impl Fn(Value) -> Op,
+    op: impl Fn(Value) -> WrittenOp,
 ) -> Vec<String> {
     let mut paths_by_hash = HashMap::new();
     let mut tagged = payload.clone();
@@ -467,8 +464,8 @@ fn pick_ref(topic: &Playground, rng: &mut ChaCha8Rng) -> (OpHash, Option<String>
     if earlier.is_empty() || rng.random_bool(0.25) {
         return (OpHash::from(made_up(rng)), None);
     }
-    let op = earlier.choose(rng).expect(NOT_EMPTY);
-    (op.hash, Some(op.op_type.clone()))
+    let (hash, op) = earlier.choose(rng).expect(NOT_EMPTY);
+    (*hash, Some(op.op_type.clone()))
 }
 
 /// A field accepted pointing at operations of several types may only mean
