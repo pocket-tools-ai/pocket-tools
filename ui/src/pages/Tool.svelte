@@ -4,7 +4,10 @@
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { backend } from '../lib/backend';
 
-	let { f7route }: { f7route: { params: { toolId: string } } } = $props();
+	let {
+		f7route,
+	}: { f7route: { params: { toolId: string }; query: { route?: string } } } =
+		$props();
 
 	const toolId = $derived(f7route.params.toolId);
 	const api = $derived(backend.data.api(toolId));
@@ -34,7 +37,11 @@
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>
 	<div class="full-screen">
 		{#if networkOpen}
-			<ToolFrame {api} src={backend.data.fileUrl(toolId, 'index.html')} />
+			<ToolFrame
+				{api}
+				src={backend.data.fileUrl(toolId, 'index.html')}
+				route={f7route.query.route}
+			/>
 		{/if}
 	</div>
 	<!-- The tool fills the screen and swallows every touch, so the app keeps

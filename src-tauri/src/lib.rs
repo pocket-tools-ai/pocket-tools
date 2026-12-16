@@ -6,6 +6,7 @@ mod commands;
 mod editors;
 mod filesystem;
 mod links;
+mod notifications;
 mod opened_files;
 mod pending_installs;
 mod renders;
@@ -110,8 +111,15 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     );
     let shown_in = app.handle().clone();
     tauri::async_runtime::spawn(async move {
-        while let Some(heard) = heard_from_tools.recv().await {
-            commands::data::emit_heard_from_tool(&shown_in, heard);
+        while let Some(tools::HeardFromTool { tool_id, said }) = heard_from_tools.recv().await {
+            match said {
+                tools::ToolSaid::Event(event) => {
+                    commands::data::emit_heard_from_tool(&shown_in, tool_id, event)
+                }
+                tools::ToolSaid::Notification(notification) => {
+                    notifications::show(&shown_in, tool_id, notification).await
+                }
+            }
         }
     });
     let mut changes = Box::pin(tools.changes());
@@ -220,6 +228,7 @@ pub fn run() {
         .plugin(tauri_plugin_google_auth::init())
         .plugin(tauri_plugin_iap::init())
         .plugin(tauri_plugin_sharekit::init())
+        .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
             bindings.mount_events(app);
             // On Linux and Windows the link scheme is registered at run time.

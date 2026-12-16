@@ -12,7 +12,7 @@ use tokio::{
     sync::{broadcast::error::RecvError, watch},
     task::JoinHandle,
 };
-use tool::{NetworkId, Tool};
+use tool::{NetworkId, Notification, Tool};
 use tool_node::{NodeEvent, ToolNode, ToolNodeConfig, Update};
 use tool_store::StoreEvent;
 
@@ -27,7 +27,13 @@ const EXIT_LIMIT: Duration = Duration::from_secs(3);
 /// What the network of an open tool says.
 pub struct HeardFromTool {
     pub tool_id: NetworkId,
-    pub event: NodeEvent,
+    pub said: ToolSaid,
+}
+
+pub enum ToolSaid {
+    Event(NodeEvent),
+    /// For an operation someone else wrote, as the tool's `notify.js` shows it.
+    Notification(Notification),
 }
 
 // Each network is locked on its own: opening one, or waiting for one to
@@ -314,9 +320,16 @@ impl Tools {
         let mut arrivals = node.blobs().arrived();
         let (tools, node) = (self.clone(), node.clone());
         tokio::spawn(async move {
-            // What the node has already is read first.
+            // What the node has already is read first; what its logs have
+            // already was told before.
             let mut versions_topic_changed = true;
             let mut heard = Vec::new();
+            let mut lengths = HashMap::new();
+            for told in node.events_to_catch_up().unwrap_or_default() {
+                if let NodeEvent::Store(StoreEvent::LogGrew(grown)) = told {
+                    lengths.insert((grown.topic_id, grown.log_id), grown.length);
+                }
+            }
             loop {
                 if versions_topic_changed {
                     let listed = tools.hear_versions(&node).await;
@@ -326,8 +339,22 @@ impl Tools {
                     }
                 }
                 for event in heard {
+                    if let NodeEvent::Store(StoreEvent::LogGrew(grown)) = &event {
+                        let log = (grown.topic_id, grown.log_id);
+                        let known = lengths.insert(log, grown.length).unwrap_or(0);
+                        match node.notifications(grown, known) {
+                            Ok(shown) => {
+                                for notification in shown {
+                                    let said = ToolSaid::Notification(notification);
+                                    let _ = tools.heard.send(HeardFromTool { tool_id, said });
+                                }
+                            }
+                            Err(error) => log::warn!("{tool_id} can't notify: {error}"),
+                        }
+                    }
                     // Nobody may be showing tools, as in tests.
-                    let _ = tools.heard.send(HeardFromTool { tool_id, event });
+                    let said = ToolSaid::Event(event);
+                    let _ = tools.heard.send(HeardFromTool { tool_id, said });
                 }
                 let event = tokio::select! {
                     event = events.recv() => event,

@@ -3,16 +3,29 @@
 	import { chosenTheme } from './theme';
 	import type { ToolApi } from './tool-api';
 
-	/** Shows the tool at `src`, and answers its calls with `api`. */
+	/** Shows the tool at `src`, at `route` inside it if given, and answers
+	 * its calls with `api`. */
 	let {
 		api,
 		src,
+		route,
 		frame = $bindable(),
-	}: { api: ToolApi; src: string; frame?: HTMLIFrameElement } = $props();
+	}: {
+		api: ToolApi;
+		src: string;
+		route?: string;
+		frame?: HTMLIFrameElement;
+	} = $props();
 
 	// The frame keeps none of the app's storage, so a tool that follows the
-	// look chosen in the app learns it from its address.
-	const themedSrc = $derived(`${src}?theme=${chosenTheme()}`);
+	// look chosen in the app learns it from its address, and so does one
+	// opened from a notification where it opens.
+	const themedSrc = $derived(
+		`${src}?${new URLSearchParams({
+			theme: chosenTheme(),
+			...(route ? { route } : {}),
+		})}`,
+	);
 
 	interface ToolMessage {
 		toolApi?: true;

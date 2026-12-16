@@ -440,3 +440,28 @@ async fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
         [the_tools_author(), author("pau"), author("joan")]
     );
 }
+
+#[test]
+fn a_notification_reads_what_its_operation_names() {
+    let tool = list();
+    let items = tool.topics.topic("items", "").unwrap().id();
+    marta_adds(&tool, &items, 0, "pomes");
+    let removed = published(
+        "marta",
+        1,
+        "remove-item",
+        json!({ "item": op_hash("marta-0") }),
+    );
+    tool.receive(&items, &removed).unwrap();
+    let shown = tool
+        .notification(&items, &removed.op, &author("joan"))
+        .unwrap()
+        .unwrap()
+        .expect("notify.js says something of it");
+    assert_eq!(shown.body, "Fora: pomes");
+    assert_eq!(shown.route.as_deref(), Some("/"));
+    // An operation type without a notify.js says nothing.
+    let added = published("marta", 0, "add-item", json!({ "text": "pomes" }));
+    let silent = tool.notification(&items, &added.op, &author("joan"));
+    assert_eq!(silent.unwrap().unwrap(), None);
+}

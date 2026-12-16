@@ -65,6 +65,10 @@ const VALIDATE_REMOVE: &str = "export function validate(op, ctx) {
     return ctx.get(op.payload.item).type === 'add-item';
 }";
 
+const NOTIFY_REMOVE: &str = "export function notify(op, ctx) {
+    return { title: 'Compra', body: 'Fora: ' + ctx.get(op.payload.item).payload.text, route: '/' };
+}";
+
 /// A shopping list, with private lists too; `style` only changes how it looks.
 pub fn list_tool(style: &str) -> Arc<Tool> {
     list_tool_of(the_tools_author(), style)
@@ -93,6 +97,7 @@ pub fn list_tool_of(author: Author, style: &str) -> Arc<Tool> {
             r#"{ "type": "object", "required": ["item"] }"#,
         ),
         ("topics/items/ops/remove-item/validate.js", VALIDATE_REMOVE),
+        ("topics/items/ops/remove-item/notify.js", NOTIFY_REMOVE),
         (
             "topics/items/ephemeral/typing/schema.json",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,

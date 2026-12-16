@@ -43,7 +43,7 @@ pub use tool::{
 
 use database::SharedDatabase;
 use tokio::sync::broadcast;
-use tool::{RulesHash, Tool};
+use tool::{Notification, NotifyError, RulesHash, Tool};
 
 /// The tool's versions, its own topics with the logs of valid operations in
 /// them, and what this device knows of the blobs it stored.
@@ -140,6 +140,29 @@ impl ToolStore {
             // Nobody may be listening.
             let _ = self.events.send(event);
         }
+    }
+
+    /// What the tool's `notify.js` makes of a valid operation of one of its
+    /// own topics, for `me`: it reads what the operation's rules could.
+    pub fn notification(
+        &self,
+        topic: &TopicId,
+        op: &Op,
+        me: &Author,
+    ) -> Result<Result<Option<Notification>, NotifyError>, StoreError> {
+        let database = self.database.lock();
+        let connection = &database.connection;
+        let topic_type = topics::topic_type(connection, topic)?
+            .ok_or_else(|| StoreError::UnknownTopic(topic.to_string()))?;
+        let rules = versions::store::rules_in_order(connection, self.tool.genesis())?;
+        let readable = operations::ReadableOps::new(
+            connection,
+            topic,
+            operations::readable_under(&rules, &op.written.rules),
+        );
+        let shown = self.tool.notify(&topic_type, op, &readable, me);
+        readable.failed()?;
+        Ok(shown)
     }
 
     /// Everyone with a valid operation in the topic.

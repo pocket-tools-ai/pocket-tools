@@ -9,7 +9,7 @@ use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::sync::broadcast;
-use tool::{Author, Tool, TopicId};
+use tool::{Author, Notification, Tool, TopicId};
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
@@ -318,6 +318,33 @@ impl ToolNode {
             }
         }
         Ok(events)
+    }
+
+    /// What the tool shows as notifications of the operations a log just
+    /// got past the first `known`, as its `notify.js` says: none of this
+    /// device's own.
+    pub fn notifications(
+        &self,
+        grown: &NewOperations,
+        known: u64,
+    ) -> Result<Vec<Notification>, StoreError> {
+        let me = self.author();
+        if grown.author == me || grown.length <= known {
+            return Ok(Vec::new());
+        }
+        let new = self
+            .store
+            .logs
+            .get_log(&grown.topic_id, &grown.log_id, known, grown.length)?;
+        let mut shown = Vec::new();
+        for logged in new {
+            match self.store.notification(&grown.topic_id, &logged.op, &me)? {
+                Ok(notification) => shown.extend(notification),
+                // The tool's to fix: the operation stands, unannounced.
+                Err(failed) => log::warn!("{} {failed}", self.tool().manifest.name),
+            }
+        }
+        Ok(shown)
     }
 
     /// Where others in the tool's network dial this node.

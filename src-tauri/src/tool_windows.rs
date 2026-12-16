@@ -19,6 +19,10 @@ fn label(tool_id: NetworkId) -> String {
     format!("{LABEL_PREFIX}{tool_id}")
 }
 
+pub fn window_of(app: &AppHandle, tool_id: NetworkId) -> Option<tauri::WebviewWindow> {
+    app.get_webview_window(&label(tool_id))
+}
+
 /// Brings the tool's window to the front, opening it if it has none.
 pub async fn show(app: &AppHandle, tool_id: NetworkId, title: &str) -> tauri::Result<()> {
     let windows = app.state::<ToolWindows>();

@@ -89,7 +89,8 @@ And:
 3. `write`, which calls `createOperation` and shows a toast if it fails.
 4. A component per screen, and small ones for a part of a row that follows
    a topic of its own (`CommentCount`).
-5. `new Framework7` with the routes.
+5. `new Framework7` with the routes, then the `route` the address names, if
+   it does: a notification's `route` opens the tool there when tapped.
 
 What to keep to, or the screen stops following the data:
 

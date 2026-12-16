@@ -6,6 +6,7 @@
 	import { backend } from './lib/backend';
 	import { installSharedTools } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
+	import { openToolsFromNotifications } from './lib/notifications';
 	import { queryClient } from './lib/queries/client';
 	import { chosenTheme } from './lib/theme';
 	import { toolOfThisWindow } from './lib/tool-window';
@@ -36,6 +37,11 @@
 	});
 
 	$effect(listenToBackButton);
+
+	$effect(() => {
+		if (toolOfThisWindow) return;
+		return openToolsFromNotifications();
+	});
 
 	// Change requests and their answers come in while a tool's network
 	// runs: the app catches up when it starts and comes back to the

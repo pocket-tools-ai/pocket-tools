@@ -17,7 +17,7 @@ use tool_store::{Call, HostCall, StoreCall, StoreEvent};
 
 use crate::{
     editors::{Editors, OfDraft},
-    tools::{HeardFromTool, Tools},
+    tools::Tools,
 };
 
 /// Whose calls these are: those of an open tool, of the draft on show in a
@@ -157,8 +157,7 @@ pub struct EphemeralEvent {
 
 /// Tells the UI what the network of an open tool says, if a tool on show
 /// hears of it.
-pub fn emit_heard_from_tool(app: &AppHandle, heard: HeardFromTool) {
-    let HeardFromTool { tool_id, event } = heard;
+pub fn emit_heard_from_tool(app: &AppHandle, tool_id: NetworkId, event: NodeEvent) {
     let target = Target::Tool(tool_id);
     match event {
         NodeEvent::Store(StoreEvent::LogGrew(new)) => emit_new_operations(app, &target, &new),

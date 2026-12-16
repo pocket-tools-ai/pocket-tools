@@ -282,3 +282,7 @@ const app = new Framework7({
 		{ path: '/comments/:item/', component: Comments },
 	],
 });
+
+// Opened from one of its notifications: at the route the notification named.
+const route = new URLSearchParams(location.search).get('route');
+if (route) app.views.main.router.navigate(route);

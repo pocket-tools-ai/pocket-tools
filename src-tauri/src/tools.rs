@@ -16,7 +16,7 @@ use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;
-pub use networks::HeardFromTool;
+pub use networks::{HeardFromTool, ToolSaid};
 pub use versions::CheckedTool;
 
 use crate::{

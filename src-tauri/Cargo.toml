@@ -33,6 +33,7 @@ tauri-plugin-deep-link = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-log = "2"
+tauri-plugin-notification = "2"
 tauri-specta = { workspace = true }
 thiserror = { workspace = true }
 tokio = { version = "1", features = ["sync", "time", "macros", "rt-multi-thread"] }

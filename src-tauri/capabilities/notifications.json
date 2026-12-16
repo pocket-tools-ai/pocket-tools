@@ -1,0 +1,11 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "notifications-capability",
+	"description": "The launcher hears which notification of a tool's was tapped, to open the tool there; tools' own windows may not",
+	"windows": [
+		"main"
+	],
+	"permissions": [
+		"notification:default"
+	]
+}
