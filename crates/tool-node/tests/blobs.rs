@@ -596,3 +596,21 @@ async fn what_the_relay_holds_under_another_hash_is_refused() {
             .is_ok()
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_reads_none_of_the_devices_other_blobs() {
+    let dir = tempfile::tempdir().unwrap();
+    let martas = Credentials::generate();
+    let marta = open_list(dir.path(), &martas, &martas).await;
+    // As another tool on the device would have kept it.
+    let _kept = marta.blobs().device().put(picture()).await.unwrap();
+    let elsewhere = BlobHash::of(&picture());
+    assert!(marta.read_blob(&elsewhere).await.unwrap().is_none());
+    let own = marta
+        .store_blob(picture(), "image/png", None)
+        .await
+        .unwrap();
+    assert_eq!(own, elsewhere);
+    assert!(marta.read_blob(&own).await.unwrap().is_some());
+    marta.close().await;
+}

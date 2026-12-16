@@ -120,18 +120,22 @@ impl ToolBlobs {
     }
 
     /// A blob the tool stored, or one an operation names, once it is on
-    /// this device.
+    /// this device. The device's other blobs, other tools' among them, are
+    /// none of the tool's.
     pub(crate) async fn kept(&self, hash: &BlobHash) -> Result<Option<KeptBlob>, ToolNodeError> {
-        let Some(bytes) = self.sync.blobs.read(hash).await else {
-            return Ok(None);
-        };
         let store = &self.sync.store;
         let stored = store.stored_blobs.get(hash)?;
         let of_topic = match &stored {
             Some(stored) => stored.private_topic,
             // It arrived from someone else: the operation that names it
             // says where it belongs.
-            None => store.topic_naming_blob(hash)?,
+            None => match store.topic_naming_blob(hash)? {
+                Some(topic) => Some(topic),
+                None => return Ok(None),
+            },
+        };
+        let Some(bytes) = self.sync.blobs.read(hash).await else {
+            return Ok(None);
         };
         Ok(Some(KeptBlob {
             bytes,

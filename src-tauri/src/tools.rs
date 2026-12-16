@@ -326,16 +326,12 @@ impl Tools {
         Ok(())
     }
 
-    /// A blob the tool shows, through the node of the tool on show, which
-    /// reads private ones: a tool shows blobs while it is open.
+    /// A blob of the tool, as it shows it: through its node, which reads
+    /// private ones, and knows of no other tool's.
     pub async fn tool_blob(&self, tool_id: NetworkId, blob: &BlobHash) -> Option<ShownBlob> {
-        let node = self.node(tool_id).await.ok()?;
-        node.read_blob(blob).await.ok()?
-    }
-
-    /// A blob on this device, as it is stored.
-    pub async fn device_blob(&self, blob: &BlobHash) -> Option<Vec<u8>> {
-        self.blobs.read(blob).await
+        let tool = self.get(tool_id).await.ok()?;
+        let shown = self.with_node(tool, async |node| node.read_blob(blob).await);
+        shown.await.ok()?.ok()?
     }
 
     /// One file of the bundle the tool runs, straight from its bundle:

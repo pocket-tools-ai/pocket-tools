@@ -1,0 +1,146 @@
+//! Which of the app's stores answers for each folder of the `tool:` scheme:
+//! a tool's from the bundle it runs and its network, an editor's from its
+//! draft, what its check renders and its copy of the tool's data.
+
+use tauri::http::Response;
+use tool_node::ShownBlob;
+
+use crate::{
+    editors::Editors,
+    tool_protocol::{Asked, Folder, parse, serve},
+    tools::Tools,
+};
+
+pub async fn respond(tools: &Tools, editors: &Editors, uri_path: &str) -> Response<Vec<u8>> {
+    let Some((folder, asked)) = parse(uri_path) else {
+        return serve_nothing();
+    };
+    let found = find(tools, editors, &folder, &asked).await;
+    serve(&folder, &asked, found)
+}
+
+fn serve_nothing() -> Response<Vec<u8>> {
+    Response::builder()
+        .status(tauri::http::StatusCode::NOT_FOUND)
+        .body(Vec::new())
+        .expect("a status and an empty body make a response")
+}
+
+fn file(bytes: Vec<u8>) -> ShownBlob {
+    ShownBlob { bytes, mime: None }
+}
+
+async fn find(
+    tools: &Tools,
+    editors: &Editors,
+    folder: &Folder<'_>,
+    asked: &Asked<'_>,
+) -> Option<ShownBlob> {
+    match (asked, folder) {
+        (Asked::ToolApi, _) => None,
+        (Asked::Blob(hash), Folder::Tool(tool_id)) => tools.tool_blob(*tool_id, hash).await,
+        (
+            Asked::Blob(hash),
+            Folder::DraftOfEditor(editor_id) | Folder::RenderOfEditor(editor_id),
+        ) => {
+            if let Some(stored) = editors.draft_blob(editor_id, hash).await {
+                return Some(stored);
+            }
+            // What the copy of the tool's data names, from the tool itself:
+            // a draft sees no other tool's blobs.
+            let tool_id = editors.edited_tool(editor_id)?;
+            tools.tool_blob(tool_id, hash).await
+        }
+        (Asked::File(path), Folder::Tool(tool_id)) => {
+            tools.tool_file(*tool_id, path).await.map(file)
+        }
+        (Asked::File(path), Folder::DraftOfEditor(editor_id)) => {
+            editors.draft_file(editor_id, path).map(file)
+        }
+        (Asked::File(path), Folder::RenderOfEditor(editor_id)) => {
+            editors.rendered_file(editor_id, path).map(file)
+        }
+    }
+}
+
+#[cfg(feature = "e2e-tests")]
+pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri_path: &str) -> Response<Vec<u8>> {
+    use tauri::{Manager, http::header};
+    if let Some(tool_path) = uri_path.strip_prefix("/__tools") {
+        return respond(&app.state::<Tools>(), &app.state::<Editors>(), tool_path).await;
+    }
+    // Taking over the app's scheme takes over Tauri's serving of its files.
+    let Some(asset) = app.asset_resolver().get(uri_path.to_string()) else {
+        return serve_nothing();
+    };
+    let mut response = Response::builder().header(header::CONTENT_TYPE, asset.mime_type);
+    if let Some(csp) = asset.csp_header {
+        response = response.header(header::CONTENT_SECURITY_POLICY, csp);
+    }
+    response
+        .body(asset.bytes)
+        .expect("an asset's headers and bytes make a response")
+}
+
+#[cfg(test)]
+mod tests {
+    use tauri::http::{StatusCode, header};
+    use tool::{BlobHash, NetworkId};
+
+    use super::*;
+    use crate::tools::test_device::{Device, MemRelay, shopping_list};
+
+    async fn with_tool() -> (Device, NetworkId) {
+        let device = Device::new(&MemRelay::default()).await;
+        let compra = device.create(shopping_list("Compra")).await;
+        (device, compra)
+    }
+
+    async fn respond(device: &Device, uri_path: &str) -> Response<Vec<u8>> {
+        super::respond(&device.tools, &Editors::new(None), uri_path).await
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn serves_a_tools_own_files() {
+        let (device, compra) = with_tool().await;
+        let response = respond(&device, &format!("/{compra}/index.html")).await;
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.body().as_slice(), b"<h1>Hola</h1>");
+        let nested = respond(&device, &format!("/{compra}/topics/items/topic.json")).await;
+        assert_eq!(nested.status(), StatusCode::OK);
+        device.close().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_missing_file_tool_or_editor_is_not_found() {
+        let (device, compra) = with_tool().await;
+        let response = respond(&device, &format!("/{compra}/nope.js")).await;
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        let not_installed = NetworkId::of(b"some other tool");
+        let no_tool = respond(&device, &format!("/{not_installed}/index.html")).await;
+        assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
+        let no_render = respond(&device, "/some-editor.render/index.html").await;
+        assert_eq!(no_render.status(), StatusCode::NOT_FOUND);
+        let blob = BlobHash::of(b"a picture");
+        let no_editor = respond(&device, &format!("/some-editor.draft/__blobs/{blob}")).await;
+        assert_eq!(no_editor.status(), StatusCode::NOT_FOUND);
+        device.close().await;
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn serves_a_tools_blobs_as_they_were_stored() {
+        let (device, compra) = with_tool().await;
+        let node = device.tools.open(compra).await.unwrap();
+        let picture = node
+            .store_blob(b"a picture".to_vec(), "image/png", None)
+            .await
+            .unwrap();
+        let shown = respond(&device, &format!("/{compra}/__blobs/{picture}")).await;
+        assert_eq!(shown.body().as_slice(), b"a picture");
+        assert_eq!(shown.headers()[header::CONTENT_TYPE], "image/png");
+        let elsewhere = BlobHash::of(b"elsewhere");
+        let missing = respond(&device, &format!("/{compra}/__blobs/{elsewhere}")).await;
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+        device.close().await;
+    }
+}

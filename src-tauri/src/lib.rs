@@ -11,6 +11,7 @@ mod pending_installs;
 mod renders;
 mod sharing;
 mod tool_protocol;
+mod tool_scheme;
 #[cfg(desktop)]
 mod tool_windows;
 mod tools;
@@ -172,7 +173,7 @@ pub fn run() {
             let app = context.app_handle().clone();
             tauri::async_runtime::spawn(async move {
                 let path = request.uri().path();
-                responder.respond(tool_protocol::respond_in_app_origin(&app, path).await);
+                responder.respond(tool_scheme::respond_in_app_origin(&app, path).await);
             });
         },
     );
@@ -236,7 +237,7 @@ pub fn run() {
             |context, request, responder| {
                 let app = context.app_handle().clone();
                 tauri::async_runtime::spawn(async move {
-                    let response = tool_protocol::respond(
+                    let response = tool_scheme::respond(
                         &app.state::<tools::Tools>(),
                         &app.state::<editors::Editors>(),
                         request.uri().path(),

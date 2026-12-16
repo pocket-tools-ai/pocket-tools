@@ -1,9 +1,13 @@
+//! How a tool's files are served at `tool://localhost/<folder>/<file path>`,
+//! whatever answers with them: this app from its tools and editors, or
+//! anything else that holds a tool's files.
+
+use std::fmt;
+
 use tauri::http::{Response, StatusCode, header};
 
 use tool::{BlobHash, NetworkId};
 use tool_node::ShownBlob;
-
-use crate::{editors::Editors, tools::Tools};
 
 pub const SCHEME: &str = "tool";
 
@@ -24,42 +28,50 @@ const RENDERED_PAGE: &str = "index.html";
 
 // Android and Windows serve custom schemes as http://<scheme>.localhost.
 #[cfg(all(any(windows, target_os = "android"), not(feature = "e2e-tests")))]
-const OWN_FILES: &str = "http://tool.localhost";
+const FOLDERS_ROOT: &str = "http://tool.localhost";
 #[cfg(all(not(any(windows, target_os = "android")), not(feature = "e2e-tests")))]
-const OWN_FILES: &str = "tool:";
-#[cfg(all(windows, feature = "e2e-tests"))]
-const OWN_FILES: &str = "http://tauri.localhost";
-#[cfg(all(not(windows), feature = "e2e-tests"))]
-const OWN_FILES: &str = "tauri:";
-
+const FOLDERS_ROOT: &str = "tool://localhost";
 // End-to-end builds serve tools from the app's own origin, under this path,
 // only because WebKitGTK's driver can't enter a frame of another origin.
-#[cfg(feature = "e2e-tests")]
-const IN_APP_ORIGIN: &str = "/__tools";
+#[cfg(all(windows, feature = "e2e-tests"))]
+const FOLDERS_ROOT: &str = "http://tauri.localhost/__tools";
+#[cfg(all(not(windows), feature = "e2e-tests"))]
+const FOLDERS_ROOT: &str = "tauri://localhost/__tools";
+
 // Inside a frame the driver runs its scripts with the frame's own eval.
 #[cfg(feature = "e2e-tests")]
 const DRIVER_SCRIPTS: &str = " 'unsafe-eval'";
 #[cfg(not(feature = "e2e-tests"))]
 const DRIVER_SCRIPTS: &str = "";
 
-enum Folder<'a> {
+pub enum Folder<'a> {
     Tool(NetworkId),
     DraftOfEditor(&'a str),
     RenderOfEditor(&'a str),
 }
 
-enum Asked<'a> {
+impl fmt::Display for Folder<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Folder::Tool(tool_id) => write!(f, "{tool_id}"),
+            Folder::DraftOfEditor(editor_id) => write!(f, "{editor_id}{DRAFT_SUFFIX}"),
+            Folder::RenderOfEditor(editor_id) => write!(f, "{editor_id}{RENDER_SUFFIX}"),
+        }
+    }
+}
+
+pub enum Asked<'a> {
     ToolApi,
     Blob(BlobHash),
     File(&'a str),
 }
 
-fn parse(uri_path: &str) -> Option<(Folder<'_>, Asked<'_>)> {
+pub fn parse(uri_path: &str) -> Option<(Folder<'_>, Asked<'_>)> {
     let (folder, file_path) = uri_path.trim_start_matches('/').split_once('/')?;
     let folder = if let Some(editor_id) = folder.strip_suffix(RENDER_SUFFIX) {
-        Folder::RenderOfEditor(editor_id)
+        Folder::RenderOfEditor(editor_id_in(editor_id)?)
     } else if let Some(editor_id) = folder.strip_suffix(DRAFT_SUFFIX) {
-        Folder::DraftOfEditor(editor_id)
+        Folder::DraftOfEditor(editor_id_in(editor_id)?)
     } else {
         Folder::Tool(folder.parse().ok()?)
     };
@@ -73,10 +85,17 @@ fn parse(uri_path: &str) -> Option<(Folder<'_>, Asked<'_>)> {
     Some((folder, asked))
 }
 
-/// A tool may load its own files and nothing else: no network, no other tool.
-fn content_security_policy() -> String {
+// The folder's name goes into the policy, where nothing may end its source.
+fn editor_id_in(name: &str) -> Option<&str> {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    (!name.is_empty() && name.chars().all(plain)).then_some(name)
+}
+
+/// A tool may load the files of its own folder and nothing else: no
+/// network, no other tool.
+fn content_security_policy(folder: &Folder) -> String {
     format!(
-        "default-src {OWN_FILES} data: blob: 'unsafe-inline'{DRIVER_SCRIPTS}; form-action 'none'"
+        "default-src {FOLDERS_ROOT}/{folder}/ data: blob: 'unsafe-inline'{DRIVER_SCRIPTS}; form-action 'none'"
     )
 }
 
@@ -87,28 +106,18 @@ fn status(code: StatusCode) -> Response<Vec<u8>> {
         .expect("a status and an empty body make a response")
 }
 
-fn response(content_type: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
-    Response::builder()
-        .header(header::CONTENT_TYPE, content_type)
-        // The sandboxed frame has no origin, so even its own files are
-        // cross-origin to it.
-        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-        .header(header::CONTENT_SECURITY_POLICY, content_security_policy())
-        .header(header::CACHE_CONTROL, "no-store")
-        .body(contents)
-        .expect("static headers and a body make a response")
-}
-
-fn file_response(path: &str, contents: Vec<u8>) -> Response<Vec<u8>> {
-    let content_type = mime_guess::from_path(path).first_or_octet_stream();
-    response(content_type.as_ref(), contents)
-}
-
-/// What the tool said the blob is, or else what its bytes look like.
-fn blob_type(bytes: &[u8], said: Option<String>) -> String {
-    if let Some(said) = said.filter(|said| !said.is_empty()) {
-        return said;
+/// What was said of the contents, or else what the path says of a file,
+/// or else what the bytes look like.
+fn content_type(asked: &Asked, contents: &ShownBlob) -> String {
+    if let Some(said) = contents.mime.as_ref().filter(|said| !said.is_empty()) {
+        return said.clone();
     }
+    if let Asked::File(path) = asked {
+        return mime_guess::from_path(path)
+            .first_or_octet_stream()
+            .to_string();
+    }
+    let bytes = &contents.bytes;
     if let Some(kind) = infer::get(bytes) {
         return kind.mime_type().to_string();
     }
@@ -119,12 +128,35 @@ fn blob_type(bytes: &[u8], said: Option<String>) -> String {
     "application/octet-stream".to_string()
 }
 
-fn blob_response(shown: Option<ShownBlob>) -> Response<Vec<u8>> {
-    match shown {
-        Some(ShownBlob { bytes, mime }) => response(&blob_type(&bytes, mime), bytes),
-        // Not on this device yet: the tool may try again.
-        None => status(StatusCode::NOT_FOUND),
-    }
+/// The response to what was asked of `folder`, from `found`, what holds the
+/// folder's files found for it: nothing for the tool API, which is the same
+/// in every folder. Not found, and a tool may try again, when nothing was.
+pub fn serve(folder: &Folder, asked: &Asked, found: Option<ShownBlob>) -> Response<Vec<u8>> {
+    let contents = match (asked, folder, found) {
+        (Asked::ToolApi, _, _) => ShownBlob {
+            bytes: TOOL_API.as_bytes().to_vec(),
+            mime: Some("text/javascript".to_string()),
+        },
+        (Asked::File(RENDERED_PAGE), Folder::RenderOfEditor(_), Some(page)) => ShownBlob {
+            bytes: with_probe(&page.bytes),
+            ..page
+        },
+        (_, _, Some(found)) => found,
+        (_, _, None) => return status(StatusCode::NOT_FOUND),
+    };
+    Response::builder()
+        .header(header::CONTENT_TYPE, content_type(asked, &contents))
+        // The sandboxed frame has no origin, so even its own files are
+        // cross-origin to it, and its module scripts are fetched as such.
+        // Its policy is what keeps it to its own folder.
+        .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
+        .header(
+            header::CONTENT_SECURITY_POLICY,
+            content_security_policy(folder),
+        )
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(contents.bytes)
+        .expect("static headers and a body make a response")
 }
 
 /// Puts the probe in a page before anything of the tool's: after the start
@@ -157,112 +189,96 @@ fn with_probe(page: &[u8]) -> Vec<u8> {
     .into_bytes()
 }
 
-/// Answers `tool://localhost/<tool id>/<file path>` from the tool's files,
-/// `tool://localhost/<editor id>.draft/<file path>` from the draft of a
-/// tool editor, and `tool://localhost/<editor id>.render/<file path>` from
-/// what its check renders.
-pub async fn respond(tools: &Tools, editors: &Editors, uri_path: &str) -> Response<Vec<u8>> {
-    let Some((folder, asked)) = parse(uri_path) else {
-        return status(StatusCode::NOT_FOUND);
-    };
-    let (file_path, contents) = match (asked, folder) {
-        (Asked::ToolApi, _) => (TOOL_API_PATH, Some(TOOL_API.as_bytes().to_vec())),
-        (Asked::Blob(hash), Folder::Tool(tool_id)) => {
-            return blob_response(tools.tool_blob(tool_id, &hash).await);
-        }
-        (
-            Asked::Blob(hash),
-            Folder::DraftOfEditor(editor_id) | Folder::RenderOfEditor(editor_id),
-        ) => {
-            let shown = match editors.draft_blob(editor_id, &hash).await {
-                Some(shown) => Some(shown),
-                // What the copy of the tool's data names.
-                None => tools
-                    .device_blob(&hash)
-                    .await
-                    .map(|bytes| ShownBlob { bytes, mime: None }),
-            };
-            return blob_response(shown);
-        }
-        (Asked::File(path), Folder::Tool(tool_id)) => (path, tools.tool_file(tool_id, path).await),
-        (Asked::File(path), Folder::DraftOfEditor(editor_id)) => {
-            (path, editors.draft_file(editor_id, path))
-        }
-        (Asked::File(path), Folder::RenderOfEditor(editor_id)) => {
-            let rendered = editors.rendered_file(editor_id, path);
-            (
-                path,
-                rendered.map(|contents| match path {
-                    RENDERED_PAGE => with_probe(&contents),
-                    _ => contents,
-                }),
-            )
-        }
-    };
-    match contents {
-        Some(contents) => file_response(file_path, contents),
-        None => status(StatusCode::NOT_FOUND),
-    }
-}
-
-#[cfg(feature = "e2e-tests")]
-pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri_path: &str) -> Response<Vec<u8>> {
-    use tauri::Manager;
-    if let Some(tool_path) = uri_path.strip_prefix(IN_APP_ORIGIN) {
-        return respond(&app.state::<Tools>(), &app.state::<Editors>(), tool_path).await;
-    }
-    // Taking over the app's scheme takes over Tauri's serving of its files.
-    let Some(asset) = app.asset_resolver().get(uri_path.to_string()) else {
-        return status(StatusCode::NOT_FOUND);
-    };
-    let mut response = Response::builder().header(header::CONTENT_TYPE, asset.mime_type);
-    if let Some(csp) = asset.csp_header {
-        response = response.header(header::CONTENT_SECURITY_POLICY, csp);
-    }
-    response
-        .body(asset.bytes)
-        .expect("an asset's headers and bytes make a response")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::test_device::{Device, MemRelay, shopping_list};
 
-    async fn with_tool() -> (Device, NetworkId) {
-        let device = Device::new(&MemRelay::default()).await;
-        let compra = device.create(shopping_list("Compra")).await;
-        (device, compra)
+    fn served(uri_path: &str, found: Option<&[u8]>, mime: Option<&str>) -> Response<Vec<u8>> {
+        let (folder, asked) = parse(uri_path).expect("a tool's address");
+        let found = found.map(|bytes| ShownBlob {
+            bytes: bytes.to_vec(),
+            mime: mime.map(str::to_string),
+        });
+        serve(&folder, &asked, found)
     }
 
-    async fn respond(device: &Device, uri_path: &str) -> Response<Vec<u8>> {
-        super::respond(&device.tools, &Editors::new(None), uri_path).await
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn serves_a_tools_own_files_with_their_type() {
-        let (device, compra) = with_tool().await;
-        let response = respond(&device, &format!("/{compra}/index.html")).await;
-        assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(response.headers()[header::CONTENT_TYPE], "text/html");
-        assert!(
-            response
-                .headers()
-                .contains_key(header::CONTENT_SECURITY_POLICY)
+    #[test]
+    fn a_file_is_served_with_the_type_its_path_says() {
+        let tool_id = NetworkId::of(b"compra");
+        let page = served(
+            &format!("/{tool_id}/index.html"),
+            Some(b"<h1>Hola</h1>"),
+            None,
         );
-
-        let nested = respond(&device, &format!("/{compra}/topics/items/topic.json")).await;
-        assert_eq!(nested.status(), StatusCode::OK);
-        device.close().await;
+        assert_eq!(page.status(), StatusCode::OK);
+        assert_eq!(page.headers()[header::CONTENT_TYPE], "text/html");
+        let missing = served(&format!("/{tool_id}/nope.js"), None, None);
+        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
     }
 
-    #[tokio::test(flavor = "multi_thread")]
-    async fn serves_the_tool_api_inside_every_tool() {
-        let (device, compra) = with_tool().await;
-        let response = respond(&device, &format!("/{compra}/__api.js")).await;
-        assert_eq!(response.status(), StatusCode::OK);
-        assert_eq!(response.body().as_slice(), TOOL_API.as_bytes());
-        device.close().await;
+    #[test]
+    fn a_tool_may_load_from_its_own_folder_alone() {
+        let tool_id = NetworkId::of(b"compra");
+        let page = served(&format!("/{tool_id}/index.html"), Some(b""), None);
+        let policy = page.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        assert!(
+            policy.starts_with(&format!("default-src {FOLDERS_ROOT}/{tool_id}/ ")),
+            "{policy}"
+        );
+        let draft = served("/some-editor.draft/index.html", Some(b""), None);
+        let policy = draft.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        assert!(
+            policy.starts_with(&format!("default-src {FOLDERS_ROOT}/some-editor.draft/ ")),
+            "{policy}"
+        );
+    }
+
+    #[test]
+    fn no_folder_name_can_write_into_the_policy() {
+        assert!(parse("/a;script-src *.draft/index.html").is_none());
+        assert!(parse("/a b.render/index.html").is_none());
+        assert!(parse("/.draft/index.html").is_none());
+        assert!(parse("/../credentials.json").is_none());
+    }
+
+    #[test]
+    fn the_tool_api_is_in_every_folder() {
+        let api = served("/some-editor.render/__api.js", None, None);
+        assert_eq!(api.status(), StatusCode::OK);
+        assert_eq!(api.body().as_slice(), TOOL_API.as_bytes());
+    }
+
+    #[test]
+    fn a_blob_has_the_type_it_was_stored_as_or_looks_like() {
+        let tool_id = NetworkId::of(b"compra");
+        let blob = |hash: &str| format!("/{tool_id}/__blobs/{hash}");
+        let hash = BlobHash::of(b"a picture").to_string();
+        let said = served(&blob(&hash), Some(b"a picture"), Some("image/png"));
+        assert_eq!(said.headers()[header::CONTENT_TYPE], "image/png");
+        let sniffed = served(&blob(&hash), Some(b"<svg/>"), Some(""));
+        assert_eq!(sniffed.headers()[header::CONTENT_TYPE], "image/svg+xml");
+        assert!(parse(&blob("nope")).is_none());
+    }
+
+    #[test]
+    fn a_rendered_page_gets_the_probe() {
+        let page = served(
+            "/some-editor.render/index.html",
+            Some(b"<h1>Hola</h1>"),
+            None,
+        );
+        let probe = format!("<script>{RENDER_PROBE}</script>");
+        assert!(page.body().starts_with(probe.as_bytes()));
+        let draft = served(
+            "/some-editor.draft/index.html",
+            Some(b"<h1>Hola</h1>"),
+            None,
+        );
+        assert_eq!(draft.body().as_slice(), b"<h1>Hola</h1>");
     }
 
     #[test]
@@ -290,57 +306,5 @@ mod tests {
     #[test]
     fn the_probe_never_ends_its_own_script() {
         assert!(!RENDER_PROBE.to_ascii_lowercase().contains("</script"));
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn what_no_check_renders_is_not_found() {
-        let (device, _) = with_tool().await;
-        let response = respond(&device, "/some-editor.render/index.html").await;
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
-        // The tool API and Framework7 are there as in any tool.
-        let api = respond(&device, "/some-editor.render/__api.js").await;
-        assert_eq!(api.status(), StatusCode::OK);
-        device.close().await;
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn a_missing_file_or_tool_is_not_found() {
-        let (device, compra) = with_tool().await;
-        let response = respond(&device, &format!("/{compra}/nope.js")).await;
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
-        let no_tool = respond(&device, "/../credentials.json").await;
-        assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
-        let not_installed = NetworkId::of(b"some other tool");
-        let no_tool = respond(&device, &format!("/{not_installed}/index.html")).await;
-        assert_eq!(no_tool.status(), StatusCode::NOT_FOUND);
-        device.close().await;
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    async fn serves_blobs_inside_every_tool_with_the_type_they_were_stored_as() {
-        let (device, compra) = with_tool().await;
-        // A tool shows blobs while it is open.
-        let node = device.tools.open(compra).await.unwrap();
-        let picture = node
-            .store_blob(b"a picture".to_vec(), "image/png", None)
-            .await;
-        let picture = picture.unwrap();
-        // Stored without saying what it is.
-        let drawing = node.store_blob(b"<svg/>".to_vec(), "", None).await.unwrap();
-        let served =
-            async |hash: String| respond(&device, &format!("/{compra}/__blobs/{hash}")).await;
-
-        let shown = served(picture.to_string()).await;
-        assert_eq!(shown.body().as_slice(), b"a picture");
-        assert_eq!(shown.headers()[header::CONTENT_TYPE], "image/png");
-        let sniffed = served(drawing.to_string()).await;
-        assert_eq!(sniffed.headers()[header::CONTENT_TYPE], "image/svg+xml");
-
-        // Not here yet, or never: the tool may try again.
-        let missing = served(BlobHash::of(b"elsewhere").to_string()).await;
-        assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-        let nonsense = served("nope".to_string()).await;
-        assert_eq!(nonsense.status(), StatusCode::NOT_FOUND);
-        device.close().await;
     }
 }

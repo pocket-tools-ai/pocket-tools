@@ -426,6 +426,10 @@ impl Editors {
         shown.files().files().get(path).cloned()
     }
 
+    pub fn edited_tool(&self, editor_id: &str) -> Option<NetworkId> {
+        self.session(editor_id).ok()?.tool_id
+    }
+
     /// A blob the draft stored in the editor's stand-in backend.
     pub async fn draft_blob(
         &self,
