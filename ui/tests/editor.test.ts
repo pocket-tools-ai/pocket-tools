@@ -1,24 +1,170 @@
-// The tool editor's conversation, with an app that the test stands in for:
-// what is said as a request runs, ends, is stopped, or is refused for want
-// of a plan.
+// The tool editor's conversation and its coding agent's loop, against a
+// stand-in for the agent gateway that speaks the Messages API's stream, and
+// an app the test stands in for: what is said as a request runs, ends, is
+// stopped, or is refused for want of a plan; that a change is done only
+// once it passes the check; and what the model is sent.
+import type { UIMessage } from '@tanstack/ai';
 import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { type ServerResponse, createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, beforeEach, test } from 'node:test';
 
 import { backend } from '../src/lib/backend.ts';
-import type { Change } from '../src/lib/bindings.ts';
+import type { Asked, JsonValue } from '../src/lib/bindings.ts';
 import { Access } from '../src/lib/editor/access.svelte.ts';
+import { MAX_TURNS, forTheModel } from '../src/lib/editor/coding-agent.ts';
 import { Conversation } from '../src/lib/editor/conversation.svelte.ts';
 import { m } from '../src/lib/paraglide/messages.js';
+import { queryClient } from '../src/lib/queries/client.ts';
+import { editorQueries } from '../src/lib/queries/editor.ts';
 
-/** What the app answers the next change with, once the test says so. */
-let change: PromiseWithResolvers<Change>;
+/** What the stand-in model does with one call. */
+type Answer =
+	| { says: string }
+	| { asks: string; input: object }
+	| { refuses: number; kind: string }
+	/** Begins to answer, and never goes on. */
+	| 'holds';
 
-beforeEach(() => {
-	change = Promise.withResolvers();
-	backend.editor.requestChange = () => change.promise;
+interface Call {
+	body: any;
+	hungUp: boolean;
+}
+
+const gateway = {
+	answers: [] as Answer[],
+	calls: [] as Call[],
+	/** Called with each call, before it is answered. */
+	until: Promise.resolve(),
+};
+
+function event(res: ServerResponse, type: string, data: object) {
+	res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
+}
+
+function streamed(
+	res: ServerResponse,
+	answer: Exclude<Answer, 'holds' | { refuses: number }>,
+) {
+	res.writeHead(200, { 'content-type': 'text/event-stream' });
+	event(res, 'message_start', {
+		message: {
+			id: 'msg',
+			type: 'message',
+			role: 'assistant',
+			content: [],
+			stop_reason: null,
+			usage: { input_tokens: 10, output_tokens: 1 },
+		},
+	});
+	const tool = 'asks' in answer;
+	const block = tool
+		? {
+				type: 'tool_use',
+				id: `toolu_${gateway.calls.length}`,
+				name: answer.asks,
+				input: {},
+			}
+		: { type: 'text', text: '' };
+	const delta = tool
+		? { type: 'input_json_delta', partial_json: JSON.stringify(answer.input) }
+		: { type: 'text_delta', text: answer.says };
+	event(res, 'content_block_start', { index: 0, content_block: block });
+	event(res, 'content_block_delta', { index: 0, delta });
+	event(res, 'content_block_stop', { index: 0 });
+	const stop_reason = tool ? 'tool_use' : 'end_turn';
+	event(res, 'message_delta', {
+		delta: { stop_reason },
+		usage: { output_tokens: 5 },
+	});
+	event(res, 'message_stop', {});
+	res.end();
+}
+
+const server = createServer(async (req, res) => {
+	let raw = '';
+	for await (const chunk of req) raw += chunk;
+	const call: Call = { body: JSON.parse(raw), hungUp: false };
+	gateway.calls.push(call);
+	res.on('close', () => (call.hungUp = !res.writableFinished));
+	await gateway.until;
+	const answer = gateway.answers.shift() ?? { says: 'Fet.' };
+	if (answer === 'holds') {
+		res.writeHead(200, { 'content-type': 'text/event-stream' });
+		return event(res, 'ping', {});
+	}
+	if ('refuses' in answer) {
+		res.writeHead(answer.refuses, { 'content-type': 'application/json' });
+		return res.end(JSON.stringify({ error: 'no', kind: answer.kind }));
+	}
+	streamed(res, answer);
+});
+await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+after(() => {
+	server.closeAllConnections();
+	server.close();
 });
 
-function editing() {
+/** What the app was asked to do on the attempt, in order. */
+let done: string[];
+/** What the app's check says of each change the model says it finished. */
+let failing: (string | null)[];
+let kept: JsonValue | null;
+/** Holds the app's edits until the test lets them go. */
+let editing: Promise<void>;
+
+beforeEach(() => {
+	gateway.answers = [];
+	gateway.calls = [];
+	gateway.until = Promise.resolve();
+	done = [];
+	failing = [];
+	kept = null;
+	editing = Promise.resolve();
+	backend.gateway.codingSession = async () => ({ url, session: 'maria' });
+	backend.gateway.fetch = globalThis.fetch;
+	const { attempt } = backend.editor;
+	attempt.begin = async (_, asked: Asked) => {
+		done.push(`begin ${asked.kind}`);
+		const inShort =
+			'request' in asked
+				? `Change request: ${asked.request}`
+				: 'question' in asked
+					? `Question: ${asked.question}`
+					: asked.kind;
+		const opening = `${inShort}\n\nThe tool's files now:\n- index.html (13 bytes)`;
+		return { instructions: 'You change a tool.', opening, inShort };
+	};
+	attempt.readFile = async (_, path) => {
+		done.push(`read ${path}`);
+		return '<h1>Hola</h1>';
+	};
+	attempt.editFile = async (_, path) => {
+		done.push(`edit ${path}`);
+		await editing;
+		return null;
+	};
+	attempt.listFiles = async () => '- index.html (13 bytes)';
+	attempt.failingCheck = async () => {
+		done.push('check');
+		return failing.shift() ?? null;
+	};
+	attempt.commit = async () => {
+		done.push('commit');
+		return { changed: true };
+	};
+	attempt.abort = async () => {
+		done.push('abort');
+	};
+	backend.editor.conversation = async () => kept;
+	backend.editor.keepConversation = async (_, conversation) => {
+		kept = conversation;
+		return null;
+	};
+});
+
+function anEditor() {
 	const access = new Access();
 	return { access, conversation: new Conversation('e1', access) };
 }
@@ -27,16 +173,33 @@ const said = (conversation: Conversation) =>
 	conversation.lines.map(({ from, text, awaiting }) => [from, text, awaiting]);
 
 /** Once everything that was answered has been taken in. */
-const settled = () => new Promise(resolve => setTimeout(resolve));
+const settled = () => new Promise(resolve => setTimeout(resolve, 20));
 
-async function send(conversation: Conversation, typed: string) {
-	conversation.typed = typed;
-	assert.ok(conversation.send());
-	await settled();
+async function until(what: string, holds: () => boolean) {
+	for (let tries = 0; tries < 200; tries++) {
+		if (holds()) return;
+		await settled();
+	}
+	assert.fail(`never: ${what}`);
 }
 
+/** The messages a call to the model was sent, as role and text. */
+const sent = (call: Call) =>
+	call.body.messages.map((message: any) => [
+		message.role,
+		(Array.isArray(message.content)
+			? message.content
+			: [{ type: 'text', text: message.content }]
+		)
+			.map((block: any) => block.text ?? block.type)
+			.join(' | '),
+	]);
+
 test('what is typed waits for its answer in the conversation, and nothing else is sent meanwhile', async () => {
-	const { conversation } = editing();
+	const { conversation } = anEditor();
+	let answer!: () => void;
+	gateway.until = new Promise(resolve => (answer = resolve));
+	gateway.answers = [{ says: 'Fet.' }];
 	conversation.typed = ' Una llista ';
 	assert.ok(conversation.send());
 
@@ -50,40 +213,159 @@ test('what is typed waits for its answer in the conversation, and nothing else i
 	assert.ok(!conversation.send());
 	await assert.rejects(conversation.ask('question', 'què té?'));
 
-	change.resolve({ said: 'Fet.', changed: true, name: 'Llista' });
-	await settled();
+	await until('the model is called', () => gateway.calls.length === 1);
+	answer();
+	await until('it is answered', () => conversation.running === undefined);
 
-	assert.equal(conversation.running, undefined);
 	assert.deepEqual(said(conversation), [
 		['person', 'Una llista', undefined],
 		['agent', 'Fet.', undefined],
 	]);
+	assert.deepEqual(done, ['begin change', 'check', 'commit']);
+	const call = gateway.calls[0];
+	assert.equal(call.body.stream, true);
+	assert.deepEqual(sent(call), [
+		[
+			'user',
+			"Change request: Una llista\n\nThe tool's files now:\n- index.html (13 bytes)",
+		],
+	]);
 });
 
-test('a stopped change says so, and whoever asked is told nothing changed', async () => {
-	const { conversation } = editing();
+test('a change is not done until what it changed passes the check', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [{ says: 'Fet.' }, { says: 'Ara sí.' }];
+	failing = [
+		'The check does not pass, so the person cannot see this change yet.',
+	];
+
+	const answered = await conversation.ask('change', 'cal més d\x27una lletra');
+
+	assert.equal(answered, 'Ara sí.');
+	assert.deepEqual(done, ['begin change', 'check', 'check', 'commit']);
+	const told = sent(gateway.calls[1]);
+	assert.deepEqual(told.at(-2), ['assistant', 'Fet.']);
+	assert.deepEqual(told.at(-1), [
+		'user',
+		'The check does not pass, so the person cannot see this change yet.',
+	]);
+	assert.deepEqual(said(conversation), [['agent', 'Ara sí.', undefined]]);
+});
+
+test('what the model asks for is done on the attempt, and shows while it is', async () => {
+	const { conversation } = anEditor();
+	let edited!: () => void;
+	editing = new Promise(resolve => (edited = resolve));
+	gateway.answers = [
+		{
+			asks: 'edit_file',
+			input: { path: 'index.html', old: 'Hola', new: 'Llista' },
+		},
+		{ says: 'El títol ara diu Llista.' },
+	];
+
+	const asking = conversation.ask('change', 'que digui Llista');
+	await until('the edit is under way', () => done.includes('edit index.html'));
+
+	assert.deepEqual(said(conversation), [
+		['agent', m.editor_step_editing({ path: 'index.html' }), 'change'],
+	]);
+	edited();
+	assert.equal(await asking, 'El títol ara diu Llista.');
+	// What the tool did is the next thing the model reads.
+	const results = gateway.calls[1].body.messages.at(-1).content;
+	assert.equal(results[0].type, 'tool_result');
+	assert.equal(results[0].content, 'done');
+	assert.deepEqual(
+		gateway.calls[0].body.tools.map((tool: any) => tool.name),
+		[
+			'list_files',
+			'read_file',
+			'start_from_template',
+			'write_file',
+			'edit_file',
+			'delete_file',
+			'check',
+		],
+	);
+});
+
+test('a question is offered only the tools that read', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [{ says: 'Diu Hola.' }];
+
+	assert.equal(await conversation.ask('question', 'què diu?'), 'Diu Hola.');
+
+	assert.deepEqual(
+		gateway.calls[0].body.tools.map((tool: any) => tool.name),
+		['list_files', 'read_file'],
+	);
+});
+
+test('a stopped change hangs up on the model, says so, and whoever asked is told nothing changed', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = ['holds'];
+
 	const asked = conversation.ask('change', 'verd');
-	change.reject('stopped');
+	await until('the model is called', () => gateway.calls.length === 1);
+	conversation.stop();
 
 	await assert.rejects(asked, /The person stopped it/);
 	assert.deepEqual(said(conversation), [
 		['agent', m.editor_stopped(), undefined],
 	]);
 	assert.equal(conversation.running, undefined);
+	assert.ok(done.includes('abort'));
+	assert.ok(!done.includes('commit'));
+	await until('the gateway is hung up on', () => gateway.calls[0].hungUp);
+	// The next request knows nothing of it.
+	gateway.answers = [{ says: 'Diu Hola.' }];
+	await conversation.ask('question', 'què diu?');
+	assert.deepEqual(sent(gateway.calls[1]), [
+		[
+			'user',
+			"Question: què diu?\n\nThe tool's files now:\n- index.html (13 bytes)",
+		],
+	]);
+});
+
+test('a change that never finishes is dropped after so many turns', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = Array.from({ length: MAX_TURNS + 5 }, () => ({
+		asks: 'list_files',
+		input: {},
+	}));
+
+	await assert.rejects(
+		conversation.ask('change', 'trenca-ho'),
+		/too many steps/,
+	);
+
+	assert.equal(gateway.calls.length, MAX_TURNS);
+	assert.ok(done.includes('abort'));
+	assert.ok(!done.includes('commit'));
 });
 
 test('what was typed without a plan is back in the text box while the plan is offered', async () => {
-	const { conversation, access } = editing();
-	change.reject('unpaid');
-	await send(conversation, 'Una llista');
+	const { conversation, access } = anEditor();
+	gateway.answers = [{ refuses: 402, kind: 'unpaid' }];
+	conversation.typed = 'Una llista';
+	assert.ok(conversation.send());
 
-	assert.equal(access.offering, 'plan');
+	await until('the plan is offered', () => access.offering === 'plan');
+	await until(
+		'the request is taken back',
+		() => conversation.typed === 'Una llista',
+	);
+
 	assert.deepEqual(said(conversation), []);
-	assert.equal(conversation.typed, 'Una llista');
+	// Nothing is asked again.
+	assert.equal(gateway.calls.length, 1);
+	assert.ok(done.includes('abort'));
 });
 
 test('whoever was refused hears whether what was missing is there, once the offer is answered', async () => {
-	const { conversation, access } = editing();
+	const { conversation, access } = anEditor();
 	const granted = conversation.refused('unpaid');
 	const again = conversation.refused('unpaid');
 	assert.equal(conversation.refused('stopped'), undefined);
@@ -95,46 +377,154 @@ test('whoever was refused hears whether what was missing is there, once the offe
 	assert.deepEqual([await granted, await again], [false, false]);
 });
 
+test('a question gets what came before in short, a change gets it whole', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [
+		{ asks: 'read_file', input: { path: 'index.html' } },
+		{ says: 'El títol ara diu Llista.' },
+		{ says: 'Diu Llista.' },
+		{ says: 'Res a canviar.' },
+	];
+
+	await conversation.ask('change', 'que el títol digui Llista');
+	await conversation.ask('question', 'i ara què diu?');
+	await conversation.ask('change', 'deixa-ho així');
+
+	// The person sees each answer, whatever the model was sent.
+	assert.deepEqual(said(conversation), [
+		['agent', 'El títol ara diu Llista.', undefined],
+		['agent', 'Diu Llista.', undefined],
+		['agent', 'Res a canviar.', undefined],
+	]);
+	assert.deepEqual(sent(gateway.calls[2]), [
+		['user', 'Change request: que el títol digui Llista'],
+		['assistant', 'El títol ara diu Llista.'],
+		[
+			'user',
+			"Question: i ara què diu?\n\nThe tool's files now:\n- index.html (13 bytes)",
+		],
+	]);
+	const toChange = gateway.calls[3].body.messages;
+	assert.ok(
+		toChange.some((message: any) =>
+			message.content.some?.((block: any) => block.type === 'tool_use'),
+		),
+	);
+	assert.equal(toChange.length, 7);
+});
+
+test('the oldest requests shrink to what was asked and answered past the budget', () => {
+	const opening = (
+		id: string,
+		inShort: string,
+		answered?: string,
+	): UIMessage => ({
+		id,
+		role: 'user',
+		parts: [{ type: 'text', content: `${inShort} and every file` }],
+		metadata: {
+			opening: {
+				asked: 'change',
+				inShort,
+				ended: answered ? { answered } : undefined,
+			},
+		},
+	});
+	const answer = (id: string, text: string): UIMessage => ({
+		id,
+		role: 'assistant',
+		parts: [{ type: 'text', content: text }],
+	});
+	const messages = [
+		opening('1', 'Change request: a', 'A fet.'),
+		answer('1a', 'x'.repeat(300)),
+		answer('1b', 'A fet.'),
+		opening('2', 'Change request: b'),
+		answer('2a', 'never answered'),
+		opening('3', 'Change request: c', 'C fet.'),
+		answer('3a', 'C fet.'),
+		opening('4', 'Change request: d'),
+	];
+
+	const shaped = forTheModel(messages, 200);
+
+	assert.deepEqual(
+		shaped.map(message =>
+			message.parts.map(part => (part as any).content).join(),
+		),
+		[
+			'Change request: a',
+			'A fet.',
+			'Change request: c and every file',
+			'C fet.',
+			'Change request: d and every file',
+		],
+	);
+});
+
+test('the conversation is kept with the draft, and comes back with it', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [{ says: 'Fet.' }];
+	conversation.say('agent', 'Quina eina fem avui?');
+	await conversation.ask('change', 'una llista', 'una llista');
+	await until('it is kept', () => kept !== null);
+
+	const again = anEditor().conversation;
+	await until('it comes back', () => again.lines.length === 3);
+
+	assert.deepEqual(said(again), [
+		['agent', 'Quina eina fem avui?', undefined],
+		['person', 'una llista', undefined],
+		['agent', 'Fet.', undefined],
+	]);
+});
+
 test('a change request whose introduction is refused, and stays so, is introduced no further', async () => {
-	const { conversation, access } = editing();
-	const steps: string[] = [];
-	backend.editor.describeChangeRequest = async () => {
-		steps.push('describe');
-		throw 'signed-out';
-	};
-	backend.editor.resolveConflicts = async () => {
-		steps.push('resolve');
-		return { change: null, leftOut: [] };
-	};
+	const { conversation, access } = anEditor();
+	gateway.answers = [{ refuses: 401, kind: 'signed_out' }];
 
 	const introducing = conversation.introduceRequest();
-	await settled();
+	await until('sign-in is offered', () => access.offering === 'sign-in');
 	assert.equal(conversation.running, 'introduction');
-	assert.equal(access.offering, 'sign-in');
 	await access.offered(false);
 	await introducing;
 
-	assert.deepEqual(steps, ['describe']);
+	assert.deepEqual(
+		done.filter(step => step.startsWith('begin')),
+		['begin description'],
+	);
 	assert.deepEqual(said(conversation), []);
 	assert.equal(conversation.running, undefined);
 });
 
-test('a step of the introduction refused until someone signs in runs again once they have', async () => {
-	const { conversation, access } = editing();
-	let signedIn = false;
-	backend.editor.describeChangeRequest = async () => {
-		if (!signedIn) throw 'signed-out';
-		return 'Canvia el nom.';
+test('a step of the introduction refused until someone signs in runs again once they have, and what it could not bring over is said', async () => {
+	const { conversation, access } = anEditor();
+	queryClient.setQueryData(editorQueries.draft('e1').queryKey, {
+		name: 'Compra',
+		mode: 'tryingRequest',
+		changed: true,
+		blank: false,
+		files: 'hash',
+		conflicts: ['index.html'],
+	});
+	gateway.answers = [
+		{ refuses: 401, kind: 'signed_out' },
+		{ says: 'Canvia el nom.' },
+		{ says: 'No he pogut.' },
+	];
+	backend.editor.attempt.commit = async () => {
+		done.push('commit');
+		return { changed: false };
 	};
-	backend.editor.resolveConflicts = async () => ({ change: null, leftOut: [] });
 
 	const introducing = conversation.introduceRequest();
-	await settled();
-	signedIn = true;
+	await until('sign-in is offered', () => access.offering === 'sign-in');
 	await access.offered(true);
 	await introducing;
 
 	assert.deepEqual(said(conversation), [
 		['agent', 'Canvia el nom.', undefined],
+		['agent', 'No he pogut.', undefined],
+		['agent', m.editor_request_left_out({ files: 'index.html' }), undefined],
 	]);
 });

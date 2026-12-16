@@ -80,6 +80,9 @@ impl Refusal {
 impl IntoResponse for Refusal {
     fn into_response(self) -> Response {
         let body = json!({ "error": self.words(), "kind": self });
-        (self.status(), Json(body)).into_response()
+        // The Messages API's clients ask again on some of these statuses
+        // unless told not to: asking again changes nothing here.
+        let not_again = [("x-should-retry", "false")];
+        (self.status(), not_again, Json(body)).into_response()
     }
 }

@@ -16,7 +16,7 @@ use axum::{
     response::Response,
     routing::get,
 };
-use common::{Ledger, Provider, Signer, buy, paying, post_as, said, serve, sign_in};
+use common::{Ledger, Provider, Signer, buy, coding_call, paying, said, serve, sign_in};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite::Message};
@@ -264,9 +264,7 @@ async fn a_talk_goes_on_while_a_coding_call_holds_back_the_rest_of_the_credits()
     let changing = {
         let (gateway, maria) = (gateway.clone(), maria.clone());
         let asked = json!({ "messages": [{ "role": "user", "content": "Hola" }] });
-        tokio::spawn(async move {
-            post_as(&format!("{gateway}/coding/messages"), Some(&maria), &asked).await
-        })
+        tokio::spawn(async move { coding_call(&gateway, Some(&maria), &asked).await })
     };
     tokio::time::sleep(Duration::from_millis(300)).await;
 

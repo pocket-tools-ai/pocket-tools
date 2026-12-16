@@ -2,11 +2,10 @@
 //! editor's models: who is signed in there, and what is asked of it besides
 //! the coding model's calls.
 
-use std::{sync::Arc, time::Duration};
+use std::{sync::Mutex, time::Duration};
 
 use reqwest::StatusCode;
 use serde_json::{Value, json};
-use tool_editor::{GatewayModel, Model, Session};
 
 /// How long the agent gateway may take to sign someone in or take a plan.
 const PATIENCE: Duration = Duration::from_secs(30);
@@ -29,7 +28,7 @@ pub struct AgentGateway {
     /// The session of whoever is signed in, as the gateway gave it out: it
     /// goes with every call there, and the gateway takes what the models
     /// cost from that person's plan.
-    session: Session,
+    session: Mutex<Option<String>>,
 }
 
 impl AgentGateway {
@@ -38,7 +37,7 @@ impl AgentGateway {
         AgentGateway {
             url: url.map(|url| url.trim_end_matches('/').to_string()),
             http: reqwest::Client::new(),
-            session: Arc::default(),
+            session: Mutex::default(),
         }
     }
 
@@ -53,11 +52,14 @@ impl AgentGateway {
             .clone()
     }
 
-    /// The coding model behind the gateway, called as whoever is signed in
-    /// at the time.
-    pub fn model(&self) -> Option<Arc<dyn Model>> {
-        let model = GatewayModel::new(self.url.as_deref()?, self.session.clone());
-        Some(Arc::new(model))
+    /// What it takes to call the coding model through the gateway, as
+    /// whoever is signed in now: the gateway answers the Messages API at
+    /// its own path.
+    pub fn coding_session(&self) -> Result<CodingSession, GatewayError> {
+        Ok(CodingSession {
+            url: self.url()?.to_string(),
+            session: self.session(),
+        })
     }
 
     /// Asks the gateway for something as whoever is signed in: a `GET`
@@ -142,6 +144,12 @@ impl AgentGateway {
 pub struct Credits {
     pub left: u64,
     pub renews: Option<u64>,
+}
+
+#[derive(serde::Serialize, specta::Type)]
+pub struct CodingSession {
+    pub url: String,
+    pub session: Option<String>,
 }
 
 #[derive(serde::Serialize, specta::Type)]

@@ -69,7 +69,6 @@ impl From<EditorsError> for CommandError {
     fn from(error: EditorsError) -> Self {
         match error {
             EditorsError::Tools(error) => error.into(),
-            EditorsError::NoGateway => told(CommandError::NoGateway, error),
             error => told(CommandError::Editor, error),
         }
     }

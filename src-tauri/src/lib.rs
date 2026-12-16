@@ -132,7 +132,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     app.manage(tools);
     let gateway = agent_gateway::AgentGateway::new(agent_gateway_url());
-    let (editors, mut asked_to_render) = editors::Editors::new(gateway.model()).rendering();
+    let (editors, mut asked_to_render) = editors::Editors::default().rendering();
     app.manage(editors);
     let renders_in = app.handle().clone();
     tauri::async_runtime::spawn(async move {
@@ -221,6 +221,9 @@ pub fn run() {
     builder
         .manage(opened_files)
         .plugin(tauri_plugin_fs::init())
+        // The tool editor's coding agent calls the agent gateway from the
+        // launcher's window, past what a webview may fetch.
+        .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_deep_link::init())
         // Whoever uses the tool editor's models signs in with the phone's

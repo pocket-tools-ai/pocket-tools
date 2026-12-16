@@ -68,16 +68,6 @@ export const commands = {
 	 *  data.
 	 */
 	openChangeRequest: (toolId: string, changeRequest: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("open_change_request", { toolId, changeRequest }, options),
-	/**
-	 *  Has the coding agent tell the author what the change request the editor
-	 *  tries does, from its files. Changes nothing.
-	 */
-	describeChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("describe_change_request", { editorId }, options),
-	/**
-	 *  Has the coding agent bring over what a change request and the newest
-	 *  version both changed: the first change of an editor trying a request.
-	 */
-	resolveConflicts: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Resolved>>("resolve_conflicts", { editorId }, options),
 	/**  Turns down the change request the editor tries, and closes the editor. */
 	declineChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("decline_change_request", { editorId }, options),
 	/**
@@ -92,15 +82,44 @@ export const commands = {
 	 */
 	renameDraft: (editorId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("rename_draft", { editorId, name }, options),
 	/**
-	 *  Has the coding agent change the draft as asked. Resolves once the change
-	 *  passes every check, with what to tell the person; fails with `stopped`
-	 *  if `stop_request` cut it short, and the draft is then as it was.
+	 *  Begins what is asked of the coding agent on a copy of the draft, in
+	 *  place of anything asked before that did not finish. Resolves with what
+	 *  the coding model is sent first.
 	 */
-	requestChange: (editorId: string, request: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Change>>("request_change", { editorId, request }, options),
-	/**  Has the coding agent answer a question about the tool, changing nothing. */
-	askQuestion: (editorId: string, question: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("ask_question", { editorId, question }, options),
-	/**  Stops the change or the question that runs in the editor. */
-	stopRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("stop_request", { editorId }, options),
+	attemptBegin: (editorId: string, asked: Asked, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Begun>>("attempt_begin", { editorId, asked }, options),
+	/**  Every file of the tool, with its size. */
+	attemptListFiles: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_files", { editorId }, options),
+	attemptReadFile: (editorId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_file", { editorId, path }, options),
+	/**  Makes a blank tool a copy of a template. Resolves with its files. */
+	attemptStartFromTemplate: (editorId: string, template: Template, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_start_from_template", { editorId, template }, options),
+	attemptWriteFile: (editorId: string, path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_write_file", { editorId, path, contents }, options),
+	/**  Replaces the one place `old` is in the file with `replacement`. */
+	attemptEditFile: (editorId: string, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, path, old, replacement }, options),
+	attemptDeleteFile: (editorId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_delete_file", { editorId, path }, options),
+	/**
+	 *  Runs every check a tool must pass on the attempt. Resolves with the
+	 *  report, for the coding model; fails with `stopped` if the attempt is
+	 *  dropped meanwhile.
+	 */
+	attemptCheck: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_check", { editorId }, options),
+	/**
+	 *  What to tell the coding model when what its attempt changed does not
+	 *  pass the check; nothing if it passes, or nothing changed.
+	 */
+	attemptFailingCheck: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("attempt_failing_check", { editorId }, options),
+	/**  The request finished: the attempt's files become the draft's. */
+	attemptCommit: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Committed>>("attempt_commit", { editorId }, options),
+	/**
+	 *  Drops the attempt at the request that runs: nothing of it stays, and a
+	 *  tool still at work on it stops.
+	 */
+	attemptAbort: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("attempt_abort", { editorId }, options),
+	/**
+	 *  What the interface kept of the editor's conversation, which lasts as
+	 *  long as the draft.
+	 */
+	conversation: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Value | null>("conversation", { editorId }, options),
+	keepConversation: (editorId: string, conversation: Value | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_conversation", { editorId, conversation }, options),
 	/**
 	 *  The person is done: the draft becomes one edit of the tool, or a new
 	 *  tool. Resolves with what became of it, or nothing if nothing was changed.
@@ -113,6 +132,12 @@ export const commands = {
 	 *  agent's check, as `request` asked.
 	 */
 	draftRendered: (request: number, page: PageShown, options?: InvokeOptions) => __TAURI_INVOKE<void>("draft_rendered", { request, page }, options),
+	/**
+	 *  What it takes to call the coding model through the agent gateway, as
+	 *  whoever is signed in now: the interface runs the tool editor's coding
+	 *  agent.
+	 */
+	codingSession: (options?: InvokeOptions) => __TAURI_INVOKE<CodingSession>("coding_session", undefined, options),
 	/**  What it takes to talk to the voice model through the agent gateway. */
 	voiceSession: (options?: InvokeOptions) => __TAURI_INVOKE<VoiceSession>("voice_session", undefined, options),
 	/**
@@ -161,14 +186,26 @@ export const events = {
 /* Types */
 export type Access = "read" | "write" | "manage";
 
-/**  What came of a change request. */
-export type Change = {
-	/**  What the model says it did, for the person. */
-	said: string,
-	/**  Whether the draft is other than before. */
-	changed: boolean,
-	/**  What the tool is called after it. */
-	name: string,
+/**  What the interface asks the coding agent. */
+export type Asked = { kind: "change"; request: string } | { kind: "question"; question: string } | 
+/**  What the change request the editor tries does, from its files. */
+{ kind: "description" } | 
+/**
+ *  The change request's side of the files it and the newest version
+ *  both changed, brought into the draft. Only once: they are then as
+ *  the newest version has them, unless this finishes.
+ */
+{ kind: "resolution" };
+
+/**
+ *  What the coding model is sent first for a request: its instructions,
+ *  and the request with what it needs to begin.
+ */
+export type Begun = {
+	instructions: string,
+	opening: string,
+	/**  The request alone, which it is told of it when it comes up again. */
+	inShort: string,
 };
 
 export type ChangeRequestInfo = {
@@ -197,6 +234,11 @@ export type Changed =
  */
 export type Checked = { kind: "pending"; pendingId: string; name: string; icon: number[]; iconType: string } | { kind: "alreadyInstalled"; toolId: string };
 
+export type CodingSession = {
+	url: string,
+	session: string | null,
+};
+
 /**
  *  What a command fails with: what kind of failure, for the interface to
  *  act on, and its message, which it shows.
@@ -215,6 +257,11 @@ export type CommandError = { kind: "unknownTool"; message: string } | { kind: "n
 { kind: "editor"; message: string } | 
 /**  Something on this device or on the way to another did not work. */
 { kind: "failed"; message: string };
+
+export type Committed = {
+	/**  Whether the draft is other than before. */
+	changed: boolean,
+};
 
 /**
  *  `renews` is in milliseconds since the epoch; none without a plan that
@@ -373,20 +420,6 @@ export type RenderReport = {
 /**  Where a change request stands. */
 export type RequestState = "waiting" | "accepted" | "declined";
 
-/**
- *  What came of bringing over the files a change request and the newest
- *  version both changed.
- */
-export type Resolved = {
-	/**  What the coding agent did, if it was asked to. */
-	change: Change | null,
-	/**
-	 *  The files whose side of the request did not come over: they are as
-	 *  the newest version has them.
-	 */
-	leftOut: string[],
-};
-
 export type ShownDraft = {
 	name: string,
 	mode: EditorMode,
@@ -399,6 +432,11 @@ export type ShownDraft = {
 	blank: boolean,
 	/**  Its files, which the draft is shown anew from each time they change. */
 	files: string,
+	/**
+	 *  The files a change request being tried and the newest version both
+	 *  changed, still for the coding agent to bring over.
+	 */
+	conflicts: string[],
 };
 
 /**
@@ -406,6 +444,12 @@ export type ShownDraft = {
  *  tool editor, or of the page a tool editor's check renders.
  */
 export type Target = ({ tool: string }) & { editor?: never; render?: never } | ({ editor: string }) & { render?: never; tool?: never } | ({ render: string }) & { editor?: never; tool?: never };
+
+/**
+ *  What a tool can be started as. The coding agent's `start_from_template`
+ *  says what each suits.
+ */
+export type Template = "app" | "game" | "page";
 
 /**  A tool's change requests, as this device is concerned with them. */
 export type ToolChangeRequests = {

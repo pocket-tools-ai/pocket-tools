@@ -1,23 +1,26 @@
-use std::time::Duration;
+use std::{convert::Infallible, time::Duration};
 
 use axum::{
     Json,
+    body::{Body, Bytes},
     extract::State,
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
-use serde::Deserialize;
+use futures_util::StreamExt;
 use serde_json::{Map, Value, json};
+use tokio::sync::mpsc;
 
 use crate::{
     AppState,
+    credits::Payer,
     models::{CODING, CodingUsage},
     refusal::Refusal,
     session,
 };
 
 /// What a phone may say in a call. The rest is the gateway's to say (which
-/// model, with what key) or nobody's (streaming, server-side tools).
+/// model, with what key, that it streams) or nobody's (server-side tools).
 const RELAYED: [&str; 4] = ["system", "messages", "tools", "tool_choice"];
 /// The `anthropic-version` whose answers the app reads.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
@@ -27,9 +30,14 @@ const MAX_TOKENS: u64 = 32_000;
 const MIN_TOKENS: u64 = 1_000;
 // What a call reads is only known once the model has read it. Before, it
 // is guessed from its size at about what English and code take a token,
-// and priced as written to the cache, the dearest way to read.
+// and priced as written to the cache, the dearest way to read. What a call
+// cut off wrote is guessed the same way from what came back of it.
 const BYTES_A_TOKEN: u64 = 4;
+/// How long the model may think before it starts answering.
 const PATIENCE: Duration = Duration::from_secs(300);
+/// The provider pings while it thinks: an answer that says nothing for this
+/// long has broken off.
+const SILENCE: Duration = Duration::from_secs(120);
 
 /// Whether every tool offered is one the phone runs itself: a name, a
 /// description and a schema. The provider's own tools, which it runs and
@@ -43,22 +51,26 @@ fn own_tools(tools: &Value) -> bool {
 
 /// What one call is charged once it ends.
 enum Cost {
-    Nothing,
     Used(CodingUsage),
     /// What it was let in for: the model may have read and written that
     /// much, and did not say.
     AtMost,
 }
 
-#[derive(Deserialize)]
-struct Answered {
-    usage: CodingUsage,
+async fn charge(payer: Option<Payer>, cost: Cost) {
+    let Some(payer) = payer else { return };
+    let credits = match cost {
+        Cost::Used(usage) => CODING.credits_for(&usage),
+        Cost::AtMost => payer.reserved(),
+    };
+    payer.charge(credits).await;
 }
 
-/// Relays one call to the coding model's Messages API, and its answer back
-/// as it came, errors too, for whoever is signed in and holds a plan with
-/// credits left; what the answer cost is taken from them. A call goes on
-/// if the phone goes away, and is paid for all the same.
+/// Relays one call to the coding model's Messages API, at the API's own
+/// path, and streams its answer back event by event as it comes, errors
+/// too, for whoever is signed in and holds a plan with credits left. What
+/// the answer cost is taken from them once it ends. A phone that hangs up
+/// hangs up on the provider too, and pays for what was written until then.
 pub(crate) async fn messages(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -80,6 +92,7 @@ pub(crate) async fn messages(
         }
     }
     call.insert("model".to_string(), CODING.name.into());
+    call.insert("stream".to_string(), true.into());
     // Each call repeats the conversation so far: it is read from the cache.
     call.insert("cache_control".to_string(), json!({ "type": "ephemeral" }));
     let asked_tokens = asked
@@ -110,47 +123,29 @@ pub(crate) async fn messages(
     };
     call.insert("max_tokens".to_string(), max_tokens.into());
 
-    // Its own task, so that a phone that goes away does not take the
-    // charge with it.
-    let made = tokio::spawn(async move {
-        let (answered, cost) = relay(&state, &call).await;
-        if let Some(payer) = payer {
-            let credits = match cost {
-                Cost::Nothing => 0,
-                Cost::Used(usage) => CODING.credits_for(&usage),
-                Cost::AtMost => payer.reserved(),
-            };
-            payer.charge(credits).await;
-        }
-        answered
-    });
-    made.await
-        .unwrap_or_else(|panicked| std::panic::resume_unwind(panicked.into_panic()))
-}
-
-async fn relay(state: &AppState, call: &Map<String, Value>) -> (Result<Response, Refusal>, Cost) {
+    // A phone that hangs up before the provider answers drops this, which
+    // hangs up on the provider: nothing came back, and nothing is charged.
     let coding = &state.config.coding;
-    let sent = state
+    let sending = state
         .http
         .post(format!("{}/v1/messages", coding.api_url))
         .header("x-api-key", coding.api_key.as_deref().unwrap_or_default())
         .header("anthropic-version", ANTHROPIC_VERSION)
-        .timeout(PATIENCE)
-        .json(call)
-        .send()
-        .await;
-    let answer = match sent {
-        Ok(answer) => answer,
-        Err(why) => {
+        .json(&call)
+        .send();
+    let answer = match tokio::time::timeout(PATIENCE, sending).await {
+        Ok(Ok(answer)) => answer,
+        // Unconnected, it read nothing.
+        Ok(Err(why)) if why.is_connect() => {
             tracing::warn!("the coding model could not be reached: {why}");
-            // Unconnected, it read nothing. Past that it may have read and
-            // written, and billed for it, without the answer coming back.
-            let cost = if why.is_connect() {
-                Cost::Nothing
-            } else {
-                Cost::AtMost
-            };
-            return (Err(Refusal::CodingModelUnreachable), cost);
+            return Err(Refusal::CodingModelUnreachable);
+        }
+        // Past that it may have read and written, and billed for it,
+        // without the answer coming back.
+        unanswered => {
+            tracing::warn!("the coding model did not answer: {unanswered:?}");
+            charge(payer, Cost::AtMost).await;
+            return Err(Refusal::CodingModelUnreachable);
         }
     };
     let status = StatusCode::from_u16(answer.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
@@ -158,28 +153,117 @@ async fn relay(state: &AppState, call: &Map<String, Value>) -> (Result<Response,
     // from here these would mean it is signed out, or has no plan.
     if matches!(status.as_u16(), 401..=403) {
         tracing::error!(%status, "the coding model refused the gateway itself");
-        return (Err(Refusal::CodingModelRefusesTheGateway), Cost::Nothing);
+        return Err(Refusal::CodingModelRefusesTheGateway);
     }
-    let body = match answer.bytes().await {
-        Ok(body) => body,
-        Err(why) => {
-            tracing::warn!("the coding model's answer broke off: {why}");
-            return (Err(Refusal::CodingModelUnreachable), Cost::AtMost);
-        }
-    };
-    let cost = if status.is_success() {
-        match serde_json::from_slice::<Answered>(&body) {
-            Ok(answered) => Cost::Used(answered.usage),
-            Err(why) => {
-                tracing::warn!("the coding model answered without its usage: {why}");
-                Cost::AtMost
-            }
-        }
-    } else {
+    if !status.is_success() {
         // The provider bills for no call it refuses.
         tracing::warn!(%status, "the coding model refused a call");
-        Cost::Nothing
-    };
-    let answered = (status, [(header::CONTENT_TYPE, "application/json")], body);
-    (Ok(answered.into_response()), cost)
+        let body = answer.bytes().await.unwrap_or_default();
+        return Ok((status, [(header::CONTENT_TYPE, "application/json")], body).into_response());
+    }
+
+    let (relaying, mut relayed) = mpsc::channel::<Result<Bytes, Infallible>>(32);
+    // Its own task, so that the charge is made however the phone leaves.
+    tokio::spawn(async move {
+        let mut payer = payer;
+        let mut events = answer.bytes_stream();
+        let mut read = StreamedUsage::default();
+        loop {
+            let next = tokio::select! {
+                () = relaying.closed() => break,
+                next = tokio::time::timeout(SILENCE, events.next()) => next,
+            };
+            let Ok(Some(Ok(bytes))) = next else { break };
+            read.read(&bytes);
+            // Before its end goes out: whoever reads an answer to its end
+            // then sees what is left after it.
+            if read.ended {
+                charge(payer.take(), read.cost()).await;
+            }
+            if relaying.send(Ok(bytes)).await.is_err() {
+                break;
+            }
+        }
+        // Leaving the rest unread hangs up on the provider, which stops
+        // writing.
+        drop(events);
+        charge(payer, read.cost()).await;
+    });
+    let body = Body::from_stream(futures_util::stream::poll_fn(move |cx| {
+        relayed.poll_recv(cx)
+    }));
+    let headers = [
+        (header::CONTENT_TYPE, "text/event-stream"),
+        (header::CACHE_CONTROL, "no-cache"),
+    ];
+    Ok((headers, body).into_response())
+}
+
+/// What a streamed answer says it used, read as it goes by: `message_start`
+/// says what it read, `message_delta` what it wrote, `message_stop` that it
+/// ended.
+#[derive(Default)]
+struct StreamedUsage {
+    unended_line: Vec<u8>,
+    usage: Option<CodingUsage>,
+    written_bytes: u64,
+    ended: bool,
+}
+
+impl StreamedUsage {
+    fn read(&mut self, bytes: &[u8]) {
+        self.unended_line.extend_from_slice(bytes);
+        while let Some(end) = self.unended_line.iter().position(|byte| *byte == b'\n') {
+            let line: Vec<u8> = self.unended_line.drain(..=end).collect();
+            let data = line.strip_prefix(b"data:");
+            if let Some(event) = data.and_then(|data| serde_json::from_slice(data).ok()) {
+                self.event(&event);
+            }
+        }
+    }
+
+    fn event(&mut self, event: &Value) {
+        match event["type"].as_str() {
+            Some("message_start") => {
+                self.usage = serde_json::from_value(event["message"]["usage"].clone()).ok();
+            }
+            // Its counts are the call's so far, not what was added.
+            Some("message_delta") => {
+                let Some(usage) = &mut self.usage else { return };
+                let said = |field: &str| event["usage"][field].as_u64();
+                usage.output_tokens = said("output_tokens").unwrap_or(usage.output_tokens);
+                usage.input_tokens = said("input_tokens").unwrap_or(usage.input_tokens);
+                if let Some(tokens) = said("cache_creation_input_tokens") {
+                    usage.cache_creation_input_tokens = Some(tokens);
+                }
+                if let Some(tokens) = said("cache_read_input_tokens") {
+                    usage.cache_read_input_tokens = Some(tokens);
+                }
+            }
+            Some("content_block_delta") => {
+                for field in ["text", "partial_json", "thinking"] {
+                    if let Some(written) = event["delta"][field].as_str() {
+                        self.written_bytes += written.len() as u64;
+                    }
+                }
+            }
+            Some("message_stop") => self.ended = true,
+            _ => {}
+        }
+    }
+
+    fn cost(&self) -> Cost {
+        match self.usage {
+            // It may have read and written without a word of it coming back.
+            None => Cost::AtMost,
+            Some(usage) if self.ended => Cost::Used(usage),
+            // Cut off before it said all it wrote: about what came back.
+            Some(usage) => Cost::Used(CodingUsage {
+                output_tokens: usage
+                    .output_tokens
+                    .max(self.written_bytes.div_ceil(BYTES_A_TOKEN)),
+                ..usage
+            }),
+        }
+    }
 }

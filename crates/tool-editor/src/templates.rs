@@ -9,9 +9,31 @@ use tool::{MANIFEST_PATH, Manifest, ToolBundle};
 
 static TEMPLATES: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../templates");
 
-/// Every template a tool can be started from, oldest first.
-/// `start_from_template`'s description says what each suits.
-pub const TEMPLATE_NAMES: [&str; 3] = ["app", "game", "page"];
+/// What a tool can be started as. The coding agent's `start_from_template`
+/// says what each suits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum Template {
+    App,
+    Game,
+    Page,
+}
+
+impl Template {
+    pub const ALL: [Template; 3] = [Template::App, Template::Game, Template::Page];
+
+    pub(crate) fn folder(self) -> &'static str {
+        match self {
+            Template::App => "app",
+            Template::Game => "game",
+            Template::Page => "page",
+        }
+    }
+
+    pub fn files(self) -> BTreeMap<String, Vec<u8>> {
+        files_in(self.folder()).expect("the app carries every template")
+    }
+}
 
 /// What a tool is before anything was asked of it: a name, an icon with its
 /// first letter, and a page that shows the name. The first change request
@@ -47,14 +69,6 @@ fn files_in(folder: &str) -> Option<BTreeMap<String, Vec<u8>>> {
     let mut files = BTreeMap::new();
     gather(dir, dir.path(), &mut files);
     Some(files)
-}
-
-/// Every file of the template called `name`.
-pub fn template(name: &str) -> Option<BTreeMap<String, Vec<u8>>> {
-    if !TEMPLATE_NAMES.contains(&name) {
-        return None;
-    }
-    files_in(name)
 }
 
 fn escaped(text: &str) -> String {
@@ -118,6 +132,10 @@ mod tests {
             .filter(|folder| *folder != BLANK)
             .collect();
         folders.sort_unstable();
-        assert_eq!(folders, TEMPLATE_NAMES);
+        let offered: Vec<&str> = Template::ALL
+            .iter()
+            .map(|template| template.folder())
+            .collect();
+        assert_eq!(folders, offered);
     }
 }

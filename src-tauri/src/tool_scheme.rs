@@ -97,7 +97,7 @@ mod tests {
     }
 
     async fn respond(device: &Device, uri_path: &str) -> Response<Vec<u8>> {
-        super::respond(&device.tools, &Editors::new(None), uri_path).await
+        super::respond(&device.tools, &Editors::default(), uri_path).await
     }
 
     #[tokio::test(flavor = "multi_thread")]

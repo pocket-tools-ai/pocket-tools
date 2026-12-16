@@ -1,18 +1,15 @@
 mod common;
 
-use std::{
-    sync::{Arc, Mutex, atomic::Ordering},
-    time::Duration,
-};
+use std::{sync::atomic::Ordering, time::Duration};
 
 use agent_gateway::router;
 use axum::http::StatusCode;
 use common::{
-    DESKTOP_CLIENT_ID, Ledger, Provider, RENEWS_AT, Signer, buy, free_coding_config, get_as,
-    paying, post_as, post_json, said, serve, sign_in,
+    DESKTOP_CLIENT_ID, Ledger, Provider, RENEWS_AT, Signer, buy, coding_call, free_coding_config,
+    get_as, paying, post_as, post_json, said, serve, sign_in,
 };
+use futures_util::StreamExt;
 use serde_json::{Value, json};
-use tool_editor::{EditorError, GatewayModel, Message, Model, ModelError, Request};
 
 /// A gateway whose coding model is `provider`, for whoever signs in, with
 /// their plans' credits in `ledger`.
@@ -23,11 +20,15 @@ async fn gateway(provider: &Provider, ledger: &Ledger) -> String {
     serve(router(config)).await
 }
 
-/// A coding call as whoever this session is for: how it went, and what was
-/// answered.
+fn hola() -> Value {
+    json!({ "messages": [{ "role": "user", "content": "Hola" }] })
+}
+
+/// A coding call as whoever this session is for, read to its end: how it
+/// went, and the refusal it was, if it was one.
 async fn call(gateway: &str, session: Option<&str>) -> (StatusCode, Value) {
-    let asked = json!({ "messages": [{ "role": "user", "content": "Hola" }] });
-    post_as(&format!("{gateway}/coding/messages"), session, &asked).await
+    let (status, answer) = coding_call(gateway, session, &hola()).await;
+    (status, serde_json::from_str(&answer).unwrap_or_default())
 }
 
 /// A refusal of the gateway's, as it answers it.
@@ -71,6 +72,22 @@ async fn a_call_nobody_pays_for_never_reaches_the_model() {
     );
 
     assert!(provider.calls().is_empty());
+}
+
+#[tokio::test]
+async fn a_refusal_tells_the_messages_apis_clients_not_to_ask_again() {
+    let (provider, ledger) = (Provider::default(), Ledger::default());
+    let gateway = gateway(&provider, &ledger).await;
+
+    let refused = reqwest::Client::new()
+        .post(format!("{gateway}/v1/messages?beta=true"))
+        .json(&hola())
+        .send()
+        .await
+        .unwrap();
+
+    assert_eq!(refused.status(), 401);
+    assert_eq!(refused.headers()["x-should-retry"], "false");
 }
 
 #[tokio::test]
@@ -200,7 +217,7 @@ async fn a_call_may_write_only_as_much_as_the_credits_left_pay_for() {
     assert_eq!(call(&gateway, Some(&maria)).await.0, StatusCode::OK);
     assert_eq!(ledger.credits(&ledger.customer()), Some(100));
     // What it reads is less than a credit.
-    assert_eq!(max_tokens(&provider), [1_593, 1_293]);
+    assert_eq!(max_tokens(&provider), [1_592, 1_292]);
 
     // A hundred credits left pay for fewer tokens than a call is worth.
     assert_eq!(
@@ -277,7 +294,7 @@ async fn what_a_call_under_way_reserved_is_not_lent_to_another() {
     let answer = || said(json!([]), 1000, 100);
     let provider =
         Provider::answering(vec![answer(), answer(), answer()]).slowly(Duration::from_millis(300));
-    // What is left after one whole call pays for 7,983 tokens of another,
+    // What is left after one whole call pays for 7,982 tokens of another,
     // on top of what it reads.
     let (gateway, ledger, maria) = with_a_plan(&provider, A_WHOLE_CALL + 799).await;
 
@@ -286,7 +303,7 @@ async fn what_a_call_under_way_reserved_is_not_lent_to_another() {
     assert_eq!((one.0, other.0), (StatusCode::OK, StatusCode::OK));
     let mut let_write = max_tokens(&provider);
     let_write.sort();
-    assert_eq!(let_write, [7_983, 32_000]);
+    assert_eq!(let_write, [7_982, 32_000]);
     // Once both ended, what they reserved is free again.
     assert_eq!(call(&gateway, Some(&maria)).await.0, StatusCode::OK);
     assert_eq!(max_tokens(&provider)[2], 32_000);
@@ -320,24 +337,54 @@ async fn a_call_that_failed_or_that_the_phone_left_frees_what_it_reserved() {
     assert_eq!(went, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(ledger.credits(&ledger.customer()), Some(A_WHOLE_CALL));
 
-    // A phone that goes away leaves the call to the gateway, which takes
-    // what it cost once it ends.
-    let asked = json!({ "messages": [{ "role": "user", "content": "Hola" }] });
+    // A phone that goes away before the model answers hangs up on it:
+    // nothing came back, and nothing is charged.
     let left = reqwest::Client::new()
-        .post(format!("{gateway}/coding/messages"))
+        .post(format!("{gateway}/v1/messages"))
         .bearer_auth(&maria)
         .timeout(Duration::from_millis(50))
-        .json(&asked)
+        .json(&hola())
         .send()
         .await;
     assert!(left.is_err());
     tokio::time::sleep(Duration::from_millis(600)).await;
-    assert_eq!(ledger.credits(&ledger.customer()), Some(A_WHOLE_CALL - 30));
+    assert_eq!(ledger.credits(&ledger.customer()), Some(A_WHOLE_CALL));
 
     assert_eq!(call(&gateway, Some(&maria)).await.0, StatusCode::OK);
     let let_write = max_tokens(&provider);
     assert_eq!(let_write[0], 32_000);
     assert!(let_write[1..].iter().all(|tokens| *tokens > 31_000));
+}
+
+#[tokio::test]
+async fn a_phone_that_stops_an_answer_hangs_up_on_the_model_and_pays_for_what_was_written() {
+    // Read 1,000 tokens, and would write a thousand times ten.
+    let words =
+        vec![json!({ "type": "text", "text": "forty bytes of text, more or less, ok. " }); 1000];
+    let provider = Provider::answering(vec![said(json!(words), 1000, 10_000)])
+        .writing_every(Duration::from_millis(20));
+    let (gateway, ledger, maria) = with_a_plan(&provider, 10_000).await;
+
+    let mut answer = reqwest::Client::new()
+        .post(format!("{gateway}/v1/messages?beta=true"))
+        .bearer_auth(&maria)
+        .json(&hola())
+        .send()
+        .await
+        .unwrap()
+        .bytes_stream();
+    for _ in 0..30 {
+        answer.next().await.unwrap().unwrap();
+    }
+    drop(answer);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+
+    assert!(provider.was_hung_up_on());
+    // 20 credits for what it read, and a tenth of one for each token of
+    // the ten or so blocks of about ten tokens that came back: far from
+    // the 3,201 a whole call may cost, or the 1,020 of the whole answer.
+    let charged = 10_000 - ledger.credits(&ledger.customer()).unwrap();
+    assert!((21..=40).contains(&charged), "charged {charged}");
 }
 
 #[tokio::test]
@@ -387,42 +434,6 @@ async fn what_the_provider_refuses_the_gateway_for_is_not_the_phones_doing() {
     assert_eq!(call(&gateway, None).await.0, StatusCode::BAD_GATEWAY);
     assert_eq!(call(&gateway, None).await.0, StatusCode::BAD_GATEWAY);
 }
-
-#[tokio::test]
-async fn the_agents_model_brings_the_session_and_knows_why_a_call_is_refused() {
-    let provider = Provider::answering(vec![said(
-        json!([{ "type": "text", "text": "Fet" }]),
-        1000,
-        100,
-    )]);
-    let (google, ledger) = (Signer::google(), Ledger::whose_plans_give(500));
-    let gateway = gateway(&provider, &ledger).await;
-    let ask = async |session: Option<String>| {
-        let model = GatewayModel::new(&gateway, Arc::new(Mutex::new(session)));
-        let messages = [Message::user("Hola")];
-        let request = Request {
-            system: "You change a tool.",
-            tools: &[],
-            messages: &messages,
-        };
-        model.respond(request).await
-    };
-
-    assert_eq!(ask(None).await, Err(ModelError::SignedOut));
-    let maria = sign_in(&gateway, &google, "maria").await;
-    assert_eq!(ask(Some(maria.clone())).await, Err(ModelError::Unpaid));
-    buy(&gateway, &maria, "token-1").await;
-    assert!(ask(Some(maria)).await.is_ok());
-    assert_eq!(ledger.credits(&ledger.customer()), Some(470));
-
-    // The words the interface asks to sign in, and offers the plan, at.
-    assert_eq!(
-        EditorError::from(ModelError::SignedOut).to_string(),
-        "signed-out"
-    );
-    assert_eq!(EditorError::from(ModelError::Unpaid).to_string(), "unpaid");
-}
-
 #[tokio::test]
 async fn whoever_is_signed_in_can_ask_what_their_plan_has_left_and_when_it_renews() {
     let provider = Provider::answering(vec![said(json!([]), 1000, 100)]);

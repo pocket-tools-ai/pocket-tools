@@ -4,13 +4,25 @@ use std::time::Duration;
 
 use agent_gateway::{Config, RateLimit, router};
 use axum::http::StatusCode;
-use common::{Provider, free_coding_config, post_json, said, serve};
+use common::{Provider, coding_call, events_of, free_coding_config, said, serve, streamed};
+use futures_util::StreamExt;
 use serde_json::{Value, json};
-use tool_editor::{Block, GatewayModel, Message, Model, ModelError, Request, Session};
 
 /// A gateway whose coding model is `provider`; gives the gateway's URL.
 async fn gateway_coding_with(provider: &Provider) -> String {
     serve(router(free_coding_config(provider).await)).await
+}
+
+/// What the Messages API's clients send, as TanStack AI's adapter does.
+fn asked() -> Value {
+    json!({
+        "model": "the-dearest-model",
+        "max_tokens": 1_000_000,
+        "stream": true,
+        "system": "You change a tool.",
+        "messages": [{ "role": "user", "content": [{ "type": "text", "text": "Hola",
+            "cache_control": { "type": "ephemeral" } }] }],
+    })
 }
 
 #[tokio::test]
@@ -22,20 +34,11 @@ async fn a_coding_call_is_made_with_the_gateways_key_and_model() {
     )]);
     let gateway = gateway_coding_with(&provider).await;
 
-    let (status, answer) = post_json(
-        &format!("{gateway}/coding/messages"),
-        &json!({
-            "model": "the-dearest-model",
-            "max_tokens": 1_000_000,
-            "stream": true,
-            "system": "You change a tool.",
-            "messages": [{ "role": "user", "content": "Hola" }],
-        }),
-    )
-    .await;
+    let (status, answer) = coding_call(&gateway, None, &asked()).await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(answer["content"][0]["text"], "Hola");
+    let events = events_of(&answer);
+    assert_eq!(events[2]["delta"]["text"], "Hola");
     let call = &provider.calls()[0];
     assert_eq!(call.headers["x-api-key"], "the-secret-key");
     assert_eq!(call.headers["anthropic-version"], "2023-06-01");
@@ -46,11 +49,60 @@ async fn a_coding_call_is_made_with_the_gateways_key_and_model() {
         json!({
             "model": "claude-sonnet-5-5",
             "max_tokens": 32_000,
+            "stream": true,
             "cache_control": { "type": "ephemeral" },
             "system": "You change a tool.",
-            "messages": [{ "role": "user", "content": "Hola" }],
+            "messages": asked()["messages"],
         })
     );
+}
+
+#[tokio::test]
+async fn a_streamed_answer_comes_back_as_it_is_written_and_as_it_was_written() {
+    let thinking = json!({ "type": "thinking", "thinking": "…", "signature": "abc" });
+    let answer = said(
+        json!([
+            thinking,
+            { "type": "text", "text": "Miro" },
+            { "type": "tool_use", "id": "call-1", "name": "list_files", "input": {} },
+        ]),
+        0,
+        0,
+    );
+    let provider =
+        Provider::answering(vec![answer.clone()]).writing_every(Duration::from_millis(50));
+    let gateway = gateway_coding_with(&provider).await;
+
+    let answered = reqwest::Client::new()
+        .post(format!("{gateway}/v1/messages?beta=true"))
+        .json(&asked())
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(answered.headers()["content-type"], "text/event-stream");
+    let mut events = answered.bytes_stream();
+    // The first event comes before the provider is done.
+    let first = tokio::time::timeout(Duration::from_millis(200), events.next()).await;
+    let mut all = String::from_utf8(first.unwrap().unwrap().unwrap().to_vec()).unwrap();
+    assert!(all.starts_with("event: message_start"), "{all}");
+    while let Some(bytes) = events.next().await {
+        all += std::str::from_utf8(&bytes.unwrap()).unwrap();
+    }
+
+    assert_eq!(all, streamed(&answer.1).concat());
+}
+
+#[tokio::test]
+async fn what_the_provider_refuses_comes_back_in_its_own_words() {
+    let refusal =
+        json!({ "type": "error", "error": { "type": "rate_limit_error", "message": "slow down" } });
+    let provider = Provider::answering(vec![(StatusCode::TOO_MANY_REQUESTS, refusal.clone())]);
+    let gateway = gateway_coding_with(&provider).await;
+
+    let (status, answer) = coding_call(&gateway, None, &asked()).await;
+
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(serde_json::from_str::<Value>(&answer).unwrap(), refusal);
 }
 
 #[tokio::test]
@@ -60,8 +112,8 @@ async fn only_tools_the_phone_runs_itself_reach_the_coding_model() {
     let own = json!({ "name": "list_files", "description": "Lists files", "input_schema": { "type": "object" } });
     let call = |tools: Value| {
         let body = json!({ "messages": [{ "role": "user", "content": "Hola" }], "tools": tools });
-        let url = format!("{gateway}/coding/messages");
-        async move { post_json(&url, &body).await.0 }
+        let gateway = gateway.clone();
+        async move { coding_call(&gateway, None, &body).await.0 }
     };
 
     // One the provider would run, and bill for, is not passed on.
@@ -71,88 +123,6 @@ async fn only_tools_the_phone_runs_itself_reach_the_coding_model() {
 
     assert_eq!(call(json!([own])).await, StatusCode::OK);
     assert_eq!(provider.calls()[0].body["tools"], json!([own]));
-}
-
-#[tokio::test]
-async fn the_agents_model_talks_to_the_coding_model_through_the_gateway() {
-    let thinking = json!({ "type": "thinking", "thinking": "…", "signature": "abc" });
-    let provider = Provider::answering(vec![
-        said(
-            json!([
-                thinking,
-                { "type": "tool_use", "id": "call-1", "name": "list_files", "input": {} },
-            ]),
-            0,
-            0,
-        ),
-        (
-            StatusCode::OK,
-            json!({ "content": [{ "type": "text", "text": "Massa ll" }], "stop_reason": "max_tokens" }),
-        ),
-        (
-            StatusCode::TOO_MANY_REQUESTS,
-            json!({ "type": "error", "error": { "type": "rate_limit_error", "message": "slow down" } }),
-        ),
-    ]);
-    let model = GatewayModel::new(&gateway_coding_with(&provider).await, Session::default());
-    let mut messages = vec![Message::user("Quins fitxers hi ha?")];
-    let ask = async |messages: &[Message]| {
-        let request = Request {
-            system: "You change a tool.",
-            tools: &[],
-            messages,
-        };
-        model.respond(request).await
-    };
-
-    let first = ask(&messages).await.unwrap();
-
-    assert_eq!(
-        first,
-        [
-            Block::Opaque(thinking.clone()),
-            Block::ToolUse {
-                id: "call-1".to_string(),
-                name: "list_files".to_string(),
-                input: json!({}),
-            },
-        ]
-    );
-
-    // What the model thought goes back as it came, with what the tool said.
-    messages.push(Message {
-        role: tool_editor::Role::Assistant,
-        content: first,
-    });
-    messages.push(Message {
-        role: tool_editor::Role::User,
-        content: vec![Block::ToolResult {
-            tool_use_id: "call-1".to_string(),
-            content: "- index.html (13 bytes)".to_string(),
-            is_error: false,
-        }],
-    });
-    assert_eq!(ask(&messages).await, Err(ModelError::CutShort));
-    let sent = &provider.calls()[1].body["messages"];
-    assert_eq!(sent[1]["content"][0], thinking);
-    assert_eq!(
-        sent[2]["content"][0],
-        json!({
-            "type": "tool_result",
-            "tool_use_id": "call-1",
-            "content": "- index.html (13 bytes)",
-            "is_error": false,
-        })
-    );
-
-    // A refusal comes through in the provider's own words.
-    assert_eq!(
-        ask(&messages).await,
-        Err(ModelError::Refused {
-            status: 429,
-            message: "slow down".to_string(),
-        })
-    );
 }
 
 #[tokio::test]
@@ -166,8 +136,9 @@ async fn a_gateway_without_keys_says_what_is_not_set_up() {
     };
     assert_eq!(answer.status(), StatusCode::SERVICE_UNAVAILABLE);
 
-    let (status, answer) = post_json(&format!("{gateway}/coding/messages"), &json!({})).await;
+    let (status, answer) = coding_call(&gateway, None, &json!({})).await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+    let answer: Value = serde_json::from_str(&answer).unwrap();
     assert_eq!(
         answer["error"],
         "the coding model is not set up on this gateway"
@@ -184,13 +155,8 @@ async fn one_client_can_only_call_so_often() {
     };
     let gateway = serve(router(config)).await;
     let call = || async {
-        let response = reqwest::Client::new()
-            .post(format!("{gateway}/coding/messages"))
-            .json(&json!({ "messages": [] }))
-            .send()
-            .await
-            .unwrap();
-        response.status().as_u16()
+        let asked = json!({ "messages": [] });
+        coding_call(&gateway, None, &asked).await.0.as_u16()
     };
 
     assert_eq!([call().await, call().await, call().await], [200, 200, 429]);

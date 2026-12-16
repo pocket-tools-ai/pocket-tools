@@ -19,7 +19,9 @@
 		"security": {
 			"capabilities": [
 				"main-capability",
-				"share-capability"
+				"share-capability",
+				"coding-capability",
+				"notifications-capability"
 			]
 		}
 	},

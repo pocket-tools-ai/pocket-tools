@@ -1,19 +1,22 @@
-//! What the tool editor's screen asks for. The voice model's two calls end
-//! up here, as `request_change` and `ask_question`.
+//! What the tool editor's screen asks for. The interface runs the coding
+//! agent's loop; the `attempt_*` commands are what the model's tools do,
+//! on the attempt at the request that runs.
 
+use serde_json::Value;
 use tauri::{AppHandle, State};
 use tool::{NetworkId, OpHash};
+use tool_editor::Template;
 
 use super::{CommandError, changing_tools};
 use crate::{
     changed::{Changed, Mutated, tell},
-    editors::{Editors, Finished, OpenedEditor, Resolved, ShownDraft},
+    editors::{Asked, Begun, Committed, Editors, Finished, OpenedEditor, ShownDraft},
     renders::PageShown,
     tools::Tools,
 };
 
-/// Whether a command asks the coding model, whose cost the agent gateway
-/// takes from the plan of whoever is signed in.
+/// Whether a request to the coding model ended, whose cost the agent
+/// gateway took from the plan of whoever is signed in.
 #[derive(PartialEq)]
 enum Model {
     Asked,
@@ -21,7 +24,7 @@ enum Model {
 }
 
 /// Answers with what `work` gives and what it changed: of the tools, of the
-/// draft as it is shown, and of the credits left if it asked the model.
+/// draft as it is shown, and of the credits left if the model was asked.
 async fn editing<T, E>(
     app: &AppHandle,
     tools: &Tools,
@@ -90,7 +93,7 @@ pub async fn rename_draft(
     editor_id: String,
     name: String,
 ) -> Result<Mutated<String>, CommandError> {
-    let renaming = editors.rename(&editor_id, &name);
+    let renaming = async { editors.rename(&editor_id, &name) };
     editing(
         &app,
         &tools,
@@ -102,41 +105,180 @@ pub async fn rename_draft(
     .await
 }
 
-/// Has the coding agent change the draft as asked. Resolves once the change
-/// passes every check, with what to tell the person; fails with `stopped`
-/// if `stop_request` cut it short, and the draft is then as it was.
+/// Begins what is asked of the coding agent on a copy of the draft, in
+/// place of anything asked before that did not finish. Resolves with what
+/// the coding model is sent first.
 #[tauri::command]
 #[specta::specta]
-pub async fn request_change(
+pub async fn attempt_begin(
     app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
-    request: String,
-) -> Result<Mutated<tool_editor::Change>, CommandError> {
-    let changing = editors.request_change(&editor_id, &request);
-    editing(&app, &tools, &editors, &editor_id, Model::Asked, changing).await
+    asked: Asked,
+) -> Result<Mutated<Begun>, CommandError> {
+    let beginning = async { editors.begin(&editor_id, asked) };
+    editing(
+        &app,
+        &tools,
+        &editors,
+        &editor_id,
+        Model::NotAsked,
+        beginning,
+    )
+    .await
 }
 
-/// Has the coding agent answer a question about the tool, changing nothing.
+/// Every file of the tool, with its size.
 #[tauri::command]
 #[specta::specta]
-pub async fn ask_question(
+pub async fn attempt_list_files(
+    editors: State<'_, Editors>,
+    editor_id: String,
+) -> Result<String, CommandError> {
+    let listing = editors.attempt(&editor_id, async |attempt| Ok(attempt.list_files()));
+    Ok(listing.await?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_read_file(
+    editors: State<'_, Editors>,
+    editor_id: String,
+    path: String,
+) -> Result<String, CommandError> {
+    let reading = editors.attempt(&editor_id, async |attempt| attempt.read_file(&path));
+    Ok(reading.await?)
+}
+
+/// Makes a blank tool a copy of a template. Resolves with its files.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_start_from_template(
+    editors: State<'_, Editors>,
+    editor_id: String,
+    template: Template,
+) -> Result<String, CommandError> {
+    let starting = editors.attempt(&editor_id, async |attempt| {
+        attempt.start_from_template(template)
+    });
+    Ok(starting.await?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_write_file(
+    editors: State<'_, Editors>,
+    editor_id: String,
+    path: String,
+    contents: String,
+) -> Result<(), CommandError> {
+    let writing = editors.attempt(&editor_id, async |attempt| {
+        attempt.write_file(&path, &contents)
+    });
+    Ok(writing.await?)
+}
+
+/// Replaces the one place `old` is in the file with `replacement`.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_edit_file(
+    editors: State<'_, Editors>,
+    editor_id: String,
+    path: String,
+    old: String,
+    replacement: String,
+) -> Result<(), CommandError> {
+    let editing = editors.attempt(&editor_id, async |attempt| {
+        attempt.edit_file(&path, &old, &replacement)
+    });
+    Ok(editing.await?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_delete_file(
+    editors: State<'_, Editors>,
+    editor_id: String,
+    path: String,
+) -> Result<(), CommandError> {
+    let deleting = editors.attempt(&editor_id, async |attempt| attempt.delete_file(&path));
+    Ok(deleting.await?)
+}
+
+/// Runs every check a tool must pass on the attempt. Resolves with the
+/// report, for the coding model; fails with `stopped` if the attempt is
+/// dropped meanwhile.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_check(
+    editors: State<'_, Editors>,
+    editor_id: String,
+) -> Result<String, CommandError> {
+    let checking = editors.attempt(&editor_id, async |attempt| attempt.check().await);
+    Ok(checking.await?)
+}
+
+/// What to tell the coding model when what its attempt changed does not
+/// pass the check; nothing if it passes, or nothing changed.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_failing_check(
+    editors: State<'_, Editors>,
+    editor_id: String,
+) -> Result<Option<String>, CommandError> {
+    Ok(editors.failing_check(&editor_id).await?)
+}
+
+/// The request finished: the attempt's files become the draft's.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_commit(
     app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
-    question: String,
-) -> Result<Mutated<String>, CommandError> {
-    let asking = editors.ask(&editor_id, &question);
-    editing(&app, &tools, &editors, &editor_id, Model::Asked, asking).await
+) -> Result<Mutated<Committed>, CommandError> {
+    let committing = editors.commit(&editor_id);
+    editing(&app, &tools, &editors, &editor_id, Model::Asked, committing).await
 }
 
-/// Stops the change or the question that runs in the editor.
+/// Drops the attempt at the request that runs: nothing of it stays, and a
+/// tool still at work on it stops.
 #[tauri::command]
 #[specta::specta]
-pub fn stop_request(editors: State<'_, Editors>, editor_id: String) {
-    editors.stop(&editor_id);
+pub async fn attempt_abort(
+    app: AppHandle,
+    editors: State<'_, Editors>,
+    tools: State<'_, Tools>,
+    editor_id: String,
+) -> Result<Mutated<()>, CommandError> {
+    let dropping = async {
+        editors.drop_attempt(&editor_id);
+        Ok::<_, CommandError>(())
+    };
+    editing(&app, &tools, &editors, &editor_id, Model::Asked, dropping).await
+}
+
+/// What the interface kept of the editor's conversation, which lasts as
+/// long as the draft.
+#[tauri::command]
+#[specta::specta]
+pub fn conversation(
+    editors: State<'_, Editors>,
+    editor_id: String,
+) -> Result<Option<Value>, CommandError> {
+    Ok(editors.conversation(&editor_id)?)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn keep_conversation(
+    editors: State<'_, Editors>,
+    editor_id: String,
+    conversation: Option<Value>,
+) -> Result<(), CommandError> {
+    Ok(editors.keep_conversation(&editor_id, conversation)?)
 }
 
 /// The person is done: the draft becomes one edit of the tool, or a new
@@ -201,20 +343,6 @@ pub async fn open_change_request(
         .await?)
 }
 
-/// Has the coding agent bring over what a change request and the newest
-/// version both changed: the first change of an editor trying a request.
-#[tauri::command]
-#[specta::specta]
-pub async fn resolve_conflicts(
-    app: AppHandle,
-    editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
-    editor_id: String,
-) -> Result<Mutated<Resolved>, CommandError> {
-    let resolving = editors.resolve(&editor_id);
-    editing(&app, &tools, &editors, &editor_id, Model::Asked, resolving).await
-}
-
 /// Turns down the change request the editor tries, and closes the editor.
 #[tauri::command]
 #[specta::specta]
@@ -234,20 +362,6 @@ pub async fn decline_change_request(
         declining,
     )
     .await
-}
-
-/// Has the coding agent tell the author what the change request the editor
-/// tries does, from its files. Changes nothing.
-#[tauri::command]
-#[specta::specta]
-pub async fn describe_change_request(
-    app: AppHandle,
-    editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
-    editor_id: String,
-) -> Result<Mutated<String>, CommandError> {
-    let describing = editors.describe(&editor_id);
-    editing(&app, &tools, &editors, &editor_id, Model::Asked, describing).await
 }
 
 /// What the interface found when it rendered a draft for the coding

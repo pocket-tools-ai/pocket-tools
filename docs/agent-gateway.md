@@ -81,7 +81,7 @@ credits a week.
 | `POST /session` | Signs someone in: `{ provider, token }` in, `{ session }` out, where the provider is `google` or `apple`. `401` for a token they did not sign for this app, `502` if their keys could not be fetched. |
 | `POST /purchases` | Takes the plan a phone bought, `{ platform, token, product }`, for whoever is signed in, and passes it to RevenueCat, which checks it with the store, follows it there from then on, and gives the account its credits. `204`; `401` without a session; `400` for a store whose purchases the gateway has no key to pass on. |
 | `GET /credits` | What the plan of whoever is signed in has left, and when it renews: `{ left, renews }`, where `renews` is in milliseconds since the epoch, the soonest end of a period among the account's subscriptions that give access and renew, or `null`. `left` is what RevenueCat says now, less what is owed. `401` without a session, `503` while RevenueCat can't be asked. |
-| `POST /coding/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model and answers what it answered, errors too. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`; it picks the model, caps `max_tokens` at 32,000 and at what the credits left pay for, turns prompt caching on, and refuses tools the provider would run itself. `401` without a session, `402` without credits or with too few for 1,000 tokens, `502` if the provider refuses the gateway itself, `503` without a key, while RevenueCat can't be asked, or while an earlier call is owed. After the model answered, it counts the tokens of the answer and takes their price. |
+| `POST /v1/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model at the API's own path (`?beta=true` too, as its clients call it), and streams back what it answers event by event as it comes, errors too. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`; it picks the model, caps `max_tokens` at 32,000 and at what the credits left pay for, turns prompt caching on, and refuses tools the provider would run itself. `401` without a session, `402` without credits or with too few for 1,000 tokens, `502` if the provider refuses the gateway itself, `503` without a key, while RevenueCat can't be asked, or while an earlier call is owed. It reads the tokens used from the stream as it goes by, and takes their price once it ends. A refusal of the gateway's own says `x-should-retry: false`. |
 | `GET /voice/live` | A socket the phone talks to the voice model, the [Live API](https://ai.google.dev/api/live), through. The phone says `{ "session": … }` first, then the Live API's `setup`, whose tools may only be functions the phone answers itself; from then on everything is passed along both ways. The gateway opens the provider's socket with its key, says which model talks, and takes the price of the tokens the model reports as the talk goes on. It closes the socket with `4401` without a session, `4402` without credits or when they run out, `4400` if the talk began wrong, `1011` if the model can't be reached. `503` without a key. |
 | `GET /health` | `{ "status": "ok" }` |
 
@@ -114,8 +114,11 @@ in the gateway's log, never in the answer.
   read far more than guessed, or a talk's last turn, goes over.
 - **What a call is charged**: the tokens the answer says it used; nothing
   if the provider refused it or was never reached; and the most it was let
-  in for if the answer broke off or did not say. A call goes on when the
-  phone goes away, and is charged all the same.
+  in for if it never said what it read. A phone that hangs up (its Stop)
+  hangs up on the provider too, which stops writing: the call is charged
+  what it read and what came back until then, at four bytes a token, or
+  nothing if nothing came back yet. An answer silent for two minutes has
+  broken off, and is charged the same way.
 - **A charge RevenueCat does not take** is tried three times, a quarter of
   a second and then half a second apart. Then it is owed: the account's
   next call takes it first, and is refused with `503` until RevenueCat

@@ -31,7 +31,7 @@ export class LiveTalk {
 	private firstTalkPending = true;
 	private left = false;
 	/** The turns still being said, as lines of the conversation that grow. */
-	private turns: Partial<Record<Line['from'], number>> = {};
+	private turns: Partial<Record<Line['from'], string>> = {};
 	private draft: Draft;
 	private conversation: Conversation;
 

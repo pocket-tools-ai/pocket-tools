@@ -5,14 +5,20 @@
 use std::{
     collections::{HashMap, VecDeque},
     net::SocketAddr,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{
+        Arc, Mutex, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
 };
 
 use agent_gateway::{Config, Issuer, Paying, RateLimit, RevenueCat, SignIn};
 use axum::{
     Json, Router,
+    body::Body,
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
     routing::{get, post},
 };
 use jsonwebtoken::{
@@ -69,13 +75,77 @@ pub struct Call {
     pub body: Value,
 }
 
-/// Stands for a provider's API: answers what the test wrote for it, and
-/// keeps what it was sent.
+/// Stands for a provider's Messages API: answers what the test wrote for
+/// it, a message streamed event by event as the API streams it, and keeps
+/// what it was sent.
 #[derive(Clone, Default)]
 pub struct Provider {
     answers: Arc<Mutex<VecDeque<(StatusCode, Value)>>>,
     calls: Arc<Mutex<Vec<Call>>>,
-    thinks_for: std::time::Duration,
+    thinks_for: Duration,
+    writes_every: Duration,
+    hung_up_on: Arc<AtomicBool>,
+}
+
+/// Marks an answer dropped before its last event went out.
+struct HangUp {
+    hung_up_on: Arc<AtomicBool>,
+    finished: bool,
+}
+
+impl Drop for HangUp {
+    fn drop(&mut self) {
+        if !self.finished {
+            self.hung_up_on.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+fn event(data: Value) -> String {
+    let kind = data["type"].as_str().unwrap().to_string();
+    format!("event: {kind}\ndata: {data}\n\n")
+}
+
+/// A whole message of the Messages API as the events that stream it.
+pub fn streamed(message: &Value) -> Vec<String> {
+    let mut start = message.clone();
+    start["content"] = json!([]);
+    let usage = message.get("usage").cloned();
+    if let Some(usage) = &usage {
+        start["usage"] = json!({ "input_tokens": usage["input_tokens"], "output_tokens": 1 });
+    }
+    let mut events = vec![event(json!({ "type": "message_start", "message": start }))];
+    let content = message["content"].as_array().cloned().unwrap_or_default();
+    for (index, block) in content.into_iter().enumerate() {
+        let (began, delta) = match block["type"].as_str() {
+            Some("text") => (
+                json!({ "type": "text", "text": "" }),
+                json!({ "type": "text_delta", "text": block["text"] }),
+            ),
+            Some("tool_use") => (
+                json!({ "type": "tool_use", "id": block["id"], "name": block["name"], "input": {} }),
+                json!({ "type": "input_json_delta", "partial_json": block["input"].to_string() }),
+            ),
+            _ => (block, json!({ "type": "text_delta", "text": "" })),
+        };
+        events.push(event(
+            json!({ "type": "content_block_start", "index": index, "content_block": began }),
+        ));
+        events.push(event(
+            json!({ "type": "content_block_delta", "index": index, "delta": delta }),
+        ));
+        events.push(event(
+            json!({ "type": "content_block_stop", "index": index }),
+        ));
+    }
+    let mut ended =
+        json!({ "type": "message_delta", "delta": { "stop_reason": message["stop_reason"] } });
+    if let Some(usage) = usage {
+        ended["usage"] = json!({ "output_tokens": usage["output_tokens"] });
+    }
+    events.push(event(ended));
+    events.push(event(json!({ "type": "message_stop" })));
+    events
 }
 
 impl Provider {
@@ -87,9 +157,17 @@ impl Provider {
     }
 
     /// Answers each call only after `a_while`.
-    pub fn slowly(self, a_while: std::time::Duration) -> Self {
+    pub fn slowly(self, a_while: Duration) -> Self {
         Provider {
             thinks_for: a_while,
+            ..self
+        }
+    }
+
+    /// Streams each event of an answer `apart` from the one before.
+    pub fn writing_every(self, apart: Duration) -> Self {
+        Provider {
+            writes_every: apart,
             ..self
         }
     }
@@ -98,13 +176,18 @@ impl Provider {
         self.calls.lock().unwrap().clone()
     }
 
+    /// Whoever called left before the last event of an answer.
+    pub fn was_hung_up_on(&self) -> bool {
+        self.hung_up_on.load(Ordering::SeqCst)
+    }
+
     /// Serves at `path`; gives the URL to reach it at.
     pub async fn serve(&self, path: &str) -> String {
         async fn answer(
             State(provider): State<Provider>,
             headers: HeaderMap,
             Json(body): Json<Value>,
-        ) -> (StatusCode, Json<Value>) {
+        ) -> Response {
             provider.calls.lock().unwrap().push(Call { headers, body });
             tokio::time::sleep(provider.thinks_for).await;
             let (status, answer) = provider
@@ -113,7 +196,25 @@ impl Provider {
                 .unwrap()
                 .pop_front()
                 .expect("an answer for every call");
-            (status, Json(answer))
+            if status != StatusCode::OK {
+                return (status, Json(answer)).into_response();
+            }
+            let hang_up = HangUp {
+                hung_up_on: provider.hung_up_on.clone(),
+                finished: false,
+            };
+            let apart = provider.writes_every;
+            let events = futures_util::stream::unfold(
+                (streamed(&answer).into_iter(), hang_up),
+                move |(mut events, mut hang_up)| async move {
+                    tokio::time::sleep(apart).await;
+                    let next = events.next();
+                    hang_up.finished = next.is_none();
+                    Some((Ok::<_, std::io::Error>(next?), (events, hang_up)))
+                },
+            );
+            let streaming = [(header::CONTENT_TYPE, "text/event-stream")];
+            (streaming, Body::from_stream(events)).into_response()
         }
         let app = Router::new()
             .route(path, post(answer))
@@ -127,12 +228,40 @@ pub fn said(content: Value, read: u64, written: u64) -> (StatusCode, Value) {
     (
         StatusCode::OK,
         json!({
+            "type": "message",
             "role": "assistant",
             "content": content,
             "stop_reason": "end_turn",
             "usage": { "input_tokens": read, "output_tokens": written },
         }),
     )
+}
+
+/// The data of every event of a streamed answer.
+pub fn events_of(stream: &str) -> Vec<Value> {
+    let data = stream
+        .lines()
+        .filter_map(|line| line.strip_prefix("data: "));
+    data.map(|data| serde_json::from_str(data).unwrap())
+        .collect()
+}
+
+/// A coding call with this body, as whoever this session is for: how it
+/// went, and what was answered, a refusal's JSON or a stream's text.
+pub async fn coding_call(
+    gateway: &str,
+    session: Option<&str>,
+    body: &Value,
+) -> (StatusCode, String) {
+    let mut call = reqwest::Client::new()
+        .post(format!("{gateway}/v1/messages?beta=true"))
+        .json(body);
+    if let Some(session) = session {
+        call = call.bearer_auth(session);
+    }
+    let response = call.send().await.unwrap();
+    let status = StatusCode::from_u16(response.status().as_u16()).unwrap();
+    (status, response.text().await.unwrap())
 }
 
 /// The app's client ids at Google, for phones and for computers, and its

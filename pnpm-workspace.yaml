@@ -11,3 +11,10 @@ allowBuilds:
   # webdriverio's browser drivers; the e2e tests drive the app's own server.
   edgedriver: false
   geckodriver: false
+
+minimumReleaseAgeExclude:
+  - '@tanstack/ai-anthropic@1.4.1'
+  - '@tanstack/ai-client@1.6.0'
+  - '@tanstack/ai-svelte@1.5.0'
+  - '@tanstack/ai-utils@1.2.0'
+  - '@tanstack/ai@1.15.0'

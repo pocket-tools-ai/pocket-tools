@@ -4,29 +4,40 @@ import { mutate } from '../queries/client';
 import { ToolApi } from '../tool-api';
 import { toolFileUrl } from './tool-files';
 
-// The tool editor tells its failures apart by their message (`stopped`,
-// `signed-out`, `unpaid`) until it reads their kind.
+// The tool editor, and the voice model it passes them to, hear these
+// failures by their message. The attempt's fail typed: the coding agent
+// tells the model their message.
 export const editor = {
 	open: (toolId: string) => byMessage(commands.openEditor(toolId)),
 	create: (name: string) => byMessage(commands.createInEditor(name)),
 	renameDraft: (editorId: string, name: string) =>
 		byMessage(mutate(commands.renameDraft(editorId, name))),
-	requestChange: (editorId: string, request: string) =>
-		byMessage(mutate(commands.requestChange(editorId, request))),
-	askQuestion: (editorId: string, question: string) =>
-		byMessage(mutate(commands.askQuestion(editorId, question))),
-	stopRequest: (editorId: string) => byMessage(commands.stopRequest(editorId)),
 	finish: (editorId: string) =>
 		byMessage(mutate(commands.finishEditing(editorId))),
 	discard: (editorId: string) =>
 		byMessage(mutate(commands.discardEditing(editorId))),
 
+	/** What the coding agent's tools do, on the attempt at the request that
+	 * runs. */
+	attempt: {
+		begin: (...asked: Parameters<typeof commands.attemptBegin>) =>
+			mutate(commands.attemptBegin(...asked)),
+		listFiles: commands.attemptListFiles,
+		readFile: commands.attemptReadFile,
+		startFromTemplate: commands.attemptStartFromTemplate,
+		writeFile: commands.attemptWriteFile,
+		editFile: commands.attemptEditFile,
+		deleteFile: commands.attemptDeleteFile,
+		check: commands.attemptCheck,
+		failingCheck: commands.attemptFailingCheck,
+		commit: (editorId: string) => mutate(commands.attemptCommit(editorId)),
+		abort: (editorId: string) => mutate(commands.attemptAbort(editorId)),
+	},
+	conversation: commands.conversation,
+	keepConversation: commands.keepConversation,
+
 	openChangeRequest: (toolId: string, changeRequest: string) =>
 		byMessage(commands.openChangeRequest(toolId, changeRequest)),
-	describeChangeRequest: (editorId: string) =>
-		byMessage(mutate(commands.describeChangeRequest(editorId))),
-	resolveConflicts: (editorId: string) =>
-		byMessage(mutate(commands.resolveConflicts(editorId))),
 	declineChangeRequest: (editorId: string) =>
 		byMessage(mutate(commands.declineChangeRequest(editorId))),
 
