@@ -19,6 +19,8 @@
 	{disabled}
 	aria-label={declines ? m.editor_decline() : m.editor_close()}
 	data-testid={declines ? 'editor-decline' : 'editor-discard'}
+	// Back leaves a request being tried without declining it.
+	data-back={declines ? undefined : true}
 >
 	<MdiIcon path={mdiClose} />
 </Link>

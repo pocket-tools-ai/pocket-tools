@@ -7,6 +7,7 @@ import type { EditorMode, Finished } from '../bindings';
 import { orTellWhy, toast } from '../dialogs';
 import { escapeHtml } from '../html';
 import { m } from '../paraglide/messages.js';
+import { showEditor } from '../show-editor';
 import type { Draft } from './draft';
 
 const HANDING_IN: Record<
@@ -87,9 +88,16 @@ export class Finishing {
 		const finished = await orTellWhy(HANDING_IN[draft.mode].failed(), () =>
 			backend.editor.finish(draft.editorId),
 		);
-		// No editor is left to try again from; null is nothing changed.
-		if (finished === undefined) return backend.editor.discard(draft.editorId);
+		// null is nothing changed.
+		if (finished === undefined) return this.backToTheDraft();
 		if (finished) this.tellWhatBecameOfIt(finished);
+	}
+
+	// The editor was left before the work failed: it opens again on the
+	// draft, which nothing dropped, to try again from.
+	private backToTheDraft() {
+		const { editorId, mode, name } = this.draft;
+		showEditor({ editorId, mode, name: name.value });
 	}
 
 	private tellWhatBecameOfIt(finished: Finished) {
@@ -116,7 +124,7 @@ export class Finishing {
 			await backend.editor.declineChangeRequest(editorId);
 			return true;
 		});
-		if (!declined) return backend.editor.discard(editorId);
+		if (!declined) return this.backToTheDraft();
 		toast(m.tool_change_request_declined());
 	}
 }

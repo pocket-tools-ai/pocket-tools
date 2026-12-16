@@ -24,6 +24,11 @@ export function goBack() {
 			topmost.f7Modal?.close();
 		return;
 	}
+	// A page whose way back asks first, as the editor's does, marks it.
+	const pagesOwnWayBack = document.querySelector<HTMLElement>(
+		'.page-current [data-back]',
+	);
+	if (pagesOwnWayBack) return pagesOwnWayBack.click();
 	// Framework7 keeps its pages' history to itself, not in the webview's:
 	// Android on its own would close the app from any page.
 	const { router } = f7.views.main;
