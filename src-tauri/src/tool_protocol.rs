@@ -23,10 +23,24 @@ const RENDER_PROBE: &str = include_str!("../../toolkit/render-probe.js");
 const RENDERED_PAGE: &str = "index.html";
 
 // Android and Windows serve custom schemes as http://<scheme>.localhost.
-#[cfg(any(windows, target_os = "android"))]
+#[cfg(all(any(windows, target_os = "android"), not(feature = "e2e-tests")))]
 const OWN_FILES: &str = "http://tool.localhost";
-#[cfg(not(any(windows, target_os = "android")))]
+#[cfg(all(not(any(windows, target_os = "android")), not(feature = "e2e-tests")))]
 const OWN_FILES: &str = "tool:";
+#[cfg(all(windows, feature = "e2e-tests"))]
+const OWN_FILES: &str = "http://tauri.localhost";
+#[cfg(all(not(windows), feature = "e2e-tests"))]
+const OWN_FILES: &str = "tauri:";
+
+// End-to-end builds serve tools from the app's own origin, under this path,
+// only because WebKitGTK's driver can't enter a frame of another origin.
+#[cfg(feature = "e2e-tests")]
+const IN_APP_ORIGIN: &str = "/__tools";
+// Inside a frame the driver runs its scripts with the frame's own eval.
+#[cfg(feature = "e2e-tests")]
+const DRIVER_SCRIPTS: &str = " 'unsafe-eval'";
+#[cfg(not(feature = "e2e-tests"))]
+const DRIVER_SCRIPTS: &str = "";
 
 enum Folder<'a> {
     Tool(NetworkId),
@@ -61,7 +75,9 @@ fn parse(uri_path: &str) -> Option<(Folder<'_>, Asked<'_>)> {
 
 /// A tool may load its own files and nothing else: no network, no other tool.
 fn content_security_policy() -> String {
-    format!("default-src {OWN_FILES} data: blob: 'unsafe-inline'; form-action 'none'")
+    format!(
+        "default-src {OWN_FILES} data: blob: 'unsafe-inline'{DRIVER_SCRIPTS}; form-action 'none'"
+    )
 }
 
 fn status(code: StatusCode) -> Response<Vec<u8>> {
@@ -187,6 +203,25 @@ pub async fn respond(tools: &Tools, editors: &Editors, uri_path: &str) -> Respon
         Some(contents) => file_response(file_path, contents),
         None => status(StatusCode::NOT_FOUND),
     }
+}
+
+#[cfg(feature = "e2e-tests")]
+pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri_path: &str) -> Response<Vec<u8>> {
+    use tauri::Manager;
+    if let Some(tool_path) = uri_path.strip_prefix(IN_APP_ORIGIN) {
+        return respond(&app.state::<Tools>(), &app.state::<Editors>(), tool_path).await;
+    }
+    // Taking over the app's scheme takes over Tauri's serving of its files.
+    let Some(asset) = app.asset_resolver().get(uri_path.to_string()) else {
+        return status(StatusCode::NOT_FOUND);
+    };
+    let mut response = Response::builder().header(header::CONTENT_TYPE, asset.mime_type);
+    if let Some(csp) = asset.csp_header {
+        response = response.header(header::CONTENT_SECURITY_POLICY, csp);
+    }
+    response
+        .body(asset.bytes)
+        .expect("an asset's headers and bytes make a response")
 }
 
 #[cfg(test)]
