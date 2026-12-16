@@ -55,12 +55,6 @@ pub fn typed() -> Builder<Wry> {
         .typ::<tool::api::TopicLog>()
         .typ::<tool::api::LoggedOp>()
         .typ::<tool::api::Member>()
-        // One shape per type: nothing here is written one way and read
-        // another.
-        .disable_serde_phases()
-        // They cross as JSON numbers either way: lengths, positions and
-        // millisecond timestamps, all far below 2^53.
-        .dangerously_cast_bigints_to_number()
 }
 
 fn of_the_app<F>(handler: F) -> F
@@ -131,7 +125,15 @@ mod tests {
     fn the_committed_bindings_are_the_generated_ones() {
         let folder = tempfile::tempdir().unwrap();
         let generated = folder.path().join("bindings.ts");
-        typed().export(Typescript::default(), &generated).unwrap();
+        typed()
+            // One shape per type: nothing here is written one way and read
+            // another.
+            .disable_serde_phases()
+            // They cross as JSON numbers either way: lengths, positions and
+            // millisecond timestamps, all far below 2^53.
+            .dangerously_cast_bigints_to_number()
+            .export(Typescript::default(), &generated)
+            .unwrap();
         let generated = fs::read_to_string(generated).unwrap();
 
         if std::env::var_os("UPDATE_BINDINGS").is_some() {
