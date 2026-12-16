@@ -1,7 +1,6 @@
 import Framework7Svelte from 'framework7-svelte';
 import 'framework7/css/bundle';
 import Framework7 from 'framework7/lite-bundle';
-import { setConfig } from 'signalium/config';
 import { mount } from 'svelte';
 
 import App from './App.svelte';
@@ -13,10 +12,6 @@ import { toolOfThisWindow } from './lib/tool-window';
 
 Framework7.use(Framework7Svelte);
 useDeviceLocale();
-// What is on screen follows its state within the task that changed it, such
-// as a tap: signalium on its own waits for the next task, by when a text
-// box may no longer be focused on the tap's behalf.
-setConfig({ scheduleFlush: flush => queueMicrotask(flush) });
 
 // A tool's own window shows the tool alone, and none of the app's data.
 // The launcher shows once the installed tools are known, never as empty

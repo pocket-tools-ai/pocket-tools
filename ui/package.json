@@ -22,7 +22,6 @@
 		"@tauri-apps/plugin-dialog": "^2.9.0",
 		"framework7": "^9.4.0",
 		"framework7-svelte": "^9.4.0",
-		"signalium": "^4.1.0",
 		"uqr": "0.1.3"
 	},
 	"devDependencies": {

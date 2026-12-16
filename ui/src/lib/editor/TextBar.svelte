@@ -4,11 +4,10 @@
 
 	import MdiIcon from '../MdiIcon.svelte';
 	import { m } from '../paraglide/messages.js';
-	import { useSignal } from '../use-signal';
 	import FinishButton from './FinishButton.svelte';
 	import QuitButton from './QuitButton.svelte';
 	import TurningArc from './TurningArc.svelte';
-	import type { Conversation } from './conversation';
+	import type { Conversation } from './conversation.svelte';
 	import type { Finishing } from './finishing';
 
 	let {
@@ -27,9 +26,8 @@
 		ontalk(): void;
 	} = $props();
 
-	const typed = useSignal(() => conversation.typed.value);
-	const changing = useSignal(() => conversation.running.value === 'change');
-	const typing = $derived($typed.trim() !== '');
+	const changing = $derived(conversation.running === 'change');
+	const typing = $derived(conversation.typed.trim() !== '');
 
 	function send() {
 		if (!conversation.send()) return;
@@ -39,12 +37,12 @@
 </script>
 
 <Messagebar
-	value={$typed}
+	value={conversation.typed}
 	placeholder={begins ? m.editor_type_here() : m.editor_placeholder()}
 	textareaId="editor-typed"
 	resizePage={false}
 	onInput={(event: Event) =>
-		(conversation.typed.value = (event.target as HTMLTextAreaElement).value)}
+		(conversation.typed = (event.target as HTMLTextAreaElement).value)}
 	onkeydown={(event: KeyboardEvent) => {
 		if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return;
 		event.preventDefault();
@@ -73,8 +71,8 @@
 	{#snippet innerEnd()}
 		<Link
 			iconOnly
-			class={typing && !$changing ? 'swap' : 'swap away'}
-			inert={!typing || $changing}
+			class={typing && !changing ? 'swap' : 'swap away'}
+			inert={!typing || changing}
 			onclick={send}
 			disabled={busy}
 			aria-label={m.editor_send()}
@@ -82,11 +80,11 @@
 		>
 			<MdiIcon path={mdiSend} />
 		</Link>
-		<FinishButton {finishing} disabled={busy} away={typing || $changing} />
+		<FinishButton {finishing} disabled={busy} away={typing || changing} />
 		<Link
 			iconOnly
-			class={$changing ? 'swap working' : 'swap away'}
-			inert={!$changing}
+			class={changing ? 'swap working' : 'swap away'}
+			inert={!changing}
 			onclick={() => conversation.stop()}
 			aria-label={m.editor_stop()}
 			data-testid="editor-stop"

@@ -1,13 +1,11 @@
 // Everything the person and the tool editor say to each other, typed or
 // spoken, for as long as the editor is open, and the one request to the
 // coding agent that runs meanwhile.
-import { signal } from 'signalium';
-
 import { backend } from '../backend';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { Line } from '../voice/voice';
-import type { Access } from './access';
+import type { Access } from './access.svelte';
 
 export type Request = 'change' | 'question';
 /** What runs: a request, or a change request being introduced, which
@@ -29,10 +27,10 @@ export class Refused extends Error {
 }
 
 export class Conversation {
-	lines = signal<ConversationLine[]>([]);
+	lines = $state<ConversationLine[]>([]);
 	/** Nothing queues behind it. */
-	running = signal<Work | undefined>(undefined);
-	typed = signal('');
+	running = $state<Work>();
+	typed = $state('');
 	private linesSaid = 0;
 	private editorId: string;
 	private access: Access;
@@ -45,20 +43,20 @@ export class Conversation {
 	/** Gives the line's id, to say it otherwise later. */
 	say(from: Line['from'], text: string, awaiting?: Work): number {
 		const id = this.linesSaid++;
-		this.lines.value = [...this.lines.value, { id, from, text, awaiting }];
+		this.lines.push({ id, from, text, awaiting });
 		return id;
 	}
 
 	/** What a line says now: a turn of a talk as it grows, or the answer
 	 * that was awaited. */
 	resay(id: number, text: string) {
-		this.lines.value = this.lines.value.map(line =>
+		this.lines = this.lines.map(line =>
 			line.id === id ? { id, from: line.from, text } : line,
 		);
 	}
 
 	private unsay(id: number) {
-		this.lines.value = this.lines.value.filter(line => line.id !== id);
+		this.lines = this.lines.filter(line => line.id !== id);
 	}
 
 	/** The agent gateway refused a call with `why`: what is missing is
@@ -85,9 +83,9 @@ export class Conversation {
 	 * Resolves with what to tell the person, and rejects with why it could
 	 * not be done, as the voice model is told either. */
 	async ask(request: Request, asked: string): Promise<string> {
-		if (this.running.value)
+		if (this.running)
 			throw new Error('The tool editor is busy with another request.');
-		this.running.value = request;
+		this.running = request;
 		const answer = this.say(
 			'agent',
 			request === 'change' ? m.editor_changing() : '',
@@ -115,23 +113,23 @@ export class Conversation {
 				stopped ? 'The person stopped it. Nothing changed.' : why,
 			);
 		} finally {
-			this.running.value = undefined;
+			this.running = undefined;
 		}
 	}
 
 	/** Asks for what is typed, as a change. Says whether there was anything
 	 * to send. */
 	send(): boolean {
-		const asked = this.typed.value.trim();
-		if (!asked || this.running.value) return false;
-		this.typed.value = '';
+		const asked = this.typed.trim();
+		if (!asked || this.running) return false;
+		this.typed = '';
 		const line = this.say('person', asked);
 		this.ask('change', asked).catch(error => {
 			// What was refused is still there to send once what was missing
 			// is there.
 			if (!(error instanceof Refused)) return;
 			this.unsay(line);
-			this.typed.value = asked;
+			this.typed = asked;
 		});
 		return true;
 	}
@@ -145,7 +143,7 @@ export class Conversation {
 	 * changed. */
 	async introduceRequest() {
 		const { editorId } = this;
-		this.running.value = 'introduction';
+		this.running = 'introduction';
 		try {
 			const described = await this.introducing('', () =>
 				backend.editor.describeChangeRequest(editorId),
@@ -164,7 +162,7 @@ export class Conversation {
 				this.say('agent', m.editor_request_left_out({ files }));
 			}
 		} finally {
-			this.running.value = undefined;
+			this.running = undefined;
 		}
 	}
 

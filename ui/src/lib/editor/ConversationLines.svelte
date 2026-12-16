@@ -2,8 +2,7 @@
 	import { Message, Messages } from 'framework7-svelte';
 
 	import { m } from '../paraglide/messages.js';
-	import { useSignal } from '../use-signal';
-	import type { Conversation } from './conversation';
+	import type { Conversation } from './conversation.svelte';
 
 	let {
 		conversation,
@@ -14,18 +13,18 @@
 		begins: boolean;
 	} = $props();
 
-	const lines = useSignal(() => conversation.lines.value);
+	const lines = $derived(conversation.lines);
 
 	let scroller = $state<HTMLElement>();
 
 	// The newest line in sight, as it is said.
 	$effect(() => {
-		const shown = $lines.map(line => line.text).join('\n');
+		const shown = lines.map(line => line.text).join('\n');
 		if (scroller && shown) scroller.scrollTop = scroller.scrollHeight;
 	});
 
-	const sameAsBefore = (at: number) => $lines[at - 1]?.from === $lines[at].from;
-	const sameAsAfter = (at: number) => $lines[at + 1]?.from === $lines[at].from;
+	const sameAsBefore = (at: number) => lines[at - 1]?.from === lines[at].from;
+	const sameAsAfter = (at: number) => lines[at + 1]?.from === lines[at].from;
 </script>
 
 <div
@@ -36,7 +35,7 @@
 >
 	<Messages init={false}>
 		<!-- Until anything is said, what the editor would ask. -->
-		{#if $lines.length === 0}
+		{#if lines.length === 0}
 			<Message
 				type="received"
 				text={begins ? m.editor_new_tool_question() : m.editor_hint()}
@@ -45,7 +44,7 @@
 				tail
 			/>
 		{/if}
-		{#each $lines as line, at (line.id)}
+		{#each lines as line, at (line.id)}
 			<Message
 				type={line.from === 'person' ? 'sent' : 'received'}
 				text={line.text}

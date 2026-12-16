@@ -86,9 +86,6 @@ importers:
       framework7-svelte:
         specifier: ^9.4.0
         version: 9.4.0
-      signalium:
-        specifier: ^4.1.0
-        version: 4.2.0
       uqr:
         specifier: 0.1.3
         version: 0.1.3
@@ -2059,14 +2056,6 @@ packages:
   signal-exit@4.1.0:
     resolution: {integrity: sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw==}
     engines: {node: '>=14'}
-
-  signalium@4.2.0:
-    resolution: {integrity: sha512-0jlWER7W2/UADFv0ofdAUY9sQjjrT1MR6NhxrWf5NfqOAI/1y/faG6gHAUDjzKAwgE/5UFaRC/izox0sy/yKqQ==}
-    peerDependencies:
-      react: '>=19.0.0'
-    peerDependenciesMeta:
-      react:
-        optional: true
 
   skeleton-elements@4.0.1:
     resolution: {integrity: sha512-T7YSF/Vu/raUcM6v3HiE4VSY/OvrNflg8Dur3Zza6VVJkq4slxm4pJRpGLNhoOfblIPZLQKh1cu7ADKveyqm/Q==}
@@ -4301,8 +4290,6 @@ snapshots:
   shebang-regex@3.0.0: {}
 
   signal-exit@4.1.0: {}
-
-  signalium@4.2.0: {}
 
   skeleton-elements@4.0.1: {}
 

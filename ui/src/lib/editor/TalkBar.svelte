@@ -5,13 +5,12 @@
 	import MdiIcon from '../MdiIcon.svelte';
 	import VoiceOrb from '../VoiceOrb.svelte';
 	import { m } from '../paraglide/messages.js';
-	import { useSignal } from '../use-signal';
 	import FinishButton from './FinishButton.svelte';
 	import QuitButton from './QuitButton.svelte';
 	import TurningArc from './TurningArc.svelte';
-	import type { Conversation } from './conversation';
+	import type { Conversation } from './conversation.svelte';
 	import type { Finishing } from './finishing';
-	import type { LiveTalk } from './live-talk';
+	import type { LiveTalk } from './live-talk.svelte';
 
 	let {
 		talk,
@@ -28,10 +27,7 @@
 		ontype(): void;
 	} = $props();
 
-	const live = useSignal(() => talk.live.value);
-	const voice = useSignal(() => talk.voice.value);
-	const talking = useSignal(() => talk.talking);
-	const changing = useSignal(() => conversation.running.value === 'change');
+	const changing = $derived(conversation.running === 'change');
 
 	const orbLabel = $derived(
 		{
@@ -40,7 +36,7 @@
 			muted: m.editor_voice_muted(),
 			speaking: m.editor_voice_speaking(),
 			working: m.editor_voice_working(),
-		}[$talking],
+		}[talk.talking],
 	);
 </script>
 
@@ -55,18 +51,18 @@
 		<button
 			type="button"
 			class="mic"
-			class:stopping={$changing}
-			onclick={() => ($changing ? conversation.stop() : talk.toggleMute())}
-			disabled={$live === 'connecting'}
-			aria-label={$changing
+			class:stopping={changing}
+			onclick={() => (changing ? conversation.stop() : talk.toggleMute())}
+			disabled={talk.live === 'connecting'}
+			aria-label={changing
 				? m.editor_stop()
-				: $live === 'muted'
+				: talk.live === 'muted'
 					? m.editor_unmute()
 					: m.editor_mute()}
-			data-testid={$changing ? 'editor-stop' : 'editor-mute'}
+			data-testid={changing ? 'editor-stop' : 'editor-mute'}
 		>
-			<VoiceOrb voice={$voice} talk={$talking} label={orbLabel} />
-			{#if $changing}
+			<VoiceOrb voice={talk.voice} talk={talk.talking} label={orbLabel} />
+			{#if changing}
 				<span class="stop-icon"><MdiIcon path={mdiStop} /></span>
 				<TurningArc />
 			{/if}

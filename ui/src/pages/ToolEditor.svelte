@@ -10,12 +10,11 @@
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
 	import TalkBar from '../lib/editor/TalkBar.svelte';
 	import TextBar from '../lib/editor/TextBar.svelte';
-	import { Access } from '../lib/editor/access';
-	import { Conversation } from '../lib/editor/conversation';
+	import { Access } from '../lib/editor/access.svelte';
+	import { Conversation } from '../lib/editor/conversation.svelte';
 	import { Draft } from '../lib/editor/draft';
 	import { Finishing } from '../lib/editor/finishing';
-	import { LiveTalk } from '../lib/editor/live-talk';
-	import { useSignal } from '../lib/use-signal';
+	import { LiveTalk } from '../lib/editor/live-talk.svelte';
 
 	let {
 		opened,
@@ -35,10 +34,9 @@
 	const talk = new LiveTalk(draft, conversation);
 	const finishing = new Finishing(draft, () => f7router.back());
 
-	const offering = useSignal(() => access.offering.value);
-	const changing = useSignal(() => conversation.running.value === 'change');
-	const busy = useSignal(() => conversation.running.value !== undefined);
-	const atHome = useSignal(() => talk.live.value === 'off');
+	const changing = $derived(conversation.running === 'change');
+	const busy = $derived(conversation.running !== undefined);
+	const atHome = $derived(talk.live === 'off');
 
 	// The bars grow into each other only once the person switches, not as the
 	// editor first shows one.
@@ -63,7 +61,7 @@
 
 	// Once the text box the person asked for is there.
 	$effect(() => {
-		if (!$atHome || !typingAsked) return;
+		if (!atHome || !typingAsked) return;
 		typingAsked = false;
 		document.querySelector<HTMLElement>('#editor-typed')?.focus();
 	});
@@ -99,7 +97,7 @@
 >
 	<div class="editor">
 		<!-- The tool takes the screen: that is where changes show. -->
-		<div class={$changing ? 'tool changing' : 'tool'}>
+		<div class={changing ? 'tool changing' : 'tool'}>
 			<!-- A new tool shows nothing until it is something. -->
 			{#if draft.files && !draft.begins}
 				<!-- Anew each time its files change: what the one before
@@ -117,33 +115,30 @@
 			<ConversationLines {conversation} begins={draft.begins} />
 		</div>
 
-		{#if $offering}
-			<PlanSheet step={$offering} onclose={done => access.offered(done)} />
+		{#if access.offering}
+			<PlanSheet
+				step={access.offering}
+				onclose={done => access.offered(done)}
+			/>
 		{/if}
 	</div>
 
 	<!-- Framework7's own bars, so each look draws them its way: glass on iOS.
 	     As tall in both modes, and the text box grows up, over the
 	     conversation: the tool keeps its room. -->
-	{#if $atHome}
+	{#if atHome}
 		<div class="bar" transition:fade={{ duration: switching }}>
 			<TextBar
 				{conversation}
 				{finishing}
-				busy={$busy}
+				{busy}
 				begins={draft.begins}
 				ontalk={talkInstead}
 			/>
 		</div>
 	{:else}
 		<div class="bar" transition:fade={{ duration: switching }}>
-			<TalkBar
-				{talk}
-				{conversation}
-				{finishing}
-				busy={$busy}
-				ontype={typeInstead}
-			/>
+			<TalkBar {talk} {conversation} {finishing} {busy} ontype={typeInstead} />
 		</div>
 	{/if}
 </Page>

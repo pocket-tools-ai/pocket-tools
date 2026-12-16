@@ -6,8 +6,8 @@ import { beforeEach, test } from 'node:test';
 
 import { backend } from '../src/lib/backend.ts';
 import type { Change } from '../src/lib/bindings.ts';
-import { Access } from '../src/lib/editor/access.ts';
-import { Conversation } from '../src/lib/editor/conversation.ts';
+import { Access } from '../src/lib/editor/access.svelte.ts';
+import { Conversation } from '../src/lib/editor/conversation.svelte.ts';
 import { m } from '../src/lib/paraglide/messages.js';
 
 /** What the app answers the next change with, once the test says so. */
@@ -24,40 +24,36 @@ function editing() {
 }
 
 const said = (conversation: Conversation) =>
-	conversation.lines.value.map(({ from, text, awaiting }) => [
-		from,
-		text,
-		awaiting,
-	]);
+	conversation.lines.map(({ from, text, awaiting }) => [from, text, awaiting]);
 
 /** Once everything that was answered has been taken in. */
 const settled = () => new Promise(resolve => setTimeout(resolve));
 
 async function send(conversation: Conversation, typed: string) {
-	conversation.typed.value = typed;
+	conversation.typed = typed;
 	assert.ok(conversation.send());
 	await settled();
 }
 
 test('what is typed waits for its answer in the conversation, and nothing else is sent meanwhile', async () => {
 	const { conversation } = editing();
-	conversation.typed.value = ' Una llista ';
+	conversation.typed = ' Una llista ';
 	assert.ok(conversation.send());
 
-	assert.equal(conversation.typed.value, '');
-	assert.equal(conversation.running.value, 'change');
+	assert.equal(conversation.typed, '');
+	assert.equal(conversation.running, 'change');
 	assert.deepEqual(said(conversation), [
 		['person', 'Una llista', undefined],
 		['agent', m.editor_changing(), 'change'],
 	]);
-	conversation.typed.value = 'i una altra';
+	conversation.typed = 'i una altra';
 	assert.ok(!conversation.send());
 	await assert.rejects(conversation.ask('question', 'què té?'));
 
 	change.resolve({ said: 'Fet.', changed: true, name: 'Llista' });
 	await settled();
 
-	assert.equal(conversation.running.value, undefined);
+	assert.equal(conversation.running, undefined);
 	assert.deepEqual(said(conversation), [
 		['person', 'Una llista', undefined],
 		['agent', 'Fet.', undefined],
@@ -73,7 +69,7 @@ test('a stopped change says so, and whoever asked is told nothing changed', asyn
 	assert.deepEqual(said(conversation), [
 		['agent', m.editor_stopped(), undefined],
 	]);
-	assert.equal(conversation.running.value, undefined);
+	assert.equal(conversation.running, undefined);
 });
 
 test('what was typed without a plan is back in the text box while the plan is offered', async () => {
@@ -81,9 +77,9 @@ test('what was typed without a plan is back in the text box while the plan is of
 	change.reject('unpaid');
 	await send(conversation, 'Una llista');
 
-	assert.equal(access.offering.value, 'plan');
+	assert.equal(access.offering, 'plan');
 	assert.deepEqual(said(conversation), []);
-	assert.equal(conversation.typed.value, 'Una llista');
+	assert.equal(conversation.typed, 'Una llista');
 });
 
 test('whoever was refused hears whether what was missing is there, once the offer is answered', async () => {
@@ -95,7 +91,7 @@ test('whoever was refused hears whether what was missing is there, once the offe
 
 	await access.offered(false);
 
-	assert.equal(access.offering.value, undefined);
+	assert.equal(access.offering, undefined);
 	assert.deepEqual([await granted, await again], [false, false]);
 });
 
@@ -113,14 +109,14 @@ test('a change request whose introduction is refused, and stays so, is introduce
 
 	const introducing = conversation.introduceRequest();
 	await settled();
-	assert.equal(conversation.running.value, 'introduction');
-	assert.equal(access.offering.value, 'sign-in');
+	assert.equal(conversation.running, 'introduction');
+	assert.equal(access.offering, 'sign-in');
 	await access.offered(false);
 	await introducing;
 
 	assert.deepEqual(steps, ['describe']);
 	assert.deepEqual(said(conversation), []);
-	assert.equal(conversation.running.value, undefined);
+	assert.equal(conversation.running, undefined);
 });
 
 test('a step of the introduction refused until someone signs in runs again once they have', async () => {

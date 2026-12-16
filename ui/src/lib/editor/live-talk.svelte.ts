@@ -1,8 +1,6 @@
 // The live talk with the voice model: the tool editor opens in one, and the
 // person goes between it and the text box. What is said in it is written
 // in the conversation, and what the voice model asks for runs there.
-import { signal, watcher } from 'signalium';
-
 import type { Talk } from '../VoiceOrb.svelte';
 import { backend } from '../backend';
 import { toast } from '../dialogs';
@@ -15,7 +13,7 @@ import {
 	voiceInstructions,
 	voiceOpening,
 } from '../voice/voice';
-import type { Conversation } from './conversation';
+import type { Conversation } from './conversation.svelte';
 import type { Draft } from './draft';
 
 /** A talk that lasted this long ran out of time, and is begun again. */
@@ -23,9 +21,10 @@ const RENEWED_AFTER_MS = 60_000;
 
 export class LiveTalk {
 	/** `off` at home, with the text box; `muted` by the person. */
-	live = signal<'off' | 'connecting' | 'listening' | 'muted'>('connecting');
-	speaking = signal(false);
-	voice = signal<Voice | undefined>(undefined);
+	live = $state<'off' | 'connecting' | 'listening' | 'muted'>('connecting');
+	speaking = $state(false);
+	// The voice is no state of its own, only whether there is one.
+	voice = $state.raw<Voice>();
 	private talkedBefore = false;
 	// The editor opens in its first talk, shown getting ready from the start
 	// rather than at home for the moment before it begins.
@@ -33,36 +32,29 @@ export class LiveTalk {
 	private left = false;
 	/** The turns still being said, as lines of the conversation that grow. */
 	private turns: Partial<Record<Line['from'], number>> = {};
-	private stopFollowingRequests: () => void;
 	private draft: Draft;
 	private conversation: Conversation;
 
+	/** Within a component, for as long as it is there. */
 	constructor(draft: Draft, conversation: Conversation) {
 		this.draft = draft;
 		this.conversation = conversation;
-		const heard = watcher(
-			() => ({ voice: this.voice.value, listening: this.listening }),
-			{ equals: false },
-		);
-		this.stopFollowingRequests = heard.addListener(() => this.hear());
+		$effect(() => this.hear());
 	}
 
 	// A change is not talked over: only Stop interrupts it.
 	private get listening() {
-		return (
-			this.live.value === 'listening' &&
-			this.conversation.running.value !== 'change'
-		);
+		return this.live === 'listening' && this.conversation.running !== 'change';
 	}
 
 	private hear() {
-		this.voice.value?.setListening(this.listening);
+		this.voice?.setListening(this.listening);
 	}
 
 	get talking(): Talk {
-		if (this.conversation.running.value) return 'working';
-		if (this.speaking.value) return 'speaking';
-		const live = this.live.value;
+		if (this.conversation.running) return 'working';
+		if (this.speaking) return 'speaking';
+		const live = this.live;
 		return live === 'listening' || live === 'muted' ? live : 'connecting';
 	}
 
@@ -74,13 +66,9 @@ export class LiveTalk {
 	/** `asked` when the person asked for it, and is told if it can't be
 	 * had; otherwise the editor stays at home quietly. */
 	async begin(asked = false) {
-		if (
-			this.voice.value ||
-			(this.live.value !== 'off' && !this.firstTalkPending)
-		)
-			return;
+		if (this.voice || (this.live !== 'off' && !this.firstTalkPending)) return;
 		this.firstTalkPending = false;
-		this.live.value = 'connecting';
+		this.live = 'connecting';
 		const startedAt = Date.now();
 		const { draft, conversation } = this;
 		try {
@@ -92,7 +80,7 @@ export class LiveTalk {
 				instructions: voiceInstructions(
 					name,
 					blank,
-					conversation.lines.value.map(({ from, text }) => ({ from, text })),
+					conversation.lines.map(({ from, text }) => ({ from, text })),
 				),
 				// It greets once, not each time a talk begins.
 				opening: this.talkedBefore ? '' : voiceOpening(blank),
@@ -106,24 +94,24 @@ export class LiveTalk {
 				},
 				onSaid: (said, newTurn) => this.turnGrew('agent', said, newTurn),
 				onHeard: (heard, newTurn) => this.turnGrew('person', heard, newTurn),
-				onSpeaking: now => (this.speaking.value = now),
+				onSpeaking: now => (this.speaking = now),
 				onClosed: why => {
 					// The person ended it: it is not renewed.
-					if (this.live.value === 'off') return;
+					if (this.live === 'off') return;
 					this.hungUp();
 					if (this.left) return;
-					this.live.value = 'off';
+					this.live = 'off';
 					if (!this.refused(why) && Date.now() - startedAt > RENEWED_AFTER_MS)
 						this.begin();
 				},
 			});
 			// The person ended it, or left, while it was getting ready.
-			if (this.left || this.live.value !== 'connecting') return started.close();
-			this.voice.value = started;
+			if (this.left || this.live !== 'connecting') return started.close();
+			this.voice = started;
 			this.talkedBefore = true;
-			this.live.value = 'listening';
+			this.live = 'listening';
 		} catch (error) {
-			this.live.value = 'off';
+			this.live = 'off';
 			if (asked) console.warn('The tool editor has no voice', error);
 			const why = error instanceof Error ? error.message : String(error);
 			if (this.refused(why) || !asked) return;
@@ -154,8 +142,8 @@ export class LiveTalk {
 	}
 
 	private hungUp() {
-		this.voice.value = undefined;
-		this.speaking.value = false;
+		this.voice = undefined;
+		this.speaking = false;
 		this.turns = {};
 	}
 
@@ -163,22 +151,21 @@ export class LiveTalk {
 	end() {
 		// Typing before the first talk began: it does not begin.
 		this.firstTalkPending = false;
-		this.live.value = 'off';
-		this.voice.value?.close();
+		this.live = 'off';
+		this.voice?.close();
 		this.hungUp();
 	}
 
 	toggleMute() {
-		const live = this.live.value;
+		const live = this.live;
 		if (live !== 'listening' && live !== 'muted') return;
-		this.live.value = live === 'listening' ? 'muted' : 'listening';
+		this.live = live === 'listening' ? 'muted' : 'listening';
 		// Within the person's tap, which is when a webview lets sound wake.
 		this.hear();
 	}
 
 	leave() {
 		this.left = true;
-		this.voice.value?.close();
-		this.stopFollowingRequests();
+		this.voice?.close();
 	}
 }
