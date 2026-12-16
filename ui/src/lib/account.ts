@@ -26,20 +26,20 @@ export async function resumeSession(): Promise<boolean> {
 	} catch {
 		// Nothing was kept.
 	}
-	await backend.setSession(session);
+	await backend.gateway.setSession(session);
 	return session !== null;
 }
 
 /** The session ran out: nobody is signed in any more. */
 export async function forgetSession() {
 	keep(null);
-	await backend.setSession(null);
+	await backend.gateway.setSession(null);
 }
 
 /** Signs in with Google: in the phone's own sheet, or on a computer in the
  * browser. Rejects if nobody did. */
 export async function signIn(): Promise<void> {
-	const client = await backend.googleClient();
+	const client = await backend.gateway.googleClient();
 	if (!client) throw new Error('This build signs nobody in');
 	const { idToken } = await signInWithGoogle({
 		clientId: client.id,
@@ -47,5 +47,5 @@ export async function signIn(): Promise<void> {
 		scopes: ['openid'],
 	});
 	if (!idToken) throw new Error('Google gave no token');
-	keep(await backend.signIn('google', idToken));
+	keep(await backend.gateway.signIn('google', idToken));
 }

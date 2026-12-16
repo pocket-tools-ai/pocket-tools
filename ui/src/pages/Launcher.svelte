@@ -39,8 +39,8 @@
 	} from '../lib/tool-actions';
 	import { useSignal } from '../lib/use-signal';
 
-	const tools = useSignal(() => backend.tools.value);
-	const changeRequests = useSignal(() => backend.changeRequests.value);
+	const tools = useSignal(() => backend.personal.tools.value);
+	const changeRequests = useSignal(() => backend.tools.changeRequests.value);
 
 	let toolOfTheMenu = $state<Tool>();
 
@@ -67,7 +67,7 @@
 	 * nothing, under a name that holds its place until it has one. */
 	async function createByTalking() {
 		const opened = await orTellWhy(m.editor_open_failed(), () =>
-			backend.createInEditor(m.editor_new_tool_name()),
+			backend.editor.create(m.editor_new_tool_name()),
 		);
 		if (opened) showEditor(opened);
 	}

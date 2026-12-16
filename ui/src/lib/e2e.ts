@@ -44,7 +44,7 @@ function watch<T>(
 
 // Each test's device has one tool at most.
 function onlyToolId(): string {
-	const [tool] = backend.tools.value;
+	const [tool] = backend.personal.tools.value;
 	if (!tool) throw new Error('there is no tool on this device');
 	return tool.id;
 }
@@ -56,7 +56,7 @@ const toolApiForTests = {
 	/** A file of the version of the tool this device runs: the tool's frame
 	 * is sandboxed away from the tests. */
 	toolFile: async (path: string) => {
-		const response = await fetch(backend.toolUrl(onlyToolId(), path));
+		const response = await fetch(backend.data.fileUrl(onlyToolId(), path));
 		return response.text();
 	},
 	/** Starts the interface again in another platform's look. */
@@ -93,12 +93,12 @@ const toolApiForTests = {
 	/** The name the stand-in voice last gave a tool, once it was given. */
 	lastNamed: () => lastNamed,
 	/** The link the person gets when they share the tool. */
-	shareLink: () => backend.shareTool(onlyToolId()),
+	shareLink: () => backend.tools.share(onlyToolId()),
 	call: (method: string, args: unknown[]) =>
-		backend.toolApi(onlyToolId()).call(method, args),
+		backend.data.api(onlyToolId()).call(method, args),
 	/** Every operation the topic's logs hold now. */
 	ops: async (topicId: string) => {
-		const api = backend.toolApi(onlyToolId());
+		const api = backend.data.api(onlyToolId());
 		const logs = (await api.call('allLogsForTopic', [topicId])) as TopicLog[];
 		const whole = logs.map(
 			({ logId, length }) =>
@@ -111,7 +111,7 @@ const toolApiForTests = {
 		const toolId = onlyToolId();
 		return watch<EphemeralMessage[]>(toolId, 'ephemeral', onHeard => {
 			const heard: EphemeralMessage[] = [];
-			return backend.toolApi(toolId).onEphemeral(message => {
+			return backend.data.api(toolId).onEphemeral(message => {
 				heard.push(message);
 				onHeard([...heard]);
 			});
@@ -119,7 +119,7 @@ const toolApiForTests = {
 	},
 	/** Who is in the private topic now. */
 	members: (topicId: string) =>
-		backend.toolApi(onlyToolId()).call('getMembers', [topicId]) as Promise<
+		backend.data.api(onlyToolId()).call('getMembers', [topicId]) as Promise<
 			Member[]
 		>,
 };

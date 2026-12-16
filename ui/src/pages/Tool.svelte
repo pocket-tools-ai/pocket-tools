@@ -7,6 +7,7 @@
 	let { f7route }: { f7route: { params: { toolId: string } } } = $props();
 
 	const toolId = $derived(f7route.params.toolId);
+	const api = $derived(backend.data.api(toolId));
 
 	// The tool's network runs only while the tool is on screen, and opening
 	// it moves the tool to its author's newest version first. A tool's own
@@ -15,13 +16,13 @@
 	let networkOpen = $state(false);
 	$effect(() => {
 		const opened = toolId;
-		backend
-			.openTool(opened)
+		backend.data
+			.open(opened)
 			.then(() => (networkOpen = true))
 			.catch(error => console.error(`Could not open ${opened}`, error));
 		return () => {
 			networkOpen = false;
-			backend.closeTool(opened);
+			backend.data.close(opened);
 		};
 	});
 </script>
@@ -29,10 +30,7 @@
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>
 	<div class="full-screen">
 		{#if networkOpen}
-			<ToolFrame
-				api={backend.toolApi(toolId)}
-				src={backend.toolUrl(toolId, 'index.html')}
-			/>
+			<ToolFrame {api} src={backend.data.fileUrl(toolId, 'index.html')} />
 		{/if}
 	</div>
 	<!-- The tool fills the screen and swallows every touch, so the app keeps

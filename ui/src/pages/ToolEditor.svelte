@@ -57,7 +57,7 @@
 	const fresh = mode === 'creating';
 	const suggesting = mode === 'suggesting';
 	const tryingRequest = mode === 'tryingRequest';
-	const api = backend.draftApi(editorId);
+	const api = backend.editor.draftApi(editorId);
 	const language = getLocale() === 'en' ? 'en-US' : 'ca-ES';
 
 	type Request = 'change' | 'question';
@@ -179,10 +179,10 @@
 		);
 		try {
 			if (request === 'question') {
-				answer.text = await backend.askQuestion(editorId, asked);
+				answer.text = await backend.editor.askQuestion(editorId, asked);
 				return answer.text;
 			}
-			const told = await backend.requestChange(editorId, asked);
+			const told = await backend.editor.requestChange(editorId, asked);
 			if (told.changed) {
 				changed = true;
 				built = true;
@@ -230,12 +230,12 @@
 		? 0
 		: 200;
 
-	const stop = () => backend.stopRequest(editorId);
+	const stop = () => backend.editor.stopRequest(editorId);
 	const changing = $derived(running === 'change');
 
 	/** Also while a change runs: the name is then given once it is over. */
 	async function rename(asked: string): Promise<string> {
-		name = await backend.renameDraft(editorId, asked);
+		name = await backend.editor.renameDraft(editorId, asked);
 		changed = true;
 		reloadCount++;
 		return name;
@@ -249,7 +249,7 @@
 		live = 'connecting';
 		const startedAt = Date.now();
 		try {
-			const session = await backend.voiceSession();
+			const session = await backend.gateway.voiceSession();
 			const started = await startVoice(session, {
 				instructions: voiceInstructions(
 					name,
@@ -365,7 +365,7 @@
 		running = 'question';
 		const description = say('agent', '', 'question');
 		try {
-			description.text = await backend.describeChangeRequest(editorId);
+			description.text = await backend.editor.describeChangeRequest(editorId);
 		} catch (error) {
 			const why = String(error);
 			if (refused(why)) unsay(description);
@@ -377,7 +377,7 @@
 		running = 'change';
 		const resolving = say('agent', m.editor_changing(), 'change');
 		try {
-			const resolved = await backend.resolveConflicts(editorId);
+			const resolved = await backend.editor.resolveConflicts(editorId);
 			if (resolved.change) {
 				resolving.text = resolved.change.said;
 				if (resolved.change.changed) {
@@ -413,7 +413,7 @@
 		return () => {
 			left = true;
 			voice?.close();
-			if (!settled) backend.discardEditing(editorId);
+			if (!settled) backend.editor.discard(editorId);
 		};
 	});
 
@@ -441,7 +441,7 @@
 				? m.editor_send_failed()
 				: m.editor_finish_failed();
 		const finished = await settle(failed, () =>
-			backend.finishEditing(editorId),
+			backend.editor.finish(editorId),
 		);
 		// It failed, and the draft stays to try again; null is nothing changed.
 		if (finished === undefined) return;
@@ -465,7 +465,7 @@
 
 	async function decline() {
 		const declined = await settle(m.editor_decline_failed(), async () => {
-			await backend.declineChangeRequest(editorId);
+			await backend.editor.declineChangeRequest(editorId);
 			return true;
 		});
 		if (!declined) return;
@@ -515,7 +515,10 @@
 				<!-- Anew after each change: what the one before subscribed to and
 				     waited for ends with it. -->
 				{#key reloadCount}
-					<ToolFrame {api} src={backend.draftUrl(editorId, 'index.html')} />
+					<ToolFrame
+						{api}
+						src={backend.editor.draftUrl(editorId, 'index.html')}
+					/>
 				{/key}
 			{/if}
 		</div>

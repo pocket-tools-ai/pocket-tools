@@ -15,7 +15,7 @@ import { showEditor } from './show-editor';
  * its author suggests what they change there. */
 export async function editTool(tool: Tool) {
 	const opened = await orTellWhy(m.editor_open_failed(), () =>
-		backend.openEditor(tool.id),
+		backend.editor.open(tool.id),
 	);
 	if (opened) showEditor(opened);
 }
@@ -27,7 +27,7 @@ export async function shareTool(tool: Tool) {
 	const link = await withPreloader(
 		m.tool_sharing(),
 		m.tool_share_failed(),
-		() => backend.shareTool(tool.id),
+		() => backend.tools.share(tool.id),
 	);
 	if (!link) return;
 	const isPhone = f7.device.android || f7.device.ios;
@@ -64,7 +64,7 @@ export async function exportTool(tool: Tool) {
 	});
 	if (!path) return;
 	await orTellWhy(m.tool_save_failed(), async () => {
-		await backend.saveToolFile(tool.id, path);
+		await backend.tools.saveFile(tool.id, path);
 		toast(m.tool_saved_file());
 	});
 }
@@ -77,7 +77,7 @@ export function cloneTool(tool: Tool) {
 		async name => {
 			if (!name.trim()) return;
 			await withPreloader(m.tool_cloning(), m.tool_clone_failed(), async () => {
-				await backend.cloneTool(tool.id, name);
+				await backend.tools.clone(tool.id, name);
 				toast(m.tool_cloned());
 			});
 		},
@@ -92,7 +92,7 @@ export function deleteTool(tool: Tool, deleted?: () => void) {
 		m.tool_delete_confirm({ name: escapeHtml(tool.name) }),
 		m.tool_delete(),
 		async () => {
-			await backend.deleteTool(tool.id);
+			await backend.tools.delete(tool.id);
 			deleted?.();
 		},
 	);

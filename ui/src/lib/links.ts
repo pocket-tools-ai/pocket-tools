@@ -12,7 +12,7 @@ import { showTool } from './show-tool';
  * if the person agrees; one installed before just opens. */
 export async function installFrom(url: string) {
 	const checked = await withPreloader(m.link_opening(), m.link_failed(), () =>
-		backend.checkTool(url),
+		backend.tools.check(url),
 	);
 	if (!checked) return;
 	if (checked.kind === 'alreadyInstalled') {
@@ -29,12 +29,15 @@ export async function installFrom(url: string) {
 			cssClass: 'install-dialog',
 			content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong></div>`,
 			buttons: [
-				{ text: m.cancel(), onClick: () => backend.cancelInstall(pendingId) },
+				{
+					text: m.cancel(),
+					onClick: () => backend.tools.cancelInstall(pendingId),
+				},
 				{
 					text: m.install_accept(),
 					strong: true,
 					onClick: () =>
-						backend.install(pendingId).then(showTool).catch(failed),
+						backend.tools.install(pendingId).then(showTool).catch(failed),
 				},
 			],
 			on: { closed: () => URL.revokeObjectURL(iconUrl) },
@@ -51,7 +54,7 @@ function failed(error: unknown) {
  * and any that arrive while it runs. */
 export async function installSharedTools() {
 	const installOpenedFiles = async () =>
-		(await backend.takeOpenedFiles()).forEach(installFrom);
+		(await backend.tools.takeOpenedFiles()).forEach(installFrom);
 	await events.toolFilesOpened.listen(installOpenedFiles);
 	await installOpenedFiles();
 	(await getCurrent())?.forEach(installFrom);

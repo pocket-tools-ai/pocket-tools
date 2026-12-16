@@ -41,8 +41,8 @@
 	} = $props();
 
 	const toolId = $derived(f7route.params.toolId);
-	const tools = useSignal(() => backend.tools.value);
-	const changeRequests = useSignal(() => backend.changeRequests.value);
+	const tools = useSignal(() => backend.personal.tools.value);
+	const changeRequests = useSignal(() => backend.tools.changeRequests.value);
 	const tool = $derived($tools.find(tool => tool.id === toolId));
 	const requests = $derived($changeRequests[toolId]);
 
@@ -87,7 +87,7 @@
 		const opened = await withPreloader(
 			m.change_request_opening(),
 			m.change_request_open_failed(),
-			() => backend.openChangeRequest(toolId, request.hash),
+			() => backend.editor.openChangeRequest(toolId, request.hash),
 		);
 		if (opened) showEditor(opened);
 	}

@@ -26,7 +26,7 @@
 		giveUps.delete(request);
 		delete frames[request];
 		rendering = rendering.filter(asked => asked.request !== request);
-		backend
+		backend.editor
 			.draftRendered(request, page)
 			.catch(error => console.error('Could not hand back a render', error));
 	}
@@ -68,8 +68,8 @@
 	<!-- Not inert: that could keep the probe's hit tests from finding anything. -->
 	<div class="screen" aria-hidden="true">
 		<ToolFrame
-			api={backend.renderApi(editorId)}
-			src={backend.renderUrl(editorId, 'index.html')}
+			api={backend.editor.renderApi(editorId)}
+			src={backend.editor.renderUrl(editorId, 'index.html')}
 			bind:frame={frames[request]}
 		/>
 	</div>
