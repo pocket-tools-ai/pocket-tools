@@ -9,11 +9,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::{BundleHash, Tool, ToolError, compile};
 
-/// Larger files are libraries nobody should read or rewrite line by line.
-const MAX_READABLE_BYTES: usize = 100 * 1024;
-
-/// A tool's files as written: what is shared as a zip, kept in a folder, and
-/// changed by the coding agent. `tool()` reads what they mean.
+/// A tool's files as written: what is shared as a zip and kept in a folder.
+/// `compile()` reads what they mean.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToolBundle {
     files: BTreeMap<String, Vec<u8>>,
@@ -26,23 +23,10 @@ pub struct Manifest {
     pub icon: String,
 }
 
-/// Why a tool's files could not be read, written or changed.
 #[derive(thiserror::Error, Debug)]
 pub enum BundleError {
     #[error("{0} is not a path inside the tool")]
     OutsideTheTool(String),
-    #[error("{0} does not exist")]
-    Missing(String),
-    #[error("{0} is too large to read: it is a library, leave it as it is")]
-    TooLargeToRead(String),
-    #[error("{0} is not text")]
-    NotText(String),
-    #[error("the text to replace does not appear in {0}")]
-    NothingToReplace(String),
-    #[error(
-        "the text to replace appears {count} times in {path}: include more of what surrounds it"
-    )]
-    AmbiguousReplace { path: String, count: usize },
     #[error("the zip unpacks to more than {0} bytes")]
     TooLarge(u64),
     #[error("the zip is not readable: {0}")]
@@ -82,55 +66,6 @@ impl ToolBundle {
             .last()
             .expect("a collection always has its root");
         BundleHash::from(*iroh_blobs::Hash::new(&root).as_bytes())
-    }
-
-    pub fn read(&self, path: &str) -> Result<String, BundleError> {
-        let contents = self.existing(path)?;
-        if contents.len() > MAX_READABLE_BYTES {
-            return Err(BundleError::TooLargeToRead(path.to_string()));
-        }
-        String::from_utf8(contents.clone()).map_err(|_| BundleError::NotText(path.to_string()))
-    }
-
-    /// Writes the file, whether it is new or replaces one.
-    pub fn write(&mut self, path: &str, contents: &str) -> Result<(), BundleError> {
-        inside(path)?;
-        self.files
-            .insert(path.to_string(), contents.as_bytes().to_vec());
-        Ok(())
-    }
-
-    /// Replaces the one place where `old` appears, so an edit can never land
-    /// somewhere its author did not look at.
-    pub fn edit(&mut self, path: &str, old: &str, new: &str) -> Result<(), BundleError> {
-        let contents = self.read(path)?;
-        match contents.matches(old).count() {
-            0 => Err(BundleError::NothingToReplace(path.to_string())),
-            1 => {
-                self.files.insert(
-                    path.to_string(),
-                    contents.replacen(old, new, 1).into_bytes(),
-                );
-                Ok(())
-            }
-            count => Err(BundleError::AmbiguousReplace {
-                path: path.to_string(),
-                count,
-            }),
-        }
-    }
-
-    pub fn delete(&mut self, path: &str) -> Result<(), BundleError> {
-        self.existing(path)?;
-        self.files.remove(path);
-        Ok(())
-    }
-
-    fn existing(&self, path: &str) -> Result<&Vec<u8>, BundleError> {
-        inside(path)?;
-        self.files
-            .get(path)
-            .ok_or_else(|| BundleError::Missing(path.to_string()))
     }
 }
 

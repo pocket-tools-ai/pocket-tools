@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tool::ToolBundle;
 
-use crate::tools::kept_by_the_app;
+use crate::draft::kept_by_the_app;
 
 /// A file the request and the newest version both changed, each its own way.
 /// `None` where that side has no such file.

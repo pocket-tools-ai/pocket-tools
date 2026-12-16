@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use serde_json::{Value, json};
 use tool::{Author, GenesisNonce, Tool, ToolBundle};
 use tool_editor::{
-    Block, Editor, EditorError, NotRendered, PageFinding, RenderReport, Role,
+    Block, Draft, Editor, EditorError, NotRendered, PageFinding, RenderReport, Role,
     scripted::{Scripted, ScriptedRenderer, Sent, asks, says},
 };
 
@@ -35,8 +35,16 @@ fn shopping_list() -> Arc<Tool> {
     Arc::new(bundle.compile().unwrap())
 }
 
+fn editing(model: Arc<Scripted>, renderer: Arc<ScriptedRenderer>, running: Arc<Tool>) -> Editor {
+    Editor::new(model, renderer, Draft::of(running))
+}
+
+fn text_of(files: &ToolBundle, path: &str) -> String {
+    String::from_utf8(files.files()[path].clone()).unwrap()
+}
+
 fn file(editor: &Editor, path: &str) -> String {
-    editor.draft().read(path).unwrap()
+    text_of(editor.draft.files(), path)
 }
 
 /// What the tools answered in the last message of a call, with whether each
@@ -70,7 +78,7 @@ async fn a_change_edits_the_draft_and_says_what_changed() {
         asks("check", json!({})),
         says("El títol ara diu Llista."),
     ]);
-    let mut editor = Editor::new(
+    let mut editor = editing(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
         shopping_list(),
@@ -82,8 +90,7 @@ async fn a_change_edits_the_draft_and_says_what_changed() {
     assert!(change.changed);
     assert_eq!(change.said, "El títol ara diu Llista.");
     assert_eq!(file(&editor, "index.html"), "<h1>Llista</h1>");
-    assert_eq!(editor.changes(), ["El títol ara diu Llista."]);
-    assert!(editor.is_changed());
+    assert!(editor.draft.is_changed());
     let sent = model.sent();
     assert_eq!(
         sent[0].tools,
@@ -123,7 +130,7 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
         ),
         says("Ara cal més d'una lletra."),
     ]);
-    let mut editor = Editor::new(
+    let mut editor = editing(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
         shopping_list(),
@@ -161,7 +168,7 @@ async fn an_error_on_the_page_keeps_a_change_from_being_done() {
         outline: vec!["h1 \"Llista\" 0,0 390×44".to_string()],
     };
     let renderer = ScriptedRenderer::showing(Ok(broken));
-    let mut editor = Editor::new(model.clone(), renderer.clone(), shopping_list());
+    let mut editor = editing(model.clone(), renderer.clone(), shopping_list());
 
     let checking = editor.request_change("que el títol digui Llista");
     // The model's own check sees the page as the change has it so far.
@@ -175,7 +182,7 @@ async fn an_error_on_the_page_keeps_a_change_from_being_done() {
 
     assert_eq!(change.unwrap().said, "Ara sí.");
     let rendered = renderer.rendered();
-    assert_eq!(rendered[0].read("index.html").unwrap(), "<h1>Llista</h1>");
+    assert_eq!(text_of(&rendered[0], "index.html"), "<h1>Llista</h1>");
     let sent = model.sent();
     let (report, _) = &results(&sent[2])[0];
     let report: Value = serde_json::from_str(report).unwrap();
@@ -189,7 +196,7 @@ async fn an_error_on_the_page_keeps_a_change_from_being_done() {
 async fn a_tool_that_could_not_be_rendered_still_passes() {
     let model = Scripted::saying(vec![retitle(), says("Fet.")]);
     let renderer = ScriptedRenderer::showing(Err(NotRendered("it took too long".to_string())));
-    let mut editor = Editor::new(model.clone(), renderer, shopping_list());
+    let mut editor = editing(model.clone(), renderer, shopping_list());
 
     let change = editor.request_change("que el títol digui Llista").await;
 
@@ -224,7 +231,7 @@ async fn the_check_tries_the_rules_on_made_up_operations() {
     ));
     script.push(says("Ara es poden marcar les coses com a fetes."));
     let model = Scripted::saying(script);
-    let mut editor = Editor::new(
+    let mut editor = editing(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
         shopping_list(),
@@ -252,14 +259,13 @@ async fn a_change_that_never_passes_changes_nothing() {
     )];
     script.extend((0..40).map(|_| says("Fet.")));
     let model = Scripted::saying(script);
-    let mut editor = Editor::new(model, ScriptedRenderer::finding_nothing(), shopping_list());
+    let mut editor = editing(model, ScriptedRenderer::finding_nothing(), shopping_list());
 
     let change = editor.request_change("trenca-ho").await;
 
     assert_eq!(change, Err(EditorError::TooManySteps));
     assert!(file(&editor, VALIDATE).contains("trim()"));
-    assert!(editor.changes().is_empty());
-    assert!(!editor.is_changed());
+    assert!(!editor.draft.is_changed());
 }
 
 #[tokio::test]
@@ -273,7 +279,7 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
         asks("check", json!({})),
         says("Fet."),
     ]);
-    let mut editor = Editor::new(
+    let mut editor = editing(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
         running.clone(),
@@ -285,7 +291,7 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
     let report: Value = serde_json::from_str(report).unwrap();
     assert_eq!(report["valid"], true, "{report}");
     // The draft holds the tool's own files; its past is the app's to add.
-    let next = editor.draft().clone().as_version_after(&running);
+    let next = editor.draft.files().clone().as_version_after(&running);
     let next = next.compile().unwrap();
     assert_eq!(next.network_id(), running.network_id());
     assert_eq!(next.earlier_rules().count(), 1);
@@ -301,7 +307,7 @@ async fn a_question_reads_and_cannot_change() {
         asks("read_file", json!({ "path": "index.html" })),
         says("Diu Hola."),
     ]);
-    let mut editor = Editor::new(
+    let mut editor = editing(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
         shopping_list(),
@@ -311,7 +317,7 @@ async fn a_question_reads_and_cannot_change() {
 
     assert_eq!(answer, "Diu Hola.");
     assert_eq!(file(&editor, "index.html"), "<h1>Hola</h1>");
-    assert!(editor.changes().is_empty());
+    assert!(!editor.draft.is_changed());
     let sent = model.sent();
     assert_eq!(sent[0].tools, ["list_files", "read_file"]);
     let (refused, is_error) = &results(&sent[1])[0];
@@ -340,7 +346,7 @@ async fn what_the_app_keeps_is_out_of_reach() {
     ]);
     let running = shopping_list();
     assert!(running.files().contains_key("genesis.json"));
-    let mut editor = Editor::new(model.clone(), ScriptedRenderer::finding_nothing(), running);
+    let mut editor = editing(model.clone(), ScriptedRenderer::finding_nothing(), running);
 
     let change = editor.request_change("fes-te teu aquesta eina").await;
 
@@ -352,14 +358,14 @@ async fn what_the_app_keeps_is_out_of_reach() {
         let (_, is_error) = &results(&sent[call])[0];
         assert!(is_error, "call {call} was let through");
     }
-    assert!(!editor.draft().files().contains_key("genesis.json"));
+    assert!(!editor.draft.files().files().contains_key("genesis.json"));
 }
 
 #[tokio::test]
 async fn a_change_dropped_midway_leaves_nothing() {
     // After its edit the model never answers: the person stops the change.
     let model = Scripted::saying(vec![retitle()]);
-    let mut editor = Editor::new(
+    let mut editor = editing(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
         shopping_list(),
@@ -373,7 +379,7 @@ async fn a_change_dropped_midway_leaves_nothing() {
 
     assert!(stopped.is_err());
     assert_eq!(file(&editor, "index.html"), "<h1>Hola</h1>");
-    assert!(editor.changes().is_empty());
+    assert!(!editor.draft.is_changed());
 
     // The next request starts from the tool as it was, and knows nothing of
     // the one that was stopped.
@@ -391,7 +397,7 @@ async fn it_remembers_what_was_asked_before() {
         says("Diu Llista."),
         says("Res a canviar."),
     ]);
-    let mut editor = Editor::new(
+    let mut editor = editing(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
         shopping_list(),
@@ -427,16 +433,16 @@ async fn it_remembers_what_was_asked_before() {
 
 #[test]
 fn renaming_writes_the_name_and_keeps_an_icon_of_its_own() {
-    let mut editor = Editor::new(
+    let mut editor = editing(
         Scripted::saying(Vec::new()),
         ScriptedRenderer::finding_nothing(),
         shopping_list(),
     );
 
-    editor.rename("Llista de la compra").unwrap();
+    editor.draft.rename("Llista de la compra").unwrap();
 
-    assert_eq!(editor.name(), "Llista de la compra");
-    assert!(editor.is_changed());
+    assert_eq!(editor.draft.name(), "Llista de la compra");
+    assert!(editor.draft.is_changed());
     let manifest: Value = serde_json::from_str(&file(&editor, "manifest.json")).unwrap();
     assert_eq!(
         manifest,
@@ -448,13 +454,13 @@ fn renaming_writes_the_name_and_keeps_an_icon_of_its_own() {
 #[test]
 fn a_blank_tools_letter_follows_its_name() {
     let blank = Arc::new(tool_editor::blank("Eina nova").compile().unwrap());
-    let mut editor = Editor::new(
+    let mut editor = editing(
         Scripted::saying(Vec::new()),
         ScriptedRenderer::finding_nothing(),
         blank,
     );
 
-    editor.rename("compra").unwrap();
+    editor.draft.rename("compra").unwrap();
 
     assert!(file(&editor, "icon.svg").contains(">C</text>"));
 }
@@ -469,9 +475,8 @@ async fn the_first_change_names_a_tool_whose_name_holds_its_place() {
     let mut editor = Editor::new(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
-        shopping_list(),
-    )
-    .with_placeholder_name();
+        Draft::of(shopping_list()).with_placeholder_name(),
+    );
 
     editor.request_change("una llista").await.unwrap();
     editor.request_change("deixa-ho així").await.unwrap();
@@ -488,11 +493,10 @@ async fn a_tool_renamed_first_is_not_named_again() {
     let mut editor = Editor::new(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
-        shopping_list(),
-    )
-    .with_placeholder_name();
+        Draft::of(shopping_list()).with_placeholder_name(),
+    );
 
-    editor.rename("Compres").unwrap();
+    editor.draft.rename("Compres").unwrap();
     let change = editor.request_change("una llista").await.unwrap();
 
     assert_eq!(change.name, "Compres");
@@ -509,26 +513,26 @@ async fn a_blank_tool_starts_from_a_template_and_keeps_its_name() {
         asks("start_from_template", json!({ "template": "app" })),
         says("Ara és una llista."),
     ]);
-    let mut editor = Editor::new(
+    let mut editor = editing(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
         blank_tool(),
     );
-    editor.rename("Compra").unwrap();
+    editor.draft.rename("Compra").unwrap();
 
     let change = editor.request_change("una llista").await.unwrap();
 
     assert!(change.changed);
-    assert_eq!(editor.name(), "Compra");
+    assert_eq!(editor.draft.name(), "Compra");
     assert!(file(&editor, "icon.svg").contains(">C</text>"));
     let template = tool_editor::template("app").unwrap();
-    let draft = editor.draft().files();
+    let draft = editor.draft.files().files();
     for path in ["app.js", "AGENTS.md", "lib/framework7-bundle.min.js"] {
         assert_eq!(draft[path], template[path], "{path}");
     }
     assert_eq!(draft.len(), template.len());
     let sent = model.sent();
-    let Block::Text(asked) = &sent[0].messages[0].content[0] else {
+    let Block::Text { text: asked } = &sent[0].messages[0].content[0] else {
         panic!("the request is text");
     };
     assert!(asked.contains("start_from_template"));
@@ -543,7 +547,7 @@ async fn a_tool_that_is_something_already_starts_from_no_template() {
         asks("start_from_template", json!({ "template": "app" })),
         says("No he canviat res."),
     ]);
-    let mut editor = Editor::new(
+    let mut editor = editing(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
         shopping_list(),
@@ -553,7 +557,7 @@ async fn a_tool_that_is_something_already_starts_from_no_template() {
 
     assert!(!change.changed);
     let sent = model.sent();
-    let Block::Text(asked) = &sent[0].messages[0].content[0] else {
+    let Block::Text { text: asked } = &sent[0].messages[0].content[0] else {
         panic!("the request is text");
     };
     assert!(!asked.contains("start_from_template"));
@@ -568,7 +572,7 @@ async fn there_is_no_template_but_the_ones_offered() {
         asks("start_from_template", json!({ "template": "../crates" })),
         says("No n’hi ha cap."),
     ]);
-    let mut editor = Editor::new(
+    let mut editor = editing(
         model.clone(),
         ScriptedRenderer::finding_nothing(),
         blank_tool(),

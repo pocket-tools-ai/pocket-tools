@@ -15,7 +15,9 @@ use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::Notify;
 use tool::{OpHash, Tool, ToolBundle, api::Member};
-use tool_editor::{Change, Conflict, Editor, EditorError, Model, StandIn, StandInError, blank};
+use tool_editor::{
+    Change, Conflict, Draft, Editor, EditorError, Model, StandIn, StandInError, blank,
+};
 use tool_node::Call;
 
 use crate::{
@@ -161,10 +163,10 @@ fn not_trying_a_request() -> EditorsError {
 /// Shows the draft as the change left it, running on its rules.
 async fn show(session: &Session, editor: &Editor, change: &Change) -> Result<(), EditorsError> {
     if change.changed {
-        *locked(&session.shown) = Arc::new(editor.draft().clone());
+        *locked(&session.shown) = Arc::new(editor.draft.files().clone());
         let mut backend = session.backend.lock().await;
         // It passed the check as the tool's next version, so it compiles.
-        let next = compiled(backend.next_version(editor.draft().clone())).await?;
+        let next = compiled(backend.next_version(editor.draft.files().clone())).await?;
         backend.use_tool(next)?;
     }
     Ok(())
@@ -218,7 +220,7 @@ impl Editors {
             tool_id,
             change_request,
             conflicts: Mutex::new(conflicts.unwrap_or_default()),
-            shown: Mutex::new(Arc::new(editor.draft().clone())),
+            shown: Mutex::new(Arc::new(editor.draft.files().clone())),
             editor: tokio::sync::Mutex::new(editor),
             backend: tokio::sync::Mutex::new(backend),
             rendered: tokio::sync::Mutex::default(),
@@ -281,22 +283,23 @@ impl Editors {
         }
         let editor_id = new_editor_id();
         let renderer = self.renders.for_editor(&editor_id);
-        let mut editor = Editor::new(model, renderer, running.clone());
+        let mut draft = Draft::of(running.clone());
         let change_request = match change_request {
             None => None,
             Some(tried) => {
                 let RequestBundles { base, requested } = &tried.bundles;
                 let merged = tool_editor::merge(base, running.bundle(), requested);
-                editor = editor.with_draft(merged.files);
+                draft = draft.with_files(&merged.files);
                 // Until its conflicts are resolved it may not compile: it then
                 // runs on the version's rules.
-                let next = backend.next_version(editor.draft().clone());
-                if let Ok(draft) = compiled(next).await {
-                    backend.use_tool(draft)?;
+                let next = backend.next_version(draft.files().clone());
+                if let Ok(next) = compiled(next).await {
+                    backend.use_tool(next)?;
                 }
                 Some((tried, merged.conflicts))
             }
         };
+        let editor = Editor::new(model, renderer, draft);
         let tool_id = Some(tool_id.to_string());
         Ok(self.start(editor_id, tool_id, editor, backend, change_request))
     }
@@ -312,7 +315,8 @@ impl Editors {
         // A tool made from nothing begins with a name for the time being.
         let editor_id = new_editor_id();
         let renderer = self.renders.for_editor(&editor_id);
-        let editor = Editor::new(model, renderer, running).with_placeholder_name();
+        let draft = Draft::of(running).with_placeholder_name();
+        let editor = Editor::new(model, renderer, draft);
         Ok(self.start(editor_id, None, editor, backend, None))
     }
 
@@ -322,8 +326,8 @@ impl Editors {
         let name = tool_name(name)?;
         let session = self.session(editor_id)?;
         let mut editor = session.editor.lock().await;
-        editor.rename(&name)?;
-        *locked(&session.shown) = Arc::new(editor.draft().clone());
+        editor.draft.rename(&name)?;
+        *locked(&session.shown) = Arc::new(editor.draft.files().clone());
         Ok(name)
     }
 
@@ -464,7 +468,7 @@ impl Editors {
         let session = self.session(editor_id)?;
         let editor = session.editor.try_lock().map_err(|_| EditorsError::Busy)?;
         if let (Some(tool_id), Some(tried)) = (&session.tool_id, &session.change_request) {
-            let draft = editor.draft().clone();
+            let draft = editor.draft.files().clone();
             tools
                 .accept_change_request(tool_id, tried.hash, draft)
                 .await?;
@@ -472,17 +476,17 @@ impl Editors {
             return Ok(Some(Finished::Accepted));
         }
         // Nothing to hand in, also when changes undid each other.
-        if !editor.is_changed() {
+        if !editor.draft.is_changed() {
             self.discard(editor_id);
             return Ok(None);
         }
         let finished = match &session.tool_id {
-            Some(tool_id) => match tools.edit(tool_id, editor.draft().clone()).await? {
+            Some(tool_id) => match tools.edit(tool_id, editor.draft.files().clone()).await? {
                 EditOutcome::Published { .. } => Finished::Published,
                 EditOutcome::Requested { .. } => Finished::Requested,
             },
             None => {
-                let Ok(checked) = tools.check(editor.draft().clone()).await? else {
+                let Ok(checked) = tools.check(editor.draft.files().clone()).await? else {
                     return Err(EditorsError::Refused(
                         "a tool that is nobody's yet can't be installed already".to_string(),
                     ));

@@ -10,12 +10,12 @@ import {
 	agreeToInstall,
 	openToolMenu,
 	toolAction,
-	toolFile,
 	toolMenuItem,
 	toolWindow,
 	untilToolShown,
-} from './setup/flows.ts';
+} from './setup/gestures.ts';
 import { localRelay } from './setup/relay.ts';
+import { toolFile } from './setup/tool-files.ts';
 
 const root = path.resolve(process.argv[2] ?? 'screenshots');
 const dir = await mkdtemp(path.join(tmpdir(), 'eines-shots-'));
@@ -74,7 +74,7 @@ async function screensIn(theme: 'md' | 'ios') {
 		await shotInBothModes('4-new-tool-editor');
 		await app.quit();
 
-		for (const tool of ['shopping-list', 'secret-lists']) {
+		for (const tool of ['shopping-list', 'secret-lists'] as const) {
 			app = await App.launch(device, relay, [toolFile(tool, dir)]);
 			if (tool === 'shopping-list') await shot('5-install-dialog');
 			await agreeToInstall(app);

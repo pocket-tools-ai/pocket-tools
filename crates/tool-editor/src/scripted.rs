@@ -64,7 +64,7 @@ pub fn asks(name: &str, input: Value) -> Vec<Block> {
 }
 
 pub fn says(text: &str) -> Vec<Block> {
-    vec![Block::Text(text.to_string())]
+    vec![Block::text(text)]
 }
 
 /// A renderer for tests: every page it shows comes out as the test wrote

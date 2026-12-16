@@ -1,0 +1,119 @@
+//! The draft of a tool while it is edited: the tool's own files as the last
+//! finished change left them, and the version they come after.
+
+use std::sync::Arc;
+
+use tool::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, Manifest, Tool, ToolBundle};
+
+use crate::{
+    EditorError,
+    templates::{letter_icon, manifest_file},
+};
+
+/// The genesis and the earlier rules are the app's to write: whatever a
+/// version's files say, the app puts its own in.
+pub(crate) fn kept_by_the_app(path: &str) -> bool {
+    path == GENESIS_PATH || path.starts_with(HISTORY_DIR)
+}
+
+fn own_files(files: &ToolBundle) -> ToolBundle {
+    let own = files
+        .files()
+        .iter()
+        .filter(|(path, _)| !kept_by_the_app(path))
+        .map(|(path, contents)| (path.clone(), contents.clone()))
+        .collect();
+    ToolBundle::new(own).expect("every path came from a bundle")
+}
+
+pub struct Draft {
+    /// The version the draft began as, and comes after.
+    pub(crate) running: Arc<Tool>,
+    // Never one the app keeps: the app puts those in when the draft becomes
+    // a version.
+    files: ToolBundle,
+    /// Until it is renamed or changed, the first change names it too.
+    placeholder_name: bool,
+}
+
+impl Draft {
+    /// `running` is the version of the tool this device runs.
+    pub fn of(running: Arc<Tool>) -> Self {
+        Draft {
+            files: own_files(running.bundle()),
+            running,
+            placeholder_name: false,
+        }
+    }
+
+    /// Starts from these files rather than the version's: the draft is a
+    /// change request on it, and it is changed as long as it differs.
+    pub fn with_files(mut self, files: &ToolBundle) -> Self {
+        self.files = own_files(files);
+        self
+    }
+
+    /// For a tool whose name only holds its place, such as a blank one: the
+    /// coding model names it with the first change, unless it is renamed
+    /// first.
+    pub fn with_placeholder_name(mut self) -> Self {
+        self.placeholder_name = true;
+        self
+    }
+
+    pub fn files(&self) -> &ToolBundle {
+        &self.files
+    }
+
+    /// Also false when changes undid each other.
+    pub fn is_changed(&self) -> bool {
+        self.files != own_files(self.running.bundle())
+    }
+
+    pub(crate) fn has_placeholder_name(&self) -> bool {
+        self.placeholder_name
+    }
+
+    /// What a request that finished left of the draft. Says whether it is
+    /// other than before.
+    pub(crate) fn becomes(&mut self, files: ToolBundle) -> bool {
+        let changed = files != self.files;
+        if changed {
+            self.files = files;
+            self.placeholder_name = false;
+        }
+        changed
+    }
+
+    fn manifest(&self) -> Result<Manifest, EditorError> {
+        let unreadable = |why: String| EditorError::UnreadableManifest(why);
+        let written = self.files.files().get(MANIFEST_PATH);
+        let written =
+            written.ok_or_else(|| unreadable(format!("{MANIFEST_PATH} does not exist")))?;
+        serde_json::from_slice(written).map_err(|why| unreadable(why.to_string()))
+    }
+
+    /// Nothing while the manifest can't be read.
+    pub fn name(&self) -> String {
+        self.manifest()
+            .map(|manifest| manifest.name)
+            .unwrap_or_default()
+    }
+
+    /// At once: no model is asked. An icon that is still the first letter of
+    /// the old name becomes the first letter of the new one.
+    pub fn rename(&mut self, name: &str) -> Result<(), EditorError> {
+        let mut manifest = self.manifest()?;
+        let mut files = self.files.files().clone();
+        if files.get(&manifest.icon).map(Vec::as_slice)
+            == Some(letter_icon(&manifest.name).as_bytes())
+        {
+            files.insert(manifest.icon.clone(), letter_icon(name).into_bytes());
+        }
+        manifest.name = name.to_string();
+        files.insert(MANIFEST_PATH.to_string(), manifest_file(&manifest));
+        self.files = ToolBundle::new(files).expect("every path came from a bundle");
+        self.placeholder_name = false;
+        Ok(())
+    }
+}

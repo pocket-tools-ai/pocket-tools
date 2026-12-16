@@ -1,28 +1,35 @@
 //! The coding model, as the agent sees it: a conversation goes in, the
 //! model's next message comes out. Which model, and how it is reached, is
-//! whoever implements `Model`'s to say.
+//! whoever implements `Model`'s to say. Everything here is written as the
+//! Messages API has it.
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Role {
     User,
     Assistant,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Message {
     pub role: Role,
     pub content: Vec<Block>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
 pub enum Block {
-    Text(String),
+    Text {
+        text: String,
+    },
     /// The model asks for one of the tools it was offered.
     ToolUse {
         id: String,
         name: String,
+        #[serde(default)]
         input: Value,
     },
     /// What the tool answered.
@@ -33,21 +40,28 @@ pub enum Block {
     },
     /// Something of the model's own, such as its thinking: handed back as it
     /// came while the request it belongs to lasts.
+    #[serde(untagged)]
     Opaque(Value),
+}
+
+impl Block {
+    pub fn text(text: impl Into<String>) -> Self {
+        Block::Text { text: text.into() }
+    }
 }
 
 impl Message {
     pub fn user(text: impl Into<String>) -> Self {
         Message {
             role: Role::User,
-            content: vec![Block::Text(text.into())],
+            content: vec![Block::text(text)],
         }
     }
 
     pub fn assistant(text: impl Into<String>) -> Self {
         Message {
             role: Role::Assistant,
-            content: vec![Block::Text(text.into())],
+            content: vec![Block::text(text)],
         }
     }
 
@@ -57,7 +71,7 @@ impl Message {
             .content
             .iter()
             .filter_map(|block| match block {
-                Block::Text(text) => Some(text.trim()),
+                Block::Text { text } => Some(text.trim()),
                 _ => None,
             })
             .filter(|text| !text.is_empty())
@@ -70,7 +84,7 @@ impl Message {
         self.content
             .iter()
             .map(|block| match block {
-                Block::Text(text) => text.len(),
+                Block::Text { text } => text.len(),
                 Block::ToolUse { input, .. } => input.to_string().len(),
                 Block::ToolResult { content, .. } => content.len(),
                 Block::Opaque(value) => value.to_string().len(),
@@ -80,7 +94,7 @@ impl Message {
 }
 
 /// A tool the model may ask for.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ToolSpec {
     pub name: &'static str,
     pub description: &'static str,
@@ -88,6 +102,7 @@ pub struct ToolSpec {
     pub input_schema: Value,
 }
 
+#[derive(Serialize)]
 pub struct Request<'a> {
     pub system: &'a str,
     pub tools: &'a [ToolSpec],

@@ -230,9 +230,9 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
     add(&mut stand_in, &items, "pomes").unwrap();
 
     // A change of the look alone clears nothing.
-    let mut restyled = files(SOME_TEXT);
-    restyled.write("icon.svg", "<svg></svg>").unwrap();
-    change_draft(&mut stand_in, restyled);
+    let mut restyled = files(SOME_TEXT).files().clone();
+    restyled.insert("icon.svg".to_string(), b"<svg></svg>".to_vec());
+    change_draft(&mut stand_in, ToolBundle::new(restyled).unwrap());
     assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
 
     // The draft now wants longer names, as the version after the running

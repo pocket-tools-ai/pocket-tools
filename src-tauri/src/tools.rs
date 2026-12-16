@@ -281,15 +281,12 @@ mod tests {
 
     #[test]
     fn a_broken_tool_is_refused_with_what_is_wrong() {
-        let mut bundle = bundle(shopping_list("Compra"));
-        bundle
-            .edit(
-                "topics/items/ops/add-item/validate.js",
-                "export function validate(op)",
-                "export function validate(op",
-            )
-            .unwrap();
-        let refused = bundle.compile();
+        let mut files = shopping_list("Compra");
+        files.insert(
+            "topics/items/ops/add-item/validate.js".to_string(),
+            b"export function validate(op { return true; }".to_vec(),
+        );
+        let refused = bundle(files).compile();
         assert!(
             matches!(&refused, Err(ToolError(problems))
                 if problems[0].file == "topics/items/ops/add-item/validate.js"),
