@@ -8,6 +8,7 @@ mod p2panda_ids;
 mod peers;
 mod relay;
 mod spaces;
+mod take_in;
 mod topics;
 mod versions;
 

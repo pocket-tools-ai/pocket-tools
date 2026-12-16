@@ -5,7 +5,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use p2panda::{
-    operation::{Header, Operation},
+    operation::Operation,
     spaces::SpaceSubscription,
     streams::{StreamFrom, StreamPublisher},
 };
@@ -20,18 +20,17 @@ use tool::TopicId;
 use super::{PrivateSpace, space_error};
 use crate::{
     ToolNodeError,
-    envelope::publish_error,
-    open_topic::{EphemeralPublisher, EphemeralSubscription, Payload, ephemeral_stream},
+    open_topic::{
+        EphemeralPublisher, EphemeralSubscription, Payload, Published, ephemeral_stream,
+        publish_error,
+    },
 };
 
 /// A private topic, synced while this is kept. This device publishes to it
 /// once it is among its members.
 pub(crate) struct OpenSpace<M: Payload> {
     pub space: Arc<PrivateSpace<M>>,
-    /// Held by whoever publishes in the topic until what it published is
-    /// dealt with, so this device's own operations are in the order of its
-    /// log.
-    pub publishing: Mutex<()>,
+    publishing: Mutex<()>,
     importer: StreamPublisher<M>,
     /// p2panda's own store of the logs, as signed.
     logs: SqliteStore,
@@ -112,9 +111,9 @@ impl<M: Payload> OpenSpace<M> {
         self.importer.clone()
     }
 
-    /// Signs the message as this device's author, encrypted to the space,
-    /// and gives the header it was signed with.
-    pub(crate) async fn publish(&self, message: M) -> Result<Header, ToolNodeError> {
+    /// Signs the message as this device's author, encrypted to the space.
+    pub(crate) async fn publish(&self, message: M) -> Result<Published<'_>, ToolNodeError> {
+        let in_log_order = self.publishing.lock().await;
         let hash = {
             let joined = self.space.joined()?;
             let published = joined.publish(message).await.map_err(publish_error)?;
@@ -129,9 +128,11 @@ impl<M: Payload> OpenSpace<M> {
             .get_operation(&hash)
             .await
             .map_err(publish_error)?;
-        operation
-            .map(|operation| operation.header)
-            .ok_or_else(|| publish_error("p2panda did not keep it"))
+        let operation = operation.ok_or_else(|| publish_error("p2panda did not keep it"))?;
+        Ok(Published {
+            header: operation.header,
+            in_log_order,
+        })
     }
 
     pub(crate) async fn send_ephemeral(&self, body: Vec<u8>) -> Result<(), ToolNodeError> {

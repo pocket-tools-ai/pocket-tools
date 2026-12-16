@@ -3,19 +3,16 @@
 
 use std::{ops::Deref, sync::Arc};
 
-use p2panda::streams::{StreamEvent, StreamSubscription};
 use serde_json::Value;
-use tokio::task::AbortHandle;
-use tokio_stream::StreamExt;
 use tool::{Author, BlobHash, LogId, OpHash, TopicId};
 
 use crate::{
     Blobs, Envelope, Log, LoggedOp, Logs, StoreError, ToolNodeError, ToolStore, Topic, TopicLog,
-    envelope::{draft, take_in},
+    envelope::draft,
     ephemeral::Ephemeral,
     open_topic::{OpenTopic, OpenTopics},
-    p2panda_ids::op_hash,
     relay::NodeRelay,
+    take_in::{publish_and_take_in, take_in_what_arrives},
 };
 
 /// The tool's own topics in the open that this device syncs, with what it
@@ -36,7 +33,11 @@ impl ToolTopics {
         let opening = async {
             let (mut open, operations, ephemeral_messages) =
                 OpenTopic::open(&self.p2panda, topic.id).await?;
-            open.attach(self.receive(topic.id, operations));
+            open.attach(take_in_what_arrives(
+                self.store.clone(),
+                topic.id,
+                operations,
+            ));
             open.attach(
                 self.ephemeral
                     .listen(topic.clone(), None, ephemeral_messages),
@@ -62,35 +63,6 @@ impl ToolTopics {
                 logs: self.store.logs.clone(),
             },
         }
-    }
-
-    /// Takes in every operation p2panda delivers for the topic, then tells
-    /// p2panda it has been dealt with, so it is not replayed at the next
-    /// start. Until the task it gives is aborted.
-    fn receive(
-        &self,
-        topic_id: TopicId,
-        mut operations: StreamSubscription<Envelope>,
-    ) -> AbortHandle {
-        let store = self.store.clone();
-        let receiving = tokio::spawn(async move {
-            while let Some(event) = operations.next().await {
-                let StreamEvent::Processed { operation, .. } = event else {
-                    continue;
-                };
-                let header = operation.processed().header();
-                // Left unacknowledged, so it comes again at the next start.
-                if let Err(error) = take_in(&store, topic_id, header, operation.message()) {
-                    let hash = header.hash();
-                    eprintln!("Could not take in {hash} of {topic_id}: {error}");
-                    continue;
-                }
-                if let Err(error) = operation.ack().await {
-                    eprintln!("Could not acknowledge {}: {error}", header.hash());
-                }
-            }
-        });
-        receiving.abort_handle()
     }
 
     pub(crate) async fn close(&self) {
@@ -179,14 +151,15 @@ impl ToolTopic {
         let topics = &self.topics;
         topics.blobs.has_all(&blobs).await?;
         let envelope = draft(&topics.store, &topics.me, &self.id, op_type, payload, blobs)?;
-        let header = {
-            let _one_at_a_time = self.open.publishing.lock().await;
-            let header = self.open.publish(envelope.clone()).await?;
-            take_in(&topics.store, self.id, &header, &envelope)?;
-            header
-        };
-        topics.relay.nudge();
-        Ok(op_hash(&header))
+        let publishing = self.open.publish(envelope.clone());
+        publish_and_take_in(
+            &topics.store,
+            &topics.relay,
+            &self.id,
+            &envelope,
+            publishing,
+        )
+        .await
     }
 
     /// Sends a short-lived message to whoever has the tool open on the topic.

@@ -13,10 +13,13 @@ use p2panda::{
 };
 use serde::{Deserialize, Serialize};
 use serde_bytes::ByteBuf;
-use tokio::{sync::Mutex, task::AbortHandle};
+use tokio::{
+    sync::{Mutex, MutexGuard},
+    task::AbortHandle,
+};
 use tool::TopicId;
 
-use crate::{ToolNodeError, envelope::publish_error, p2panda_ids::p2panda_topic};
+use crate::{ToolNodeError, p2panda_ids::p2panda_topic};
 
 /// What p2panda carries in a topic.
 pub(crate) trait Payload:
@@ -27,6 +30,18 @@ pub(crate) trait Payload:
 impl<M> Payload for M where
     M: Serialize + for<'a> Deserialize<'a> + Clone + Debug + Send + Sync + 'static
 {
+}
+
+pub(crate) fn publish_error(error: impl std::fmt::Display) -> ToolNodeError {
+    ToolNodeError::Publish(error.to_string())
+}
+
+/// What this device just published in a topic, which nobody else publishes
+/// in until this is let go: whoever deals with it meanwhile sees this
+/// device's own operations in the order of its log.
+pub(crate) struct Published<'a> {
+    pub header: Header,
+    pub in_log_order: MutexGuard<'a, ()>,
 }
 
 /// Raw bytes, since p2panda's subscription stalls on anything that does not
@@ -56,10 +71,7 @@ pub(crate) async fn ephemeral_stream(
 /// A topic in the open, synced while this is kept.
 pub(crate) struct OpenTopic<M> {
     publisher: StreamPublisher<M>,
-    /// Held by whoever publishes in the topic until what it published is
-    /// dealt with, so this device's own operations are in the order of its
-    /// log.
-    pub publishing: Mutex<()>,
+    publishing: Mutex<()>,
     ephemeral: EphemeralPublisher,
     /// What whoever opened the topic runs on it, for as long as it is open.
     tasks: Vec<AbortHandle>,
@@ -97,9 +109,9 @@ impl<M: Payload> OpenTopic<M> {
         self.publisher.clone()
     }
 
-    /// Signs the message as this device's author and gives the header it
-    /// was signed with.
-    pub(crate) async fn publish(&self, message: M) -> Result<Header, ToolNodeError> {
+    /// Signs the message as this device's author.
+    pub(crate) async fn publish(&self, message: M) -> Result<Published<'_>, ToolNodeError> {
+        let in_log_order = self.publishing.lock().await;
         let processed = self
             .publisher
             .publish(message)
@@ -110,7 +122,10 @@ impl<M: Payload> OpenTopic<M> {
         if processed.is_failed() {
             return Err(publish_error("p2panda could not process it"));
         }
-        Ok(processed.header().clone())
+        Ok(Published {
+            header: processed.header().clone(),
+            in_log_order,
+        })
     }
 
     pub(crate) async fn send_ephemeral(&self, body: Vec<u8>) -> Result<(), ToolNodeError> {

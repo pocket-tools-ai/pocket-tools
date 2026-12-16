@@ -1,7 +1,7 @@
 use tool::{BundleHash, OpHash, RulesHash};
 
-use super::{VersionsTopic, take_in};
-use crate::{ToolNodeError, VersionOp, p2panda_ids::op_hash};
+use super::VersionsTopic;
+use crate::{ToolNodeError, VersionOp, take_in::publish_and_take_in};
 
 impl VersionsTopic {
     /// Publishes a version of the tool, as its author: this bundle, whose
@@ -49,18 +49,17 @@ impl VersionsTopic {
         self.publish(VersionOp::Decline { declines: request }).await
     }
 
-    /// Publishes the operation and takes it in before returning, so whoever
-    /// reads right after sees it.
     async fn publish(&self, version_op: VersionOp) -> Result<OpHash, ToolNodeError> {
         self.store.versions.validate_draft(&self.me, &version_op)?;
-        let header = {
-            let _one_at_a_time = self.topic.publishing.lock().await;
-            let header = self.topic.publish(version_op.clone()).await?;
-            take_in(&self.store, &header, &version_op)?;
-            header
-        };
-        self.relay.nudge();
-        Ok(op_hash(&header))
+        let publishing = self.topic.publish(version_op.clone());
+        publish_and_take_in(
+            &self.store,
+            &self.relay,
+            &self.store.versions_topic_id(),
+            &version_op,
+            publishing,
+        )
+        .await
     }
 
     /// Refused unless the whole bundle is on this device.

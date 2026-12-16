@@ -5,8 +5,9 @@ use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
 use tool_store::{Draft, ReceivedOp};
 
 use crate::{
-    StoreError, ToolNodeError, ToolStore,
+    StoreError, ToolStore,
     p2panda_ids::{author, op_hash},
+    take_in::TakenIn,
 };
 
 /// The body of every operation of the tool's own topics. Author, sequence
@@ -25,21 +26,28 @@ pub struct Envelope {
     pub rules: RulesHash,
 }
 
-/// The operation as the store takes it in: what the envelope says, with
-/// what its signed header says of it.
-pub(crate) fn received_op(header: &Header, envelope: Envelope) -> ReceivedOp {
-    ReceivedOp {
-        seq: u64::from(header.seq_num),
-        deps: envelope.deps,
-        op: Op {
-            hash: op_hash(header),
-            author: author(&header.verifying_key),
-            timestamp: header.extensions.timestamp().into(),
-            op_type: envelope.op_type,
-            payload: envelope.payload,
-            blobs: envelope.blobs,
-            rules: envelope.rules,
-        },
+impl TakenIn for Envelope {
+    fn take_in(
+        &self,
+        store: &ToolStore,
+        topic_id: &TopicId,
+        signed_with: &Header,
+    ) -> Result<(), StoreError> {
+        let envelope = self.clone();
+        let received = ReceivedOp {
+            seq: u64::from(signed_with.seq_num),
+            deps: envelope.deps,
+            op: Op {
+                hash: op_hash(signed_with),
+                author: author(&signed_with.verifying_key),
+                timestamp: signed_with.extensions.timestamp().into(),
+                op_type: envelope.op_type,
+                payload: envelope.payload,
+                blobs: envelope.blobs,
+                rules: envelope.rules,
+            },
+        };
+        store.receive(topic_id, &received)
     }
 }
 
@@ -72,22 +80,4 @@ pub(crate) fn draft(
         blobs,
         rules,
     })
-}
-
-/// The store takes in and validates an operation of one of the tool's own
-/// topics, whoever wrote it. The same operation can come more than once:
-/// when it is published and again when it comes back through the topic, and
-/// again after a crash. A second time changes nothing.
-pub(crate) fn take_in(
-    store: &ToolStore,
-    topic_id: TopicId,
-    header: &Header,
-    envelope: &Envelope,
-) -> Result<(), ToolNodeError> {
-    store.receive(&topic_id, &received_op(header, envelope.clone()))?;
-    Ok(())
-}
-
-pub(crate) fn publish_error(error: impl std::fmt::Display) -> crate::ToolNodeError {
-    crate::ToolNodeError::Publish(error.to_string())
 }

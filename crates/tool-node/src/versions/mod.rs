@@ -6,13 +6,9 @@ mod updates;
 
 pub use updates::{Update, published_by_its_author};
 
-use p2panda::{
-    operation::Header,
-    streams::{StreamEvent, StreamPublisher, StreamSubscription},
-};
-use tokio::{sync::broadcast, task::AbortHandle};
-use tokio_stream::StreamExt;
-use tool::{Author, VERSIONS_TOPIC_TYPE};
+use p2panda::{operation::Header, streams::StreamPublisher};
+use tokio::sync::broadcast;
+use tool::{Author, TopicId, VERSIONS_TOPIC_TYPE};
 use tool_store::ReceivedVersionOp;
 
 use crate::{
@@ -22,6 +18,7 @@ use crate::{
     open_topic::OpenTopic,
     p2panda_ids::{author, op_hash},
     relay::NodeRelay,
+    take_in::{TakenIn, take_in_what_arrives},
 };
 
 /// The topic where the tool's author publishes its versions, and anyone
@@ -47,7 +44,7 @@ impl VersionsTopic {
         let topic_id = store.versions_topic_id();
         let (mut topic, operations, ephemeral_messages) =
             OpenTopic::open(p2panda, topic_id).await?;
-        topic.attach(receive(store.clone(), operations));
+        topic.attach(take_in_what_arrives(store.clone(), topic_id, operations));
         // No short-lived message is of the versions topic's type, so none
         // is ever accepted there.
         let without_message_types = Topic {
@@ -102,43 +99,20 @@ impl VersionsTopic {
     }
 }
 
-/// The store takes in and validates an operation of the versions topic,
-/// whoever wrote it. A second time changes nothing.
-fn take_in(
-    store: &ToolStore,
-    header: &Header,
-    version_op: &VersionOp,
-) -> Result<(), ToolNodeError> {
-    store.receive_version(&ReceivedVersionOp {
-        hash: op_hash(header),
-        author: author(&header.verifying_key),
-        seq: u64::from(header.seq_num),
-        timestamp: header.extensions.timestamp().into(),
-        op: version_op.clone(),
-    })?;
-    Ok(())
-}
-
-/// Takes in every operation p2panda delivers for the versions topic, then
-/// tells p2panda it has been dealt with, so it is not replayed at the next
-/// start. Until the task it gives is aborted.
-fn receive(store: ToolStore, mut operations: StreamSubscription<VersionOp>) -> AbortHandle {
-    let receiving = tokio::spawn(async move {
-        while let Some(event) = operations.next().await {
-            let StreamEvent::Processed { operation, .. } = event else {
-                continue;
-            };
-            let header = operation.processed().header();
-            // Left unacknowledged, so it comes again at the next start.
-            if let Err(error) = take_in(&store, header, operation.message()) {
-                let (hash, topic_id) = (header.hash(), store.versions_topic_id());
-                eprintln!("Could not take in {hash} of {topic_id}: {error}");
-                continue;
-            }
-            if let Err(error) = operation.ack().await {
-                eprintln!("Could not acknowledge {}: {error}", header.hash());
-            }
-        }
-    });
-    receiving.abort_handle()
+impl TakenIn for VersionOp {
+    fn take_in(
+        &self,
+        store: &ToolStore,
+        // Every one of them is of the tool's one versions topic.
+        _: &TopicId,
+        signed_with: &Header,
+    ) -> Result<(), StoreError> {
+        store.receive_version(&ReceivedVersionOp {
+            hash: op_hash(signed_with),
+            author: author(&signed_with.verifying_key),
+            seq: u64::from(signed_with.seq_num),
+            timestamp: signed_with.extensions.timestamp().into(),
+            op: self.clone(),
+        })
+    }
 }

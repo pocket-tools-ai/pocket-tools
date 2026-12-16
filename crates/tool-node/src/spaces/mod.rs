@@ -16,11 +16,8 @@ use p2panda::{
 };
 use p2panda_store::SqliteStore;
 use serde_json::Value;
-use tokio::{
-    sync::{broadcast, watch},
-    task::AbortHandle,
-};
-use tokio_stream::StreamExt;
+use futures::StreamExt;
+use tokio::sync::{broadcast, watch};
 use tool::{
     Author, BlobHash, OpHash,
     api::{Member, not_stored_for_private_topic},
@@ -28,11 +25,12 @@ use tool::{
 
 use crate::{
     Blobs, Envelope, StoreError, ToolNodeError, ToolStore, Topic, TopicId,
-    envelope::{draft, publish_error, take_in},
+    envelope::draft,
     ephemeral::Ephemeral,
-    open_topic::Payload,
-    p2panda_ids::{author, op_hash, verifying_key},
+    open_topic::{Payload, publish_error},
+    p2panda_ids::{author, verifying_key},
     relay::NodeRelay,
+    take_in::{publish_and_take_in, take_in_what_arrives},
     topics::TopicLogs,
 };
 
@@ -209,50 +207,25 @@ impl ToolSpaces {
         ephemeral_messages: crate::open_topic::EphemeralSubscription,
     ) {
         let space = open.space.clone();
-        open.attach(self.receive(space.clone(), operations));
+        let shown = space.clone();
+        let operations = operations.inspect(move |event| {
+            // Who is in a space reaches whoever is subscribed to its topic;
+            // it is shown only to those in it.
+            if let StreamEvent::Space { members, .. } = event
+                && shown.joined().is_ok()
+            {
+                shown.show_members(members.clone());
+            }
+        });
+        open.attach(take_in_what_arrives(
+            self.store.clone(),
+            topic.id,
+            operations,
+        ));
         open.attach(
             self.ephemeral
                 .listen(topic.clone(), Some(space), ephemeral_messages),
         );
-    }
-
-    /// Takes in every operation p2panda delivers for the private topic,
-    /// then tells p2panda it has been dealt with, so it is not replayed at
-    /// the next start; and shows who is in it as that changes. Until the
-    /// task it gives is aborted.
-    fn receive(
-        &self,
-        space: Arc<PrivateSpace<Envelope>>,
-        mut events: SpaceSubscription<Envelope>,
-    ) -> AbortHandle {
-        let store = self.store.clone();
-        let receiving = tokio::spawn(async move {
-            while let Some(event) = events.next().await {
-                let operation = match event {
-                    StreamEvent::Processed { operation, .. } => operation,
-                    StreamEvent::Space { members, .. } => {
-                        // Who is in a space reaches whoever is subscribed to
-                        // its topic; it is shown only to those in it.
-                        if space.joined().is_ok() {
-                            space.show_members(members);
-                        }
-                        continue;
-                    }
-                    _ => continue,
-                };
-                let header = operation.processed().header();
-                // Left unacknowledged, so it comes again at the next start.
-                if let Err(error) = take_in(&store, space.topic, header, operation.message()) {
-                    let (hash, topic_id) = (header.hash(), space.topic);
-                    eprintln!("Could not take in {hash} of {topic_id}: {error}");
-                    continue;
-                }
-                if let Err(error) = operation.ack().await {
-                    eprintln!("Could not acknowledge {}: {error}", header.hash());
-                }
-            }
-        });
-        receiving.abort_handle()
     }
 
     pub(crate) async fn close(&self) {
@@ -301,14 +274,15 @@ impl SpaceTopic {
             }
         }
         let envelope = draft(&spaces.store, &spaces.me, &self.id, op_type, payload, blobs)?;
-        let header = {
-            let _one_at_a_time = self.open.publishing.lock().await;
-            let header = self.open.publish(envelope.clone()).await?;
-            take_in(&spaces.store, self.id, &header, &envelope)?;
-            header
-        };
-        spaces.relay.nudge();
-        Ok(op_hash(&header))
+        let publishing = self.open.publish(envelope.clone());
+        publish_and_take_in(
+            &spaces.store,
+            &spaces.relay,
+            &self.id,
+            &envelope,
+            publishing,
+        )
+        .await
     }
 
     /// Sends a short-lived message to whoever has the tool open on the
