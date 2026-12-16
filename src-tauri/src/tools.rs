@@ -8,7 +8,6 @@ use std::{
     collections::HashMap,
     fs, io,
     sync::{Arc, Mutex, MutexGuard, atomic::AtomicBool},
-    time::Duration,
 };
 
 use tool::{Author, BlobHash, BundleError, NetworkId, Tool, ToolError};
@@ -24,9 +23,6 @@ use crate::{
     tool_protocol::{ShownBlob, ToolBlobs},
     tools::networks::{AnnounceMembersChanged, AnnounceNewOperations, DeliverEphemeral, Networks},
 };
-
-/// How long the personal space may take to show a record just published.
-const RECORD_TIMEOUT: Duration = Duration::from_secs(10);
 
 #[derive(thiserror::Error, Debug)]
 pub enum ToolsError {
@@ -135,13 +131,6 @@ impl Tools {
                 network_id: tool_id,
             })
             .await?;
-        let mut personal = self.node.personal();
-        let _ = tokio::time::timeout(
-            RECORD_TIMEOUT,
-            personal
-                .wait_for(|personal| personal.tools.iter().all(|tool| tool.network_id != tool_id)),
-        )
-        .await;
         self.blobs.forget_tool(tool_id).await?;
         Ok(())
     }
@@ -196,26 +185,11 @@ impl Tools {
         Ok(tool.genesis().is_some_and(|genesis| genesis.author == me))
     }
 
-    /// Writes the record to the personal space, and waits until it shows, so
-    /// whatever reads it next reads this one.
     async fn save_record(&self, record: ToolRecord) -> Result<(), ToolsError> {
         // The record must never name a bundle the device could lose.
         self.blobs.persist().await?;
-        self.node
-            .publish(PersonalOp::ToolInstalled(record.clone()))
-            .await?;
-        let mut personal = self.node.personal();
-        let shown = tokio::time::timeout(
-            RECORD_TIMEOUT,
-            personal.wait_for(|personal| personal.tools.contains(&record)),
-        )
-        .await;
-        match shown {
-            Ok(Ok(_)) => Ok(()),
-            _ => Err(ToolsError::Refused(
-                "the record of the tool could not be saved".to_string(),
-            )),
-        }
+        self.node.publish(PersonalOp::ToolInstalled(record)).await?;
+        Ok(())
     }
 }
 

@@ -1,15 +1,19 @@
 //! The app's own node, running as long as the app does. It holds the
 //! personal space: what this person has, encrypted, with only them in it.
 
-use std::{path::Path, time::Duration};
+use std::{collections::HashSet, path::Path, time::Duration};
 
 use p2panda::{
     Credentials,
     spaces::Space,
     streams::{StreamEvent, StreamFrom},
 };
+use p2panda_core::Hash;
 use serde::{Deserialize, Serialize};
-use tokio::{sync::watch, task::JoinHandle};
+use tokio::{
+    sync::{Mutex, watch},
+    task::JoinHandle,
+};
 use tokio_stream::StreamExt;
 use tool::{BundleHash, NetworkId};
 
@@ -50,14 +54,21 @@ pub enum PersonalOp {
 }
 
 /// What the personal space holds, after every operation so far.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default)]
 pub struct Personal {
     /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
+    // What this device publishes is applied as it is published, and then
+    // arrives like anyone's.
+    applied: HashSet<Hash>,
 }
 
 impl Personal {
-    fn apply(&mut self, op: PersonalOp) {
+    /// Says whether anything was applied: an operation is, once.
+    fn apply(&mut self, id: Hash, op: PersonalOp) -> bool {
+        if !self.applied.insert(id) {
+            return false;
+        }
         match op {
             PersonalOp::ToolInstalled(record) => {
                 match self
@@ -73,13 +84,17 @@ impl Personal {
                 .tools
                 .retain(|installed| installed.network_id != network_id),
         }
+        true
     }
 }
 
 pub struct AppNode {
     p2panda: p2panda::Node,
     personal_space: Space<PersonalOp>,
-    personal: watch::Receiver<Personal>,
+    personal: watch::Sender<Personal>,
+    /// Held by whoever publishes until what it published is applied, so
+    /// this device's own operations are applied in the order of its log.
+    publishing: Mutex<()>,
     applying: JoinHandle<()>,
 }
 
@@ -125,15 +140,16 @@ impl AppNode {
             created
         };
 
-        let (sender, personal) = watch::channel(Personal::default());
+        let personal = watch::Sender::new(Personal::default());
         let (replayed, replay_ended) = tokio::sync::oneshot::channel();
+        let arriving = personal.clone();
         let applying = tokio::spawn(async move {
             let mut replayed = Some(replayed);
             while let Some(event) = ops.next().await {
                 match event {
                     StreamEvent::Processed { operation, .. } => {
-                        let op = operation.message().clone();
-                        sender.send_modify(|personal| personal.apply(op));
+                        let (id, op) = (operation.id(), operation.message().clone());
+                        arriving.send_if_modified(|personal| personal.apply(id, op));
                     }
                     StreamEvent::ReplayEnded => {
                         if let Some(replayed) = replayed.take() {
@@ -157,19 +173,31 @@ impl AppNode {
             p2panda,
             personal_space,
             personal,
+            publishing: Mutex::default(),
             applying,
         })
     }
 
     pub fn personal(&self) -> watch::Receiver<Personal> {
-        self.personal.clone()
+        self.personal.subscribe()
     }
 
+    /// Resolves once the operation is applied here, so whoever reads the
+    /// personal space right after sees it.
     pub async fn publish(&self, op: PersonalOp) -> Result<(), AppNodeError> {
-        self.personal_space
-            .publish(op)
+        let publish_error = |error: String| AppNodeError::Publish(error);
+        let _one_at_a_time = self.publishing.lock().await;
+        let published = self
+            .personal_space
+            .publish(op.clone())
             .await
-            .map_err(|error| AppNodeError::Publish(error.to_string()))?;
+            .map_err(|error| publish_error(error.to_string()))?;
+        let id = published.hash();
+        published
+            .await
+            .map_err(|error| publish_error(error.to_string()))?;
+        self.personal
+            .send_if_modified(|personal| personal.apply(id, op));
         Ok(())
     }
 
@@ -183,41 +211,47 @@ impl AppNode {
 mod tests {
     use super::*;
 
-    async fn until(personal: &mut watch::Receiver<Personal>, done: impl Fn(&Personal) -> bool) {
-        tokio::time::timeout(Duration::from_secs(10), personal.wait_for(done))
-            .await
-            .expect("the personal space changed in time")
-            .unwrap();
+    fn record() -> ToolRecord {
+        ToolRecord {
+            network_id: "b".repeat(64).parse().unwrap(),
+            bundle_hash: "a".repeat(64).parse().unwrap(),
+        }
     }
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_personal_space_keeps_what_was_saved_in_it() {
         let dir = tempfile::tempdir().unwrap();
         let credentials = Credentials::generate();
-        let record = ToolRecord {
-            network_id: "b".repeat(64).parse().unwrap(),
-            bundle_hash: "a".repeat(64).parse().unwrap(),
-        };
 
         let node = AppNode::open(credentials.clone(), dir.path())
             .await
             .unwrap();
-        node.publish(PersonalOp::ToolInstalled(record.clone()))
+        node.publish(PersonalOp::ToolInstalled(record()))
             .await
             .unwrap();
-        let mut personal = node.personal();
-        until(&mut personal, |personal| !personal.tools.is_empty()).await;
+        // There as soon as it is published.
+        assert_eq!(node.personal().borrow().tools, vec![record()]);
         node.close().await;
 
         // Reopened, everything is there before anyone asks.
         let node = AppNode::open(credentials, dir.path()).await.unwrap();
-        let personal = node.personal();
-        assert_eq!(
-            *personal.borrow(),
-            Personal {
-                tools: vec![record],
-            }
-        );
+        assert_eq!(node.personal().borrow().tools, vec![record()]);
         node.close().await;
+    }
+
+    #[test]
+    fn an_operation_that_arrives_again_changes_nothing() {
+        let installed = Hash::digest(b"installed");
+        let network_id = record().network_id;
+        let mut personal = Personal::default();
+        assert!(personal.apply(installed, PersonalOp::ToolInstalled(record())));
+        assert!(personal.apply(
+            Hash::digest(b"removed"),
+            PersonalOp::ToolRemoved { network_id }
+        ));
+        // This device's own, back from the personal space after the tool
+        // went.
+        assert!(!personal.apply(installed, PersonalOp::ToolInstalled(record())));
+        assert!(personal.tools.is_empty());
     }
 }
