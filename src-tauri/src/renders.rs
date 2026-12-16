@@ -10,16 +10,12 @@ use std::{
         Arc, Mutex, MutexGuard,
         atomic::{AtomicU64, Ordering},
     },
-    time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;
 use tool::ToolBundle;
 use tool_editor::{NotRendered, RenderReport, Renderer};
-
-/// How long a page may take to load, settle and be measured.
-const PATIENCE: Duration = Duration::from_secs(10);
 
 /// What the interface hears when a draft is to be rendered.
 #[derive(Serialize, Clone, Debug, PartialEq, Eq, specta::Type, tauri_specta::Event)]
@@ -101,8 +97,8 @@ struct EditorRenderer {
     editor_id: String,
 }
 
-/// Forgets a render however it ends: answered, timed out, or dropped with
-/// the change it was part of.
+/// Forgets a render however it ends: answered, or dropped with the change
+/// it was part of.
 struct Forget<'a> {
     renders: &'a Renders,
     request: u64,
@@ -145,13 +141,11 @@ impl Renderer for EditorRenderer {
             editor_id: self.editor_id.clone(),
         };
         ask(&asked).map_err(NotRendered)?;
-        match tokio::time::timeout(PATIENCE, answered).await {
-            Ok(Ok(page)) => page,
-            Ok(Err(_)) => Err(NotRendered("the render was dropped".to_string())),
-            Err(_) => Err(NotRendered(format!(
-                "the page did not finish within {} seconds",
-                PATIENCE.as_secs()
-            ))),
+        // The interface always answers: it holds the page, and lets go of
+        // one that stays silent.
+        match answered.await {
+            Ok(page) => page,
+            Err(_) => Err(NotRendered("the render was dropped".to_string())),
         }
     }
 }

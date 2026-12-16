@@ -12,9 +12,10 @@
 	// for it to be shown here as on a phone, out of sight. A probe in the
 	// page measures it and says what it found, which goes back to the check.
 
-	// The app stops waiting at ten seconds: a page still silent by then is
-	// let go.
-	const PATIENCE_MS = 10_000;
+	// How long a page may take to load, settle and be measured. The app
+	// waits for this answer however long it takes: only here is it known
+	// that the page is still silent, and only here can it be let go.
+	const PATIENCE_SECONDS = 10;
 
 	let rendering = $state<RenderAsked[]>([]);
 	const frames = $state<Record<number, HTMLIFrameElement | undefined>>({});
@@ -49,9 +50,9 @@
 				setTimeout(
 					() =>
 						answer(payload.request, {
-							notRendered: 'the page never said what it showed',
+							notRendered: `the page did not finish within ${PATIENCE_SECONDS} seconds`,
 						}),
-					PATIENCE_MS,
+					PATIENCE_SECONDS * 1000,
 				),
 			);
 		});
