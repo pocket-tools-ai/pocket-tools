@@ -78,24 +78,45 @@ credits a week.
 
 | Route | Does |
 | --- | --- |
-| `POST /session` | Signs someone in: `{ provider, token }` in, `{ session }` out, where the provider is `google` or `apple`. `401` for a token they did not sign for this app. |
+| `POST /session` | Signs someone in: `{ provider, token }` in, `{ session }` out, where the provider is `google` or `apple`. `401` for a token they did not sign for this app, `502` if their keys could not be fetched. |
 | `POST /purchases` | Takes the plan a phone bought, `{ platform, token, product }`, for whoever is signed in, and passes it to RevenueCat, which checks it with the store, follows it there from then on, and gives the account its credits. `204`; `401` without a session; `400` for a store whose purchases the gateway has no key to pass on. |
-| `POST /coding/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model and answers what it answered, errors too. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`; it picks the model, caps `max_tokens` at 32,000, turns prompt caching on, and refuses tools the provider would run itself. `401` without a session, `402` without credits, `429` while the account pays for another call, `502` if the provider refuses the gateway itself, `503` without a key. After the model answered, it counts the tokens of the answer and takes their price. |
+| `POST /coding/messages` | Relays a [Messages API](https://platform.claude.com/docs/en/api/messages/create) call to the coding model and answers what it answered, errors too. Of the body it passes on `system`, `messages`, `tools` and `tool_choice`; it picks the model, caps `max_tokens` at 32,000 and at what the credits left pay for, turns prompt caching on, and refuses tools the provider would run itself. `401` without a session, `402` without credits or with too few for 1,000 tokens, `502` if the provider refuses the gateway itself, `503` without a key, while RevenueCat can't be asked, or while an earlier call is owed. After the model answered, it counts the tokens of the answer and takes their price. |
 | `GET /voice/live` | A socket the phone talks to the voice model, the [Live API](https://ai.google.dev/api/live), through. The phone says `{ "session": … }` first, then the Live API's `setup`, whose tools may only be functions the phone answers itself; from then on everything is passed along both ways. The gateway opens the provider's socket with its key, says which model talks, and takes the price of the tokens the model reports as the talk goes on. It closes the socket with `4401` without a session, `4402` without credits or when they run out, `4400` if the talk began wrong, `1011` if the model can't be reached. `503` without a key. |
 | `GET /health` | `{ "status": "ok" }` |
 
 Sessions travel as `Authorization: Bearer …`. With `--free`, `/session` and
 `/purchases` answer `404`: there is nothing to sign in to.
 
+A refusal of the gateway's own is `{ "error": …, "kind": … }`: fixed words,
+and a kind such as `signed_out`, `sign_in_not_taken`, `unpaid`,
+`too_few_credits` or `earlier_call_unpaid`. What went wrong underneath is
+in the gateway's log, never in the answer.
+
 - **Being let in** is one question to RevenueCat: what does this account
   have left? The answer is believed for a minute, in memory.
+- **A coding call reserves the most it may cost**: what it reads, guessed
+  from its size at four bytes a token and priced as written to the cache,
+  and the tokens it may write. It may write only as many as the credits
+  left pay for, past what the account's other calls under way reserved,
+  and it is refused if that is fewer than 1,000. Calls side by side, of
+  one phone or several, are let in while the credits cover them all. What
+  a call reserved is let go when it ends, however it ends.
+- **A talk reserves nothing**: it is paid turn by turn, and begins only on
+  credits no call has reserved. It ends when what is left is all reserved
+  or used up.
 - **Taking credits** is one call to RevenueCat, which refuses it when there
-  are not enough. Then the gateway takes what is left: a person can go over
-  by one call at most.
-- **One coding call and one talk at a time per account.** A call is paid
-  for once it is made, so calls made side by side would all be let in on
-  the last credit. The editor never makes two; a second phone of the same
-  person at the same moment is refused with `429`.
+  are not enough. Then the gateway takes what is left: only a call that
+  read far more than guessed, or a talk's last turn, goes over.
+- **What a call is charged**: the tokens the answer says it used; nothing
+  if the provider refused it or was never reached; and the most it was let
+  in for if the answer broke off or did not say. A call goes on when the
+  phone goes away, and is charged all the same.
+- **A charge RevenueCat does not take** is tried three times, a quarter of
+  a second and then half a second apart. Then it is owed: the account's
+  next call takes it first, and is refused with `503` until RevenueCat
+  does. What is owed and what is reserved are in the gateway's memory: it
+  is one process, and a restart forgets only what went unpaid while
+  RevenueCat was down.
 - **The gateway does not check purchases.** That is RevenueCat's to do with
   the stores. The phone hands its store's plan over when it is bought, and
   again whenever the editor opens, so that one that never arrived does.
@@ -150,6 +171,8 @@ stand in for all three, by their documentation.
   do.
 - What RevenueCat answers when credits are taken from an account that has
   too few. The gateway reads `422` as that.
+- Whether RevenueCat can tell a charge tried again from a new one. If an
+  answer is lost on its way back, the charge tried again takes twice.
 - Whether the Live API reports each turn's tokens once. The gateway takes
   the price of every report it sees.
 - What the hop through the gateway does to the voice. Nobody measured it.
@@ -199,7 +222,9 @@ Claude Sonnet 5.5 (`claude-sonnet-5-5`) coding and Gemini Live
 (coding: 2 read, 2.5 written to the cache, 0.1 read from it, 10 written;
 voice: 0.75 text in, 3 sound in, 4.5 text out, 12 sound out); the
 `anthropic-version` the app reads answers
-in (`2023-06-01`), the Gemini API version (`v1beta`), the `max_tokens` cap,
+in (`2023-06-01`), the Gemini API version (`v1beta`), the `max_tokens` cap
+and the 1,000 tokens a call must be able to pay for, how often a charge is
+tried (three times),
 how long a coding call may take (5 minutes), how big a body may be (4 MB),
 how long a session lasts (30 days) and the currency's code (`CRD`).
 

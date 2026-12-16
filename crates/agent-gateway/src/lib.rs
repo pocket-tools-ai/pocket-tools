@@ -9,6 +9,7 @@ mod coding;
 mod credits;
 mod error;
 mod models;
+mod refusal;
 mod revenuecat;
 mod signin;
 mod voice;
@@ -18,11 +19,11 @@ use std::{sync::Arc, time::Duration};
 use axum::{
     Json, Router,
     extract::DefaultBodyLimit,
-    http::{HeaderMap, StatusCode, header},
-    response::{IntoResponse, Response},
+    http::{HeaderMap, header},
     routing::{get, post},
 };
 pub use credits::Paying;
+use refusal::Refusal;
 pub use revenuecat::RevenueCat;
 use serde_json::json;
 pub use signin::{Issuer, SignIn};
@@ -97,15 +98,16 @@ struct AppState {
 }
 
 impl AppState {
-    /// Who pays for a call that comes with this session; nobody on a
-    /// gateway that charges nobody.
-    async fn payer(
+    /// Who pays for a call that comes with this session, as
+    /// [`credits::Plans::admit`] decides; nobody on a gateway that charges
+    /// nobody, where `reserving` is not asked.
+    async fn admit<T>(
         &self,
         session: Option<&str>,
-        call: credits::Call,
-    ) -> Result<Option<credits::Payer>, ApiError> {
+        reserving: impl FnOnce(u64) -> Result<(u64, T), Refusal>,
+    ) -> Result<Option<(credits::Payer, T)>, Refusal> {
         match &self.plans {
-            Some(plans) => Ok(Some(plans.admit(session, call).await?)),
+            Some(plans) => Ok(Some(plans.admit(session, reserving).await?)),
             None => Ok(None),
         }
     }
@@ -115,14 +117,6 @@ impl AppState {
 pub(crate) fn session(headers: &HeaderMap) -> Option<&str> {
     let authorization = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
     authorization.strip_prefix("Bearer ")
-}
-
-pub(crate) struct ApiError(pub StatusCode, pub String);
-
-impl IntoResponse for ApiError {
-    fn into_response(self) -> Response {
-        (self.0, Json(json!({ "error": self.1 }))).into_response()
-    }
 }
 
 pub fn router(config: Config) -> Router {
