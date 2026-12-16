@@ -286,7 +286,7 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
     .await;
     let draft = draft(&marta, &compra, change_request).await;
     // Until it is resolved, the file is Marta's.
-    assert_eq!(draft.files.read("index.html").unwrap(), "<h1>Mercat</h1>");
+    assert_eq!(draft.files.files()["index.html"], b"<h1>Mercat</h1>");
     assert_eq!(draft.conflicts.len(), 1);
     let conflict = &draft.conflicts[0];
     assert_eq!(conflict.path, "index.html");

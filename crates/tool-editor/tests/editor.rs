@@ -35,8 +35,12 @@ fn shopping_list() -> Arc<Tool> {
     Arc::new(bundle.compile().unwrap())
 }
 
+fn text_of(files: &ToolBundle, path: &str) -> String {
+    String::from_utf8(files.files()[path].clone()).unwrap()
+}
+
 fn file(editor: &Editor, path: &str) -> String {
-    editor.draft().read(path).unwrap()
+    text_of(editor.draft(), path)
 }
 
 /// What the tools answered in the last message of a call, with whether each
@@ -175,7 +179,7 @@ async fn an_error_on_the_page_keeps_a_change_from_being_done() {
 
     assert_eq!(change.unwrap().said, "Ara sí.");
     let rendered = renderer.rendered();
-    assert_eq!(rendered[0].read("index.html").unwrap(), "<h1>Llista</h1>");
+    assert_eq!(text_of(&rendered[0], "index.html"), "<h1>Llista</h1>");
     let sent = model.sent();
     let (report, _) = &results(&sent[2])[0];
     let report: Value = serde_json::from_str(report).unwrap();

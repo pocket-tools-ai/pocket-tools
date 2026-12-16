@@ -8,7 +8,7 @@ mod rules;
 
 pub use bundle::{
     BundleError, Manifest, ToolBundle,
-    layout::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH},
+    layout::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, is_plain_relative_path},
     lineage::Genesis,
 };
 pub use checks::{playground::Playground, scenarios::SCENARIOS_FILE};

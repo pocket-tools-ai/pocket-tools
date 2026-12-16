@@ -16,6 +16,7 @@ mod render;
 pub mod scripted;
 mod stand_in;
 mod templates;
+mod text;
 mod tools;
 
 use std::sync::Arc;
@@ -205,8 +206,10 @@ impl Editor {
 
     /// The name in the draft's manifest.
     pub fn name(&self) -> String {
-        let manifest = self.draft.read(MANIFEST).unwrap_or_default();
-        let manifest: serde_json::Value = serde_json::from_str(&manifest).unwrap_or_default();
+        let manifest = self.draft.files().get(MANIFEST);
+        let manifest: serde_json::Value = manifest
+            .and_then(|manifest| serde_json::from_slice(manifest).ok())
+            .unwrap_or_default();
         manifest["name"].as_str().unwrap_or_default().to_string()
     }
 
@@ -262,26 +265,25 @@ impl Editor {
         fn unreadable(why: impl ToString) -> EditorError {
             EditorError::UnreadableManifest(why.to_string())
         }
-        let text = self.draft.read(MANIFEST).map_err(unreadable)?;
-        let mut manifest: serde_json::Value = serde_json::from_str(&text).map_err(unreadable)?;
+        let mut files = self.draft.files().clone();
+        let text = files
+            .get(MANIFEST)
+            .ok_or_else(|| unreadable(format!("{MANIFEST} does not exist")))?;
+        let mut manifest: serde_json::Value = serde_json::from_slice(text).map_err(unreadable)?;
         if !manifest.is_object() {
             return Err(unreadable("it is not an object"));
         }
         let old_name = manifest["name"].as_str().unwrap_or_default().to_string();
         let icon = manifest["icon"].as_str().map(str::to_string);
         manifest["name"] = name.into();
-        let mut draft = self.draft.clone();
-        draft
-            .write(MANIFEST, &format!("{manifest:#}\n"))
-            .map_err(unreadable)?;
+        files.insert(MANIFEST.to_string(), format!("{manifest:#}\n").into_bytes());
         if let Some(icon) = icon
-            && draft.read(&icon).ok() == Some(templates::letter_icon(&old_name))
+            && files.get(&icon).map(Vec::as_slice)
+                == Some(templates::letter_icon(&old_name).as_bytes())
         {
-            draft
-                .write(&icon, &templates::letter_icon(name))
-                .map_err(unreadable)?;
+            files.insert(icon, templates::letter_icon(name).into_bytes());
         }
-        self.draft = draft;
+        self.draft = ToolBundle::new(files).expect("every path came from a bundle");
         self.placeholder_name = false;
         Ok(())
     }

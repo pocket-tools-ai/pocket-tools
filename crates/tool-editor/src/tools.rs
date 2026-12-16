@@ -14,6 +14,7 @@ use crate::{
     model::ToolSpec,
     render::{self, CheckReport, Renderer},
     templates::{self, TEMPLATE_NAMES},
+    text::{self, OwnPath, TextError},
 };
 
 /// What the draft's own files may weigh together. The app's limits on a
@@ -136,14 +137,8 @@ fn text<'a>(input: &'a Value, name: &str) -> Result<&'a str, String> {
         .ok_or_else(|| format!("`{name}` is missing: it must be text"))
 }
 
-fn own_path(input: &Value) -> Result<&str, String> {
-    let path = text(input, "path")?;
-    if kept_by_the_app(path) {
-        return Err(format!(
-            "{path} is kept by the app: it can't be read or changed"
-        ));
-    }
-    Ok(path)
+fn own_path(input: &Value) -> Result<OwnPath, String> {
+    OwnPath::parse(text(input, "path")?).map_err(|refusal| refusal.to_string())
 }
 
 /// Every check on the draft as the version it would become after `running`,
@@ -180,10 +175,10 @@ pub(crate) async fn run(
     renderer: &dyn Renderer,
     mode: Mode,
 ) -> Result<String, String> {
-    let told_why = |error: tool::BundleError| error.to_string();
+    let told_why = |error: TextError| error.to_string();
     match name {
         "list_files" => return Ok(listing(&draft.files)),
-        "read_file" => return draft.files.read(own_path(input)?).map_err(told_why),
+        "read_file" => return text::read(&draft.files, &own_path(input)?).map_err(told_why),
         "start_from_template" | "write_file" | "edit_file" | "delete_file" | "check"
             if mode == Mode::Question =>
         {
@@ -213,7 +208,7 @@ pub(crate) async fn run(
                     None => files.remove(naming),
                 };
             }
-            draft.files = ToolBundle::new(files).map_err(told_why)?;
+            draft.files = ToolBundle::new(files).expect("a template's paths are plain");
             draft.checked = false;
             return Ok(format!(
                 "The tool is now a copy of the {name} template. Read AGENTS.md before changing it. Its files:\n{}",
@@ -224,22 +219,24 @@ pub(crate) async fn run(
         _ => return Err(format!("there is no tool called {name}")),
     }
     let path = own_path(input)?;
-    let before = draft.files.clone();
-    match name {
-        "write_file" => draft.files.write(path, text(input, "contents")?),
-        "edit_file" => draft
-            .files
-            .edit(path, text(input, "old")?, text(input, "new")?),
-        _ => draft.files.delete(path),
+    let changed = match name {
+        "write_file" => Ok(text::written(&draft.files, &path, text(input, "contents")?)),
+        "edit_file" => text::edited(
+            &draft.files,
+            &path,
+            text(input, "old")?,
+            text(input, "new")?,
+        ),
+        _ => text::deleted(&draft.files, &path),
     }
     .map_err(told_why)?;
-    let bytes: usize = draft.files.files().values().map(Vec::len).sum();
+    let bytes: usize = changed.files().values().map(Vec::len).sum();
     if bytes > MAX_DRAFT_BYTES {
-        draft.files = before;
         return Err(format!(
             "that would make the tool {bytes} bytes; it may weigh {MAX_DRAFT_BYTES}"
         ));
     }
+    draft.files = changed;
     draft.checked = false;
     Ok("done".to_string())
 }
