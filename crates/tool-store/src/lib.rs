@@ -21,9 +21,9 @@ pub mod versions;
 pub use api::{Call, HostCall, StoreCall};
 pub use database::{Database, DatabaseError};
 pub use ephemeral::{EphemeralBody, EphemeralRefusal, MAX_EPHEMERAL_BYTES};
-pub use error::{Rejection, StoreError};
+pub use error::{OwnPreviousOp, Rejection, StoreError};
 pub use events::StoreEvent;
-pub use logs::Logs;
+pub use logs::{Log, Logs};
 pub use named_blobs::NamedBlob;
 pub use operations::ReceivedOp;
 pub use status::Status;
@@ -38,7 +38,7 @@ use std::sync::Arc;
 
 pub use tool::{
     Author, Op, OpHash, TopicId, WrittenOp,
-    api::{Log, LoggedOp, NewOperations, TopicLog},
+    api::{LoggedOp, NewOperations, TopicLog},
 };
 
 use database::SharedDatabase;

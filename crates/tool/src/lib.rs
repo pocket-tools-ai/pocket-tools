@@ -23,7 +23,7 @@ pub use operations::{
     validation::Rejection,
 };
 pub use rules::{
-    GROUP_OP_TYPES, OpRules, OpType, OpTypeLookup, Tool, TopicType, UnknownOpType,
+    GroupOp, Name, OpRules, OpType, OpTypeLookup, Tool, TopicType, UnknownOpType,
     VERSIONS_TOPIC_TYPE,
     sandbox::{InvalidReference, MissingOp, NoContext, SandboxError, TopicContext, Unanswered},
     schema::{Schema, SchemaMismatch},

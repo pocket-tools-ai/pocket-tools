@@ -22,9 +22,11 @@ CREATE TABLE IF NOT EXISTS operations (
     rules TEXT NOT NULL,
     -- The operation its rules named and this device can't answer for yet,
     -- while it is held for it.
-    waits_for TEXT,
-    UNIQUE (topic, author, seq)
+    waits_for TEXT
 );
+-- Not unique: an author who signs two operations at one place in their log
+-- forks it, and both are kept to be refused.
+CREATE INDEX IF NOT EXISTS operations_in_log ON operations (topic, author, seq);
 CREATE INDEX IF NOT EXISTS operations_by_time ON operations (topic, author, timestamp);
 -- Who has a log in a topic, and how long it is, without reading a row.
 CREATE INDEX IF NOT EXISTS operations_by_status
@@ -72,8 +74,7 @@ pub(crate) fn authors_of_every_topic(
     Ok(authors)
 }
 
-/// Whether it was taken in: not one this device already has, nor another
-/// at the same place in its author's log.
+/// Whether it was taken in: not one this device already has.
 pub(crate) fn insert_received(
     connection: &Connection,
     topic: &TopicId,
@@ -115,25 +116,65 @@ pub(crate) struct BuiltOn {
     pub rules: RulesHash,
 }
 
-/// The one before `stored` in its author's log, with nothing in it if it
-/// has not arrived. Nothing at all for the first of a log.
+/// The operations at this place in the author's log of the topic, in the
+/// order they arrived: more than one where the author forked it.
+pub(crate) fn at_place_in_log(
+    connection: &Connection,
+    topic: &TopicId,
+    author: &Author,
+    seq: u64,
+) -> Result<Vec<(OpHash, BuiltOn)>, DatabaseError> {
+    let mut query = connection.prepare_cached(
+        "SELECT hash, status, rules FROM operations
+         WHERE topic = ?1 AND author = ?2 AND seq = ?3 ORDER BY position",
+    )?;
+    let rows = query.query_map(params![topic.to_string(), author.to_string(), seq], |row| {
+        Ok((
+            hex_column(row, 0)?,
+            BuiltOn {
+                status: row.get(1)?,
+                rules: hex_column(row, 2)?,
+            },
+        ))
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// What is before `stored` in its author's log, empty if it has not
+/// arrived. Nothing at all for the first of a log.
 pub(crate) fn previous_in_log(
     connection: &Connection,
     stored: &StoredOp,
-) -> Result<Option<Option<BuiltOn>>, DatabaseError> {
+) -> Result<Option<Vec<BuiltOn>>, DatabaseError> {
     let Some(previous_seq) = stored.seq.checked_sub(1) else {
         return Ok(None);
     };
-    let previous = connection
+    let previous = at_place_in_log(
+        connection,
+        &stored.topic,
+        &stored.op.written.author,
+        previous_seq,
+    )?;
+    Ok(Some(
+        previous.into_iter().map(|(_, built_on)| built_on).collect(),
+    ))
+}
+
+/// The last operation in the author's log of the topic that this device
+/// has, whatever its status: what the author's next one builds on. Where
+/// the log forks there, one that is not valid.
+pub(crate) fn newest_in_log(
+    connection: &Connection,
+    topic: &TopicId,
+    author: &Author,
+) -> Result<Option<BuiltOn>, DatabaseError> {
+    Ok(connection
         .prepare_cached(
-            "SELECT status, rules FROM operations WHERE topic = ?1 AND author = ?2 AND seq = ?3",
+            "SELECT status, rules FROM operations WHERE topic = ?1 AND author = ?2
+             ORDER BY seq DESC, status = ?3 LIMIT 1",
         )?
         .query_row(
-            params![
-                stored.topic.to_string(),
-                stored.op.written.author.to_string(),
-                previous_seq
-            ],
+            params![topic.to_string(), author.to_string(), Status::Valid],
             |row| {
                 Ok(BuiltOn {
                     status: row.get(0)?,
@@ -141,8 +182,7 @@ pub(crate) fn previous_in_log(
                 })
             },
         )
-        .optional()?;
-    Ok(Some(previous))
+        .optional()?)
 }
 
 // The final status of an operation is written by `set_valid` and
@@ -194,8 +234,9 @@ pub(crate) fn held_naming(
 }
 
 /// The operations that wait for `stored`, in the order they arrived: the
-/// next in its author's log, and those whose rules named it, in whatever
-/// topic.
+/// next in its author's log, and those of its topic whose rules named it.
+/// One of another topic that named it waits on: no rule is answered with
+/// another topic's operation.
 pub(crate) fn building_on(
     connection: &Connection,
     stored: &StoredOp,
@@ -204,7 +245,7 @@ pub(crate) fn building_on(
         "SELECT hash, position FROM operations
          WHERE topic = ?1 AND author = ?2 AND seq = ?3 + 1
          UNION
-         SELECT hash, position FROM operations WHERE waits_for = ?4
+         SELECT hash, position FROM operations WHERE waits_for = ?4 AND topic = ?1
          ORDER BY 2",
     )?;
     let hashes = query
@@ -217,24 +258,6 @@ pub(crate) fn building_on(
             ],
             |row| hex_column(row, 0),
         )?
-        .collect::<Result<_, _>>()?;
-    Ok(hashes)
-}
-
-/// The operations held for `missing` outside `topic`, in the order they
-/// arrived.
-pub(crate) fn waiting_in_other_topics(
-    connection: &Connection,
-    topic: &TopicId,
-    missing: &OpHash,
-) -> Result<Vec<OpHash>, DatabaseError> {
-    let mut query = connection.prepare_cached(
-        "SELECT hash FROM operations WHERE waits_for = ?1 AND topic != ?2 ORDER BY position",
-    )?;
-    let hashes = query
-        .query_map(params![missing.to_string(), topic.to_string()], |row| {
-            hex_column(row, 0)
-        })?
         .collect::<Result<_, _>>()?;
     Ok(hashes)
 }

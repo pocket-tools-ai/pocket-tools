@@ -2,6 +2,7 @@
 //! Each only reads: what they decide together is written once, as the
 //! operation's status or the operation it waits for, here.
 
+mod place_in_log;
 mod readable_ops;
 mod rules;
 
@@ -14,8 +15,8 @@ use crate::{
     held::{HeldOps, Verdict, validate_woken},
     topics, versions,
 };
-pub use readable_ops::ReadableOps;
-pub(crate) use rules::readable_under;
+pub(crate) use readable_ops::ReadableOps;
+pub(crate) use rules::{readable_under, validate_after_previous};
 
 macro_rules! step {
     ($verdict:expr) => {
@@ -72,15 +73,14 @@ impl<'a> ByTheToolsRules<'a> {
         connection: &Connection,
         stored: &StoredOp,
     ) -> Result<Verdict, StoreError> {
+        step!(place_in_log::validate_unforked(connection, stored)?);
         step!(rules::find(self.tool, &self.rules_oldest_first, stored));
         let previous = queries::previous_in_log(connection, stored)?;
-        step!(Verdict::by_what_it_builds_on(previous.iter().map(
-            |built_on| built_on.as_ref().map(|built_on| built_on.status)
-        )));
+        step!(place_in_log::by_the_previous(previous.as_deref()));
         Ok(rules::validate_after_previous(
             &self.rules_oldest_first,
-            stored,
-            previous.as_ref().and_then(Option::as_ref),
+            &stored.op.written.rules,
+            previous.as_deref().and_then(<[_]>::first),
         ))
     }
 
@@ -90,24 +90,20 @@ impl<'a> ByTheToolsRules<'a> {
         connection: &Connection,
         topic_type: &str,
         stored: &StoredOp,
-    ) -> Result<Verdict, MissingOp> {
-        let readable_ops = ReadableOps {
+    ) -> Result<Result<Verdict, MissingOp>, DatabaseError> {
+        let readable_ops = ReadableOps::new(
             connection,
-            topic: &stored.topic,
-            readable_rules: rules::readable_under(
-                &self.rules_oldest_first,
-                &stored.op.written.rules,
-            ),
-        };
-        let accepted = self
+            &stored.topic,
+            rules::readable_under(&self.rules_oldest_first, &stored.op.written.rules),
+        );
+        let verdict = self
             .tool
-            .validate(topic_type, &stored.op.written, &readable_ops)?
-            .is_ok();
-        Ok(if accepted {
-            Verdict::Ready
-        } else {
-            Verdict::Rejected
-        })
+            .validate(topic_type, &stored.op.written, &readable_ops);
+        readable_ops.failed()?;
+        Ok(verdict.map(|verdict| match verdict {
+            Ok(()) => Verdict::Ready,
+            Err(_) => Verdict::Rejected,
+        }))
     }
 }
 
@@ -129,7 +125,7 @@ impl HeldOps for ByTheToolsRules<'_> {
             return Ok(None);
         };
         let verdict = match self.validate_what_it_builds_on(connection, &stored)? {
-            Verdict::Ready => match self.validate_by_its_rules(connection, &topic_type, &stored) {
+            Verdict::Ready => match self.validate_by_its_rules(connection, &topic_type, &stored)? {
                 Ok(verdict) => verdict,
                 Err(MissingOp(missing)) => {
                     queries::set_waiting_for(connection, hash, &missing)?;

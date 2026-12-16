@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::{
-    GROUP_OP_TYPES, NetworkId, OpRules, OpType, Problem, ProblemKind, Schema, Tool, ToolBundle,
+    GroupOp, Name, OpRules, OpType, Problem, ProblemKind, RulesHash, Schema, Tool, ToolBundle,
     ToolError, TopicType,
     bundle::{
         layout::{
@@ -55,18 +55,10 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     }
     let rules_hash = layout::rules_hash(&files);
     let genesis = lineage::genesis(&files, &mut problems);
-    // Rules with no topic type have no files to keep under `history/`, so a
-    // tool that began with them carries them by having begun so, once it
-    // has had others.
-    let no_rules = layout::rules_hash(&BTreeMap::new());
-    if let Some(genesis) = &genesis
-        && genesis.rules == no_rules
-        && (rules_hash != no_rules || !history.is_empty())
-    {
-        history.entry(no_rules).or_default();
-    }
     // Each set of rules has one place in the tool's past, which is how an
-    // operation's rules say when it was written.
+    // operation's rules say when it was written. Rules with no files have
+    // none to keep under `history/`, and may come back: nothing is ever
+    // written under them.
     if history.contains_key(&rules_hash) {
         problems.push(Problem::new(
             format!("{}{rules_hash}", layout::HISTORY_DIR),
@@ -77,6 +69,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     // earlier ones it carries.
     if let Some(genesis) = &genesis
         && genesis.rules != rules_hash
+        && genesis.rules != RulesHash::of_no_files()
         && !history.contains_key(&genesis.rules)
     {
         problems.push(Problem::new(
@@ -87,15 +80,12 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let (Some(manifest), Some(genesis), true) = (manifest, genesis, problems.is_empty()) else {
         return Err(ToolError(problems));
     };
-    // The tool is named after its genesis, whatever version this is.
-    let network_id = NetworkId::of(&files[layout::GENESIS_PATH]);
     Ok(Tool {
         manifest,
         topic_types,
         history,
         rules_hash,
         genesis,
-        network_id,
         bundle,
     })
 }
@@ -103,10 +93,10 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
 /// The topic types these files make. `prefix` goes in front of the file each
 /// problem names, for rules kept under `history/`.
 fn topic_types(
-    topic_types_files: BTreeMap<String, TopicTypeFiles>,
+    topic_types_files: BTreeMap<Name, TopicTypeFiles>,
     prefix: &str,
     problems: &mut Vec<Problem>,
-) -> BTreeMap<String, TopicType> {
+) -> BTreeMap<Name, TopicType> {
     let mut topic_types = BTreeMap::new();
     for (name, topic_files) in topic_types_files {
         if let Some(topic_type) = topic_type(prefix, &name, topic_files, problems) {
@@ -118,7 +108,7 @@ fn topic_types(
 
 fn topic_type(
     prefix: &str,
-    name: &str,
+    name: &Name,
     topic_files: TopicTypeFiles,
     problems: &mut Vec<Problem>,
 ) -> Option<TopicType> {
@@ -154,7 +144,7 @@ fn topic_type(
 
 fn op_type(
     folder: &str,
-    op_type: &str,
+    op_type: &Name,
     topic_is_private: bool,
     op_files: OpTypeFiles,
     problems: &mut Vec<Problem>,
@@ -163,14 +153,14 @@ fn op_type(
         problems.push(Problem::new(folder, kind));
         None
     };
-    let rules = if GROUP_OP_TYPES.contains(&op_type) {
+    let rules = if let Some(group_op) = GroupOp::named(op_type.as_str()) {
         if !topic_is_private {
             return wrong(ProblemKind::GroupOpInPublicTopic);
         }
         if op_files.schema.is_some() || op_files.validate_source.is_some() {
             return wrong(ProblemKind::GroupOpRedefined);
         }
-        OpRules::GroupManagement
+        OpRules::GroupManagement(group_op)
     } else {
         let (Some(schema), Some(validate_source)) = (op_files.schema, op_files.validate_source)
         else {

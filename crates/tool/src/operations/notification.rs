@@ -2,7 +2,7 @@ use crate::rules::sandbox::{SandboxError, TopicContext, Unanswered, VALIDATE_LIM
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
-use crate::{Author, BlobHash, OpTypeLookup, Tool, WrittenOp};
+use crate::{Author, BlobHash, Op, OpTypeLookup, Tool};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -67,16 +67,20 @@ pub enum NotifyError {
 impl Tool {
     /// What a valid operation should show as a notification, if anything. `me`
     /// lets the tool treat this device's own operations differently.
+    // A notification is how this device shows what was written, as the
+    // tool's pages are: it is today's `notify.js` that says, whatever the
+    // rules the operation was written under, and it may read the hash and
+    // timestamp the signature gave the operation.
     pub fn notify(
         &self,
         topic_type: &str,
-        op: &WrittenOp,
+        op: &Op,
         context: &dyn TopicContext,
         me: &Author,
     ) -> Result<Option<Notification>, NotifyError> {
-        let declared = match self.op_type(&op.rules, topic_type, &op.op_type) {
+        let declared = match self.op_type(&self.rules_hash, topic_type, &op.written.op_type) {
             Ok(OpTypeLookup::DefinedByTool(declared)) => Some(declared),
-            Ok(OpTypeLookup::GroupManagement(declared)) => declared,
+            Ok(OpTypeLookup::GroupManagement(_, declared)) => declared,
             Err(_) => None,
         };
         let Some(notify) = declared.and_then(|op_type| op_type.notify.as_ref()) else {

@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{Manifest, Problem, ProblemKind, RulesHash};
+use crate::{Manifest, Name, Problem, ProblemKind, RulesHash};
 
 pub const MANIFEST_PATH: &str = "manifest.json";
 /// What the tool is from the day it is made; see `Genesis`.
@@ -33,8 +33,8 @@ pub(crate) struct OpTypeFiles {
 #[derive(Default)]
 pub(crate) struct TopicTypeFiles {
     pub(crate) config: Option<TopicConfig>,
-    pub(crate) op_types: BTreeMap<String, OpTypeFiles>,
-    pub(crate) ephemeral_schemas: BTreeMap<String, Value>,
+    pub(crate) op_types: BTreeMap<Name, OpTypeFiles>,
+    pub(crate) ephemeral_schemas: BTreeMap<Name, Value>,
 }
 
 /// The manifest, and each topic type's files sorted by what they are; what
@@ -42,7 +42,7 @@ pub(crate) struct TopicTypeFiles {
 pub(crate) fn sort(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> (Option<Manifest>, BTreeMap<String, TopicTypeFiles>) {
+) -> (Option<Manifest>, BTreeMap<Name, TopicTypeFiles>) {
     let manifest = match parse_json::<Manifest>(files, MANIFEST_PATH) {
         Ok(manifest) => Some(manifest),
         Err(kind) => {
@@ -67,8 +67,8 @@ pub(crate) fn sort_topics(
     files: &BTreeMap<String, Vec<u8>>,
     prefix: &str,
     problems: &mut Vec<Problem>,
-) -> BTreeMap<String, TopicTypeFiles> {
-    let mut topic_types_files: BTreeMap<String, TopicTypeFiles> = BTreeMap::new();
+) -> BTreeMap<Name, TopicTypeFiles> {
+    let mut topic_types_files: BTreeMap<Name, TopicTypeFiles> = BTreeMap::new();
     for path in files.keys() {
         let Some(inside_topics) = path.strip_prefix(TOPICS_DIR) else {
             continue;
@@ -80,12 +80,16 @@ pub(crate) fn sort_topics(
     topic_types_files
 }
 
-/// Only the files under `topics/` count: a tool whose look changes keeps its
-/// rules.
+/// Only what judges operations counts: a tool whose look or notifications
+/// change keeps its rules.
+pub(crate) fn is_rules_file(path: &str) -> bool {
+    path.starts_with(TOPICS_DIR) && !path.ends_with(&format!("/{NOTIFY_FILE}"))
+}
+
 pub(crate) fn rules_hash(files: &BTreeMap<String, Vec<u8>>) -> RulesHash {
     let mut hasher = blake3::Hasher::new();
     for (path, contents) in files {
-        if !path.starts_with(TOPICS_DIR) {
+        if !is_rules_file(path) {
             continue;
         }
         // Length prefixes keep ("ab", "c") and ("a", "bc") apart.
@@ -97,17 +101,26 @@ pub(crate) fn rules_hash(files: &BTreeMap<String, Vec<u8>>) -> RulesHash {
     hasher.finalize().into()
 }
 
+impl RulesHash {
+    /// The rules of a tool with no topic type, which nothing can be
+    /// written under.
+    pub fn of_no_files() -> Self {
+        rules_hash(&BTreeMap::new())
+    }
+}
+
 fn sort_topic_file(
     files: &BTreeMap<String, Vec<u8>>,
     path: &str,
     inside_topics: &str,
-    topic_types_files: &mut BTreeMap<String, TopicTypeFiles>,
+    topic_types_files: &mut BTreeMap<Name, TopicTypeFiles>,
 ) -> Result<(), ProblemKind> {
     let (topic_type, inside_topic) = inside_topics
         .split_once('/')
         .ok_or(ProblemKind::UnexpectedFile)?;
-    require_name(topic_type)?;
-    let topic_files = topic_types_files.entry(topic_type.to_string()).or_default();
+    let topic_files = topic_types_files
+        .entry(Name::parse(topic_type)?)
+        .or_default();
 
     if inside_topic == TOPIC_CONFIG_FILE {
         topic_files.config = Some(parse_json(files, path)?);
@@ -121,10 +134,10 @@ fn sort_topic_file(
         if file != SCHEMA_FILE {
             return Err(ProblemKind::UnexpectedFile);
         }
-        require_name(message_type)?;
+        let message_type = Name::parse(message_type)?;
         topic_files
             .ephemeral_schemas
-            .insert(message_type.to_string(), parse_json(files, path)?);
+            .insert(message_type, parse_json(files, path)?);
         return Ok(());
     }
 
@@ -132,8 +145,10 @@ fn sort_topic_file(
         .strip_prefix("ops/")
         .and_then(|inside_ops| inside_ops.split_once('/'))
         .ok_or(ProblemKind::UnexpectedFile)?;
-    require_name(op_type)?;
-    let op_files = topic_files.op_types.entry(op_type.to_string()).or_default();
+    let op_files = topic_files
+        .op_types
+        .entry(Name::parse(op_type)?)
+        .or_default();
     match op_file {
         SCHEMA_FILE => op_files.schema = Some(parse_json(files, path)?),
         VALIDATE_FILE => op_files.validate_source = Some(read_text(files, path)?),
@@ -153,18 +168,6 @@ pub(crate) fn parse_json<T: serde::de::DeserializeOwned>(
 
 fn read_text(files: &BTreeMap<String, Vec<u8>>, path: &str) -> Result<String, ProblemKind> {
     String::from_utf8(files[path].clone()).map_err(|_| ProblemKind::NotUtf8)
-}
-
-fn require_name(name: &str) -> Result<(), ProblemKind> {
-    let usable = !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-    if usable {
-        Ok(())
-    } else {
-        Err(ProblemKind::InvalidName(name.to_string()))
-    }
 }
 
 /// The same path must mean the same file on every phone, and must never point

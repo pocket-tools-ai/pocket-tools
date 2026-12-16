@@ -28,10 +28,11 @@ pub use relay::{
     AuthorLog, BlobRelay, Got, Heights, OperationRelay, RelayedOperation, Relays, Synced,
 };
 pub use spaces::SpaceTopic;
-pub use tool::api::{Access, Log, LoggedOp, Member, NewOperations, TopicLog};
+pub use tool::api::{Access, LoggedOp, Member, NewOperations, TopicLog};
 pub use tool::{Author, LogId, Op, OpHash, TopicId};
 pub use tool::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification};
 #[cfg(feature = "testing")]
 pub use tool_relay::testing;
+pub use tool_store::Log;
 pub use topics::{ToolTopic, TopicLogs};
 pub use versions::{Update, VersionsTopic, published_by_its_author};

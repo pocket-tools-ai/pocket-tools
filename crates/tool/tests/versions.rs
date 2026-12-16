@@ -78,7 +78,17 @@ fn a_tool_is_named_after_its_genesis() {
         first.files()["manifest.json"],
         list_files(ANY_TEXT)["manifest.json"]
     );
-    assert_eq!(
+    assert_eq!(first.network_id(), genesis.network_id());
+    // However its file is spelled.
+    let mut respelled = first.files().clone();
+    respelled.insert(
+        "genesis.json".to_string(),
+        serde_json::to_vec(&genesis).unwrap(),
+    );
+    assert_ne!(respelled["genesis.json"], first.files()["genesis.json"]);
+    let respelled = ToolBundle::new(respelled).unwrap().compile().unwrap();
+    assert_eq!(respelled.network_id(), first.network_id());
+    assert_ne!(
         first.network_id(),
         NetworkId::of(&first.files()["genesis.json"])
     );
@@ -375,8 +385,6 @@ fn a_topic_type_stays_public_or_private() {
     );
 }
 
-// Rules with no topic type have no files to keep under `history/`, so the
-// tool carries them by having begun with them.
 #[test]
 fn a_tool_that_began_with_no_topics_can_get_one() {
     let without_topics: BTreeMap<String, Vec<u8>> = list_files(ANY_TEXT)
@@ -415,14 +423,51 @@ fn a_tool_that_began_with_no_topics_can_get_one() {
             .is_some_and(|began_with| began_with.is_empty())
     );
 
-    // Having had topics, it cannot go back to none: those rules have their
-    // place in its past.
-    let Err(ToolError(problems)) = ToolBundle::new(restyled.files().clone())
+    // Nothing is written under no topics, so it may go back to none, and
+    // on to other topics after that.
+    let none_again = ToolBundle::new(restyled.files().clone())
         .unwrap()
         .as_version_after(&with_a_topic)
+        .compile()
+        .unwrap();
+    assert!(none_again.topic_types.is_empty());
+    let other_topics = ToolBundle::new(list_files(SHORT_TEXT))
+        .unwrap()
+        .as_version_after(&none_again)
+        .compile()
+        .unwrap();
+    for earlier in [page.rules_hash(), with_a_topic.rules_hash()] {
+        assert!(other_topics.rules(&earlier).is_some());
+    }
+    // The topics it had still can't come back.
+    let Err(ToolError(problems)) = ToolBundle::new(list_files(ANY_TEXT))
+        .unwrap()
+        .as_version_after(&other_topics)
         .compile()
     else {
         panic!("rules came back");
     };
     assert_eq!(problems[0].kind, ProblemKind::RulesCameBack);
+}
+
+#[test]
+fn every_tool_carries_the_rules_of_no_topics() {
+    let list = authored(list_files(ANY_TEXT));
+    assert!(
+        list.rules(&RulesHash::of_no_files())
+            .is_some_and(|none| none.is_empty())
+    );
+    let mut nothing = list_files(ANY_TEXT);
+    nothing.retain(|path, _| !path.starts_with("topics/"));
+    let topicless = ToolBundle::new(nothing)
+        .unwrap()
+        .as_version_after(&list)
+        .compile()
+        .unwrap();
+    assert_eq!(topicless.rules_hash(), RulesHash::of_no_files());
+    assert!(
+        topicless
+            .validate("items", &add_item("pa", topicless.rules_hash()), &NoContext)
+            .is_ok_and(|verdict| verdict.is_err())
+    );
 }

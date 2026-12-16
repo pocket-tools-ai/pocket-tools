@@ -18,14 +18,15 @@ pub fn find(tool: &Tool, rules_oldest_first: &[RulesHash], stored: &StoredOp) ->
     Verdict::Ready
 }
 
-/// Refuses an operation written under earlier rules than its author's
-/// previous one: tightened rules can't be got around by writing under the
-/// old ones. Rules never come back once replaced, so the rules two
-/// operations name say which was written after more rule changes. Called
-/// once the operation's rules are found and the previous one is valid.
+/// Refuses an operation written under `rules`, earlier rules than its
+/// author's previous one: tightened rules can't be got around by writing
+/// under the old ones. Rules never come back once replaced, so the rules
+/// two operations name say which was written after more rule changes.
+/// Called once the operation's rules are found and the previous one is
+/// valid.
 pub fn validate_after_previous(
     rules_oldest_first: &[RulesHash],
-    stored: &StoredOp,
+    rules: &RulesHash,
     previous: Option<&BuiltOn>,
 ) -> Verdict {
     let place = |rules: &RulesHash| {
@@ -33,8 +34,7 @@ pub fn validate_after_previous(
             .iter()
             .position(|published| published == rules)
     };
-    let after_later =
-        previous.is_some_and(|previous| place(&previous.rules) > place(&stored.op.written.rules));
+    let after_later = previous.is_some_and(|previous| place(&previous.rules) > place(rules));
     if after_later {
         Verdict::Rejected
     } else {

@@ -12,6 +12,7 @@ use tool_store::{Database, ReceivedOp, ToolStore, TopicId};
 const AUTHORS: [&str; 4] = ["marta", "joan", "anna", "pau"];
 const TOPIC_SIZE: usize = 5000;
 const HELD: u64 = 1000;
+const WAITING_FOR_ONE: u64 = 1000;
 const ON_FILE: usize = 200;
 
 /// The `nth` operation of a topic its authors take turns writing in: what a
@@ -133,6 +134,40 @@ fn how_long_held_operations_take() {
     assert_eq!(logs[0].length, HELD);
     report(
         &format!("receive the one that wakes all {}", HELD - 1),
+        woke,
+    );
+}
+
+#[test]
+#[ignore = "a measurement, not a check"]
+fn how_long_many_waiting_for_one_take() {
+    let store =
+        released(ToolStore::new(list_tool(""), Database::open_in_memory().unwrap()).unwrap());
+    let topic = items(&store);
+    let waiter = |nth: u64| {
+        published(
+            &format!("waiter{nth}"),
+            0,
+            "remove-item",
+            json!({ "item": op_hash("marta-0") }),
+        )
+    };
+
+    let ((), held) = timed(|| {
+        for nth in 0..WAITING_FOR_ONE {
+            store.receive(&topic, &waiter(nth)).unwrap();
+        }
+    });
+    report(
+        &format!("receive, {WAITING_FOR_ONE} waiting for one, each"),
+        held / WAITING_FOR_ONE as u32,
+    );
+    let first = published("marta", 0, "add-item", json!({ "text": "pomes" }));
+    let ((), woke) = timed(|| store.receive(&topic, &first).unwrap());
+    let logs = store.logs.all_logs_for_topic(&topic).unwrap();
+    assert_eq!(logs.len() as u64, WAITING_FOR_ONE + 1);
+    report(
+        &format!("receive the one all {WAITING_FOR_ONE} wait for"),
         woke,
     );
 }

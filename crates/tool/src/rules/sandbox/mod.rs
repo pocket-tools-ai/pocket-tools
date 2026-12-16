@@ -10,8 +10,8 @@ use crate::{OpHash, WrittenOp};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
-    /// Counted in engine interrupt checks, not single instructions: one step
-    /// is a few thousand loop iterations or function calls.
+    /// Counted in the engine's interrupt checks, not single instructions:
+    /// QuickJS makes one every ten thousand loop turns or function calls.
     pub steps: u64,
     pub memory_bytes: usize,
 }
@@ -23,6 +23,10 @@ pub(crate) const VALIDATE_LIMITS: Limits = Limits {
     steps: 2_000,
     memory_bytes: 32 * 1024 * 1024,
 };
+
+// Part of the protocol, as the limits are: a rule that asks `ctx.getLog`
+// for more throws on every device.
+pub const MAX_LOG_OPS: u32 = 1_000;
 
 // Only whether the file loads and exports its function: what it does with
 // real operations can't be known before it judges them.
@@ -43,6 +47,8 @@ pub enum SandboxError {
     Threw(String),
     #[error("does not export a function called {0}")]
     NotExported(String),
+    #[error("is async or returned a promise: {0} must return its answer synchronously")]
+    Async(String),
 }
 
 /// What `ctx.get` and `ctx.getLog` answer inside a tool's rules: always a
@@ -67,8 +73,6 @@ pub struct MissingOp(pub OpHash);
 pub enum InvalidReference {
     #[error("it names operation {0}, which was refused")]
     NamesRejectedOp(OpHash),
-    #[error("it names operation {0}, which is in another topic")]
-    NamesOpOfAnotherTopic(OpHash),
     #[error("it names operation {0}, written under later rules than its own")]
     NamesOpUnderLaterRules(OpHash),
     #[error("it names {0:?}, which is not an operation's hash")]

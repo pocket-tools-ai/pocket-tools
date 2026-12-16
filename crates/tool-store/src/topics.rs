@@ -109,7 +109,11 @@ impl Topics {
             .collect::<Result<Vec<Topic>, _>>()?;
         Ok(topics
             .into_iter()
-            .filter(|topic| self.tool.topic_types.contains_key(&topic.topic_type))
+            .filter(|topic| {
+                self.tool
+                    .topic_types
+                    .contains_key(topic.topic_type.as_str())
+            })
             .collect())
     }
 }

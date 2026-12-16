@@ -3,7 +3,7 @@
 
 use tool::{
     Author, LogId, Op, TopicId,
-    api::{Log, LoggedOp, NewOperations, TopicLog},
+    api::{LoggedOp, NewOperations, TopicLog},
 };
 
 use crate::{
@@ -11,6 +11,12 @@ use crate::{
     database::SharedDatabase,
     operations::queries::{self, StoredOp},
 };
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Log {
+    pub author: Author,
+    pub ops: Vec<Op>,
+}
 
 /// Cheap to clone: every clone is the same data.
 #[derive(Clone)]

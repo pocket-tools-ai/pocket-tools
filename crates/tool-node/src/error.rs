@@ -1,4 +1,4 @@
-use tool::{Author, BlobHash, BundleHash, TopicId, api::not_stored_for_private_topic};
+use tool::{Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic};
 use tool_store::{EphemeralRefusal, MAX_BLOB_BYTES, StoreError};
 
 /// The variants that carry text carry what p2panda, iroh or the disk said.
@@ -14,7 +14,7 @@ pub enum ToolNodeError {
     NotProcessed,
     #[error("the operation could not be published: p2panda did not keep it")]
     NotKept,
-    #[error("the operation could not be published: {}", not_stored_for_private_topic(.0))]
+    #[error("the operation could not be published: {}", NotStoredForPrivateTopic(*.0))]
     NotStoredForPrivateTopic(BlobHash),
     #[error("the relay could not be reached: {0}")]
     Relay(String),

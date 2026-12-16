@@ -118,65 +118,30 @@ macro_rules! hash_type {
     };
 }
 
-hash_type!(
-    /// A bundle: the iroh-blobs collection of its files, which a version
-    /// names and a link names.
-    BundleHash
-);
+hash_type!(BundleHash);
+hash_type!(BlobHash);
+hash_type!(RulesHash);
+hash_type!(NetworkId);
+hash_type!(TopicId);
+hash_type!(OpHash);
 
-hash_type!(
-    /// Bytes an operation names, kept in the device's blob store.
-    BlobHash
-);
-
-hash_type!(
-    /// A bundle's rules files: what an operation says it was written under.
-    RulesHash
-);
-
-hash_type!(
-    /// The network a tool's data lives in.
-    NetworkId
-);
-
-hash_type!(
-    /// Names a topic on every device: the hash p2panda knows it by.
-    TopicId
-);
-
-hash_type!(
-    /// An operation: the hash of its signed header.
-    OpHash
-);
-
-hex_type!(
-    /// Who writes an operation, and who is in a private topic: the public
-    /// key of their device. A key, not the hash of anything.
-    Author,
-    32
-);
+// A device's public key, not the hash of anything.
+hex_type!(Author, 32);
 
 impl Author {
-    /// A made-up author for a plain name, the same one each time: a tool's
-    /// scenarios and the editor's stand-in say who writes with words like
-    /// `marta`. Nobody holds the key that would sign as one.
+    // A tool's scenarios and the editor's stand-in say who writes with
+    // words like `marta`: each is the same made-up key every time, which
+    // nobody holds the secret of.
     pub fn stand_in(name: &str) -> Self {
         Self(*blake3::hash(name.as_bytes()).as_bytes())
     }
 }
 
-hex_type!(
-    /// Tells apart two tools the same author makes with the same rules.
-    GenesisNonce,
-    16
-);
+hex_type!(GenesisNonce, 16);
 
-hex_type!(
-    /// One log of a topic. An author has one log in a topic today, and may
-    /// come to have several: a log is named by its id, never by its author.
-    LogId,
-    32
-);
+// A log is named by its id, never by its author: an author has one log in
+// a topic today, and may come to have several.
+hex_type!(LogId, 32);
 
 impl LogId {
     /// An author has one log in a topic for now, so the log's id is the

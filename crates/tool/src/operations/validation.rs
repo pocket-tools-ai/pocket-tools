@@ -1,7 +1,7 @@
 use serde_json::{Map, Value, json};
 
 use crate::{
-    InvalidReference, MissingOp, OpRules, OpType, OpTypeLookup, RulesHash, SandboxError,
+    GroupOp, InvalidReference, MissingOp, OpRules, OpType, OpTypeLookup, RulesHash, SandboxError,
     SchemaMismatch, Tool, TopicContext, Unanswered, UnknownOpType, WrittenOp,
     rules::sandbox::VALIDATE_LIMITS,
 };
@@ -14,7 +14,7 @@ pub enum Rejection {
     #[error(
         "{0} changes who is in a private topic, which only the app does: a tool can't write it"
     )]
-    GroupOp(String),
+    GroupOp(GroupOp),
     #[error("the payload does not fit the schema: {0}")]
     Schema(SchemaMismatch),
     #[error("validate returned {0} instead of true")]
@@ -48,7 +48,13 @@ impl Tool {
                 Ok(()) => validate,
                 Err(mismatch) => return Ok(Err(Rejection::Schema(mismatch))),
             },
-            Ok(_) => return Ok(Err(Rejection::GroupOp(op.op_type.clone()))),
+            Ok(
+                OpTypeLookup::GroupManagement(group_op, _)
+                | OpTypeLookup::DefinedByTool(&OpType {
+                    rules: OpRules::GroupManagement(group_op),
+                    ..
+                }),
+            ) => return Ok(Err(Rejection::GroupOp(group_op))),
             Err(unknown) => return Ok(Err(unknown.into())),
         };
         let verdict = match validate.call(
@@ -90,8 +96,8 @@ mod tests {
     use serde_json::json;
 
     use crate::{
-        Author, InvalidReference, MissingOp, NoContext, OpHash, Rejection, RulesHash, Tool,
-        TopicContext, Unanswered, UnknownOpType, WrittenOp,
+        Author, GroupOp, InvalidReference, MissingOp, NoContext, OpHash, Rejection, RulesHash,
+        Tool, TopicContext, Unanswered, UnknownOpType, WrittenOp,
     };
 
     /// A list of words, where `mark-learned` refers to an `add-word`.
@@ -283,7 +289,7 @@ mod tests {
             let forged = op(&tool, "add-member", json!({ "anything": 1 }));
             assert_eq!(
                 tool.validate("words", &forged, &NoContext),
-                Ok(Err(Rejection::GroupOp("add-member".to_string())))
+                Ok(Err(Rejection::GroupOp(GroupOp::AddMember)))
             );
         }
 

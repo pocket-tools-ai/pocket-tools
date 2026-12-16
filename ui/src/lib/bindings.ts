@@ -145,10 +145,6 @@ export const events = {
 };
 
 /* Types */
-/**
- *  What someone in a private topic may do there, each level with all a
- *  lower one has.
- */
 export type Access = "read" | "write" | "manage";
 
 /**  What came of a change request. */
@@ -242,7 +238,6 @@ export type InstalledTool = {
 	manifest: Manifest | null,
 };
 
-/**  An operation with where it sits: its log, and its position there, from 0. */
 export type LoggedOp = {
 	logId: string,
 	position: number,
@@ -267,10 +262,6 @@ export type MembersChangedEvent = {
 	topicId: string,
 };
 
-/**
- *  What a tool is told when a log has new operations: how long it is now.
- *  The tool reads those it lacks with `getLog`.
- */
 export type NewOperations = {
 	topicId: string,
 	logId: string,
@@ -283,10 +274,6 @@ export type NewOperationsEvent = {
 	target: Target,
 } & NewOperations;
 
-/**
- *  An operation of one of a tool's own topics as its page reads it. A tool
- *  refers to other operations through the payload.
- */
 export type Op = {
 	hash: string,
 	timestamp: number,
@@ -374,11 +361,6 @@ export type ToolClosed = string;
 /**  Tells the UI to take the files that just arrived. */
 export type ToolFilesOpened = null;
 
-/**
- *  One log of a topic, and how many valid operations it holds. An author
- *  has one log in a topic today, and may come to have several: a log is
- *  named by its id, never by its author.
- */
 export type TopicLog = {
 	logId: string,
 	author: string,
@@ -392,26 +374,11 @@ export type VoiceSession = {
 	session: string | null,
 };
 
-/**
- *  All a tool's rules see of an operation. Its hash and timestamp come with
- *  the signature, after the author's device has asked the rules: seeing
- *  them, the rules could accept there what every other device refuses.
- */
 export type WrittenOp = {
 	author: string,
 	type: string,
 	payload: Value,
-	/**
-	 *  The blobs it names, signed with it: pictures and files a tool
-	 *  stored. They travel with it, and its rules see them as `op.blobs`.
-	 */
 	blobs: string[],
-	/**
-	 *  The hash of the rules files it was written under, as its author says
-	 *  and as it is validated. It is how a tool tells data written under
-	 *  earlier rules from today's: the earlier ones are the folder names in
-	 *  its own `history/`.
-	 */
 	rules: string,
 };
 
