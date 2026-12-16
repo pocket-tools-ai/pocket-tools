@@ -6,6 +6,7 @@ import { f7 } from 'framework7-svelte';
 import { backend } from './backend';
 import { offerToCopy } from './copyable-dialog';
 import { orTellWhy, toast, withPreloader } from './dialogs';
+import { messageOf } from './errors';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { queryClient } from './queries/client';
@@ -46,7 +47,7 @@ export async function shareTool(tool: Tool) {
 						onClick: () => {
 							openShareSheet(link).catch(error =>
 								f7.dialog.alert(
-									escapeHtml(String(error)),
+									escapeHtml(messageOf(error)),
 									m.tool_share_failed(),
 								),
 							);

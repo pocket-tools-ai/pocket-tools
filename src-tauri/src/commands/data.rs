@@ -57,7 +57,7 @@ pub async fn tool_call(
     method: String,
     args: Vec<Value>,
 ) -> Result<Value, CommandError> {
-    let call = Call::parse(&method, &args)?;
+    let call = Call::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
     let (editor_id, stand_in) = match &target {
         Target::Tool(tool_id) => return Ok(tools.node(*tool_id).await?.answer(call).await?),
         Target::Editor(editor_id) => (editor_id, OfDraft::Shown),

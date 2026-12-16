@@ -197,8 +197,24 @@ export type Changed =
  */
 export type Checked = { kind: "pending"; pendingId: string; name: string; icon: number[]; iconType: string } | { kind: "alreadyInstalled"; toolId: string };
 
-/**  What a command fails with: the error's message, which the frontend shows. */
-export type CommandError = string;
+/**
+ *  What a command fails with: what kind of failure, for the interface to
+ *  act on, and its message, which it shows.
+ */
+export type CommandError = { kind: "unknownTool"; message: string } | { kind: "notOpen"; message: string } | 
+/**  Its files make no tool, or not the one they say. */
+{ kind: "brokenTool"; message: string } | 
+/**  What was asked can't be done, as it is now. */
+{ kind: "refused"; message: string } | { kind: "noGateway"; message: string } | { kind: "signedOut"; message: string } | 
+/**
+ *  The plan of whoever is signed in has no credits left, or there is
+ *  none.
+ */
+{ kind: "unpaid"; message: string } | 
+/**  The tool editor's own, which its commands may tell apart. */
+{ kind: "editor"; message: string } | 
+/**  Something on this device or on the way to another did not work. */
+{ kind: "failed"; message: string };
 
 /**
  *  `renews` is in milliseconds since the epoch; none without a plan that

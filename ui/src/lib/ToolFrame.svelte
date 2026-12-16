@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { messageOf } from './errors';
 	import { chosenTheme } from './theme';
 	import type { ToolApi } from './tool-api';
 
@@ -31,7 +32,7 @@
 			const value = await api.call(method, args);
 			answer({ kind: 'result', id, value });
 		} catch (error) {
-			answer({ kind: 'result', id, error: String(error) });
+			answer({ kind: 'result', id, error: messageOf(error) });
 		}
 	}
 

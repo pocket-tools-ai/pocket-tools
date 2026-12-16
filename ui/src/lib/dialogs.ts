@@ -1,5 +1,6 @@
 import { f7 } from 'framework7-svelte';
 
+import { messageOf } from './errors';
 import { escapeHtml } from './html';
 
 /** Runs `work`. If it fails, the person is told why under `failedTitle`,
@@ -11,7 +12,7 @@ export async function orTellWhy<T>(
 	try {
 		return await work();
 	} catch (error) {
-		const message = error instanceof Error ? error.message : String(error);
+		const message = messageOf(error);
 		f7.dialog.alert(escapeHtml(message), failedTitle);
 		return undefined;
 	}

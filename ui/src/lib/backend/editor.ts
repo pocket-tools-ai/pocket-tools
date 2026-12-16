@@ -1,28 +1,34 @@
 import { commands } from '../bindings';
+import { byMessage } from '../errors';
 import { mutate } from '../queries/client';
 import { ToolApi } from '../tool-api';
 import { toolFileUrl } from './tool-files';
 
+// The tool editor tells its failures apart by their message (`stopped`,
+// `signed-out`, `unpaid`) until it reads their kind.
 export const editor = {
-	open: commands.openEditor,
-	create: commands.createInEditor,
+	open: (toolId: string) => byMessage(commands.openEditor(toolId)),
+	create: (name: string) => byMessage(commands.createInEditor(name)),
 	renameDraft: (editorId: string, name: string) =>
-		mutate(commands.renameDraft(editorId, name)),
+		byMessage(mutate(commands.renameDraft(editorId, name))),
 	requestChange: (editorId: string, request: string) =>
-		mutate(commands.requestChange(editorId, request)),
+		byMessage(mutate(commands.requestChange(editorId, request))),
 	askQuestion: (editorId: string, question: string) =>
-		mutate(commands.askQuestion(editorId, question)),
-	stopRequest: commands.stopRequest,
-	finish: (editorId: string) => mutate(commands.finishEditing(editorId)),
-	discard: (editorId: string) => mutate(commands.discardEditing(editorId)),
+		byMessage(mutate(commands.askQuestion(editorId, question))),
+	stopRequest: (editorId: string) => byMessage(commands.stopRequest(editorId)),
+	finish: (editorId: string) =>
+		byMessage(mutate(commands.finishEditing(editorId))),
+	discard: (editorId: string) =>
+		byMessage(mutate(commands.discardEditing(editorId))),
 
-	openChangeRequest: commands.openChangeRequest,
+	openChangeRequest: (toolId: string, changeRequest: string) =>
+		byMessage(commands.openChangeRequest(toolId, changeRequest)),
 	describeChangeRequest: (editorId: string) =>
-		mutate(commands.describeChangeRequest(editorId)),
+		byMessage(mutate(commands.describeChangeRequest(editorId))),
 	resolveConflicts: (editorId: string) =>
-		mutate(commands.resolveConflicts(editorId)),
+		byMessage(mutate(commands.resolveConflicts(editorId))),
 	declineChangeRequest: (editorId: string) =>
-		mutate(commands.declineChangeRequest(editorId)),
+		byMessage(mutate(commands.declineChangeRequest(editorId))),
 
 	draftUrl: (editorId: string, path: string) =>
 		toolFileUrl(`${editorId}.draft`, path),

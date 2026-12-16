@@ -4,6 +4,7 @@
 
 use std::{sync::Arc, time::Duration};
 
+use reqwest::StatusCode;
 use serde_json::{Value, json};
 use tool_editor::{GatewayModel, Model, Session};
 
@@ -14,6 +15,10 @@ const PATIENCE: Duration = Duration::from_secs(30);
 pub enum GatewayError {
     #[error("this build has no agent gateway to reach the tool editor's models through")]
     NoGateway,
+    #[error("{0}")]
+    SignedOut(String),
+    #[error("{0}")]
+    Unpaid(String),
     #[error("{0}")]
     Refused(String),
 }
@@ -76,9 +81,12 @@ impl AgentGateway {
         let answer: Value = answer.json().await.unwrap_or_default();
         if !status.is_success() {
             let told = answer.get("error").and_then(Value::as_str);
-            return Err(refused(
-                told.unwrap_or("the agent gateway refused").to_string(),
-            ));
+            let told = told.unwrap_or("the agent gateway refused").to_string();
+            return Err(match status {
+                StatusCode::UNAUTHORIZED => GatewayError::SignedOut(told),
+                StatusCode::PAYMENT_REQUIRED => GatewayError::Unpaid(told),
+                _ => refused(told),
+            });
         }
         Ok(answer)
     }
