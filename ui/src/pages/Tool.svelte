@@ -16,13 +16,17 @@
 	let networkOpen = $state(false);
 	$effect(() => {
 		const opened = toolId;
-		backend.data
+		let left = false;
+		const opening = backend.data
 			.open(opened)
-			.then(() => (networkOpen = true))
+			.then(() => (networkOpen = !left))
 			.catch(error => console.error(`Could not open ${opened}`, error));
+		// Left before it opened: closed once it has, or the close would come
+		// first and leave it open.
 		return () => {
+			left = true;
 			networkOpen = false;
-			backend.data.close(opened);
+			void opening.finally(() => backend.data.close(opened));
 		};
 	});
 </script>
