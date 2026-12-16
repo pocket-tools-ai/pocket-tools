@@ -5,10 +5,13 @@ use std::sync::Arc;
 
 use tool::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, Manifest, Tool, ToolBundle};
 
-use crate::{
-    EditorError,
-    templates::{self, letter_icon, manifest_file},
-};
+use crate::templates::{self, letter_icon, manifest_file};
+
+#[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
+pub enum DraftError {
+    #[error("the tool's manifest can't be read: {0}")]
+    UnreadableManifest(String),
+}
 
 /// The genesis and the earlier rules are the app's to write: whatever a
 /// version's files say, the app puts its own in.
@@ -138,8 +141,8 @@ impl Draft {
         changed
     }
 
-    fn manifest(&self) -> Result<Manifest, EditorError> {
-        let unreadable = |why: String| EditorError::UnreadableManifest(why);
+    fn manifest(&self) -> Result<Manifest, DraftError> {
+        let unreadable = |why: String| DraftError::UnreadableManifest(why);
         let written = self.files.files().get(MANIFEST_PATH);
         let written =
             written.ok_or_else(|| unreadable(format!("{MANIFEST_PATH} does not exist")))?;
@@ -155,7 +158,7 @@ impl Draft {
 
     /// At once: no model is asked. An icon that is still the first letter of
     /// the old name becomes the first letter of the new one.
-    pub fn rename(&mut self, name: &str) -> Result<(), EditorError> {
+    pub fn rename(&mut self, name: &str) -> Result<(), DraftError> {
         let mut manifest = self.manifest()?;
         let mut files = self.files.files().clone();
         if files.get(&manifest.icon).map(Vec::as_slice)

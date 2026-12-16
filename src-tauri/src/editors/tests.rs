@@ -1,36 +1,17 @@
-//! The tool editor between devices, with a coding model that says what the
-//! test wrote for it: what an editor's draft is and what it runs on, what
-//! stopping leaves, and what being done makes of it.
+//! The tool editor between devices, with the coding agent's attempts made
+//! by the test as a model would ask for them: what an editor's draft is and
+//! what it runs on, what dropping an attempt leaves, and what being done
+//! makes of it.
 
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tool_editor::{
-    Block,
-    scripted::{Scripted, asks, says},
-};
+use tool_editor::{Attempt, AttemptError, Template};
 
-use super::{EditorMode, Editors, EditorsError, Finished, OfDraft};
+use super::{Asked, Committed, EditorMode, Editors, EditorsError, Finished, OfDraft};
 use crate::tools::test_device::{
     Device, MemRelay, add_item, file_of, items, shopping_list, until, until_items,
 };
-
-/// What a coding model does after "make the title say Llista".
-fn retitled(said: &str) -> Vec<Vec<Block>> {
-    vec![
-        asks(
-            "edit_file",
-            json!({ "path": "index.html", "old": "Hola", "new": "Llista" }),
-        ),
-        asks("check", json!({})),
-        says(said),
-    ]
-}
-
-fn editors() -> (Arc<Scripted>, Editors) {
-    let model = Scripted::saying(Vec::new());
-    (model.clone(), Editors::new(Some(model)))
-}
 
 impl Editors {
     /// A call as a draft makes it: a method's name and its arguments.
@@ -44,6 +25,25 @@ impl Editors {
         let call = tool_store::Call::parse(method, args).map_err(EditorsError::Refused)?;
         self.answer(editor_id, stand_in, call).await
     }
+
+    /// A change the coding agent makes with `work`, checked and finished
+    /// as the interface's loop does once the model is done.
+    async fn change(
+        &self,
+        editor_id: &str,
+        work: impl AsyncFnOnce(&mut Attempt) -> Result<(), AttemptError>,
+    ) -> Committed {
+        let request = "a change".to_string();
+        let begun = self.begin(editor_id, Asked::Change { request }).unwrap();
+        assert!(begun.in_short.starts_with("Change request: a change"));
+        self.attempt(editor_id, work).await.unwrap();
+        assert_eq!(self.failing_check(editor_id).await.unwrap(), None);
+        self.commit(editor_id).await.unwrap()
+    }
+}
+
+async fn retitle(attempt: &mut Attempt) -> Result<(), AttemptError> {
+    attempt.edit_file("index.html", "Hola", "Llista")
 }
 
 fn draft(editors: &Editors, editor_id: &str, path: &str) -> String {
@@ -120,7 +120,7 @@ async fn the_draft_reads_what_the_tool_had_and_what_each_call_added() {
     let compra = marta.create(shopping_list("Compra")).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
-    let (_model, editors) = editors();
+    let editors = Editors::default();
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
 
     assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
@@ -149,7 +149,7 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
-    let (model, editors) = editors();
+    let editors = Editors::default();
     let opened = editors.open(&marta.tools, compra).await.unwrap();
     assert_eq!(
         (opened.mode, opened.name.as_str()),
@@ -160,20 +160,9 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
     // What the app keeps is not part of a draft.
     assert!(editors.draft_file(&editor, "genesis.json").is_none());
 
-    model.then(retitled("El títol ara diu Llista."));
-    let told = editors
-        .request_change(&editor, "que el títol digui Llista")
-        .await
-        .unwrap();
+    let committed = editors.change(&editor, retitle).await;
 
-    assert_eq!(
-        told,
-        tool_editor::Change {
-            said: "El títol ara diu Llista.".to_string(),
-            changed: true,
-            name: "Compra".to_string(),
-        }
-    );
+    assert!(committed.changed);
     // The editor shows the draft; the tool itself is as it was.
     assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Llista</h1>");
     assert_eq!(file_of(&marta, compra, "index.html").await, "<h1>Hola</h1>");
@@ -210,24 +199,17 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     })
     .await;
     joan.tools.close(joans).await;
-    let (model, editors) = editors();
+    let editors = Editors::default();
     let opened = editors.open(&joan.tools, joans).await.unwrap();
     assert_eq!(opened.mode, EditorMode::Suggesting);
     let editor = opened.editor_id;
 
-    model.then(retitled("El títol ara diu Llista."));
+    editors.change(&editor, retitle).await;
     editors
-        .request_change(&editor, "un títol més clar")
-        .await
-        .unwrap();
-    model.then(vec![
-        asks(
-            "write_file",
-            json!({ "path": "style.css", "contents": "h1 { color: green }" }),
-        ),
-        says("I és verd."),
-    ]);
-    editors.request_change(&editor, "i verd").await.unwrap();
+        .change(&editor, async |attempt| {
+            attempt.write_file("style.css", "h1 { color: green }")
+        })
+        .await;
     let outcome = editors.finish(&joan.tools, &editor).await.unwrap();
 
     // It waits for Marta, even though it only changes the look.
@@ -251,47 +233,109 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_stopped_change_leaves_the_draft_as_it_was() {
+async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_its_check() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
-    let (model, editors) = editors();
+    // Its renders are never answered: a check waits on them until dropped.
+    let (editors, _rendering) = Editors::default().rendering();
     let editors = Arc::new(editors);
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
-
-    // The model edits and then takes forever.
-    model.then(vec![asks(
-        "edit_file",
-        json!({ "path": "index.html", "old": "Hola", "new": "Llista" }),
-    )]);
-    let running = tokio::spawn({
+    let request = "un títol més clar".to_string();
+    editors.begin(&editor, Asked::Change { request }).unwrap();
+    editors.attempt(&editor, retitle).await.unwrap();
+    let checking = tokio::spawn({
         let (editors, editor) = (editors.clone(), editor.clone());
-        async move { editors.request_change(&editor, "un títol més clar").await }
+        async move {
+            let checking = editors.attempt(&editor, async |attempt| attempt.check().await);
+            checking.await
+        }
     });
-    until("the change is under way", async || {
-        (model.sent().len() == 2).then_some(())
+    until("the check is under way", async || {
+        editors.renders.being_rendered(&editor).map(|_| ())
     })
     .await;
 
-    // One request at a time: nothing queues behind it.
-    let second = editors.ask(&editor, "què diu el títol?").await;
-    assert!(matches!(second, Err(EditorsError::Busy)));
+    editors.drop_attempt(&editor);
 
-    editors.stop(&editor);
-
-    assert!(matches!(running.await.unwrap(), Err(EditorsError::Stopped)));
+    assert!(matches!(
+        checking.await.unwrap(),
+        Err(EditorsError::Stopped)
+    ));
     assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Hola</h1>");
+    let gone = editors.attempt(&editor, async |attempt| Ok(attempt.list_files()));
+    assert!(matches!(gone.await, Err(EditorsError::NoAttempt)));
+    assert!(matches!(
+        editors.commit(&editor).await,
+        Err(EditorsError::NoAttempt)
+    ));
 
     // The next request works on the tool as it was, and being done with
     // nothing changed changes nothing.
-    model.then(vec![says("Diu Hola.")]);
-    assert_eq!(
-        editors.ask(&editor, "què diu el títol?").await.unwrap(),
-        "Diu Hola."
-    );
+    let question = "què diu el títol?".to_string();
+    editors
+        .begin(&editor, Asked::Question { question })
+        .unwrap();
+    let read = editors.attempt(&editor, async |attempt| attempt.read_file("index.html"));
+    assert_eq!(read.await.unwrap(), "<h1>Hola</h1>");
+    assert!(!editors.commit(&editor).await.unwrap().changed);
     let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
     assert_eq!(outcome, None);
     assert_eq!(file_of(&marta, compra, "index.html").await, "<h1>Hola</h1>");
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_begun_takes_the_place_of_one_that_did_not_finish() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    let editors = Editors::default();
+    let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
+    let request = "un títol més clar".to_string();
+    editors.begin(&editor, Asked::Change { request }).unwrap();
+    editors.attempt(&editor, retitle).await.unwrap();
+
+    let question = "què diu el títol?".to_string();
+    let begun = editors.begin(&editor, Asked::Question { question });
+
+    assert!(
+        begun
+            .unwrap()
+            .opening
+            .starts_with("Question: què diu el títol?")
+    );
+    let read = editors.attempt(&editor, async |attempt| attempt.read_file("index.html"));
+    assert_eq!(read.await.unwrap(), "<h1>Hola</h1>");
+    // A question changes nothing.
+    let writing = editors.attempt(&editor, async |attempt| {
+        attempt.write_file("index.html", "<h1>Adéu</h1>")
+    });
+    assert!(matches!(
+        writing.await,
+        Err(EditorsError::Attempt(AttemptError::AQuestion))
+    ));
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_renamed_while_a_change_runs_keeps_its_name() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let compra = marta.create(shopping_list("Compra")).await;
+    let editors = Editors::default();
+    let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
+    let request = "un títol més clar".to_string();
+    editors.begin(&editor, Asked::Change { request }).unwrap();
+    editors.attempt(&editor, retitle).await.unwrap();
+
+    assert_eq!(editors.rename(&editor, "Mercat").unwrap(), "Mercat");
+    assert_eq!(editors.draft(&editor).unwrap().name, "Mercat");
+    editors.commit(&editor).await.unwrap();
+
+    let shown = editors.draft(&editor).unwrap();
+    assert_eq!(shown.name, "Mercat");
+    assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Llista</h1>");
     marta.close().await;
 }
 
@@ -300,13 +344,14 @@ async fn a_discarded_draft_is_gone() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
-    let (model, editors) = editors();
+    let editors = Editors::default();
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
-    model.then(retitled("El títol ara diu Llista."));
+    editors.change(&editor, retitle).await;
+    let kept = json!({ "messages": [] });
     editors
-        .request_change(&editor, "un títol més clar")
-        .await
+        .keep_conversation(&editor, Some(kept.clone()))
         .unwrap();
+    assert_eq!(editors.conversation(&editor).unwrap(), Some(kept));
 
     editors.discard(&editor);
 
@@ -315,25 +360,14 @@ async fn a_discarded_draft_is_gone() {
         editors.draft(&editor),
         Err(EditorsError::NotEditing)
     ));
+    assert!(matches!(
+        editors.conversation(&editor),
+        Err(EditorsError::NotEditing)
+    ));
     let gone = editors.finish(&marta.tools, &editor).await;
     assert!(matches!(gone, Err(EditorsError::NotEditing)));
     assert_eq!(file_of(&marta, compra, "index.html").await, "<h1>Hola</h1>");
     marta.close().await;
-}
-
-/// What a coding model does after "items need more than one letter".
-fn longer_names(said: &str) -> Vec<Vec<Block>> {
-    vec![
-        asks(
-            "write_file",
-            json!({
-                "path": "topics/items/ops/add-item/validate.js",
-                "contents": "export function validate(op) { return op.payload.text.trim().length > 1; }",
-            }),
-        ),
-        asks("check", json!({})),
-        says(said),
-    ]
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -343,7 +377,7 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
     let compra = marta.create(shopping_list("Compra")).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
-    let (model, editors) = editors();
+    let editors = Editors::default();
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
 
     // The draft sees what the tool has, and writes next to it.
@@ -358,11 +392,14 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
 
     // New rules are tried by hand before anybody else has them. What was
     // written here under the old ones is gone; the copy never is.
-    model.then(longer_names("Ara cal més d'una lletra."));
     editors
-        .request_change(&editor, "que calgui més d'una lletra")
-        .await
-        .unwrap();
+        .change(&editor, async |attempt| {
+            attempt.write_file(
+                "topics/items/ops/add-item/validate.js",
+                "export function validate(op) { return op.payload.text.trim().length > 1; }",
+            )
+        })
+        .await;
     assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
     let refused = write_shown(&editors, &editor, json!({ "text": "b" })).await;
     assert!(matches!(refused, Err(EditorsError::Refused(_))));
@@ -382,7 +419,7 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
 async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let (model, editors) = editors();
+    let editors = Editors::default();
     let opened = editors.create(&marta.tools, "  Compra ").await.unwrap();
     assert_eq!(
         (opened.mode, opened.name.as_str()),
@@ -393,28 +430,20 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     assert!(marta.tools.recorded().is_empty());
 
     // The first request gives it rules, which the draft runs on at once.
-    let rule = |path: &str, contents: &str| {
-        asks(
-            "write_file",
-            json!({ "path": format!("topics/items/{path}"), "contents": contents }),
-        )
-    };
-    model.then(vec![
-        rule("topic.json", r#"{ "private": false }"#),
-        rule(
-            "ops/add-item/schema.json",
-            r#"{ "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] }"#,
-        ),
-        rule(
-            "ops/add-item/validate.js",
-            "export function validate(op) { return op.payload.text.length > 0; }",
-        ),
-        says("Ja hi pots apuntar coses."),
-    ]);
     editors
-        .request_change(&editor, "una llista de la compra")
-        .await
-        .unwrap();
+        .change(&editor, async |attempt| {
+            let topic = "topics/items";
+            attempt.write_file(&format!("{topic}/topic.json"), r#"{ "private": false }"#)?;
+            attempt.write_file(
+                &format!("{topic}/ops/add-item/schema.json"),
+                r#"{ "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] }"#,
+            )?;
+            attempt.write_file(
+                &format!("{topic}/ops/add-item/validate.js"),
+                "export function validate(op) { return op.payload.text.length > 0; }",
+            )
+        })
+        .await;
     write_shown(&editors, &editor, json!({ "text": "pomes" }))
         .await
         .unwrap();
@@ -442,7 +471,7 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
 async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let (model, editors) = editors();
+    let editors = Editors::default();
     let editor = editors
         .create(&marta.tools, "Eina nova")
         .await
@@ -458,9 +487,14 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
         ),
         ("Eina nova", EditorMode::Creating, false, true)
     );
+    // A new tool's first change starts it from a template.
+    let request = "una llista".to_string();
+    let begun = editors.begin(&editor, Asked::Change { request }).unwrap();
+    assert!(begun.opening.contains("start_from_template"));
+    editors.drop_attempt(&editor);
 
     // Named, nothing is made of it yet.
-    editors.rename(&editor, "Compra").await.unwrap();
+    editors.rename(&editor, "Compra").unwrap();
     let named = editors.draft(&editor).unwrap();
     assert_eq!(
         (named.name.as_str(), named.changed, named.blank),
@@ -468,21 +502,14 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
     );
     assert_ne!(named.files, opened.files);
 
-    // A question changes nothing.
-    model.then(vec![says("Encara no fa res.")]);
-    editors.ask(&editor, "què fa?").await.unwrap();
-    assert_eq!(editors.draft(&editor).unwrap(), named);
-
-    model.then(vec![
-        asks(
-            "write_file",
-            json!({ "path": "index.html", "contents": "<h1>Compra</h1>" }),
-        ),
-        says("Fet."),
-    ]);
-    editors.request_change(&editor, "un títol").await.unwrap();
+    editors
+        .change(&editor, async |attempt| {
+            attempt.start_from_template(Template::Page).map(|_| ())
+        })
+        .await;
     let made = editors.draft(&editor).unwrap();
     assert!(made.changed && !made.blank, "{made:?}");
+    assert_eq!(made.name, "Compra");
     assert_ne!(made.files, named.files);
     marta.close().await;
 }
@@ -491,7 +518,7 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
 async fn a_tool_made_from_nothing_and_left_alone_never_exists() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let (_model, editors) = editors();
+    let editors = Editors::default();
     assert!(editors.create(&marta.tools, " ").await.is_err());
     let editor = editors
         .create(&marta.tools, "Compra")
@@ -510,13 +537,13 @@ async fn a_tool_made_from_nothing_and_left_alone_never_exists() {
 async fn a_tool_made_and_discarded_was_only_ever_in_its_editor() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let (_model, editors) = editors();
+    let editors = Editors::default();
     let editor = editors
         .create(&marta.tools, "Eina nova")
         .await
         .unwrap()
         .editor_id;
-    editors.rename(&editor, "Compra").await.unwrap();
+    editors.rename(&editor, "Compra").unwrap();
 
     editors.discard(&editor);
 
@@ -532,15 +559,15 @@ async fn a_tool_made_and_discarded_was_only_ever_in_its_editor() {
 async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let (_model, editors) = editors();
+    let editors = Editors::default();
     let editor = editors
         .create(&marta.tools, "Eina nova")
         .await
         .unwrap()
         .editor_id;
 
-    assert!(editors.rename(&editor, " ").await.is_err());
-    let kept = editors.rename(&editor, " Compra ").await.unwrap();
+    assert!(editors.rename(&editor, " ").is_err());
+    let kept = editors.rename(&editor, " Compra ").unwrap();
     assert_eq!(kept, "Compra");
     assert!(draft(&editors, &editor, "manifest.json").contains("\"Compra\""));
     let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
@@ -567,28 +594,25 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     })
     .await;
     joan.tools.close(joans).await;
-    let (model, editors) = editors();
+    let editors = Editors::default();
     let joans_editor = editors.open(&joan.tools, joans).await.unwrap().editor_id;
-    model.then(retitled("El títol ara diu Llista."));
-    editors
-        .request_change(&joans_editor, "un títol més clar")
-        .await
-        .unwrap();
+    editors.change(&joans_editor, retitle).await;
     editors.finish(&joan.tools, &joans_editor).await.unwrap();
+    // Only an editor trying a change request has one to describe.
+    let refused = editors.begin(&joans_editor, Asked::Description);
+    assert!(matches!(refused, Err(EditorsError::NotEditing)));
 
     // Meanwhile Marta changes the same title her own way.
     let martas_editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
-    model.then(vec![
-        asks(
-            "edit_file",
-            json!({ "path": "index.html", "old": "Hola", "new": "Mercat" }),
-        ),
-        says("Ara diu Mercat."),
-    ]);
+    assert!(matches!(
+        editors.begin(&martas_editor, Asked::Description),
+        Err(EditorsError::Refused(_))
+    ));
     editors
-        .request_change(&martas_editor, "posa-hi Mercat")
-        .await
-        .unwrap();
+        .change(&martas_editor, async |attempt| {
+            attempt.edit_file("index.html", "Hola", "Mercat")
+        })
+        .await;
     editors.finish(&marta.tools, &martas_editor).await.unwrap();
 
     let change_request = until("the change request reaches Marta", async || {
@@ -609,22 +633,29 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     // Both changed the title: until the coding agent brings Joan's over,
     // the draft keeps Marta's.
     assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Mercat</h1>");
-    model.then(vec![
-        asks(
-            "edit_file",
-            json!({ "path": "index.html", "old": "Mercat", "new": "Llista del Mercat" }),
-        ),
-        says("He ajuntat els dos títols."),
-    ]);
-    let resolved = editors.resolve(&editor).await.unwrap();
-    assert!(resolved.left_out.is_empty());
-    assert_eq!(resolved.change.unwrap().said, "He ajuntat els dos títols.");
+    assert_eq!(editors.draft(&editor).unwrap().conflicts, ["index.html"]);
+
+    // The coding agent says what it does from its files.
+    let described = editors.begin(&editor, Asked::Description).unwrap();
+    assert!(described.opening.contains("## index.html"));
+    assert!(described.opening.contains("<h1>Llista</h1>"));
+    assert!(!editors.commit(&editor).await.unwrap().changed);
+
+    let resolving = editors.begin(&editor, Asked::Resolution).unwrap();
+    assert!(resolving.opening.contains("<h1>Mercat</h1>"));
+    // Only once.
+    assert!(editors.draft(&editor).unwrap().conflicts.is_empty());
+    editors
+        .attempt(&editor, async |attempt| {
+            attempt.edit_file("index.html", "Mercat", "Llista del Mercat")
+        })
+        .await
+        .unwrap();
+    assert!(editors.commit(&editor).await.unwrap().changed);
     assert_eq!(
         draft(&editors, &editor, "index.html"),
         "<h1>Llista del Mercat</h1>"
     );
-    // Only once.
-    assert!(editors.resolve(&editor).await.unwrap().change.is_none());
 
     let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
     assert_eq!(outcome, Some(Finished::Accepted));
@@ -648,7 +679,7 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
     let compra = marta.create(shopping_list("Compra")).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
-    let (editors, mut requests) = Editors::new(Some(Scripted::saying(Vec::new()))).rendering();
+    let (editors, mut requests) = Editors::default().rendering();
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let items = [json!("items"), json!("")];
     editors
@@ -656,7 +687,7 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
         .await
         .unwrap_err();
 
-    let files = super::locked(&editors.session(&editor).unwrap().shown)
+    let files = super::locked(&editors.session(&editor).unwrap().draft)
         .files()
         .clone();
     let renderer = editors.renders.for_editor(&editor);

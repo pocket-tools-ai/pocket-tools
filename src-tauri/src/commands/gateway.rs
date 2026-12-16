@@ -1,12 +1,12 @@
-//! What the interface asks of the agent gateway besides the tool editor's
-//! requests: signing in, and the plan that pays for the models.
+//! What the interface asks of the agent gateway: how to reach its models as
+//! whoever is signed in, signing in, and the plan that pays for the models.
 
 use serde_json::Value;
 use tauri::{AppHandle, State};
 
 use super::CommandError;
 use crate::{
-    agent_gateway::{AgentGateway, Credits, VoiceSession},
+    agent_gateway::{AgentGateway, CodingSession, Credits, VoiceSession},
     changed::{Changed, Mutated, tell},
 };
 
@@ -15,6 +15,15 @@ fn credits_changed<T>(app: &AppHandle, value: T) -> Mutated<T> {
     let changed = vec![Changed::Credits];
     tell(app, &changed);
     Mutated { value, changed }
+}
+
+/// What it takes to call the coding model through the agent gateway, as
+/// whoever is signed in now: the interface runs the tool editor's coding
+/// agent.
+#[tauri::command]
+#[specta::specta]
+pub fn coding_session(gateway: State<'_, AgentGateway>) -> Result<CodingSession, CommandError> {
+    Ok(gateway.coding_session()?)
 }
 
 /// What it takes to talk to the voice model through the agent gateway.

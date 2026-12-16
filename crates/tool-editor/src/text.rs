@@ -11,7 +11,7 @@ use crate::draft::kept_by_the_app;
 const MAX_READABLE_BYTES: usize = 100 * 1024;
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
-pub(crate) enum TextError {
+pub enum TextError {
     #[error("{0} is kept by the app: it can't be read or changed")]
     KeptByTheApp(String),
     #[error("{0} is not a path inside the tool")]

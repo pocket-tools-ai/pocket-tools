@@ -1,0 +1,17 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "coding-capability",
+	"description": "The launcher calls the coding model through the agent gateway with the session of whoever is signed in; tools' own windows may not. The gateway is on this computer in development (and on a phone through adb reverse), and under the app's domain once deployed",
+	"windows": [
+		"main"
+	],
+	"permissions": [
+		{
+			"identifier": "http:default",
+			"allow": [
+				{ "url": "http://127.0.0.1:*/*" },
+				{ "url": "https://*.einesdebutxaca.cat/*" }
+			]
+		}
+	]
+}
