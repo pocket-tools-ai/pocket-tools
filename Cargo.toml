@@ -34,6 +34,16 @@ iroh-blobs = "0.104.1"
 # iOS does to a suspended app; used by iroh's mDNS (as in Dash Chat).
 swarm-discovery = { git = "https://github.com/dash-chat/swarm-discovery", rev = "b6cbbc61445132fbc326ec4b9181576fdd884843" }
 
+# The relay verifier as the store-operations Edge Function loads it: small,
+# since the function is uploaded with it and loads it on every cold start.
+[profile.relay-verifier]
+inherits = "release"
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
 [workspace.lints.rust]
 deprecated = "allow"
 deprecated_in_future = "allow"

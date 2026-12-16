@@ -19,12 +19,18 @@ use tool_relay::{
 
 const BUCKET: &str = "blobs";
 
+// The store-operations function verifies about 1000 operations in 170 ms of
+// the 2 s of CPU an Edge Function gets, besides decoding and handing them on.
+const OPERATIONS_PER_REQUEST: usize = 1000;
+
 #[derive(thiserror::Error, Debug)]
 pub enum SupabaseError {
     #[error("the request to supabase failed: {0}")]
     Request(#[from] reqwest::Error),
     #[error("supabase answered {status}: {answer}")]
     Refused { status: StatusCode, answer: String },
+    #[error("the relay refused operations: {0:?}")]
+    OperationsRefused(Vec<RefusedOperation>),
     #[error("the blob's encoding has no size")]
     NoSize,
     #[error("the blob's encoding is longer than a blob of its size has")]
@@ -55,46 +61,82 @@ impl<'de> Deserialize<'de> for Base64 {
     }
 }
 
+// Where an operation goes is read from its header, by the relay as it
+// stores it and by the device as it takes it in.
 #[derive(Serialize, Deserialize)]
-struct StoredOperation {
-    log: AuthorLog,
-    seq: SeqNum,
+struct SignedOperation {
     header: Base64,
     body: Option<Base64>,
 }
 
-impl From<&RelayedOperation> for StoredOperation {
+impl From<&RelayedOperation> for SignedOperation {
     fn from(operation: &RelayedOperation) -> Self {
-        StoredOperation {
-            log: operation.log(),
-            seq: operation.seq(),
+        SignedOperation {
             header: Base64(operation.header_bytes()),
             body: operation.body_bytes().map(Base64),
         }
     }
 }
 
-impl StoredOperation {
-    // Anyone may store anything at any place. A node counts as held the
-    // place an operation's header names, so one kept at another place would
-    // have it ask for the same row without end.
-    fn operation_of_its_place(&self) -> Result<RelayedOperation, anyhow::Error> {
-        let body = self.body.as_ref().map(|body| body.0.as_slice());
-        let operation = RelayedOperation::from_bytes(&self.header.0, body)?;
-        anyhow::ensure!(
-            operation.log() == self.log && operation.seq() == self.seq,
-            "its header is of {} of log {}",
-            operation.seq(),
-            operation.log()
-        );
-        Ok(operation)
+impl TryFrom<&SignedOperation> for RelayedOperation {
+    type Error = anyhow::Error;
+
+    fn try_from(signed: &SignedOperation) -> Result<Self, Self::Error> {
+        let body = signed.body.as_ref().map(|body| body.0.as_slice());
+        RelayedOperation::from_bytes(&signed.header.0, body)
     }
 }
 
 #[derive(Deserialize)]
 struct SyncAnswer {
     differing: BTreeMap<AuthorLog, Option<SeqNum>>,
-    operations: Vec<StoredOperation>,
+    operations: Vec<SignedOperation>,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
+pub struct RefusedOperation {
+    pub topic: Topic,
+    pub refusal: Refusal,
+}
+
+#[derive(Deserialize, Debug, Clone, PartialEq, Eq)]
+#[serde(tag = "reason", rename_all = "kebab-case")]
+pub enum Refusal {
+    /// Not a header, or not signed by the key inside it.
+    NotSigned,
+    NoLog,
+    NotItsBody,
+    NotNext {
+        log: AuthorLog,
+        seq: SeqNum,
+        next: SeqNum,
+    },
+}
+
+#[derive(Deserialize)]
+struct StoreRefusal {
+    refused: Vec<RefusedOperation>,
+}
+
+// The function keeps a log free of gaps, so a log split over two requests
+// goes in order: the operations of each topic are in log order already.
+fn in_requests(
+    operations: &BTreeMap<Topic, Vec<RelayedOperation>>,
+) -> Vec<BTreeMap<Topic, Vec<SignedOperation>>> {
+    let mut requests: Vec<BTreeMap<Topic, Vec<SignedOperation>>> = Vec::new();
+    let mut in_last = OPERATIONS_PER_REQUEST;
+    for (topic, of_topic) in operations {
+        for operation in of_topic {
+            if in_last == OPERATIONS_PER_REQUEST {
+                requests.push(BTreeMap::new());
+                in_last = 0;
+            }
+            let last = requests.last_mut().expect("pushed above");
+            last.entry(*topic).or_default().push(operation.into());
+            in_last += 1;
+        }
+    }
+    requests
 }
 
 impl Supabase {
@@ -193,13 +235,11 @@ impl OperationRelay for Supabase {
                 let operations = answer
                     .operations
                     .iter()
-                    .filter_map(|stored| match stored.operation_of_its_place() {
+                    .filter_map(|signed| match RelayedOperation::try_from(signed) {
                         Ok(operation) => Some(operation),
                         Err(error) => {
                             log::warn!(
-                                "Left out what the relay holds at {} of log {} of topic {topic}: {error}",
-                                stored.seq,
-                                stored.log
+                                "Left out what the relay holds that is no operation, of topic {topic}: {error}"
                             );
                             None
                         }
@@ -218,12 +258,22 @@ impl OperationRelay for Supabase {
         &self,
         operations: BTreeMap<Topic, Vec<RelayedOperation>>,
     ) -> Result<(), anyhow::Error> {
-        let operations: BTreeMap<Topic, Vec<StoredOperation>> = operations
-            .iter()
-            .map(|(topic, operations)| (*topic, operations.iter().map(Into::into).collect()))
-            .collect();
-        self.rpc("store_operations", json!({ "operations": operations }))
-            .await?;
+        for request in in_requests(&operations) {
+            let call = self
+                .post_with_key("functions/v1/store-operations")
+                .json(&json!({ "operations": request }));
+            match answered(call).await {
+                Ok(_) => {}
+                Err(SupabaseError::Refused {
+                    status: StatusCode::UNPROCESSABLE_ENTITY,
+                    answer,
+                }) => {
+                    let StoreRefusal { refused } = serde_json::from_str(&answer)?;
+                    return Err(SupabaseError::OperationsRefused(refused).into());
+                }
+                Err(error) => return Err(error.into()),
+            }
+        }
         Ok(())
     }
 }
@@ -283,5 +333,67 @@ impl BlobRelay for Supabase {
             }) => Ok(()),
             Err(error) => Err(error.into()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use p2panda::{
+        SigningKey,
+        operation::{Extensions, Header},
+    };
+
+    use super::*;
+
+    fn log_of(author: &SigningKey, topic: Topic, count: SeqNum) -> Vec<RelayedOperation> {
+        let mut log: Vec<RelayedOperation> = Vec::new();
+        for seq in 0..count {
+            let mut builder = Header::builder();
+            if let Some(before) = log.last() {
+                builder = builder.chain(seq, before.header.hash());
+            }
+            let header = builder.build(author, Extensions::from_topic(topic));
+            log.push(RelayedOperation { header, body: None });
+        }
+        log
+    }
+
+    #[test]
+    fn a_long_push_goes_in_requests_the_function_has_time_for_in_log_order() {
+        let marta = SigningKey::generate();
+        let (one, other) = (Topic::random(), Topic::random());
+        // Topics go in the order of the map.
+        let (first, second) = (one.min(other), one.max(other));
+        let operations = BTreeMap::from([
+            (first, log_of(&marta, first, 1500)),
+            (second, log_of(&marta, second, 700)),
+        ]);
+
+        let requests = in_requests(&operations);
+
+        let sizes: Vec<Vec<(Topic, usize)>> = requests
+            .iter()
+            .map(|request| {
+                request
+                    .iter()
+                    .map(|(topic, of_topic)| (*topic, of_topic.len()))
+                    .collect()
+            })
+            .collect();
+        assert_eq!(
+            sizes,
+            [
+                vec![(first, 1000)],
+                vec![(first, 500), (second, 500)],
+                vec![(second, 200)]
+            ]
+        );
+        let sent: Vec<SeqNum> = requests
+            .iter()
+            .filter_map(|request| request.get(&first))
+            .flatten()
+            .map(|signed| RelayedOperation::try_from(signed).unwrap().seq())
+            .collect();
+        assert_eq!(sent, (0..1500).collect::<Vec<_>>());
     }
 }

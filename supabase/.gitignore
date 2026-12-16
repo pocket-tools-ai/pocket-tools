@@ -6,3 +6,6 @@
 .env.keys
 .env.local
 .env.*.local
+
+# Built by `just build-store-operations`
+functions/store-operations/verify.wasm
