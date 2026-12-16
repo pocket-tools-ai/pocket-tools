@@ -26,8 +26,8 @@ impl Tool {
     /// What every node decides about `op`, by the rules it was written
     /// under, today's or earlier ones: it must fit the schema, and then only
     /// exactly `true` from `validate` accepts it. `context` must only answer
-    /// for operations `op` builds on, directly or not: anything else would
-    /// let two peers disagree.
+    /// for operations in the `CausalPast` of `op`: anything else would let
+    /// two peers disagree.
     pub fn validate(
         &self,
         topic_type: &str,

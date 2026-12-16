@@ -1,5 +1,5 @@
 use rusqlite::{Connection, OptionalExtension, params};
-use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
+use tool::{Author, BlobHash, CausalPast, Op, OpHash, RulesHash, TopicId};
 
 use crate::{
     ReceivedOp, Status,
@@ -50,6 +50,16 @@ CREATE TABLE IF NOT EXISTS heads (
     position INTEGER NOT NULL,
     hash TEXT NOT NULL,
     PRIMARY KEY (topic, position)
+) WITHOUT ROWID;
+-- How far in each author's log of its topic the author of each valid
+-- operation had seen when writing it, the operation itself included: what
+-- whoever builds on it sees through it. Written only where an operation
+-- becomes valid.
+CREATE TABLE IF NOT EXISTS operation_seen (
+    op_position INTEGER NOT NULL,
+    author TEXT NOT NULL,
+    seq INTEGER NOT NULL,
+    PRIMARY KEY (op_position, author)
 ) WITHOUT ROWID;
 ";
 
@@ -186,55 +196,108 @@ pub(crate) fn deps(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Whether `sought` is one of `deps`, or of what those depend on, however
-/// far back.
-pub(crate) fn is_reachable_from(
+/// What the author of `stored` had seen when writing it: whatever is seen
+/// through the operations it depends on and through the one before it in
+/// its author's log, all valid.
+pub(crate) fn seen_by_author_of(
     connection: &Connection,
-    deps: &[OpHash],
-    sought: &OpHash,
-) -> Result<bool, DatabaseError> {
-    let deps: Vec<String> = deps.iter().map(|dep| format!("\"{dep}\"")).collect();
+    stored: &StoredOp,
+) -> Result<CausalPast, DatabaseError> {
+    // A dependency in another topic adds nothing: how far its author had
+    // seen is counted in that topic's logs.
     let mut query = connection.prepare_cached(
-        "WITH RECURSIVE past(hash) AS (
-             SELECT value FROM json_each(?1)
-             UNION
-             SELECT operation_deps.dep
-             FROM past JOIN operation_deps ON operation_deps.op = past.hash
-         )
-         SELECT 1 FROM past WHERE hash = ?2 LIMIT 1",
+        "SELECT operation_seen.author, operation_seen.seq
+         FROM operation_deps
+         JOIN operations ON operations.hash = operation_deps.dep
+         JOIN operation_seen ON operation_seen.op_position = operations.position
+         WHERE operation_deps.op = ?1 AND operations.topic = ?2
+         UNION ALL
+         SELECT operation_seen.author, operation_seen.seq
+         FROM operations
+         JOIN operation_seen ON operation_seen.op_position = operations.position
+         WHERE operations.topic = ?2 AND operations.author = ?3 AND operations.seq = ?4 - 1",
     )?;
-    Ok(query.exists(params![format!("[{}]", deps.join(",")), sought.to_string()])?)
+    let seen = query
+        .query_map(
+            params![
+                stored.op.hash.to_string(),
+                stored.topic.to_string(),
+                stored.op.author.to_string(),
+                stored.seq
+            ],
+            furthest_seen,
+        )?
+        .collect::<Result<_, _>>()?;
+    Ok(seen)
 }
 
-/// Writes the final status of an operation that was waiting for it, which
-/// nothing else writes.
-pub(crate) fn set_final_status(
+/// What whoever builds on the topic's heads has seen: every valid operation
+/// of the topic.
+pub(crate) fn seen_from_heads(
     connection: &Connection,
-    hash: &OpHash,
-    status: Status,
-) -> Result<(), DatabaseError> {
-    let hash = hash.to_string();
+    topic: &TopicId,
+) -> Result<CausalPast, DatabaseError> {
+    let mut query = connection.prepare_cached(
+        "SELECT operation_seen.author, operation_seen.seq
+         FROM heads JOIN operation_seen ON operation_seen.op_position = heads.position
+         WHERE heads.topic = ?1",
+    )?;
+    let seen = query
+        .query_map([topic.to_string()], furthest_seen)?
+        .collect::<Result<_, _>>()?;
+    Ok(seen)
+}
+
+fn furthest_seen(row: &rusqlite::Row<'_>) -> rusqlite::Result<(Author, u64)> {
+    Ok((hex_column(row, 0)?, row.get(1)?))
+}
+
+// The final status of an operation that was waiting for it is written by
+// `set_valid` and `set_rejected`, and by nothing else.
+fn set_status(connection: &Connection, hash: &OpHash, status: Status) -> Result<(), DatabaseError> {
     connection
         .prepare_cached("UPDATE operations SET status = ?1 WHERE hash = ?2")?
-        .execute(params![status, hash])?;
-    if status == Status::Valid {
-        // Everything it depends on was valid before it, so nothing valid
-        // depends on it yet: it is a head, and what it depends on in its
-        // topic no longer is.
-        connection
-            .prepare_cached(
-                "DELETE FROM heads
-                 WHERE topic = (SELECT topic FROM operations WHERE hash = ?1)
-                   AND hash IN (SELECT dep FROM operation_deps WHERE op = ?1)",
-            )?
-            .execute([&hash])?;
-        connection
-            .prepare_cached(
-                "INSERT INTO heads (topic, position, hash)
-                 SELECT topic, position, hash FROM operations WHERE hash = ?1",
-            )?
-            .execute([&hash])?;
-    }
+        .execute(params![status, hash.to_string()])?;
+    Ok(())
+}
+
+pub(crate) fn set_rejected(connection: &Connection, hash: &OpHash) -> Result<(), DatabaseError> {
+    set_status(connection, hash, Status::Rejected)
+}
+
+/// `seen_through_it` is what its author had seen and the operation itself.
+pub(crate) fn set_valid(
+    connection: &Connection,
+    hash: &OpHash,
+    seen_through_it: &CausalPast,
+) -> Result<(), DatabaseError> {
+    set_status(connection, hash, Status::Valid)?;
+    let hash = hash.to_string();
+    // Everything it depends on was valid before it, so nothing valid
+    // depends on it yet: it is a head, and what it depends on in its
+    // topic no longer is.
+    connection
+        .prepare_cached(
+            "DELETE FROM heads
+             WHERE topic = (SELECT topic FROM operations WHERE hash = ?1)
+               AND hash IN (SELECT dep FROM operation_deps WHERE op = ?1)",
+        )?
+        .execute([&hash])?;
+    connection
+        .prepare_cached(
+            "INSERT INTO heads (topic, position, hash)
+             SELECT topic, position, hash FROM operations WHERE hash = ?1",
+        )?
+        .execute([&hash])?;
+    let furthest_seen: Vec<(Author, u64)> = seen_through_it.furthest_seen().collect();
+    connection
+        .prepare_cached(
+            "INSERT INTO operation_seen (op_position, author, seq)
+             SELECT operations.position, seen.value ->> 0, seen.value ->> 1
+             FROM operations, json_each(?2) AS seen
+             WHERE operations.hash = ?1",
+        )?
+        .execute(params![hash, serde_json::json!(furthest_seen).to_string()])?;
     Ok(())
 }
 
