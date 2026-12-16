@@ -111,53 +111,38 @@ impl Tools {
         )
     }
 
-    /// Keeps the live list up to date with what `node` hears, until the
-    /// task this gives is aborted, as its network closes.
-    pub(super) fn listen_for_change_requests(
+    /// Puts the versions and the change requests `node` has now in the live
+    /// list. `awaited` are the bundles of the requests already listed: which
+    /// files a request touches shows once its bundle is here, and the list
+    /// is sent again then.
+    pub(super) async fn list_change_requests_of(
         &self,
-        node: &Arc<ToolNode>,
-    ) -> tokio::task::JoinHandle<()> {
-        let tool_id = node.tool().network_id();
-        // Listening before the first read, so nothing in between is missed.
-        let mut events = node.versions().events();
-        let node = node.clone();
-        let list = self.change_requests.clone();
-        let blobs = self.blobs.clone();
-        tokio::spawn(async move {
-            let mut awaited = HashSet::new();
-            loop {
-                let (Ok(versions), Ok(requests)) = (
-                    node.versions().list_versions(),
-                    node.versions().list_change_requests(),
-                ) else {
-                    return;
-                };
-                // Which files a request touches shows once its bundle is here:
-                // the list is sent again then.
-                for request in &requests {
-                    if awaited.insert(request.bundle) && !blobs.has(request.bundle).await {
-                        let (blobs, list, bundle) = (blobs.clone(), list.clone(), request.bundle);
-                        tokio::spawn(async move {
-                            let arriving = async {
-                                while !blobs.has(bundle).await {
-                                    tokio::time::sleep(Duration::from_millis(500)).await;
-                                }
-                            };
-                            if tokio::time::timeout(BUNDLE_TIMEOUT, arriving).await.is_ok() {
-                                list.send_modify(|_| {});
-                            }
-                        });
+        node: &ToolNode,
+        awaited: &mut HashSet<BundleHash>,
+    ) -> Result<(), tool_store::StoreError> {
+        let versions = node.versions().list_versions()?;
+        let requests = node.versions().list_change_requests()?;
+        for request in &requests {
+            if awaited.insert(request.bundle) && !self.blobs.has(request.bundle).await {
+                let (blobs, list) = (self.blobs.clone(), self.change_requests.clone());
+                let bundle = request.bundle;
+                tokio::spawn(async move {
+                    let arriving = async {
+                        while !blobs.has(bundle).await {
+                            tokio::time::sleep(Duration::from_millis(500)).await;
+                        }
+                    };
+                    if tokio::time::timeout(BUNDLE_TIMEOUT, arriving).await.is_ok() {
+                        list.send_modify(|_| {});
                     }
-                }
-                list.send_modify(|list| {
-                    list.insert(tool_id, Heard { versions, requests });
                 });
-                // Whatever changed, or was missed, both are read again.
-                if let Err(tokio::sync::broadcast::error::RecvError::Closed) = events.recv().await {
-                    return;
-                }
             }
-        })
+        }
+        let tool_id = node.tool().network_id();
+        self.change_requests.send_modify(|list| {
+            list.insert(tool_id, Heard { versions, requests });
+        });
+        Ok(())
     }
 
     /// Every tool's change requests as this device is concerned with them,

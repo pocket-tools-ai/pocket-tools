@@ -4,8 +4,7 @@ use std::{path::Path, time::Duration};
 
 use fixtures::{open_list, until_writable};
 use serde_json::{Value, json};
-use tokio::sync::broadcast::error::TryRecvError;
-use tool_node::{Access, Credentials, EphemeralMessage, ToolNode, ToolNodeError};
+use tool_node::{Access, Credentials, EphemeralMessage, NodeEvent, ToolNode, ToolNodeError};
 use tool_store::{EphemeralRefusal, StoreError};
 
 /// The list on its author's device.
@@ -28,15 +27,22 @@ async fn until_heard(
     to: &ToolNode,
     payload: Value,
 ) -> EphemeralMessage {
-    let mut heard = to.ephemeral_messages();
+    let mut events = to.events();
+    let heard = async {
+        loop {
+            if let NodeEvent::EphemeralHeard(message) = events.recv().await.unwrap() {
+                return message;
+            }
+        }
+    };
+    tokio::pin!(heard);
     tokio::time::timeout(Duration::from_secs(30), async {
         loop {
             send(payload.clone()).await.unwrap();
-            tokio::time::sleep(Duration::from_millis(300)).await;
-            match heard.try_recv() {
-                Ok(message) => return message,
-                Err(TryRecvError::Empty) => continue,
-                Err(error) => panic!("{error}"),
+            let again = tokio::time::sleep(Duration::from_millis(300));
+            tokio::select! {
+                message = &mut heard => return message,
+                () = again => continue,
             }
         }
     })

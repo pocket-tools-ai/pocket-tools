@@ -67,7 +67,7 @@ impl SyncedTopics {
             return import(&self.versions, operations).await;
         }
         if let Some(open) = self.topics.open_topics.get(&topic_id).await {
-            return import(&open.importer(), operations).await;
+            return import(&open.operations.importer(), operations).await;
         }
         if let Some(open) = self.spaces.open_spaces.get(&topic_id).await {
             return import(&open.importer(), operations).await;

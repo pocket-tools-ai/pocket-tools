@@ -8,7 +8,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use serde_json::{Value, json};
 use tool::{Author, NetworkId, OpHash, ToolBundle};
 
-use super::{Tools, ToolsParts};
+use super::Tools;
 use crate::{
     app_node::{AppNode, ToolRecord},
     filesystem::FileSystem,
@@ -70,17 +70,15 @@ impl Device {
             .unwrap();
         let relays = relay.relays();
         let sharing = Sharing::new(blobs.clone(), Some(relays.blobs.clone()));
-        let tools = Tools::new(ToolsParts {
-            files: files.clone(),
-            blobs: blobs.clone(),
-            node: node.clone(),
-            relays: Some(relays),
-            // Devices in a test reach each other on this computer.
-            iroh_relay: None,
-            deliver_ephemeral: Arc::new(|_, _| {}),
-            announce_new_operations: Arc::new(|_, _| {}),
-            announce_members_changed: Arc::new(|_, _| {}),
-        });
+        // Devices in a test reach each other on this computer, without an
+        // iroh relay, and nobody shows what their tools' networks say.
+        let (tools, _) = Tools::new(
+            files.clone(),
+            blobs.clone(),
+            node.clone(),
+            Some(relays),
+            None,
+        );
         Device {
             _folder: folder,
             files,

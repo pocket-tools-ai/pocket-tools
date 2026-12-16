@@ -15,7 +15,10 @@ use p2panda::{
 };
 use p2panda_store::SqliteStore;
 use serde_json::Value;
-use tokio::sync::{broadcast, watch};
+use tokio::{
+    sync::{broadcast, watch},
+    task::AbortHandle,
+};
 use tool::{
     Author, BlobHash, OpHash,
     api::{Access, Member},
@@ -23,7 +26,7 @@ use tool::{
 use tool_store::{StoreError, ToolStore, Topic};
 
 use crate::{
-    Blobs, Envelope, ToolNodeError, TopicId,
+    Blobs, Envelope, NodeEvent, ToolNodeError, TopicId,
     envelope::draft,
     ephemeral::Ephemeral,
     open_topic::Payload,
@@ -43,17 +46,14 @@ pub(crate) struct PrivateSpace<M: Payload> {
     pub topic: TopicId,
     joined: OnceLock<Space<M>>,
     pub members: watch::Sender<Vec<Member>>,
-    /// The node's: told this topic each time its members change.
-    members_changed: broadcast::Sender<TopicId>,
 }
 
 impl<M: Payload> PrivateSpace<M> {
-    pub fn new(topic: TopicId, members_changed: broadcast::Sender<TopicId>) -> Self {
+    pub fn new(topic: TopicId) -> Self {
         PrivateSpace {
             topic,
             joined: OnceLock::new(),
             members: watch::Sender::default(),
-            members_changed,
         }
     }
 
@@ -79,15 +79,20 @@ impl<M: Payload> PrivateSpace<M> {
             })
             .collect();
         members.sort_by_key(|member| member.member);
-        let changed = self.members.send_if_modified(|shown| {
+        self.members.send_if_modified(|shown| {
             let changed = *shown != members;
             *shown = members;
             changed
         });
-        if changed {
-            // Nobody may be listening.
-            let _ = self.members_changed.send(self.topic);
-        }
+    }
+
+    /// Whether they are a member who may write in it, which is also who may
+    /// send its short-lived messages.
+    pub fn may_write(&self, author: &Author) -> bool {
+        let members = self.members.borrow();
+        members
+            .iter()
+            .any(|member| member.member == *author && member.access.may_write())
     }
 
     pub async fn refresh_members(&self) {
@@ -131,7 +136,7 @@ pub(crate) struct ToolSpaces {
     pub(crate) relay: NodeRelay,
     pub(crate) ephemeral: Ephemeral,
     pub(crate) me: Author,
-    pub(crate) members_changed: broadcast::Sender<TopicId>,
+    pub(crate) events: broadcast::Sender<NodeEvent>,
 }
 
 impl ToolSpaces {
@@ -144,12 +149,8 @@ impl ToolSpaces {
         if !self.store.topics.is_private(topic_type)? {
             return Err(StoreError::PublicTopicType(topic_type.to_string()).into());
         }
-        let (mut open, operations, ephemeral_messages) = OpenSpace::create(
-            &self.p2panda,
-            self.logs.clone(),
-            self.members_changed.clone(),
-        )
-        .await?;
+        let (mut open, operations, ephemeral_messages) =
+            OpenSpace::create(&self.p2panda, self.logs.clone()).await?;
         let topic = self.store.topics.space(topic_type, open.space.topic)?;
         self.attach_what_arrives(&mut open, &topic, operations, ephemeral_messages);
         let open = self
@@ -167,13 +168,8 @@ impl ToolSpaces {
         topic: &Topic,
     ) -> Result<SpaceTopic, ToolNodeError> {
         let opening = async {
-            let (mut open, operations, ephemeral_messages) = OpenSpace::wait_to_join(
-                &self.p2panda,
-                topic.id,
-                self.logs.clone(),
-                self.members_changed.clone(),
-            )
-            .await?;
+            let (mut open, operations, ephemeral_messages) =
+                OpenSpace::wait_to_join(&self.p2panda, topic.id, self.logs.clone()).await?;
             self.attach_what_arrives(&mut open, topic, operations, ephemeral_messages);
             self.relay.nudge();
             Ok(open)
@@ -221,10 +217,36 @@ impl ToolSpaces {
             topic.id,
             operations,
         ));
-        open.attach(
-            self.ephemeral
-                .listen(topic.clone(), Some(space), ephemeral_messages),
-        );
+        open.attach(self.tell_when_members_change(&space));
+        let from_who_may_write =
+            tokio_stream::StreamExt::filter(ephemeral_messages, move |gossiped| {
+                space.may_write(&author(&gossiped.author()))
+            });
+        open.attach(self.ephemeral.listen(topic.clone(), from_who_may_write));
+    }
+
+    /// Until the task it gives is aborted.
+    fn tell_when_members_change(&self, space: &PrivateSpace<Envelope>) -> AbortHandle {
+        let mut members = space.members.subscribe();
+        let (topic, events) = (space.topic, self.events.clone());
+        let telling = tokio::spawn(async move {
+            // Nobody is in it as far as this device knows until it is let
+            // in, which may be before this starts: what differs from that
+            // is told too.
+            let mut told = Vec::new();
+            loop {
+                let now = members.borrow_and_update().clone();
+                if now != told {
+                    told = now;
+                    // Nobody may be listening.
+                    let _ = events.send(NodeEvent::MembersChanged(topic));
+                }
+                if members.changed().await.is_err() {
+                    return;
+                }
+            }
+        });
+        telling.abort_handle()
     }
 
     pub(crate) async fn close(&self) {
@@ -285,9 +307,13 @@ impl SpaceTopic {
         message_type: &str,
         payload: Value,
     ) -> Result<(), ToolNodeError> {
-        let ephemeral = &self.spaces.ephemeral;
-        let space = Some(&*self.open.space);
-        let body = ephemeral.outgoing(&self.id(), space, message_type, payload)?;
+        let spaces = &self.spaces;
+        let body = spaces
+            .store
+            .outgoing_ephemeral(&self.id(), message_type, payload)?;
+        if !self.open.space.may_write(&spaces.me) {
+            return Err(ToolNodeError::MayNotSend);
+        }
         self.open.send_ephemeral(body).await
     }
 

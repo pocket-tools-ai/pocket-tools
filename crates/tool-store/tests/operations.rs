@@ -9,7 +9,7 @@ use futures::{Stream, StreamExt};
 use serde_json::json;
 use tool_store::{
     Database, Log, LoggedOp, NewOperations, Op, OpHash, ReceivedOp, ReceivedVersionOp, Rejection,
-    StoreError, ToolStore, TopicId, TopicLog, VersionOp,
+    StoreError, StoreEvent, ToolStore, TopicId, TopicLog, VersionOp,
 };
 
 fn list_with(database: Database) -> ToolStore {
@@ -28,9 +28,13 @@ async fn next<T>(stream: &mut (impl Stream<Item = T> + Unpin)) -> T {
 }
 
 fn new_operations(tool: &ToolStore) -> impl Stream<Item = NewOperations> + Unpin {
-    let told = tool.logs.new_operations();
-    Box::pin(futures::stream::unfold(told, |mut told| async move {
-        told.recv().await.ok().map(|new| (new, told))
+    let events = tool.events();
+    Box::pin(futures::stream::unfold(events, |mut events| async move {
+        loop {
+            if let StoreEvent::LogGrew(new) = events.recv().await.ok()? {
+                return Some((new, events));
+            }
+        }
     }))
 }
 

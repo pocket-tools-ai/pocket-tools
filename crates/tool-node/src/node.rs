@@ -10,12 +10,13 @@ use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::{sync::broadcast, task::AbortHandle};
 use tool::{Author, Tool, TopicId};
-use tool_store::{Database, StoreError, ToolStore, Topic};
+use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
-    Blobs, EphemeralMessage, NewOperations, Relays, SpaceTopic, ToolBlobs, ToolNodeError,
+    Blobs, NewOperations, NodeEvent, NodeEvents, Relays, SpaceTopic, ToolBlobs, ToolNodeError,
     ToolTopic, VersionsTopic,
     ephemeral::Ephemeral,
+    events::KEPT_OF_THE_NODES_OWN,
     open_topic::OpenTopics,
     p2panda_ids::author,
     peers::dial_authors,
@@ -52,15 +53,11 @@ pub struct ToolNode {
     pub(crate) spaces: Arc<ToolSpaces>,
     blobs: ToolBlobs,
     relay: NodeRelay,
-    ephemeral: Ephemeral,
+    only_the_node_knows: broadcast::Sender<NodeEvent>,
     /// Only with an iroh relay to dial them through.
     dialing_authors: Option<AbortHandle>,
     pool: sqlx::SqlitePool,
 }
-
-/// Past these, whoever listens too slowly misses some: it then reads the
-/// members again the next time it is told.
-const MEMBER_CHANGES_KEPT: usize = 64;
 
 fn open_store(tool: Arc<Tool>, dir: &Path) -> Result<ToolStore, ToolNodeError> {
     let database = Database::open(&dir.join(DATA_DATABASE))
@@ -142,10 +139,14 @@ impl ToolNode {
         let blob_relay = relays.as_ref().map(|relays| relays.blobs.clone());
         let blobs = ToolBlobs::start(blobs, &store, &p2panda, blob_relay, me).await?;
         let relay = NodeRelay::new(relays.as_ref(), &logs);
-        let ephemeral = Ephemeral::new(store.clone(), me);
+        let only_the_node_knows = broadcast::channel(KEPT_OF_THE_NODES_OWN).0;
+        let ephemeral = Ephemeral {
+            store: store.clone(),
+            me,
+            events: only_the_node_knows.clone(),
+        };
         // The author's versions first: everything else is validated by them.
-        let versions =
-            VersionsTopic::open(&p2panda, &store, blobs.device(), &relay, &ephemeral, me).await?;
+        let versions = VersionsTopic::open(&p2panda, &store, blobs.device(), &relay, me).await?;
         let topics = Arc::new(ToolTopics {
             open_topics: OpenTopics::default(),
             p2panda: p2panda.clone(),
@@ -162,9 +163,9 @@ impl ToolNode {
             store: store.clone(),
             blobs: blobs.device().clone(),
             relay: relay.clone(),
-            ephemeral: ephemeral.clone(),
+            ephemeral,
             me,
-            members_changed: broadcast::channel(MEMBER_CHANGES_KEPT).0,
+            events: only_the_node_knows.clone(),
         });
         relay.start(SyncedTopics {
             versions: versions.importer(),
@@ -182,7 +183,7 @@ impl ToolNode {
             spaces,
             blobs,
             relay,
-            ephemeral,
+            only_the_node_knows,
             dialing_authors,
             pool,
         };
@@ -266,37 +267,36 @@ impl ToolNode {
         })
     }
 
-    /// Each log of the tool's own topics that gets new valid operations from
-    /// now on, with its length then. Whoever listens too slowly to hear them
-    /// all reads `log_lengths` instead.
-    pub fn new_operations(&self) -> broadcast::Receiver<NewOperations> {
-        self.store.logs.new_operations()
+    /// Everything the node says from now on: what its store says, and what
+    /// only the node knows. What is there already is read from the node.
+    pub fn events(&self) -> NodeEvents {
+        NodeEvents {
+            of_the_store: self.store.events(),
+            only_the_node_knows: self.only_the_node_knows.subscribe(),
+        }
     }
 
-    /// Every log of the tool's own topics, with its length now.
-    pub fn log_lengths(&self) -> Result<Vec<NewOperations>, StoreError> {
-        let mut logs = Vec::new();
+    /// What whoever was too slow to hear every event hears instead: every
+    /// log of the tool's own topics with its length now, and every private
+    /// topic as one whose members changed. The versions and the change
+    /// requests are read from `versions`, and a short-lived message is only
+    /// worth it while fresh.
+    pub fn events_to_catch_up(&self) -> Result<Vec<NodeEvent>, StoreError> {
+        let mut events = Vec::new();
         for topic in self.list_topics()? {
             for log in self.store.logs.all_logs_for_topic(&topic.id)? {
-                logs.push(NewOperations {
+                events.push(NodeEvent::Store(StoreEvent::LogGrew(NewOperations {
                     topic_id: topic.id,
                     log_id: log.log_id,
                     author: log.author,
                     length: log.length,
-                });
+                })));
+            }
+            if self.store.topics.is_private(&topic.topic_type)? {
+                events.push(NodeEvent::MembersChanged(topic.id));
             }
         }
-        Ok(logs)
-    }
-
-    /// Each private topic whose members change, from now on.
-    pub fn members_changed(&self) -> broadcast::Receiver<TopicId> {
-        self.spaces.members_changed.subscribe()
-    }
-
-    /// Every short-lived message this node accepts from now on, from any topic.
-    pub fn ephemeral_messages(&self) -> broadcast::Receiver<EphemeralMessage> {
-        self.ephemeral.messages()
+        Ok(events)
     }
 
     /// Where others in the tool's network dial this node.

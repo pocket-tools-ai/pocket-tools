@@ -13,10 +13,10 @@ use std::{sync::Arc, time::Duration};
 
 use tokio::sync::broadcast::error::RecvError;
 use tool::{BundleHash, Tool};
-use tool_store::Version;
+use tool_store::{StoreEvent, Version};
 
 use super::VersionsTopic;
-use crate::{ToolNode, ToolNodeConfig, ToolNodeError};
+use crate::{NodeEvent, ToolNode, ToolNodeConfig, ToolNodeError};
 
 /// Where a device stands with the author's newest version.
 #[derive(Clone, Debug, PartialEq)]
@@ -114,15 +114,22 @@ pub async fn published_by_its_author(
         let node = ToolNode::open(passing).await?;
         // Listening before the first read, so a version that arrives in between
         // is not missed.
-        let mut events = node.versions().events();
+        let mut events = node.events();
         let arrived = async {
             loop {
                 let versions = node.versions().list_versions();
                 if versions.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
                     return true;
                 }
-                if let Err(RecvError::Closed) = events.recv().await {
-                    return false;
+                loop {
+                    match events.recv().await {
+                        // One was published, or may have been unheard: they
+                        // are read again.
+                        Ok(NodeEvent::Store(StoreEvent::VersionPublished(_)))
+                        | Err(RecvError::Lagged(_)) => break,
+                        Ok(_) => {}
+                        Err(RecvError::Closed) => return false,
+                    }
                 }
             }
         };

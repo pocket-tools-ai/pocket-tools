@@ -12,12 +12,12 @@ use tool::{
     NetworkId,
     api::{NewOperations, TopicLog},
 };
-use tool_node::{EphemeralMessage, TopicId};
-use tool_store::{Call, HostCall, StoreCall};
+use tool_node::{EphemeralMessage, NodeEvent, TopicId};
+use tool_store::{Call, HostCall, StoreCall, StoreEvent};
 
 use crate::{
     editors::{Editors, OfDraft},
-    tools::Tools,
+    tools::{HeardFromTool, Tools},
 };
 
 /// Whose calls these are: those of an open tool, of the draft on show in a
@@ -119,7 +119,7 @@ pub struct NewOperationsEvent {
     new: NewOperations,
 }
 
-pub fn emit_new_operations(app: &AppHandle, target: &Target, new: &NewOperations) {
+fn emit_new_operations(app: &AppHandle, target: &Target, new: &NewOperations) {
     let heard = NewOperationsEvent {
         target: target.clone(),
         new: new.clone(),
@@ -137,7 +137,7 @@ pub struct MembersChangedEvent {
     topic_id: TopicId,
 }
 
-pub fn emit_members_changed(app: &AppHandle, target: &Target, topic_id: TopicId) {
+fn emit_members_changed(app: &AppHandle, target: &Target, topic_id: TopicId) {
     let heard = MembersChangedEvent {
         target: target.clone(),
         topic_id,
@@ -155,10 +155,24 @@ pub struct EphemeralEvent {
     message: EphemeralMessage,
 }
 
-pub fn emit_ephemeral(app: &AppHandle, tool_id: NetworkId, message: &EphemeralMessage) {
-    let heard = EphemeralEvent {
-        tool_id,
-        message: message.clone(),
-    };
-    let _ = heard.emit(app);
+/// Tells the UI what the network of an open tool says, if a tool on show
+/// hears of it.
+pub fn emit_heard_from_tool(app: &AppHandle, heard: HeardFromTool) {
+    let HeardFromTool { tool_id, event } = heard;
+    let target = Target::Tool(tool_id);
+    match event {
+        NodeEvent::Store(StoreEvent::LogGrew(new)) => emit_new_operations(app, &target, &new),
+        NodeEvent::MembersChanged(topic_id) => emit_members_changed(app, &target, topic_id),
+        NodeEvent::EphemeralHeard(message) => {
+            let _ = EphemeralEvent { tool_id, message }.emit(app);
+        }
+        // A tool hears of an operation once it is valid, and of its
+        // versions never: the UI reads the change requests as a live list.
+        NodeEvent::Store(
+            StoreEvent::OperationTakenIn
+            | StoreEvent::VersionPublished(_)
+            | StoreEvent::ChangeRequested(_)
+            | StoreEvent::ChangeRequestDeclined { .. },
+        ) => {}
+    }
 }

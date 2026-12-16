@@ -9,8 +9,8 @@ use std::{collections::BTreeMap, sync::Arc};
 use serde_json::json;
 use tool::{Author, BundleHash, GenesisNonce, OpHash, RulesHash, Tool, ToolBundle};
 use tool_store::{
-    Database, Op, ReceivedOp, ReceivedVersionOp, Rejection, RequestState, StoreError, ToolStore,
-    TopicId, VersionOp, VersionsEvent,
+    Database, Op, ReceivedOp, ReceivedVersionOp, Rejection, RequestState, StoreError, StoreEvent,
+    ToolStore, TopicId, VersionOp,
 };
 
 /// Who made the list.
@@ -595,14 +595,16 @@ fn anyone_but_the_author_asks_for_changes() {
 fn what_arrives_before_what_it_builds_on_is_held_until_that_is_valid() {
     let store = store(first());
     let receive = |op: &ReceivedVersionOp| store.receive_version(op).unwrap();
-    let mut events = store.versions.events();
+    let mut events = store.events();
 
     // Made on a version that has not arrived, and answered before it has.
     receive(&change_request("r1", ANNA, 0, "v1"));
     receive(&accepting("v2", 1, &restyled(), "r1"));
     assert!(store.versions.published().unwrap().is_empty());
     assert!(store.versions.change_requests().unwrap().is_empty());
-    assert!(events.try_recv().is_err());
+    let nothing_became_valid = std::iter::from_fn(|| events.try_recv().ok())
+        .all(|event| event == StoreEvent::OperationTakenIn);
+    assert!(nothing_became_valid);
 
     release(&store, "v1", 0, &first());
     let published: Vec<OpHash> = store
@@ -618,11 +620,12 @@ fn what_arrives_before_what_it_builds_on_is_held_until_that_is_valid() {
     assert_eq!(requests[0].state, RequestState::Accepted);
     // Each is told after what it builds on.
     let told: Vec<&str> = std::iter::from_fn(|| events.try_recv().ok())
-        .map(|event| match event {
-            VersionsEvent::VersionPublished(version) if version.accepts.is_none() => "v1",
-            VersionsEvent::VersionPublished(_) => "v2",
-            VersionsEvent::ChangeRequested(_) => "r1",
-            VersionsEvent::ChangeRequestDeclined { .. } => "declined",
+        .filter_map(|event| match event {
+            StoreEvent::VersionPublished(version) if version.accepts.is_none() => Some("v1"),
+            StoreEvent::VersionPublished(_) => Some("v2"),
+            StoreEvent::ChangeRequested(_) => Some("r1"),
+            StoreEvent::ChangeRequestDeclined { .. } => Some("declined"),
+            StoreEvent::OperationTakenIn | StoreEvent::LogGrew(_) => None,
         })
         .collect();
     assert_eq!(told, ["v1", "r1", "v2"]);
@@ -807,19 +810,24 @@ fn a_device_wants_the_newest_bundle_and_the_requests_that_are_its_business() {
 }
 
 #[test]
-fn every_operation_taken_in_is_counted_valid_yet_or_not() {
+fn every_operation_taken_in_is_told_valid_yet_or_not() {
     let store = store(first());
-    let taken_in = store.taken_in();
+    let mut events = store.events();
+    let mut taken_in = || {
+        std::iter::from_fn(|| events.try_recv().ok())
+            .filter(|event| *event == StoreEvent::OperationTakenIn)
+            .count()
+    };
     let topic = items(&store);
     // Waits for a version with its rules.
     let waiting = add_item("a1", 0, "pa", rules(&first()), &[]);
     store.receive(&topic, &waiting).unwrap();
     assert!(hashes(&store, &topic).is_empty());
-    assert_eq!(*taken_in.borrow(), 1);
+    assert_eq!(taken_in(), 1);
 
     release(&store, "v1", 0, &first());
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
-    assert_eq!(*taken_in.borrow(), 2);
+    assert_eq!(taken_in(), 1);
 }
 
 #[test]

@@ -68,34 +68,41 @@ pub(crate) async fn ephemeral_stream(
         .map_err(|error| ToolNodeError::Spawn(error.to_string()))
 }
 
+pub(crate) async fn send_ephemeral(
+    publisher: &EphemeralPublisher,
+    body: Vec<u8>,
+) -> Result<(), ToolNodeError> {
+    publisher
+        .publish(ByteBuf::from(body))
+        .await
+        .map_err(publish_error)
+}
+
 /// A topic in the open, synced while this is kept.
 pub(crate) struct OpenTopic<M> {
     publisher: StreamPublisher<M>,
     publishing: Mutex<()>,
-    ephemeral: EphemeralPublisher,
     /// What whoever opened the topic runs on it, for as long as it is open.
     tasks: Vec<AbortHandle>,
 }
 
 impl<M: Payload> OpenTopic<M> {
-    /// Starts syncing the topic. Gives its operations and its short-lived
-    /// messages as they arrive, for whoever opened it to deal with.
+    /// Starts syncing the topic. Gives its operations as they arrive, for
+    /// whoever opened it to deal with.
     pub(crate) async fn open(
         p2panda: &p2panda::Node,
         topic_id: TopicId,
-    ) -> Result<(Self, StreamSubscription<M>, EphemeralSubscription), ToolNodeError> {
+    ) -> Result<(Self, StreamSubscription<M>), ToolNodeError> {
         let (publisher, operations) = p2panda
             .stream_from::<M>(p2panda_topic(&topic_id), StreamFrom::Frontier, None)
             .await
             .map_err(|error| ToolNodeError::Spawn(error.to_string()))?;
-        let (ephemeral, ephemeral_messages) = ephemeral_stream(p2panda, &topic_id).await?;
         let open = OpenTopic {
             publisher,
             publishing: Mutex::default(),
-            ephemeral,
             tasks: Vec::new(),
         };
-        Ok((open, operations, ephemeral_messages))
+        Ok((open, operations))
     }
 
     /// From now on the task runs until the topic closes.
@@ -128,13 +135,6 @@ impl<M: Payload> OpenTopic<M> {
         })
     }
 
-    pub(crate) async fn send_ephemeral(&self, body: Vec<u8>) -> Result<(), ToolNodeError> {
-        self.ephemeral
-            .publish(ByteBuf::from(body))
-            .await
-            .map_err(publish_error)
-    }
-
     pub(crate) async fn close(&self) {
         for task in &self.tasks {
             task.abort();
@@ -143,17 +143,17 @@ impl<M: Payload> OpenTopic<M> {
     }
 }
 
-/// The topics in the open that this device syncs, by their id.
-pub(crate) struct OpenTopics<M>(Mutex<HashMap<TopicId, Arc<OpenTopic<M>>>>);
+/// What this device syncs of each topic in the open, by the topic's id.
+pub(crate) struct OpenTopics<T>(Mutex<HashMap<TopicId, Arc<T>>>);
 
-impl<M> Default for OpenTopics<M> {
+impl<T> Default for OpenTopics<T> {
     fn default() -> Self {
         OpenTopics(Mutex::default())
     }
 }
 
-impl<M> OpenTopics<M> {
-    pub(crate) async fn get(&self, topic_id: &TopicId) -> Option<Arc<OpenTopic<M>>> {
+impl<T> OpenTopics<T> {
+    pub(crate) async fn get(&self, topic_id: &TopicId) -> Option<Arc<T>> {
         self.0.lock().await.get(topic_id).cloned()
     }
 
@@ -162,8 +162,8 @@ impl<M> OpenTopics<M> {
     pub(crate) async fn get_or_open(
         &self,
         topic_id: TopicId,
-        opening: impl Future<Output = Result<OpenTopic<M>, ToolNodeError>>,
-    ) -> Result<Arc<OpenTopic<M>>, ToolNodeError> {
+        opening: impl Future<Output = Result<T, ToolNodeError>>,
+    ) -> Result<Arc<T>, ToolNodeError> {
         let mut open = self.0.lock().await;
         if let Some(already) = open.get(&topic_id) {
             return Ok(already.clone());
@@ -177,7 +177,7 @@ impl<M> OpenTopics<M> {
         self.0.lock().await.keys().copied().collect()
     }
 
-    pub(crate) async fn take_all(&self) -> Vec<Arc<OpenTopic<M>>> {
+    pub(crate) async fn take_all(&self) -> Vec<Arc<T>> {
         self.0.lock().await.drain().map(|(_, open)| open).collect()
     }
 }

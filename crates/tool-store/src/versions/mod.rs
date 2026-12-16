@@ -134,14 +134,6 @@ impl VersionOp {
     }
 }
 
-/// What changes in the versions topic, as this device hears of it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum VersionsEvent {
-    VersionPublished(Version),
-    ChangeRequested(ChangeRequest),
-    ChangeRequestDeclined { request: OpHash },
-}
-
 /// Why the app's rules refuse what someone is about to publish in the
 /// versions topic.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]

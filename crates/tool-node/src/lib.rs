@@ -3,6 +3,7 @@ mod blobs;
 mod envelope;
 mod ephemeral;
 mod error;
+mod events;
 mod node;
 mod open_topic;
 mod p2panda_ids;
@@ -18,6 +19,7 @@ pub use blobs::{Blobs, NamesBlob, ShownBlob, ToolBlobs, fetch_bundle_from_relay}
 pub use envelope::Envelope;
 pub use ephemeral::EphemeralMessage;
 pub use error::ToolNodeError;
+pub use events::{NodeEvent, NodeEvents};
 pub use node::{ToolNode, ToolNodeConfig};
 pub use p2panda::{Credentials, RelayUrl};
 pub use p2panda_core::SeqNum;
