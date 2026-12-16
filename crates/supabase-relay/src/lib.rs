@@ -21,6 +21,8 @@ const BUCKET: &str = "blobs";
 
 #[derive(thiserror::Error, Debug)]
 pub enum SupabaseError {
+    #[error("the request to supabase failed: {0}")]
+    Request(#[from] reqwest::Error),
     #[error("supabase answered {status}: {answer}")]
     Refused { status: StatusCode, answer: String },
     #[error("the blob's encoding has no size")]
@@ -112,52 +114,63 @@ impl Supabase {
         }
     }
 
-    async fn call(
-        &self,
-        request: reqwest::RequestBuilder,
-    ) -> Result<reqwest::Response, anyhow::Error> {
-        let response = request.header("apikey", &self.key).send().await?;
-        if response.status().is_success() {
-            return Ok(response);
-        }
-        Err(SupabaseError::Refused {
-            status: response.status(),
-            answer: response.text().await.unwrap_or_default(),
-        }
-        .into())
+    // Every request starts as one of these two: storing and the functions
+    // ask for the project's key, reading the public bucket asks for none.
+    fn post_with_key(&self, path: &str) -> reqwest::RequestBuilder {
+        self.http
+            .post(format!("{}/{path}", self.url))
+            .header("apikey", &self.key)
+    }
+
+    fn get_public_blob(&self, blob: &BlobHash) -> reqwest::RequestBuilder {
+        self.http.get(format!(
+            "{}/storage/v1/object/public/{BUCKET}/{blob}",
+            self.url
+        ))
     }
 
     async fn rpc(
         &self,
         function: &str,
         arguments: serde_json::Value,
-    ) -> Result<reqwest::Response, anyhow::Error> {
-        self.call(
-            self.http
-                .post(format!("{}/rest/v1/rpc/{function}", self.url))
-                .json(&arguments),
-        )
-        .await
+    ) -> Result<reqwest::Response, SupabaseError> {
+        let call = self.post_with_key(&format!("rest/v1/rpc/{function}"));
+        answered(call.json(&arguments)).await
     }
+}
 
-    fn public_blob_url(&self, blob: &BlobHash) -> String {
-        format!("{}/storage/v1/object/public/{BUCKET}/{blob}", self.url)
+async fn answered(request: reqwest::RequestBuilder) -> Result<reqwest::Response, SupabaseError> {
+    let response = request.send().await?;
+    let status = response.status();
+    if status.is_success() {
+        return Ok(response);
     }
+    let answer = response.text().await.unwrap_or_default();
+    // Storage answers whatever it refuses with 400, and says inside which
+    // refusal it is.
+    let status = serde_json::from_str::<StorageRefusal>(&answer)
+        .ok()
+        .and_then(|refusal| refusal.status_code.parse().ok())
+        .unwrap_or(status);
+    Err(SupabaseError::Refused { status, answer })
+}
 
-    /// The blob's object, or `None` if the bucket doesn't have it: Storage
-    /// answers a missing object with 400 or 404.
-    async fn blob_object(
-        &self,
-        request: reqwest::RequestBuilder,
-    ) -> Result<Option<reqwest::Response>, anyhow::Error> {
-        let response = request.send().await?;
-        if matches!(
-            response.status(),
-            StatusCode::NOT_FOUND | StatusCode::BAD_REQUEST
-        ) {
-            return Ok(None);
-        }
-        Ok(Some(response.error_for_status()?))
+#[derive(Deserialize)]
+struct StorageRefusal {
+    #[serde(rename = "statusCode")]
+    status_code: String,
+}
+
+async fn public_blob_if_held(
+    read: reqwest::RequestBuilder,
+) -> Result<Option<reqwest::Response>, SupabaseError> {
+    match answered(read).await {
+        Ok(response) => Ok(Some(response)),
+        Err(SupabaseError::Refused {
+            status: StatusCode::NOT_FOUND,
+            ..
+        }) => Ok(None),
+        Err(error) => Err(error),
     }
 }
 
@@ -218,11 +231,10 @@ impl OperationRelay for Supabase {
 #[async_trait::async_trait]
 impl BlobRelay for Supabase {
     async fn size(&self, blob: &BlobHash) -> Result<Option<u64>, anyhow::Error> {
-        let request = self
-            .http
-            .get(self.public_blob_url(blob))
+        let read_front = self
+            .get_public_blob(blob)
             .header(header::RANGE, "bytes=0-7");
-        let Some(response) = self.blob_object(request).await? else {
+        let Some(response) = public_blob_if_held(read_front).await? else {
             return Ok(None);
         };
         let front = response.bytes().await?;
@@ -230,10 +242,7 @@ impl BlobRelay for Supabase {
     }
 
     async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error> {
-        let Some(mut response) = self
-            .blob_object(self.http.get(self.public_blob_url(blob)))
-            .await?
-        else {
+        let Some(mut response) = public_blob_if_held(self.get_public_blob(blob)).await? else {
             return Ok(Got::Missing);
         };
         let mut encoded = Vec::new();
@@ -260,26 +269,19 @@ impl BlobRelay for Supabase {
     }
 
     async fn put(&self, blob: &BlobHash, encoded: Bytes) -> Result<(), anyhow::Error> {
-        let uploaded = self
-            .call(
-                self.http
-                    .post(format!("{}/storage/v1/object/{BUCKET}/{blob}", self.url))
-                    .header(header::CONTENT_TYPE, "application/octet-stream")
-                    .body(encoded),
-            )
-            .await;
-        match uploaded {
+        let upload = self
+            .post_with_key(&format!("storage/v1/object/{BUCKET}/{blob}"))
+            .header(header::CONTENT_TYPE, "application/octet-stream")
+            .body(encoded);
+        match answered(upload).await {
             Ok(_) => Ok(()),
-            // Storage answers a name taken with 400, and says 409 inside.
-            Err(error)
-                if matches!(
-                    error.downcast_ref::<SupabaseError>(),
-                    Some(SupabaseError::Refused { answer, .. }) if answer.contains("\"409\"")
-                ) =>
-            {
-                Ok(())
-            }
-            Err(error) => Err(error),
+            // The bucket lets nobody replace a blob, so there is no asking
+            // Storage to keep it either way: a name taken is a refusal.
+            Err(SupabaseError::Refused {
+                status: StatusCode::CONFLICT,
+                ..
+            }) => Ok(()),
+            Err(error) => Err(error.into()),
         }
     }
 }
