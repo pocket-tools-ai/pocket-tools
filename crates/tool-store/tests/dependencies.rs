@@ -23,7 +23,7 @@ fn blob_of(op: &str) -> BlobHash {
 /// refuse an empty text.
 fn adds(author: &str, seq: u64, text: &str, deps: &[&str]) -> ReceivedOp {
     let mut adds = published(author, seq, "add-item", json!({ "text": text }), deps);
-    adds.op.blobs = vec![blob_of(&format!("{author}-{seq}"))];
+    adds.op.written.blobs = vec![blob_of(&format!("{author}-{seq}"))];
     adds
 }
 

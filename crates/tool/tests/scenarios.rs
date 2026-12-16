@@ -95,11 +95,11 @@ fn rules_see_hashes_and_keys_where_the_scenarios_say_names() {
     let mut as_in_the_app = with("scenarios.json", SCENARIOS);
     as_in_the_app.insert(
         "topics/items/ops/add-item/validate.js",
-        "export function validate(op) { const hex = /^[0-9a-f]{64}$/; return hex.test(op.hash) && hex.test(op.author) && op.payload.text === 'pomes'; }".to_string(),
+        "export function validate(op) { return /^[0-9a-f]{64}$/.test(op.author) && op.payload.text === 'pomes'; }".to_string(),
     );
     as_in_the_app.insert(
         "topics/items/ops/remove-item/validate.js",
-        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item !== null && item.hash === op.payload.item && item.author === op.author; }".to_string(),
+        "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return /^[0-9a-f]{64}$/.test(op.payload.item) && item !== null && item.author === op.author; }".to_string(),
     );
     assert_eq!(scenario_problems(&as_in_the_app), []);
 }

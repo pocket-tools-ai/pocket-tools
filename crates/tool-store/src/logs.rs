@@ -125,7 +125,7 @@ pub(crate) fn grown(became_valid: Vec<StoredOp>) -> impl Iterator<Item = NewOper
 /// A valid log has no gaps, so the log of an operation that just became
 /// valid ends with it.
 fn length_with(became_valid: &StoredOp) -> NewOperations {
-    let author = became_valid.op.author;
+    let author = became_valid.op.written.author;
     NewOperations {
         topic_id: became_valid.topic,
         log_id: LogId::of_author(author),

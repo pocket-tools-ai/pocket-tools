@@ -284,31 +284,16 @@ export type NewOperationsEvent = {
 } & NewOperations;
 
 /**
- *  An operation of one of a tool's own topics as the tool sees it: what its
- *  rules are asked about and what its page reads. The operations it builds
- *  on are not here: a tool refers to other operations through the payload,
- *  so the topic's heads stay free to be encoded differently or trimmed, and
- *  only the store that validates in their order keeps them.
+ *  An operation of one of a tool's own topics as its page reads it. The
+ *  operations it builds on are not here: a tool refers to other operations
+ *  through the payload, so the topic's heads stay free to be encoded
+ *  differently or trimmed, and only the store that validates in their order
+ *  keeps them.
  */
 export type Op = {
 	hash: string,
-	author: string,
 	timestamp: number,
-	type: string,
-	payload: Value,
-	/**
-	 *  The blobs it names, signed with it: pictures and files a tool
-	 *  stored. They travel with it, and its rules see them as `op.blobs`.
-	 */
-	blobs: string[],
-	/**
-	 *  The hash of the rules files it was written under, as its author says
-	 *  and as it is validated. It is how a tool tells data written under
-	 *  earlier rules from today's: the earlier ones are the folder names in
-	 *  its own `history/`.
-	 */
-	rules: string,
-};
+} & WrittenOp;
 
 export type OpenedEditor = {
 	editorId: string,
@@ -408,6 +393,29 @@ export type Value = null | boolean | number | string | Value[] | { [key in strin
 export type VoiceSession = {
 	url: string,
 	session: string | null,
+};
+
+/**
+ *  All a tool's rules see of an operation. Its hash and timestamp come with
+ *  the signature, after the author's device has asked the rules: seeing
+ *  them, the rules could accept there what every other device refuses.
+ */
+export type WrittenOp = {
+	author: string,
+	type: string,
+	payload: Value,
+	/**
+	 *  The blobs it names, signed with it: pictures and files a tool
+	 *  stored. They travel with it, and its rules see them as `op.blobs`.
+	 */
+	blobs: string[],
+	/**
+	 *  The hash of the rules files it was written under, as its author says
+	 *  and as it is validated. It is how a tool tells data written under
+	 *  earlier rules from today's: the earlier ones are the folder names in
+	 *  its own `history/`.
+	 */
+	rules: string,
 };
 
 /* Tauri Specta runtime */

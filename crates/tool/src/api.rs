@@ -48,7 +48,7 @@ pub struct NewOperations {
 impl LoggedOp {
     pub fn at(position: u64, op: Op) -> Self {
         LoggedOp {
-            log_id: LogId::of_author(op.author),
+            log_id: LogId::of_author(op.written.author),
             position,
             op,
         }

@@ -85,7 +85,9 @@ Tic-tac-toe for two. Two public topic types:
   a `start`, a `move`'s `after` that of a `move` or a `join`, so each rule
   looks it up with `ctx.get` and refuses when it is missing or of another
   type. The check tries every rule with references to the wrong type and to
-  nothing.
+  nothing. A rule sees an operation, its own or one `ctx.get` answers, as
+  `{ author, type, payload, blobs, rules }`: its `hash` and `timestamp` come
+  with the signature, after the rules are asked.
 - **`scenarios.json`** says what this tool means each rule to do: steps it
   must accept and steps it must refuse (such as a move out of turn). The app
   plays them before installing the tool, and refuses it if one goes the

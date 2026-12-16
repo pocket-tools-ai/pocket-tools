@@ -149,13 +149,6 @@ hash_type!(
     OpHash
 );
 
-impl OpHash {
-    /// What its rules see as the hash of an operation its author has not
-    /// signed yet, which has none: they are asked before it is signed, since
-    /// what is in a log can't be taken back.
-    pub const NOT_SIGNED_YET: OpHash = OpHash([0; 32]);
-}
-
 hex_type!(
     /// Who writes an operation, and who is in a private topic: the public
     /// key of their device. A key, not the hash of anything.

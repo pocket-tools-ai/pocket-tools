@@ -1,5 +1,5 @@
 use serde_json::json;
-use tool::{Author, LargeIcon, NoContext, NotifyError, Op, OpHash, Tool, ToolBundle};
+use tool::{Author, LargeIcon, NoContext, NotifyError, Tool, ToolBundle, WrittenOp};
 
 /// A list of words that tells of each word someone else adds.
 fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
@@ -50,11 +50,9 @@ fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
 }
 
 /// An operation Marta wrote under `tool`'s rules.
-fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
-    Op {
-        hash: OpHash::of(b"op-hash"),
+fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> WrittenOp {
+    WrittenOp {
         author: marta(),
-        timestamp: 1,
         op_type: op_type.to_string(),
         payload,
         blobs: Vec::new(),

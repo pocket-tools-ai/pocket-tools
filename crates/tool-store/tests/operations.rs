@@ -9,7 +9,7 @@ use futures::{Stream, StreamExt};
 use serde_json::json;
 use tool_store::{
     Database, Log, LoggedOp, NewOperations, Op, OpHash, ReceivedOp, ReceivedVersionOp, Rejection,
-    StoreError, StoreEvent, ToolStore, TopicId, TopicLog, VersionOp,
+    StoreError, StoreEvent, ToolStore, TopicId, TopicLog, VersionOp, WrittenOp,
 };
 
 fn list_with(database: Database) -> ToolStore {
@@ -56,7 +56,12 @@ fn marta_adds(tool: &ToolStore, topic: &TopicId, seq: u64, text: &str) {
 
 fn texts_at(ops: &[LoggedOp]) -> Vec<(u64, &str)> {
     ops.iter()
-        .map(|logged| (logged.position, logged.op.payload["text"].as_str().unwrap()))
+        .map(|logged| {
+            (
+                logged.position,
+                logged.op.written.payload["text"].as_str().unwrap(),
+            )
+        })
         .collect()
 }
 
@@ -287,12 +292,14 @@ fn from_peer(hash: &str, seq: u64, text: &str, deps: &[&str]) -> ReceivedOp {
         deps: deps.iter().map(|dep| op_hash(dep)).collect(),
         op: Op {
             hash: op_hash(hash),
-            author: author("joan"),
             timestamp: seq,
-            op_type: "add-item".to_string(),
-            payload: json!({ "text": text }),
-            blobs: Vec::new(),
-            rules: list_rules(),
+            written: WrittenOp {
+                author: author("joan"),
+                op_type: "add-item".to_string(),
+                payload: json!({ "text": text }),
+                blobs: Vec::new(),
+                rules: list_rules(),
+            },
         },
     }
 }
@@ -416,9 +423,18 @@ async fn a_draft_is_signed_as_the_rules_saw_it() {
         )
         .unwrap();
     assert_eq!(draft.deps, [op_hash("marta-0")]);
-    assert_eq!(draft.rules, list_rules());
+    assert_eq!(
+        draft.written,
+        WrittenOp {
+            author: author("joan"),
+            op_type: "add-item".to_string(),
+            payload: json!({ "text": "pa" }),
+            blobs: vec![blob],
+            rules: list_rules(),
+        }
+    );
 
-    let signed = draft.clone().signed(op_hash("joan-0"), author("joan"), 0);
+    let signed = draft.clone().signed(op_hash("joan-0"), 0, 1234);
     tool.receive(&topic, &signed).unwrap();
     let read = tool
         .logs
@@ -426,10 +442,9 @@ async fn a_draft_is_signed_as_the_rules_saw_it() {
         .unwrap()
         .remove(0)
         .op;
-    assert_eq!(read.timestamp, draft.timestamp);
-    assert_eq!(read.op_type, "add-item");
-    assert_eq!(read.payload, json!({ "text": "pa" }));
-    assert_eq!(read.blobs, [blob]);
+    assert_eq!(read.hash, op_hash("joan-0"));
+    assert_eq!(read.timestamp, 1234);
+    assert_eq!(read.written, draft.written);
     assert_eq!(tool.logs.builds_on(&read.hash).unwrap(), draft.deps);
 }
 

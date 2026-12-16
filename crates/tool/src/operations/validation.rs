@@ -1,8 +1,8 @@
 use serde_json::{Map, Value, json};
 
 use crate::{
-    Op, OpRules, OpType, OpTypeLookup, RulesHash, SandboxError, SchemaMismatch, Tool, TopicContext,
-    UnknownOpType, rules::sandbox::VALIDATE_LIMITS,
+    OpRules, OpType, OpTypeLookup, RulesHash, SandboxError, SchemaMismatch, Tool, TopicContext,
+    UnknownOpType, WrittenOp, rules::sandbox::VALIDATE_LIMITS,
 };
 
 /// Why a tool's rules refuse an operation or a short-lived message.
@@ -31,7 +31,7 @@ impl Tool {
     pub fn validate(
         &self,
         topic_type: &str,
-        op: &Op,
+        op: &WrittenOp,
         context: &dyn TopicContext,
     ) -> Result<(), Rejection> {
         // Group changes reach the tool as p2panda's space events, never as
@@ -79,7 +79,8 @@ mod tests {
     use serde_json::json;
 
     use crate::{
-        Author, NoContext, Op, OpHash, Rejection, SandboxError, Tool, TopicContext, UnknownOpType,
+        Author, NoContext, OpHash, Rejection, RulesHash, SandboxError, Tool, TopicContext,
+        UnknownOpType, WrittenOp,
     };
 
     /// A list of words, where `mark-learned` refers to an `add-word`.
@@ -121,11 +122,9 @@ mod tests {
             .unwrap()
     }
 
-    fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
-        Op {
-            hash: OpHash::of(b"op-hash"),
+    fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> WrittenOp {
+        WrittenOp {
             author: Author::stand_in("marta"),
-            timestamp: 1,
             op_type: op_type.to_string(),
             payload,
             blobs: Vec::new(),
@@ -136,13 +135,18 @@ mod tests {
     struct PastWithOneWord;
 
     impl TopicContext for PastWithOneWord {
-        fn get(&self, hash: &OpHash) -> Option<serde_json::Value> {
-            (*hash == OpHash::of(b"word-hash"))
-                .then(|| json!({ "type": "add-word", "payload": { "word": "poma" } }))
+        fn get(&self, hash: &OpHash) -> Option<WrittenOp> {
+            (*hash == OpHash::of(b"word-hash")).then(|| WrittenOp {
+                author: Author::stand_in("joan"),
+                op_type: "add-word".to_string(),
+                payload: json!({ "word": "poma" }),
+                blobs: Vec::new(),
+                rules: RulesHash::of(b"earlier rules"),
+            })
         }
 
-        fn get_log(&self, _hash: &OpHash, _max_ops: usize) -> Vec<serde_json::Value> {
-            Vec::new()
+        fn get_log(&self, hash: &OpHash, _max_ops: usize) -> Vec<WrittenOp> {
+            self.get(hash).into_iter().collect()
         }
     }
 
@@ -211,6 +215,27 @@ mod tests {
             tool.validate("words", &elsewhere, &PastWithOneWord),
             Err(Rejection::Failed(SandboxError::Threw(_)))
         ));
+    }
+
+    #[test]
+    fn validate_sees_no_hash_or_timestamp_of_any_operation() {
+        let peeking = [
+            (
+                "topics/words/ops/peek/schema.json",
+                r#"{ "type": "object", "required": ["word"] }"#,
+            ),
+            (
+                "topics/words/ops/peek/validate.js",
+                "export function validate(op, ctx) {
+                    const seen = [op, ctx.get(op.payload.word), ...ctx.getLog(op.payload.word, 1)];
+                    return seen.every(each => each.author !== undefined
+                        && each.hash === undefined && each.timestamp === undefined);
+                }",
+            ),
+        ];
+        let tool = word_list(false, &peeking);
+        let peek = op(&tool, "peek", json!({ "word": OpHash::of(b"word-hash") }));
+        assert_eq!(tool.validate("words", &peek, &PastWithOneWord), Ok(()));
     }
 
     #[test]

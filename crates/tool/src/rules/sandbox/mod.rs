@@ -6,7 +6,7 @@ use std::{fmt, sync::Arc};
 
 use serde_json::{Map, Value};
 
-use crate::OpHash;
+use crate::{OpHash, WrittenOp};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -49,19 +49,19 @@ pub enum SandboxError {
 /// operations of the topic they may look at. What a rule asks for that is
 /// not the hash of an operation never gets here: it names none.
 pub trait TopicContext {
-    fn get(&self, hash: &OpHash) -> Option<Value>;
-    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<Value>;
+    fn get(&self, hash: &OpHash) -> Option<WrittenOp>;
+    fn get_log(&self, hash: &OpHash, max_ops: usize) -> Vec<WrittenOp>;
 }
 
 /// A topic with nothing in it to look up.
 pub struct NoContext;
 
 impl TopicContext for NoContext {
-    fn get(&self, _hash: &OpHash) -> Option<Value> {
+    fn get(&self, _hash: &OpHash) -> Option<WrittenOp> {
         None
     }
 
-    fn get_log(&self, _hash: &OpHash, _max_ops: usize) -> Vec<Value> {
+    fn get_log(&self, _hash: &OpHash, _max_ops: usize) -> Vec<WrittenOp> {
         Vec::new()
     }
 }

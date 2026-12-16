@@ -2,7 +2,7 @@ use crate::rules::sandbox::{SandboxError, TopicContext, VALIDATE_LIMITS};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
 
-use crate::{Author, BlobHash, Op, OpTypeLookup, Tool};
+use crate::{Author, BlobHash, OpTypeLookup, Tool, WrittenOp};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -68,7 +68,7 @@ impl Tool {
     pub fn notify(
         &self,
         topic_type: &str,
-        op: &Op,
+        op: &WrittenOp,
         context: &dyn TopicContext,
         me: &Author,
     ) -> Result<Option<Notification>, NotifyError> {

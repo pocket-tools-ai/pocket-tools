@@ -11,7 +11,7 @@ use super::{
 /// as earlier ones. It waits while no version with them has arrived, or
 /// they are not in this device's bundle yet: it is newer than the bundle.
 pub fn find(tool: &Tool, rules_oldest_first: &[RulesHash], stored: &StoredOp) -> Verdict {
-    let named = stored.op.rules;
+    let named = stored.op.written.rules;
     if !rules_oldest_first.contains(&named) || tool.rules(&named).is_none() {
         return Verdict::Waiting;
     }
@@ -35,7 +35,7 @@ pub fn validate_dependencies(
             .iter()
             .position(|published| *published == rules)
     };
-    let own = place(stored.op.rules);
+    let own = place(stored.op.written.rules);
     let builds_on_later = built_on
         .iter()
         .filter_map(|built_on| built_on.as_ref())

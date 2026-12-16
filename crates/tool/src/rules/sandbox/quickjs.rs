@@ -4,7 +4,7 @@ use rquickjs::{
     Coerced, Context, Ctx, Error, Exception, Function, Module, Object, Runtime, WriteOptions,
     context::intrinsic, prelude::Opt,
 };
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 use super::{Limits, SandboxError, TopicContext};
 
@@ -153,7 +153,7 @@ fn ctx_object<'js>(
                 .and_then(|hash| hash.0.parse().ok())
                 .and_then(|hash| host.get(&hash))
             {
-                Some(op) => ctx.json_parse(op.to_string()),
+                Some(op) => ctx.json_parse(json!(op).to_string()),
                 None => Ok(rquickjs::Value::new_null(ctx)),
             },
         )?,
@@ -167,7 +167,7 @@ fn ctx_object<'js>(
                     Some(hash) => host.get_log(&hash, max_ops.0.unwrap_or(0) as usize),
                     None => Vec::new(),
                 };
-                ctx.json_parse(Value::Array(log).to_string())
+                ctx.json_parse(json!(log).to_string())
             },
         )?,
     )?;

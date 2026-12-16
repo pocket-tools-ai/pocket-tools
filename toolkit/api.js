@@ -63,6 +63,11 @@ export const listTopics = () => call('listTopics');
  * as `op.blobs`. In a private topic, each must have been stored for it:
  * `storeBlob(bytes, mime, { topic: topicId })`. Rejects if the tool's rules
  * refuse it.
+ *
+ * The rules see `{ author, type, payload, blobs, rules }`, of this operation
+ * and of those `ctx.get` answers: no `hash` and no `timestamp`, which signing
+ * adds after the rules are asked. A rule that needs a time reads it from the
+ * payload.
  */
 export const createOperation = (
 	topicId,
