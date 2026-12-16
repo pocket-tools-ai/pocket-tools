@@ -32,10 +32,10 @@ macro_rules! run_or_build_env {
 /// The Supabase project tools sync and share through: its URL and its
 /// publishable key. Set by `just dev` to the local one, and when the app is
 /// built, to the deployed one.
-pub fn supabase() -> Option<supabase::Supabase> {
+pub fn supabase() -> Option<supabase_relay::Supabase> {
     let url = run_or_build_env!("SUPABASE_URL").filter(|url| !url.is_empty())?;
     let key = run_or_build_env!("SUPABASE_KEY").filter(|key| !key.is_empty())?;
-    Some(supabase::Supabase::new(&url, &key))
+    Some(supabase_relay::Supabase::new(&url, &key))
 }
 
 /// The iroh relay every device homes on, so that tools' nodes reach each

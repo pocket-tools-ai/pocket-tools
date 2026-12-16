@@ -1,12 +1,12 @@
 //! Against a local Supabase: `supabase start`, then
 //! `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_KEY=<publishable key>
-//! cargo test -p supabase -- --ignored`.
+//! cargo nextest run -p supabase-relay --run-ignored ignored-only`.
 
 use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
 
 use p2panda::Topic;
 use serde_json::json;
-use supabase::Supabase;
+use supabase_relay::Supabase;
 use tool::{Author, BlobHash, GenesisNonce, Tool, ToolBundle};
 use tool_node::{
     AuthorLog, BlobRelay, Blobs, Credentials, Got, Heights, OperationRelay, ToolNode,

@@ -95,8 +95,8 @@ above:
   itself: a request for a list with all it names is refused, since it would
   bring along whatever the list names. Nothing is taken from anyone who
   pushes.
-- **The relay** is a Supabase project (`crates/supabase`): operations in a
-  table, blobs in a public bucket named by their hash. The app hands a
+- **The relay** is a Supabase project (`crates/supabase-relay`): operations
+  in a table, blobs in a public bucket named by their hash. The app hands a
   tool's node the relay when it opens it; the node knows only its traits. A
   blob is kept there in its verified streaming (BAO) encoding, which the
   node makes and checks against the hash as it takes it in, so the relay is
