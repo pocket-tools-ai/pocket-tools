@@ -44,6 +44,9 @@ e2e *ARGS:
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
     supabase_env=$(just _supabase-env)
     eval "$supabase_env"
+    # The relay's client against the functions in supabase/migrations, which
+    # nothing else runs: its tests need a Supabase, so `just check` skips them.
+    cargo nextest run -p supabase-relay --run-ignored ignored-only
     cd e2e
     nix shell nixpkgs#xvfb-run nixpkgs#zip nixpkgs#postgresql -c xvfb-run -a -s "-screen 0 420x820x24" pnpm test {{ ARGS }}
 

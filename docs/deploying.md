@@ -32,7 +32,9 @@ for development and limits them: a relay of n0's paid service, or our own
 
 Locally, `just dev` and `just e2e` start Supabase's own stack in docker
 (`supabase start`) and point the app at it; it keeps running between runs,
-and `just dev clean` empties it.
+and `just dev clean` empties it. `just e2e` also runs the tests of
+`crates/supabase-relay` against it, the only check of the migrations'
+functions.
 
 The agent gateway (`crates/agent-gateway`) has no recipe here yet. What it
 needs to serve only who signed in and holds a plan, at Google, in the
