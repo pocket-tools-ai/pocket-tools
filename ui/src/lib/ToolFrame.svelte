@@ -62,12 +62,16 @@
 	});
 </script>
 
-<!-- No allow-same-origin: the tool must not reach the shell or its storage. -->
+<!-- No allow-same-origin: the tool must not reach the shell or its storage.
+     End-to-end builds allow it, and serve tools from the app's origin, only
+     because WebKitGTK's driver can't enter the frame otherwise. -->
 <iframe
 	bind:this={frame}
 	title="tool"
 	data-testid="tool-frame"
-	sandbox="allow-scripts allow-forms"
+	sandbox={import.meta.env.E2E_BUILD
+		? 'allow-scripts allow-forms allow-same-origin'
+		: 'allow-scripts allow-forms'}
 	src={themedSrc}
 ></iframe>
 
