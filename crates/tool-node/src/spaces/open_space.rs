@@ -55,8 +55,7 @@ impl<M: Payload> OpenSpace<M> {
         let space = Arc::new(PrivateSpace::new(topic_id, members_changed));
         let (ephemeral, ephemeral_messages) = ephemeral_stream(p2panda, &space.topic).await?;
         let importer = created.publisher().clone();
-        *space.joined.lock().await = Some(created);
-        space.refresh_members().await;
+        space.let_in(created).await;
         let open = OpenSpace {
             space,
             publishing: Mutex::default(),
@@ -87,10 +86,7 @@ impl<M: Payload> OpenSpace<M> {
         let joining = space.clone();
         let joined = tokio::spawn(async move {
             match pending.joined().await {
-                Ok(joined) => {
-                    *joining.joined.lock().await = Some(joined);
-                    joining.refresh_members().await;
-                }
+                Ok(joined) => joining.let_in(joined).await,
                 Err(error) => eprintln!("Could not join a private topic: {error}"),
             }
         });
@@ -120,7 +116,7 @@ impl<M: Payload> OpenSpace<M> {
     /// and gives the header it was signed with.
     pub(crate) async fn publish(&self, message: M) -> Result<Header, ToolNodeError> {
         let hash = {
-            let joined = self.space.joined().await?;
+            let joined = self.space.joined()?;
             let published = joined.publish(message).await.map_err(publish_error)?;
             let hash = published.hash();
             published.await.map_err(publish_error)?;
@@ -149,9 +145,8 @@ impl<M: Payload> OpenSpace<M> {
         for task in &self.tasks {
             task.abort();
         }
-        if let Some(joined) = self.space.joined.lock().await.take() {
-            let _ = joined.close().await;
-        }
+        // The space's own publisher, whether this device is in it or not.
+        let _ = self.importer.close().await;
     }
 }
 

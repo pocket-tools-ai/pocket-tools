@@ -5,7 +5,10 @@ mod open_space;
 
 pub(crate) use open_space::{OpenSpace, OpenSpaces};
 
-use std::{ops::Deref, sync::Arc};
+use std::{
+    ops::Deref,
+    sync::{Arc, OnceLock},
+};
 
 use p2panda::{
     spaces::{AccessLevel, ActorId, Space, SpaceSubscription},
@@ -14,7 +17,7 @@ use p2panda::{
 use p2panda_store::SqliteStore;
 use serde_json::Value;
 use tokio::{
-    sync::{MappedMutexGuard, Mutex, MutexGuard, broadcast, watch},
+    sync::{broadcast, watch},
     task::AbortHandle,
 };
 use tokio_stream::StreamExt;
@@ -41,7 +44,7 @@ pub(crate) fn space_error(error: impl std::fmt::Display) -> ToolNodeError {
 /// device is in it, and who else is.
 pub(crate) struct PrivateSpace<M: Payload> {
     pub topic: TopicId,
-    pub joined: Mutex<Option<Space<M>>>,
+    joined: OnceLock<Space<M>>,
     pub members: watch::Sender<Vec<Member>>,
     /// The node's: told this topic each time its members change.
     members_changed: broadcast::Sender<TopicId>,
@@ -51,16 +54,23 @@ impl<M: Payload> PrivateSpace<M> {
     pub fn new(topic: TopicId, members_changed: broadcast::Sender<TopicId>) -> Self {
         PrivateSpace {
             topic,
-            joined: Mutex::default(),
+            joined: OnceLock::new(),
             members: watch::Sender::default(),
             members_changed,
         }
     }
 
     /// p2panda's space, once this device is in it.
-    pub async fn joined(&self) -> Result<MappedMutexGuard<'_, Space<M>>, ToolNodeError> {
-        MutexGuard::try_map(self.joined.lock().await, Option::as_mut)
-            .map_err(|_| space_error("this device is not in that topic yet"))
+    pub fn joined(&self) -> Result<&Space<M>, ToolNodeError> {
+        self.joined
+            .get()
+            .ok_or_else(|| space_error("this device is not in that topic yet"))
+    }
+
+    pub async fn let_in(&self, space: Space<M>) {
+        // A device is let into a space once.
+        let _ = self.joined.set(space);
+        self.refresh_members().await;
     }
 
     pub fn show_members(&self, members: impl IntoIterator<Item = (ActorId, AccessLevel)>) {
@@ -84,8 +94,7 @@ impl<M: Payload> PrivateSpace<M> {
     }
 
     pub async fn refresh_members(&self) {
-        let joined = self.joined.lock().await;
-        if let Some(space) = joined.as_ref()
+        if let Some(space) = self.joined.get()
             && let Ok(members) = space.members().await
         {
             self.show_members(members);
@@ -224,7 +233,7 @@ impl ToolSpaces {
                     StreamEvent::Space { members, .. } => {
                         // Who is in a space reaches whoever is subscribed to
                         // its topic; it is shown only to those in it.
-                        if space.joined.lock().await.is_some() {
+                        if space.joined().is_ok() {
                             space.show_members(members);
                         }
                         continue;
@@ -340,8 +349,7 @@ impl SpaceTopic {
             .map_err(space_error)?;
         let space = &self.open.space;
         space
-            .joined()
-            .await?
+            .joined()?
             .add(member_id, access)
             .await
             .map_err(space_error)?;
@@ -356,8 +364,7 @@ impl SpaceTopic {
             .ok_or_else(|| space_error(format!("{member} is nobody's key")))?;
         let space = &self.open.space;
         space
-            .joined()
-            .await?
+            .joined()?
             .remove(member)
             .await
             .map_err(space_error)?;

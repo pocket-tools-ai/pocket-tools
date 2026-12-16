@@ -98,7 +98,7 @@ impl ToolBlobs {
     ) -> Result<BlobHash, ToolNodeError> {
         let space = self.space_of(topic).await?;
         let bytes = match &space {
-            Some(open) => encrypt(&*open.space.joined().await?, &bytes)
+            Some(open) => encrypt(open.space.joined()?, &bytes)
                 .await
                 .map_err(failed)?,
             None => bytes,
@@ -133,7 +133,7 @@ impl ToolBlobs {
             None => store.topic_naming_blob(hash)?,
         };
         let bytes = match self.space_of(private_topic).await {
-            Ok(Some(open)) => decrypt(&*open.space.joined().await?, &bytes)
+            Ok(Some(open)) => decrypt(open.space.joined()?, &bytes)
                 .await
                 .map_err(failed)?,
             _ => bytes,
