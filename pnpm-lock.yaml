@@ -65,6 +65,12 @@ importers:
       '@mdi/js':
         specifier: ^7.4.47
         version: 7.4.47
+      '@tanstack/query-core':
+        specifier: 5.108.7
+        version: 5.108.7
+      '@tanstack/svelte-query':
+        specifier: ~6.4.10
+        version: 6.4.10(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       '@tauri-apps/api':
         specifier: ^2.12.4
         version: 2.13.0
@@ -82,7 +88,7 @@ importers:
         version: 9.4.0
       signalium:
         specifier: ^4.1.0
-        version: 4.1.0
+        version: 4.2.0
       uqr:
         specifier: 0.1.3
         version: 0.1.3
@@ -634,6 +640,14 @@ packages:
     peerDependencies:
       svelte: ^5.46.4
       vite: ^8.0.0-beta.7 || ^8.0.0
+
+  '@tanstack/query-core@5.108.7':
+    resolution: {integrity: sha512-xtKF9iDnfshAv9PCytGLAjt7CmZASPhDLa+7CacrrvvAo4ZEMyIlYxM0hcXHsWjoMzbLuPlqcgungQibpaDsyA==}
+
+  '@tanstack/svelte-query@6.4.10':
+    resolution: {integrity: sha512-XzbU1TD1MNK6uee2/QmxbI+TFQAJhICqhSMzUnB5gXVwCmneuaa1LO8EQTzEF5HYNjAdpdkOlzFaw9giTtDB6Q==}
+    peerDependencies:
+      svelte: ^5.25.0
 
   '@tauri-apps/api@2.13.0':
     resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
@@ -2046,8 +2060,8 @@ packages:
     resolution: {integrity: sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw==}
     engines: {node: '>=14'}
 
-  signalium@4.1.0:
-    resolution: {integrity: sha512-ldAoorHTs35Y4dcrHPbLKRL7fi0DJ8ydabjn3pM3s25/CCGphrrd4YCJuixiMnaOpKpIpuTJdU3MbXYfu1Dskw==}
+  signalium@4.2.0:
+    resolution: {integrity: sha512-0jlWER7W2/UADFv0ofdAUY9sQjjrT1MR6NhxrWf5NfqOAI/1y/faG6gHAUDjzKAwgE/5UFaRC/izox0sy/yKqQ==}
     peerDependencies:
       react: '>=19.0.0'
     peerDependenciesMeta:
@@ -2873,6 +2887,13 @@ snapshots:
       svelte: 5.60.2(@typescript-eslint/types@8.74.0)
       vite: 8.4.1(@types/node@26.6.11)(jiti@2.7.0)
       vitefu: 1.1.4(vite@8.4.1(@types/node@26.6.11)(jiti@2.7.0))
+
+  '@tanstack/query-core@5.108.7': {}
+
+  '@tanstack/svelte-query@6.4.10(svelte@5.60.2(@typescript-eslint/types@8.74.0))':
+    dependencies:
+      '@tanstack/query-core': 5.108.7
+      svelte: 5.60.2(@typescript-eslint/types@8.74.0)
 
   '@tauri-apps/api@2.13.0': {}
 
@@ -4281,7 +4302,7 @@ snapshots:
 
   signal-exit@4.1.0: {}
 
-  signalium@4.1.0: {}
+  signalium@4.2.0: {}
 
   skeleton-elements@4.0.1: {}
 

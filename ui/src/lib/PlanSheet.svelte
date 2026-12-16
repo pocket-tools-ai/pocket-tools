@@ -11,11 +11,12 @@
 		Sheet,
 		f7,
 	} from 'framework7-svelte';
+	import { createQuery } from '@tanstack/svelte-query';
 	import { onMount, untrack } from 'svelte';
 
 	import { type Provider, forgetSession, signIn } from './account';
-	import { backend } from './backend';
-	import type { Credits } from './bindings';
+	import { gatewayQueries } from './queries/gateway';
+
 	import { m } from './paraglide/messages.js';
 	import { getLocale } from './paraglide/runtime.js';
 	import { buyPlan, findPlan, planPrice } from './plan';
@@ -34,7 +35,10 @@
 	let missing = $state(untrack(() => step));
 	/** `null` where there is no store to buy it in. */
 	let price = $state<string | null>();
-	let credits = $state<Credits>();
+	// A plan bought on another device shows here what it has left; once
+	// signed out, what it had left is no longer shown.
+	const credits = createQuery(() => gatewayQueries.credits());
+	const left = $derived(credits.isSuccess ? credits.data : undefined);
 	let busy = $state(false);
 	let told = $state('');
 	let opened = $state(false);
@@ -50,11 +54,6 @@
 	};
 
 	planPrice().then(found => (price = found ?? null));
-	// A plan bought on another device shows here what it has left.
-	backend.gateway.credits().then(
-		found => (credits = found),
-		() => {},
-	);
 	// Opened once it is there, so that it slides in.
 	onMount(() => {
 		opened = true;
@@ -86,7 +85,6 @@
 
 	async function signOut() {
 		await forgetSession();
-		credits = undefined;
 		told = '';
 		missing = 'sign-in';
 	}
@@ -150,10 +148,10 @@
 					{m.plan_restore()}
 				</Button>
 			{/if}
-			{#if credits?.renews}
+			{#if left?.renews}
 				<p data-testid="plan-credits">
-					{m.plan_credits_left({ left: credits.left })}
-					{m.plan_renews({ renews: day(credits.renews) })}
+					{m.plan_credits_left({ left: left.left })}
+					{m.plan_renews({ renews: day(left.renews) })}
 				</p>
 			{/if}
 			<p class="account" data-testid="plan-account">

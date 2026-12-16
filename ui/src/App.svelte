@@ -1,18 +1,19 @@
 <script lang="ts">
+	import { QueryClientProvider } from '@tanstack/svelte-query';
 	import { App, View } from 'framework7-svelte';
 
 	import { listenToBackButton } from './lib/back-button';
 	import { backend } from './lib/backend';
 	import { installSharedTools } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
+	import { queryClient } from './lib/queries/client';
 	import { chosenTheme } from './lib/theme';
+	import { toolOfThisWindow } from './lib/tool-window';
 	import ToolRenderer from './lib/ToolRenderer.svelte';
 	import routes from './routes';
 
 	const THEME_COLOR = '#2f6f5e';
 
-	// A tool's own window, on a desktop, is this app opened on that tool.
-	const toolOfThisWindow = new URLSearchParams(location.search).get('tool');
 	const firstPage = toolOfThisWindow ? `/tool/${toolOfThisWindow}/` : '/';
 
 	const params = {
@@ -54,9 +55,13 @@
 	});
 </script>
 
-<App {...params}>
-	<View main url={firstPage} mdSwipeBack />
-</App>
-{#if !toolOfThisWindow}
-	<ToolRenderer />
-{/if}
+<!-- Around Framework7's app: what it routes to, pages and modals alike, is
+     inside it. -->
+<QueryClientProvider client={queryClient}>
+	<App {...params}>
+		<View main url={firstPage} mdSwipeBack />
+	</App>
+	{#if !toolOfThisWindow}
+		<ToolRenderer />
+	{/if}
+</QueryClientProvider>

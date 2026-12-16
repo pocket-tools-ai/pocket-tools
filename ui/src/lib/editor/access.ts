@@ -4,9 +4,9 @@
 import { signal } from 'signalium';
 
 import { forgetSession, resumeSession } from '../account';
-import { backend } from '../backend';
-import type { Credits } from '../bindings';
 import { findPlan } from '../plan';
+import { queryClient } from '../queries/client';
+import { gatewayQueries } from '../queries/gateway';
 
 export type Missing = 'sign-in' | 'plan';
 
@@ -50,8 +50,8 @@ export class Access {
 		if (!this.planHandedOver) return this.offer('plan');
 		// It reached the gateway only now: nothing is missing any more.
 		if (!handedOverBefore) return { granted: Promise.resolve(true) };
-		const credits: Credits | undefined = await backend.gateway
-			.credits()
+		const credits = await queryClient
+			.query(gatewayQueries.credits())
 			.catch(() => undefined);
 		const renews = credits?.renews ? new Date(credits.renews) : undefined;
 		return { usedUp: { renews } };

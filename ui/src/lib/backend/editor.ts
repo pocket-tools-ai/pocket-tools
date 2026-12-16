@@ -1,21 +1,28 @@
 import { commands } from '../bindings';
+import { mutate } from '../queries/client';
 import { ToolApi } from '../tool-api';
 import { toolFileUrl } from './tool-files';
 
 export const editor = {
 	open: commands.openEditor,
 	create: commands.createInEditor,
-	renameDraft: commands.renameDraft,
-	requestChange: commands.requestChange,
-	askQuestion: commands.askQuestion,
+	renameDraft: (editorId: string, name: string) =>
+		mutate(commands.renameDraft(editorId, name)),
+	requestChange: (editorId: string, request: string) =>
+		mutate(commands.requestChange(editorId, request)),
+	askQuestion: (editorId: string, question: string) =>
+		mutate(commands.askQuestion(editorId, question)),
 	stopRequest: commands.stopRequest,
-	finish: commands.finishEditing,
-	discard: commands.discardEditing,
+	finish: (editorId: string) => mutate(commands.finishEditing(editorId)),
+	discard: (editorId: string) => mutate(commands.discardEditing(editorId)),
 
 	openChangeRequest: commands.openChangeRequest,
-	describeChangeRequest: commands.describeChangeRequest,
-	resolveConflicts: commands.resolveConflicts,
-	declineChangeRequest: commands.declineChangeRequest,
+	describeChangeRequest: (editorId: string) =>
+		mutate(commands.describeChangeRequest(editorId)),
+	resolveConflicts: (editorId: string) =>
+		mutate(commands.resolveConflicts(editorId)),
+	declineChangeRequest: (editorId: string) =>
+		mutate(commands.declineChangeRequest(editorId)),
 
 	draftUrl: (editorId: string, path: string) =>
 		toolFileUrl(`${editorId}.draft`, path),

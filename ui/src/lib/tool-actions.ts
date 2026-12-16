@@ -3,11 +3,13 @@
 import { save } from '@tauri-apps/plugin-dialog';
 import { f7 } from 'framework7-svelte';
 
-import { type Tool, backend } from './backend';
+import { backend } from './backend';
 import { offerToCopy } from './copyable-dialog';
 import { orTellWhy, toast, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
+import { queryClient } from './queries/client';
+import { type Tool, toolQueries } from './queries/tools';
 import { openShareSheet } from './share-sheet';
 import { showEditor } from './show-editor';
 
@@ -98,7 +100,12 @@ export function deleteTool(tool: Tool, deleted?: () => void) {
 	);
 }
 
-/** The page with everything about the tool and what can be done with it. */
-export function showToolManagement(tool: Tool) {
+/** The page with everything about the tool and what can be done with it,
+ * once that is known: it shows whole from the start. */
+export async function showToolManagement(tool: Tool) {
+	await Promise.all([
+		queryClient.query(toolQueries.about(tool.id)),
+		queryClient.query(toolQueries.changeRequests(tool.id)),
+	]).catch(error => console.error(`Could not read about ${tool.id}`, error));
 	f7.views.main.router.navigate(`/tool/${tool.id}/manage/`);
 }

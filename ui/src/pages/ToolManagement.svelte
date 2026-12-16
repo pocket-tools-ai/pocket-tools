@@ -7,6 +7,7 @@
 		mdiSendClockOutline,
 		mdiShareVariantOutline,
 	} from '@mdi/js';
+	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		BlockFooter,
 		BlockTitle,
@@ -30,7 +31,7 @@
 		exportTool,
 		shareTool,
 	} from '../lib/tool-actions';
-	import { useSignal } from '../lib/use-signal';
+	import { toolQueries } from '../lib/queries/tools';
 
 	let {
 		f7route,
@@ -41,10 +42,10 @@
 	} = $props();
 
 	const toolId = $derived(f7route.params.toolId);
-	const tools = useSignal(() => backend.personal.tools.value);
-	const changeRequests = useSignal(() => backend.tools.changeRequests.value);
-	const tool = $derived($tools.find(tool => tool.id === toolId));
-	const requests = $derived($changeRequests[toolId]);
+	const toolAbout = createQuery(() => toolQueries.about(toolId));
+	const changeRequests = createQuery(() => toolQueries.changeRequests(toolId));
+	const tool = $derived(toolAbout.data);
+	const requests = $derived(changeRequests.data);
 
 	// Exporting writes a file, which only a desktop has where to put.
 	const actions = $derived(
@@ -118,7 +119,7 @@
 			<div>
 				<h1>{tool.name}</h1>
 				<p>
-					{requests?.isAuthor ? m.tool_info_yours() : m.tool_info_shared()}
+					{tool.isAuthor ? m.tool_info_yours() : m.tool_info_shared()}
 				</p>
 			</div>
 		</div>
@@ -139,7 +140,7 @@
 			{/each}
 		</div>
 
-		{#if requests?.isAuthor}
+		{#if tool.isAuthor && requests}
 			<BlockTitle>{m.tool_change_requests_title()}</BlockTitle>
 			{#if requests.waiting.length === 0}
 				<List insetIos strongIos dividersIos>

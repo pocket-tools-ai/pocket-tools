@@ -31,13 +31,11 @@
 	const api = backend.editor.draftApi(editorId);
 
 	const access = new Access();
-	const conversation = new Conversation(draft, access);
+	const conversation = new Conversation(editorId, access);
 	const talk = new LiveTalk(draft, conversation);
 	const finishing = new Finishing(draft, () => f7router.back());
 
 	const offering = useSignal(() => access.offering.value);
-	const begins = useSignal(() => draft.begins);
-	const timesChanged = useSignal(() => draft.timesChanged.value);
 	const changing = useSignal(() => conversation.running.value === 'change');
 	const busy = useSignal(() => conversation.running.value !== undefined);
 	const atHome = useSignal(() => talk.live.value === 'off');
@@ -85,7 +83,10 @@
 		return () => {
 			left = true;
 			talk.leave();
-			if (!finishing.settled) backend.editor.discard(editorId);
+			if (!finishing.settled)
+				backend.editor
+					.discard(editorId)
+					.catch(error => console.error('Could not discard the draft', error));
 		};
 	});
 </script>
@@ -100,10 +101,10 @@
 		<!-- The tool takes the screen: that is where changes show. -->
 		<div class={$changing ? 'tool changing' : 'tool'}>
 			<!-- A new tool shows nothing until it is something. -->
-			{#if !$begins}
-				<!-- Anew after each change: what the one before subscribed to and
-				     waited for ends with it. -->
-				{#key $timesChanged}
+			{#if draft.files && !draft.begins}
+				<!-- Anew each time its files change: what the one before
+				     subscribed to and waited for ends with it. -->
+				{#key draft.files}
 					<ToolFrame
 						{api}
 						src={backend.editor.draftUrl(editorId, 'index.html')}
@@ -113,7 +114,7 @@
 		</div>
 
 		<div class="dock">
-			<ConversationLines {conversation} begins={$begins} />
+			<ConversationLines {conversation} begins={draft.begins} />
 		</div>
 
 		{#if $offering}
@@ -130,7 +131,7 @@
 				{conversation}
 				{finishing}
 				busy={$busy}
-				begins={$begins}
+				begins={draft.begins}
 				ontalk={talkInstead}
 			/>
 		</div>

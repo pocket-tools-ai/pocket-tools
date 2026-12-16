@@ -8,7 +8,6 @@ import { backend } from '../src/lib/backend.ts';
 import type { Change } from '../src/lib/bindings.ts';
 import { Access } from '../src/lib/editor/access.ts';
 import { Conversation } from '../src/lib/editor/conversation.ts';
-import { Draft } from '../src/lib/editor/draft.ts';
 import { m } from '../src/lib/paraglide/messages.js';
 
 /** What the app answers the next change with, once the test says so. */
@@ -21,8 +20,7 @@ beforeEach(() => {
 
 function editing() {
 	const access = new Access();
-	const draft = new Draft({ editorId: 'e1', name: 'Compra', mode: 'creating' });
-	return { access, draft, conversation: new Conversation(draft, access) };
+	return { access, conversation: new Conversation('e1', access) };
 }
 
 const said = (conversation: Conversation) =>
@@ -42,7 +40,7 @@ async function send(conversation: Conversation, typed: string) {
 }
 
 test('what is typed waits for its answer in the conversation, and nothing else is sent meanwhile', async () => {
-	const { conversation, draft } = editing();
+	const { conversation } = editing();
 	conversation.typed.value = ' Una llista ';
 	assert.ok(conversation.send());
 
@@ -64,19 +62,6 @@ test('what is typed waits for its answer in the conversation, and nothing else i
 		['person', 'Una llista', undefined],
 		['agent', 'Fet.', undefined],
 	]);
-	assert.equal(draft.name.value, 'Llista');
-	assert.ok(draft.changed);
-	assert.ok(!draft.begins);
-});
-
-test('a change that changed nothing leaves a new tool blank', async () => {
-	const { conversation, draft } = editing();
-	change.resolve({ said: 'No he canviat res.', changed: false, name: '' });
-	await send(conversation, 'res');
-
-	assert.ok(draft.begins);
-	assert.ok(!draft.changed);
-	assert.equal(draft.name.value, 'Compra');
 });
 
 test('a stopped change says so, and whoever asked is told nothing changed', async () => {

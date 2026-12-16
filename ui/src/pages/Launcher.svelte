@@ -22,12 +22,15 @@
 		theme,
 	} from 'framework7-svelte';
 
+	import { createQuery } from '@tanstack/svelte-query';
+
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import type { Tool } from '../lib/backend';
+	import WaitingBadge from '../lib/WaitingBadge.svelte';
 	import { orTellWhy } from '../lib/dialogs';
 	import { installFrom } from '../lib/links';
 	import { backend } from '../lib/backend';
 	import { m } from '../lib/paraglide/messages.js';
+	import { type Tool, toolQueries } from '../lib/queries/tools';
 	import { showEditor } from '../lib/show-editor';
 	import { showTool } from '../lib/show-tool';
 	import { tapHold } from '../lib/tap-hold';
@@ -37,12 +40,14 @@
 		shareTool,
 		showToolManagement,
 	} from '../lib/tool-actions';
-	import { useSignal } from '../lib/use-signal';
 
-	const tools = useSignal(() => backend.personal.tools.value);
-	const changeRequests = useSignal(() => backend.tools.changeRequests.value);
+	const installed = createQuery(() => toolQueries.installed());
 
 	let toolOfTheMenu = $state<Tool>();
+	const menuRequests = createQuery(() => ({
+		...toolQueries.changeRequests(toolOfTheMenu?.id ?? ''),
+		enabled: toolOfTheMenu !== undefined,
+	}));
 
 	let tileOfTheMenu: HTMLElement | undefined;
 
@@ -134,7 +139,7 @@
 		</div>
 	{/if}
 
-	{#if $tools.length === 0}
+	{#if installed.data?.length === 0}
 		<div class="empty" data-testid="launcher-empty">
 			<div class="empty-icon">
 				<MdiIcon path={mdiViewGridPlusOutline} size={72} />
@@ -145,7 +150,7 @@
 	{/if}
 
 	<div class="grid">
-		{#each $tools as tool (tool.id)}
+		{#each installed.data ?? [] as tool (tool.id)}
 			<button
 				type="button"
 				class="tile"
@@ -159,11 +164,7 @@
 			>
 				<span class="icon">
 					{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
-					{#if $changeRequests[tool.id]?.waiting.length}
-						<span class="badge color-red" data-testid="tool-tile-badge"
-							>{$changeRequests[tool.id].waiting.length}</span
-						>
-					{/if}
+					<WaitingBadge toolId={tool.id} />
 				</span>
 				<span class="name">{tool.name}</span>
 			</button>
@@ -204,9 +205,8 @@
 				noChevron
 				popoverClose
 				title={m.tool_manage()}
-				after={toolOfTheMenu &&
-				$changeRequests[toolOfTheMenu.id]?.waiting.length
-					? String($changeRequests[toolOfTheMenu.id].waiting.length)
+				after={menuRequests.data?.waiting.length
+					? String(menuRequests.data.waiting.length)
 					: undefined}
 				data-testid="tool-menu-manage"
 				onClick={() => toolOfTheMenu && showToolManagement(toolOfTheMenu)}
@@ -292,12 +292,6 @@
 		width: 64px;
 		height: 64px;
 		border-radius: 16px;
-	}
-
-	.tile .badge {
-		position: absolute;
-		top: -6px;
-		right: -6px;
 	}
 
 	.tile .name {

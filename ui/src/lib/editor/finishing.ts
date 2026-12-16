@@ -50,26 +50,23 @@ export class Finishing {
 
 	/** Saving, sending a suggestion and accepting a request are asked once
 	 * more: none of them can be taken back from here. */
-	finish() {
-		const { draft } = this;
-		if (!draft.changed && draft.mode !== 'tryingRequest') return this.handIn();
-		f7.dialog.confirm(
-			HANDING_IN[draft.mode].confirm(),
-			escapeHtml(draft.name.value),
-			() => this.handIn(),
+	async finish() {
+		const { mode } = this.draft;
+		const { changed, name } = await this.draft.now();
+		if (!changed && mode !== 'tryingRequest') return this.handIn(name);
+		f7.dialog.confirm(HANDING_IN[mode].confirm(), escapeHtml(name), () =>
+			this.handIn(name),
 		);
 	}
 
 	/** Leaves without handing anything in; a request being tried is
 	 * declined. */
-	quit() {
-		const { draft } = this;
-		if (draft.mode === 'tryingRequest') return this.decline();
-		if (!draft.changed) return this.leaveEditor();
-		f7.dialog.confirm(
-			m.editor_discard_confirm(),
-			escapeHtml(draft.name.value),
-			() => this.leaveEditor(),
+	async quit() {
+		if (this.draft.mode === 'tryingRequest') return this.decline();
+		const { changed, name } = await this.draft.now();
+		if (!changed) return this.leaveEditor();
+		f7.dialog.confirm(m.editor_discard_confirm(), escapeHtml(name), () =>
+			this.leaveEditor(),
 		);
 	}
 
@@ -80,7 +77,7 @@ export class Finishing {
 		this.leaveEditor();
 	}
 
-	private async handIn() {
+	private async handIn(name: string) {
 		const { draft } = this;
 		// A second tap, before the editor is gone.
 		if (this.settled) return;
@@ -89,7 +86,7 @@ export class Finishing {
 		// until what became of it does.
 		const handingIn = f7.toast
 			.create({
-				text: m.editor_handing_in({ name: escapeHtml(draft.name.value) }),
+				text: m.editor_handing_in({ name: escapeHtml(name) }),
 				cssClass: 'handing-in',
 			})
 			.open();
@@ -98,23 +95,20 @@ export class Finishing {
 		);
 		// null is nothing changed.
 		if (finished === undefined) return this.backToTheDraft();
-		if (finished) this.tellWhatBecameOfIt(finished);
+		if (finished) this.tellWhatBecameOfIt(finished, name);
 	}
 
 	// The editor was left before the work failed: it opens again on the
 	// draft, which nothing dropped, to try again from.
 	private backToTheDraft() {
 		const { editorId, mode, name } = this.draft;
-		showEditor({ editorId, mode, name: name.value });
+		showEditor({ editorId, mode, name });
 	}
 
-	private tellWhatBecameOfIt(finished: Finished) {
+	private tellWhatBecameOfIt(finished: Finished, name: string) {
 		switch (finished.kind) {
 			case 'created':
-				return toast(
-					m.editor_created({ name: escapeHtml(this.draft.name.value) }),
-					2500,
-				);
+				return toast(m.editor_created({ name: escapeHtml(name) }), 2500);
 			case 'accepted':
 				return toast(m.tool_change_request_accepted());
 			case 'published':

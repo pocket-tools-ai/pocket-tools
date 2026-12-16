@@ -84,15 +84,18 @@ export class LiveTalk {
 		const startedAt = Date.now();
 		const { draft, conversation } = this;
 		try {
-			const session = await backend.gateway.voiceSession();
+			const [session, { name, blank }] = await Promise.all([
+				backend.gateway.voiceSession(),
+				draft.now(),
+			]);
 			const started = await startVoice(session, {
 				instructions: voiceInstructions(
-					draft.name.value,
-					draft.begins,
+					name,
+					blank,
 					conversation.lines.value.map(({ from, text }) => ({ from, text })),
 				),
 				// It greets once, not each time a talk begins.
-				opening: this.talkedBefore ? '' : voiceOpening(draft.begins),
+				opening: this.talkedBefore ? '' : voiceOpening(blank),
 				language: getLocale() === 'en' ? 'en-US' : 'ca-ES',
 				calls: {
 					requestChange: request => conversation.ask('change', request),

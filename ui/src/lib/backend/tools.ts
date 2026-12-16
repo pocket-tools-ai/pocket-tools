@@ -1,29 +1,16 @@
-import { signal } from 'signalium';
-
-import { type ToolChangeRequests, commands } from '../bindings';
-import { subscribe } from '../subscriptions';
+import { commands } from '../bindings';
+import { mutate } from '../queries/client';
 
 export const tools = {
-	changeRequests: signal<Record<string, ToolChangeRequests>>({}),
-
-	watchChangeRequests() {
-		subscribe<Record<string, ToolChangeRequests>>(
-			'subscribe_to_change_requests',
-			{},
-			requests => {
-				tools.changeRequests.value = requests;
-			},
-		);
-	},
-
 	catchUpOnChangeRequests: commands.catchUpOnChangeRequests,
 	check: commands.checkTool,
-	install: commands.install,
+	install: (pendingId: string) => mutate(commands.install(pendingId)),
 	cancelInstall: commands.cancelInstall,
 	share: commands.shareTool,
 	saveFile: commands.saveToolFile,
-	clone: commands.cloneTool,
-	delete: commands.deleteTool,
+	clone: (toolId: string, name: string) =>
+		mutate(commands.cloneTool(toolId, name)),
+	delete: (toolId: string) => mutate(commands.deleteTool(toolId)),
 	showWindow: commands.showToolWindow,
 	takeOpenedFiles: commands.takeOpenedFiles,
 };

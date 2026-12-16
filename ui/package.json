@@ -15,6 +15,8 @@
 		"@choochmeque/tauri-plugin-iap-api": "~0.9.1",
 		"@choochmeque/tauri-plugin-sharekit-api": "0.4.0-rc.8",
 		"@mdi/js": "^7.4.47",
+		"@tanstack/query-core": "5.108.7",
+		"@tanstack/svelte-query": "~6.4.10",
 		"@tauri-apps/api": "^2.12.4",
 		"@tauri-apps/plugin-deep-link": "^2.6.3",
 		"@tauri-apps/plugin-dialog": "^2.9.0",

@@ -6,8 +6,10 @@ import { mount } from 'svelte';
 
 import App from './App.svelte';
 import './app.css';
-import { startBackend } from './lib/backend';
 import { useDeviceLocale } from './lib/locale';
+import { queryClient, readAgainAsTheAppChanges } from './lib/queries/client';
+import { toolQueries } from './lib/queries/tools';
+import { toolOfThisWindow } from './lib/tool-window';
 
 Framework7.use(Framework7Svelte);
 useDeviceLocale();
@@ -16,7 +18,15 @@ useDeviceLocale();
 // box may no longer be focused on the tap's behalf.
 setConfig({ scheduleFlush: flush => queueMicrotask(flush) });
 
-await startBackend();
+// A tool's own window shows the tool alone, and none of the app's data.
+// The launcher shows once the installed tools are known, never as empty
+// while they load.
+if (!toolOfThisWindow) {
+	await readAgainAsTheAppChanges();
+	await queryClient.query(toolQueries.installed()).catch(error => {
+		console.error('Could not list the installed tools', error);
+	});
+}
 // For trying the other platform's look from the inspector's console.
 if (import.meta.env.DEV) {
 	const { setTheme } = await import('./lib/theme');

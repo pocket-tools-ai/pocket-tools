@@ -8,7 +8,6 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { Line } from '../voice/voice';
 import type { Access } from './access';
-import type { Draft } from './draft';
 
 export type Request = 'change' | 'question';
 /** What runs: a request, or a change request being introduced, which
@@ -35,11 +34,11 @@ export class Conversation {
 	running = signal<Work | undefined>(undefined);
 	typed = signal('');
 	private linesSaid = 0;
-	private draft: Draft;
+	private editorId: string;
 	private access: Access;
 
-	constructor(draft: Draft, access: Access) {
-		this.draft = draft;
+	constructor(editorId: string, access: Access) {
+		this.editorId = editorId;
 		this.access = access;
 	}
 
@@ -97,8 +96,8 @@ export class Conversation {
 		try {
 			const said =
 				request === 'question'
-					? await backend.editor.askQuestion(this.draft.editorId, asked)
-					: await this.change(asked);
+					? await backend.editor.askQuestion(this.editorId, asked)
+					: (await backend.editor.requestChange(this.editorId, asked)).said;
 			this.resay(answer, said);
 			return said;
 		} catch (error) {
@@ -120,15 +119,6 @@ export class Conversation {
 		}
 	}
 
-	private async change(asked: string): Promise<string> {
-		const change = await backend.editor.requestChange(
-			this.draft.editorId,
-			asked,
-		);
-		this.draft.took(change);
-		return change.said;
-	}
-
 	/** Asks for what is typed, as a change. Says whether there was anything
 	 * to send. */
 	send(): boolean {
@@ -147,14 +137,14 @@ export class Conversation {
 	}
 
 	stop() {
-		return backend.editor.stopRequest(this.draft.editorId);
+		return backend.editor.stopRequest(this.editorId);
 	}
 
 	/** A change request opens with the coding agent saying what it does, from
 	 * its files, and then bringing over what it and the newest version both
 	 * changed. */
 	async introduceRequest() {
-		const { editorId } = this.draft;
+		const { editorId } = this;
 		this.running.value = 'introduction';
 		try {
 			const described = await this.introducing('', () =>
@@ -167,12 +157,8 @@ export class Conversation {
 			);
 			if (resolved === 'refused' || resolved === 'failed') return;
 			const { line, done } = resolved;
-			if (done.change) {
-				this.resay(line, done.change.said);
-				this.draft.took(done.change);
-			} else {
-				this.unsay(line);
-			}
+			if (done.change) this.resay(line, done.change.said);
+			else this.unsay(line);
 			if (done.leftOut.length > 0) {
 				const files = done.leftOut.join(', ');
 				this.say('agent', m.editor_request_left_out({ files }));
