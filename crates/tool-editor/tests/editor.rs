@@ -193,9 +193,38 @@ async fn an_error_on_the_page_keeps_a_change_from_being_done() {
 }
 
 #[tokio::test]
-async fn a_tool_that_could_not_be_rendered_still_passes() {
+async fn a_page_that_never_finishes_keeps_a_change_from_being_done() {
+    let model = Scripted::saying(vec![
+        retitle(),
+        asks("check", json!({})),
+        says("Fet."),
+        says("Ara sí."),
+    ]);
+    let renderer = ScriptedRenderer::showing(Err(NotRendered::DidNotFinish { within_seconds: 10 }));
+    let mut editor = editing(model.clone(), renderer.clone(), shopping_list());
+
+    let checking = editor.request_change("que el títol digui Llista");
+    let check_seen = async {
+        while model.sent().len() < 3 {
+            tokio::task::yield_now().await;
+        }
+        renderer.from_now_on(Ok(RenderReport::default()));
+    };
+    let (change, ()) = tokio::join!(checking, check_seen);
+
+    assert_eq!(change.unwrap().said, "Ara sí.");
+    let sent = model.sent();
+    let (report, _) = &results(&sent[2])[0];
+    let report: Value = serde_json::from_str(report).unwrap();
+    assert_eq!(report["valid"], false);
+    assert_eq!(report["problems"][0]["kind"], "did-not-finish");
+}
+
+#[tokio::test]
+async fn a_tool_nothing_could_show_still_passes() {
     let model = Scripted::saying(vec![retitle(), says("Fet.")]);
-    let renderer = ScriptedRenderer::showing(Err(NotRendered("it took too long".to_string())));
+    let renderer =
+        ScriptedRenderer::showing(Err(NotRendered::NothingShowedIt("no window".to_string())));
     let mut editor = editing(model.clone(), renderer, shopping_list());
 
     let change = editor.request_change("que el títol digui Llista").await;

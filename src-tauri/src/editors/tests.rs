@@ -638,7 +638,7 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
 
     editors.render_answered(
         render.request,
-        crate::renders::PageShown::NotRendered("seen".to_string()),
+        crate::renders::PageShown::NothingShowedIt("seen".to_string()),
     );
     rendering.await.unwrap().unwrap_err();
     marta.close().await;

@@ -123,7 +123,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             // Only the launcher's window renders: a tool's own window runs
             // the same interface, and would render each draft again.
             if let Err(unreachable) = asked.emit_to(&renders_in, "main") {
-                let not_rendered = renders::PageShown::NotRendered(unreachable.to_string());
+                let not_rendered = renders::PageShown::NothingShowedIt(unreachable.to_string());
                 let editors = renders_in.state::<editors::Editors>();
                 editors.render_answered(asked.request, not_rendered);
             }

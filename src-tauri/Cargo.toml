@@ -74,6 +74,7 @@ tauri-specta = { workspace = true, features = ["typescript"] }
 tool-node = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"
 tool-editor = { workspace = true, features = ["test-support"] }
+tokio = { version = "1", features = ["test-util"] }
 
 [lints]
 workspace = true
