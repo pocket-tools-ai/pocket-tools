@@ -39,15 +39,19 @@ const TO_HEAR_THE_LAST_TURN: Duration = Duration::from_secs(5);
 /// Sound comes in pieces far smaller than this.
 const MAX_MESSAGE_BYTES: usize = 1024 * 1024;
 
-/// Why the gateway ends a talk, as the code the socket closes with.
-const REFUSED: u16 = 4400;
-const SIGNED_OUT: u16 = 4401;
-const UNPAID: u16 = 4402;
-const NO_MODEL: u16 = 1011;
+/// The code a socket closes with when the model left without saying why.
 const MODEL_LEFT: u16 = 1000;
+/// A refused talk closes with the status a refused call answers with, past
+/// the codes the WebSocket protocol keeps for itself.
+const REFUSED_FROM: u16 = 4000;
 
 /// What the phone is told a talk ended with: a code and why.
 type Ended = (u16, String);
+
+fn refused(refusal: Refusal) -> Ended {
+    let code = REFUSED_FROM + refusal.status().as_u16();
+    (code, refusal.words().to_string())
+}
 
 pub(crate) async fn live(
     State(state): State<AppState>,
@@ -74,12 +78,11 @@ pub(crate) async fn live(
 
 /// The next thing a phone says in words, as the JSON it is.
 async fn said(phone: &mut WebSocket) -> Result<Value, Ended> {
-    let refused = |why: &str| (REFUSED, why.to_string());
     let next = tokio::time::timeout(TO_BEGIN, phone.recv()).await;
     let Ok(Some(Ok(ToPhone::Text(text)))) = next else {
-        return Err(refused("the talk did not begin"));
+        return Err(refused(Refusal::TalkDidNotBegin));
     };
-    serde_json::from_str(&text).map_err(|_| refused("the talk begins with JSON"))
+    serde_json::from_str(&text).map_err(|_| refused(Refusal::TalkDidNotBegin))
 }
 
 /// A talk begins with two messages of the phone's: `{ "session": … }`,
@@ -88,17 +91,8 @@ async fn said(phone: &mut WebSocket) -> Result<Value, Ended> {
 /// phone leaves, or ends with what the phone is then told.
 async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
     let voice = &state.config.voice;
-    let refused = |why: &str| (REFUSED, why.to_string());
 
     let who = said(phone).await?;
-    let unadmitted = |refusal: Refusal| {
-        let code = match refusal {
-            Refusal::SignedOut => SIGNED_OUT,
-            Refusal::Unpaid | Refusal::TooFewCredits => UNPAID,
-            _ => REFUSED,
-        };
-        (code, refusal.words().to_string())
-    };
     // A talk is paid turn by turn, and ends when the credits do: it
     // reserves nothing, but begins only on credits no call has reserved.
     let unreserved = |credits: u64| match credits {
@@ -108,11 +102,11 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
     let payer = state
         .admit(who["session"].as_str(), unreserved)
         .await
-        .map_err(unadmitted)?
+        .map_err(refused)?
         .map(|(payer, ())| payer);
     let mut setup = said(phone).await?;
     let Some(asked) = setup.get_mut("setup").and_then(Value::as_object_mut) else {
-        return Err(refused("the talk begins with its setup"));
+        return Err(refused(Refusal::TalkDidNotBegin));
     };
     // Only functions the phone answers itself: what the provider would run,
     // such as searching the web, it would bill for apart from the tokens.
@@ -125,15 +119,13 @@ async fn talk(state: &AppState, phone: &mut WebSocket) -> Result<(), Ended> {
         .and_then(Value::as_array)
         .is_none_or(|tools| tools.iter().all(own))
     {
-        return Err(refused(
-            "only functions the phone answers itself can be offered to the model",
-        ));
+        return Err(refused(Refusal::ToolsTheProviderRuns));
     }
     asked.insert("model".to_string(), format!("models/{}", VOICE.name).into());
 
     let no_model = |why: tungstenite::Error| {
         tracing::warn!("no talk with the voice model: {why}");
-        (NO_MODEL, "the voice model could not be reached".to_string())
+        refused(Refusal::VoiceModelUnreachable)
     };
     let mut model = reach(voice).await.map_err(no_model)?;
     model
@@ -218,10 +210,10 @@ fn bill(payer: Option<Payer>) -> (mpsc::UnboundedSender<u64>, mpsc::Receiver<End
             }
             let ending = match payer.charge(credits).await {
                 Charged::CreditsLeft => continue,
-                Charged::UsedUp => (UNPAID, "the plan's credits are used up"),
-                Charged::NotTaken => (REFUSED, "the plan could not be charged"),
+                Charged::UsedUp => Refusal::Unpaid,
+                Charged::NotTaken => Refusal::PlanNotCharged,
             };
-            let _ = end.try_send((ending.0, ending.1.to_string()));
+            let _ = end.try_send(refused(ending));
         }
     });
     (turns, ended)

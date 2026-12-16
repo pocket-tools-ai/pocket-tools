@@ -19,6 +19,7 @@ pub(crate) enum Refusal {
     Unpaid,
     TooFewCredits,
     EarlierCallUnpaid,
+    PlanNotCharged,
     PlanNotLookedUp,
     NoPlansFromThatStore,
     PurchaseNotTaken,
@@ -29,6 +30,8 @@ pub(crate) enum Refusal {
     CodingModelUnreachable,
     CodingModelRefusesTheGateway,
     VoiceNotSetUp,
+    VoiceModelUnreachable,
+    TalkDidNotBegin,
 }
 
 impl Refusal {
@@ -38,13 +41,16 @@ impl Refusal {
             Refusal::Unpaid | Refusal::TooFewCredits => StatusCode::PAYMENT_REQUIRED,
             Refusal::NoPlansFromThatStore
             | Refusal::CallNotAnObject
-            | Refusal::ToolsTheProviderRuns => StatusCode::BAD_REQUEST,
+            | Refusal::ToolsTheProviderRuns
+            | Refusal::TalkDidNotBegin => StatusCode::BAD_REQUEST,
             Refusal::ChargesNobody => StatusCode::NOT_FOUND,
             Refusal::SignersUnreachable
             | Refusal::PurchaseNotTaken
             | Refusal::CodingModelUnreachable
-            | Refusal::CodingModelRefusesTheGateway => StatusCode::BAD_GATEWAY,
+            | Refusal::CodingModelRefusesTheGateway
+            | Refusal::VoiceModelUnreachable => StatusCode::BAD_GATEWAY,
             Refusal::EarlierCallUnpaid
+            | Refusal::PlanNotCharged
             | Refusal::PlanNotLookedUp
             | Refusal::CodingModelNotSetUp
             | Refusal::VoiceNotSetUp => StatusCode::SERVICE_UNAVAILABLE,
@@ -59,6 +65,7 @@ impl Refusal {
             Refusal::Unpaid => "no plan pays for this, or its credits are used up",
             Refusal::TooFewCredits => "the plan's credits left are too few for a call",
             Refusal::EarlierCallUnpaid => "an earlier call is not paid for yet",
+            Refusal::PlanNotCharged => "the plan could not be charged",
             Refusal::PlanNotLookedUp => "the plan could not be looked up",
             Refusal::NoPlansFromThatStore => "no plans from that store here",
             Refusal::PurchaseNotTaken => "the purchase was not taken",
@@ -73,6 +80,10 @@ impl Refusal {
                 "the coding model is not set up right on this gateway"
             }
             Refusal::VoiceNotSetUp => "voice is not set up on this gateway",
+            Refusal::VoiceModelUnreachable => "the voice model could not be reached",
+            Refusal::TalkDidNotBegin => {
+                "a talk begins with its session, then its setup, each as JSON"
+            }
         }
     }
 }
