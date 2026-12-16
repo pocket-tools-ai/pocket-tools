@@ -1,38 +1,13 @@
 use std::{
     collections::BTreeMap,
-    fs,
     io::{Cursor, Read, Write},
-    path::Path,
 };
 
 use zip::{CompressionMethod, DateTime, ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-use super::{BundleError, ToolBundle, inside};
+use super::{BundleError, ToolBundle};
 
 impl ToolBundle {
-    pub fn from_dir(dir: &Path) -> Result<Self, BundleError> {
-        let mut files = BTreeMap::new();
-        collect_dir_files(dir, dir, &mut files)?;
-        Self::new(files)
-    }
-
-    /// One file of the tool written to `dir`, without reading the rest.
-    pub fn read_file_in(dir: &Path, path: &str) -> Result<Vec<u8>, BundleError> {
-        inside(path)?;
-        Ok(std::fs::read(dir.join(path))?)
-    }
-
-    pub fn write_to_dir(&self, dir: &Path) -> Result<(), BundleError> {
-        for (path, contents) in &self.files {
-            let target = dir.join(path);
-            if let Some(parent) = target.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::write(target, contents)?;
-        }
-        Ok(())
-    }
-
     /// Refuses zips that unpack to more than `max_unpacked_bytes`, so a
     /// stranger's link can't fill the device.
     pub fn from_zip(zip: &[u8], max_unpacked_bytes: u64) -> Result<Self, BundleError> {
@@ -68,25 +43,4 @@ impl ToolBundle {
         }
         Ok(writer.finish()?.into_inner())
     }
-}
-
-fn collect_dir_files(
-    root: &Path,
-    dir: &Path,
-    files: &mut BTreeMap<String, Vec<u8>>,
-) -> Result<(), BundleError> {
-    for entry in fs::read_dir(dir)? {
-        let path = entry?.path();
-        if path.is_dir() {
-            collect_dir_files(root, &path, files)?;
-            continue;
-        }
-        let relative = path.strip_prefix(root).expect("walked from root");
-        let parts: Vec<String> = relative
-            .components()
-            .map(|part| part.as_os_str().to_string_lossy().into_owned())
-            .collect();
-        files.insert(parts.join("/"), fs::read(&path)?);
-    }
-    Ok(())
 }

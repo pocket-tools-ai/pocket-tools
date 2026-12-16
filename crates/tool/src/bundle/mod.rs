@@ -37,8 +37,11 @@ pub enum BundleError {
 
 impl ToolBundle {
     pub fn new(files: BTreeMap<String, Vec<u8>>) -> Result<Self, BundleError> {
-        for path in files.keys() {
-            inside(path)?;
+        if let Some(outside) = files
+            .keys()
+            .find(|path| !layout::is_plain_relative_path(path))
+        {
+            return Err(BundleError::OutsideTheTool(outside.clone()));
         }
         Ok(ToolBundle { files })
     }
@@ -66,13 +69,5 @@ impl ToolBundle {
             .last()
             .expect("a collection always has its root");
         BundleHash::from(*iroh_blobs::Hash::new(&root).as_bytes())
-    }
-}
-
-fn inside(path: &str) -> Result<(), BundleError> {
-    if layout::is_plain_relative_path(path) {
-        Ok(())
-    } else {
-        Err(BundleError::OutsideTheTool(path.to_string()))
     }
 }
