@@ -11,7 +11,7 @@ use tool::{MissingOp, OpHash, RulesHash, Tool};
 
 use super::queries::{self, StoredOp};
 use crate::{
-    DatabaseError, Status, StoreError,
+    Status, StoreError,
     held::{HeldOps, Verdict, validate_woken},
     topics, versions,
 };
@@ -35,7 +35,7 @@ pub(crate) struct ByTheToolsRules<'a> {
 }
 
 impl<'a> ByTheToolsRules<'a> {
-    pub(crate) fn new(tool: &'a Tool, connection: &Connection) -> Result<Self, DatabaseError> {
+    pub(crate) fn new(tool: &'a Tool, connection: &Connection) -> rusqlite::Result<Self> {
         Ok(ByTheToolsRules {
             tool,
             rules_oldest_first: versions::store::rules_in_order(connection, tool.genesis())?,
@@ -90,7 +90,7 @@ impl<'a> ByTheToolsRules<'a> {
         connection: &Connection,
         topic_type: &str,
         stored: &StoredOp,
-    ) -> Result<Result<Verdict, MissingOp>, DatabaseError> {
+    ) -> rusqlite::Result<Result<Verdict, MissingOp>> {
         let readable_ops = ReadableOps::new(
             connection,
             &stored.topic,

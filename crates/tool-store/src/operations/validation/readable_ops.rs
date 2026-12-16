@@ -6,7 +6,7 @@ use tool::{
 };
 
 use super::queries::{self, StoredOp};
-use crate::{DatabaseError, Status};
+use crate::Status;
 
 /// What a validate function may look at: the valid operations of `topic`
 /// written under `readable_rules`, the rules of the operation being
@@ -19,7 +19,7 @@ pub(crate) struct ReadableOps<'a> {
     // A lookup the database fails to answer stops the rule as a missing
     // operation does, but no verdict may come of it: the caller takes the
     // error instead, and the transaction is rolled back.
-    database_error: RefCell<Option<DatabaseError>>,
+    database_error: RefCell<Option<rusqlite::Error>>,
 }
 
 impl<'a> ReadableOps<'a> {
@@ -38,14 +38,14 @@ impl<'a> ReadableOps<'a> {
 
     /// The first lookup the database failed, if any: whatever the rule
     /// decided after it counts for nothing.
-    pub(crate) fn failed(self) -> Result<(), DatabaseError> {
+    pub(crate) fn failed(self) -> rusqlite::Result<()> {
         match self.database_error.into_inner() {
             Some(error) => Err(error),
             None => Ok(()),
         }
     }
 
-    fn answered<T>(&self, hash: &OpHash, read: Result<T, DatabaseError>) -> Result<T, Unanswered> {
+    fn answered<T>(&self, hash: &OpHash, read: rusqlite::Result<T>) -> Result<T, Unanswered> {
         read.map_err(|error| {
             self.database_error.borrow_mut().get_or_insert(error);
             MissingOp(*hash).into()

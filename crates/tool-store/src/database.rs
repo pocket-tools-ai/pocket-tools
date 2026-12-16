@@ -9,12 +9,6 @@ use rusqlite::{Connection, Row};
 
 use super::{StoreError, operations, stored_blobs, topics, versions};
 
-#[derive(thiserror::Error, Debug)]
-pub enum DatabaseError {
-    #[error(transparent)]
-    Sqlite(#[from] rusqlite::Error),
-}
-
 /// Only the connection: each store keeps the queries of its own tables.
 pub struct Database {
     pub(crate) connection: Connection,
@@ -56,17 +50,17 @@ impl SharedDatabase {
 const QUERIES_KEPT: usize = 128;
 
 impl Database {
-    pub fn open(path: &Path) -> Result<Self, DatabaseError> {
-        Self::prepared(Connection::open(path)?)
+    pub fn open(path: &Path) -> Result<Self, StoreError> {
+        Ok(Connection::open(path).and_then(Self::prepared)?)
     }
 
-    pub fn open_in_memory() -> Result<Self, DatabaseError> {
-        Self::prepared(Connection::open_in_memory()?)
+    pub fn open_in_memory() -> Result<Self, StoreError> {
+        Ok(Connection::open_in_memory().and_then(Self::prepared)?)
     }
 
     /// Everything in it, copied to a database in memory: what is written
     /// to either from then on is not in the other.
-    pub fn copy_in_memory(&self) -> Result<Self, DatabaseError> {
+    pub fn copy_in_memory(&self) -> Result<Self, StoreError> {
         let mut copy = Connection::open_in_memory()?;
         // Every page in one step: nothing else writes here meanwhile.
         rusqlite::backup::Backup::new(&self.connection, &mut copy)?.step(-1)?;
@@ -74,7 +68,7 @@ impl Database {
         Ok(Database { connection: copy })
     }
 
-    fn prepared(connection: Connection) -> Result<Self, DatabaseError> {
+    fn prepared(connection: Connection) -> rusqlite::Result<Self> {
         connection.execute_batch(topics::SCHEMA)?;
         connection.execute_batch(operations::queries::SCHEMA)?;
         connection.execute_batch(versions::store::SCHEMA)?;

@@ -9,7 +9,7 @@ use super::{
 };
 use crate::{
     Rejection, Status, StoreError, StoreEvent,
-    database::{DatabaseError, SharedDatabase, hex_column, hex_column_if_written, not_as_written},
+    database::{SharedDatabase, hex_column, hex_column_if_written, not_as_written},
     held::{HeldOps, Verdict, validate_woken},
 };
 
@@ -126,14 +126,14 @@ fn list(
     connection: &Connection,
     which: &str,
     params: &[&dyn rusqlite::ToSql],
-) -> Result<Vec<Stored>, DatabaseError> {
+) -> rusqlite::Result<Vec<Stored>> {
     let mut query =
         connection.prepare(&format!("SELECT {COLUMNS} FROM version_ops WHERE {which}"))?;
     let rows = query.query_map(params, stored)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn with_hash(connection: &Connection, hash: &OpHash) -> Result<Option<Stored>, DatabaseError> {
+fn with_hash(connection: &Connection, hash: &OpHash) -> rusqlite::Result<Option<Stored>> {
     Ok(connection
         .query_row(
             &format!("SELECT {COLUMNS} FROM version_ops WHERE hash = ?1"),
@@ -146,7 +146,7 @@ fn with_hash(connection: &Connection, hash: &OpHash) -> Result<Option<Stored>, D
 fn valid_with_hash(
     connection: &Connection,
     hash: &OpHash,
-) -> Result<Option<Stored>, DatabaseError> {
+) -> rusqlite::Result<Option<Stored>> {
     Ok(with_hash(connection, hash)?.filter(|stored| stored.status == Status::Valid))
 }
 
@@ -156,7 +156,7 @@ fn at_place_in_log(
     connection: &Connection,
     author: &Author,
     seq: u64,
-) -> Result<Vec<(OpHash, Status)>, DatabaseError> {
+) -> rusqlite::Result<Vec<(OpHash, Status)>> {
     let mut query = connection.prepare_cached(
         "SELECT hash, status FROM version_ops WHERE author = ?1 AND seq = ?2 ORDER BY position",
     )?;
@@ -168,7 +168,7 @@ fn at_place_in_log(
 
 /// Every version the author published that this device has, oldest first. One
 /// author's log has one order, so there is always one newest version.
-fn published(connection: &Connection, genesis: &Genesis) -> Result<Vec<Version>, DatabaseError> {
+fn published(connection: &Connection, genesis: &Genesis) -> rusqlite::Result<Vec<Version>> {
     let versions = list(
         connection,
         "author = ?1 AND status = ?2 AND kind = ?3 ORDER BY seq",
@@ -183,7 +183,7 @@ fn published(connection: &Connection, genesis: &Genesis) -> Result<Vec<Version>,
 pub(crate) fn rules_in_order(
     connection: &Connection,
     genesis: &Genesis,
-) -> Result<Vec<RulesHash>, DatabaseError> {
+) -> rusqlite::Result<Vec<RulesHash>> {
     let mut rules: Vec<RulesHash> = Vec::new();
     for version in published(connection, genesis)? {
         if rules.last() != Some(&version.rules) {
@@ -195,7 +195,7 @@ pub(crate) fn rules_in_order(
 
 /// Whether this device can write: the author has published a version with
 /// the rules of the bundle it runs, which is what it writes under.
-pub(crate) fn can_write(connection: &Connection, tool: &Tool) -> Result<bool, DatabaseError> {
+pub(crate) fn can_write(connection: &Connection, tool: &Tool) -> rusqlite::Result<bool> {
     Ok(rules_in_order(connection, tool.genesis())?.contains(&tool.rules_hash()))
 }
 
@@ -203,7 +203,7 @@ pub(crate) fn can_write(connection: &Connection, tool: &Tool) -> Result<bool, Da
 fn answers(
     connection: &Connection,
     genesis: &Genesis,
-) -> Result<HashMap<OpHash, RequestState>, DatabaseError> {
+) -> rusqlite::Result<HashMap<OpHash, RequestState>> {
     let answered = list(
         connection,
         "author = ?1 AND status = ?2 AND refers_to IS NOT NULL",
@@ -227,7 +227,7 @@ fn is_a_waiting_request(
     connection: &Connection,
     genesis: &Genesis,
     hash: &OpHash,
-) -> Result<bool, DatabaseError> {
+) -> rusqlite::Result<bool> {
     let is_a_request = valid_with_hash(connection, hash)?
         .is_some_and(|stored| matches!(stored.received.op, VersionOp::ChangeRequest { .. }));
     Ok(is_a_request && !answers(connection, genesis)?.contains_key(hash))
@@ -247,7 +247,7 @@ fn validate(
     genesis: &Genesis,
     author: &Author,
     op: &VersionOp,
-) -> Result<Result<(), VersionRejection>, DatabaseError> {
+) -> rusqlite::Result<Result<(), VersionRejection>> {
     let by_the_author = *author == genesis.author;
     match op {
         VersionOp::ChangeRequest { based_on, .. } => {
@@ -551,8 +551,7 @@ impl VersionsStore {
         )?;
         let authors = query
             .query_map([Status::Valid], |row| hex_column(row, 0))?
-            .collect::<Result<_, _>>()
-            .map_err(DatabaseError::from)?;
+            .collect::<rusqlite::Result<_>>()?;
         Ok(authors)
     }
 }

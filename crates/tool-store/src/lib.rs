@@ -19,7 +19,7 @@ mod unsigned;
 pub mod versions;
 
 pub use api::{Call, HostCall, StoreCall};
-pub use database::{Database, DatabaseError};
+pub use database::Database;
 pub use ephemeral::{EphemeralBody, EphemeralRefusal, MAX_EPHEMERAL_BYTES};
 pub use error::{OwnPreviousOp, Rejection, StoreError};
 pub use events::StoreEvent;

@@ -4,7 +4,6 @@ use super::{
     Verdict,
     queries::{self, BuiltOn, StoredOp},
 };
-use crate::DatabaseError;
 
 /// Refuses an operation at a place in its author's log that holds another:
 /// the author signed two there, and which one counts would otherwise
@@ -13,7 +12,7 @@ use crate::DatabaseError;
 pub fn validate_unforked(
     connection: &Connection,
     stored: &StoredOp,
-) -> Result<Verdict, DatabaseError> {
+) -> rusqlite::Result<Verdict> {
     let here = queries::at_place_in_log(
         connection,
         &stored.topic,
