@@ -8,6 +8,7 @@
 //! reads and never edits. Either can be dropped at any point: nothing of it
 //! stays.
 
+mod check;
 mod gateway;
 mod merge;
 mod model;
@@ -395,12 +396,12 @@ impl Editor {
             }
             // It says it is done. It is, once what it changed passes.
             if !draft.checked {
-                let checked = tools::check(&draft.files, &self.running, &*self.renderer).await;
+                let checked = check::check(&draft.files, &self.running, &*self.renderer).await;
                 draft.checked = checked.report.valid;
                 if !checked.report.valid {
                     messages.push(Message::user(format!(
                         "The check does not pass, so the person cannot see this change yet. Fix every problem and check again.\n{}",
-                        tools::told(&checked)
+                        checked.told()
                     )));
                     continue;
                 }
