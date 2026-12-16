@@ -5,22 +5,34 @@ import { signal } from 'signalium';
 
 import { backend } from '../backend';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import type { Line } from '../voice/voice';
 import type { Access } from './access';
 import type { Draft } from './draft';
 
 export type Request = 'change' | 'question';
+/** What runs: a request, or a change request being introduced, which
+ * nothing stops. */
+export type Work = Request | 'introduction';
 
 export interface ConversationLine extends Line {
 	id: number;
-	/** The request it waits for, while that runs. */
-	awaiting?: Request;
+	/** The work it waits for, while that runs. */
+	awaiting?: Work;
+}
+
+/** What a request rejects with when the gateway refused it: the person was
+ * told, and offered what was missing. */
+export class Refused extends Error {
+	constructor() {
+		super('It needs signing in, or a plan. The person was told.');
+	}
 }
 
 export class Conversation {
 	lines = signal<ConversationLine[]>([]);
 	/** Nothing queues behind it. */
-	running = signal<Request | undefined>(undefined);
+	running = signal<Work | undefined>(undefined);
 	typed = signal('');
 	private linesSaid = 0;
 	private draft: Draft;
@@ -32,7 +44,7 @@ export class Conversation {
 	}
 
 	/** Gives the line's id, to say it otherwise later. */
-	say(from: Line['from'], text: string, awaiting?: Request): number {
+	say(from: Line['from'], text: string, awaiting?: Work): number {
 		const id = this.linesSaid++;
 		this.lines.value = [...this.lines.value, { id, from, text, awaiting }];
 		return id;
@@ -55,10 +67,19 @@ export class Conversation {
 	 * Nothing if `why` is no such refusal; otherwise whether what was missing
 	 * is there, once the person answered. */
 	refused(why: string): Promise<boolean> | undefined {
-		const refusal = this.access.refuse(why);
-		if (refusal !== 'credits-used-up') return refusal?.granted;
-		this.say('agent', m.plan_used_up());
-		return Promise.resolve(false);
+		return this.access.refuse(why)?.then(refusal => {
+			if ('granted' in refusal) return refusal.granted;
+			const { renews } = refusal.usedUp;
+			this.say(
+				'agent',
+				renews
+					? m.plan_used_up_until({
+							renews: renews.toLocaleDateString(getLocale()),
+						})
+					: m.plan_used_up(),
+			);
+			return false;
+		});
 	}
 
 	/** Both of the voice model's calls, and what is typed, end up here.
@@ -84,7 +105,7 @@ export class Conversation {
 			const why = String(error);
 			if (this.refused(why)) {
 				this.unsay(answer);
-				throw new Error('It needs signing in, or a plan. The person was told.');
+				throw new Refused();
 			}
 			const stopped = why === 'stopped';
 			this.resay(
@@ -115,10 +136,10 @@ export class Conversation {
 		if (!asked || this.running.value) return false;
 		this.typed.value = '';
 		const line = this.say('person', asked);
-		this.ask('change', asked).catch(() => {
-			// What a plan was offered for is still there to send once it is
-			// bought.
-			if (!this.access.offering.value) return;
+		this.ask('change', asked).catch(error => {
+			// What was refused is still there to send once what was missing
+			// is there.
+			if (!(error instanceof Refused)) return;
 			this.unsay(line);
 			this.typed.value = asked;
 		});
@@ -134,36 +155,55 @@ export class Conversation {
 	 * changed. */
 	async introduceRequest() {
 		const { editorId } = this.draft;
-		this.running.value = 'question';
-		const description = this.say('agent', '', 'question');
+		this.running.value = 'introduction';
 		try {
-			this.resay(
-				description,
-				await backend.editor.describeChangeRequest(editorId),
+			const described = await this.introducing('', () =>
+				backend.editor.describeChangeRequest(editorId),
 			);
-		} catch (error) {
-			const why = String(error);
-			if (this.refused(why)) this.unsay(description);
-			else this.resay(description, m.editor_failed({ why }));
-		}
-		this.running.value = 'change';
-		const resolving = this.say('agent', m.editor_changing(), 'change');
-		try {
-			const resolved = await backend.editor.resolveConflicts(editorId);
-			if (resolved.change) {
-				this.resay(resolving, resolved.change.said);
-				this.draft.took(resolved.change);
+			if (described === 'refused') return;
+			if (described !== 'failed') this.resay(described.line, described.done);
+			const resolved = await this.introducing(m.editor_changing(), () =>
+				backend.editor.resolveConflicts(editorId),
+			);
+			if (resolved === 'refused' || resolved === 'failed') return;
+			const { line, done } = resolved;
+			if (done.change) {
+				this.resay(line, done.change.said);
+				this.draft.took(done.change);
 			} else {
-				this.unsay(resolving);
+				this.unsay(line);
 			}
-			if (resolved.leftOut.length > 0) {
-				const files = resolved.leftOut.join(', ');
+			if (done.leftOut.length > 0) {
+				const files = done.leftOut.join(', ');
 				this.say('agent', m.editor_request_left_out({ files }));
 			}
-		} catch (error) {
-			this.resay(resolving, m.editor_failed({ why: String(error) }));
 		} finally {
 			this.running.value = undefined;
+		}
+	}
+
+	/** One step of introducing a change request, on a line that says
+	 * `saying` while it runs. A step the gateway refused runs again once
+	 * what was missing is there; `refused` if it stays missing, and the rest
+	 * of the introduction would be refused too. */
+	private async introducing<T>(
+		saying: string,
+		step: () => Promise<T>,
+	): Promise<{ line: number; done: T } | 'failed' | 'refused'> {
+		for (;;) {
+			const line = this.say('agent', saying, 'introduction');
+			try {
+				return { line, done: await step() };
+			} catch (error) {
+				const why = String(error);
+				const granted = this.refused(why);
+				if (!granted) {
+					this.resay(line, m.editor_failed({ why }));
+					return 'failed';
+				}
+				this.unsay(line);
+				if (!(await granted)) return 'refused';
+			}
 		}
 	}
 }
