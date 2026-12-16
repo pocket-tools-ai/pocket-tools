@@ -11,9 +11,12 @@ describe('the tool editor, talked and typed to', () => {
 	let app: App;
 
 	before(async () => {
-		// A change asked for in green keeps running, for it to be stopped.
+		// A change asked for in green keeps running, for it to be stopped. The
+		// whole request is matched: the editor's instructions say "verdict".
 		model = await startCodingModel(asked =>
-			asked.includes('verd') ? undefined : 'De moment no he canviat res.',
+			asked.includes('Fes el fons verd')
+				? undefined
+				: 'De moment no he canviat res.',
 		);
 		process.env.AGENT_GATEWAY_URL = model.url;
 	});

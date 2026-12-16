@@ -62,8 +62,9 @@ describe('a change someone asks the author for, from editing to everyone having 
 		return again;
 	};
 
+	// The name alone: a change request's badge is on the same tile.
 	const tileName = async (app: App) =>
-		(await app.$('tool-tile').getText()).trim();
+		(await app.$('tool-tile').$('.name').getText()).trim();
 
 	/** The page of the app's only tool, as the version it runs has it. */
 	async function toolText(app: App): Promise<string> {
