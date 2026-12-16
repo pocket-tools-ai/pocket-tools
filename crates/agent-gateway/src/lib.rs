@@ -126,7 +126,8 @@ pub fn router(config: Config) -> Router {
         .clone()
         .map(|paying| Arc::new(credits::Plans::new(paying, http.clone())));
     let coding = Router::new()
-        .route("/coding/messages", post(coding::messages))
+        // Where the Messages API's clients call it, `?beta=true` or not.
+        .route("/v1/messages", post(coding::messages))
         .layer(limited(config.coding_calls));
     let others = Router::new()
         .route("/voice/live", get(voice::live))
