@@ -12,7 +12,7 @@ use tool_store::{Logs, StoreError, ToolStore, Topic};
 
 use crate::{
     Blobs, Envelope, ToolNodeError,
-    envelope::draft,
+    envelope::{draft, take_in_envelope},
     ephemeral::Ephemeral,
     open_topic::{EphemeralPublisher, OpenTopic, OpenTopics, ephemeral_stream, send_ephemeral},
     relay::NodeRelay,
@@ -47,6 +47,7 @@ impl ToolTopics {
                 self.store.clone(),
                 topic.id,
                 operations,
+                take_in_envelope,
             ));
             let (short_lived, heard) = ephemeral_stream(&self.p2panda, &topic.id).await?;
             open.attach(self.ephemeral.listen(topic.clone(), heard));
@@ -164,7 +165,15 @@ impl ToolTopic {
         let id = self.id();
         let envelope = draft(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.operations.publish(envelope.clone());
-        publish_and_take_in(&topics.store, &topics.relay, &id, &envelope, publishing).await
+        publish_and_take_in(
+            &topics.store,
+            &topics.relay,
+            &id,
+            &envelope,
+            take_in_envelope,
+            publishing,
+        )
+        .await
     }
 
     /// Sends a short-lived message to whoever has the tool open on the topic.

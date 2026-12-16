@@ -4,10 +4,7 @@ use serde_json::Value;
 use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId, WrittenOp};
 use tool_store::{Draft, ReceivedOp, StoreError, ToolStore};
 
-use crate::{
-    p2panda_ids::{author, op_hash},
-    take_in::TakenIn,
-};
+use crate::p2panda_ids::{author, op_hash};
 
 /// The body of every operation of the tool's own topics. Author, sequence
 /// number, timestamp and hash come from the signed header around it.
@@ -25,31 +22,29 @@ pub struct Envelope {
     pub rules: RulesHash,
 }
 
-impl TakenIn for Envelope {
-    fn take_in(
-        &self,
-        store: &ToolStore,
-        topic_id: &TopicId,
-        signed_with: &Header,
-    ) -> Result<(), StoreError> {
-        let envelope = self.clone();
-        let received = ReceivedOp {
-            seq: u64::from(signed_with.seq_num),
-            deps: envelope.deps,
-            op: Op {
-                hash: op_hash(signed_with),
-                timestamp: signed_with.extensions.timestamp().into(),
-                written: WrittenOp {
-                    author: author(&signed_with.verifying_key),
-                    op_type: envelope.op_type,
-                    payload: envelope.payload,
-                    blobs: envelope.blobs,
-                    rules: envelope.rules,
-                },
+pub(crate) fn take_in_envelope(
+    store: &ToolStore,
+    topic_id: &TopicId,
+    envelope: &Envelope,
+    signed_with: &Header,
+) -> Result<(), StoreError> {
+    let envelope = envelope.clone();
+    let received = ReceivedOp {
+        seq: u64::from(signed_with.seq_num),
+        deps: envelope.deps,
+        op: Op {
+            hash: op_hash(signed_with),
+            timestamp: signed_with.extensions.timestamp().into(),
+            written: WrittenOp {
+                author: author(&signed_with.verifying_key),
+                op_type: envelope.op_type,
+                payload: envelope.payload,
+                blobs: envelope.blobs,
+                rules: envelope.rules,
             },
-        };
-        store.receive(topic_id, &received)
-    }
+        },
+    };
+    store.receive(topic_id, &received)
 }
 
 /// What `author` is about to publish in one of the tool's own topics, if

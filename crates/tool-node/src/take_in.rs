@@ -15,23 +15,17 @@ use crate::{
     relay::NodeRelay,
 };
 
-pub(crate) trait TakenIn: Payload {
-    /// The same operation can come more than once: when it is published and
-    /// again when it comes back through the topic, and again after a crash.
-    /// A second time changes nothing.
-    fn take_in(
-        &self,
-        store: &ToolStore,
-        topic_id: &TopicId,
-        signed_with: &Header,
-    ) -> Result<(), StoreError>;
-}
+// The same operation can come more than once: when it is published and
+// again when it comes back through the topic, and again after a crash. A
+// second time changes nothing.
+pub(crate) type TakeIn<M> = fn(&ToolStore, &TopicId, &M, &Header) -> Result<(), StoreError>;
 
 /// Until the task it gives is aborted.
-pub(crate) fn take_in_what_arrives<M: TakenIn>(
+pub(crate) fn take_in_what_arrives<M: Payload>(
     store: ToolStore,
     topic_id: TopicId,
     mut events: impl Stream<Item = StreamEvent<M>> + Send + Unpin + 'static,
+    take_in: TakeIn<M>,
 ) -> AbortHandle {
     let taking_in = tokio::spawn(async move {
         while let Some(event) = events.next().await {
@@ -40,7 +34,7 @@ pub(crate) fn take_in_what_arrives<M: TakenIn>(
             };
             let header = operation.processed().header();
             // Left unacknowledged, so it comes again at the next start.
-            if let Err(error) = operation.message().take_in(&store, &topic_id, header) {
+            if let Err(error) = take_in(&store, &topic_id, operation.message(), header) {
                 let hash = header.hash();
                 log::warn!("Could not take in {hash} of {topic_id}: {error}");
                 continue;
@@ -56,15 +50,16 @@ pub(crate) fn take_in_what_arrives<M: TakenIn>(
 
 /// Resolves once what was published has been taken in here, so whoever
 /// reads right after sees it.
-pub(crate) async fn publish_and_take_in<M: TakenIn>(
+pub(crate) async fn publish_and_take_in<M: Payload>(
     store: &ToolStore,
     relay: &NodeRelay,
     topic_id: &TopicId,
     message: &M,
+    take_in: TakeIn<M>,
     publishing: impl Future<Output = Result<Published<'_>, ToolNodeError>>,
 ) -> Result<OpHash, ToolNodeError> {
     let published = publishing.await?;
-    message.take_in(store, topic_id, &published.header)?;
+    take_in(store, topic_id, message, &published.header)?;
     drop(published.in_log_order);
     relay.nudge();
     Ok(op_hash(&published.header))

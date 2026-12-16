@@ -58,6 +58,7 @@ impl VersionsTopic {
             &self.relay,
             &self.store.versions_topic_id(),
             &version_op,
+            super::take_in_version,
             publishing,
         )
         .await

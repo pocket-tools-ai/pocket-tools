@@ -27,7 +27,7 @@ use tool_store::{StoreError, ToolStore, Topic};
 
 use crate::{
     Blobs, Envelope, NodeEvent, ToolNodeError, TopicId,
-    envelope::draft,
+    envelope::{draft, take_in_envelope},
     ephemeral::Ephemeral,
     open_topic::Payload,
     p2panda_ids::{author, verifying_key},
@@ -216,6 +216,7 @@ impl ToolSpaces {
             self.store.clone(),
             topic.id,
             operations,
+            take_in_envelope,
         ));
         open.attach(self.tell_when_members_change(&space));
         let from_who_may_write =
@@ -297,7 +298,15 @@ impl SpaceTopic {
         }
         let envelope = draft(&spaces.store, &spaces.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.publish(envelope.clone());
-        publish_and_take_in(&spaces.store, &spaces.relay, &id, &envelope, publishing).await
+        publish_and_take_in(
+            &spaces.store,
+            &spaces.relay,
+            &id,
+            &envelope,
+            take_in_envelope,
+            publishing,
+        )
+        .await
     }
 
     /// Sends a short-lived message to whoever has the tool open on the

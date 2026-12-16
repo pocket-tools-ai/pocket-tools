@@ -15,7 +15,7 @@ use crate::{
     open_topic::OpenTopic,
     p2panda_ids::{author, op_hash},
     relay::NodeRelay,
-    take_in::{TakenIn, take_in_what_arrives},
+    take_in::take_in_what_arrives,
 };
 
 /// The topic where the tool's author publishes its versions, and anyone
@@ -39,7 +39,12 @@ impl VersionsTopic {
         let (store, blobs, relay) = (store.clone(), blobs.clone(), relay.clone());
         let topic_id = store.versions_topic_id();
         let (mut topic, operations) = OpenTopic::open(p2panda, topic_id).await?;
-        topic.attach(take_in_what_arrives(store.clone(), topic_id, operations));
+        topic.attach(take_in_what_arrives(
+            store.clone(),
+            topic_id,
+            operations,
+            take_in_version,
+        ));
         Ok(VersionsTopic {
             topic,
             store,
@@ -79,20 +84,18 @@ impl VersionsTopic {
     }
 }
 
-impl TakenIn for VersionOp {
-    fn take_in(
-        &self,
-        store: &ToolStore,
-        // Every one of them is of the tool's one versions topic.
-        _: &TopicId,
-        signed_with: &Header,
-    ) -> Result<(), StoreError> {
-        store.receive_version(&ReceivedVersionOp {
-            hash: op_hash(signed_with),
-            author: author(&signed_with.verifying_key),
-            seq: u64::from(signed_with.seq_num),
-            timestamp: signed_with.extensions.timestamp().into(),
-            op: self.clone(),
-        })
-    }
+fn take_in_version(
+    store: &ToolStore,
+    // Every one of them is of the tool's one versions topic.
+    _: &TopicId,
+    version_op: &VersionOp,
+    signed_with: &Header,
+) -> Result<(), StoreError> {
+    store.receive_version(&ReceivedVersionOp {
+        hash: op_hash(signed_with),
+        author: author(&signed_with.verifying_key),
+        seq: u64::from(signed_with.seq_num),
+        timestamp: signed_with.extensions.timestamp().into(),
+        op: version_op.clone(),
+    })
 }
