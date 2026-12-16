@@ -4,11 +4,14 @@ version = "0.1.0"
 edition = "2024"
 
 [lib]
-# cdylib is the WebAssembly the store-operations Edge Function loads
-# (`just build-store-operations`); rlib is for the tests.
+# cdylib is the WebAssembly the store-operations and store-blob Edge
+# Functions load (`just build-store-operations`); rlib is for the tests.
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+# Checks a blob's verified streaming encoding the way iroh-blobs makes it.
+bao-tree = { version = "0.17", default-features = false }
+blake3 = "1"
 # What a header's extensions decode to when read as the CBOR they are.
 cbor-core = { version = "0.10.1", features = ["serde"] }
 p2panda-core = { workspace = true }

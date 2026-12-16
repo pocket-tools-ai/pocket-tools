@@ -3,15 +3,25 @@
 The app runs no server of its own for syncing. Its relay, which holds
 operations and the blobs they name for devices that are not online at the
 same time, is a Supabase project: a table of operations, one of how far each
-log goes, two database functions to store and read them, and a public bucket
-of blobs, all in `supabase/migrations`; and the `store-operations` Edge
-Function, in `supabase/functions`, the only way a device stores operations.
-It keeps an operation only once p2panda's own checks
-(`crates/relay-verifier`, built to WebAssembly) find it signed by the author
-its header names, over the body it comes with; it keeps it at the log and
-sequence number its header says, and only as the next one of its log, so a
-log has no gaps. Every device still checks what it takes in, and blobs in
-private topics are encrypted before they leave it.
+log goes, the database functions that store and read them, and a public
+bucket of blobs, all in `supabase/migrations`; and two Edge Functions, in
+`supabase/functions`, the only ways a device stores anything:
+
+- `store-operations` keeps an operation only once p2panda's own checks
+  (`crates/relay-verifier`, built to WebAssembly) find it signed by the
+  author its header names, over the body it comes with, and of the topic it
+  is sent in; it keeps it at the log and sequence number its header says,
+  only as the next one of its log and linked to the one before it, so a log
+  has no gaps and no forks. A log it refuses is refused from that operation
+  on, and the answer says which and why; every other log is kept.
+- `store-blob` keeps a blob only once its verified streaming encoding
+  matches the hash it is stored under, so nobody can take a blob's name
+  first with other bytes.
+
+Every log change is numbered, so a device asks only what changed since it
+last asked about each topic it has open, not how far every log goes. Every
+device still checks what it takes in, and blobs in private topics are
+encrypted before they leave it.
 
 You need the `supabase` CLI and the Rust toolchain, which the dev shell has,
 and Docker running, which `supabase functions deploy` bundles the function
@@ -22,25 +32,43 @@ in.
 2. Run `just deploy`. It runs, in order:
    - `just build-store-operations`: builds `crates/relay-verifier` for
      `wasm32-unknown-unknown` and copies it to
-     `supabase/functions/store-operations/verify.wasm`, which is not
-     committed;
-   - `supabase db push`: applies the migrations, the last of which lets
-     only the function's key store operations;
-   - `supabase functions deploy store-operations`: uploads the function with
-     `verify.wasm`, and without checking for a JWT, as `supabase/config.toml`
-     says, since devices call it with the publishable key.
+     `supabase/functions/_shared/verify.wasm`, which is not committed;
+   - `supabase db push`: applies the migrations, which let only the
+     functions' key store operations and blobs. The one of 2026-12-17 empties
+     the tables of operations and logs, as what they held has no hashes to
+     link logs by;
+   - `supabase functions deploy store-operations` and
+     `supabase functions deploy store-blob`: upload the functions with
+     `verify.wasm`, and without checking for a JWT, as
+     `supabase/config.toml` says, since devices call them with the
+     publishable key.
 
-   The function reaches the database with the `SUPABASE_URL` and
-   `SUPABASE_SERVICE_ROLE_KEY` Supabase gives every function; there is no
-   secret to set.
+   The functions reach the database and the bucket with the `SUPABASE_URL`
+   and `SUPABASE_SERVICE_ROLE_KEY` Supabase gives every function; there is
+   no secret to set. Deploy the migrations and both functions together: a
+   device of this version stores through them, and the old functions call
+   database functions the migration drops.
 3. Set `SUPABASE_URL` and `SUPABASE_KEY` in `.env.production` to the
    project's URL and its publishable key. The app is built with them; the
    key is public, like an anon key.
 
-To redeploy only the function after changing it or the verifier:
-`just build-store-operations && supabase functions deploy store-operations`.
+To redeploy only the functions after changing them or the verifier:
+`just build-store-operations && supabase functions deploy store-operations
+&& supabase functions deploy store-blob`.
 
 Nothing the relay keeps expires: an install link keeps working.
+
+Nothing limits how often anyone asks or stores yet. A device asks
+`changed_logs` once per round, at most every 2 s while things change and
+every 30 s while they don't, and pushes only what the relay lacks; but
+anyone with the publishable key can call the functions as often as they
+like, and every operation and blob is kept for good. Before opening the
+relay to strangers, limit them: Supabase's API gateway has no per-IP rate
+limit for PostgREST or Edge Functions, so either put the project behind a
+proxy that limits by IP (Cloudflare's rate limiting rules in front of a
+custom domain), or have each Edge Function count requests per IP and per
+topic in a table and refuse past a limit, and move `changed_logs` and
+`operations_above` behind an Edge Function so they are counted too.
 
 Devices that are online together also reach each other directly: on the
 local network through mDNS, and over the internet through an iroh relay,

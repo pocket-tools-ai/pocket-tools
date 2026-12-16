@@ -8,10 +8,11 @@ mod dev 'scripts/dev.just'
 # run and build the app on an android phone
 mod android 'scripts/android.just'
 
-# apply supabase/migrations to the Supabase project linked with `supabase link`, then deploy the store-operations function (e.g. ENV=production just deploy)
+# apply supabase/migrations to the Supabase project linked with `supabase link`, then deploy the store-operations and store-blob functions (e.g. ENV=production just deploy)
 deploy: build-store-operations
     supabase db push
     supabase functions deploy store-operations
+    supabase functions deploy store-blob
 
 # Show available recipes.
 _default:

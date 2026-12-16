@@ -407,8 +407,12 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
 
-# Reached with the publishable key, which is not a JWT; the function checks
-# every operation it is sent instead of who sends it.
+# Reached with the publishable key, which is not a JWT; each function checks
+# everything it is sent instead of who sends it.
 [functions.store-operations]
 verify_jwt = false
-static_files = ["./functions/store-operations/verify.wasm"]
+static_files = ["./functions/_shared/verify.wasm"]
+
+[functions.store-blob]
+verify_jwt = false
+static_files = ["./functions/_shared/verify.wasm"]

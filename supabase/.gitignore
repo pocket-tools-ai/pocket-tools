@@ -8,4 +8,4 @@
 .env.*.local
 
 # Built by `just build-store-operations`
-functions/store-operations/verify.wasm
+functions/_shared/verify.wasm

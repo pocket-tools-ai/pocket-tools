@@ -1,5 +1,6 @@
--- The relay: dumb storage of every topic's logs and of blobs, so devices that
--- are never online together still catch up. It checks nothing; every device
+-- The relay: storage of every topic's logs and of blobs, so devices that are
+-- never online together still catch up. What it checks before keeping
+-- anything, later migrations and the Edge Functions add; every device still
 -- checks what it takes in.
 
 create table public.operations (
@@ -121,8 +122,8 @@ grant execute on function public.store_operations(jsonb) to anon, authenticated;
 grant execute on function public.sync_operations(jsonb) to anon, authenticated;
 
 -- Blobs, named by their BLAKE3 hash and kept in their verified streaming
--- (BAO) encoding: 16 MiB of data and its tree. Anyone reads them; anyone adds
--- one, but nobody replaces or removes it.
+-- (BAO) encoding: 16 MiB of data and its tree. Anyone reads them; nobody
+-- replaces or removes one.
 insert into storage.buckets (id, name, public, file_size_limit)
 values ('blobs', 'blobs', true, 17 * 1024 * 1024)
 on conflict (id) do nothing;
