@@ -17,6 +17,7 @@ const ROOT = path.resolve(import.meta.dirname, '../..');
 const TARGET = process.env.CARGO_TARGET_DIR ?? path.join(ROOT, 'target');
 const BINARY = path.join(TARGET, 'debug', 'einesdebutxaca');
 export const UI_TIMEOUT = 20_000;
+const QUIT_TIMEOUT = 10_000;
 
 /** One person's app on their device, driven through the WebDriver server the
  * e2e build embeds. */
@@ -92,8 +93,22 @@ export class App {
 
 	async quit() {
 		await this.browser.deleteSession().catch(() => {});
-		const exited = new Promise(resolve => this.process.once('exit', resolve));
+		// An app that already exited never says so again.
+		const gone = () =>
+			this.process.exitCode !== null || this.process.signalCode !== null;
+		if (gone()) return;
+		const exited = new Promise<boolean>(resolve =>
+			this.process.once('exit', () => resolve(true)),
+		);
+		const within = (ms: number) =>
+			Promise.race([
+				exited,
+				new Promise<boolean>(resolve => setTimeout(resolve, ms, false)),
+			]);
 		this.process.kill();
-		await exited;
+		if (await within(QUIT_TIMEOUT)) return;
+		this.process.kill('SIGKILL');
+		if (!(await within(QUIT_TIMEOUT)) && !gone())
+			throw new Error('the app never quit');
 	}
 }

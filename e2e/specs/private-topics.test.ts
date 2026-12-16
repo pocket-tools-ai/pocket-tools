@@ -70,6 +70,14 @@ describe('a private topic, between the people in it', () => {
 	});
 
 	step('someone removed gets nothing written after', async () => {
+		// Another list the two still share, to know when what Marta writes
+		// after has reached Joan.
+		const ourList = (await callTool(marta, 'createSpace', 'lists')) as string;
+		await callTool(joan, 'joinSpace', 'lists', ourList);
+		const joansBundle = (await callTool(joan, 'myKeyBundle')) as string;
+		await callTool(marta, 'addMember', ourList, joansBundle, 'write');
+		await untilMembers(joan, ourList, 2);
+
 		await callTool(marta, 'removeMember', martasList, joansId);
 		await untilMembers(marta, martasList, 1);
 		await addItem(marta, martasList, 'només per a mi');
@@ -78,8 +86,8 @@ describe('a private topic, between the people in it', () => {
 			'pastís',
 			'regal per la Laia',
 		]);
-		// Long enough for anything that could still arrive to arrive.
-		await new Promise(resolve => setTimeout(resolve, 10_000));
+		await addItem(marta, ourList, 'per a tots dos');
+		await untilTexts(joan, ourList, ['per a tots dos']);
 		assert.deepEqual(await texts(joan, joansList), [
 			'pastís',
 			'regal per la Laia',
