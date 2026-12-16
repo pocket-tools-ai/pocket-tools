@@ -4,6 +4,7 @@
 
 use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
 
+use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use p2panda::Topic;
 use serde_json::json;
 use supabase_relay::Supabase;
@@ -122,6 +123,52 @@ async fn supabase_answers_only_where_it_differs_from_the_device() {
         .unwrap();
     assert_eq!(lacking.differing, BTreeMap::from([(only_here, None)]));
     assert!(lacking.operations.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "needs a local Supabase"]
+async fn a_row_that_is_not_the_operation_of_its_place_is_left_out() {
+    let martas_dir = tempfile::tempdir().unwrap();
+    let martas = Credentials::generate();
+    let (marta, _) = open_list(martas_dir.path(), &martas, &martas).await;
+    let items = marta.topic("items", "").await.unwrap();
+    items
+        .publish("add-item", json!({ "text": "pomes" }), vec![])
+        .await
+        .unwrap();
+    marta.close_once_delivered(Duration::from_secs(10)).await;
+
+    let supabase = supabase();
+    let whole_topic = async |topic: Topic| {
+        let asked = BTreeMap::from([(topic, Heights::new())]);
+        supabase.sync(&asked).await.unwrap().remove(&topic).unwrap()
+    };
+    let martas_topic = Topic::from(*items.id().as_bytes());
+    let written = whole_topic(martas_topic).await.operations.remove(0);
+    let (log, seq) = (written.log(), written.seq());
+
+    // Anyone stores anything: here Marta's operation one place above its
+    // own, and at its own place bytes that are no operation.
+    let someones_topic = Topic::from(*BlobHash::of(&unique_bytes(32)).as_bytes());
+    let header = BASE64.encode(written.header_bytes());
+    let stored = reqwest::Client::new()
+        .post(format!(
+            "{}/rest/v1/rpc/store_operations",
+            std::env::var("SUPABASE_URL").unwrap()
+        ))
+        .header("apikey", std::env::var("SUPABASE_KEY").unwrap())
+        .json(&json!({ "operations": { (someones_topic.to_hex()): [
+            { "log": log.to_string(), "seq": seq, "header": BASE64.encode(b"no header"), "body": null },
+            { "log": log.to_string(), "seq": seq + 1, "header": header, "body": null },
+        ] } }))
+        .send()
+        .await
+        .unwrap();
+    assert!(stored.status().is_success());
+
+    let synced = whole_topic(someones_topic).await;
+    assert_eq!(synced.differing, BTreeMap::from([(log, Some(seq + 1))]));
+    assert!(synced.operations.is_empty());
 }
 
 fn list_tool_of(author: Author) -> Arc<Tool> {

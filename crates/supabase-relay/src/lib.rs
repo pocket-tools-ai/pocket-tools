@@ -73,9 +73,19 @@ impl From<&RelayedOperation> for StoredOperation {
 }
 
 impl StoredOperation {
-    fn decode(&self) -> Result<RelayedOperation, anyhow::Error> {
+    // Anyone may store anything at any place. A node counts as held the
+    // place an operation's header names, so one kept at another place would
+    // have it ask for the same row without end.
+    fn operation_of_its_place(&self) -> Result<RelayedOperation, anyhow::Error> {
         let body = self.body.as_ref().map(|body| body.0.as_slice());
-        RelayedOperation::from_bytes(&self.header.0, body)
+        let operation = RelayedOperation::from_bytes(&self.header.0, body)?;
+        anyhow::ensure!(
+            operation.log() == self.log && operation.seq() == self.seq,
+            "its header is of {} of log {}",
+            operation.seq(),
+            operation.log()
+        );
+        Ok(operation)
     }
 }
 
@@ -165,12 +175,22 @@ impl OperationRelay for Supabase {
         Ok(answers
             .into_iter()
             .map(|(topic, answer)| {
-                // Anyone may store anything: what does not even decode is left
-                // out, and every device checks the rest.
+                // One row that is no operation must not keep the rest from
+                // arriving; every device checks what does arrive.
                 let operations = answer
                     .operations
                     .iter()
-                    .filter_map(|stored| stored.decode().ok())
+                    .filter_map(|stored| match stored.operation_of_its_place() {
+                        Ok(operation) => Some(operation),
+                        Err(error) => {
+                            log::warn!(
+                                "Left out what the relay holds at {} of log {} of topic {topic}: {error}",
+                                stored.seq,
+                                stored.log
+                            );
+                            None
+                        }
+                    })
                     .collect();
                 let synced = Synced {
                     differing: answer.differing,
