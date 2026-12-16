@@ -18,7 +18,11 @@ function stopping(listening: Promise<UnlistenFn>) {
 /** What the app answers when a tool in its sandbox calls the tool API.
  * Which calls there are is the app's to know: they go through as made. */
 export class ToolApi {
-	constructor(private target: Target) {}
+	private target: Target;
+
+	constructor(target: Target) {
+		this.target = target;
+	}
 
 	call(method: string, args: unknown[]): Promise<unknown> {
 		// Whatever a tool passes crossed into this window as a message, so

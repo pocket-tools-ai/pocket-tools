@@ -39,7 +39,7 @@
 	$effect(() => {
 		if (toolOfThisWindow) return;
 		const catchUp = () =>
-			backend
+			backend.tools
 				.catchUpOnChangeRequests()
 				.catch(error => console.error('Could not catch up', error));
 		const onVisible = () => {

@@ -39,8 +39,8 @@
 	} from '../lib/tool-actions';
 	import { useSignal } from '../lib/use-signal';
 
-	const tools = useSignal(() => backend.tools.value);
-	const changeRequests = useSignal(() => backend.changeRequests.value);
+	const tools = useSignal(() => backend.personal.tools.value);
+	const changeRequests = useSignal(() => backend.tools.changeRequests.value);
 
 	let toolOfTheMenu = $state<Tool>();
 
@@ -66,11 +66,10 @@
 	/** A tool is made in the tool editor, by talking: it begins there from
 	 * nothing, under a name that holds its place until it has one. */
 	async function createByTalking() {
-		const name = m.editor_new_tool_name();
-		const editorId = await orTellWhy(m.editor_open_failed(), () =>
-			backend.createInEditor(name),
+		const opened = await orTellWhy(m.editor_open_failed(), () =>
+			backend.editor.create(m.editor_new_tool_name()),
 		);
-		if (editorId) showEditor(editorId, name, { fresh: true });
+		if (opened) showEditor(opened);
 	}
 
 	const isToolFile = (path: string) => path.endsWith('.tool');

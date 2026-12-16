@@ -52,6 +52,29 @@ impl From<StandInError> for EditorsError {
     }
 }
 
+/// Whose draft an editor's is, which decides what being done makes of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum EditorMode {
+    /// A tool that begins here, from nothing.
+    Creating,
+    /// The author's own tool.
+    Editing,
+    /// Someone else's tool: what is done here is suggested to its author.
+    Suggesting,
+    /// A change request its author tries, to accept or decline.
+    TryingRequest,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenedEditor {
+    pub editor_id: String,
+    /// What the draft calls the tool as the editor opens.
+    pub name: String,
+    pub mode: EditorMode,
+}
+
 /// What became of a draft when the person was done.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -210,8 +233,10 @@ impl Editors {
         editor: Editor,
         backend: StandIn,
         change_request: Option<(TriedRequest, Vec<Conflict>)>,
-    ) -> String {
+        mode: EditorMode,
+    ) -> OpenedEditor {
         let (change_request, conflicts) = change_request.unzip();
+        let name = editor.draft.name();
         let session = Session {
             tool_id,
             change_request,
@@ -223,24 +248,32 @@ impl Editors {
             stop: Notify::new(),
         };
         locked(&self.sessions).insert(editor_id.clone(), Arc::new(session));
-        editor_id
+        OpenedEditor {
+            editor_id,
+            name,
+            mode,
+        }
     }
 
     /// Starts editing the tool as this device runs it: a draft of its files,
-    /// on a copy of its data. Gives the editor's id.
-    pub async fn open(&self, tools: &Tools, tool_id: NetworkId) -> Result<String, EditorsError> {
+    /// on a copy of its data.
+    pub async fn open(
+        &self,
+        tools: &Tools,
+        tool_id: NetworkId,
+    ) -> Result<OpenedEditor, EditorsError> {
         self.open_on(tools, tool_id, None).await
     }
 
     /// Starts trying a change request on the tool, as its author: the draft
     /// is the request brought onto the newest version, on a copy of the
-    /// tool's data. Gives the editor's id.
+    /// tool's data.
     pub async fn open_change_request(
         &self,
         tools: &Tools,
         tool_id: NetworkId,
         change_request: OpHash,
-    ) -> Result<String, EditorsError> {
+    ) -> Result<OpenedEditor, EditorsError> {
         self.model()?;
         let bundles = tools
             .change_request_bundles(tool_id, change_request)
@@ -257,12 +290,19 @@ impl Editors {
         tools: &Tools,
         tool_id: NetworkId,
         change_request: Option<TriedRequest>,
-    ) -> Result<String, EditorsError> {
+    ) -> Result<OpenedEditor, EditorsError> {
         let model = self.model()?;
         let running = tools.get(tool_id).await?;
         if running.genesis().is_none() {
             return Err(ToolsError::Refused("this tool is nobody's yet".to_string()).into());
         }
+        let mode = if change_request.is_some() {
+            EditorMode::TryingRequest
+        } else if tools.is_author(&running)? {
+            EditorMode::Editing
+        } else {
+            EditorMode::Suggesting
+        };
         let me = tools.me()?;
         let data = tools.data(tool_id).await?;
         let mut backend = StandIn::on_a_copy(me, running.clone(), data.store)?;
@@ -296,13 +336,24 @@ impl Editors {
             }
         };
         let editor = Editor::new(model, renderer, draft);
-        Ok(self.start(editor_id, Some(tool_id), editor, backend, change_request))
+        let mut opened = self.start(
+            editor_id,
+            Some(tool_id),
+            editor,
+            backend,
+            change_request,
+            mode,
+        );
+        // A request may leave the draft's manifest unreadable.
+        if opened.name.is_empty() {
+            opened.name = running.manifest.name.clone();
+        }
+        Ok(opened)
     }
 
     /// Starts editing a tool that does not exist yet: a blank one called
     /// `name`, with no data. It becomes a tool only when the person is done.
-    /// Gives the editor's id.
-    pub async fn create(&self, tools: &Tools, name: &str) -> Result<String, EditorsError> {
+    pub async fn create(&self, tools: &Tools, name: &str) -> Result<OpenedEditor, EditorsError> {
         let model = self.model()?;
         let blank = blank(&tool_name(name)?);
         let backend = StandIn::of_a_new_tool(tools.me()?, blank.clone())?;
@@ -312,7 +363,7 @@ impl Editors {
         let renderer = self.renders.for_editor(&editor_id);
         let draft = Draft::of(running).with_placeholder_name();
         let editor = Editor::new(model, renderer, draft);
-        Ok(self.start(editor_id, None, editor, backend, None))
+        Ok(self.start(editor_id, None, editor, backend, None, EditorMode::Creating))
     }
 
     /// Calls the draft `name`, at once, also while a change runs: then it is

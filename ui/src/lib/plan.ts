@@ -46,7 +46,7 @@ export async function findPlan(): Promise<boolean> {
 	} catch {
 		// No store to ask: a computer.
 	}
-	if (plan) await backend.handOverPlan(plan).catch(() => {});
+	if (plan) await backend.gateway.handOverPlan(plan).catch(() => {});
 	return plan !== undefined;
 }
 
@@ -73,5 +73,5 @@ export async function buyPlan(): Promise<void> {
 	if (!plan) throw new Error('The store has not let the purchase through');
 	// Google Play gives back what nobody acknowledged within three days.
 	if (!bought.isAcknowledged) await acknowledgePurchase(bought.purchaseToken);
-	await backend.handOverPlan(plan);
+	await backend.gateway.handOverPlan(plan);
 }

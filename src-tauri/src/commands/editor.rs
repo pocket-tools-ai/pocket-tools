@@ -6,32 +6,32 @@ use tool::{NetworkId, OpHash};
 
 use super::CommandError;
 use crate::{
-    editors::{Editors, Finished, Resolved},
+    editors::{Editors, Finished, OpenedEditor, Resolved},
     renders::PageShown,
     tools::Tools,
 };
 
 /// Starts editing the tool, on a draft of the version this device runs and
-/// a copy of its data. Resolves with the editor's id.
+/// a copy of its data.
 #[tauri::command]
 #[specta::specta]
 pub async fn open_editor(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     tool_id: NetworkId,
-) -> Result<String, CommandError> {
+) -> Result<OpenedEditor, CommandError> {
     Ok(editors.open(&tools, tool_id).await?)
 }
 
 /// Starts editing a blank tool called `name`, which becomes a tool when the
-/// person is done. Resolves with the editor's id.
+/// person is done.
 #[tauri::command]
 #[specta::specta]
 pub async fn create_in_editor(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     name: String,
-) -> Result<String, CommandError> {
+) -> Result<OpenedEditor, CommandError> {
     Ok(editors.create(&tools, &name).await?)
 }
 
@@ -99,7 +99,7 @@ pub fn discard_editing(editors: State<'_, Editors>, editor_id: String) {
 
 /// Starts trying a change request on the tool, as its author: a draft that is
 /// the request brought onto the newest version, on a copy of the tool's
-/// data. Resolves with the editor's id.
+/// data.
 #[tauri::command]
 #[specta::specta]
 pub async fn open_change_request(
@@ -107,7 +107,7 @@ pub async fn open_change_request(
     tools: State<'_, Tools>,
     tool_id: NetworkId,
     change_request: OpHash,
-) -> Result<String, CommandError> {
+) -> Result<OpenedEditor, CommandError> {
     Ok(editors
         .open_change_request(&tools, tool_id, change_request)
         .await?)

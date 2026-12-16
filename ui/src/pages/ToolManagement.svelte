@@ -41,8 +41,8 @@
 	} = $props();
 
 	const toolId = $derived(f7route.params.toolId);
-	const tools = useSignal(() => backend.tools.value);
-	const changeRequests = useSignal(() => backend.changeRequests.value);
+	const tools = useSignal(() => backend.personal.tools.value);
+	const changeRequests = useSignal(() => backend.tools.changeRequests.value);
 	const tool = $derived($tools.find(tool => tool.id === toolId));
 	const requests = $derived($changeRequests[toolId]);
 
@@ -84,26 +84,12 @@
 
 	/** Opens the request in the tool editor, on the newest version. */
 	async function tryOut(request: ChangeRequestInfo) {
-		const editorId = await withPreloader(
+		const opened = await withPreloader(
 			m.change_request_opening(),
 			m.change_request_open_failed(),
-			() => backend.openChangeRequest(toolId, request.hash),
+			() => backend.editor.openChangeRequest(toolId, request.hash),
 		);
-		if (editorId) {
-			const name = (await draftName(editorId)) ?? tool?.name ?? '';
-			showEditor(editorId, name, { request: true });
-		}
-	}
-
-	/** What the draft calls the tool: the request may rename it. */
-	async function draftName(editorId: string): Promise<string | undefined> {
-		try {
-			const response = await fetch(backend.draftUrl(editorId, 'manifest.json'));
-			const manifest: { name?: string } = await response.json();
-			return manifest.name;
-		} catch {
-			return undefined;
-		}
+		if (opened) showEditor(opened);
 	}
 
 	function sent(request: ChangeRequestInfo) {

@@ -49,15 +49,15 @@ export const commands = {
 	takeOpenedFiles: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("take_opened_files", undefined, options),
 	/**
 	 *  Starts editing the tool, on a draft of the version this device runs and
-	 *  a copy of its data. Resolves with the editor's id.
+	 *  a copy of its data.
 	 */
-	openEditor: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("open_editor", { toolId }, options),
+	openEditor: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("open_editor", { toolId }, options),
 	/**
 	 *  Starts trying a change request on the tool, as its author: a draft that is
 	 *  the request brought onto the newest version, on a copy of the tool's
-	 *  data. Resolves with the editor's id.
+	 *  data.
 	 */
-	openChangeRequest: (toolId: string, changeRequest: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("open_change_request", { toolId, changeRequest }, options),
+	openChangeRequest: (toolId: string, changeRequest: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("open_change_request", { toolId, changeRequest }, options),
 	/**
 	 *  Has the coding agent tell the author what the change request the editor
 	 *  tries does, from its files. Changes nothing.
@@ -72,9 +72,9 @@ export const commands = {
 	declineChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("decline_change_request", { editorId }, options),
 	/**
 	 *  Starts editing a blank tool called `name`, which becomes a tool when the
-	 *  person is done. Resolves with the editor's id.
+	 *  person is done.
 	 */
-	createInEditor: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("create_in_editor", { name }, options),
+	createInEditor: (name: string, options?: InvokeOptions) => __TAURI_INVOKE<OpenedEditor>("create_in_editor", { name }, options),
 	/**
 	 *  Gives the draft another name, without asking the coding agent. Resolves
 	 *  with the name as it was kept.
@@ -186,6 +186,17 @@ export type Checked = { kind: "pending"; pendingId: string; name: string; icon: 
 /**  What a command fails with: the error's message, which the frontend shows. */
 export type CommandError = string;
 
+/**  Whose draft an editor's is, which decides what being done makes of it. */
+export type EditorMode = 
+/**  A tool that begins here, from nothing. */
+"creating" | 
+/**  The author's own tool. */
+"editing" | 
+/**  Someone else's tool: what is done here is suggested to its author. */
+"suggesting" | 
+/**  A change request its author tries, to accept or decline. */
+"tryingRequest";
+
 /**
  *  What the UI hears for each short-lived message an open tool receives.
  *  A draft in the tool editor receives none: nobody else is there.
@@ -222,11 +233,25 @@ export type GoogleClient = {
 	secret: string | null,
 };
 
+export type InstalledTool = {
+	id: string,
+	/**
+	 *  None when its files no longer make a tool: it is still listed, so
+	 *  that it can be deleted.
+	 */
+	manifest: Manifest | null,
+};
+
 /**  An operation with where it sits: its log, and its position there, from 0. */
 export type LoggedOp = {
 	logId: string,
 	position: number,
 } & Op;
+
+export type Manifest = {
+	name: string,
+	icon: string,
+};
 
 export type Member = {
 	member: string,
@@ -283,6 +308,13 @@ export type Op = {
 	 *  its own `history/`.
 	 */
 	rules: string,
+};
+
+export type OpenedEditor = {
+	editorId: string,
+	/**  What the draft calls the tool as the editor opens. */
+	name: string,
+	mode: EditorMode,
 };
 
 export type PageFinding = {
