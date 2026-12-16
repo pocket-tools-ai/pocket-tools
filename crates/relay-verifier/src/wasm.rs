@@ -102,7 +102,7 @@ pub unsafe extern "C" fn verify_blob(
     let hash = <[u8; 32]>::try_from(hash).expect("32 bytes");
     let encoded = unsafe { std::slice::from_raw_parts(encoded, encoded_length) };
     match verified_blob(&hash, encoded) {
-        Ok(_) => 0,
+        Ok(()) => 0,
         Err(BlobRefusal::NoSize) => 1,
         Err(BlobRefusal::NotItsHash) => 2,
         Err(BlobRefusal::LongerThanItsSize) => 3,
