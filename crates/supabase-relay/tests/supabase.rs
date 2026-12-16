@@ -228,13 +228,26 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
         .unwrap();
     assert_eq!(refused[0].refusal, Refusal::NotItsBody { seq: 1 });
 
+    // A header whose signature is tampered with still says where it goes,
+    // so only its log is refused; one that cannot be read refuses the request.
     let mut tampered = martas[0].header_bytes();
     let last = tampered.len() - 1;
     tampered[last] ^= 1;
     let answer = post_json_bypassing_the_client(
         "functions/v1/store-operations",
         json!({ "operations": { topic.to_hex(): [
-            { "header": BASE64.encode(tampered), "body": null },
+            { "header": BASE64.encode(&tampered), "body": null },
+        ] } }),
+    )
+    .await;
+    assert_eq!(answer.status(), StatusCode::OK);
+    assert!(answer.text().await.unwrap().contains("not-signed"));
+
+    let unreadable = &martas[0].header_bytes()[..8];
+    let answer = post_json_bypassing_the_client(
+        "functions/v1/store-operations",
+        json!({ "operations": { topic.to_hex(): [
+            { "header": BASE64.encode(unreadable), "body": null },
         ] } }),
     )
     .await;
