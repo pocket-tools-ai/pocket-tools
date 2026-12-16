@@ -14,7 +14,7 @@ use std::{
 use serde::Serialize;
 use serde_json::Value;
 use tokio::sync::Notify;
-use tool::{OpHash, Tool, ToolBundle, api::Member};
+use tool::{NetworkId, OpHash, Tool, ToolBundle, api::Member};
 use tool_editor::{
     Change, Conflict, Draft, Editor, EditorError, Model, StandIn, StandInError, blank,
 };
@@ -22,11 +22,8 @@ use tool_node::Call;
 
 use crate::{
     renders::{AskToRender, PageShown, Renders},
-    tools::{EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime},
+    tools::{EditOutcome, RequestBundles, Tools, ToolsError, kept_name, off_the_runtime},
 };
-
-/// What a new tool's name may be.
-const MAX_NAME_CHARS: usize = 80;
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -58,7 +55,7 @@ impl From<StandInError> for EditorsError {
 pub enum Finished {
     /// It began from nothing: it is a new tool of this device's.
     #[serde(rename_all = "camelCase")]
-    Created { tool_id: String },
+    Created { tool_id: NetworkId },
     /// The author's edit: it is the tool's newest version.
     Published,
     /// Anyone else's: it went to the author as a change request, and runs
@@ -88,7 +85,7 @@ struct TriedRequest {
 
 struct Session {
     /// The tool being edited; none for a tool made from nothing.
-    tool_id: Option<String>,
+    tool_id: Option<NetworkId>,
     /// The change request the draft is, when the author tries one.
     change_request: Option<TriedRequest>,
     /// What of the request is still for the coding agent to bring over.
@@ -144,11 +141,7 @@ fn new_editor_id() -> String {
 }
 
 fn tool_name(asked: &str) -> Result<String, EditorsError> {
-    let name: String = asked.trim().chars().take(MAX_NAME_CHARS).collect();
-    if name.is_empty() {
-        return Err(EditorsError::Refused("a tool needs a name".to_string()));
-    }
-    Ok(name)
+    kept_name(asked).ok_or_else(|| EditorsError::Refused("a tool needs a name".to_string()))
 }
 
 async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
@@ -210,7 +203,7 @@ impl Editors {
     fn start(
         &self,
         editor_id: String,
-        tool_id: Option<String>,
+        tool_id: Option<NetworkId>,
         editor: Editor,
         backend: StandIn,
         change_request: Option<(TriedRequest, Vec<Conflict>)>,
@@ -232,7 +225,7 @@ impl Editors {
 
     /// Starts editing the tool as this device runs it: a draft of its files,
     /// on a copy of its data. Gives the editor's id.
-    pub async fn open(&self, tools: &Tools, tool_id: &str) -> Result<String, EditorsError> {
+    pub async fn open(&self, tools: &Tools, tool_id: NetworkId) -> Result<String, EditorsError> {
         self.open_on(tools, tool_id, None).await
     }
 
@@ -242,7 +235,7 @@ impl Editors {
     pub async fn open_change_request(
         &self,
         tools: &Tools,
-        tool_id: &str,
+        tool_id: NetworkId,
         change_request: OpHash,
     ) -> Result<String, EditorsError> {
         self.model()?;
@@ -259,7 +252,7 @@ impl Editors {
     async fn open_on(
         &self,
         tools: &Tools,
-        tool_id: &str,
+        tool_id: NetworkId,
         change_request: Option<TriedRequest>,
     ) -> Result<String, EditorsError> {
         let model = self.model()?;
@@ -300,8 +293,7 @@ impl Editors {
             }
         };
         let editor = Editor::new(model, renderer, draft);
-        let tool_id = Some(tool_id.to_string());
-        Ok(self.start(editor_id, tool_id, editor, backend, change_request))
+        Ok(self.start(editor_id, Some(tool_id), editor, backend, change_request))
     }
 
     /// Starts editing a tool that does not exist yet: a blank one called
@@ -344,10 +336,11 @@ impl Editors {
         &self,
         editor_id: &str,
         blob: &tool::BlobHash,
-    ) -> Option<crate::tool_protocol::ShownBlob> {
+    ) -> Option<tool_node::ShownBlob> {
         let session = self.session(editor_id).ok()?;
         let (bytes, mime) = session.backend.lock().await.blob(blob)?;
-        Some((bytes, Some(mime)))
+        let mime = Some(mime);
+        Some(tool_node::ShownBlob { bytes, mime })
     }
 
     /// Changes the draft as asked: always an edit, never an answer alone.
@@ -407,7 +400,7 @@ impl Editors {
     /// Turns down the change request the editor tries, and closes it.
     pub async fn decline(&self, tools: &Tools, editor_id: &str) -> Result<(), EditorsError> {
         let session = self.session(editor_id)?;
-        let (Some(tool_id), Some(tried)) = (&session.tool_id, &session.change_request) else {
+        let (Some(tool_id), Some(tried)) = (session.tool_id, &session.change_request) else {
             return Err(not_trying_a_request());
         };
         tools.decline_change_request(tool_id, tried.hash).await?;
@@ -467,7 +460,7 @@ impl Editors {
     ) -> Result<Option<Finished>, EditorsError> {
         let session = self.session(editor_id)?;
         let editor = session.editor.try_lock().map_err(|_| EditorsError::Busy)?;
-        if let (Some(tool_id), Some(tried)) = (&session.tool_id, &session.change_request) {
+        if let (Some(tool_id), Some(tried)) = (session.tool_id, &session.change_request) {
             let draft = editor.draft.files().clone();
             tools
                 .accept_change_request(tool_id, tried.hash, draft)
@@ -480,7 +473,7 @@ impl Editors {
             self.discard(editor_id);
             return Ok(None);
         }
-        let finished = match &session.tool_id {
+        let finished = match session.tool_id {
             Some(tool_id) => match tools.edit(tool_id, editor.draft.files().clone()).await? {
                 EditOutcome::Published { .. } => Finished::Published,
                 EditOutcome::Requested { .. } => Finished::Requested,

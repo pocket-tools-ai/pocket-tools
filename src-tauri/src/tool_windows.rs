@@ -3,6 +3,7 @@
 
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tokio::sync::Mutex;
+use tool::NetworkId;
 
 use crate::tools::Tools;
 
@@ -15,12 +16,12 @@ const TOOL_CLOSED_EVENT: &str = "tool-closed";
 #[derive(Default)]
 pub struct ToolWindows(Mutex<()>);
 
-fn label(tool_id: &str) -> String {
+fn label(tool_id: NetworkId) -> String {
     format!("{LABEL_PREFIX}{tool_id}")
 }
 
 /// Brings the tool's window to the front, opening it if it has none.
-pub async fn show(app: &AppHandle, tool_id: &str, title: &str) -> tauri::Result<()> {
+pub async fn show(app: &AppHandle, tool_id: NetworkId, title: &str) -> tauri::Result<()> {
     let windows = app.state::<ToolWindows>();
     let _opening = windows.0.lock().await;
     if let Some(window) = app.get_webview_window(&label(tool_id)) {
@@ -33,26 +34,25 @@ pub async fn show(app: &AppHandle, tool_id: &str, title: &str) -> tauri::Result<
         .inner_size(420.0, 820.0)
         .build()?;
     let app = app.clone();
-    let tool_id = tool_id.to_string();
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
-            tauri::async_runtime::spawn(release_network(app.clone(), tool_id.clone()));
+            tauri::async_runtime::spawn(release_network(app.clone(), tool_id));
         }
     });
     Ok(())
 }
 
-async fn release_network(app: AppHandle, tool_id: String) {
+async fn release_network(app: AppHandle, tool_id: NetworkId) {
     let windows = app.state::<ToolWindows>();
     let _closing = windows.0.lock().await;
-    if app.get_webview_window(&label(&tool_id)).is_some() {
+    if app.get_webview_window(&label(tool_id)).is_some() {
         return;
     }
-    app.state::<Tools>().close(&tool_id).await;
-    let _ = app.emit(TOOL_CLOSED_EVENT, &tool_id);
+    app.state::<Tools>().close(tool_id).await;
+    let _ = app.emit(TOOL_CLOSED_EVENT, tool_id);
 }
 
-pub fn close(app: &AppHandle, tool_id: &str) {
+pub fn close(app: &AppHandle, tool_id: NetworkId) {
     if let Some(window) = app.get_webview_window(&label(tool_id)) {
         let _ = window.close();
     }

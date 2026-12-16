@@ -10,7 +10,7 @@
 
 use std::{sync::Arc, time::Duration};
 
-use tool::{BundleHash, GenesisNonce, OpHash, Tool, ToolBundle, ToolError};
+use tool::{BundleHash, GenesisNonce, NetworkId, OpHash, Tool, ToolBundle, ToolError};
 use tool_node::MAX_BLOB_BYTES;
 
 use super::{Tools, ToolsError, locked, off_the_runtime};
@@ -25,7 +25,7 @@ impl Tools {
     /// this device's own. One that is someone's must be a version its
     /// author published, which its network says. Gives the id of the tool
     /// if it is installed already.
-    pub async fn check(&self, bundle: ToolBundle) -> Result<Result<Tool, String>, ToolsError> {
+    pub async fn check(&self, bundle: ToolBundle) -> Result<Result<Tool, NetworkId>, ToolsError> {
         let tool = off_the_runtime(move || {
             let tool = bundle.compile()?;
             // Once, here: the versions that follow are its author's to check.
@@ -41,17 +41,16 @@ impl Tools {
         }
         let network = tool.network_id();
         if self.installed(network).is_some() {
-            return Ok(Err(network.to_string()));
+            return Ok(Err(network));
         }
         let tool = Arc::new(tool);
         // Somewhere of its own, gone once the answer is known: nothing of a
         // tool that was only looked at stays on the device.
-        let scratch = format!("checking-{}", uuid::Uuid::new_v4().simple());
         let published = tool_node::published_by_its_author(
             tool.clone(),
             self.files.credentials()?,
             self.blobs.clone(),
-            &self.files.network_dir(&scratch)?,
+            &self.files.passing_network_dir()?,
             self.relays.clone(),
             self.iroh_relay.clone(),
             VERSIONS_TIMEOUT,
@@ -69,7 +68,7 @@ impl Tools {
     /// Installs a checked tool; gives its id. One that was nobody's becomes
     /// this device's: it gets its genesis, which the tool is named after
     /// from then on, and it is published as its first version.
-    pub async fn install(&self, checked: Tool) -> Result<String, ToolsError> {
+    pub async fn install(&self, checked: Tool) -> Result<NetworkId, ToolsError> {
         let _changing = self.changing.lock().await;
         let joining = checked.genesis().is_some();
         let tool = if joining {
@@ -81,7 +80,7 @@ impl Tools {
         };
         let network = tool.network_id();
         if self.installed(network).is_some() {
-            return Ok(network.to_string());
+            return Ok(network);
         }
         self.add(Arc::new(tool), joining).await
     }
@@ -90,24 +89,25 @@ impl Tools {
     /// `joining` someone's tool has its versions already. Any other is this
     /// device's own and new: it is published as its first version.
     /// Whoever calls holds the tool's changes.
-    pub(super) async fn add(&self, tool: Arc<Tool>, joining: bool) -> Result<String, ToolsError> {
+    pub(super) async fn add(
+        &self,
+        tool: Arc<Tool>,
+        joining: bool,
+    ) -> Result<NetworkId, ToolsError> {
         let bundle_hash = if joining {
             self.blobs.put_bundle(tool.bundle()).await?.0
         } else {
             self.publish(&tool, &tool, None).await?
         };
-        self.blobs
-            .keep_running(tool.network_id(), bundle_hash)
-            .await?;
-        let tool_id = tool.network_id().to_string();
         let network_id = tool.network_id();
-        locked(&self.compiled).insert(tool_id.clone(), tool);
+        self.blobs.keep_running(network_id, bundle_hash).await?;
+        locked(&self.compiled).insert(network_id, tool);
         self.save_record(ToolRecord {
             network_id,
             bundle_hash,
         })
         .await?;
-        Ok(tool_id)
+        Ok(network_id)
     }
 
     /// Publishes `next` as the newest version of the tool this device runs
@@ -134,7 +134,7 @@ impl Tools {
 
     /// Makes sure the relay holds the bundle the tool runs; gives the hash a
     /// link names it by.
-    pub async fn share(&self, tool_id: &str) -> Result<BundleHash, ToolsError> {
+    pub async fn share(&self, tool_id: NetworkId) -> Result<BundleHash, ToolsError> {
         let record = self.record(tool_id)?;
         if self.relays.is_none() {
             return Err(ToolsError::Refused(
@@ -176,7 +176,7 @@ impl Tools {
         self.blobs
             .keep_running(record.network_id, bundle_hash)
             .await?;
-        locked(&self.compiled).insert(record.tool_id(), tool);
+        locked(&self.compiled).insert(record.network_id, tool);
         self.save_record(ToolRecord {
             bundle_hash,
             ..record

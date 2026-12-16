@@ -7,7 +7,10 @@ use serde_json::Value;
 use tauri::{AppHandle, Emitter, State};
 
 use super::CommandError;
-use tool::api::{NewOperations, TopicLog};
+use tool::{
+    NetworkId,
+    api::{NewOperations, TopicLog},
+};
 use tool_node::{Call, EphemeralMessage, HostCall, StoreCall, TopicId};
 
 use crate::{
@@ -20,21 +23,21 @@ use crate::{
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Target {
-    Tool(String),
+    Tool(NetworkId),
     Editor(String),
     Render(String),
 }
 
 /// Starts the tool's network; it runs until the tool is closed.
 #[tauri::command]
-pub async fn open_tool(tools: State<'_, Tools>, tool_id: String) -> Result<(), CommandError> {
-    tools.open(&tool_id).await?;
+pub async fn open_tool(tools: State<'_, Tools>, tool_id: NetworkId) -> Result<(), CommandError> {
+    tools.open(tool_id).await?;
     Ok(())
 }
 
 #[tauri::command]
-pub async fn close_tool(tools: State<'_, Tools>, tool_id: String) -> Result<(), CommandError> {
-    tools.close(&tool_id).await;
+pub async fn close_tool(tools: State<'_, Tools>, tool_id: NetworkId) -> Result<(), CommandError> {
+    tools.close(tool_id).await;
     Ok(())
 }
 
@@ -51,7 +54,7 @@ pub async fn tool_call(
 ) -> Result<Value, CommandError> {
     let call = Call::parse(&method, &args)?;
     let (editor_id, stand_in) = match &target {
-        Target::Tool(tool_id) => return Ok(tools.node(tool_id).await?.answer(call).await?),
+        Target::Tool(tool_id) => return Ok(tools.node(*tool_id).await?.answer(call).await?),
         Target::Editor(editor_id) => (editor_id, OfDraft::Shown),
         Target::Render(editor_id) => (editor_id, OfDraft::Rendered),
     };
@@ -141,10 +144,10 @@ pub const EPHEMERAL_EVENT: &str = "ephemeral-message";
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct EphemeralEvent<'a> {
-    tool_id: &'a str,
+    tool_id: NetworkId,
     message: &'a EphemeralMessage,
 }
 
-pub fn emit_ephemeral(app: &AppHandle, tool_id: &str, message: &EphemeralMessage) {
+pub fn emit_ephemeral(app: &AppHandle, tool_id: NetworkId, message: &EphemeralMessage) {
     let _ = app.emit(EPHEMERAL_EVENT, EphemeralEvent { tool_id, message });
 }
