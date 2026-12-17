@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 use fixtures::{author, list_tool, log_id, op_hash, published, released};
 use serde_json::json;
-use tool_store::{Database, ReceivedOp, ToolStore, TopicId};
+use tool::TopicId;
+use tool_store::{Database, ReceivedOp, ToolStore};
 
 const AUTHORS: [&str; 4] = ["marta", "joan", "anna", "pau"];
 const TOPIC_SIZE: usize = 5000;

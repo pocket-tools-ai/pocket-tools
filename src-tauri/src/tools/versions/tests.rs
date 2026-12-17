@@ -172,10 +172,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
         "the data stays where it is"
     );
     let new_bundle = marta.tools.get(compra).await.unwrap();
-    assert_eq!(
-        new_bundle.earlier_rules().collect::<Vec<_>>(),
-        vec![first_rules]
-    );
+    assert!(new_bundle.rules(&first_rules).is_some());
 
     // What was written under the first rules is still there, by whoever
     // wrote it, and still valid.

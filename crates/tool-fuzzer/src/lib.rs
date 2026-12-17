@@ -7,8 +7,7 @@ use rand_chacha::ChaCha8Rng;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tool::{
-    Author, MissingOp, OpHash, OpRules, Playground, Rejection, SandboxError, Schema, Tool,
-    WrittenOp,
+    Author, MissingOp, OpHash, Playground, Rejection, SandboxError, Schema, Tool, WrittenOp,
 };
 
 const MAX_EXAMPLE_CHARS: usize = 200;
@@ -122,13 +121,18 @@ struct Tally {
 /// then try those fields with hashes of earlier operations of every type.
 pub fn run(tool: &Tool, seed: u32) -> Findings {
     let mut by_topic: BTreeMap<&str, Vec<Rules>> = BTreeMap::new();
-    for (topic_type, op_type, schema) in defined_op_types(tool) {
-        by_topic.entry(topic_type).or_default().push(Rules {
-            op_type,
-            folder: format!("topics/{topic_type}/ops/{op_type}"),
-            schema,
-            too_large: too_large(schema.json()),
-        });
+    for (topic_type, topic) in &tool.topic_types {
+        for (op_type, declared) in &topic.op_types {
+            by_topic
+                .entry(topic_type.as_str())
+                .or_default()
+                .push(Rules {
+                    op_type: op_type.as_str(),
+                    folder: format!("topics/{topic_type}/ops/{op_type}"),
+                    schema: &declared.schema,
+                    too_large: too_large(declared.schema.json()),
+                });
+        }
     }
     let mut findings = Findings::default();
     // Shared evenly, so no operation type goes untried for coming last.
@@ -136,6 +140,8 @@ pub fn run(tool: &Tool, seed: u32) -> Findings {
     let rounds_per_op_type = ROUNDS_PER_OP_TYPE.min(MAX_ROUNDS / op_types.max(1));
     for (topic_type, rules) in &by_topic {
         let rounds = rounds_per_op_type * rules.len();
+        // ChaCha gives the same numbers for a seed in every version, so the
+        // app and the server make up the same operations and agree on a tool.
         let mut rng = ChaCha8Rng::seed_from_u64(u64::from(seed));
         fuzz_topic(tool, topic_type, rules, rounds, &mut rng, &mut findings);
     }
@@ -604,26 +610,10 @@ fn with_short_hashes(value: &Value) -> Value {
     }
 }
 
-// ChaCha gives the same numbers for a seed in every version, so the app and
-// the server make up the same operations and agree on a tool.
 fn accepted(verdict: &Result<Result<(), Rejection>, MissingOp>) -> bool {
     matches!(verdict, Ok(Ok(())))
 }
 
 fn made_up(rng: &mut ChaCha8Rng) -> [u8; 32] {
     std::array::from_fn(|_| rng.random::<u8>())
-}
-
-/// Each operation type whose schema and validate the tool wrote itself, as
-/// (topic type, operation type, schema).
-fn defined_op_types(tool: &Tool) -> Vec<(&str, &str, &Schema)> {
-    let mut found = Vec::new();
-    for (topic_type, topic) in &tool.topic_types {
-        for (op_type, declared) in &topic.op_types {
-            if let OpRules::DefinedByTool { schema, .. } = &declared.rules {
-                found.push((topic_type.as_str(), op_type.as_str(), schema));
-            }
-        }
-    }
-    found
 }

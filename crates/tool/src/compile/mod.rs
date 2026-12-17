@@ -5,8 +5,8 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::{
-    GroupOp, Name, OpRules, OpType, Problem, ProblemKind, RulesHash, Schema, Tool, ToolBundle,
-    ToolError, TopicType,
+    GroupOp, Name, OpType, Problem, ProblemKind, RulesHash, Schema, Tool, ToolBundle, ToolError,
+    TopicType,
     bundle::{
         layout::{
             self, EPHEMERAL_DIR, NOTIFY_FILE, OpTypeFiles, SCHEMA_FILE, TOPIC_CONFIG_FILE,
@@ -120,9 +120,14 @@ fn topic_type(
         return None;
     };
     let mut op_types = BTreeMap::new();
+    let mut group_notify = BTreeMap::new();
     for (op_name, op_files) in topic_files.op_types {
         let folder = format!("{prefix}{TOPICS_DIR}{name}/ops/{op_name}");
-        if let Some(op_type) = op_type(&folder, &op_name, config.private, op_files, problems) {
+        if let Some(group_op) = GroupOp::named(op_name.as_str()) {
+            if let Some(notify) = group_notify_script(&folder, config.private, op_files, problems) {
+                group_notify.insert(group_op, notify);
+            }
+        } else if let Some(op_type) = op_type(&folder, op_files, problems) {
             op_types.insert(op_name, op_type);
         }
     }
@@ -138,56 +143,61 @@ fn topic_type(
     Some(TopicType {
         private: config.private,
         op_types,
+        group_notify,
         ephemeral_schemas,
     })
 }
 
-fn op_type(
+fn op_type(folder: &str, op_files: OpTypeFiles, problems: &mut Vec<Problem>) -> Option<OpType> {
+    let (Some(schema), Some(validate_source)) = (op_files.schema, op_files.validate_source) else {
+        problems.push(Problem::new(folder, ProblemKind::IncompleteOpType));
+        return None;
+    };
+    let schema = compiled_schema(schema, format!("{folder}/{SCHEMA_FILE}"), problems);
+    let validate = compiled_script(
+        validate_source,
+        "validate",
+        format!("{folder}/{VALIDATE_FILE}"),
+        problems,
+    );
+    let (schema, validate) = (schema?, validate?);
+    let notify = match op_files.notify_source {
+        Some(source) => Some(compiled_notify(source, folder, problems)?),
+        None => None,
+    };
+    Some(OpType {
+        schema,
+        validate,
+        notify,
+    })
+}
+
+fn group_notify_script(
     folder: &str,
-    op_type: &Name,
     topic_is_private: bool,
     op_files: OpTypeFiles,
     problems: &mut Vec<Problem>,
-) -> Option<OpType> {
+) -> Option<Script> {
     let mut wrong = |kind| {
         problems.push(Problem::new(folder, kind));
         None
     };
-    let rules = if let Some(group_op) = GroupOp::named(op_type.as_str()) {
-        if !topic_is_private {
-            return wrong(ProblemKind::GroupOpInPublicTopic);
-        }
-        if op_files.schema.is_some() || op_files.validate_source.is_some() {
-            return wrong(ProblemKind::GroupOpRedefined);
-        }
-        OpRules::GroupManagement(group_op)
-    } else {
-        let (Some(schema), Some(validate_source)) = (op_files.schema, op_files.validate_source)
-        else {
-            return wrong(ProblemKind::IncompleteOpType);
-        };
-        let schema = compiled_schema(schema, format!("{folder}/{SCHEMA_FILE}"), problems);
-        let validate = compiled_script(
-            validate_source,
-            "validate",
-            format!("{folder}/{VALIDATE_FILE}"),
-            problems,
-        );
-        OpRules::DefinedByTool {
-            schema: schema?,
-            validate: validate?,
-        }
-    };
-    let notify = match op_files.notify_source {
-        Some(source) => Some(compiled_script(
-            source,
-            "notify",
-            format!("{folder}/{NOTIFY_FILE}"),
-            problems,
-        )?),
-        None => None,
-    };
-    Some(OpType { rules, notify })
+    if !topic_is_private {
+        return wrong(ProblemKind::GroupOpInPublicTopic);
+    }
+    if op_files.schema.is_some() || op_files.validate_source.is_some() {
+        return wrong(ProblemKind::GroupOpRedefined);
+    }
+    compiled_notify(op_files.notify_source?, folder, problems)
+}
+
+fn compiled_notify(source: String, folder: &str, problems: &mut Vec<Problem>) -> Option<Script> {
+    compiled_script(
+        source,
+        "notify",
+        format!("{folder}/{NOTIFY_FILE}"),
+        problems,
+    )
 }
 
 fn compiled_schema(json: Value, file: String, problems: &mut Vec<Problem>) -> Option<Schema> {

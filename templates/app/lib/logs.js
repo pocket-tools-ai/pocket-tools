@@ -1,10 +1,5 @@
 import { topicLogs, topic } from '../__api.js';
 
-// Every device sees the same operations in the same order.
-function inOrder(logs) {
-	return logs.flatMap(log => log.ops).sort((a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash));
-}
-
 // One per topic on show, however many components read it.
 const openTopics = new Map();
 
@@ -23,8 +18,8 @@ export function topicStores(topicType, derived) {
 		const topicId = await topic(topicType, key);
 		if (!openTopics.has(topicId)) {
 			const opened = { values: worked([]), readers: new Set() };
-			opened.close = topicLogs(topicId, logs => {
-				opened.values = worked(inOrder(logs));
+			opened.close = topicLogs(topicId, (_logs, ops) => {
+				opened.values = worked(ops);
 				opened.readers.forEach(show => show(opened.values));
 			});
 			openTopics.set(topicId, opened);

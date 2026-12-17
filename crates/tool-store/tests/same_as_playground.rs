@@ -7,7 +7,7 @@ mod fixtures;
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use fixtures::{author, op_hash, released, the_tools_author};
+use fixtures::{author, op_hash, released, the_tools_author, whole_logs};
 use serde_json::{Value, json};
 use tool::{GenesisNonce, Op, OpHash, Playground, Tool, ToolBundle, WrittenOp};
 use tool_store::{Database, ReceivedOp, ToolStore};
@@ -145,10 +145,7 @@ fn accepted_by_a_device<'a>(
     for arrived in as_they_arrive {
         store.receive(&topic, &arrived.as_received(tool)).unwrap();
     }
-    let valid: Vec<OpHash> = store
-        .logs
-        .whole_logs(&topic)
-        .unwrap()
+    let valid: Vec<OpHash> = whole_logs(&store, &topic)
         .into_iter()
         .flat_map(|log| log.ops)
         .map(|op| op.hash)

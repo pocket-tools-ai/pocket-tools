@@ -3,13 +3,18 @@ mod fixtures;
 use std::time::Duration;
 
 use fixtures::{
-    author, list_rules, list_tool, log_id, op_hash, published, released, the_tools_author,
+    Log, author, list_rules, list_tool, log_id, op_hash, published, released, the_tools_author,
+    whole_logs,
 };
 use futures::{Stream, StreamExt};
 use serde_json::json;
+use tool::{
+    Op, OpHash, TopicId, WrittenOp,
+    api::{LoggedOp, NewOperations, TopicLog},
+};
 use tool_store::{
-    Database, Log, LoggedOp, NewOperations, Op, OpHash, ReceivedOp, ReceivedVersionOp, Rejection,
-    StoreError, StoreEvent, ToolStore, TopicId, TopicLog, VersionOp, WrittenOp,
+    Database, ReceivedOp, ReceivedVersionOp, Rejection, StoreError, StoreEvent, ToolStore,
+    VersionOp,
 };
 
 fn list_with(database: Database) -> ToolStore {
@@ -41,9 +46,7 @@ fn new_operations(tool: &ToolStore) -> impl Stream<Item = NewOperations> + Unpin
 fn grown(topic: &TopicId, by: &str, length: u64) -> NewOperations {
     NewOperations {
         topic_id: *topic,
-        log_id: log_id(by),
-        author: author(by),
-        length,
+        log: TopicLog::of_author(author(by), length),
     }
 }
 
@@ -114,7 +117,7 @@ async fn a_tool_never_writes_a_group_change() {
     let joan = json!({ "member": author("joan") });
     let theirs = published("joan", 0, "add-member", joan);
     tool.receive(&secrets, &theirs).unwrap();
-    assert!(tool.logs.whole_logs(&secrets).unwrap().is_empty());
+    assert!(whole_logs(&tool, &secrets).is_empty());
 }
 
 #[tokio::test]
@@ -201,7 +204,7 @@ async fn what_the_rules_refuse_never_shows() {
     )
     .unwrap();
 
-    assert_eq!(tool.logs.whole_logs(&topic).unwrap(), Vec::new());
+    assert_eq!(whole_logs(&tool, &topic), Vec::new());
 }
 
 #[tokio::test]
@@ -234,10 +237,7 @@ async fn validate_can_look_at_what_an_operation_refers_to() {
     )
     .unwrap();
 
-    let authors: Vec<_> = tool
-        .logs
-        .whole_logs(&topic)
-        .unwrap()
+    let authors: Vec<_> = whole_logs(&tool, &topic)
         .into_iter()
         .map(|log| log.author)
         .collect();
@@ -265,7 +265,7 @@ async fn validate_does_not_see_the_operations_of_another_topic() {
     )
     .unwrap();
 
-    assert_eq!(tool.logs.whole_logs(&party).unwrap(), Vec::new());
+    assert_eq!(whole_logs(&tool, &party), Vec::new());
 }
 
 #[tokio::test]
@@ -309,7 +309,7 @@ async fn ops_from_a_peer_that_arrive_out_of_order_are_held_until_they_fit() {
     tool.receive(&topic, &from_peer("j0", 0, "pomes")).unwrap();
     assert_eq!(next(&mut told).await, grown(&topic, "joan", 2));
     assert_eq!(
-        hashes(tool.logs.whole_logs(&topic).unwrap()),
+        hashes(whole_logs(&tool, &topic)),
         [op_hash("j0"), op_hash("j1")]
     );
 }
@@ -323,10 +323,7 @@ async fn a_peers_invalid_op_stops_the_rest_of_their_log() {
     tool.receive(&topic, &from_peer("j1", 1, "   ")).unwrap();
     tool.receive(&topic, &from_peer("j2", 2, "oli")).unwrap();
 
-    assert_eq!(
-        hashes(tool.logs.whole_logs(&topic).unwrap()),
-        [op_hash("j0")]
-    );
+    assert_eq!(hashes(whole_logs(&tool, &topic)), [op_hash("j0")]);
 }
 
 #[tokio::test]
@@ -344,7 +341,7 @@ async fn the_same_type_and_key_give_the_same_topic_on_every_device() {
 #[tokio::test]
 async fn nothing_is_taken_in_for_a_topic_this_device_has_not_worked_out() {
     let tool = list();
-    let unsubscribed = tool_store::TopicId::from(blake3::hash(b"someone else's topic"));
+    let unsubscribed = TopicId::from(blake3::hash(b"someone else's topic"));
 
     let received = tool.receive(&unsubscribed, &from_peer("j0", 0, "pomes"));
     assert!(matches!(received, Err(StoreError::UnknownTopic(_))));

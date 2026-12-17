@@ -1,6 +1,6 @@
 use tool::UnknownOpType;
 
-use super::{database::DatabaseError, versions::VersionRejection};
+use super::versions::VersionRejection;
 
 /// Why an operation this device is about to write is refused.
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
@@ -49,11 +49,5 @@ pub enum StoreError {
     )]
     NoVersion,
     #[error(transparent)]
-    Database(#[from] DatabaseError),
-}
-
-impl From<rusqlite::Error> for StoreError {
-    fn from(error: rusqlite::Error) -> Self {
-        StoreError::Database(error.into())
-    }
+    Database(#[from] rusqlite::Error),
 }

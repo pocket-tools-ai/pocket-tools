@@ -317,10 +317,7 @@ export type Mutated<T> = {
 
 export type NewOperations = {
 	topicId: string,
-	logId: string,
-	author: string,
-	length: number,
-};
+} & TopicLog;
 
 /**  What the UI hears when a log of a tool on show has new operations. */
 export type NewOperationsEvent = {

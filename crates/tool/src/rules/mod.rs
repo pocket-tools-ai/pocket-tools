@@ -10,7 +10,7 @@ use crate::{Genesis, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBu
 // Group changes come from p2panda's own group rules, so a tool can react to
 // them (notify) but cannot define what they look like or when they are
 // valid, nor write an operation of its own by one of these names.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum GroupOp {
     CreateGroup,
     AddMember,
@@ -96,6 +96,7 @@ pub const VERSIONS_TOPIC_TYPE: &str = "$versions";
 pub struct TopicType {
     pub private: bool,
     pub op_types: BTreeMap<Name, OpType>,
+    pub group_notify: BTreeMap<GroupOp, Script>,
     // Short-lived messages reach only whoever has the tool open and are
     // never stored: a schema is all their rules.
     pub ephemeral_schemas: BTreeMap<Name, Schema>,
@@ -103,14 +104,9 @@ pub struct TopicType {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct OpType {
-    pub rules: OpRules,
+    pub schema: Schema,
+    pub validate: Script,
     pub notify: Option<Script>,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum OpRules {
-    DefinedByTool { schema: Schema, validate: Script },
-    GroupManagement(GroupOp),
 }
 
 /// What a tool's files mean, read once: its manifest, the rules of its topics
@@ -130,7 +126,7 @@ pub enum OpTypeLookup<'a> {
     DefinedByTool(&'a OpType),
     // p2panda's group rules already decided these are valid; the tool may
     // still have declared a notify function for them.
-    GroupManagement(GroupOp, Option<&'a OpType>),
+    GroupManagement(GroupOp, Option<&'a Script>),
 }
 
 #[derive(thiserror::Error, Debug, PartialEq, Eq)]
@@ -208,10 +204,6 @@ impl Tool {
         self.history.get(rules)
     }
 
-    pub fn earlier_rules(&self) -> impl Iterator<Item = RulesHash> {
-        self.history.keys().copied()
-    }
-
     /// The operation type as the rules with this hash define it.
     pub fn op_type(
         &self,
@@ -224,13 +216,17 @@ impl Tool {
             .ok_or(UnknownOpType::Rules(*rules))?
             .get(topic_type)
             .ok_or_else(|| UnknownOpType::TopicType(topic_type.to_string()))?;
-        let declared = topic.op_types.get(op_type);
         if topic.private
             && let Some(group_op) = GroupOp::named(op_type)
         {
-            return Ok(OpTypeLookup::GroupManagement(group_op, declared));
+            return Ok(OpTypeLookup::GroupManagement(
+                group_op,
+                topic.group_notify.get(&group_op),
+            ));
         }
-        declared
+        topic
+            .op_types
+            .get(op_type)
             .map(OpTypeLookup::DefinedByTool)
             .ok_or_else(|| UnknownOpType::OpType {
                 topic_type: topic_type.to_string(),

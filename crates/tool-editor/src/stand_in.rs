@@ -18,8 +18,7 @@ use tool::{
     api::{Access, Member, NotStoredForPrivateTopic},
 };
 use tool_store::{
-    Call, Database, DatabaseError, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError,
-    ToolStore, Topic,
+    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError, ToolStore, Topic,
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
@@ -32,12 +31,6 @@ pub enum StandInError {
     Ephemeral(#[from] EphemeralRefusal),
     #[error("{0}")]
     Refused(String),
-}
-
-impl From<DatabaseError> for StandInError {
-    fn from(error: DatabaseError) -> Self {
-        StandInError::Store(error.into())
-    }
 }
 
 fn refused<T>(why: impl Into<String>) -> Result<T, StandInError> {

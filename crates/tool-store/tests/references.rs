@@ -2,12 +2,13 @@ mod fixtures;
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use fixtures::{author, op_hash, released, the_tools_author};
+use fixtures::{author, op_hash, released, the_tools_author, whole_logs};
 use serde_json::{Value, json};
 use tool::{
-    BlobHash, GenesisNonce, InvalidReference, MissingOp, Op, OpHash, Tool, ToolBundle, WrittenOp,
+    BlobHash, GenesisNonce, InvalidReference, MissingOp, Op, OpHash, Tool, ToolBundle, TopicId,
+    WrittenOp,
 };
-use tool_store::{Database, ReceivedOp, Rejection, StoreError, ToolStore, TopicId};
+use tool_store::{Database, ReceivedOp, Rejection, StoreError, ToolStore};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
 
@@ -111,11 +112,7 @@ impl Chain {
 
     /// The valid operations, by name, in the order of their hashes.
     fn valid(&self) -> Vec<OpHash> {
-        let mut hashes: Vec<OpHash> = self
-            .store
-            .logs
-            .whole_logs(&self.topic)
-            .unwrap()
+        let mut hashes: Vec<OpHash> = whole_logs(&self.store, &self.topic)
             .into_iter()
             .flat_map(|log| log.ops)
             .map(|op| op.hash)

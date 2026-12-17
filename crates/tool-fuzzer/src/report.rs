@@ -1,16 +1,15 @@
 //! Every check on a tool's files, as one report: what the tool editor's
 //! coding agent reads when it checks its work.
 
-use serde::Serialize;
+use serde::{Serialize, ser::SerializeStruct};
 use tool::ToolBundle;
 
 use crate::Finding;
 
 /// What the checks say about a tool's files. `problems` stop it from being
 /// handed on from the editor; `notes` are worth fixing but stop nothing.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Report {
-    pub valid: bool,
     pub problems: Vec<Finding>,
     pub notes: Vec<Finding>,
 }
@@ -18,10 +17,23 @@ pub struct Report {
 impl Report {
     pub fn refusing(finding: Finding) -> Self {
         Report {
-            valid: false,
             problems: vec![finding],
             notes: Vec::new(),
         }
+    }
+
+    pub fn valid(&self) -> bool {
+        self.problems.is_empty()
+    }
+}
+
+impl Serialize for Report {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut report = serializer.serialize_struct("Report", 3)?;
+        report.serialize_field("valid", &self.valid())?;
+        report.serialize_field("problems", &self.problems)?;
+        report.serialize_field("notes", &self.notes)?;
+        report.end()
     }
 }
 
@@ -47,6 +59,5 @@ pub fn check(bundle: ToolBundle, seed: u32) -> Report {
         report.problems.extend(fuzzed.problems);
         report.notes.extend(fuzzed.notes);
     }
-    report.valid = report.problems.is_empty();
     report
 }

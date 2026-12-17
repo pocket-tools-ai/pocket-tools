@@ -2,21 +2,18 @@
 //! Each only reads: what they decide together is written once, as the
 //! operation's status or the operation it waits for, here.
 
-mod place_in_log;
-mod readable_ops;
-mod rules;
-
 use rusqlite::Connection;
 use tool::{MissingOp, OpHash, RulesHash, Tool};
 
-use super::queries::{self, StoredOp};
+use super::{
+    ReadableOps,
+    queries::{self, BuiltOn, StoredOp},
+};
 use crate::{
-    DatabaseError, Status, StoreError,
+    Status, StoreError,
     held::{HeldOps, Verdict, validate_woken},
     topics, versions,
 };
-pub(crate) use readable_ops::ReadableOps;
-pub(crate) use rules::{readable_under, validate_after_previous};
 
 macro_rules! step {
     ($verdict:expr) => {
@@ -31,11 +28,11 @@ macro_rules! step {
 /// device has when it is made: none arrives while it validates.
 pub(crate) struct ByTheToolsRules<'a> {
     tool: &'a Tool,
-    rules_oldest_first: Vec<RulesHash>,
+    pub(crate) rules_oldest_first: Vec<RulesHash>,
 }
 
 impl<'a> ByTheToolsRules<'a> {
-    pub(crate) fn new(tool: &'a Tool, connection: &Connection) -> Result<Self, DatabaseError> {
+    pub(crate) fn new(tool: &'a Tool, connection: &Connection) -> rusqlite::Result<Self> {
         Ok(ByTheToolsRules {
             tool,
             rules_oldest_first: versions::store::rules_in_order(connection, tool.genesis())?,
@@ -57,14 +54,6 @@ impl<'a> ByTheToolsRules<'a> {
         validate_woken(self, connection, woken)
     }
 
-    /// As `validate_held_naming`, for every set of rules the tool has had.
-    pub(crate) fn validate_held_naming_any_rules(
-        &self,
-        connection: &Connection,
-    ) -> Result<Vec<StoredOp>, StoreError> {
-        self.validate_held_naming(connection, &self.rules_oldest_first)
-    }
-
     /// The steps before an operation's own rules are asked: first of all
     /// finding them, the ones it names, which the author may not have
     /// published yet as far as this device knows.
@@ -73,11 +62,11 @@ impl<'a> ByTheToolsRules<'a> {
         connection: &Connection,
         stored: &StoredOp,
     ) -> Result<Verdict, StoreError> {
-        step!(place_in_log::validate_unforked(connection, stored)?);
-        step!(rules::find(self.tool, &self.rules_oldest_first, stored));
+        step!(validate_unforked(connection, stored)?);
+        step!(find_rules(self.tool, &self.rules_oldest_first, stored));
         let previous = queries::previous_in_log(connection, stored)?;
-        step!(place_in_log::by_the_previous(previous.as_deref()));
-        Ok(rules::validate_after_previous(
+        step!(by_the_previous(previous.as_deref()));
+        Ok(validate_after_previous(
             &self.rules_oldest_first,
             &stored.op.written.rules,
             previous.as_deref().and_then(<[_]>::first),
@@ -90,16 +79,14 @@ impl<'a> ByTheToolsRules<'a> {
         connection: &Connection,
         topic_type: &str,
         stored: &StoredOp,
-    ) -> Result<Result<Verdict, MissingOp>, DatabaseError> {
-        let readable_ops = ReadableOps::new(
+    ) -> rusqlite::Result<Result<Verdict, MissingOp>> {
+        let verdict = ReadableOps::ask(
             connection,
             &stored.topic,
-            rules::readable_under(&self.rules_oldest_first, &stored.op.written.rules),
-        );
-        let verdict = self
-            .tool
-            .validate(topic_type, &stored.op.written, &readable_ops);
-        readable_ops.failed()?;
+            &self.rules_oldest_first,
+            &stored.op.written.rules,
+            |readable| self.tool.validate(topic_type, &stored.op.written, readable),
+        )?;
         Ok(verdict.map(|verdict| match verdict {
             Ok(()) => Verdict::Ready,
             Err(_) => Verdict::Rejected,
@@ -154,5 +141,73 @@ impl HeldOps for ByTheToolsRules<'_> {
         op: &StoredOp,
     ) -> Result<Vec<OpHash>, StoreError> {
         Ok(queries::building_on(connection, op)?)
+    }
+}
+
+/// Refuses an operation at a place in its author's log that holds another:
+/// the author signed two there, and which one counts would otherwise
+/// depend on which one a device got first. Whatever comes after them in
+/// the log is refused with them.
+fn validate_unforked(connection: &Connection, stored: &StoredOp) -> rusqlite::Result<Verdict> {
+    let here = queries::at_place_in_log(
+        connection,
+        &stored.topic,
+        &stored.op.written.author,
+        stored.seq,
+    )?;
+    Ok(if here.len() > 1 {
+        Verdict::Rejected
+    } else {
+        Verdict::Ready
+    })
+}
+
+/// Finds the rules a received operation is validated under, before anything
+/// else looks at it: the ones it names, once the tool's author has published
+/// a version with them and this device's bundle carries them, as today's or
+/// as earlier ones. It waits while no version with them has arrived, or
+/// they are not in this device's bundle yet: it is newer than the bundle.
+fn find_rules(tool: &Tool, rules_oldest_first: &[RulesHash], stored: &StoredOp) -> Verdict {
+    let named = stored.op.written.rules;
+    if !rules_oldest_first.contains(&named) || tool.rules(&named).is_none() {
+        return Verdict::Waiting;
+    }
+    Verdict::Ready
+}
+
+/// Held until what is before it in its author's log has arrived and is
+/// valid, refused if any of it was refused. Ready at once for the first of
+/// a log.
+fn by_the_previous(previous: Option<&[BuiltOn]>) -> Verdict {
+    match previous {
+        None => Verdict::Ready,
+        Some([]) => Verdict::Waiting,
+        Some(previous) => {
+            Verdict::by_what_it_builds_on(previous.iter().map(|built_on| Some(built_on.status)))
+        }
+    }
+}
+
+/// Refuses an operation written under `rules`, earlier rules than its
+/// author's previous one: tightened rules can't be got around by writing
+/// under the old ones. Rules never come back once replaced, so the rules
+/// two operations name say which was written after more rule changes.
+/// Called once the operation's rules are found and the previous one is
+/// valid.
+pub(crate) fn validate_after_previous(
+    rules_oldest_first: &[RulesHash],
+    rules: &RulesHash,
+    previous: Option<&BuiltOn>,
+) -> Verdict {
+    let place = |rules: &RulesHash| {
+        rules_oldest_first
+            .iter()
+            .position(|published| published == rules)
+    };
+    let after_later = previous.is_some_and(|previous| place(&previous.rules) > place(rules));
+    if after_later {
+        Verdict::Rejected
+    } else {
+        Verdict::Ready
     }
 }

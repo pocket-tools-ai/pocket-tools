@@ -9,7 +9,7 @@ use tool::{Tool, TopicId, UnknownOpType};
 
 use crate::{
     StoreError,
-    database::{DatabaseError, SharedDatabase, hex_column},
+    database::{SharedDatabase, hex_column},
 };
 
 // A topic's key is null for a space: p2panda names a space, not the tool.
@@ -163,7 +163,7 @@ impl Topics {
 pub(crate) fn topic_type(
     connection: &Connection,
     topic: &TopicId,
-) -> Result<Option<String>, DatabaseError> {
+) -> rusqlite::Result<Option<String>> {
     Ok(connection
         .prepare_cached("SELECT topic_type FROM topics WHERE topic = ?1")?
         .query_row([topic.to_string()], |row| row.get(0))

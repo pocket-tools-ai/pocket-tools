@@ -34,7 +34,7 @@ impl VersionsTopic {
         me: Author,
     ) -> Result<Self, ToolNodeError> {
         let (store, blobs) = (store.clone(), blobs.clone());
-        let topic_id = store.versions_topic_id();
+        let topic_id = store.tool().versions_topic_id();
         let (mut topic, operations) = OpenTopic::open(p2panda, topic_id).await?;
         topic.attach(take_in_what_arrives(
             store.clone(),

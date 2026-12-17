@@ -99,12 +99,7 @@ fn announce_each_log(app: &AppHandle, target: &Target, topic_id: TopicId, logs: 
         return;
     };
     for log in logs {
-        let new = NewOperations {
-            topic_id,
-            log_id: log.log_id,
-            author: log.author,
-            length: log.length,
-        };
+        let new = NewOperations { topic_id, log };
         emit_new_operations(app, target, &new);
     }
 }

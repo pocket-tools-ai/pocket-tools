@@ -327,7 +327,7 @@ impl Tools {
             let mut lengths = HashMap::new();
             for told in node.events_to_catch_up().unwrap_or_default() {
                 if let NodeEvent::Store(StoreEvent::LogGrew(grown)) = told {
-                    lengths.insert((grown.topic_id, grown.log_id), grown.length);
+                    lengths.insert((grown.topic_id, grown.log.log_id), grown.log.length);
                 }
             }
             loop {
@@ -340,8 +340,8 @@ impl Tools {
                 }
                 for event in heard {
                     if let NodeEvent::Store(StoreEvent::LogGrew(grown)) = &event {
-                        let log = (grown.topic_id, grown.log_id);
-                        let known = lengths.insert(log, grown.length).unwrap_or(0);
+                        let log = (grown.topic_id, grown.log.log_id);
+                        let known = lengths.insert(log, grown.log.length).unwrap_or(0);
                         match node.notifications(grown, known) {
                             Ok(shown) => {
                                 for notification in shown {

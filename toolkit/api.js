@@ -172,12 +172,12 @@ export function onNewOperations(onNew) {
 }
 
 /**
- * Follows everything in a topic. Calls `onLogs` with all its logs,
- * `{ logId, author, ops }[]`, each with every operation of that log, oldest
- * first: once it has read them, and again after each change. There is no
- * order between logs: to show everyone's operations in an order that is the
- * same on every device, sort them by `timestamp`, then by `hash`. Returns a
- * function that stops it.
+ * Follows everything in a topic. Calls `onLogs(logs, ops)` once it has read
+ * them, and again after each change: `logs` is `{ logId, author, ops }[]`,
+ * each with every operation of that log, oldest first, in no order between
+ * logs; `ops` is every operation of the topic in an order that is the same
+ * on every device, by `timestamp`, then by `hash`. Returns a function that
+ * stops it.
  *
  * To read only part of a topic, use `allLogsForTopic`, `getLog`,
  * `getLogByTimestamp` and `onNewOperations`, which this is made of.
@@ -189,7 +189,11 @@ export function topicLogs(topicId, onLogs) {
 
 	const tell = () => {
 		if (!following || !readAll) return;
-		onLogs([...logs.values()].map(log => ({ ...log, ops: [...log.ops] })));
+		const all = [...logs.values()].map(log => ({ ...log, ops: [...log.ops] }));
+		const inOrder = all
+			.flatMap(log => log.ops)
+			.sort((a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash));
+		onLogs(all, inOrder);
 	};
 
 	async function read({ logId, author, length }) {

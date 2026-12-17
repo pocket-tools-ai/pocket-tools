@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 
 use serde_json::json;
 use tool::{
-    Author, Genesis, GenesisNonce, NetworkId, NoContext, ProblemKind, RulesHash, Tool, ToolBundle,
-    ToolError, WrittenOp,
+    Author, Genesis, GenesisNonce, HISTORY_DIR, NetworkId, NoContext, ProblemKind, RulesHash, Tool,
+    ToolBundle, ToolError, WrittenOp,
 };
 
 fn list_files(validate: &str) -> BTreeMap<String, Vec<u8>> {
@@ -202,7 +202,7 @@ fn a_clone_is_a_tool_of_its_own() {
         .as_version_after(&first)
         .compile()
         .unwrap();
-    assert_eq!(stricter.earlier_rules().count(), 1);
+    assert!(stricter.rules(&first.rules_hash()).is_some());
 
     let cloner = Author::from([0xef; 32]);
     let clone = stricter
@@ -215,7 +215,12 @@ fn a_clone_is_a_tool_of_its_own() {
     assert_eq!(genesis.author, cloner);
     // It begins with the rules it was cloned with, and none of the past.
     assert_eq!(genesis.rules, stricter.rules_hash());
-    assert_eq!(clone.earlier_rules().count(), 0);
+    assert!(
+        !clone
+            .files()
+            .keys()
+            .any(|path| path.starts_with(HISTORY_DIR))
+    );
     assert_ne!(clone.network_id(), stricter.network_id());
 }
 
@@ -234,7 +239,12 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
         .unwrap();
     assert_eq!(second.genesis(), first.genesis());
     assert_eq!(second.rules_hash(), first.rules_hash());
-    assert_eq!(second.earlier_rules().count(), 0);
+    assert!(
+        !second
+            .files()
+            .keys()
+            .any(|path| path.starts_with(HISTORY_DIR))
+    );
 
     // New rules: the ones before are kept, under their hash.
     let third = ToolBundle::new(list_files(SHORT_TEXT))
@@ -243,10 +253,6 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
         .compile()
         .unwrap();
     assert_eq!(third.genesis(), first.genesis());
-    assert_eq!(
-        third.earlier_rules().collect::<Vec<_>>(),
-        vec![first.rules_hash()]
-    );
     assert!(third.rules(&first.rules_hash()).is_some());
     assert!(first.rules(&third.rules_hash()).is_none());
     assert!(third.files().contains_key(&format!(
@@ -309,10 +315,7 @@ fn the_past_is_not_an_edits_to_write() {
         .compile()
         .unwrap();
     assert_eq!(next.genesis(), first.genesis());
-    assert_eq!(
-        next.earlier_rules().collect::<Vec<_>>(),
-        vec![first.rules_hash()]
-    );
+    assert!(next.rules(&first.rules_hash()).is_some());
 }
 
 #[test]

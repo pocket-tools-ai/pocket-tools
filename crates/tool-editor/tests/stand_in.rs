@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::{Value, json};
-use tool::{Author, GenesisNonce, Tool, ToolBundle, TopicId};
+use tool::{Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId};
 use tool_editor::{StandIn, blank};
 use tool_store::{Call, Database, ToolStore};
 
@@ -222,9 +222,9 @@ fn it_starts_with_a_copy_of_what_the_tool_has_and_nothing_written_leaves_it() {
     add(&mut stand_in, &items, "pomes").unwrap();
 
     assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
-    let really_there = real.logs.whole_logs(&real_items).unwrap();
+    let really_there = real.logs.all_logs_for_topic(&real_items).unwrap();
     assert_eq!(really_there.len(), 1);
-    assert_eq!(really_there[0].ops.len(), 1);
+    assert_eq!(really_there[0].length, 1);
 }
 
 #[test]
@@ -274,7 +274,12 @@ fn a_new_tool_is_the_one_its_first_version_would_begin() {
     let stricter = stand_in.next_version(files(LONG_TEXT)).compile().unwrap();
     assert_eq!(stricter.genesis().author, me());
     assert_eq!(stricter.genesis().rules, stricter.rules_hash());
-    assert_eq!(stricter.earlier_rules().count(), 0);
+    assert!(
+        !stricter
+            .files()
+            .keys()
+            .any(|path| path.starts_with(HISTORY_DIR))
+    );
     change_draft(&mut stand_in, files(LONG_TEXT));
     let items_now = items_topic(&mut stand_in);
     assert_ne!(items_now, items);

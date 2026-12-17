@@ -10,7 +10,7 @@ use crate::{
     Rejection, Status, StoreError, ToolStore,
     error::OwnPreviousOp,
     held::Verdict,
-    operations::{ReadableOps, queries, readable_under, validate_after_previous},
+    operations::{ReadableOps, queries, validate_after_previous},
     topics, versions,
 };
 
@@ -64,14 +64,14 @@ impl ToolStore {
             }
         };
         after_previous.map_err(Rejection::from)?;
-        let readable_ops = ReadableOps::new(
+        ReadableOps::ask(
             connection,
             topic,
-            readable_under(&rules_oldest_first, &written.rules),
-        );
-        let verdict = self.tool().validate(&topic_type, &written, &readable_ops);
-        readable_ops.failed()?;
-        verdict?.map_err(Rejection::from)?;
+            &rules_oldest_first,
+            &written.rules,
+            |readable| self.tool().validate(&topic_type, &written, readable),
+        )??
+        .map_err(Rejection::from)?;
         Ok(written)
     }
 }

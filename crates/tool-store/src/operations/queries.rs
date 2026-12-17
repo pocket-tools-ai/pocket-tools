@@ -3,7 +3,7 @@ use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId, WrittenOp};
 
 use crate::{
     ReceivedOp, Status,
-    database::{DatabaseError, hex_column, not_as_written},
+    database::{hex_column, not_as_written},
 };
 
 pub(crate) const SCHEMA: &str = "
@@ -44,10 +44,7 @@ CREATE TABLE IF NOT EXISTS operation_blobs (
 CREATE INDEX IF NOT EXISTS operation_blobs_by_blob ON operation_blobs (blob);
 ";
 
-pub(crate) fn authors(
-    connection: &Connection,
-    topic: &TopicId,
-) -> Result<Vec<Author>, DatabaseError> {
+pub(crate) fn authors(connection: &Connection, topic: &TopicId) -> rusqlite::Result<Vec<Author>> {
     let mut query = connection.prepare_cached(
         "SELECT author FROM operations
          WHERE topic = ?1 AND status = ?2
@@ -61,9 +58,7 @@ pub(crate) fn authors(
     Ok(authors)
 }
 
-pub(crate) fn authors_of_every_topic(
-    connection: &Connection,
-) -> Result<Vec<Author>, DatabaseError> {
+pub(crate) fn authors_of_every_topic(connection: &Connection) -> rusqlite::Result<Vec<Author>> {
     let mut query = connection.prepare(
         "SELECT author FROM operations WHERE status = ?1
          GROUP BY author ORDER BY MIN(position)",
@@ -79,7 +74,7 @@ pub(crate) fn insert_received(
     connection: &Connection,
     topic: &TopicId,
     received: &ReceivedOp,
-) -> Result<bool, DatabaseError> {
+) -> rusqlite::Result<bool> {
     let ReceivedOp { seq, op } = received;
     let hash = op.hash.to_string();
     let inserted = connection
@@ -123,7 +118,7 @@ pub(crate) fn at_place_in_log(
     topic: &TopicId,
     author: &Author,
     seq: u64,
-) -> Result<Vec<(OpHash, BuiltOn)>, DatabaseError> {
+) -> rusqlite::Result<Vec<(OpHash, BuiltOn)>> {
     let mut query = connection.prepare_cached(
         "SELECT hash, status, rules FROM operations
          WHERE topic = ?1 AND author = ?2 AND seq = ?3 ORDER BY position",
@@ -145,7 +140,7 @@ pub(crate) fn at_place_in_log(
 pub(crate) fn previous_in_log(
     connection: &Connection,
     stored: &StoredOp,
-) -> Result<Option<Vec<BuiltOn>>, DatabaseError> {
+) -> rusqlite::Result<Option<Vec<BuiltOn>>> {
     let Some(previous_seq) = stored.seq.checked_sub(1) else {
         return Ok(None);
     };
@@ -167,7 +162,7 @@ pub(crate) fn newest_in_log(
     connection: &Connection,
     topic: &TopicId,
     author: &Author,
-) -> Result<Option<BuiltOn>, DatabaseError> {
+) -> rusqlite::Result<Option<BuiltOn>> {
     Ok(connection
         .prepare_cached(
             "SELECT status, rules FROM operations WHERE topic = ?1 AND author = ?2
@@ -187,18 +182,18 @@ pub(crate) fn newest_in_log(
 
 // The final status of an operation is written by `set_valid` and
 // `set_rejected`, and by nothing else: it waits for nothing any more.
-fn set_status(connection: &Connection, hash: &OpHash, status: Status) -> Result<(), DatabaseError> {
+fn set_status(connection: &Connection, hash: &OpHash, status: Status) -> rusqlite::Result<()> {
     connection
         .prepare_cached("UPDATE operations SET status = ?1, waits_for = NULL WHERE hash = ?2")?
         .execute(params![status, hash.to_string()])?;
     Ok(())
 }
 
-pub(crate) fn set_rejected(connection: &Connection, hash: &OpHash) -> Result<(), DatabaseError> {
+pub(crate) fn set_rejected(connection: &Connection, hash: &OpHash) -> rusqlite::Result<()> {
     set_status(connection, hash, Status::Rejected)
 }
 
-pub(crate) fn set_valid(connection: &Connection, hash: &OpHash) -> Result<(), DatabaseError> {
+pub(crate) fn set_valid(connection: &Connection, hash: &OpHash) -> rusqlite::Result<()> {
     set_status(connection, hash, Status::Valid)
 }
 
@@ -208,7 +203,7 @@ pub(crate) fn set_waiting_for(
     connection: &Connection,
     hash: &OpHash,
     missing: &OpHash,
-) -> Result<(), DatabaseError> {
+) -> rusqlite::Result<()> {
     connection
         .prepare_cached("UPDATE operations SET waits_for = ?1 WHERE hash = ?2")?
         .execute(params![missing.to_string(), hash.to_string()])?;
@@ -221,7 +216,7 @@ pub(crate) fn set_waiting_for(
 pub(crate) fn held_naming(
     connection: &Connection,
     rules: &RulesHash,
-) -> Result<Vec<OpHash>, DatabaseError> {
+) -> rusqlite::Result<Vec<OpHash>> {
     // Spelled as the `operations_received` index is, so it answers this.
     let mut query = connection.prepare_cached(
         "SELECT hash FROM operations
@@ -240,7 +235,7 @@ pub(crate) fn held_naming(
 pub(crate) fn building_on(
     connection: &Connection,
     stored: &StoredOp,
-) -> Result<Vec<OpHash>, DatabaseError> {
+) -> rusqlite::Result<Vec<OpHash>> {
     let mut query = connection.prepare_cached(
         "SELECT hash, position FROM operations
          WHERE topic = ?1 AND author = ?2 AND seq = ?3 + 1
@@ -262,16 +257,6 @@ pub(crate) fn building_on(
     Ok(hashes)
 }
 
-/// The author's valid operations from `from_seq` on, oldest first.
-pub(crate) fn log_from(
-    connection: &Connection,
-    topic: &TopicId,
-    author: &Author,
-    from_seq: u64,
-) -> Result<Vec<(u64, Op)>, DatabaseError> {
-    log_where(connection, topic, author, "seq >= ?4", params![from_seq])
-}
-
 /// The author's valid operations with a sequence number from `start` up
 /// to, not including, `end`, oldest first.
 pub(crate) fn log_range(
@@ -280,7 +265,7 @@ pub(crate) fn log_range(
     author: &Author,
     start: u64,
     end: u64,
-) -> Result<Vec<(u64, Op)>, DatabaseError> {
+) -> rusqlite::Result<Vec<(u64, Op)>> {
     log_where(
         connection,
         topic,
@@ -299,7 +284,7 @@ pub(crate) fn log_between_timestamps(
     author: &Author,
     start: Option<u64>,
     end: Option<u64>,
-) -> Result<Vec<(u64, Op)>, DatabaseError> {
+) -> rusqlite::Result<Vec<(u64, Op)>> {
     log_where(
         connection,
         topic,
@@ -317,7 +302,7 @@ fn log_where(
     author: &Author,
     also: &str,
     also_params: &[&dyn rusqlite::ToSql],
-) -> Result<Vec<(u64, Op)>, DatabaseError> {
+) -> rusqlite::Result<Vec<(u64, Op)>> {
     let mut query = connection.prepare_cached(&format!(
         "SELECT {OP_COLUMNS}
          FROM operations
@@ -327,7 +312,7 @@ fn log_where(
     let (topic, author) = (topic.to_string(), author.to_string());
     let mut all_params: Vec<&dyn rusqlite::ToSql> = vec![&topic, &author, &Status::Valid];
     all_params.extend_from_slice(also_params);
-    let rows = query.query_map(all_params.as_slice(), |row| logged_op(row, 0))?;
+    let rows = query.query_map(all_params.as_slice(), logged_op)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
@@ -336,7 +321,7 @@ fn log_where(
 pub(crate) fn log_lengths(
     connection: &Connection,
     topic: &TopicId,
-) -> Result<Vec<(Author, u64)>, DatabaseError> {
+) -> rusqlite::Result<Vec<(Author, u64)>> {
     let mut query = connection.prepare_cached(
         "SELECT author, MAX(seq) + 1 FROM operations
          WHERE topic = ?1 AND status = ?2
@@ -349,16 +334,13 @@ pub(crate) fn log_lengths(
 }
 
 /// The operation with this hash, whatever its status.
-pub(crate) fn op(
-    connection: &Connection,
-    hash: &OpHash,
-) -> Result<Option<StoredOp>, DatabaseError> {
+pub(crate) fn op(connection: &Connection, hash: &OpHash) -> rusqlite::Result<Option<StoredOp>> {
     Ok(connection
         .prepare_cached(&format!(
             "SELECT {OP_COLUMNS}, topic, status FROM operations WHERE hash = ?1"
         ))?
         .query_row([hash.to_string()], |row| {
-            let (seq, op) = logged_op(row, 0)?;
+            let (seq, op) = logged_op(row)?;
             Ok(StoredOp {
                 topic: hex_column(row, 8)?,
                 status: row.get(9)?,
@@ -374,7 +356,7 @@ pub(crate) fn op(
 pub(crate) fn topic_naming_blob(
     connection: &Connection,
     blob: &BlobHash,
-) -> Result<Option<TopicId>, DatabaseError> {
+) -> rusqlite::Result<Option<TopicId>> {
     Ok(connection
         .prepare_cached(
             "SELECT operations.topic
@@ -392,7 +374,7 @@ pub(crate) fn topic_naming_blob(
 /// operation's topic and author, in the order they arrived.
 pub(crate) fn blobs_named(
     connection: &Connection,
-) -> Result<Vec<(TopicId, Author, BlobHash)>, DatabaseError> {
+) -> rusqlite::Result<Vec<(TopicId, Author, BlobHash)>> {
     let mut query = connection.prepare_cached(
         "SELECT operations.topic, operations.author, operation_blobs.blob
          FROM operation_blobs JOIN operations ON operations.hash = operation_blobs.op
@@ -420,31 +402,27 @@ pub(crate) struct StoredOp {
 const OP_COLUMNS: &str = "seq, hash, author, timestamp, op_type, payload, rules,
     (SELECT group_concat(blob, ',' ORDER BY place) FROM operation_blobs WHERE op = operations.hash)";
 
-/// The operation a row holds with its position in its author's log, its
-/// `OP_COLUMNS` starting at column `first`.
-fn logged_op(row: &rusqlite::Row<'_>, first: usize) -> rusqlite::Result<(u64, Op)> {
-    let payload: String = row.get(first + 5)?;
-    let blobs: Option<String> = row.get(first + 7)?;
+/// The operation a row of `OP_COLUMNS` holds, with its position in its
+/// author's log.
+fn logged_op(row: &rusqlite::Row<'_>) -> rusqlite::Result<(u64, Op)> {
+    let payload: String = row.get(5)?;
+    let blobs: Option<String> = row.get(7)?;
     let op = Op {
-        hash: hex_column(row, first + 1)?,
-        timestamp: row.get(first + 3)?,
+        hash: hex_column(row, 1)?,
+        timestamp: row.get(3)?,
         written: WrittenOp {
-            author: hex_column(row, first + 2)?,
-            op_type: row.get(first + 4)?,
-            payload: serde_json::from_str(&payload)
-                .map_err(|error| not_as_written(first + 5, error))?,
-            rules: hex_column(row, first + 6)?,
+            author: hex_column(row, 2)?,
+            op_type: row.get(4)?,
+            payload: serde_json::from_str(&payload).map_err(|error| not_as_written(5, error))?,
+            rules: hex_column(row, 6)?,
             blobs: blobs
                 .iter()
                 .flat_map(|blobs| blobs.split(','))
-                .map(|blob| {
-                    blob.parse()
-                        .map_err(|error| not_as_written(first + 7, error))
-                })
+                .map(|blob| blob.parse().map_err(|error| not_as_written(7, error)))
                 .collect::<Result<_, _>>()?,
         },
     };
-    Ok((row.get(first)?, op))
+    Ok((row.get(0)?, op))
 }
 
 /// Where the author's next operation goes in their log of the topic.
@@ -452,7 +430,7 @@ pub(crate) fn next_seq(
     connection: &Connection,
     topic: &TopicId,
     author: &Author,
-) -> Result<u64, DatabaseError> {
+) -> rusqlite::Result<u64> {
     Ok(connection.query_row(
         "SELECT COALESCE(MAX(seq) + 1, 0) FROM operations WHERE topic = ?1 AND author = ?2",
         [topic.to_string(), author.to_string()],

@@ -78,12 +78,12 @@ impl Tool {
         context: &dyn TopicContext,
         me: &Author,
     ) -> Result<Option<Notification>, NotifyError> {
-        let declared = match self.op_type(&self.rules_hash, topic_type, &op.written.op_type) {
-            Ok(OpTypeLookup::DefinedByTool(declared)) => Some(declared),
-            Ok(OpTypeLookup::GroupManagement(_, declared)) => declared,
+        let notify = match self.op_type(&self.rules_hash, topic_type, &op.written.op_type) {
+            Ok(OpTypeLookup::DefinedByTool(declared)) => declared.notify.as_ref(),
+            Ok(OpTypeLookup::GroupManagement(_, notify)) => notify,
             Err(_) => None,
         };
-        let Some(notify) = declared.and_then(|op_type| op_type.notify.as_ref()) else {
+        let Some(notify) = notify else {
             return Ok(None);
         };
         let mut ctx_values = Map::new();

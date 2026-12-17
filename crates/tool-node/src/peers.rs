@@ -38,7 +38,7 @@ pub(crate) fn dial_authors(
         }
         loop {
             let authors = match events.recv().await {
-                Ok(StoreEvent::LogGrew(new)) => dialed.first_time(&[new.author], &me),
+                Ok(StoreEvent::LogGrew(new)) => dialed.first_time(&[new.log.author], &me),
                 Ok(StoreEvent::ChangeRequested(request)) => {
                     dialed.first_time(&[request.author], &me)
                 }

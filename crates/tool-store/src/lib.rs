@@ -19,11 +19,11 @@ mod unsigned;
 pub mod versions;
 
 pub use api::{Call, HostCall, StoreCall};
-pub use database::{Database, DatabaseError};
+pub use database::Database;
 pub use ephemeral::{EphemeralBody, EphemeralRefusal, MAX_EPHEMERAL_BYTES};
 pub use error::{OwnPreviousOp, Rejection, StoreError};
 pub use events::StoreEvent;
-pub use logs::{Log, Logs};
+pub use logs::Logs;
 pub use named_blobs::NamedBlob;
 pub use operations::ReceivedOp;
 pub use status::Status;
@@ -36,14 +36,10 @@ pub use versions::{
 
 use std::sync::Arc;
 
-pub use tool::{
-    Author, Op, OpHash, TopicId, WrittenOp,
-    api::{LoggedOp, NewOperations, TopicLog},
-};
-
 use database::SharedDatabase;
+use operations::ByTheToolsRules;
 use tokio::sync::broadcast;
-use tool::{Notification, NotifyError, RulesHash, Tool};
+use tool::{Author, Notification, NotifyError, Op, RulesHash, Tool, TopicId};
 
 /// The tool's versions, its own topics with the logs of valid operations in
 /// them, and what this device knows of the blobs it stored.
@@ -62,9 +58,13 @@ pub struct ToolStore {
 impl ToolStore {
     pub fn new(tool: Arc<Tool>, database: Database) -> Result<Self, StoreError> {
         let database = SharedDatabase::new(database);
-        // Nobody listens yet: what becomes valid here is read like the rest.
+        // What was held for rules the bundle did not carry may be judged now:
+        // the app has come back with a newer one. Nobody listens yet: what
+        // becomes valid here is read like the rest.
         database.in_one_transaction(|connection| {
-            operations::validate_held_for_the_bundle(&tool, connection)
+            let by_the_tools_rules = ByTheToolsRules::new(&tool, connection)?;
+            by_the_tools_rules
+                .validate_held_naming(connection, &by_the_tools_rules.rules_oldest_first)
         })?;
         Ok(ToolStore {
             versions: VersionsStore::new(tool.clone(), database.clone()),
@@ -85,11 +85,6 @@ impl ToolStore {
     /// opened on it has this one's data and shares none of it.
     pub fn copy_in_memory(&self) -> Result<Database, StoreError> {
         Ok(self.database.lock().copy_in_memory()?)
-    }
-
-    /// The topic where the tool's author publishes its versions.
-    pub fn versions_topic_id(&self) -> TopicId {
-        self.tool.versions_topic_id()
     }
 
     /// Takes in an operation of one of the tool's own topics, whoever
@@ -119,8 +114,8 @@ impl ToolStore {
                     _ => None,
                 })
                 .collect();
-            let operations =
-                operations::validate_held_naming(&self.tool, connection, &newly_published)?;
+            let operations = ByTheToolsRules::new(&self.tool, connection)?
+                .validate_held_naming(connection, &newly_published)?;
             Ok((versions, operations))
         })?;
         self.tell(versions.into_iter().map(versions::store::became_valid));
@@ -155,19 +150,18 @@ impl ToolStore {
         let topic_type = topics::topic_type(connection, topic)?
             .ok_or_else(|| StoreError::UnknownTopic(topic.to_string()))?;
         let rules = versions::store::rules_in_order(connection, self.tool.genesis())?;
-        let readable = operations::ReadableOps::new(
+        Ok(operations::ReadableOps::ask(
             connection,
             topic,
-            operations::readable_under(&rules, &op.written.rules),
-        );
-        let shown = self.tool.notify(&topic_type, op, &readable, me);
-        readable.failed()?;
-        Ok(shown)
+            &rules,
+            &op.written.rules,
+            |readable| self.tool.notify(&topic_type, op, readable, me),
+        )?)
     }
 
     /// Everyone with a valid operation in the topic.
     pub fn authors(&self, topic: &TopicId) -> Result<Vec<Author>, StoreError> {
-        if *topic == self.versions_topic_id() {
+        if *topic == self.tool.versions_topic_id() {
             self.versions.authors()
         } else {
             self.logs.authors(topic)

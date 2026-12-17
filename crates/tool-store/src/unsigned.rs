@@ -76,7 +76,7 @@ impl ToolStore {
         let seq = self.versions.next_seq(&author)?;
         let timestamp = now_micros();
         self.receive_version(&ReceivedVersionOp {
-            hash: made_up_hash(&self.versions_topic_id(), &author, seq, timestamp),
+            hash: made_up_hash(&self.tool().versions_topic_id(), &author, seq, timestamp),
             author,
             seq,
             timestamp,
