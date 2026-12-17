@@ -35,7 +35,12 @@ agent-gateway:
     if [ -f .env.local ]; then set -a; . ./.env.local; set +a; fi
     exec cargo run -p agent-gateway -- --free --addr 127.0.0.1:${AGENT_GATEWAY_PORT:-3002}
 
-# remove every instance's data and what the local Supabase holds
+# remove every dev instance's data and everything the local Supabase holds; the next `just dev` starts from nothing
 clean:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Only what dev instances keep: the app's own folders are the installed
+    # app's too.
     rm -rf .dbs/dev
-    supabase db reset
+    # A reset keeps the stored blobs' files; dropping the volumes does not.
+    supabase stop --no-backup
