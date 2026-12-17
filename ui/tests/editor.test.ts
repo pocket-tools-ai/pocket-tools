@@ -162,6 +162,7 @@ beforeEach(() => {
 		return null;
 	};
 	commands.attemptListFiles = async () => '- index.html (13 bytes)';
+	commands.attemptIsUnchecked = async () => true;
 	commands.attemptFailingCheck = async () => {
 		done.push('check');
 		return failing.shift() ?? null;

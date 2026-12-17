@@ -277,28 +277,30 @@ Its tools:
   - A page that does not finish loading and settling within ten seconds (a
     loop that never ends, a call it waits on that never answers) is a
     **problem**: the interface lets it go and says so. A busy loop in the
-    frame also freezes the interface's timer, so the app gives up on its
-    own at fifteen seconds.
+    frame freezes the interface's timer too, and the check with it.
   - A draft that nothing could show (no window to render in) is a note that
     says so. It never fails the check.
-- **How it is rendered.** The editor's renderer is behind a trait
-  (`Renderer`), handed to it with the model; tests give one that finds
-  nothing. In the app the files being checked are served apart from the
-  draft on show, at `<editor id>.render`, and the app asks the interface
-  for them with an event (`render-draft`) carrying a request id. The
-  interface (`ToolRenderer.svelte`, once, at the root, in the launcher's
-  window only) loads them in a frame of 390×844 out of sight, sandboxed and
-  answered as the draft on show is. The interface can't look into the
-  frame, so the page looks at itself: at that address alone, `index.html`
-  gets a probe (`toolkit/render-probe.js`) as its first script, which notes
-  errors from the start, waits for the page to load and settle for a
-  second, measures it, and posts what it found to the interface, which
-  hands it back with `draft_rendered`.
+- **How it is rendered.** The interface renders, then has the app check:
+  the coding agent's `check` tool, in the interface, shows the attempt's
+  files and hands what the page showed to `attempt_check`, which runs the
+  rest and folds it in. So that a check sees what the same turn wrote, the
+  model's tools run one at a time. The attempt's files are served apart
+  from the draft on show, at `<editor id>.render`. The interface
+  (`ToolRenderer.svelte`, once, at the root, in the launcher's window only)
+  loads them in a frame of 390×844 out of sight, sandboxed and answered as
+  the draft on show is. The interface can't look into the frame, so the
+  page looks at itself: at that address alone, `index.html` gets a probe
+  (`toolkit/render-probe.js`) as its first script, which notes errors from
+  the start, waits for the page to load and settle for a second, measures
+  it, and posts what it found to the interface. The check that ends a
+  request renders only when the attempt changed since the check last
+  passed.
 - The rendered page's calls through the tool API reach a copy of the
-  editor's stand-in backend, made for each render on the rules of the files
-  rendered: the draft on show still runs on the last finished change, whose
-  rules a change may be replacing. The copy has what was written in the
-  editor so far, and what the page writes as it loads stays in it.
+  editor's stand-in backend, made on the rules of the attempt's files, and
+  made again when they change: the draft on show still runs on the last
+  finished change, whose rules a change may be replacing. The copy has what
+  was written in the editor so far, and what the page writes as it loads
+  stays in it.
 - **Only a draft is checked so.** The fuzzer is the author's check on
   rules while they are written. A device plays a tool's scenarios once,
   before installing it; updating or opening it only compiles it, and it

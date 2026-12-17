@@ -5,6 +5,7 @@
 import { type UIMessage, toolDefinition } from '@tanstack/ai';
 import { createAnthropicChat } from '@tanstack/ai-anthropic';
 
+import { renderAttempt } from '../ToolRenderer.svelte';
 import { type Asked, type Template, commands } from '../bindings';
 import { messageOf } from '../errors';
 import { fetchGateway, gatewaySession } from '../gateway';
@@ -181,11 +182,19 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 			description:
 				'Runs every check the tool must pass before the person can see the change: its files make a tool, its rules compile, its scenarios hold, made-up operations do not trip its rules, and its page loads on a phone-sized screen without errors. Answers { valid, problems, notes, on_screen }: errors on the page, and a page that does not finish loading in time, are problems; what the layout looks like (text something covers, the page wider than the screen, text cut short, small tap targets) are notes, since some are on purpose; on_screen lists the visible elements with their boxes.',
 			inputSchema: { type: 'object', properties: {} },
-		}).server((_input: unknown, context) => {
+		}).server(async (_input: unknown, context) => {
 			stopping(context);
-			return told(commands.attemptCheck(editorId));
+			const page = await renderAttempt(editorId, context?.abortSignal);
+			return told(commands.attemptCheck(editorId, page));
 		}),
 	];
+}
+
+/** What to tell the model when what the attempt changed does not pass the
+ * check; nothing if it passes, or nothing changed, which needs no render. */
+export async function failingCheck(editorId: string) {
+	if (!(await commands.attemptIsUnchecked(editorId))) return null;
+	return commands.attemptFailingCheck(editorId, await renderAttempt(editorId));
 }
 
 /** What a tool the model asked for is doing, for the person: a line short

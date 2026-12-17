@@ -3,22 +3,20 @@
 //! on the attempt at the request that runs.
 
 use serde_json::Value;
-use tauri::{AppHandle, State};
+use tauri::State;
 use tool::{NetworkId, OpHash};
-use tool_editor::Template;
+use tool_editor::{PageShown, Template};
 
 use super::{CommandError, changing_tools};
 use crate::{
-    changed::{Changed, Mutated, tell},
+    changed::{Changed, Mutated},
     editors::{Asked, Begun, Committed, Editors, Finished, OpenedEditor, ShownDraft},
-    renders::PageShown,
     tools::Tools,
 };
 
 /// Answers with what `work` gives and what it changed: of the tools, and of
 /// the draft as it is shown.
 async fn editing<T, E>(
-    app: &AppHandle,
     tools: &Tools,
     editors: &Editors,
     editor_id: &str,
@@ -29,14 +27,11 @@ where
 {
     let draft = editors.draft(editor_id).ok();
     let Mutated { value, mut changed } = changing_tools(tools, work).await?;
-    let mut only_here = Vec::new();
     if editors.draft(editor_id).ok() != draft {
-        only_here.push(Changed::Draft {
+        changed.push(Changed::Draft {
             editor_id: editor_id.to_string(),
         });
     }
-    tell(app, &only_here);
-    changed.extend(only_here);
     Ok(Mutated { value, changed })
 }
 
@@ -75,14 +70,13 @@ pub fn draft(editors: State<'_, Editors>, editor_id: String) -> Result<ShownDraf
 #[tauri::command]
 #[specta::specta]
 pub async fn rename_draft(
-    app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
     name: String,
 ) -> Result<Mutated<String>, CommandError> {
     let renaming = async { editors.rename(&editor_id, &name) };
-    editing(&app, &tools, &editors, &editor_id, renaming).await
+    editing(&tools, &editors, &editor_id, renaming).await
 }
 
 /// Begins what is asked of the coding agent on a copy of the draft, in
@@ -91,14 +85,13 @@ pub async fn rename_draft(
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_begin(
-    app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
     asked: Asked,
 ) -> Result<Mutated<Begun>, CommandError> {
     let beginning = async { editors.begin(&editor_id, asked) };
-    editing(&app, &tools, &editors, &editor_id, beginning).await
+    editing(&tools, &editors, &editor_id, beginning).await
 }
 
 /// Every file of the tool, with its size.
@@ -178,7 +171,8 @@ pub async fn attempt_delete_file(
     Ok(deleting.await?)
 }
 
-/// Runs every check a tool must pass on the attempt. Resolves with the
+/// Runs every check a tool must pass on the attempt, with `page`, what the
+/// interface found when it rendered the attempt's files. Resolves with the
 /// report, for the coding model; fails with `stopped` if the attempt is
 /// dropped meanwhile.
 #[tauri::command]
@@ -186,33 +180,50 @@ pub async fn attempt_delete_file(
 pub async fn attempt_check(
     editors: State<'_, Editors>,
     editor_id: String,
+    page: PageShown,
 ) -> Result<String, CommandError> {
-    let checking = editors.attempt(&editor_id, async |attempt| attempt.check().await);
+    let checking = editors.attempt(&editor_id, async |attempt| attempt.check(page).await);
     Ok(checking.await?)
 }
 
+/// Whether the attempt changed anything since the check last passed: only
+/// then is there anything for `attempt_failing_check` to render.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_is_unchecked(
+    editors: State<'_, Editors>,
+    editor_id: String,
+) -> Result<bool, CommandError> {
+    let asking = editors.attempt(&editor_id, async |attempt| Ok(attempt.is_unchecked()));
+    Ok(asking.await?)
+}
+
 /// What to tell the coding model when what its attempt changed does not
-/// pass the check; nothing if it passes, or nothing changed.
+/// pass the check, with `page` as `attempt_check` takes it; nothing if it
+/// passes, or nothing changed.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_failing_check(
     editors: State<'_, Editors>,
     editor_id: String,
+    page: PageShown,
 ) -> Result<Option<String>, CommandError> {
-    Ok(editors.failing_check(&editor_id).await?)
+    let checking = editors.attempt(&editor_id, async |attempt| {
+        attempt.failing_check(page).await
+    });
+    Ok(checking.await?)
 }
 
 /// The request finished: the attempt's files become the draft's.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_commit(
-    app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
 ) -> Result<Mutated<Committed>, CommandError> {
     let committing = editors.commit(&editor_id);
-    editing(&app, &tools, &editors, &editor_id, committing).await
+    editing(&tools, &editors, &editor_id, committing).await
 }
 
 /// Drops the attempt at the request that runs: nothing of it stays, and a
@@ -220,7 +231,6 @@ pub async fn attempt_commit(
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_abort(
-    app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
@@ -229,7 +239,7 @@ pub async fn attempt_abort(
         editors.drop_attempt(&editor_id);
         Ok::<_, CommandError>(())
     };
-    editing(&app, &tools, &editors, &editor_id, dropping).await
+    editing(&tools, &editors, &editor_id, dropping).await
 }
 
 /// What the interface kept of the editor's conversation, which lasts as
@@ -258,20 +268,18 @@ pub fn keep_conversation(
 #[tauri::command]
 #[specta::specta]
 pub async fn finish_editing(
-    app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
 ) -> Result<Mutated<Option<Finished>>, CommandError> {
     let finishing = editors.finish(&tools, &editor_id);
-    editing(&app, &tools, &editors, &editor_id, finishing).await
+    editing(&tools, &editors, &editor_id, finishing).await
 }
 
 /// Drops the draft and the copy of the data it ran on.
 #[tauri::command]
 #[specta::specta]
 pub async fn discard_editing(
-    app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
@@ -280,7 +288,7 @@ pub async fn discard_editing(
         editors.discard(&editor_id);
         Ok::<_, CommandError>(())
     };
-    editing(&app, &tools, &editors, &editor_id, discarding).await
+    editing(&tools, &editors, &editor_id, discarding).await
 }
 
 /// Starts trying a change request on the tool, as its author: a draft that is
@@ -303,19 +311,10 @@ pub async fn open_change_request(
 #[tauri::command]
 #[specta::specta]
 pub async fn decline_change_request(
-    app: AppHandle,
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
 ) -> Result<Mutated<()>, CommandError> {
     let declining = editors.decline(&tools, &editor_id);
-    editing(&app, &tools, &editors, &editor_id, declining).await
-}
-
-/// What the interface found when it rendered a draft for the coding
-/// agent's check, as `request` asked.
-#[tauri::command]
-#[specta::specta]
-pub fn draft_rendered(editors: State<'_, Editors>, request: u64, page: PageShown) {
-    editors.render_answered(request, page);
+    editing(&tools, &editors, &editor_id, declining).await
 }

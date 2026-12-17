@@ -8,7 +8,6 @@ mod links;
 mod notifications;
 mod opened_files;
 mod pending_installs;
-mod renders;
 mod sharing;
 mod tool_protocol;
 mod tool_scheme;
@@ -113,7 +112,8 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         while let Some(tools::HeardFromTool { tool_id, said }) = heard_from_tools.recv().await {
             match said {
                 tools::ToolSaid::Event(event) => {
-                    commands::data::emit_heard_from_tool(&shown_in, tool_id, event)
+                    let target = commands::data::Target::Tool(tool_id);
+                    commands::data::emit_heard(&shown_in, &target, event)
                 }
                 tools::ToolSaid::Notification(notification) => {
                     notifications::show(&shown_in, tool_id, notification).await
@@ -130,21 +130,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         }
     });
     app.manage(tools);
-    let (editors, mut asked_to_render) = editors::Editors::default().rendering();
-    app.manage(editors);
-    let renders_in = app.handle().clone();
-    tauri::async_runtime::spawn(async move {
-        use tauri_specta::Event;
-        while let Some(asked) = asked_to_render.recv().await {
-            // Only the launcher's window renders: a tool's own window runs
-            // the same interface, and would render each draft again.
-            if let Err(unreachable) = asked.emit_to(&renders_in, "main") {
-                let not_rendered = renders::PageShown::NothingShowedIt(unreachable.to_string());
-                let editors = renders_in.state::<editors::Editors>();
-                editors.render_answered(asked.request, not_rendered);
-            }
-        }
-    });
+    app.manage(editors::Editors::default());
     app.manage(node);
     app.manage(sharing);
     app.manage(files);

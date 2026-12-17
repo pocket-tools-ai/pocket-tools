@@ -57,12 +57,9 @@ export class ToolApi {
 	/** Calls `onMessage` with each short-lived message the tool receives, in
 	 * any topic, and returns a function that stops it. */
 	onEphemeral(onMessage: (message: EphemeralMessage) => void) {
-		// Nobody else is in the tool editor to send anything.
-		if (!('tool' in this.target)) return () => {};
-		const toolId = this.target.tool;
 		return stopping(
 			events.ephemeralMessage.listen(({ payload }) => {
-				if (payload.toolId === toolId) onMessage(payload.message);
+				if (this.isMine(payload.target)) onMessage(payload.message);
 			}),
 		);
 	}

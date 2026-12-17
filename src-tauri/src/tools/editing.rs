@@ -4,23 +4,19 @@
 //! request, and runs nowhere, not even on their own device, until the
 //! author accepts it and publishes it as a version.
 
-use serde::Serialize;
-
-use tool::{BundleHash, NetworkId, OpHash, ToolBundle};
+use tool::{NetworkId, ToolBundle};
 use tool_node::{Member, ToolNodeError, TopicId};
 use tool_store::{Database, Topic};
 
 use super::{Tools, ToolsError, versions::next_version};
 
 /// What became of an edit.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-#[serde(tag = "kind", rename_all = "camelCase")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EditOutcome {
     /// The author's: it is the tool's newest version.
-    Published { version: BundleHash },
+    Published,
     /// Anyone else's: it went to the author.
-    #[serde(rename_all = "camelCase")]
-    Requested { change_request: OpHash },
+    Requested,
 }
 
 /// What the tool has on this device, copied.
@@ -47,13 +43,12 @@ impl Tools {
         let current = self.get(tool_id).await?;
         let next = next_version(files, &current, record.bundle_hash).await?;
         if self.is_author(&current)? {
-            let version = self.publish_next(record, &current, next, None).await?;
-            return Ok(EditOutcome::Published { version });
+            self.publish_next(record, &current, next, None).await?;
+            return Ok(EditOutcome::Published);
         }
         let running = record.bundle_hash;
         let rules = next.rules_hash();
-        let change_request = self
-            .with_node(current, async |node| {
+        self.with_node(current, async |node| {
                 let versions = node.versions().list_versions()?;
                 let based_on = versions
                     .iter()
@@ -67,15 +62,14 @@ impl Tools {
                     })?;
                 // Kept until the request names it, which takes it to the author.
                 let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
-                let request = node
-                    .versions()
+                node.versions()
                     .request_change(bundle_hash, rules, based_on.hash)
                     .await?;
                 self.hear_versions(node).await?;
-                Ok::<_, ToolsError>(request)
+                Ok::<_, ToolsError>(())
             })
             .await??;
-        Ok(EditOutcome::Requested { change_request })
+        Ok(EditOutcome::Requested)
     }
 
     /// Everything the tool has on this device, private topics too: what the

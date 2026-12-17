@@ -34,6 +34,7 @@ import {
 	type Work,
 	attemptTools,
 	codingModel,
+	failingCheck,
 	forTheModel,
 	openingOf,
 	readsOnly,
@@ -319,6 +320,9 @@ export class Conversation {
 			messages,
 			systemPrompts: [this.instructions],
 			tools: attemptTools(this.editorId, onlyReading),
+			// A check renders the attempt's files as they are when it runs:
+			// a write asked for in the same turn must land first.
+			toolExecution: 'sequential',
 			agentLoopStrategy: combineStrategies([
 				({ iterationCount }) => {
 					this.turnsTaken = iterationCount;
@@ -409,7 +413,7 @@ export class Conversation {
 			}
 			if (this.turnsLeft <= 0) return { ended: { failed: TOO_MANY_STEPS } };
 			// It says it is done. It is, once what it changed passes.
-			const failing = await commands.attemptFailingCheck(editorId);
+			const failing = await failingCheck(editorId);
 			if (this.stopping) return stopped;
 			if (!failing) break;
 			sending = chat.sendMessage(failing);

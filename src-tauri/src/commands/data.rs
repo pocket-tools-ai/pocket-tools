@@ -8,12 +8,10 @@ use tauri::{AppHandle, State};
 use tauri_specta::Event;
 
 use super::CommandError;
-use tool::{
-    NetworkId,
-    api::{NewOperations, TopicLog},
-};
+use tool::{NetworkId, api::NewOperations};
+use tool_editor::Answered;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
-use tool_store::{Call, HostCall, StoreCall, StoreEvent};
+use tool_store::{Call, StoreEvent};
 
 use crate::{
     editors::{Editors, OfDraft},
@@ -65,43 +63,11 @@ pub async fn tool_call(
     };
     // Nobody else is in an editor's stand-in backend: what a tool's network
     // tells as it arrives is told here when the draft itself changes it.
-    let changes = match &call {
-        Call::Host(HostCall::CreateOperation { topic_id, .. }) => Some((*topic_id, Changed::Logs)),
-        Call::Host(
-            HostCall::AddMember { topic_id, .. } | HostCall::RemoveMember { topic_id, .. },
-        ) => Some((*topic_id, Changed::Members)),
-        _ => None,
-    };
-    let answer = editors.answer(editor_id, stand_in, call).await?;
-    match changes {
-        Some((topic_id, Changed::Logs)) => {
-            let logs = Call::Store(StoreCall::AllLogsForTopic { topic_id });
-            let logs = editors.answer(editor_id, stand_in, logs).await;
-            announce_each_log(&app, &target, topic_id, logs.unwrap_or_default());
-        }
-        Some((topic_id, Changed::Members)) => {
-            emit_members_changed(&app, &target, topic_id);
-        }
-        None => {}
+    let Answered { value, events } = editors.answer(editor_id, stand_in, call).await?;
+    for event in events {
+        emit_heard(&app, &target, event);
     }
-    Ok(answer)
-}
-
-/// What a call of a draft changes in the topic it names.
-enum Changed {
-    Logs,
-    Members,
-}
-
-/// Tells each log of the topic the draft just wrote in, with its length now.
-fn announce_each_log(app: &AppHandle, target: &Target, topic_id: TopicId, logs: Value) {
-    let Ok(logs) = serde_json::from_value::<Vec<TopicLog>>(logs) else {
-        return;
-    };
-    for log in logs {
-        let new = NewOperations { topic_id, log };
-        emit_new_operations(app, target, &new);
-    }
+    Ok(value)
 }
 
 /// What the UI hears when a log of a tool on show has new operations.
@@ -114,14 +80,6 @@ pub struct NewOperationsEvent {
     new: NewOperations,
 }
 
-fn emit_new_operations(app: &AppHandle, target: &Target, new: &NewOperations) {
-    let heard = NewOperationsEvent {
-        target: target.clone(),
-        new: new.clone(),
-    };
-    let _ = heard.emit(app);
-}
-
 /// What the UI hears when the members of a private topic of a tool on show
 /// change.
 #[derive(Serialize, Clone, specta::Type, Event)]
@@ -132,34 +90,24 @@ pub struct MembersChangedEvent {
     topic_id: TopicId,
 }
 
-fn emit_members_changed(app: &AppHandle, target: &Target, topic_id: TopicId) {
-    let heard = MembersChangedEvent {
-        target: target.clone(),
-        topic_id,
-    };
-    let _ = heard.emit(app);
-}
-
 /// What the UI hears for each short-lived message an open tool receives.
 /// A draft in the tool editor receives none: nobody else is there.
 #[derive(Serialize, Clone, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 #[tauri_specta(event_name = "ephemeral-message")]
 pub struct EphemeralEvent {
-    tool_id: NetworkId,
+    target: Target,
     message: EphemeralMessage,
 }
 
-/// Tells the UI what the network of an open tool says, if a tool on show
-/// hears of it.
-pub fn emit_heard_from_tool(app: &AppHandle, tool_id: NetworkId, event: NodeEvent) {
-    let target = Target::Tool(tool_id);
-    match event {
-        NodeEvent::Store(StoreEvent::LogGrew(new)) => emit_new_operations(app, &target, &new),
-        NodeEvent::MembersChanged(topic_id) => emit_members_changed(app, &target, topic_id),
-        NodeEvent::EphemeralHeard(message) => {
-            let _ = EphemeralEvent { tool_id, message }.emit(app);
-        }
+/// Tells the UI what the network of an open tool, or an editor's stand-in
+/// backend, says, if a tool on show hears of it.
+pub fn emit_heard(app: &AppHandle, target: &Target, event: NodeEvent) {
+    let target = target.clone();
+    let _ = match event {
+        NodeEvent::Store(StoreEvent::LogGrew(new)) => NewOperationsEvent { target, new }.emit(app),
+        NodeEvent::MembersChanged(topic_id) => MembersChangedEvent { target, topic_id }.emit(app),
+        NodeEvent::EphemeralHeard(message) => EphemeralEvent { target, message }.emit(app),
         // A tool hears of an operation once it is valid, and of its
         // versions never: the UI reads the change requests as a live list.
         NodeEvent::Store(
@@ -167,6 +115,6 @@ pub fn emit_heard_from_tool(app: &AppHandle, tool_id: NetworkId, event: NodeEven
             | StoreEvent::VersionPublished(_)
             | StoreEvent::ChangeRequested(_)
             | StoreEvent::ChangeRequestDeclined { .. },
-        ) => {}
-    }
+        ) => Ok(()),
+    };
 }

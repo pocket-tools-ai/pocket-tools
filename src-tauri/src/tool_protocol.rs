@@ -99,7 +99,7 @@ fn content_security_policy(folder: &Folder) -> String {
     )
 }
 
-fn status(code: StatusCode) -> Response<Vec<u8>> {
+pub fn status(code: StatusCode) -> Response<Vec<u8>> {
     Response::builder()
         .status(code)
         .body(Vec::new())

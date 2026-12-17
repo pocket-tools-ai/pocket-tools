@@ -16,7 +16,7 @@ use std::{
 use futures::StreamExt;
 use serde::Serialize;
 use tokio::sync::broadcast::error::RecvError;
-use tool::{BundleHash, GENESIS_PATH, HISTORY_DIR, NetworkId, OpHash, Tool, ToolBundle};
+use tool::{BundleHash, NetworkId, OpHash, Tool, ToolBundle, is_kept_by_the_app};
 use tool_node::ToolNode;
 use tool_store::{ChangeRequest, RequestState, Version};
 
@@ -116,7 +116,7 @@ impl Tools {
         Some(
             paths
                 .into_iter()
-                .filter(|path| **path != GENESIS_PATH && !path.starts_with(HISTORY_DIR))
+                .filter(|path| !is_kept_by_the_app(path))
                 .filter(|path| base.get(*path) != requested.get(*path))
                 .cloned()
                 .collect(),

@@ -15,22 +15,18 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tool::{
     BundleHash, NetworkId, OpHash, Tool, ToolBundle,
     api::{Access, Member},
 };
 use tool_editor::{
-    Attempt, AttemptError, Conflict, Draft, DraftError, INSTRUCTIONS, Request, StandIn,
+    Answered, Attempt, AttemptError, Conflict, Draft, DraftError, INSTRUCTIONS, Request, StandIn,
     StandInError, blank,
 };
-use tool_store::Call;
+use tool_store::{Call, Database};
 
-use crate::{
-    renders::{PageShown, RenderAsked, Renders},
-    tools::{EditOutcome, RequestBundles, Tools, ToolsError, kept_name, off_the_runtime},
-};
+use crate::tools::{EditOutcome, RequestBundles, Tools, ToolsError, kept_name, off_the_runtime};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -47,13 +43,9 @@ pub enum EditorsError {
     #[error(transparent)]
     Draft(#[from] DraftError),
     #[error(transparent)]
+    StandIn(#[from] StandInError),
+    #[error(transparent)]
     Tools(#[from] ToolsError),
-}
-
-impl From<StandInError> for EditorsError {
-    fn from(refusal: StandInError) -> Self {
-        EditorsError::Refused(refusal.to_string())
-    }
 }
 
 /// Whose draft an editor's is, which decides what being done makes of it.
@@ -74,8 +66,6 @@ pub enum EditorMode {
 #[serde(rename_all = "camelCase")]
 pub struct OpenedEditor {
     pub editor_id: String,
-    /// What the draft calls the tool as the editor opens.
-    pub name: String,
     pub mode: EditorMode,
 }
 
@@ -83,7 +73,6 @@ pub struct OpenedEditor {
 #[serde(rename_all = "camelCase")]
 pub struct ShownDraft {
     pub name: String,
-    pub mode: EditorMode,
     /// Other than what the editor opened on, also when only renamed.
     pub changed: bool,
     /// A tool made from nothing that nothing was made of yet: the editor
@@ -147,11 +136,46 @@ pub struct Committed {
     pub changed: bool,
 }
 
-/// A change request the author tries in the editor.
 struct TriedRequest {
     hash: OpHash,
     bundles: RequestBundles,
 }
+
+/// What an editor edits, which decides what being done makes of the draft.
+enum Edits {
+    New,
+    Own(NetworkId),
+    Someone(NetworkId),
+    Request {
+        tool_id: NetworkId,
+        tried: TriedRequest,
+        conflicts: Mutex<Vec<Conflict>>,
+    },
+}
+
+impl Edits {
+    fn mode(&self) -> EditorMode {
+        match self {
+            Edits::New => EditorMode::Creating,
+            Edits::Own(_) => EditorMode::Editing,
+            Edits::Someone(_) => EditorMode::Suggesting,
+            Edits::Request { .. } => EditorMode::TryingRequest,
+        }
+    }
+
+    fn tool_id(&self) -> Option<NetworkId> {
+        match self {
+            Edits::New => None,
+            Edits::Own(tool_id) | Edits::Someone(tool_id) | Edits::Request { tool_id, .. } => {
+                Some(*tool_id)
+            }
+        }
+    }
+}
+
+/// The copy of the stand-in backend a render of an attempt runs on, and the
+/// files it was made for.
+type Rendered = Option<(BundleHash, StandIn)>;
 
 /// The attempt at the request that runs, and what drops it: a tool still
 /// at work on it then stops.
@@ -161,39 +185,20 @@ struct Attempting {
     /// What the draft was called meanwhile, which outlasts what the attempt
     /// does to the manifest.
     renamed: Mutex<Option<String>>,
+    rendered: tokio::sync::Mutex<Rendered>,
 }
 
 struct Session {
-    /// The tool being edited; none for a tool made from nothing.
-    tool_id: Option<NetworkId>,
-    mode: EditorMode,
-    /// What the tool is called while the draft's manifest can't be read.
-    name_if_unreadable: String,
-    /// The change request the draft is, when the author tries one.
-    change_request: Option<TriedRequest>,
-    conflicts: Mutex<Vec<Conflict>>,
+    edits: Edits,
     draft: Mutex<Arc<Draft>>,
     attempting: Mutex<Option<Arc<Attempting>>>,
     /// Kept with the draft for as long as it is, for the interface to show
     /// again: the interface's to say what it holds.
     conversation: Mutex<Option<Value>>,
     backend: tokio::sync::Mutex<StandIn>,
-    /// A copy of the stand-in backend for the render a check asked for, on
-    /// the files it renders, and the request it is for: what the draft on
-    /// show runs on is the last finished change.
-    rendered: tokio::sync::Mutex<Option<(u64, StandIn)>>,
 }
 
 impl Session {
-    fn name(&self) -> String {
-        let name = locked(&self.draft).name();
-        if name.is_empty() {
-            self.name_if_unreadable.clone()
-        } else {
-            name
-        }
-    }
-
     fn attempting(&self) -> Result<Arc<Attempting>, EditorsError> {
         locked(&self.attempting)
             .clone()
@@ -206,6 +211,25 @@ impl Session {
         dropped.dropped.cancel();
         Some(dropped)
     }
+
+    /// The copy of the stand-in backend that a render of the attempt's files
+    /// runs on: a copy of what was written in the editor, on the rules of
+    /// those files, made again whenever they change.
+    async fn rendered<'a>(
+        &self,
+        attempting: &'a Attempting,
+    ) -> Result<tokio::sync::MutexGuard<'a, Rendered>, EditorsError> {
+        let files = attempting.attempt.lock().await.files().clone();
+        let hash = files.hash();
+        let mut rendered = attempting.rendered.lock().await;
+        if rendered.as_ref().map(|(made_for, _)| *made_for) != Some(hash) {
+            let mut copy = self.backend.lock().await.copy()?;
+            let next = locked(&self.draft).next_version_of(files);
+            copy.use_tool(compiled(next).await?)?;
+            *rendered = Some((hash, copy));
+        }
+        Ok(rendered)
+    }
 }
 
 /// Which of an editor's stand-in backends answers the tool API: the one the
@@ -217,17 +241,13 @@ pub enum OfDraft {
 }
 
 /// Every tool editor open on this device.
+#[derive(Default)]
 pub struct Editors {
     sessions: Mutex<HashMap<String, Arc<Session>>>,
-    renders: Arc<Renders>,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().expect("nothing panics while holding it")
-}
-
-fn new_editor_id() -> String {
-    uuid::Uuid::new_v4().to_string()
 }
 
 fn tool_name(asked: &str) -> Result<String, EditorsError> {
@@ -243,92 +263,42 @@ fn not_trying_a_request() -> EditorsError {
     EditorsError::Refused("this editor is not trying a change request".to_string())
 }
 
-impl Default for Editors {
-    /// Without `rendering`, a check renders nothing, and says so.
-    fn default() -> Self {
-        let (renders, _) = Renders::new();
-        Editors {
-            sessions: Mutex::default(),
-            renders,
-        }
-    }
-}
-
 impl Editors {
-    /// With each draft a check asks to have rendered from now on, for
-    /// whoever reaches the interface: it hands back what the interface
-    /// found, or that it could not be asked, with `render_answered`.
-    pub fn rendering(mut self) -> (Self, mpsc::UnboundedReceiver<RenderAsked>) {
-        let (renders, asked) = Renders::new();
-        self.renders = renders;
-        (self, asked)
-    }
-
-    /// One file of what a check of the editor renders now.
-    pub fn rendered_file(&self, editor_id: &str, path: &str) -> Option<Vec<u8>> {
-        self.renders.file(editor_id, path)
-    }
-
-    /// What the interface found when it rendered a draft.
-    pub fn render_answered(&self, request: u64, page: PageShown) {
-        self.renders.answered(request, page);
-    }
-
     fn session(&self, editor_id: &str) -> Result<Arc<Session>, EditorsError> {
         let session = locked(&self.sessions).get(editor_id).cloned();
         session.ok_or(EditorsError::NotEditing)
     }
 
-    /// `running` is the tool as this device runs it; none for a tool made
-    /// from nothing.
-    fn start(
-        &self,
-        editor_id: String,
-        running: Option<&Tool>,
-        draft: Draft,
-        backend: StandIn,
-        change_request: Option<(TriedRequest, Vec<Conflict>)>,
-        mode: EditorMode,
-    ) -> OpenedEditor {
-        let (change_request, conflicts) = change_request.unzip();
+    fn start(&self, edits: Edits, draft: Draft, backend: StandIn) -> OpenedEditor {
+        let editor_id = uuid::Uuid::new_v4().to_string();
+        let mode = edits.mode();
         let session = Session {
-            tool_id: running.map(Tool::network_id),
-            mode,
-            // A request may leave the draft's manifest unreadable.
-            name_if_unreadable: running
-                .map(|running| running.manifest.name.clone())
-                .unwrap_or_default(),
-            change_request,
-            conflicts: Mutex::new(conflicts.unwrap_or_default()),
+            edits,
             draft: Mutex::new(Arc::new(draft)),
             attempting: Mutex::default(),
             conversation: Mutex::default(),
             backend: tokio::sync::Mutex::new(backend),
-            rendered: tokio::sync::Mutex::default(),
         };
-        let name = session.name();
         locked(&self.sessions).insert(editor_id.clone(), Arc::new(session));
-        OpenedEditor {
-            editor_id,
-            name,
-            mode,
-        }
+        OpenedEditor { editor_id, mode }
     }
 
     pub fn draft(&self, editor_id: &str) -> Result<ShownDraft, EditorsError> {
         let session = self.session(editor_id)?;
         let draft = locked(&session.draft).clone();
-        let conflicts = locked(&session.conflicts);
-        Ok(ShownDraft {
-            name: session.name(),
-            mode: session.mode,
-            changed: draft.is_changed(),
-            blank: draft.is_blank(),
-            files: draft.files().hash(),
-            conflicts: conflicts
+        let conflicts = match &session.edits {
+            Edits::Request { conflicts, .. } => locked(conflicts)
                 .iter()
                 .map(|conflict| conflict.path.clone())
                 .collect(),
+            _ => Vec::new(),
+        };
+        Ok(ShownDraft {
+            name: draft.name(),
+            changed: draft.is_changed(),
+            blank: draft.is_blank(),
+            files: draft.files().hash(),
+            conflicts,
         })
     }
 
@@ -368,16 +338,9 @@ impl Editors {
         change_request: Option<TriedRequest>,
     ) -> Result<OpenedEditor, EditorsError> {
         let running = tools.get(tool_id).await?;
-        let mode = if change_request.is_some() {
-            EditorMode::TryingRequest
-        } else if tools.is_author(&running)? {
-            EditorMode::Editing
-        } else {
-            EditorMode::Suggesting
-        };
         let me = tools.me()?;
         let data = tools.data(tool_id).await?;
-        let mut backend = StandIn::on_a_copy(me, running.clone(), data.store)?;
+        let mut backend = StandIn::new(me, running.clone(), data.store)?;
         for (topic_id, mut members) in data.members {
             // A private topic whose members are not at hand: in the editor
             // the person may still try everything in it.
@@ -390,29 +353,26 @@ impl Editors {
             backend.set_members(topic_id, members);
         }
         let mut draft = Draft::of(running.clone());
-        let change_request = match change_request {
-            None => None,
+        let edits = match change_request {
             Some(tried) => {
                 let RequestBundles { base, requested } = &tried.bundles;
                 let merged = tool_editor::merge(base, running.bundle(), requested);
                 draft = draft.with_files(&merged.files);
                 // Until its conflicts are resolved it may not compile: it then
                 // runs on the version's rules.
-                let next = backend.next_version(draft.files().clone());
-                if let Ok(next) = compiled(next).await {
+                if let Ok(next) = compiled(draft.next_version()).await {
                     backend.use_tool(next)?;
                 }
-                Some((tried, merged.conflicts))
+                Edits::Request {
+                    tool_id,
+                    tried,
+                    conflicts: Mutex::new(merged.conflicts),
+                }
             }
+            None if tools.is_author(&running)? => Edits::Own(tool_id),
+            None => Edits::Someone(tool_id),
         };
-        Ok(self.start(
-            new_editor_id(),
-            Some(&running),
-            draft,
-            backend,
-            change_request,
-            mode,
-        ))
+        Ok(self.start(edits, draft, backend))
     }
 
     /// Starts editing a tool this device makes now: a blank one called
@@ -420,17 +380,11 @@ impl Editors {
     /// person is done, which publishes its first version.
     pub async fn create(&self, tools: &Tools, name: &str) -> Result<OpenedEditor, EditorsError> {
         let made = compiled(tools.made_here(blank(&tool_name(name)?))?).await?;
-        let backend = StandIn::of_a_new_tool(made.clone())?;
+        let no_data = Database::open_in_memory().map_err(StandInError::from)?;
+        let backend = StandIn::new(tools.me()?, made.clone(), no_data)?;
         // A tool made from nothing begins with a name for the time being.
         let draft = Draft::of_a_new_tool(made).with_placeholder_name();
-        Ok(self.start(
-            new_editor_id(),
-            None,
-            draft,
-            backend,
-            None,
-            EditorMode::Creating,
-        ))
+        Ok(self.start(Edits::New, draft, backend))
     }
 
     /// Calls the draft `name`, at once, also while a request runs: what the
@@ -455,8 +409,15 @@ impl Editors {
         draft.files().files().get(path).cloned()
     }
 
+    /// One file of the attempt that runs, as a check renders it.
+    pub async fn rendered_file(&self, editor_id: &str, path: &str) -> Option<Vec<u8>> {
+        let attempting = self.session(editor_id).ok()?.attempting().ok()?;
+        let attempt = attempting.attempt.lock().await;
+        attempt.files().files().get(path).cloned()
+    }
+
     pub fn edited_tool(&self, editor_id: &str) -> Option<NetworkId> {
-        self.session(editor_id).ok()?.tool_id
+        self.session(editor_id).ok()?.edits.tool_id()
     }
 
     /// A blob the draft stored in the editor's stand-in backend.
@@ -477,32 +438,26 @@ impl Editors {
         let session = self.session(editor_id)?;
         session.drop_attempt();
         let draft = locked(&session.draft).clone();
-        let renderer = self.renders.for_editor(editor_id);
-        let tried = || {
-            session
-                .change_request
-                .as_ref()
-                .ok_or_else(not_trying_a_request)
-        };
-        let conflicts;
-        let request = match &asked {
-            Asked::Change { request } => Request::Change(request),
-            Asked::Question { question } => Request::Question(question),
-            Asked::Description => {
-                let RequestBundles { base, requested } = &tried()?.bundles;
+        let resolved;
+        let request = match (&asked, &session.edits) {
+            (Asked::Change { request }, _) => Request::Change(request),
+            (Asked::Question { question }, _) => Request::Question(question),
+            (Asked::Description, Edits::Request { tried, .. }) => {
+                let RequestBundles { base, requested } = &tried.bundles;
                 Request::Describe { base, requested }
             }
-            Asked::Resolution => {
-                tried()?;
-                conflicts = std::mem::take(&mut *locked(&session.conflicts));
-                Request::Resolve(&conflicts)
+            (Asked::Resolution, Edits::Request { conflicts, .. }) => {
+                resolved = std::mem::take(&mut *locked(conflicts));
+                Request::Resolve(&resolved)
             }
+            (Asked::Description | Asked::Resolution, _) => return Err(not_trying_a_request()),
         };
-        let (attempt, opening) = Attempt::begin(&draft, request, renderer);
+        let (attempt, opening) = Attempt::begin(&draft, request);
         let attempting = Attempting {
             attempt: tokio::sync::Mutex::new(attempt),
             dropped: CancellationToken::new(),
             renamed: Mutex::default(),
+            rendered: tokio::sync::Mutex::default(),
         };
         *locked(&session.attempting) = Some(Arc::new(attempting));
         Ok(Begun {
@@ -529,20 +484,13 @@ impl Editors {
         }
     }
 
-    /// What to tell the coding model when what its attempt changed does not
-    /// pass the check; nothing if it passes, or nothing changed.
-    pub async fn failing_check(&self, editor_id: &str) -> Result<Option<String>, EditorsError> {
-        self.attempt(editor_id, async |attempt| Ok(attempt.failing_check().await))
-            .await
-    }
-
     /// The request finished: the attempt's files become the draft's, and
     /// the draft on show runs on them.
     pub async fn commit(&self, editor_id: &str) -> Result<Committed, EditorsError> {
         let session = self.session(editor_id)?;
         // The draft is held from before the attempt ends, so a rename
         // meanwhile is either the attempt's to keep or comes after it.
-        let changed = {
+        let next = {
             let mut draft = locked(&session.draft);
             let attempting = session.drop_attempt().ok_or(EditorsError::NoAttempt)?;
             let attempt = attempting.attempt.try_lock().map_err(|_| {
@@ -553,17 +501,15 @@ impl Editors {
             if let Some(name) = locked(&attempting.renamed).take() {
                 draft.rename(&name)?;
             }
-            changed.then(|| draft.files().clone())
+            changed.then(|| draft.next_version())
         };
-        if let Some(files) = &changed {
-            let mut backend = session.backend.lock().await;
+        let changed = next.is_some();
+        if let Some(next) = next {
             // It passed the check as the tool's next version, so it compiles.
-            let next = compiled(backend.next_version(files.clone())).await?;
-            backend.use_tool(next)?;
+            let next = compiled(next).await?;
+            session.backend.lock().await.use_tool(next)?;
         }
-        Ok(Committed {
-            changed: changed.is_some(),
-        })
+        Ok(Committed { changed })
     }
 
     /// Drops the attempt that runs, if one does: nothing of it stays.
@@ -590,10 +536,10 @@ impl Editors {
     /// Turns down the change request the editor tries, and closes it.
     pub async fn decline(&self, tools: &Tools, editor_id: &str) -> Result<(), EditorsError> {
         let session = self.session(editor_id)?;
-        let (Some(tool_id), Some(tried)) = (session.tool_id, &session.change_request) else {
+        let Edits::Request { tool_id, tried, .. } = &session.edits else {
             return Err(not_trying_a_request());
         };
-        tools.decline_change_request(tool_id, tried.hash).await?;
+        tools.decline_change_request(*tool_id, tried.hash).await?;
         self.discard(editor_id);
         Ok(())
     }
@@ -620,30 +566,28 @@ impl Editors {
     ) -> Result<Option<Finished>, EditorsError> {
         let session = self.session(editor_id)?;
         let draft = locked(&session.draft).clone();
-        if let (Some(tool_id), Some(tried)) = (session.tool_id, &session.change_request) {
-            let files = draft.files().clone();
-            tools
-                .accept_change_request(tool_id, tried.hash, files)
-                .await?;
-            self.discard(editor_id);
-            return Ok(Some(Finished::Accepted));
-        }
-        // Nothing to hand in, also when changes undid each other.
-        if !draft.is_changed() {
-            self.discard(editor_id);
-            return Ok(None);
-        }
-        let finished = match session.tool_id {
-            Some(tool_id) => match tools.edit(tool_id, draft.files().clone()).await? {
-                EditOutcome::Published { .. } => Finished::Published,
-                EditOutcome::Requested { .. } => Finished::Requested,
-            },
-            None => Finished::Created {
+        let finished = match &session.edits {
+            Edits::Request { tool_id, tried, .. } => {
+                let files = draft.files().clone();
+                tools
+                    .accept_change_request(*tool_id, tried.hash, files)
+                    .await?;
+                Some(Finished::Accepted)
+            }
+            // Nothing to hand in, also when changes undid each other.
+            _ if !draft.is_changed() => None,
+            Edits::New => Some(Finished::Created {
                 tool_id: tools.install_made_here(draft.next_version()).await?,
-            },
+            }),
+            Edits::Own(tool_id) | Edits::Someone(tool_id) => {
+                Some(match tools.edit(*tool_id, draft.files().clone()).await? {
+                    EditOutcome::Published => Finished::Published,
+                    EditOutcome::Requested => Finished::Requested,
+                })
+            }
         };
         self.discard(editor_id);
-        Ok(Some(finished))
+        Ok(finished)
     }
 
     /// Answers a call through the tool API, from the editor's stand-in
@@ -653,40 +597,18 @@ impl Editors {
         editor_id: &str,
         stand_in: OfDraft,
         call: Call,
-    ) -> Result<Value, EditorsError> {
+    ) -> Result<Answered, EditorsError> {
         let session = self.session(editor_id)?;
-        let answer = match stand_in {
-            OfDraft::Shown => session.backend.lock().await.answer(call),
+        let answered = match stand_in {
+            OfDraft::Shown => session.backend.lock().await.answer(call)?,
             OfDraft::Rendered => {
-                let mut rendered = self.rendered(&session, editor_id).await?;
-                let (_, backend) = rendered.as_mut().expect("it was just made");
-                backend.answer(call)
+                let attempting = session.attempting()?;
+                let mut rendered = session.rendered(&attempting).await?;
+                let (_, copy) = rendered.as_mut().expect("it was just made");
+                copy.answer(call)?
             }
         };
-        Ok(answer?)
-    }
-
-    /// The copy of the stand-in backend that the render going on runs on,
-    /// made on the first call of each render: a copy of what was written in
-    /// the editor, on the rules of the files rendered.
-    async fn rendered<'a>(
-        &self,
-        session: &'a Session,
-        editor_id: &str,
-    ) -> Result<tokio::sync::MutexGuard<'a, Option<(u64, StandIn)>>, EditorsError> {
-        let Some((request, files)) = self.renders.being_rendered(editor_id) else {
-            return Err(EditorsError::Refused(
-                "nothing of this editor is being rendered".to_string(),
-            ));
-        };
-        let mut rendered = session.rendered.lock().await;
-        if rendered.as_ref().map(|(made_for, _)| *made_for) != Some(request) {
-            let mut copy = session.backend.lock().await.copy()?;
-            let next = compiled(copy.next_version((*files).clone())).await?;
-            copy.use_tool(next)?;
-            *rendered = Some((request, copy));
-        }
-        Ok(rendered)
+        Ok(answered)
     }
 }
 

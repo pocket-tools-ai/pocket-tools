@@ -13,20 +13,18 @@ import { editorQueries } from '../queries/editor';
 export class Draft {
 	readonly editorId: string;
 	readonly mode: EditorMode;
-	private opened: OpenedEditor;
 	private shown: CreateQueryResult<ShownDraft>;
 
 	/** Within a component, which the draft is shown in. */
 	constructor(opened: OpenedEditor) {
-		this.opened = opened;
 		this.editorId = opened.editorId;
 		this.mode = opened.mode;
 		this.shown = createQuery(() => editorQueries.draft(this.editorId));
 	}
 
-	// As it opened until the app has said more.
+	// showEditor reads the draft before the editor is shown.
 	get name() {
-		return this.shown.data?.name ?? this.opened.name;
+		return this.shown.data?.name ?? '';
 	}
 
 	/** A new tool, empty yet: the editor asks which tool it will be. */

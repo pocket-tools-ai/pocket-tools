@@ -8,7 +8,9 @@ mod rules;
 
 pub use bundle::{
     BundleError, Manifest, ToolBundle,
-    layout::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, is_plain_relative_path},
+    layout::{
+        GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, is_kept_by_the_app, is_plain_relative_path,
+    },
     lineage::Genesis,
 };
 pub use checks::playground::Playground;

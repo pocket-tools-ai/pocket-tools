@@ -12,14 +12,8 @@ use crate::{
 #[derive(Debug, Serialize, specta::Type)]
 #[serde(tag = "kind", content = "message", rename_all = "camelCase")]
 pub enum CommandError {
-    UnknownTool(String),
-    NotOpen(String),
-    /// Its files make no tool, or not the one they say.
-    BrokenTool(String),
     /// What was asked can't be done, as it is now.
     Refused(String),
-    /// The tool editor's own, which its commands may tell apart.
-    Editor(String),
     /// Something on this device or on the way to another did not work.
     Failed(String),
 }
@@ -33,10 +27,11 @@ fn told(kind: fn(String) -> CommandError, error: impl Display) -> CommandError {
 impl From<ToolsError> for CommandError {
     fn from(error: ToolsError) -> Self {
         let kind = match &error {
-            ToolsError::UnknownTool(_) => CommandError::UnknownTool,
-            ToolsError::NotOpen(_) => CommandError::NotOpen,
-            ToolsError::Refused(_) => CommandError::Refused,
-            ToolsError::Tool(_) | ToolsError::Bundle(_) => CommandError::BrokenTool,
+            ToolsError::UnknownTool(_)
+            | ToolsError::NotOpen(_)
+            | ToolsError::Refused(_)
+            | ToolsError::Tool(_)
+            | ToolsError::Bundle(_) => CommandError::Refused,
             ToolsError::NoBundle
             | ToolsError::Io(_)
             | ToolsError::Node(_)
@@ -52,7 +47,7 @@ impl From<EditorsError> for CommandError {
     fn from(error: EditorsError) -> Self {
         match error {
             EditorsError::Tools(error) => error.into(),
-            error => told(CommandError::Editor, error),
+            error => told(CommandError::Refused, error),
         }
     }
 }
@@ -61,7 +56,7 @@ impl From<OpenedFileError> for CommandError {
     fn from(error: OpenedFileError) -> Self {
         let kind = match &error {
             OpenedFileError::Unreadable(_) => CommandError::Failed,
-            OpenedFileError::TooLarge | OpenedFileError::NotATool(_) => CommandError::BrokenTool,
+            OpenedFileError::TooLarge | OpenedFileError::NotATool(_) => CommandError::Refused,
         };
         told(kind, error)
     }

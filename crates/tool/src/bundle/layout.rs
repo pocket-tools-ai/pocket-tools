@@ -11,6 +11,12 @@ pub const GENESIS_PATH: &str = "genesis.json";
 pub const TOPICS_DIR: &str = "topics/";
 /// Earlier rules of the tool, each in `history/<hash of its files>/topics/…`.
 pub const HISTORY_DIR: &str = "history/";
+
+/// Whatever a version's files say here, the app puts its own in.
+pub fn is_kept_by_the_app(path: &str) -> bool {
+    path == GENESIS_PATH || path.starts_with(HISTORY_DIR)
+}
+
 pub(crate) const TOPIC_CONFIG_FILE: &str = "topic.json";
 pub(crate) const SCHEMA_FILE: &str = "schema.json";
 pub(crate) const VALIDATE_FILE: &str = "validate.js";
