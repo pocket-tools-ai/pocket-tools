@@ -51,15 +51,15 @@ struct Stored {
     status: Status,
 }
 
-impl Stored {
-    fn version(self) -> Option<Version> {
-        match self.received.op {
+impl ReceivedVersionOp {
+    fn version(&self) -> Option<Version> {
+        match self.op {
             VersionOp::Version {
                 bundle,
                 rules,
                 accepts,
             } => Some(Version {
-                hash: self.received.hash,
+                hash: self.hash,
                 bundle,
                 rules,
                 accepts,
@@ -68,16 +68,16 @@ impl Stored {
         }
     }
 
-    fn change_request(self, state: RequestState) -> Option<ChangeRequest> {
-        match self.received.op {
+    fn change_request(&self, state: RequestState) -> Option<ChangeRequest> {
+        match self.op {
             VersionOp::ChangeRequest {
                 bundle,
                 rules,
                 based_on,
             } => Some(ChangeRequest {
-                hash: self.received.hash,
-                author: self.received.author,
-                timestamp: self.received.timestamp,
+                hash: self.hash,
+                author: self.author,
+                timestamp: self.timestamp,
                 bundle,
                 rules,
                 based_on,
@@ -143,10 +143,7 @@ fn with_hash(connection: &Connection, hash: &OpHash) -> rusqlite::Result<Option<
         .optional()?)
 }
 
-fn valid_with_hash(
-    connection: &Connection,
-    hash: &OpHash,
-) -> rusqlite::Result<Option<Stored>> {
+fn valid_with_hash(connection: &Connection, hash: &OpHash) -> rusqlite::Result<Option<Stored>> {
     Ok(with_hash(connection, hash)?.filter(|stored| stored.status == Status::Valid))
 }
 
@@ -174,7 +171,10 @@ fn published(connection: &Connection, genesis: &Genesis) -> rusqlite::Result<Vec
         "author = ?1 AND status = ?2 AND kind = ?3 ORDER BY seq",
         params![genesis.author.to_string(), Status::Valid, VERSION_OP_TYPE],
     )?;
-    Ok(versions.into_iter().filter_map(Stored::version).collect())
+    Ok(versions
+        .into_iter()
+        .filter_map(|stored| stored.received.version())
+        .collect())
 }
 
 /// Each set of rules the tool has had, oldest first. Rules never come back
@@ -414,39 +414,18 @@ pub(crate) fn receive(
 }
 
 pub(crate) fn became_valid(received: ReceivedVersionOp) -> StoreEvent {
-    let ReceivedVersionOp {
-        hash,
-        author,
-        timestamp,
-        op,
-        ..
-    } = received;
-    match op {
-        VersionOp::Version {
-            bundle,
-            rules,
-            accepts,
-        } => StoreEvent::VersionPublished(Version {
-            hash,
-            bundle,
-            rules,
-            accepts,
-        }),
-        VersionOp::ChangeRequest {
-            bundle,
-            rules,
-            based_on,
-        } => StoreEvent::ChangeRequested(ChangeRequest {
-            hash,
-            author,
-            timestamp,
-            bundle,
-            rules,
-            based_on,
-            state: RequestState::Waiting,
-        }),
-        VersionOp::Decline { declines } => StoreEvent::ChangeRequestDeclined { request: declines },
+    if let VersionOp::Decline { declines } = received.op {
+        return StoreEvent::ChangeRequestDeclined { request: declines };
     }
+    received
+        .version()
+        .map(StoreEvent::VersionPublished)
+        .or_else(|| {
+            received
+                .change_request(RequestState::Waiting)
+                .map(StoreEvent::ChangeRequested)
+        })
+        .expect("what is not a decline is a version or a change request")
 }
 
 impl VersionsStore {
@@ -478,7 +457,7 @@ impl VersionsStore {
                     .get(&stored.received.hash)
                     .copied()
                     .unwrap_or_default();
-                stored.change_request(state)
+                stored.received.change_request(state)
             })
             .collect())
     }
