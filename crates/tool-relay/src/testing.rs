@@ -8,17 +8,21 @@ use std::{
 };
 
 use bytes::Bytes;
-use p2panda::Topic;
+use p2panda::{
+    SigningKey, Topic,
+    operation::{Extensions, Header, Operation},
+};
+use p2panda_core::Body;
 use tool::{Author, BlobHash};
 
 use crate::{
-    AuthorLog, BlobRelay, Change, Changes, Got, OperationRelay, Refusal, RefusedLog,
-    RelayedOperation, Relays, SeqNum, Wanted, encoded_length, size_at_front,
+    AuthorLog, BlobRelay, Change, Changes, Got, OperationRelay, Refusal, RefusedLog, Relays,
+    SeqNum, Wanted, encoded_length, log, seq, size_at_front,
 };
 
 #[derive(Default)]
 struct HeldLog {
-    operations: BTreeMap<SeqNum, RelayedOperation>,
+    operations: BTreeMap<SeqNum, Operation>,
     changed: Change,
 }
 
@@ -29,35 +33,35 @@ struct Held {
 }
 
 impl Held {
-    fn keep(&mut self, topic: Topic, operation: RelayedOperation) {
+    fn keep(&mut self, topic: Topic, operation: Operation) {
         self.last_change += 1;
         let log = self
             .logs
             .entry(topic)
             .or_default()
-            .entry(operation.log())
+            .entry(log(&operation))
             .or_default();
         log.changed = Change(self.last_change);
-        log.operations.insert(operation.seq(), operation);
+        log.operations.insert(seq(&operation), operation);
     }
 
     /// Why the relay would not keep the operation next in its log, if it
     /// would not; `Ok(false)` for one it holds already.
-    fn refusal(&self, topic: &Topic, operation: &RelayedOperation) -> Result<bool, Refusal> {
+    fn refusal(&self, topic: &Topic, operation: &Operation) -> Result<bool, Refusal> {
         let held = self
             .logs
             .get(topic)
-            .and_then(|logs| logs.get(&operation.log()));
+            .and_then(|logs| logs.get(&log(operation)));
         let last = held.and_then(|log| log.operations.last_key_value());
         let next = last.map_or(0, |(seq, _)| seq + 1);
-        let seq = operation.seq();
+        let seq = seq(operation);
         if seq < next {
             return Ok(false);
         }
         if seq > next {
             return Err(Refusal::NotNext { seq, next });
         }
-        let before = last.map(|(_, before)| before.header.hash());
+        let before = last.map(|(_, before)| before.hash);
         if operation.header.backlink != before {
             return Err(Refusal::NotLinked { seq });
         }
@@ -95,7 +99,7 @@ impl MemRelay {
 
     /// Every operation the relay holds of the topic, as anyone could read
     /// them.
-    pub fn operations_of(&self, topic: &Topic) -> Vec<RelayedOperation> {
+    pub fn operations_of(&self, topic: &Topic) -> Vec<Operation> {
         let held = self.held.lock().unwrap();
         let logs = held
             .logs
@@ -108,7 +112,7 @@ impl MemRelay {
 
     /// Keeps the operations in the topic whatever they are, as a relay that
     /// does not check them would.
-    pub fn hold_as_is(&self, topic: Topic, operations: Vec<RelayedOperation>) {
+    pub fn hold_as_is(&self, topic: Topic, operations: Vec<Operation>) {
         let mut held = self.held.lock().unwrap();
         for operation in operations {
             held.keep(topic, operation);
@@ -162,7 +166,7 @@ impl OperationRelay for MemRelay {
     async fn operations(
         &self,
         wanted: &Wanted,
-    ) -> Result<BTreeMap<Topic, Vec<RelayedOperation>>, anyhow::Error> {
+    ) -> Result<BTreeMap<Topic, Vec<Operation>>, anyhow::Error> {
         let held = self.held.lock().unwrap();
         let mut found = BTreeMap::new();
         for (topic, logs) in wanted {
@@ -171,7 +175,7 @@ impl OperationRelay for MemRelay {
             };
             // Few at a time, so the node asks again as it does of a real
             // relay.
-            let above: Vec<RelayedOperation> = logs
+            let above: Vec<Operation> = logs
                 .iter()
                 .filter_map(|(log, height)| Some((held_logs.get(log)?, height)))
                 .flat_map(|(log, height)| {
@@ -191,13 +195,13 @@ impl OperationRelay for MemRelay {
 
     async fn store(
         &self,
-        operations: BTreeMap<Topic, Vec<RelayedOperation>>,
+        operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error> {
         let mut held = self.held.lock().unwrap();
         let mut refused: Vec<RefusedLog> = Vec::new();
         for (topic, operations) in operations {
             for operation in operations {
-                let log = operation.log();
+                let log = log(&operation);
                 if refused.iter().any(|r| r.topic == topic && r.log == log) {
                     continue;
                 }
@@ -237,4 +241,20 @@ impl BlobRelay for MemRelay {
         self.blobs.lock().unwrap().entry(*blob).or_insert(encoded);
         Ok(())
     }
+}
+
+/// `count` operations `author` signs in `topic`, each linked to the one
+/// before it.
+pub fn log_of(author: &SigningKey, topic: Topic, count: SeqNum) -> Vec<Operation> {
+    let mut log: Vec<Operation> = Vec::new();
+    for seq in 0..count {
+        let body = format!("pomes {seq}").into_bytes();
+        let mut builder = Header::builder().body(&body);
+        if let Some(before) = log.last() {
+            builder = builder.chain(seq, before.hash);
+        }
+        let header = builder.build(author, Extensions::from_topic(topic));
+        log.push(Operation::from_parts(header, Some(Body::from_bytes(body))));
+    }
+    log
 }

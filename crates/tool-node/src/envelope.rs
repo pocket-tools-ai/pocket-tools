@@ -9,7 +9,7 @@ use crate::p2panda_ids::{author, op_hash};
 /// The body of every operation of the tool's own topics. Author, sequence
 /// number, timestamp and hash come from the signed header around it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct Envelope {
+pub(crate) struct Envelope {
     #[serde(rename = "type")]
     pub op_type: String,
     pub payload: Value,

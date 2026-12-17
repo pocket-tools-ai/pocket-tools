@@ -4,9 +4,10 @@ use std::{path::Path, time::Duration};
 
 use fixtures::{open_list, open_list_through, until_writable};
 use serde_json::json;
+use tool::{Author, Op, TopicId};
 use tool_node::{
-    Access, Author, Credentials, NodeEvent, Op, SpaceTopic, ToolNode, ToolNodeError, TopicLogs,
-    testing::MemRelay,
+    Access, Credentials, NodeEvent, SpaceTopic, ToolNode, ToolNodeError,
+    testing::{MemRelay, ops_in},
 };
 use tool_store::{Rejection, StoreError};
 
@@ -21,25 +22,27 @@ async fn open_through(dir: &Path, credentials: &Credentials, relay: &MemRelay) -
 }
 
 /// What `author` published in the topic, as the node has it now.
-fn ops_by(topic: &TopicLogs, author: Author) -> Vec<Op> {
-    topic
-        .whole_logs()
-        .unwrap()
+fn ops_by(node: &ToolNode, topic: TopicId, author: Author) -> Vec<Op> {
+    ops_in(node, topic)
         .into_iter()
-        .find(|log| log.author == author)
-        .map(|log| log.ops)
-        .unwrap_or_default()
+        .filter(|op| op.written.author == author)
+        .collect()
 }
 
 /// What `author` published in the topic, once the node has some of it.
-async fn until_ops_by(topic: &TopicLogs, author: Author) -> Vec<Op> {
-    until_ops_by_at_least(topic, author, 1).await
+async fn until_ops_by(node: &ToolNode, topic: TopicId, author: Author) -> Vec<Op> {
+    until_ops_by_at_least(node, topic, author, 1).await
 }
 
-async fn until_ops_by_at_least(topic: &TopicLogs, author: Author, count: usize) -> Vec<Op> {
+async fn until_ops_by_at_least(
+    node: &ToolNode,
+    topic: TopicId,
+    author: Author,
+    count: usize,
+) -> Vec<Op> {
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            let ops = ops_by(topic, author);
+            let ops = ops_by(node, topic, author);
             if ops.len() >= count {
                 return ops;
             }
@@ -61,7 +64,7 @@ async fn a_published_operation_reaches_the_log_signed_by_this_device() {
         .await
         .unwrap();
 
-    let ops = ops_by(items.logs(), network.author());
+    let ops = ops_by(&network, items.id(), network.author());
     assert_eq!(ops.len(), 1);
     assert_eq!(ops[0].hash, hash);
     assert_eq!(ops[0].written.author, network.author());
@@ -97,7 +100,7 @@ async fn rules_reach_what_the_payload_refers_to() {
         Err(ToolNodeError::Node(StoreError::NamesMissingOp(tool::MissingOp(missing)))) if missing == elsewhere
     ));
 
-    let ops = ops_by(items.logs(), network.author());
+    let ops = ops_by(&network, items.id(), network.author());
     assert_eq!(ops.len(), 3);
     network.close().await;
 }
@@ -127,7 +130,7 @@ async fn the_rules_refuse_before_anything_is_signed() {
         ))))
     ));
 
-    assert_eq!(ops_by(items.logs(), network.author()), Vec::new());
+    assert_eq!(ops_by(&network, items.id(), network.author()), Vec::new());
     network.close().await;
 }
 
@@ -151,7 +154,7 @@ async fn everything_is_still_there_after_reopening() {
         .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
-    let texts: Vec<_> = ops_by(items.logs(), reopened.author())
+    let texts: Vec<_> = ops_by(&reopened, items.id(), reopened.author())
         .into_iter()
         .map(|op| op.written.payload["text"].clone())
         .collect();
@@ -182,7 +185,7 @@ async fn two_devices_catch_up_through_the_relay() {
         .unwrap();
 
     let joans_items = joan.topic("items", "").await.unwrap();
-    let seen = until_ops_by(joans_items.logs(), marta.author()).await;
+    let seen = until_ops_by(&joan, joans_items.id(), marta.author()).await;
     assert_eq!(seen[0].written.payload, json!({ "text": "pomes" }));
     assert_eq!(seen[0].written.author, marta.author());
 
@@ -190,17 +193,17 @@ async fn two_devices_catch_up_through_the_relay() {
         .publish("add-item", json!({ "text": "pa" }), Vec::new())
         .await
         .unwrap();
-    let seen = until_ops_by(items.logs(), joan.author()).await;
+    let seen = until_ops_by(&marta, items.id(), joan.author()).await;
     assert_eq!(seen[0].written.payload, json!({ "text": "pa" }));
 
     // Joan's rules read Marta's item on his device, and hers on hers.
     let removes_pomes =
-        json!({ "item": until_ops_by(joans_items.logs(), marta.author()).await[0].hash });
+        json!({ "item": until_ops_by(&joan, joans_items.id(), marta.author()).await[0].hash });
     joans_items
         .publish("remove-item", removes_pomes.clone(), Vec::new())
         .await
         .unwrap();
-    let seen = until_ops_by_at_least(items.logs(), joan.author(), 2).await;
+    let seen = until_ops_by_at_least(&marta, items.id(), joan.author(), 2).await;
     assert_eq!(seen[1].written.payload, removes_pomes);
 
     marta.close().await;
@@ -234,7 +237,7 @@ async fn what_was_published_reaches_the_relay_before_the_tool_closes() {
     )
     .await;
     let joans_items = joan.topic("items", "").await.unwrap();
-    let seen = until_ops_by(joans_items.logs(), marta.author()).await;
+    let seen = until_ops_by(&joan, joans_items.id(), marta.author()).await;
     assert_eq!(seen[0].written.payload, json!({ "text": "pomes" }));
     joan.close().await;
 }
@@ -273,12 +276,12 @@ async fn an_operation_replayed_into_another_topic_is_refused() {
     let joans_weekend = joan.topic("items", "weekend").await.unwrap();
     // Long enough for anything that could arrive to arrive.
     tokio::time::sleep(Duration::from_secs(3)).await;
-    assert!(ops_by(joans_weekend.logs(), marta.author()).is_empty());
+    assert!(ops_by(&joan, joans_weekend.id(), marta.author()).is_empty());
     joan.close().await;
 }
 
-async fn texts_by(topic: &TopicLogs, author: Author) -> Vec<String> {
-    ops_by(topic, author)
+async fn texts_by(node: &ToolNode, topic: TopicId, author: Author) -> Vec<String> {
+    ops_by(node, topic, author)
         .iter()
         .map(|op| {
             op.written.payload["text"]
@@ -289,9 +292,9 @@ async fn texts_by(topic: &TopicLogs, author: Author) -> Vec<String> {
         .collect()
 }
 
-async fn until_texts(topic: &TopicLogs, author: Author, expected: &[&str]) {
+async fn until_texts(node: &ToolNode, topic: TopicId, author: Author, expected: &[&str]) {
     tokio::time::timeout(Duration::from_secs(10), async {
-        while texts_by(topic, author).await != expected {
+        while texts_by(node, topic, author).await != expected {
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
     })
@@ -347,13 +350,13 @@ async fn a_private_topic_reaches_only_its_members() {
         .await
         .unwrap();
 
-    until_texts(joans_secrets.logs(), marta.author(), &["sorpresa"]).await;
+    until_texts(&joan, joans_secrets.id(), marta.author(), &["sorpresa"]).await;
     until_members(&joans_secrets, 2).await;
     joans_secrets
         .publish("add-item", json!({ "text": "pastís" }), Vec::new())
         .await
         .unwrap();
-    until_texts(secrets.logs(), joan.author(), &["pastís"]).await;
+    until_texts(&marta, secrets.id(), joan.author(), &["pastís"]).await;
 
     let mut martas_events = marta.events();
     secrets.remove_member(&joan.author()).await.unwrap();
@@ -378,11 +381,11 @@ async fn a_private_topic_reaches_only_its_members() {
     // Long enough for anything that could arrive to arrive.
     tokio::time::sleep(Duration::from_secs(3)).await;
     assert_eq!(
-        texts_by(joans_secrets.logs(), marta.author()).await,
+        texts_by(&joan, joans_secrets.id(), marta.author()).await,
         ["sorpresa"]
     );
     assert!(
-        texts_by(peres_secrets.logs(), marta.author())
+        texts_by(&pere, peres_secrets.id(), marta.author())
             .await
             .is_empty()
     );
@@ -454,7 +457,13 @@ async fn a_node_homes_on_the_iroh_relay_it_is_given() {
     .await
     .unwrap();
     tokio::time::timeout(Duration::from_secs(30), async {
-        while !node.endpoint_addr().relay_urls().any(|url| *url == relay) {
+        while !node
+            .endpoint_addr()
+            .await
+            .unwrap()
+            .relay_urls()
+            .any(|url| *url == relay)
+        {
             tokio::time::sleep(Duration::from_millis(200)).await;
         }
     })

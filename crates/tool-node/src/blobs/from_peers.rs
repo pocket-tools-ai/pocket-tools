@@ -13,8 +13,16 @@ use iroh_blobs::{
 use tool::{Author, NetworkId};
 use tool_store::{MAX_BLOB_BYTES, ToolStore};
 
-use super::{needed::NamedIn, relay::Missed};
+use super::needed::NamedIn;
 use crate::{Blobs, p2panda_ids::endpoint_id};
+
+/// Why a blob could not be fetched from someone.
+pub(crate) enum Missed {
+    /// Larger than any blob may be, by a size checked against its hash:
+    /// nobody is asked for it again.
+    TooLarge(u64),
+    Failed(String),
+}
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const SIZE_TIMEOUT: Duration = Duration::from_secs(15);
@@ -132,7 +140,7 @@ mod tests {
 
         let refused = fetch_capped(&downloader, &blobs, kept.hash(), peers.clone()).await;
         assert!(matches!(refused, Err(Missed::TooLarge(_))));
-        assert_eq!(blobs.size(kept.hash()).await, None);
+        assert!(!blobs.has(kept.hash()).await);
         // Only its last chunk came.
         let held = blobs.store().observe(kept.hash()).await.unwrap();
         assert!(!held.is_complete());

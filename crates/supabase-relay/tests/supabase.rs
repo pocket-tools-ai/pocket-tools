@@ -8,17 +8,21 @@ use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use iroh_blobs::protocol::ChunkRanges;
 use p2panda::{
     SigningKey, Topic,
-    operation::{Extensions, Header},
+    operation::{Extensions, Header, Operation},
 };
+use p2panda_core::Body;
 use reqwest::StatusCode;
 use serde_json::json;
 use supabase_relay::{BlobRefusal, Supabase, SupabaseError};
 use tool::{Author, BlobHash, GenesisNonce, Tool, ToolBundle};
 use tool_node::{
-    AuthorLog, BlobRelay, Blobs, Change, Changes, Credentials, Got, OperationRelay, Refusal,
-    RefusedLog, ToolNode, ToolNodeConfig, Wanted,
+    Blobs, Credentials, ToolNode, ToolNodeConfig,
+    testing::{ops_in, until},
 };
-use tool_relay::{RelayedOperation, SeqNum};
+use tool_relay::{
+    AuthorLog, BlobRelay, Change, Changes, Got, OperationRelay, Refusal, RefusedLog, SeqNum,
+    Wanted, testing::log_of,
+};
 
 fn supabase() -> Supabase {
     let url = std::env::var("SUPABASE_URL").expect("SUPABASE_URL is set");
@@ -34,19 +38,6 @@ fn unique_bytes(size: usize) -> Vec<u8> {
         .as_nanos()
         .to_le_bytes();
     (0..size).map(|i| seed[i % 16] ^ (i % 251) as u8).collect()
-}
-
-async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> T {
-    tokio::time::timeout(Duration::from_secs(30), async {
-        loop {
-            if let Some(done) = check().await {
-                return done;
-            }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("timed out waiting until {what}"))
 }
 
 /// The blob's hash and its verified streaming encoding, as a node hands it
@@ -168,22 +159,8 @@ async fn supabase_answers_only_what_changed_since_the_device_last_asked() {
     assert_eq!(ask(None).await.len(), 2);
     let above = ask(Some(0)).await;
     assert_eq!(above.len(), 1);
-    assert_eq!(above[0].seq(), 1);
+    assert_eq!(tool_relay::seq(&above[0]), 1);
     assert!(ask(Some(1)).await.is_empty());
-}
-
-fn log_of(author: &SigningKey, topic: Topic, count: SeqNum) -> Vec<RelayedOperation> {
-    let mut log: Vec<RelayedOperation> = Vec::new();
-    for seq in 0..count {
-        let body = format!("pomes {seq}").into_bytes();
-        let mut builder = Header::builder().body(&body);
-        if let Some(before) = log.last() {
-            builder = builder.chain(seq, before.header.hash());
-        }
-        let header = builder.build(author, Extensions::from_topic(topic));
-        log.push(RelayedOperation::from_bytes(&header.encode(), Some(&body)).unwrap());
-    }
-    log
 }
 
 #[tokio::test]
@@ -209,7 +186,7 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
         refused,
         [RefusedLog {
             topic,
-            log: martas[0].log(),
+            log: tool_relay::log(&martas[0]),
             refusal: Refusal::NotSigned { seq: 0 }
         }]
     );
@@ -217,11 +194,14 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
     let kept = held(topic).await.unwrap();
     assert_eq!(
         kept.heights,
-        BTreeMap::from([(martas[0].log(), 0), (peres[0].log(), 0)])
+        BTreeMap::from([
+            (tool_relay::log(&martas[0]), 0),
+            (tool_relay::log(&peres[0]), 0)
+        ])
     );
 
     let another_body =
-        RelayedOperation::from_bytes(&martas[1].header_bytes(), Some(b"junk")).unwrap();
+        Operation::from_parts(martas[1].header.clone(), Some(Body::from_bytes(b"junk")));
     let refused = supabase
         .store(BTreeMap::from([(topic, vec![another_body])]))
         .await
@@ -230,7 +210,7 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
 
     // A header whose signature is tampered with still says where it goes,
     // so only its log is refused; one that cannot be read refuses the request.
-    let mut tampered = martas[0].header_bytes();
+    let mut tampered = martas[0].header.encode();
     let last = tampered.len() - 1;
     tampered[last] ^= 1;
     let answer = post_json_bypassing_the_client(
@@ -243,7 +223,7 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
     assert_eq!(answer.status(), StatusCode::OK);
     assert!(answer.text().await.unwrap().contains("not-signed"));
 
-    let unreadable = &martas[0].header_bytes()[..8];
+    let unreadable = &martas[0].header.encode()[..8];
     let answer = post_json_bypassing_the_client(
         "functions/v1/store-operations",
         json!({ "operations": { topic.to_hex(): [
@@ -268,7 +248,7 @@ async fn an_operation_of_another_topic_is_refused() {
         refused,
         [RefusedLog {
             topic: replayed_in,
-            log: log[0].log(),
+            log: tool_relay::log(&log[0]),
             refusal: Refusal::NotOfTopic { seq: 0 }
         }]
     );
@@ -283,22 +263,22 @@ async fn an_operation_is_kept_where_its_header_says() {
     let first = log_of(&marta, topic, 1).remove(0);
     let elsewhere = AuthorLog {
         author: SigningKey::generate().verifying_key(),
-        log_id: first.log().log_id,
+        log_id: tool_relay::log(&first).log_id,
     };
     let answer = post_json_bypassing_the_client(
         "functions/v1/store-operations",
         json!({ "operations": { topic.to_hex(): [{
             "log": elsewhere.to_string(),
             "seq": 7,
-            "header": BASE64.encode(first.header_bytes()),
-            "body": first.body_bytes().map(|body| BASE64.encode(body)),
+            "header": BASE64.encode(first.header.encode()),
+            "body": first.body.as_ref().map(|body| BASE64.encode(body.as_bytes())),
         }] } }),
     )
     .await;
     assert!(answer.status().is_success(), "{answer:?}");
 
     let kept = held(topic).await.unwrap();
-    assert_eq!(kept.heights, BTreeMap::from([(first.log(), 0)]));
+    assert_eq!(kept.heights, BTreeMap::from([(tool_relay::log(&first), 0)]));
 }
 
 #[tokio::test]
@@ -308,7 +288,7 @@ async fn a_log_is_kept_without_gaps_or_forks() {
     let topic = Topic::random();
     let marta = SigningKey::generate();
     let log = log_of(&marta, topic, 4);
-    let store = async |operations: Vec<RelayedOperation>| {
+    let store = async |operations: Vec<Operation>| {
         supabase
             .store(BTreeMap::from([(topic, operations)]))
             .await
@@ -316,7 +296,7 @@ async fn a_log_is_kept_without_gaps_or_forks() {
     };
     let refusal = |refusal| RefusedLog {
         topic,
-        log: log[0].log(),
+        log: tool_relay::log(&log[0]),
         refusal,
     };
 
@@ -331,25 +311,31 @@ async fn a_log_is_kept_without_gaps_or_forks() {
     );
     // What is held already is left as it is.
     assert!(store(log[..3].to_vec()).await.is_empty());
-    assert_eq!(held(topic).await.unwrap().heights[&log[0].log()], 2);
+    assert_eq!(
+        held(topic).await.unwrap().heights[&tool_relay::log(&log[0])],
+        2
+    );
 
     // Marta signs another third operation after her second: a fork.
     let body = b"peres".to_vec();
     let fork = Header::builder()
         .body(&body)
-        .chain(2, log[1].header.hash())
+        .chain(2, log[1].hash)
         .build(&marta, Extensions::from_topic(topic));
-    let fork = RelayedOperation::from_bytes(&fork.encode(), Some(&body)).unwrap();
+    let fork = Operation::from_parts(fork, Some(Body::from_bytes(&body)));
     let after_fork = Header::builder()
         .body(&body)
-        .chain(3, fork.header.hash())
+        .chain(3, fork.hash)
         .build(&marta, Extensions::from_topic(topic));
-    let after_fork = RelayedOperation::from_bytes(&after_fork.encode(), Some(&body)).unwrap();
+    let after_fork = Operation::from_parts(after_fork, Some(Body::from_bytes(&body)));
     assert_eq!(
         store(vec![fork, after_fork]).await,
         [refusal(Refusal::NotLinked { seq: 3 })]
     );
-    assert_eq!(held(topic).await.unwrap().heights[&log[0].log()], 2);
+    assert_eq!(
+        held(topic).await.unwrap().heights[&tool_relay::log(&log[0])],
+        2
+    );
 }
 
 #[tokio::test]
@@ -359,12 +345,12 @@ async fn a_device_stores_operations_only_through_the_function() {
     let first = log_of(&SigningKey::generate(), topic, 1).remove(0);
     let row = json!({
         "topic": topic.to_hex(),
-        "log": first.log().to_string(),
+        "log": tool_relay::log(&first).to_string(),
         "seq": 0,
-        "hash": first.header.hash().to_hex(),
+        "hash": first.hash.to_hex(),
         "backlink": null,
-        "header": BASE64.encode(first.header_bytes()),
-        "body": first.body_bytes().map(|body| BASE64.encode(body)),
+        "header": BASE64.encode(first.header.encode()),
+        "body": first.body.as_ref().map(|body| BASE64.encode(body.as_bytes())),
     });
 
     let called = post_json_bypassing_the_client(
@@ -384,7 +370,7 @@ async fn a_device_stores_operations_only_through_the_function() {
 async fn a_push_longer_than_one_request_is_kept_whole() {
     let topic = Topic::random();
     let log = log_of(&SigningKey::generate(), topic, 2500);
-    let author_log = log[0].log();
+    let author_log = tool_relay::log(&log[0]);
     let refused = supabase()
         .store(BTreeMap::from([(topic, log)]))
         .await
@@ -487,13 +473,9 @@ async fn devices_never_online_together_catch_up_through_supabase() {
     .await;
     let joans_items = joan.topic("items", "").await.unwrap();
     let texts = until("Marta's items arrive", async || {
-        let texts: Vec<String> = joans_items
-            .logs()
-            .whole_logs()
-            .unwrap()
+        let texts: Vec<String> = ops_in(&joan, joans_items.id())
             .into_iter()
-            .filter(|log| log.author == author)
-            .flat_map(|log| log.ops)
+            .filter(|op| op.written.author == author)
             .map(|op| op.written.payload["text"].as_str().unwrap().to_string())
             .collect();
         (texts.len() == 2).then_some(texts)

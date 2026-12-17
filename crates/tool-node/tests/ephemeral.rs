@@ -4,7 +4,9 @@ use std::{path::Path, time::Duration};
 
 use fixtures::{open_list, until_writable};
 use serde_json::{Value, json};
-use tool_node::{Access, Credentials, EphemeralMessage, NodeEvent, ToolNode, ToolNodeError};
+use tool_node::{
+    Access, Credentials, EphemeralMessage, NodeEvent, ToolNode, ToolNodeError, testing::ops_in,
+};
 use tool_store::{EphemeralRefusal, StoreError};
 
 /// The list on its author's device.
@@ -65,7 +67,7 @@ async fn a_short_lived_message_reaches_whoever_has_the_tool_open_and_is_not_kept
     assert_eq!(heard.message_type, "typing");
     assert_eq!(heard.payload, json!({ "text": "pom" }));
     assert!(
-        joans_items.logs().whole_logs().unwrap().is_empty(),
+        ops_in(&joan, joans_items.id()).is_empty(),
         "nothing was stored"
     );
 

@@ -1,6 +1,5 @@
-//! Private topics that this device syncs, whatever they carry: only what
-//! p2panda does with them. What their operations mean is up to whoever opens
-//! them.
+//! Private topics that this device syncs: only what p2panda does with them.
+//! What their operations mean is up to whoever opens them.
 
 use std::sync::Arc;
 
@@ -15,19 +14,19 @@ use tool::TopicId;
 
 use super::PrivateSpace;
 use crate::{
-    ToolNodeError,
+    Envelope, ToolNodeError,
     open_topic::{
-        EphemeralPublisher, EphemeralSubscription, Payload, Published, Task, ephemeral_stream,
+        EphemeralPublisher, EphemeralSubscription, Published, Task, ephemeral_stream,
         send_ephemeral, spawn,
     },
 };
 
 /// A private topic, synced while this is kept. This device publishes to it
 /// once it is among its members.
-pub(crate) struct OpenSpace<M: Payload> {
-    pub space: Arc<PrivateSpace<M>>,
+pub(crate) struct OpenSpace {
+    pub space: Arc<PrivateSpace>,
     publishing: Mutex<()>,
-    importer: StreamPublisher<M>,
+    importer: StreamPublisher<Envelope>,
     /// p2panda's own store of the logs, as signed.
     logs: SqliteStore,
     ephemeral: EphemeralPublisher,
@@ -36,16 +35,16 @@ pub(crate) struct OpenSpace<M: Payload> {
     tasks: Vec<Task>,
 }
 
-impl<M: Payload> OpenSpace<M> {
+impl OpenSpace {
     /// Starts a private topic, with this device as its first member. Gives
     /// its operations and its short-lived messages as they arrive, for
     /// whoever opened it to deal with.
     pub(crate) async fn create(
         p2panda: &p2panda::Node,
         logs: SqliteStore,
-    ) -> Result<(Self, SpaceSubscription<M>, EphemeralSubscription), ToolNodeError> {
+    ) -> Result<(Self, SpaceSubscription<Envelope>, EphemeralSubscription), ToolNodeError> {
         let (created, operations) = p2panda
-            .create_space::<M>()
+            .create_space::<Envelope>()
             .await
             .map_err(ToolNodeError::space)?;
         let topic_id = TopicId::from(*created.id().as_bytes());
@@ -71,11 +70,11 @@ impl<M: Payload> OpenSpace<M> {
         p2panda: &p2panda::Node,
         topic_id: TopicId,
         logs: SqliteStore,
-    ) -> Result<(Self, SpaceSubscription<M>, EphemeralSubscription), ToolNodeError> {
+    ) -> Result<(Self, SpaceSubscription<Envelope>, EphemeralSubscription), ToolNodeError> {
         let space = Arc::new(PrivateSpace::new(topic_id));
         let (ephemeral, ephemeral_messages) = ephemeral_stream(p2panda, &topic_id).await?;
         let (pending, operations) = p2panda
-            .space_from::<M>(*space.topic.as_bytes(), StreamFrom::Frontier, None)
+            .space_from::<Envelope>(*space.topic.as_bytes(), StreamFrom::Frontier, None)
             .await
             .map_err(ToolNodeError::space)?;
         let importer = pending.publisher().clone();
@@ -107,12 +106,12 @@ impl<M: Payload> OpenSpace<M> {
 
     /// What takes in operations of the topic that came some other way than
     /// p2panda's own sync.
-    pub(crate) fn importer(&self) -> StreamPublisher<M> {
+    pub(crate) fn importer(&self) -> StreamPublisher<Envelope> {
         self.importer.clone()
     }
 
     /// Signs the message as this device's author, encrypted to the space.
-    pub(crate) async fn publish(&self, message: M) -> Result<Published<'_>, ToolNodeError> {
+    pub(crate) async fn publish(&self, message: Envelope) -> Result<Published<'_>, ToolNodeError> {
         let in_log_order = self.publishing.lock().await;
         let hash = {
             let joined = self.space.joined()?;

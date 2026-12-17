@@ -5,6 +5,7 @@
 // under a name is that blob, and nobody can take a name first with other
 // bytes.
 
+import { asService } from "../_shared/service.ts";
 import { verifyBlob } from "../_shared/verifier.ts";
 
 const BUCKET = "blobs";
@@ -13,7 +14,8 @@ const HASH = /^[0-9a-f]{64}$/;
 // A blob of 16 MiB, as tool-store's MAX_BLOB_BYTES, encoded: its size, a
 // pair of hashes for every 16 KiB, and the data.
 const MAX_BLOB_BYTES = 16 * 1024 * 1024;
-const LONGEST_ENCODING = MAX_BLOB_BYTES + 8 + (MAX_BLOB_BYTES / (16 * 1024)) * 64;
+const LONGEST_ENCODING = MAX_BLOB_BYTES + 8 +
+  (MAX_BLOB_BYTES / (16 * 1024)) * 64;
 
 Deno.serve(async (request) => {
   const name = new URL(request.url).pathname.split("/").pop() ?? "";
@@ -35,18 +37,10 @@ Deno.serve(async (request) => {
     return Response.json({ refusal }, { status: 422 });
   }
 
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const stored = await fetch(
-    `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/${BUCKET}/${name}`,
-    {
-      method: "POST",
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/octet-stream",
-      },
-      body: encoded,
-    },
+  const stored = await asService(
+    `/storage/v1/object/${BUCKET}/${name}`,
+    encoded,
+    "application/octet-stream",
   );
   if (stored.ok) {
     return new Response(null, { status: 204 });

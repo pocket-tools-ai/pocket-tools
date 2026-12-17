@@ -142,9 +142,7 @@ pub enum BlobRefusal {
     LongerThanItsSize,
 }
 
-/// The size of the blob `encoded` is the verified streaming encoding of,
-/// once every chunk of it matches `hash`.
-pub fn verified_blob(hash: &[u8; 32], encoded: &[u8]) -> Result<u64, BlobRefusal> {
+pub fn verified_blob(hash: &[u8; 32], encoded: &[u8]) -> Result<(), BlobRefusal> {
     let (size, mut tree_and_data) = encoded
         .split_first_chunk::<8>()
         .ok_or(BlobRefusal::NoSize)?;
@@ -158,7 +156,7 @@ pub fn verified_blob(hash: &[u8; 32], encoded: &[u8]) -> Result<u64, BlobRefusal
     if !tree_and_data.is_empty() {
         return Err(BlobRefusal::LongerThanItsSize);
     }
-    Ok(size)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -257,7 +255,7 @@ mod tests {
     fn a_blob_is_kept_only_under_its_own_hash() {
         let data = vec![7u8; 100_000];
         let (hash, encoding) = encoded(&data);
-        assert_eq!(verified_blob(hash.as_bytes(), &encoding), Ok(100_000));
+        assert_eq!(verified_blob(hash.as_bytes(), &encoding), Ok(()));
 
         let other = blake3::hash(b"something else");
         assert_eq!(

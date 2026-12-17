@@ -6,20 +6,10 @@ use fixtures::{open_list, open_list_through, until_writable};
 use futures::TryStreamExt;
 use serde_json::json;
 use tool::BlobHash;
-use tool_node::{Access, Credentials, ToolNode, testing::MemRelay};
-
-async fn until<T>(what: &str, mut check: impl AsyncFnMut() -> Option<T>) -> T {
-    tokio::time::timeout(Duration::from_secs(60), async {
-        loop {
-            if let Some(done) = check().await {
-                return done;
-            }
-            tokio::time::sleep(Duration::from_millis(100)).await;
-        }
-    })
-    .await
-    .unwrap_or_else(|_| panic!("timed out waiting until {what}"))
-}
+use tool_node::{
+    Access, Credentials, ToolNode,
+    testing::{MemRelay, ops_in, until},
+};
 
 /// Not a real picture: its bytes are what matter.
 fn picture() -> Vec<u8> {
@@ -67,9 +57,8 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     until_writable(&joan).await;
     let joans_items = joan.topic("items", "").await.unwrap();
     let op = until("the operation arrives", async || {
-        let logs = joans_items.logs().whole_logs().unwrap();
-        logs.into_iter()
-            .flat_map(|log| log.ops)
+        ops_in(&joan, joans_items.id())
+            .into_iter()
             .find(|op| op.hash == named)
     })
     .await;
@@ -93,10 +82,10 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
 /// A relay that keeps no blobs: whatever is handed to it is lost.
 struct NoBlobs;
 
-#[tool_node::async_trait]
-impl tool_node::BlobRelay for NoBlobs {
-    async fn get(&self, _: &BlobHash, _: u64) -> Result<tool_node::Got, anyhow::Error> {
-        Ok(tool_node::Got::Missing)
+#[async_trait::async_trait]
+impl tool_relay::BlobRelay for NoBlobs {
+    async fn get(&self, _: &BlobHash, _: u64) -> Result<tool_relay::Got, anyhow::Error> {
+        Ok(tool_relay::Got::Missing)
     }
 
     async fn put(&self, _: &BlobHash, _: bytes::Bytes) -> Result<(), anyhow::Error> {
@@ -128,7 +117,9 @@ async fn a_picture_the_relay_lacks_comes_from_whoever_wrote_in_the_topic() {
 
     let joans = Credentials::generate();
     let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(operations_only())).await;
-    joan.meet_at(marta.endpoint_addr()).await.unwrap();
+    joan.meet_at(marta.endpoint_addr().await.unwrap())
+        .await
+        .unwrap();
     let mut arrived = joan.blobs().arrived();
     until_writable(&joan).await;
     joan.topic("items", "").await.unwrap();
@@ -168,7 +159,9 @@ async fn a_picture_squatted_on_at_the_relay_comes_from_whoever_wrote_in_the_topi
 
     let joans = Credentials::generate();
     let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(relay.relays())).await;
-    joan.meet_at(marta.endpoint_addr()).await.unwrap();
+    joan.meet_at(marta.endpoint_addr().await.unwrap())
+        .await
+        .unwrap();
     until_writable(&joan).await;
     joan.topic("items", "").await.unwrap();
     let shown = until("the picture arrives", async || {
@@ -217,7 +210,7 @@ fn alpn_in(network: &[u8; 32]) -> Vec<u8> {
 async fn size_from(node: &ToolNode, alpn: &[u8], hash: BlobHash) -> Result<u64, String> {
     let endpoint = outsider().await;
     let connection = endpoint
-        .connect(node.endpoint_addr(), alpn)
+        .connect(node.endpoint_addr().await.unwrap(), alpn)
         .await
         .map_err(|error| error.to_string())?;
     let hash = iroh_blobs::Hash::from_bytes(*hash.as_bytes());
@@ -234,7 +227,7 @@ async fn whole_bundle_from(node: &ToolNode, alpn: &[u8], bundle: BlobHash) -> Re
     let theirs = tool_node::Blobs::open(folder.path()).await.unwrap();
     let endpoint = outsider().await;
     let connection = endpoint
-        .connect(node.endpoint_addr(), alpn)
+        .connect(node.endpoint_addr().await.unwrap(), alpn)
         .await
         .map_err(|error| error.to_string())?;
     let list =
@@ -373,7 +366,10 @@ async fn as_served(node: &ToolNode, blob: BlobHash) -> Vec<u8> {
     let theirs = tool_node::Blobs::open(folder.path()).await.unwrap();
     let endpoint = outsider().await;
     let alpn = alpn_in(node.tool().network_id().as_bytes());
-    let connection = endpoint.connect(node.endpoint_addr(), &alpn).await.unwrap();
+    let connection = endpoint
+        .connect(node.endpoint_addr().await.unwrap(), &alpn)
+        .await
+        .unwrap();
     let hash = iroh_blobs::Hash::from_bytes(*blob.as_bytes());
     theirs
         .store()
@@ -420,12 +416,8 @@ async fn a_blob_in_a_private_topic_is_only_readable_by_its_members() {
         .publish("add-item", json!({ "text": "foto" }), vec![encrypted])
         .await
         .unwrap();
-    let op = secrets
-        .logs()
-        .whole_logs()
-        .unwrap()
+    let op = ops_in(&marta, secrets.id())
         .into_iter()
-        .flat_map(|log| log.ops)
         .find(|op| op.hash == named)
         .unwrap();
     assert_eq!(op.written.blobs, vec![encrypted]);
@@ -489,7 +481,7 @@ async fn an_operation_in_a_private_topic_only_names_blobs_stored_for_it() {
     let for_others = node.store_blob(picture(), "image/png", Some(others.id()));
     let for_others = for_others.await.unwrap();
     assert!(in_secrets(for_others).await.is_err());
-    assert!(secrets.logs().whole_logs().unwrap().is_empty());
+    assert!(ops_in(&node, secrets.id()).is_empty());
 
     let for_secrets = node.store_blob(picture(), "image/png", Some(secrets.id()));
     let for_secrets = for_secrets.await.unwrap();
@@ -564,7 +556,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn what_the_relay_holds_under_another_hash_is_refused() {
-    use tool_node::{BlobRelay, Got};
+    use tool_relay::{BlobRelay, Got};
     let relay = MemRelay::default();
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();

@@ -6,6 +6,7 @@
 // other log is kept, and the answer says which logs were refused and why.
 
 import { decodeBase64 } from "jsr:@std/encoding@1/base64";
+import { asService } from "../_shared/service.ts";
 import { verify } from "../_shared/verifier.ts";
 
 type SentOperation = { header: string; body?: string | null };
@@ -70,18 +71,10 @@ Deno.serve(async (request) => {
     }
   }
 
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const stored = await fetch(
-    `${Deno.env.get("SUPABASE_URL")}/rest/v1/rpc/store_operations`,
-    {
-      method: "POST",
-      headers: {
-        apikey: key,
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ operations: placed }),
-    },
+  const stored = await asService(
+    "/rest/v1/rpc/store_operations",
+    JSON.stringify({ operations: placed }),
+    "application/json",
   );
   if (!stored.ok) {
     return new Response(await stored.text(), { status: 502 });

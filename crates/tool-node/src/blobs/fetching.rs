@@ -4,14 +4,12 @@
 use std::collections::HashSet;
 
 use futures::{StreamExt, TryStreamExt};
-use iroh_blobs::{Hash, hashseq::HashSeq};
+use iroh_blobs::Hash;
 use tool::{BundleHash, ToolBundle};
+use tool_relay::BlobRelay;
 
-use super::{
-    iroh_hash,
-    relay::{Missed, download_blob},
-};
-use crate::{Blobs, relay::BlobRelay};
+use super::{iroh_hash, relay::download_blob};
+use crate::Blobs;
 
 /// Each may weigh as much as a blob may, all in memory until it is checked.
 const FILES_FETCHED_AT_ONCE: usize = 6;
@@ -24,19 +22,11 @@ pub async fn fetch_bundle_from_relay(
     bundle: BundleHash,
 ) -> Result<ToolBundle, String> {
     let root = iroh_hash(bundle);
-    let missed = |missed: Missed| match missed {
-        Missed::TooLarge(size) => format!("a blob of it weighs {size} bytes"),
-        Missed::Failed(reason) => reason,
-    };
     if !blobs.has(root).await {
-        download_blob(blobs, relay, root).await.map_err(missed)?;
+        download_blob(blobs, relay, root).await?;
     }
     // Files with the same contents are one blob, fetched once.
-    let files: HashSet<Hash> = links(blobs, root)
-        .await
-        .map_err(missed)?
-        .into_iter()
-        .collect();
+    let files: HashSet<Hash> = blobs.bundle_blobs(bundle).await.into_iter().collect();
     futures::stream::iter(files)
         .map(|file| async move {
             if blobs.has(file).await {
@@ -46,25 +36,10 @@ pub async fn fetch_bundle_from_relay(
         })
         .buffer_unordered(FILES_FETCHED_AT_ONCE)
         .try_collect::<()>()
-        .await
-        .map_err(missed)?;
+        .await?;
     blobs
         .read_bundle(bundle)
         .await
         .map_err(|error| error.to_string())?
         .ok_or_else(|| "it is not a bundle".to_string())
-}
-
-/// What a bundle's list names: the blob with the names in it, then each
-/// file.
-async fn links(blobs: &Blobs, root: Hash) -> Result<Vec<Hash>, Missed> {
-    let links = blobs
-        .store()
-        .get_bytes(root)
-        .await
-        .map_err(|error| Missed::Failed(error.to_string()))?;
-    Ok(HashSeq::try_from(links)
-        .map_err(|_| Missed::Failed("it is not a bundle".to_string()))?
-        .iter()
-        .collect())
 }

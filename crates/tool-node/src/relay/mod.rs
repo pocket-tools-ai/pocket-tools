@@ -18,12 +18,8 @@ use tokio::sync::{
     watch,
 };
 use tool::TopicId;
+use tool_relay::OperationRelay;
 use tool_store::{StoreEvent, VersionOp};
-
-pub use tool_relay::{
-    AuthorLog, BlobRelay, Change, Changes, Got, Heights, OperationRelay, Refusal, RefusedLog,
-    RelayedOperation, Relays, Wanted,
-};
 
 use crate::{
     NodeEvent, ToolNodeError,
@@ -166,7 +162,6 @@ impl Syncing {
                 break;
             }
             for (topic, operations) in came {
-                let operations = operations.into_iter().map(Operation::from).collect();
                 self.synced.import(topic, operations).await?;
             }
             // What came counts by what p2panda kept: what it refused, or a

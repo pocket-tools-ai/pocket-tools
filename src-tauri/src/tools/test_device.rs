@@ -179,12 +179,8 @@ async fn opened(device: &Device, tool_id: NetworkId) -> Arc<tool_node::ToolNode>
 pub async fn items(device: &Device, tool_id: NetworkId) -> Vec<(Author, String)> {
     let node = opened(device, tool_id).await;
     let topic = node.topic("items", "").await.unwrap();
-    let mut items: Vec<(Author, String)> = topic
-        .logs()
-        .whole_logs()
-        .unwrap()
+    let mut items: Vec<(Author, String)> = tool_node::testing::ops_in(&node, topic.id())
         .into_iter()
-        .flat_map(|log| log.ops)
         .filter(|op| op.written.op_type == "add-item")
         .map(|op| {
             (

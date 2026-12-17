@@ -132,13 +132,6 @@ impl Blobs {
         )
     }
 
-    pub async fn size(&self, hash: impl NamesBlob) -> Option<u64> {
-        match self.store.status(iroh_hash(hash)).await {
-            Ok(BlobStatus::Complete { size }) => Some(size),
-            _ => None,
-        }
-    }
-
     /// The whole blob, if it is on this device.
     pub async fn read(&self, hash: &BlobHash) -> Option<Vec<u8>> {
         if !self.has(*hash).await {

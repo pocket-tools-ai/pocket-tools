@@ -33,10 +33,11 @@ in.
    - `just build-store-operations`: builds `crates/relay-verifier` for
      `wasm32-unknown-unknown` and copies it to
      `supabase/functions/_shared/verify.wasm`, which is not committed;
-   - `supabase db push`: applies the migrations, which let only the
-     functions' key store operations and blobs. The one of 2026-12-17 empties
-     the tables of operations and logs, as what they held has no hashes to
-     link logs by;
+   - `supabase db push`: applies the migration, which lets only the
+     functions' key store operations and blobs. The earlier migrations were
+     squashed into it, so the hosted project's history no longer matches:
+     on the next deploy, reset its database first
+     (`supabase db reset --linked`), which empties the relay;
    - `supabase functions deploy store-operations` and
      `supabase functions deploy store-blob`: upload the functions with
      `verify.wasm`, and without checking for a JWT, as
@@ -45,9 +46,8 @@ in.
 
    The functions reach the database and the bucket with the `SUPABASE_URL`
    and `SUPABASE_SERVICE_ROLE_KEY` Supabase gives every function; there is
-   no secret to set. Deploy the migrations and both functions together: a
-   device of this version stores through them, and the old functions call
-   database functions the migration drops.
+   no secret to set. Deploy the migration and both functions together: a
+   device of this version stores through them.
 3. Set `SUPABASE_URL` and `SUPABASE_KEY` in `.env.production` to the
    project's URL and its publishable key. The app is built with them; the
    key is public, like an anon key.
