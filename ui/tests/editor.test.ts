@@ -146,6 +146,7 @@ beforeEach(() => {
 		return null;
 	};
 	attempt.listFiles = async () => '- index.html (13 bytes)';
+	attempt.isUnchecked = async () => true;
 	attempt.failingCheck = async () => {
 		done.push('check');
 		return failing.shift() ?? null;

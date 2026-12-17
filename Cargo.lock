@@ -2176,7 +2176,6 @@ name = "einesdebutxaca"
 version = "0.1.0"
 dependencies = [
  "async-stream",
- "async-trait",
  "blake3",
  "cpal",
  "futures",
@@ -9828,7 +9827,6 @@ dependencies = [
 name = "tool-editor"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "include_dir",
  "serde",
  "serde_json",
@@ -9836,8 +9834,8 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tool",
- "tool-editor",
  "tool-fuzzer",
+ "tool-node",
  "tool-store",
 ]
 

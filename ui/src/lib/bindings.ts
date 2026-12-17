@@ -97,16 +97,23 @@ export const commands = {
 	attemptEditFile: (editorId: string, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, path, old, replacement }, options),
 	attemptDeleteFile: (editorId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_delete_file", { editorId, path }, options),
 	/**
-	 *  Runs every check a tool must pass on the attempt. Resolves with the
+	 *  Runs every check a tool must pass on the attempt, with `page`, what the
+	 *  interface found when it rendered the attempt's files. Resolves with the
 	 *  report, for the coding model; fails with `stopped` if the attempt is
 	 *  dropped meanwhile.
 	 */
-	attemptCheck: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_check", { editorId }, options),
+	attemptCheck: (editorId: string, page: PageShown, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_check", { editorId, page }, options),
+	/**
+	 *  Whether the attempt changed anything since the check last passed: only
+	 *  then is there anything for `attempt_failing_check` to render.
+	 */
+	attemptIsUnchecked: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("attempt_is_unchecked", { editorId }, options),
 	/**
 	 *  What to tell the coding model when what its attempt changed does not
-	 *  pass the check; nothing if it passes, or nothing changed.
+	 *  pass the check, with `page` as `attempt_check` takes it; nothing if it
+	 *  passes, or nothing changed.
 	 */
-	attemptFailingCheck: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("attempt_failing_check", { editorId }, options),
+	attemptFailingCheck: (editorId: string, page: PageShown, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("attempt_failing_check", { editorId, page }, options),
 	/**  The request finished: the attempt's files become the draft's. */
 	attemptCommit: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Committed>>("attempt_commit", { editorId }, options),
 	/**
@@ -127,11 +134,6 @@ export const commands = {
 	finishEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Finished | null>>("finish_editing", { editorId }, options),
 	/**  Drops the draft and the copy of the data it ran on. */
 	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("discard_editing", { editorId }, options),
-	/**
-	 *  What the interface found when it rendered a draft for the coding
-	 *  agent's check, as `request` asked.
-	 */
-	draftRendered: (request: number, page: PageShown, options?: InvokeOptions) => __TAURI_INVOKE<void>("draft_rendered", { request, page }, options),
 	/**
 	 *  What it takes to call the coding model through the agent gateway, as
 	 *  whoever is signed in now: the interface runs the tool editor's coding
@@ -178,7 +180,6 @@ export const events = {
 	ephemeralMessage: makeEvent<EphemeralEvent, EphemeralEvent>("ephemeral-message"),
 	membersChanged: makeEvent<MembersChangedEvent, MembersChangedEvent>("members-changed"),
 	newOperations: makeEvent<NewOperationsEvent, NewOperationsEvent>("new-operations"),
-	renderDraft: makeEvent<RenderAsked, RenderAsked>("render-draft"),
 	toolClosed: makeEvent<ToolClosed, ToolClosed>("tool-closed"),
 	toolFilesOpened: makeEvent<ToolFilesOpened, ToolFilesOpened>("tool-files-opened"),
 };
@@ -243,9 +244,7 @@ export type CodingSession = {
  *  What a command fails with: what kind of failure, for the interface to
  *  act on, and its message, which it shows.
  */
-export type CommandError = { kind: "unknownTool"; message: string } | { kind: "notOpen"; message: string } | 
-/**  Its files make no tool, or not the one they say. */
-{ kind: "brokenTool"; message: string } | 
+export type CommandError = 
 /**  What was asked can't be done, as it is now. */
 { kind: "refused"; message: string } | { kind: "noGateway"; message: string } | { kind: "signedOut"; message: string } | 
 /**
@@ -253,8 +252,6 @@ export type CommandError = { kind: "unknownTool"; message: string } | { kind: "n
  *  none.
  */
 { kind: "unpaid"; message: string } | 
-/**  The tool editor's own, which its commands may tell apart. */
-{ kind: "editor"; message: string } | 
 /**  Something on this device or on the way to another did not work. */
 { kind: "failed"; message: string };
 
@@ -288,7 +285,7 @@ export type EditorMode =
  *  A draft in the tool editor receives none: nobody else is there.
  */
 export type EphemeralEvent = {
-	toolId: string,
+	target: Target,
 	message: EphemeralMessage,
 };
 
@@ -376,8 +373,6 @@ export type Op = {
 
 export type OpenedEditor = {
 	editorId: string,
-	/**  What the draft calls the tool as the editor opens. */
-	name: string,
 	mode: EditorMode,
 };
 
@@ -391,14 +386,12 @@ export type PageFinding = {
 	message?: string,
 };
 
-/**  What the interface answers for one render. */
+/**
+ *  What the interface found when it rendered an attempt's files. A page
+ *  that does not finish is the tool's to fix; nothing being there to show
+ *  it is not.
+ */
 export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: never; nothingShowedIt?: never } | ({ didNotFinishWithin: number }) & { nothingShowedIt?: never; rendered?: never } | ({ nothingShowedIt: string }) & { didNotFinishWithin?: never; rendered?: never };
-
-/**  What the interface hears when a draft is to be rendered. */
-export type RenderAsked = {
-	request: number,
-	editorId: string,
-};
 
 /**  What the page showed once it had loaded and settled. */
 export type RenderReport = {
@@ -422,7 +415,6 @@ export type RequestState = "waiting" | "accepted" | "declined";
 
 export type ShownDraft = {
 	name: string,
-	mode: EditorMode,
 	/**  Other than what the editor opened on, also when only renamed. */
 	changed: boolean,
 	/**

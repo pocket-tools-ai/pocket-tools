@@ -4,7 +4,7 @@
 use tauri::{Wry, ipc::Invoke};
 use tauri_specta::{Builder, collect_commands, collect_events};
 
-use crate::{changed, commands, opened_files, renders};
+use crate::{changed, commands, opened_files};
 
 pub fn typed() -> Builder<Wry> {
     Builder::new()
@@ -37,6 +37,7 @@ pub fn typed() -> Builder<Wry> {
             commands::editor::attempt_edit_file,
             commands::editor::attempt_delete_file,
             commands::editor::attempt_check,
+            commands::editor::attempt_is_unchecked,
             commands::editor::attempt_failing_check,
             commands::editor::attempt_commit,
             commands::editor::attempt_abort,
@@ -44,7 +45,6 @@ pub fn typed() -> Builder<Wry> {
             commands::editor::keep_conversation,
             commands::editor::finish_editing,
             commands::editor::discard_editing,
-            commands::editor::draft_rendered,
             commands::gateway::coding_session,
             commands::gateway::voice_session,
             commands::gateway::google_client,
@@ -63,7 +63,6 @@ pub fn typed() -> Builder<Wry> {
             commands::data::EphemeralEvent,
             commands::tools::ToolClosed,
             opened_files::ToolFilesOpened,
-            renders::RenderAsked,
         ])
         // What `tool_call` answers as plain JSON: no typed command names
         // them.

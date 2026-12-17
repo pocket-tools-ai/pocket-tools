@@ -32,10 +32,9 @@ async fn ask_for(device: &Device, tool_id: NetworkId, files: BTreeMap<String, Ve
     })
     .await;
     device.tools.close(tool_id).await;
-    match device.tools.edit(tool_id, bundle(files)).await {
-        Ok(EditOutcome::Requested { change_request }) => change_request,
-        other => panic!("the edit should have gone to the author: {other:?}"),
-    }
+    let outcome = device.tools.edit(tool_id, bundle(files)).await.unwrap();
+    assert_eq!(outcome, EditOutcome::Requested);
+    requests_of(device, tool_id).await.mine.unwrap().hash
 }
 
 async fn requests_of(device: &Device, tool_id: NetworkId) -> ToolChangeRequests {
@@ -377,7 +376,7 @@ async fn the_authors_edit_of_an_open_tool_applies_at_once() {
         .edit(compra, bundle(restyled("Compra")))
         .await
         .unwrap();
-    assert!(matches!(published, EditOutcome::Published { .. }));
+    assert_eq!(published, EditOutcome::Published);
     assert_eq!(
         file_of(&marta, compra, "index.html").await,
         "<h1>Llista</h1>"

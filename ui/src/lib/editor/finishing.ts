@@ -101,8 +101,8 @@ export class Finishing {
 	// The editor was left before the work failed: it opens again on the
 	// draft, which nothing dropped, to try again from.
 	private backToTheDraft() {
-		const { editorId, mode, name } = this.draft;
-		showEditor({ editorId, mode, name });
+		const { editorId, mode } = this.draft;
+		showEditor({ editorId, mode });
 	}
 
 	private tellWhatBecameOfIt(finished: Finished, name: string) {

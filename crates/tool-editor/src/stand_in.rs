@@ -11,12 +11,12 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use crate::draft::Began;
 use serde_json::{Value, json};
 use tool::{
-    Author, BlobHash, OpHash, Tool, ToolBundle, TopicId,
+    Author, BlobHash, OpHash, Tool, TopicId,
     api::{Access, Member, NotStoredForPrivateTopic},
 };
+use tool_node::NodeEvent;
 use tool_store::{
     Call, Database, DatabaseError, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError,
     ToolStore, Topic,
@@ -56,7 +56,6 @@ struct HeldBlob {
 
 pub struct StandIn {
     me: Author,
-    began: Began,
     /// The tool's data as it was copied, which nothing is written to.
     copied: Database,
     /// The copy and what was written in the editor, by the draft's rules.
@@ -83,29 +82,20 @@ fn subscribe_again(store: &ToolStore, topic: &Topic) -> Result<Topic, StoreError
     }
 }
 
+/// What a call the draft made answered, and what it changed in the store as
+/// a tool's node would tell it.
+pub struct Answered {
+    pub value: Value,
+    pub events: Vec<NodeEvent>,
+}
+
 impl StandIn {
-    /// For `running`, the version of the tool this device runs, on `copied`,
-    /// a copy of the data it has. `me` is the id of the person editing.
-    pub fn on_a_copy(
-        me: Author,
-        running: Arc<Tool>,
-        copied: Database,
-    ) -> Result<Self, StandInError> {
-        Self::since(me, Began::Published(running), copied)
-    }
-
-    /// For `made`, a tool this device made and has not published, which
-    /// has no data.
-    pub fn of_a_new_tool(made: Arc<Tool>) -> Result<Self, StandInError> {
-        let me = made.genesis().author;
-        Self::since(me, Began::Unpublished(made), Database::open_in_memory()?)
-    }
-
-    fn since(me: Author, began: Began, copied: Database) -> Result<Self, StandInError> {
+    /// For `tool` as this device runs it, or as it made it, on `copied`, a
+    /// copy of the data it has. `me` is the id of the person editing.
+    pub fn new(me: Author, tool: Arc<Tool>, copied: Database) -> Result<Self, StandInError> {
         Ok(StandIn {
             me,
-            store: store_over(began.tool().clone(), copied.copy_in_memory()?)?,
-            began,
+            store: store_over(tool, copied.copy_in_memory()?)?,
             copied,
             blobs: HashMap::new(),
             members: HashMap::new(),
@@ -119,13 +109,7 @@ impl StandIn {
         self.members.insert(topic_id, members);
     }
 
-    /// These files as the version the stand-in can run next: the one after
-    /// what it began as, whatever it runs now.
-    pub fn next_version(&self, files: ToolBundle) -> ToolBundle {
-        self.began.next_version(files)
-    }
-
-    /// The draft changed: `tool` is one `next_version` gave, compiled. With
+    /// The draft changed: `tool` is its next version, compiled. With
     /// other rules, what was written here under the ones before is gone;
     /// the copied data stays, and so do the topics started here.
     // A tool on show holds the operations it has read and is only ever told
@@ -154,7 +138,6 @@ impl StandIn {
     pub fn copy(&self) -> Result<StandIn, StandInError> {
         Ok(StandIn {
             me: self.me,
-            began: self.began.clone(),
             copied: self.copied.copy_in_memory()?,
             store: store_over(self.store.tool().clone(), self.store.copy_in_memory()?)?,
             blobs: self.blobs.clone(),
@@ -198,7 +181,23 @@ impl StandIn {
     }
 
     /// Answers a call the draft makes through the tool API.
-    pub fn answer(&mut self, call: Call) -> Result<Value, StandInError> {
+    pub fn answer(&mut self, call: Call) -> Result<Answered, StandInError> {
+        let mut heard = self.store.events();
+        let members_of = match &call {
+            Call::Host(
+                HostCall::AddMember { topic_id, .. } | HostCall::RemoveMember { topic_id, .. },
+            ) => Some(*topic_id),
+            _ => None,
+        };
+        let value = self.answer_now(call)?;
+        let events = std::iter::from_fn(|| heard.try_recv().ok())
+            .map(NodeEvent::Store)
+            .chain(members_of.map(NodeEvent::MembersChanged))
+            .collect();
+        Ok(Answered { value, events })
+    }
+
+    fn answer_now(&mut self, call: Call) -> Result<Value, StandInError> {
         let call = match call {
             Call::Store(call) => return Ok(self.store.answer(call)?),
             Call::Host(call) => call,

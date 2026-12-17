@@ -2,28 +2,21 @@
 //! a tool's from the bundle it runs and its network, an editor's from its
 //! draft, what its check renders and its copy of the tool's data.
 
-use tauri::http::Response;
+use tauri::http::{Response, StatusCode};
 use tool_node::ShownBlob;
 
 use crate::{
     editors::Editors,
-    tool_protocol::{Asked, Folder, parse, serve},
+    tool_protocol::{Asked, Folder, parse, serve, status},
     tools::Tools,
 };
 
 pub async fn respond(tools: &Tools, editors: &Editors, uri_path: &str) -> Response<Vec<u8>> {
     let Some((folder, asked)) = parse(uri_path) else {
-        return serve_nothing();
+        return status(StatusCode::NOT_FOUND);
     };
     let found = find(tools, editors, &folder, &asked).await;
     serve(&folder, &asked, found)
-}
-
-fn serve_nothing() -> Response<Vec<u8>> {
-    Response::builder()
-        .status(tauri::http::StatusCode::NOT_FOUND)
-        .body(Vec::new())
-        .expect("a status and an empty body make a response")
 }
 
 fn file(bytes: Vec<u8>) -> ShownBlob {
@@ -58,7 +51,7 @@ async fn find(
             editors.draft_file(editor_id, path).map(file)
         }
         (Asked::File(path), Folder::RenderOfEditor(editor_id)) => {
-            editors.rendered_file(editor_id, path).map(file)
+            editors.rendered_file(editor_id, path).await.map(file)
         }
     }
 }
@@ -71,7 +64,7 @@ pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri_path: &str) -> Re
     }
     // Taking over the app's scheme takes over Tauri's serving of its files.
     let Some(asset) = app.asset_resolver().get(uri_path.to_string()) else {
-        return serve_nothing();
+        return status(StatusCode::NOT_FOUND);
     };
     let mut response = Response::builder().header(header::CONTENT_TYPE, asset.mime_type);
     if let Some(csp) = asset.csp_header {
@@ -84,7 +77,7 @@ pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri_path: &str) -> Re
 
 #[cfg(test)]
 mod tests {
-    use tauri::http::{StatusCode, header};
+    use tauri::http::header;
     use tool::{BlobHash, NetworkId};
 
     use super::*;

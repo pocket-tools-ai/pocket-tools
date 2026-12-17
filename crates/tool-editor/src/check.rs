@@ -12,7 +12,7 @@ use tool_fuzzer::{
 
 use crate::{
     draft::Began,
-    render::{NotRendered, PageFinding, RenderReport, Renderer},
+    render::{PageFinding, PageShown},
 };
 
 /// The made-up operations are the same on every check, so a problem does not
@@ -39,16 +39,12 @@ impl CheckReport {
     }
 }
 
-/// Checks `files` as the version the tool that `began` would have next, and
-/// renders them as they are now, mid-change.
-pub(crate) async fn check(
-    files: &ToolBundle,
-    began: &Began,
-    renderer: &dyn Renderer,
-) -> CheckReport {
+/// Checks `files` as the version the tool that `began` would have next,
+/// with what the interface found when it rendered them as they are now,
+/// mid-change.
+pub(crate) async fn check(files: &ToolBundle, began: &Began, page: PageShown) -> CheckReport {
     let next = began.next_version(files.clone());
-    let checked = tokio::task::spawn_blocking(move || report::check(next, CHECK_SEED));
-    let (checked, rendered) = tokio::join!(checked, renderer.render(files));
+    let checked = tokio::task::spawn_blocking(move || report::check(next, CHECK_SEED)).await;
     let report = checked.unwrap_or_else(|error| {
         Report::refusing(Finding::new(
             "check-crashed",
@@ -56,7 +52,7 @@ pub(crate) async fn check(
             format!("checking the tool failed: {error}"),
         ))
     });
-    fold(report, rendered)
+    fold(report, page)
 }
 
 fn cut(text: &str, max_chars: usize) -> String {
@@ -76,15 +72,15 @@ fn finding(found: PageFinding) -> Finding {
 
 /// A page that could not be shown is a note, never a reason to fail; one
 /// that never finished is the tool's own problem.
-fn fold(mut report: Report, rendered: Result<RenderReport, NotRendered>) -> CheckReport {
-    let page = match rendered {
-        Ok(page) => page,
-        Err(unfinished @ NotRendered::DidNotFinish { .. }) => {
+fn fold(mut report: Report, page: PageShown) -> CheckReport {
+    let page = match page {
+        PageShown::Rendered(page) => page,
+        PageShown::DidNotFinishWithin(within_seconds) => {
             report.problems.push(Finding::new(
                 "did-not-finish",
                 "index.html",
                 format!(
-                    "{unfinished}, so nothing on its screen was checked: look for a loop that never ends or a call it waits on that never answers"
+                    "the page did not finish loading within {within_seconds} seconds, so nothing on its screen was checked: look for a loop that never ends or a call it waits on that never answers"
                 ),
             ));
             report.valid = false;
@@ -93,7 +89,7 @@ fn fold(mut report: Report, rendered: Result<RenderReport, NotRendered>) -> Chec
                 on_screen: Vec::new(),
             };
         }
-        Err(why @ NotRendered::NothingShowedIt(_)) => {
+        PageShown::NothingShowedIt(why) => {
             report.notes.push(Finding::new(
                 "not-rendered",
                 "index.html",
@@ -138,6 +134,7 @@ fn fold(mut report: Report, rendered: Result<RenderReport, NotRendered>) -> Chec
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::render::RenderReport;
 
     fn passing() -> Report {
         Report {
@@ -161,7 +158,7 @@ mod tests {
             ..RenderReport::default()
         };
 
-        let checked = fold(passing(), Ok(page));
+        let checked = fold(passing(), PageShown::Rendered(page));
 
         assert!(!checked.report.valid);
         assert_eq!(
@@ -182,7 +179,7 @@ mod tests {
             ..RenderReport::default()
         };
 
-        let checked = fold(passing(), Ok(page));
+        let checked = fold(passing(), PageShown::Rendered(page));
 
         assert!(checked.report.valid);
         assert!(checked.report.problems.is_empty());
@@ -194,7 +191,10 @@ mod tests {
     fn a_page_without_errors_leaves_a_failing_check_failing() {
         let failing = Report::refusing(Finding::new("compile", "app.js", "nope"));
 
-        let checked = fold(failing.clone(), Ok(RenderReport::default()));
+        let checked = fold(
+            failing.clone(),
+            PageShown::Rendered(RenderReport::default()),
+        );
 
         assert_eq!(checked.report, failing);
     }
@@ -203,7 +203,7 @@ mod tests {
     fn a_tool_nothing_could_show_is_only_a_note() {
         let checked = fold(
             passing(),
-            Err(NotRendered::NothingShowedIt("no window".to_string())),
+            PageShown::NothingShowedIt("no window".to_string()),
         );
 
         assert!(checked.report.valid);
@@ -215,10 +215,7 @@ mod tests {
 
     #[test]
     fn a_page_that_never_finishes_is_a_problem() {
-        let checked = fold(
-            passing(),
-            Err(NotRendered::DidNotFinish { within_seconds: 10 }),
-        );
+        let checked = fold(passing(), PageShown::DidNotFinishWithin(10));
 
         assert!(!checked.report.valid);
         assert_eq!(checked.report.problems[0].kind, "did-not-finish");
@@ -238,7 +235,7 @@ mod tests {
             ..RenderReport::default()
         };
 
-        let checked = fold(passing(), Ok(page));
+        let checked = fold(passing(), PageShown::Rendered(page));
 
         assert_eq!(checked.report.problems.len(), MAX_PAGE_ERRORS + 1);
         assert!(checked.report.problems[0].message.chars().count() <= MAX_FINDING_CHARS + 1);
@@ -256,7 +253,7 @@ mod tests {
             ..RenderReport::default()
         };
 
-        let told = serde_json::to_value(fold(passing(), Ok(page))).unwrap();
+        let told = serde_json::to_value(fold(passing(), PageShown::Rendered(page))).unwrap();
 
         assert_eq!(told["valid"], true);
         assert_eq!(told["on_screen"][0], "h1 \"Compra\"");

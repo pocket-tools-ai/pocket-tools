@@ -2,8 +2,9 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::{Value, json};
 use tool::{Author, GenesisNonce, Tool, ToolBundle, TopicId};
-use tool_editor::{StandIn, blank};
-use tool_store::{Call, Database, ToolStore};
+use tool_editor::{Draft, StandIn, blank};
+use tool_node::NodeEvent;
+use tool_store::{Call, Database, StoreEvent, ToolStore};
 
 /// The person editing.
 fn me() -> Author {
@@ -21,7 +22,9 @@ const NOWHERE: &str = "000000000000000000000000000000000000000000000000000000000
 /// arguments.
 fn call(stand_in: &mut StandIn, method: &str, args: &[Value]) -> Result<Value, String> {
     let answered = stand_in.answer(Call::parse(method, args)?);
-    answered.map_err(|refusal| refusal.to_string())
+    answered
+        .map(|answered| answered.value)
+        .map_err(|refusal| refusal.to_string())
 }
 
 fn files(validate: &str) -> ToolBundle {
@@ -61,18 +64,22 @@ fn files(validate: &str) -> ToolBundle {
 const SOME_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
 const LONG_TEXT: &str = "export function validate(op) { return op.payload.text.length > 4; }";
 
-fn made_just_now(files: ToolBundle) -> StandIn {
-    let made = files.made_by_stand_in("me").compile().unwrap();
-    StandIn::of_a_new_tool(Arc::new(made)).unwrap()
+/// A tool this device made and has not published, the draft of its first
+/// version, and the stand-in it runs on.
+fn made_just_now(files: ToolBundle) -> (StandIn, Draft) {
+    let made = Arc::new(files.made_by_stand_in("me").compile().unwrap());
+    let empty = Database::open_in_memory().unwrap();
+    let stand_in = StandIn::new(me(), made.clone(), empty).unwrap();
+    (stand_in, Draft::of_a_new_tool(made))
 }
 
-fn new_tool(validate: &str) -> StandIn {
+fn new_tool(validate: &str) -> (StandIn, Draft) {
     made_just_now(files(validate))
 }
 
 /// The draft becomes these files, as after a change in the editor.
-fn change_draft(stand_in: &mut StandIn, files: ToolBundle) {
-    let next = stand_in.next_version(files).compile().unwrap();
+fn change_draft(stand_in: &mut StandIn, draft: &Draft, files: ToolBundle) {
+    let next = draft.next_version_of(files).compile().unwrap();
     stand_in.use_tool(Arc::new(next)).unwrap();
 }
 
@@ -137,14 +144,15 @@ fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
     (running, real, items)
 }
 
-fn on_a_copy_of(running: &Arc<Tool>, real: &ToolStore) -> StandIn {
+fn on_a_copy_of(running: &Arc<Tool>, real: &ToolStore) -> (StandIn, Draft) {
     let copied = real.copy_in_memory().unwrap();
-    StandIn::on_a_copy(me(), running.clone(), copied).unwrap()
+    let stand_in = StandIn::new(me(), running.clone(), copied).unwrap();
+    (stand_in, Draft::of(running.clone()))
 }
 
 #[test]
 fn what_is_written_is_validated_by_the_drafts_rules_and_kept_apart() {
-    let mut stand_in = new_tool(SOME_TEXT);
+    let (mut stand_in, _) = new_tool(SOME_TEXT);
     let items = items_topic(&mut stand_in);
 
     add(&mut stand_in, &items, "pomes").unwrap();
@@ -168,7 +176,7 @@ fn what_is_written_is_validated_by_the_drafts_rules_and_kept_apart() {
 
 #[test]
 fn a_tool_reads_each_log_by_position_and_by_time() {
-    let mut stand_in = new_tool(SOME_TEXT);
+    let (mut stand_in, _) = new_tool(SOME_TEXT);
     let items = items_topic(&mut stand_in);
     for text in ["pomes", "pa", "oli"] {
         add(&mut stand_in, &items, text).unwrap();
@@ -214,7 +222,7 @@ fn a_tool_reads_each_log_by_position_and_by_time() {
 #[test]
 fn it_starts_with_a_copy_of_what_the_tool_has_and_nothing_written_leaves_it() {
     let (running, real, real_items) = real_list();
-    let mut stand_in = on_a_copy_of(&running, &real);
+    let (mut stand_in, _) = on_a_copy_of(&running, &real);
 
     // The tool finds its topic under the id it really has.
     let items = items_topic(&mut stand_in);
@@ -230,19 +238,19 @@ fn it_starts_with_a_copy_of_what_the_tool_has_and_nothing_written_leaves_it() {
 #[test]
 fn new_rules_clear_what_was_written_here_but_never_the_copy() {
     let (running, real, _) = real_list();
-    let mut stand_in = on_a_copy_of(&running, &real);
+    let (mut stand_in, draft) = on_a_copy_of(&running, &real);
     let items = items_topic(&mut stand_in);
     add(&mut stand_in, &items, "pomes").unwrap();
 
     // A change of the look alone clears nothing.
     let mut restyled = files(SOME_TEXT).files().clone();
     restyled.insert("icon.svg".to_string(), b"<svg></svg>".to_vec());
-    change_draft(&mut stand_in, ToolBundle::new(restyled).unwrap());
+    change_draft(&mut stand_in, &draft, ToolBundle::new(restyled).unwrap());
     assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
 
     // The draft now wants longer names, as the version after the running
     // one. "llet" is shorter, and stays: it is valid by the rules of its day.
-    change_draft(&mut stand_in, files(LONG_TEXT));
+    change_draft(&mut stand_in, &draft, files(LONG_TEXT));
 
     assert_eq!(texts(&mut stand_in, &items), ["llet"]);
     assert!(add(&mut stand_in, &items, "pa").is_err());
@@ -250,32 +258,32 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
     assert_eq!(texts(&mut stand_in, &items), ["llet", "formatge"]);
 
     // And back to the rules the tool runs, which its author did publish.
-    change_draft(&mut stand_in, files(SOME_TEXT));
+    change_draft(&mut stand_in, &draft, files(SOME_TEXT));
     assert_eq!(texts(&mut stand_in, &items), ["llet"]);
     add(&mut stand_in, &items, "pa").unwrap();
 }
 
 #[test]
 fn a_new_tool_is_the_one_its_first_version_would_begin() {
-    let mut stand_in = made_just_now(blank("Compra"));
+    let (mut stand_in, draft) = made_just_now(blank("Compra"));
     assert!(call(&mut stand_in, "topic", &[json!("items"), json!("")]).is_err());
 
-    change_draft(&mut stand_in, files(SOME_TEXT));
+    change_draft(&mut stand_in, &draft, files(SOME_TEXT));
     let items = items_topic(&mut stand_in);
     add(&mut stand_in, &items, "pa").unwrap();
     // The same rules: the same tool, with what was written in it.
-    change_draft(&mut stand_in, files(SOME_TEXT));
+    change_draft(&mut stand_in, &draft, files(SOME_TEXT));
     assert_eq!(items_topic(&mut stand_in), items);
     assert_eq!(texts(&mut stand_in, &items), ["pa"]);
 
     // Nothing was published under the rules it had, so with others it
     // begins with those, as its first version will: the same author's,
     // with no past, and named after them.
-    let stricter = stand_in.next_version(files(LONG_TEXT)).compile().unwrap();
+    let stricter = draft.next_version_of(files(LONG_TEXT)).compile().unwrap();
     assert_eq!(stricter.genesis().author, me());
     assert_eq!(stricter.genesis().rules, stricter.rules_hash());
     assert_eq!(stricter.earlier_rules().count(), 0);
-    change_draft(&mut stand_in, files(LONG_TEXT));
+    change_draft(&mut stand_in, &draft, files(LONG_TEXT));
     let items_now = items_topic(&mut stand_in);
     assert_ne!(items_now, items);
     assert!(texts(&mut stand_in, &items_now).is_empty());
@@ -284,7 +292,7 @@ fn a_new_tool_is_the_one_its_first_version_would_begin() {
 
 #[test]
 fn a_copy_for_a_render_keeps_what_the_render_writes() {
-    let mut shown = new_tool(SOME_TEXT);
+    let (mut shown, _) = new_tool(SOME_TEXT);
     let items = items_topic(&mut shown);
     add(&mut shown, &items, "pomes").unwrap();
 
@@ -296,8 +304,38 @@ fn a_copy_for_a_render_keeps_what_the_render_writes() {
 }
 
 #[test]
+fn each_call_tells_what_it_changed_as_a_tools_node_would() {
+    let (mut stand_in, _) = new_tool(SOME_TEXT);
+    let items = items_topic(&mut stand_in);
+    let space = call(&mut stand_in, "createSpace", &[json!("secrets")]).unwrap();
+    let mut changes = |method: &str, args: &[Value]| {
+        let call = Call::parse(method, args).unwrap();
+        stand_in.answer(call).unwrap().events
+    };
+
+    let args = [
+        json!(items),
+        json!("add-item"),
+        json!({ "text": "pa" }),
+        json!({}),
+    ];
+    let added = changes("createOperation", &args);
+    let joined = changes("addMember", &[space.clone(), json!("joan"), json!("write")]);
+    let read = changes("allLogsForTopic", &[json!(items)]);
+
+    let items: TopicId = items.parse().unwrap();
+    assert!(added.iter().any(|event| matches!(
+        event,
+        NodeEvent::Store(StoreEvent::LogGrew(grown)) if grown.topic_id == items && grown.length == 1
+    )));
+    let space: TopicId = serde_json::from_value(space).unwrap();
+    assert_eq!(joined, [NodeEvent::MembersChanged(space)]);
+    assert!(read.is_empty());
+}
+
+#[test]
 fn short_lived_messages_are_validated_and_go_nowhere() {
-    let mut stand_in = new_tool(SOME_TEXT);
+    let (mut stand_in, _) = new_tool(SOME_TEXT);
     let items = json!(items_topic(&mut stand_in));
 
     let sent = call(
@@ -327,7 +365,7 @@ fn short_lived_messages_are_validated_and_go_nowhere() {
 
 #[test]
 fn a_private_topic_has_members_and_only_they_write() {
-    let mut stand_in = new_tool(SOME_TEXT);
+    let (mut stand_in, draft) = new_tool(SOME_TEXT);
     assert!(call(&mut stand_in, "topic", &[json!("secrets"), json!("")]).is_err());
     let space = call(&mut stand_in, "createSpace", &[json!("secrets")]).unwrap();
     let write = |stand_in: &mut StandIn, topic: &Value| {
@@ -353,7 +391,7 @@ fn a_private_topic_has_members_and_only_they_write() {
 
     // The topic and who is in it outlast a change of the rules; what was
     // written in it does not.
-    change_draft(&mut stand_in, files(LONG_TEXT));
+    change_draft(&mut stand_in, &draft, files(LONG_TEXT));
     assert_eq!(members(&mut stand_in).len(), 2);
     assert!(ops(&mut stand_in, space.as_str().unwrap()).is_empty());
     write(&mut stand_in, &space).unwrap();
@@ -395,7 +433,7 @@ fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
 
 #[test]
 fn a_private_topic_only_names_blobs_stored_for_it() {
-    let mut stand_in = new_tool(SOME_TEXT);
+    let (mut stand_in, _) = new_tool(SOME_TEXT);
     let items = json!(items_topic(&mut stand_in));
     let secrets = call(&mut stand_in, "createSpace", &[json!("secrets")]).unwrap();
     // "foto", in base64.

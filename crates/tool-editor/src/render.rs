@@ -1,24 +1,16 @@
-//! Looking at the draft as the person would: whoever renders it says what
-//! went wrong on the page and what is on the screen.
+//! Looking at the draft as the person would: the interface renders it and
+//! says what went wrong on the page and what is on the screen.
 
 use serde::{Deserialize, Serialize};
-use tool::ToolBundle;
 
-/// Shows a tool's files the way the person would see them, and says what
-/// came of it. Where nothing can show them, or the page takes too long, it
-/// says so instead.
-#[async_trait::async_trait]
-pub trait Renderer: Send + Sync {
-    async fn render(&self, files: &ToolBundle) -> Result<RenderReport, NotRendered>;
-}
-
-/// A page that does not finish is the tool's to fix; nothing being there
-/// to show it is not.
-#[derive(thiserror::Error, Clone, Debug, PartialEq, Eq)]
-pub enum NotRendered {
-    #[error("the page did not finish loading within {within_seconds} seconds")]
-    DidNotFinish { within_seconds: u64 },
-    #[error("{0}")]
+/// What the interface found when it rendered an attempt's files. A page
+/// that does not finish is the tool's to fix; nothing being there to show
+/// it is not.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum PageShown {
+    Rendered(RenderReport),
+    DidNotFinishWithin(u64),
     NothingShowedIt(String),
 }
 
@@ -45,4 +37,31 @@ pub struct PageFinding {
     /// finding is about.
     pub at: String,
     pub message: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_interface_answers_in_camel_case() {
+        let shown: PageShown = serde_json::from_value(serde_json::json!({
+            "rendered": {
+                "errors": [{ "kind": "unhandled-rejection", "at": "app.js:4", "message": "nope" }],
+                "layout": [],
+                "outline": ["h1 0,0 390×44 \"Hola\""],
+            }
+        }))
+        .unwrap();
+        let PageShown::Rendered(report) = shown else {
+            panic!("it was rendered");
+        };
+        assert_eq!(report.errors[0].at, "app.js:4");
+        let unfinished: PageShown =
+            serde_json::from_value(serde_json::json!({ "didNotFinishWithin": 10 })).unwrap();
+        assert_eq!(unfinished, PageShown::DidNotFinishWithin(10));
+        let unshown: PageShown =
+            serde_json::from_value(serde_json::json!({ "nothingShowedIt": "no" })).unwrap();
+        assert_eq!(unshown, PageShown::NothingShowedIt("no".to_string()));
+    }
 }

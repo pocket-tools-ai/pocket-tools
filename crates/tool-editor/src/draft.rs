@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use tool::{GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, Manifest, Tool, ToolBundle};
+use tool::{MANIFEST_PATH, Manifest, Tool, ToolBundle, is_kept_by_the_app};
 
 use crate::templates::{self, letter_icon, manifest_file};
 
@@ -13,17 +13,11 @@ pub enum DraftError {
     UnreadableManifest(String),
 }
 
-/// The genesis and the earlier rules are the app's to write: whatever a
-/// version's files say, the app puts its own in.
-pub(crate) fn kept_by_the_app(path: &str) -> bool {
-    path == GENESIS_PATH || path.starts_with(HISTORY_DIR)
-}
-
 fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
         .files()
         .iter()
-        .filter(|(path, _)| !kept_by_the_app(path))
+        .filter(|(path, _)| !is_kept_by_the_app(path))
         .map(|(path, contents)| (path.clone(), contents.clone()))
         .collect();
     ToolBundle::new(own).expect("every path came from a bundle")
@@ -112,7 +106,13 @@ impl Draft {
     /// The draft as the version the tool would have next, with what the
     /// app keeps in it.
     pub fn next_version(&self) -> ToolBundle {
-        self.began.next_version(self.files.clone())
+        self.next_version_of(self.files.clone())
+    }
+
+    /// Other files, such as an attempt's, as the version the tool would
+    /// have next.
+    pub fn next_version_of(&self, files: ToolBundle) -> ToolBundle {
+        self.began.next_version(files)
     }
 
     /// Also false when changes undid each other.
@@ -149,11 +149,12 @@ impl Draft {
         serde_json::from_slice(written).map_err(|why| unreadable(why.to_string()))
     }
 
-    /// Nothing while the manifest can't be read.
+    /// While a change leaves the manifest unreadable, the name the tool had
+    /// when the editor opened on it.
     pub fn name(&self) -> String {
         self.manifest()
             .map(|manifest| manifest.name)
-            .unwrap_or_default()
+            .unwrap_or_else(|_| self.began.tool().manifest.name.clone())
     }
 
     /// At once: no model is asked. An icon that is still the first letter of

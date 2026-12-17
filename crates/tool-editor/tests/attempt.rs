@@ -3,8 +3,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use serde_json::{Value, json};
 use tool::{Author, GenesisNonce, Tool, ToolBundle};
 use tool_editor::{
-    Attempt, AttemptError, Draft, NotRendered, Opening, PageFinding, RenderReport, Request,
-    Template, scripted::ScriptedRenderer,
+    Attempt, AttemptError, Draft, Opening, PageShown, RenderReport, Request, Template,
 };
 
 const VALIDATE: &str = "topics/items/ops/add-item/validate.js";
@@ -50,11 +49,11 @@ fn file(draft: &Draft, path: &str) -> String {
 }
 
 fn change(draft: &Draft, asked: &str) -> (Attempt, Opening) {
-    Attempt::begin(
-        draft,
-        Request::Change(asked),
-        ScriptedRenderer::finding_nothing(),
-    )
+    Attempt::begin(draft, Request::Change(asked))
+}
+
+fn nothing_wrong() -> PageShown {
+    PageShown::Rendered(RenderReport::default())
 }
 
 fn retitle(attempt: &mut Attempt) {
@@ -84,7 +83,10 @@ async fn a_change_edits_the_draft_once_it_finishes() {
     );
     assert_eq!(attempt.read_file("index.html").unwrap(), "<h1>Hola</h1>");
     retitle(&mut attempt);
-    assert_eq!(report(&attempt.check().await.unwrap())["valid"], true);
+    assert_eq!(
+        report(&attempt.check(nothing_wrong()).await.unwrap())["valid"],
+        true
+    );
     // Until it finishes, the draft is as it was.
     assert_eq!(file(&draft, "index.html"), "<h1>Hola</h1>");
 
@@ -98,14 +100,20 @@ async fn a_change_edits_the_draft_once_it_finishes() {
 async fn a_change_is_not_done_until_it_passes_the_check() {
     let draft = Draft::of(shopping_list());
     let (mut attempt, _) = change(&draft, "cal més d'una lletra");
-    assert_eq!(attempt.failing_check().await, None);
+    assert!(!attempt.is_unchecked());
+    assert_eq!(attempt.failing_check(nothing_wrong()).await.unwrap(), None);
 
     attempt
         .write_file(VALIDATE, "export function validate(op) { return ")
         .unwrap();
+    assert!(attempt.is_unchecked());
 
     // It said it was done with rules that do not compile, and is told.
-    let told = attempt.failing_check().await.unwrap();
+    let told = attempt
+        .failing_check(nothing_wrong())
+        .await
+        .unwrap()
+        .unwrap();
     assert!(told.starts_with("The check does not pass"));
     assert!(told.contains(VALIDATE));
     attempt
@@ -114,70 +122,8 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
             "export function validate(op) { return op.payload.text.length > 1; }",
         )
         .unwrap();
-    assert_eq!(attempt.failing_check().await, None);
-}
-
-fn broken_page() -> RenderReport {
-    RenderReport {
-        errors: vec![PageFinding {
-            kind: "uncaught-exception".to_string(),
-            at: "app.js:1".to_string(),
-            message: "items is not defined".to_string(),
-        }],
-        layout: vec![PageFinding {
-            kind: "covers-text".to_string(),
-            at: "a.fab".to_string(),
-            message: "it covers \"Res encara\"".to_string(),
-        }],
-        outline: vec!["h1 \"Llista\" 0,0 390×44".to_string()],
-    }
-}
-
-#[tokio::test]
-async fn an_error_on_the_page_keeps_a_change_from_being_done() {
-    let renderer = ScriptedRenderer::showing(Ok(broken_page()));
-    let draft = Draft::of(shopping_list());
-    let (mut attempt, _) = Attempt::begin(&draft, Request::Change("Llista"), renderer.clone());
-    retitle(&mut attempt);
-
-    let report = report(&attempt.check().await.unwrap());
-
-    // The check sees the page as the change has it so far.
-    assert_eq!(
-        text_of(&renderer.rendered()[0], "index.html"),
-        "<h1>Llista</h1>"
-    );
-    assert_eq!(report["valid"], false);
-    assert_eq!(report["problems"][0]["kind"], "uncaught-exception");
-    assert_eq!(report["notes"][0]["kind"], "covers-text");
-    assert_eq!(report["on_screen"][0], "h1 \"Llista\" 0,0 390×44");
-    assert!(attempt.failing_check().await.is_some());
-    renderer.from_now_on(Ok(RenderReport::default()));
-    assert_eq!(attempt.failing_check().await, None);
-}
-
-#[tokio::test]
-async fn a_page_that_never_finishes_keeps_a_change_from_being_done() {
-    let renderer = ScriptedRenderer::showing(Err(NotRendered::DidNotFinish { within_seconds: 10 }));
-    let draft = Draft::of(shopping_list());
-    let (mut attempt, _) = Attempt::begin(&draft, Request::Change("Llista"), renderer);
-    retitle(&mut attempt);
-
-    let report = report(&attempt.check().await.unwrap());
-
-    assert_eq!(report["valid"], false);
-    assert_eq!(report["problems"][0]["kind"], "did-not-finish");
-}
-
-#[tokio::test]
-async fn a_tool_nothing_could_show_still_passes() {
-    let renderer =
-        ScriptedRenderer::showing(Err(NotRendered::NothingShowedIt("no window".to_string())));
-    let draft = Draft::of(shopping_list());
-    let (mut attempt, _) = Attempt::begin(&draft, Request::Change("Llista"), renderer);
-    retitle(&mut attempt);
-
-    assert_eq!(attempt.failing_check().await, None);
+    assert_eq!(attempt.failing_check(nothing_wrong()).await.unwrap(), None);
+    assert!(!attempt.is_unchecked());
 }
 
 /// Writes the files of an operation that ticks an item off, with this rule.
@@ -202,7 +148,7 @@ async fn the_check_tries_the_rules_on_made_up_operations() {
         "export function validate(op, ctx) { for (;;) {} }",
     );
 
-    let report = report(&attempt.check().await.unwrap());
+    let report = report(&attempt.check(nothing_wrong()).await.unwrap());
 
     assert_eq!(report["valid"], false);
     assert_eq!(report["problems"][0]["kind"], "ran-out-of-steps");
@@ -211,7 +157,7 @@ async fn the_check_tries_the_rules_on_made_up_operations() {
         &mut attempt,
         "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }",
     );
-    assert_eq!(attempt.failing_check().await, None);
+    assert_eq!(attempt.failing_check(nothing_wrong()).await.unwrap(), None);
 }
 
 #[tokio::test]
@@ -226,7 +172,7 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
         )
         .unwrap();
 
-    let report = report(&attempt.check().await.unwrap());
+    let report = report(&attempt.check(nothing_wrong()).await.unwrap());
 
     assert_eq!(report["valid"], true, "{report}");
     attempt.commit(&mut draft);
@@ -240,18 +186,17 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
 #[tokio::test]
 async fn a_question_reads_and_cannot_change() {
     let mut draft = Draft::of(shopping_list());
-    let (mut attempt, opening) = Attempt::begin(
-        &draft,
-        Request::Question("què diu el títol?"),
-        ScriptedRenderer::finding_nothing(),
-    );
+    let (mut attempt, opening) = Attempt::begin(&draft, Request::Question("què diu el títol?"));
 
     assert!(opening.whole.starts_with("Question: què diu el títol?"));
     assert_eq!(
         attempt.write_file("index.html", "<h1>Adéu</h1>"),
         Err(AttemptError::AQuestion)
     );
-    assert_eq!(attempt.check().await, Err(AttemptError::AQuestion));
+    assert_eq!(
+        attempt.check(nothing_wrong()).await,
+        Err(AttemptError::AQuestion)
+    );
     assert_eq!(
         attempt.start_from_template(Template::App),
         Err(AttemptError::AQuestion)
@@ -411,7 +356,6 @@ fn a_change_request_is_described_from_what_its_files_change() {
             base: running.bundle(),
             requested: &requested,
         },
-        ScriptedRenderer::finding_nothing(),
     );
 
     assert!(opening.whole.contains("## index.html"));

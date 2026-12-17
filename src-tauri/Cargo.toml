@@ -13,7 +13,6 @@ tauri-build = { version = "2.7.3", default-features = false, features = [] }
 
 [dependencies]
 async-stream = "0.3.6"
-async-trait = "0.1"
 blake3 = "1"
 futures = "0.3"
 log = "0.4"
@@ -67,7 +66,9 @@ openssl-sys = { version = "0.9", features = ["vendored"] }
 # Serves WebDriver on TAURI_WEBDRIVER_PORT, to drive the app from outside:
 # the end-to-end tests and `just dev tauri`.
 webdriver = ["dep:tauri-plugin-wdio-webdriver"]
-# Also leaves the coding model out.
+# Also serves tools from the app's own origin, where the driver can enter
+# their frames, lets several instances run side by side, and lets
+# VOICE_ECHO_CANCELLER=off turn the echo canceller off.
 e2e-tests = ["webdriver"]
 
 [dev-dependencies]
@@ -75,7 +76,6 @@ specta-typescript = { workspace = true }
 tauri-specta = { workspace = true, features = ["typescript"] }
 tool-node = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"
-tool-editor = { workspace = true, features = ["test-support"] }
 tokio = { version = "1", features = ["test-util"] }
 
 [lints]

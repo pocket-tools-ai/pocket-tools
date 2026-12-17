@@ -2,15 +2,15 @@
 //! asks for it: what it may read and do to them, each answered in words it
 //! reads. The files become the draft's only if the request finishes.
 
-use std::{collections::BTreeSet, sync::Arc};
+use std::collections::BTreeSet;
 
-use tool::ToolBundle;
+use tool::{ToolBundle, is_kept_by_the_app};
 
 use crate::{
     check::check,
-    draft::{self, Began, Draft},
+    draft::{Began, Draft},
     merge::Conflict,
-    render::Renderer,
+    render::PageShown,
     templates::{self, Template},
     text::{self, OwnPath, TextError},
 };
@@ -75,7 +75,6 @@ pub struct Attempt {
     /// began.
     checked: bool,
     began: Began,
-    renderer: Arc<dyn Renderer>,
 }
 
 /// A file as the model is shown it: text, cut short past what is worth
@@ -129,10 +128,7 @@ impl Request<'_> {
                 let mut asked = String::from(DESCRIBE);
                 let (was, asks) = (base.files(), requested.files());
                 let paths: BTreeSet<&String> = was.keys().chain(asks.keys()).collect();
-                for path in paths
-                    .into_iter()
-                    .filter(|path| !draft::kept_by_the_app(path))
-                {
+                for path in paths.into_iter().filter(|path| !is_kept_by_the_app(path)) {
                     if was.get(path) != asks.get(path) {
                         asked.push_str(&format!(
                             "\n\n## {path}\n\nAs it was:\n{}\n\nAs they would have it:\n{}",
@@ -180,13 +176,12 @@ fn started_from_template(
 impl Attempt {
     /// Begins `request` on a copy of the draft's files, and gives what the
     /// model is first told of it.
-    pub fn begin(draft: &Draft, request: Request, renderer: Arc<dyn Renderer>) -> (Self, Opening) {
+    pub fn begin(draft: &Draft, request: Request) -> (Self, Opening) {
         let attempt = Attempt {
             mode: request.mode(),
             files: draft.files().clone(),
             checked: true,
             began: draft.began.clone(),
-            renderer,
         };
         let files = format!("\n\nThe tool's files now:\n{}", listing(&attempt.files));
         let begins = match attempt.mode {
@@ -258,23 +253,32 @@ impl Attempt {
         Ok(())
     }
 
-    /// Runs every check a tool must pass, and answers what came of it.
-    pub async fn check(&mut self) -> Result<String, AttemptError> {
+    pub fn files(&self) -> &ToolBundle {
+        &self.files
+    }
+
+    pub fn is_unchecked(&self) -> bool {
+        !self.checked
+    }
+
+    /// Runs every check a tool must pass, with `page`, what the interface
+    /// found when it rendered the files as they are now, and answers what
+    /// came of it.
+    pub async fn check(&mut self, page: PageShown) -> Result<String, AttemptError> {
         self.changes()?;
-        let checked = check(&self.files, &self.began, &*self.renderer).await;
+        let checked = check(&self.files, &self.began, page).await;
         self.checked = checked.report.valid;
         Ok(checked.told())
     }
 
     /// What to tell the model when what it changed does not pass the check;
     /// nothing if it passes, or nothing changed.
-    pub async fn failing_check(&mut self) -> Option<String> {
+    pub async fn failing_check(&mut self, page: PageShown) -> Result<Option<String>, AttemptError> {
         if self.checked {
-            return None;
+            return Ok(None);
         }
-        let checked = check(&self.files, &self.began, &*self.renderer).await;
-        self.checked = checked.report.valid;
-        (!self.checked).then(|| format!("{CHECK_FAILS}\n{}", checked.told()))
+        let told = self.check(page).await?;
+        Ok((!self.checked).then(|| format!("{CHECK_FAILS}\n{told}")))
     }
 
     /// The request finished: its files become the draft's. Says whether the

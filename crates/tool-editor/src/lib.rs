@@ -13,8 +13,6 @@ mod check;
 mod draft;
 mod merge;
 mod render;
-#[cfg(feature = "test-support")]
-pub mod scripted;
 mod stand_in;
 mod templates;
 mod text;
@@ -22,6 +20,6 @@ mod text;
 pub use attempt::{Attempt, AttemptError, INSTRUCTIONS, Opening, Request};
 pub use draft::{Draft, DraftError};
 pub use merge::{Conflict, Merged, merge};
-pub use render::{NotRendered, PageFinding, RenderReport, Renderer};
-pub use stand_in::{StandIn, StandInError};
+pub use render::{PageFinding, PageShown, RenderReport};
+pub use stand_in::{Answered, StandIn, StandInError};
 pub use templates::{Template, blank};

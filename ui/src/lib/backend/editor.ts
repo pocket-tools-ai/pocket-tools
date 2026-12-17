@@ -29,6 +29,7 @@ export const editor = {
 		editFile: commands.attemptEditFile,
 		deleteFile: commands.attemptDeleteFile,
 		check: commands.attemptCheck,
+		isUnchecked: commands.attemptIsUnchecked,
 		failingCheck: commands.attemptFailingCheck,
 		commit: (editorId: string) => mutate(commands.attemptCommit(editorId)),
 		abort: (editorId: string) => mutate(commands.attemptAbort(editorId)),
@@ -53,5 +54,4 @@ export const editor = {
 	/** Answered by a copy of the editor's stand-in backend, on the files
 	 * rendered, apart from the draft on show. */
 	renderApi: (editorId: string) => new ToolApi({ render: editorId }),
-	draftRendered: commands.draftRendered,
 };

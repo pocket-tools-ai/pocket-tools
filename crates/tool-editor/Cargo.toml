@@ -3,11 +3,7 @@ name = "tool-editor"
 version = "0.1.0"
 edition = "2024"
 
-[features]
-test-support = []
-
 [dependencies]
-async-trait = "0.1"
 include_dir = "0.7"
 serde = { workspace = true }
 specta = { workspace = true }
@@ -16,11 +12,11 @@ thiserror = { workspace = true }
 tokio = { version = "1", features = ["macros", "rt"] }
 tool = { workspace = true }
 tool-fuzzer = { workspace = true }
+tool-node = { workspace = true }
 tool-store = { workspace = true }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time"] }
-tool-editor = { path = ".", features = ["test-support"] }
 
 [lints]
 workspace = true

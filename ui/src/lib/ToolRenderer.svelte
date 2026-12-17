@@ -1,34 +1,53 @@
-<script lang="ts">
-	import { backend } from './backend';
-	import {
-		type PageShown,
-		type RenderAsked,
-		type RenderReport,
-		events,
-	} from './bindings';
-	import ToolFrame from './ToolFrame.svelte';
+<script module lang="ts">
+	import type { PageShown, RenderReport } from './bindings';
 
-	// Each time the tool editor's coding agent checks a draft, the app asks
-	// for it to be shown here as on a phone, out of sight. A probe in the
-	// page measures it and says what it found, which goes back to the check.
+	// Each time the tool editor's coding agent checks an attempt, its files
+	// are shown here as on a phone, out of sight. A probe in the page
+	// measures it and says what it found, which goes to the check.
 
 	// Only here is it known that the page is still silent, and only here can
-	// it be let go. The app gives up a few seconds later, for a page whose
-	// busy loop keeps this timer from ever firing.
+	// it be let go.
 	const PATIENCE_SECONDS = 10;
 
-	let rendering = $state<RenderAsked[]>([]);
-	const frames = $state<Record<number, HTMLIFrameElement | undefined>>({});
-	const giveUps = new Map<number, ReturnType<typeof setTimeout>>();
+	interface Rendering {
+		id: number;
+		editorId: string;
+		frame?: HTMLIFrameElement;
+		shown: (page: PageShown) => void;
+	}
 
-	function answer(request: number, page: PageShown) {
-		clearTimeout(giveUps.get(request));
-		giveUps.delete(request);
-		delete frames[request];
-		rendering = rendering.filter(asked => asked.request !== request);
-		backend.editor
-			.draftRendered(request, page)
-			.catch(error => console.error('Could not hand back a render', error));
+	const rendering = $state<Rendering[]>([]);
+	let lastId = 0;
+	let mounted = 0;
+
+	/** Shows the files of the editor's attempt, and resolves with what the
+	 * page showed, or at once once `stop` aborts. */
+	export function renderAttempt(
+		editorId: string,
+		stop?: AbortSignal,
+	): Promise<PageShown> {
+		if (mounted === 0) {
+			return Promise.resolve({
+				nothingShowedIt: 'this window has nowhere to show a tool',
+			});
+		}
+		return new Promise(resolve => {
+			const id = ++lastId;
+			const giveUp = setTimeout(
+				() => shown({ didNotFinishWithin: PATIENCE_SECONDS }),
+				PATIENCE_SECONDS * 1000,
+			);
+			const stopped = () => shown({ nothingShowedIt: 'stopped' });
+			function shown(page: PageShown) {
+				clearTimeout(giveUp);
+				stop?.removeEventListener('abort', stopped);
+				const at = rendering.findIndex(render => render.id === id);
+				if (at !== -1) rendering.splice(at, 1);
+				resolve(page);
+			}
+			stop?.addEventListener('abort', stopped, { once: true });
+			rendering.push({ id, editorId, shown });
+		});
 	}
 
 	function onMessage(
@@ -36,41 +55,33 @@
 	) {
 		if (event.data?.toolRender !== true) return;
 		const from = rendering.find(
-			({ request }) => frames[request]?.contentWindow === event.source,
+			({ frame }) => frame?.contentWindow === event.source,
 		);
-		if (from) answer(from.request, { rendered: event.data.report });
+		from?.shown({ rendered: event.data.report });
 	}
+</script>
+
+<script lang="ts">
+	import { backend } from './backend';
+	import ToolFrame from './ToolFrame.svelte';
 
 	$effect(() => {
+		mounted++;
 		window.addEventListener('message', onMessage);
-		const stopListening = events.renderDraft.listen(({ payload }) => {
-			rendering.push(payload);
-			giveUps.set(
-				payload.request,
-				setTimeout(
-					() =>
-						answer(payload.request, {
-							didNotFinishWithin: PATIENCE_SECONDS,
-						}),
-					PATIENCE_SECONDS * 1000,
-				),
-			);
-		});
 		return () => {
+			mounted--;
 			window.removeEventListener('message', onMessage);
-			stopListening.then(stop => stop()).catch(() => {});
-			giveUps.forEach(clearTimeout);
 		};
 	});
 </script>
 
-{#each rendering as { request, editorId } (request)}
+{#each rendering as render (render.id)}
 	<!-- Not inert: that could keep the probe's hit tests from finding anything. -->
 	<div class="screen" aria-hidden="true">
 		<ToolFrame
-			api={backend.editor.renderApi(editorId)}
-			src={backend.editor.renderUrl(editorId, 'index.html')}
-			bind:frame={frames[request]}
+			api={backend.editor.renderApi(render.editorId)}
+			src={backend.editor.renderUrl(render.editorId, 'index.html')}
+			bind:frame={render.frame}
 		/>
 	</div>
 {/each}
