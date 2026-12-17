@@ -11,9 +11,9 @@ import { verifyBlob } from "../_shared/verifier.ts";
 const BUCKET = "blobs";
 const HASH = /^[0-9a-f]{64}$/;
 
-// A blob of 16 MiB, as tool-store's MAX_BLOB_BYTES, encoded: its size, a
+// A blob of 50 MiB, as tool-store's MAX_BLOB_BYTES, encoded: its size, a
 // pair of hashes for every 16 KiB, and the data.
-const MAX_BLOB_BYTES = 16 * 1024 * 1024;
+const MAX_BLOB_BYTES = 50 * 1024 * 1024;
 const LONGEST_ENCODING = MAX_BLOB_BYTES + 8 +
   (MAX_BLOB_BYTES / (16 * 1024)) * 64;
 

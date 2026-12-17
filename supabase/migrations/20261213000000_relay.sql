@@ -195,7 +195,7 @@ grant execute on function public.changed_logs(jsonb) to anon, authenticated;
 grant execute on function public.operations_above(jsonb) to anon, authenticated;
 
 -- Blobs, named by their BLAKE3 hash and kept in their verified streaming
--- (BAO) encoding: 16 MiB of data and its tree. Anyone reads them; only the
+-- (BAO) encoding: 50 MiB of data and its tree. Anyone reads them; only the
 -- store-blob Edge Function adds one, and nobody replaces or removes one.
 insert into storage.buckets (id, name, public, file_size_limit)
-values ('blobs', 'blobs', true, 17 * 1024 * 1024);
+values ('blobs', 'blobs', true, 51 * 1024 * 1024);

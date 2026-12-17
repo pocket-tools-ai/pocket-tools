@@ -85,7 +85,7 @@ export const createOperation = (
  * `mime` saying what they are, such as 'image/jpeg', and resolves with
  * their hash. They are kept while the tool is open, until an operation
  * names them in its `blobs`: from then on they last as long as it does, and
- * reach everyone who gets it. A blob may weigh 16 MB.
+ * reach everyone who gets it. A blob may weigh 50 MB.
  *
  * `topic` is the id of the topic whose operation will name them. A private
  * topic needs it: the bytes are encrypted for its members before they are

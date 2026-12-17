@@ -33,7 +33,7 @@ in, and now and then:
 - **Keeping.** Each needed blob is tagged once for the tool, before it is
   fetched. What was tagged and is needed no more is let go.
 - **Reading.** What is missing is fetched: from the relay first, then from
-  others in the tool's network. Each blob is capped at 16 MiB, checked
+  others in the tool's network. Each blob is capped at 50 MiB, checked
   before it is downloaded.
 - **Writing.** What is there and the relay lacks is handed to it.
 - **Serving.** A tool's node serves a blob if and only if it is needed, and
