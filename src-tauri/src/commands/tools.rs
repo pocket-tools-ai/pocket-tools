@@ -129,22 +129,15 @@ pub async fn check_tool(
     let tool = checked.tool();
     let name = tool.manifest.name.clone();
     let icon = tool.files()[&tool.manifest.icon].clone();
-    let icon_type = image_type(&tool.manifest.icon);
+    let icon_type = mime_guess::from_path(&tool.manifest.icon)
+        .first_raw()
+        .unwrap_or("image/svg+xml");
     Ok(Checked::Pending {
         pending_id: pending.keep(checked),
         name,
         icon,
         icon_type,
     })
-}
-
-fn image_type(path: &str) -> &'static str {
-    match path.rsplit_once('.').map(|(_, extension)| extension) {
-        Some("png") => "image/png",
-        Some("jpg" | "jpeg") => "image/jpeg",
-        Some("webp") => "image/webp",
-        _ => "image/svg+xml",
-    }
 }
 
 #[tauri::command]
