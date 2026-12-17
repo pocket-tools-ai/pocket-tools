@@ -67,20 +67,14 @@ fn a_sound_tool_passes() {
         "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }",
     );
 
-    assert_eq!(
-        report,
-        Report {
-            valid: true,
-            ..Report::default()
-        }
-    );
+    assert_eq!(report, Report::default());
 }
 
 #[test]
 fn rules_that_do_not_compile_are_a_problem() {
     let report = report_on("export function validate(op, ctx) { return ");
 
-    assert!(!report.valid);
+    assert!(!report.valid());
     assert_eq!(report.problems.len(), 1);
     assert_eq!(report.problems[0].at, REFUSES_NOTHING);
     assert!(report.notes.is_empty());
@@ -93,7 +87,7 @@ fn what_made_up_operations_show_is_in_the_report() {
     let report =
         report_on("export function validate(op, ctx) { ctx.get(op.payload.item); for (;;) {} }");
 
-    assert!(!report.valid);
+    assert!(!report.valid());
     assert_eq!(kinds(&report.problems), ["ran-out-of-steps"]);
     assert_eq!(report.problems[0].at, "topics/items/ops/check-item");
 }
@@ -106,7 +100,7 @@ fn scenarios_the_rules_break_are_a_problem() {
     ] }"#;
     let report = report_with(sound, Some(breaks_it));
 
-    assert!(!report.valid);
+    assert!(!report.valid());
     assert_eq!(kinds(&report.problems), ["scenario-refused"]);
     assert_eq!(report.problems[0].at, "scenarios.json");
 }

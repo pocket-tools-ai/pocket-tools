@@ -87,7 +87,6 @@ fn fold(mut report: Report, rendered: Result<RenderReport, NotRendered>) -> Chec
                     "{unfinished}, so nothing on its screen was checked: look for a loop that never ends or a call it waits on that never answers"
                 ),
             ));
-            report.valid = false;
             return CheckReport {
                 report,
                 on_screen: Vec::new(),
@@ -119,7 +118,6 @@ fn fold(mut report: Report, rendered: Result<RenderReport, NotRendered>) -> Chec
     report
         .notes
         .extend(page.layout.into_iter().take(MAX_LAYOUT_NOTES).map(finding));
-    report.valid = report.valid && errors == 0;
     let mut on_screen: Vec<String> = page
         .outline
         .iter()
@@ -140,10 +138,7 @@ mod tests {
     use super::*;
 
     fn passing() -> Report {
-        Report {
-            valid: true,
-            ..Report::default()
-        }
+        Report::default()
     }
 
     fn found(kind: &str, message: &str) -> PageFinding {
@@ -163,7 +158,7 @@ mod tests {
 
         let checked = fold(passing(), Ok(page));
 
-        assert!(!checked.report.valid);
+        assert!(!checked.report.valid());
         assert_eq!(
             checked.report.problems,
             [Finding::new(
@@ -184,7 +179,7 @@ mod tests {
 
         let checked = fold(passing(), Ok(page));
 
-        assert!(checked.report.valid);
+        assert!(checked.report.valid());
         assert!(checked.report.problems.is_empty());
         assert_eq!(checked.report.notes[0].kind, "covers-text");
         assert_eq!(checked.on_screen, ["div.fab a \"+\" 318,740 56×56"]);
@@ -206,7 +201,7 @@ mod tests {
             Err(NotRendered::NothingShowedIt("no window".to_string())),
         );
 
-        assert!(checked.report.valid);
+        assert!(checked.report.valid());
         assert!(checked.report.problems.is_empty());
         assert_eq!(checked.report.notes[0].kind, "not-rendered");
         assert!(checked.report.notes[0].message.contains("no window"));
@@ -220,7 +215,7 @@ mod tests {
             Err(NotRendered::DidNotFinish { within_seconds: 10 }),
         );
 
-        assert!(!checked.report.valid);
+        assert!(!checked.report.valid());
         assert_eq!(checked.report.problems[0].kind, "did-not-finish");
         assert!(
             checked.report.problems[0]

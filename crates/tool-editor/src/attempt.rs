@@ -262,7 +262,7 @@ impl Attempt {
     pub async fn check(&mut self) -> Result<String, AttemptError> {
         self.changes()?;
         let checked = check(&self.files, &self.began, &*self.renderer).await;
-        self.checked = checked.report.valid;
+        self.checked = checked.report.valid();
         Ok(checked.told())
     }
 
@@ -273,7 +273,7 @@ impl Attempt {
             return None;
         }
         let checked = check(&self.files, &self.began, &*self.renderer).await;
-        self.checked = checked.report.valid;
+        self.checked = checked.report.valid();
         (!self.checked).then(|| format!("{CHECK_FAILS}\n{}", checked.told()))
     }
 

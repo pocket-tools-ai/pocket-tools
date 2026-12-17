@@ -234,7 +234,7 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
     let next = draft.files().clone().as_version_after(&running);
     let next = next.compile().unwrap();
     assert_eq!(next.network_id(), running.network_id());
-    assert_eq!(next.earlier_rules().count(), 1);
+    assert!(next.rules(&running.rules_hash()).is_some());
 }
 
 #[tokio::test]
@@ -432,6 +432,6 @@ fn every_template_passes_the_check_a_tool_must_pass() {
         assert!(files.files().contains_key("AGENTS.md"), "{template:?}");
         assert!(!files.files().contains_key("genesis.json"), "{template:?}");
         let checked = tool_fuzzer::report::check(files.made_by_stand_in("me"), 1);
-        assert!(checked.valid, "{template:?}: {:?}", checked.problems);
+        assert!(checked.valid(), "{template:?}: {:?}", checked.problems);
     }
 }
