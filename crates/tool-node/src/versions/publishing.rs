@@ -55,7 +55,7 @@ impl VersionsTopic {
         let publishing = self.topic.publish(version_op.clone());
         publish_and_take_in(
             &self.store,
-            &self.store.versions_topic_id(),
+            &self.store.tool().versions_topic_id(),
             &version_op,
             super::take_in_version,
             publishing,

@@ -12,12 +12,6 @@ use crate::{
     operations::queries::{self, StoredOp},
 };
 
-#[derive(Clone, Debug, PartialEq)]
-pub struct Log {
-    pub author: Author,
-    pub ops: Vec<Op>,
-}
-
 /// Cheap to clone: every clone is the same data.
 #[derive(Clone)]
 pub struct Logs {
@@ -39,20 +33,6 @@ impl Logs {
         Ok(queries::authors_of_every_topic(
             &self.database.lock().connection,
         )?)
-    }
-
-    /// Every author's whole log in the topic, as they are now.
-    pub fn whole_logs(&self, topic: &TopicId) -> Result<Vec<Log>, StoreError> {
-        let database = self.database.lock();
-        let mut logs = Vec::new();
-        for author in queries::authors(&database.connection, topic)? {
-            let ops = queries::log_from(&database.connection, topic, &author, 0)?;
-            logs.push(Log {
-                author,
-                ops: ops.into_iter().map(|(_, op)| op).collect(),
-            });
-        }
-        Ok(logs)
     }
 
     /// Every log of the topic with its length. A valid log has no gaps:
@@ -112,9 +92,9 @@ pub(crate) fn grown(became_valid: Vec<StoredOp>) -> impl Iterator<Item = NewOper
         let now = length_with(&stored);
         match grown
             .iter_mut()
-            .find(|log| log.topic_id == now.topic_id && log.log_id == now.log_id)
+            .find(|known| known.topic_id == now.topic_id && known.log.log_id == now.log.log_id)
         {
-            Some(log) => log.length = log.length.max(now.length),
+            Some(known) => known.log.length = known.log.length.max(now.log.length),
             None => grown.push(now),
         }
     }
@@ -124,12 +104,9 @@ pub(crate) fn grown(became_valid: Vec<StoredOp>) -> impl Iterator<Item = NewOper
 /// A valid log has no gaps, so the log of an operation that just became
 /// valid ends with it.
 fn length_with(became_valid: &StoredOp) -> NewOperations {
-    let author = became_valid.op.written.author;
     NewOperations {
         topic_id: became_valid.topic,
-        log_id: LogId::of_author(author),
-        author,
-        length: became_valid.seq + 1,
+        log: TopicLog::of_author(became_valid.op.written.author, became_valid.seq + 1),
     }
 }
 

@@ -22,26 +22,27 @@ pub(crate) struct ReadableOps<'a> {
     database_error: RefCell<Option<rusqlite::Error>>,
 }
 
-impl<'a> ReadableOps<'a> {
-    pub(crate) fn new(
-        connection: &'a Connection,
-        topic: &'a TopicId,
-        readable_rules: &'a [RulesHash],
-    ) -> Self {
-        ReadableOps {
+impl ReadableOps<'_> {
+    /// What `ask` makes of what an operation written under `rules` may
+    /// read. A lookup the database failed makes it an error: whatever the
+    /// rule decided after it counts for nothing.
+    pub(crate) fn ask<T>(
+        connection: &Connection,
+        topic: &TopicId,
+        rules_oldest_first: &[RulesHash],
+        rules: &RulesHash,
+        ask: impl FnOnce(&ReadableOps<'_>) -> T,
+    ) -> rusqlite::Result<T> {
+        let readable = ReadableOps {
             connection,
             topic,
-            readable_rules,
+            readable_rules: readable_under(rules_oldest_first, rules),
             database_error: RefCell::new(None),
-        }
-    }
-
-    /// The first lookup the database failed, if any: whatever the rule
-    /// decided after it counts for nothing.
-    pub(crate) fn failed(self) -> rusqlite::Result<()> {
-        match self.database_error.into_inner() {
+        };
+        let answer = ask(&readable);
+        match readable.database_error.into_inner() {
             Some(error) => Err(error),
-            None => Ok(()),
+            None => Ok(answer),
         }
     }
 
@@ -91,5 +92,15 @@ impl TopicContext for ReadableOps<'_> {
         );
         let log = self.answered(hash, log)?;
         Ok(log.into_iter().map(|(_, op)| op.written).collect())
+    }
+}
+
+fn readable_under<'a>(rules_oldest_first: &'a [RulesHash], rules: &RulesHash) -> &'a [RulesHash] {
+    match rules_oldest_first
+        .iter()
+        .position(|published| published == rules)
+    {
+        Some(place) => &rules_oldest_first[..=place],
+        None => &[],
     }
 }

@@ -3,8 +3,8 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use tool::{Author, GenesisNonce, OpHash, RulesHash, Tool, ToolBundle};
-use tool_store::{Op, ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp, WrittenOp};
+use tool::{Author, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp};
+use tool_store::{ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp};
 
 /// Whoever goes by this name in a test.
 pub fn author(name: &str) -> Author {
@@ -140,4 +140,30 @@ pub fn published(by: &str, seq: u64, op_type: &str, payload: serde_json::Value) 
             },
         },
     }
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Log {
+    pub author: Author,
+    pub ops: Vec<Op>,
+}
+
+/// Every author's whole log in the topic, read as a tool reads it.
+pub fn whole_logs(store: &ToolStore, topic: &TopicId) -> Vec<Log> {
+    store
+        .logs
+        .all_logs_for_topic(topic)
+        .unwrap()
+        .into_iter()
+        .map(|log| Log {
+            author: log.author,
+            ops: store
+                .logs
+                .get_log(topic, &log.log_id, 0, log.length)
+                .unwrap()
+                .into_iter()
+                .map(|logged| logged.op)
+                .collect(),
+        })
+        .collect()
 }

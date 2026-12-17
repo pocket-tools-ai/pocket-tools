@@ -5,8 +5,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Author, BlobHash, LogId, Op, TopicId};
 
-// A log is named by its id, never by its author: an author has one log in a
-// topic today, and may come to have several.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct TopicLog {
@@ -31,9 +29,8 @@ impl TopicLog {
 #[serde(rename_all = "camelCase")]
 pub struct NewOperations {
     pub topic_id: TopicId,
-    pub log_id: LogId,
-    pub author: Author,
-    pub length: u64,
+    #[serde(flatten)]
+    pub log: TopicLog,
 }
 
 impl LoggedOp {

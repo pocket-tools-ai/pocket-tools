@@ -165,7 +165,7 @@ impl ToolNode {
         let relay = relays.map(|relays| {
             let synced = SyncedTopics {
                 versions: versions.importer(),
-                versions_id: store.versions_topic_id(),
+                versions_id: store.tool().versions_topic_id(),
                 topics: topics.clone(),
                 spaces: spaces.clone(),
             };
@@ -308,9 +308,7 @@ impl ToolNode {
             for log in self.store.logs.all_logs_for_topic(&id)? {
                 events.push(NodeEvent::Store(StoreEvent::LogGrew(NewOperations {
                     topic_id: id,
-                    log_id: log.log_id,
-                    author: log.author,
-                    length: log.length,
+                    log,
                 })));
             }
             if let Topic::Space { .. } = topic {
@@ -329,13 +327,13 @@ impl ToolNode {
         known: u64,
     ) -> Result<Vec<Notification>, StoreError> {
         let me = self.author();
-        if grown.author == me || grown.length <= known {
+        if grown.log.author == me || grown.log.length <= known {
             return Ok(Vec::new());
         }
-        let new = self
-            .store
-            .logs
-            .get_log(&grown.topic_id, &grown.log_id, known, grown.length)?;
+        let new =
+            self.store
+                .logs
+                .get_log(&grown.topic_id, &grown.log.log_id, known, grown.log.length)?;
         let mut shown = Vec::new();
         for logged in new {
             match self.store.notification(&grown.topic_id, &logged.op, &me)? {

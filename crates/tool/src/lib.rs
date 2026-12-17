@@ -14,8 +14,7 @@ pub use bundle::{
 pub use checks::playground::Playground;
 pub use compile::problems::{Problem, ProblemKind, ToolError};
 pub use ids::{
-    Author, BlobHash, BundleHash, GenesisNonce, LogId, NetworkId, NotHex, OpHash, RulesHash,
-    TopicId,
+    Author, BlobHash, BundleHash, GenesisNonce, LogId, NetworkId, OpHash, RulesHash, TopicId,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},

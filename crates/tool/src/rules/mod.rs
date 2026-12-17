@@ -204,10 +204,6 @@ impl Tool {
         self.history.get(rules)
     }
 
-    pub fn earlier_rules(&self) -> impl Iterator<Item = RulesHash> {
-        self.history.keys().copied()
-    }
-
     /// The operation type as the rules with this hash define it.
     pub fn op_type(
         &self,

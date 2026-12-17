@@ -18,8 +18,7 @@ use tool::{
     api::{Access, Member, NotStoredForPrivateTopic},
 };
 use tool_store::{
-    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError,
-    ToolStore, Topic,
+    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError, ToolStore, Topic,
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";

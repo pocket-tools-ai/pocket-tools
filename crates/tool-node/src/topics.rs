@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use serde_json::Value;
 use tool::{
-    Author, BlobHash, LogId, OpHash, TopicId,
+    Author, BlobHash, LogId, Op, OpHash, TopicId,
     api::{LoggedOp, TopicLog},
 };
-use tool_store::{Log, Logs, StoreError, ToolStore, Topic};
+use tool_store::{Logs, StoreError, ToolStore, Topic};
 
 use crate::{
     Blobs, Envelope, ToolNodeError,
@@ -89,6 +89,12 @@ impl ToolTopics {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Log {
+    pub author: Author,
+    pub ops: Vec<Op>,
+}
+
 /// What this device has of one of the tool's own topics, private or not.
 pub struct TopicLogs {
     pub(crate) id: TopicId,
@@ -102,7 +108,16 @@ impl TopicLogs {
 
     /// Every author's log in the topic, as they are now.
     pub fn whole_logs(&self) -> Result<Vec<Log>, StoreError> {
-        self.logs.whole_logs(&self.id)
+        self.all_logs()?
+            .into_iter()
+            .map(|log| {
+                let ops = self.get_log(&log.log_id, 0, log.length)?;
+                Ok(Log {
+                    author: log.author,
+                    ops: ops.into_iter().map(|logged| logged.op).collect(),
+                })
+            })
+            .collect()
     }
 
     /// Every log of the topic with its length.

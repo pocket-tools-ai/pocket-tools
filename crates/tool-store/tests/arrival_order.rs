@@ -7,12 +7,10 @@ mod fixtures;
 
 use std::collections::BTreeMap;
 
-use fixtures::{author, op_hash, the_tools_author};
+use fixtures::{author, op_hash, the_tools_author, whole_logs};
 use serde_json::{Value, json};
-use tool::{BlobHash, GenesisNonce, OpHash, RulesHash, Tool, ToolBundle};
-use tool_store::{
-    Database, Op, ReceivedOp, ReceivedVersionOp, ToolStore, TopicId, VersionOp, WrittenOp,
-};
+use tool::{BlobHash, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp};
+use tool_store::{Database, ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
 const ANY_TEXT: &str = "export function validate(op) { return op.payload.text.trim().length > 0; }";
@@ -161,10 +159,7 @@ fn verdicts_after(order: &[usize]) -> Verdicts {
             Arrival::Op(op) => store.receive(&topic, op).unwrap(),
         }
     }
-    let mut valid: Vec<OpHash> = store
-        .logs
-        .whole_logs(&topic)
-        .unwrap()
+    let mut valid: Vec<OpHash> = whole_logs(&store, &topic)
         .into_iter()
         .flat_map(|log| log.ops)
         .map(|op| op.hash)

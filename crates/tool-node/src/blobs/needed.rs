@@ -32,7 +32,7 @@ pub(super) async fn needed(
             author: named.author,
         });
     }
-    let versions_topic = store.versions_topic_id();
+    let versions_topic = store.tool().versions_topic_id();
     for wanted in store.versions.bundles_wanted(me)? {
         for blob in blobs.bundle_blobs(wanted.bundle).await {
             needed.entry(blob).or_insert(NamedIn {

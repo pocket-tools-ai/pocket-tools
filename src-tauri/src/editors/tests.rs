@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
+use tool::HISTORY_DIR;
 use tool_editor::{Attempt, AttemptError, Template};
 
 use super::{Asked, Committed, EditorMode, Editors, EditorsError, Finished, OfDraft};
@@ -461,7 +462,12 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     let tool = marta.tools.get(tool_id).await.unwrap();
     assert_eq!(tool.manifest.name, "Compra");
     assert_eq!(tool.genesis().rules, tool.rules_hash());
-    assert_eq!(tool.earlier_rules().count(), 0);
+    assert!(
+        !tool
+            .files()
+            .keys()
+            .any(|path| path.starts_with(HISTORY_DIR))
+    );
     add_item(&marta, tool_id, "llet").await;
     until_items(&marta, tool_id, &[(marta.author(), "llet")]).await;
     marta.close().await;

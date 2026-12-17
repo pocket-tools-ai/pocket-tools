@@ -4,13 +4,18 @@
 //! after a later change of the rules. Anyone else asks for changes there,
 //! which a version may accept.
 
+mod fixtures;
+
 use std::{collections::BTreeMap, sync::Arc};
 
+use fixtures::whole_logs;
 use serde_json::json;
-use tool::{Author, BundleHash, GenesisNonce, OpHash, RulesHash, Tool, ToolBundle};
+use tool::{
+    Author, BundleHash, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp,
+};
 use tool_store::{
-    Database, Op, OwnPreviousOp, ReceivedOp, ReceivedVersionOp, Rejection, RequestState,
-    StoreError, StoreEvent, ToolStore, TopicId, VersionOp, WrittenOp,
+    Database, OwnPreviousOp, ReceivedOp, ReceivedVersionOp, Rejection, RequestState, StoreError,
+    StoreEvent, ToolStore, VersionOp,
 };
 
 /// Who made the list.
@@ -176,10 +181,7 @@ fn items(store: &ToolStore) -> TopicId {
 }
 
 fn hashes(store: &ToolStore, topic: &TopicId) -> Vec<OpHash> {
-    let mut hashes: Vec<OpHash> = store
-        .logs
-        .whole_logs(topic)
-        .unwrap()
+    let mut hashes: Vec<OpHash> = whole_logs(store, topic)
         .into_iter()
         .flat_map(|log| log.ops)
         .map(|op| op.hash)
@@ -292,7 +294,7 @@ fn the_versions_topic_is_not_one_of_the_tools() {
         .map(|t| t.topic_type().to_string())
         .collect();
     assert_eq!(listed, vec!["items"]);
-    let versions = store.versions_topic_id();
+    let versions = store.tool().versions_topic_id();
     // A tool can't write a version as if it were one of its operations.
     let forged = store.draft(&versions, &author(AUTHOR), "version", json!({}), Vec::new());
     assert!(matches!(forged, Err(StoreError::UnknownTopic(_))));
@@ -364,18 +366,9 @@ fn each_operation_is_validated_by_the_rules_it_names() {
         .unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
     // A tool tells them apart by the rules each was written under.
-    let read = store
-        .logs
-        .whole_logs(&topic)
-        .unwrap()
-        .remove(0)
-        .ops
-        .remove(0);
+    let read = whole_logs(&store, &topic).remove(0).ops.remove(0);
     assert_eq!(read.written.rules, rules(&first()));
-    assert_eq!(
-        stricter().earlier_rules().collect::<Vec<_>>(),
-        vec![read.written.rules]
-    );
+    assert!(stricter().rules(&read.written.rules).is_some());
     // What this device writes is under its own bundle's rules.
     let draft = |by: &str, text: &str| {
         store.draft(

@@ -4,15 +4,16 @@
 //! operation its rules name has its final status.
 
 pub(crate) mod queries;
+mod readable_ops;
 mod validation;
 
 use rusqlite::Connection;
-use tool::{Op, RulesHash, Tool, TopicId};
+use tool::{Op, Tool, TopicId};
 
 use crate::{StoreError, held::validate_woken, topics};
 pub(crate) use queries::StoredOp;
-use validation::ByTheToolsRules;
-pub(crate) use validation::{ReadableOps, readable_under, validate_after_previous};
+pub(crate) use readable_ops::ReadableOps;
+pub(crate) use validation::{ByTheToolsRules, validate_after_previous};
 
 /// An operation of one of the tool's own topics as it arrives, signed: what
 /// the store keeps of it. Beside what the tool sees of it, where it sits in
@@ -48,25 +49,4 @@ pub(crate) fn receive(
         queries::at_place_in_log(connection, topic, &received.op.written.author, received.seq)?;
     let woken = at_its_place.into_iter().map(|(hash, _)| hash).collect();
     validate_woken(&by_the_tools_rules, connection, woken)
-}
-
-/// Validates what was held for versions of the tool with these rules, which
-/// have just arrived. Gives the operations that became valid, in the order
-/// they did.
-pub(crate) fn validate_held_naming(
-    tool: &Tool,
-    connection: &Connection,
-    rules: &[RulesHash],
-) -> Result<Vec<StoredOp>, StoreError> {
-    ByTheToolsRules::new(tool, connection)?.validate_held_naming(connection, rules)
-}
-
-/// Validates what was held for rules the bundle this device runs did not
-/// carry and now does: the app has come back with a newer one.
-pub(crate) fn validate_held_for_the_bundle(
-    tool: &Tool,
-    connection: &Connection,
-) -> Result<(), StoreError> {
-    ByTheToolsRules::new(tool, connection)?.validate_held_naming_any_rules(connection)?;
-    Ok(())
 }
