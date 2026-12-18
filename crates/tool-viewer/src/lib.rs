@@ -117,6 +117,9 @@ pub async fn router(config: Config) -> anyhow::Result<(Router, Viewers)> {
         .route("/__viewer/{file}", get(page::asset))
         .route("/__tool/{network}/{*path}", get(tool_file))
         .route("/{bundle}", get(page::host))
+        // The catch-all takes no empty route: a link typed with a slash
+        // after the hash is the tool's start too.
+        .route("/{bundle}/", get(page::host))
         .route("/{bundle}/{*route}", get(page::host))
         .layer(CatchPanicLayer::new())
         .layer(TraceLayer::new_for_http())

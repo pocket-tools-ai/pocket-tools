@@ -253,6 +253,10 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
         get(&format!("{}/hola/item/", viewer.url)).await.status(),
         404
     );
+    for typed in [format!("{bundle}"), format!("{bundle}/")] {
+        let page = get(&format!("{}/{typed}", viewer.url)).await;
+        assert_eq!(page.status(), 200, "/{typed}");
+    }
 
     // The page opens the tool.
     let (mut page, ready) = Page::open(&viewer, bundle).await;

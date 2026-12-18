@@ -230,13 +230,17 @@ impl Viewers {
 
     async fn start_counted(&self, tool: Tool, bundle: BundleHash) -> Result<Open, ViewError> {
         let network = tool.network_id();
+        let synced_before = self.network_dir(network).exists();
         let node = self.open_node(Arc::new(tool), bundle).await?;
         let patience = self.0.limits.versions_patience;
         if !node.published_by_its_author(bundle, patience).await {
             node.close().await;
             // Anyone can hand the relay a bundle: one nobody published is
-            // kept no longer than it took to find out.
-            self.discard(network).await;
+            // kept no longer than it took to find out. What was synced of the
+            // network before stays: the relay may only have been slow.
+            if !synced_before {
+                self.discard(network).await;
+            }
             return Err(ViewError::NotPublished);
         }
         let node = match node.versions().update(bundle).await? {
@@ -319,7 +323,10 @@ impl Viewers {
     /// again. Its operations stay, so the next visit is quick.
     pub async fn close_idle(&self) {
         for (network, slot) in self.all_slots() {
-            let mut open = slot.lock().await;
+            // One that is opening, which may take a while, isn't idle.
+            let Ok(mut open) = slot.try_lock() else {
+                continue;
+            };
             let idle = open.as_ref().is_some_and(|open| {
                 let presence = locked(&open.presence);
                 presence.watching == 0
@@ -368,7 +375,10 @@ impl Viewers {
     // and would open it in a slot nobody else sees.
     async fn let_go(&self, network: NetworkId) {
         let slot = self.slot(network);
-        let open = slot.lock().await;
+        // One that is opening is being looked at.
+        let Ok(open) = slot.try_lock() else {
+            return;
+        };
         if open.is_none() {
             self.discard(network).await;
             tracing::info!(%network, "let go");

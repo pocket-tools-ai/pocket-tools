@@ -80,6 +80,10 @@ function tellFrame(message) {
 }
 
 function showTool() {
+	// A frame loaded again starts its calls' ids again: what the last one
+	// waited for is nobody's now.
+	unanswered.clear();
+	waitingForDialog.length = 0;
 	const params = new URLSearchParams();
 	const route = currentRoute();
 	if (route) params.set('route', route);
