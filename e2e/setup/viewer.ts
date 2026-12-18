@@ -50,7 +50,7 @@ export class Viewer {
 	 * opens where the app is not installed. */
 	here(link: string): string {
 		const shared = new URL(link);
-		return `${this.url}${shared.pathname}${shared.search}`;
+		return `${this.url}${shared.pathname}${shared.hash}`;
 	}
 
 	stop() {

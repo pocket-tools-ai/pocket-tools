@@ -98,7 +98,7 @@ which must never be reachable by strangers.
 
 ## The tool viewer
 
-A tool's link, `https://eina.einesdebutxaca.cat/<bundle hash>/<route>`,
+A tool's link, `https://eina.einesdebutxaca.cat/<bundle hash>#<route>`,
 opens the app where it is installed and the tool viewer
 (`crates/tool-viewer`) anywhere else: the tool, live and read-only, synced
 from the relay like any device. It runs on its own subdomain, `eina.`,

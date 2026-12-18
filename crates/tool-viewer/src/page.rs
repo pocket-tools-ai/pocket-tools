@@ -31,11 +31,11 @@ fn attribute(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-/// The page of the tool whose bundle the link names, at whatever route
-/// inside it follows. The tool itself is opened once the page asks.
-pub(crate) async fn host(State(state): State<AppState>, Path(path): Path<Vec<String>>) -> Response {
-    let named = path.first().and_then(|bundle| bundle_in(bundle));
-    if named.is_none() {
+/// The page of the tool whose bundle the link names. Where inside it, after
+/// the `#`, is the page's to read. The tool itself is opened once the page
+/// asks.
+pub(crate) async fn host(State(state): State<AppState>, Path(bundle): Path<String>) -> Response {
+    if bundle_in(&bundle).is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }
     let page = PAGE.replace("{{APP_SITE}}", &attribute(&state.config.app_site));

@@ -239,8 +239,9 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     let viewer = viewer(&relay, limits()).await;
     let bundle = marta.bundle;
 
-    // The link, deep inside the tool, is a page.
-    let page = get(&format!("{}/{bundle}/item/abc/", viewer.url)).await;
+    // The link, deep inside the tool, is a page: the route after the `#`
+    // never reaches the viewer.
+    let page = get(&format!("{}/{bundle}#/item/abc/", viewer.url)).await;
     assert_eq!(page.status(), 200);
     assert!(
         page.headers()["content-security-policy"]
@@ -249,10 +250,11 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
             .contains("default-src 'self'")
     );
     assert!(page.text().await.unwrap().contains("/__viewer/host.js"));
-    assert_eq!(
-        get(&format!("{}/hola/item/", viewer.url)).await.status(),
-        404
-    );
+    // Only a bundle is a path, not a route.
+    for nowhere in ["hola".to_string(), format!("{bundle}/item/abc/")] {
+        let page = get(&format!("{}/{nowhere}", viewer.url)).await;
+        assert_eq!(page.status(), 404, "/{nowhere}");
+    }
     let capitals = bundle.to_string().to_uppercase();
     for typed in [format!("{bundle}"), format!("{bundle}/"), capitals] {
         let page = get(&format!("{}/{typed}", viewer.url)).await;

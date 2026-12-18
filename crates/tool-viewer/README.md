@@ -1,7 +1,9 @@
 # tool-viewer
 
 What a shared tool's link opens without the app. A tool's link is
-`https://eina.einesdebutxaca.cat/<bundle hash>/<route inside the tool>`:
+`https://eina.einesdebutxaca.cat/<bundle hash>#<route inside the tool>`, such
+as `…/<hash>#/item/abc/`. The path names the tool alone; where inside it
+goes after the `#`, which browsers never send to the server:
 
 - where the app is installed, the phone opens it in the app (App Links on
   Android, Universal Links on iOS), at that route;

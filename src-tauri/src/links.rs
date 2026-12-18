@@ -1,8 +1,9 @@
 //! Getting a tool from a link. A link names the tool by the hash of its
-//! bundle, which the relay keeps, and then, if it points inside the tool,
-//! where: `https://eina.einesdebutxaca.cat/<hash>/item/abc/`. With the app
-//! installed the phone opens the link here; without it, the browser shows
-//! the tool from the tool viewer (`crates/tool-viewer`), only to look at.
+//! bundle, which the relay keeps, and after a `#`, if it points inside the
+//! tool, where: `https://eina.einesdebutxaca.cat/<hash>#/item/abc/`. With
+//! the app installed the phone opens the link here; without it, the
+//! browser shows the tool from the tool viewer (`crates/tool-viewer`), only
+//! to look at, and never sends it the route.
 //! `einesdebutxaca://install?tool=<hash>&route=<route>` names the same.
 
 use reqwest::Url;
@@ -22,7 +23,8 @@ pub struct NotALink(String);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Link {
     pub bundle: BundleHash,
-    /// A path inside the tool, with its query if it has one: `/item/abc/`.
+    /// Where inside the tool, as the tool said it, with its query if it has
+    /// one: `/item/abc/`.
     pub route: Option<String>,
 }
 
@@ -42,14 +44,7 @@ fn route_of(given: &str) -> Option<String> {
 pub fn share_link(bundle: &BundleHash, route: Option<&str>) -> String {
     let mut link = Url::parse(&format!("https://{LINK_DOMAIN}/{bundle}"))
         .expect("the domain and a hash make a URL");
-    if let Some(route) = route.and_then(route_of) {
-        let (path, query) = match route.split_once('?') {
-            Some((path, query)) => (path.to_string(), Some(query.to_string())),
-            None => (route, None),
-        };
-        link.set_path(&format!("/{bundle}{path}"));
-        link.set_query(query.as_deref());
-    }
+    link.set_fragment(route.and_then(route_of).as_deref());
     link.to_string()
 }
 
@@ -68,13 +63,9 @@ pub fn link_in(link: &str) -> Result<Link, NotALink> {
             (named("tool").ok_or_else(not_a_link)?, named("route"))
         }
         "https" if parsed.host_str() == Some(LINK_DOMAIN) => {
-            let path = parsed.path().trim_start_matches('/');
-            let (hash, rest) = path.split_once('/').unwrap_or((path, ""));
-            let route = match parsed.query() {
-                Some(query) => format!("/{rest}?{query}"),
-                None => format!("/{rest}"),
-            };
-            (hash.to_string(), Some(route))
+            // The path is the bundle alone, maybe typed with a slash after it.
+            let hash = parsed.path().trim_matches('/').to_string();
+            (hash, parsed.fragment().map(str::to_string))
         }
         _ => return Err(not_a_link()),
     };
@@ -112,6 +103,7 @@ mod tests {
                 " https://eina.einesdebutxaca.cat/{}/ ",
                 hash.to_string().to_uppercase()
             ),
+            format!("https://eina.einesdebutxaca.cat/{hash}#/"),
         ] {
             assert_eq!(link_in(&link).unwrap(), at_the_start, "{link}");
         }
@@ -123,7 +115,7 @@ mod tests {
         let link = share_link(&hash, Some("/item/abc/"));
         assert_eq!(
             link,
-            format!("https://eina.einesdebutxaca.cat/{hash}/item/abc/")
+            format!("https://eina.einesdebutxaca.cat/{hash}#/item/abc/")
         );
         let at_the_item = Link {
             bundle: hash,
@@ -150,6 +142,11 @@ mod tests {
             format!("https://example.com/{}", "ab".repeat(32)),
             "https://eina.einesdebutxaca.cat/".to_string(),
             "https://eina.einesdebutxaca.cat/hola/item/".to_string(),
+            // The route goes after a `#`, never in the path.
+            format!(
+                "https://eina.einesdebutxaca.cat/{}/item/abc/",
+                "ab".repeat(32)
+            ),
             "hola".to_string(),
         ] {
             assert!(link_in(&refused).is_err(), "{refused}");

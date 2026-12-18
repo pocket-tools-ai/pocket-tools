@@ -74,7 +74,8 @@ describe('a shared tool, opened from its link without the app', () => {
 		link = await webLink(marta);
 		const shared = new URL(link);
 		assert.equal(shared.host, 'eina.einesdebutxaca.cat');
-		assert.match(shared.pathname, /^\/[0-9a-f]{64}\/item\/pomes\/$/);
+		assert.match(shared.pathname, /^\/[0-9a-f]{64}$/);
+		assert.equal(shared.hash, '#/item/pomes/');
 	});
 
 	step('a browser opens the link where it was shared', async () => {
@@ -102,6 +103,7 @@ describe('a shared tool, opened from its link without the app', () => {
 		});
 		const address = new URL(await browser.getUrl());
 		assert.match(address.pathname, /^\/[0-9a-f]{64}$/);
+		assert.equal(address.hash, '');
 	});
 
 	step('what is written in the app arrives as it is written', async () => {

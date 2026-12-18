@@ -107,8 +107,8 @@ export async function webLink(app: App): Promise<string> {
  * kind of link. */
 export async function sharedLink(app: App): Promise<string> {
 	const link = new URL(await webLink(app));
-	const [, hash, ...rest] = link.pathname.split('/');
-	const route = `/${rest.join('/')}${link.search}`;
-	const at = route === '/' ? '' : `&route=${encodeURIComponent(route)}`;
+	const hash = link.pathname.split('/')[1];
+	const route = link.hash.slice(1);
+	const at = route ? `&route=${encodeURIComponent(route)}` : '';
 	return `einesdebutxaca://install?tool=${hash}${at}`;
 }

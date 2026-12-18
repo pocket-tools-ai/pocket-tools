@@ -51,14 +51,13 @@ document
 	.querySelector('.not-now')
 	.addEventListener('click', () => dialog.close());
 
-// The link is `/<bundle>` and then, if any, where inside the tool it points.
-const HASH_LENGTH = 64;
-// Typed out by hand, a link may come in capitals.
-const bundle = location.pathname.slice(1, 1 + HASH_LENGTH).toLowerCase();
+// The link is `/<bundle>`, and then, after a `#`, where inside the tool it
+// points. Typed out by hand, a link may come in capitals.
+const bundle = location.pathname.split('/')[1].toLowerCase();
 
-/** Where in the tool the person is: what follows the bundle in the address. */
+/** Where in the tool the person is: what follows the `#` in the address. */
 function currentRoute() {
-	const route = location.pathname.slice(1 + HASH_LENGTH) + location.search;
+	const route = location.hash.slice(1);
 	return route === '' || route === '/' ? null : route;
 }
 
@@ -173,7 +172,8 @@ window.addEventListener('message', event => {
 			? message.route
 			: `/${message.route}`;
 		// The address follows the tool, so sharing it shares where one is.
-		history.replaceState(null, '', `/${bundle}${route === '/' ? '' : route}`);
+		const after = route === '/' ? '' : `#${route}`;
+		history.replaceState(null, '', `/${bundle}${after}`);
 	}
 });
 
