@@ -53,7 +53,8 @@ document
 
 // The link is `/<bundle>` and then, if any, where inside the tool it points.
 const HASH_LENGTH = 64;
-const bundle = location.pathname.slice(1, 1 + HASH_LENGTH);
+// Typed out by hand, a link may come in capitals.
+const bundle = location.pathname.slice(1, 1 + HASH_LENGTH).toLowerCase();
 
 /** Where in the tool the person is: what follows the bundle in the address. */
 function currentRoute() {

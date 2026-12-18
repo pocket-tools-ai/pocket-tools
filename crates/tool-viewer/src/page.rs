@@ -7,9 +7,8 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use tool::BundleHash;
 
-use crate::AppState;
+use crate::{AppState, bundle_in};
 
 const PAGE: &str = include_str!("../page/index.html");
 const HOST_JS: &str = include_str!("../page/host.js");
@@ -35,9 +34,7 @@ fn attribute(text: &str) -> String {
 /// The page of the tool whose bundle the link names, at whatever route
 /// inside it follows. The tool itself is opened once the page asks.
 pub(crate) async fn host(State(state): State<AppState>, Path(path): Path<Vec<String>>) -> Response {
-    let named = path
-        .first()
-        .and_then(|bundle| bundle.parse::<BundleHash>().ok());
+    let named = path.first().and_then(|bundle| bundle_in(bundle));
     if named.is_none() {
         return StatusCode::NOT_FOUND.into_response();
     }

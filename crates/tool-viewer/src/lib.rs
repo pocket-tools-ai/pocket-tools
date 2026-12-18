@@ -37,6 +37,12 @@ use tower_governor::{
 use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer};
 
 pub use read_only::{NEEDS_THE_APP, ReadOnly, read_only};
+
+/// The bundle a link names. Typed out by hand, a link may come in capitals,
+/// which the app takes too.
+fn bundle_in(named: &str) -> Option<tool::BundleHash> {
+    named.to_ascii_lowercase().parse().ok()
+}
 pub use viewers::{ViewError, Viewers};
 
 /// How the viewer runs.

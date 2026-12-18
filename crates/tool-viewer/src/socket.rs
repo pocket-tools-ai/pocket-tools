@@ -31,7 +31,7 @@ use tool::BundleHash;
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
 use tool_store::{Call, HostCall, StoreEvent, Topic};
 
-use crate::{AppState, NEEDS_THE_APP, ReadOnly, read_only};
+use crate::{AppState, NEEDS_THE_APP, ReadOnly, bundle_in, read_only};
 
 /// More than any call of the tool API that only reads.
 const MAX_MESSAGE_BYTES: usize = 64 * 1024;
@@ -51,7 +51,7 @@ pub(crate) async fn upgrade(
     State(state): State<AppState>,
     Path(bundle): Path<String>,
 ) -> Response {
-    let Ok(bundle) = bundle.parse::<BundleHash>() else {
+    let Some(bundle) = bundle_in(&bundle) else {
         return StatusCode::NOT_FOUND.into_response();
     };
     ws.max_message_size(MAX_MESSAGE_BYTES)
