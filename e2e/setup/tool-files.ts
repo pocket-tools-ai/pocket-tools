@@ -32,6 +32,71 @@ function rename(tool: string, name: string) {
 	replace(tool, 'index.html', 'Compra', name);
 }
 
+const VIEWABLE_PAGE = `<!doctype html>
+<html>
+	<head>
+		<meta charset="utf-8" />
+		<title>Compra</title>
+		<script type="module" src="app.js"></script>
+	</head>
+	<body>
+		<main id="list">
+			<ul id="items"></ul>
+			<button id="add" type="button">Afegeix pa</button>
+			<p id="error"></p>
+		</main>
+		<main id="detail" hidden>
+			<button id="back" type="button">Enrere</button>
+			<h1 id="item-title"></h1>
+		</main>
+	</body>
+</html>
+`;
+
+const VIEWABLE_SCRIPT = `import { createOperation, showingRoute, topic, topicLogs } from './__api.js';
+
+const items = await topic('items');
+let route = new URLSearchParams(location.search).get('route') ?? '/';
+let texts = [];
+
+function draw() {
+	const item = route.match(/^\\/item\\/([^/]+)\\/$/);
+	document.getElementById('list').hidden = Boolean(item);
+	document.getElementById('detail').hidden = !item;
+	if (item) document.getElementById('item-title').textContent = decodeURIComponent(item[1]);
+	document.getElementById('items').replaceChildren(
+		...texts.map(text => {
+			const row = document.createElement('li');
+			const open = document.createElement('button');
+			open.type = 'button';
+			open.className = 'item';
+			open.textContent = text;
+			open.addEventListener('click', () => go(\`/item/\${encodeURIComponent(text)}/\`));
+			row.append(open);
+			return row;
+		}),
+	);
+}
+
+function go(to) {
+	route = to;
+	showingRoute(to);
+	draw();
+}
+
+topicLogs(items, (_logs, ops) => {
+	texts = ops.filter(op => op.type === 'add-item').map(op => op.payload.text);
+	draw();
+});
+document.getElementById('back').addEventListener('click', () => go('/'));
+document.getElementById('add').addEventListener('click', () => {
+	createOperation(items, 'add-item', { text: 'pa' })
+		.then(() => (document.getElementById('error').textContent = ''))
+		.catch(error => (document.getElementById('error').textContent = error.message));
+});
+draw();
+`;
+
 /** What each fixture tool changes in a copy of the shopping list's files,
  * the only fixture tool kept whole. */
 const CHANGES = {
@@ -63,6 +128,12 @@ const CHANGES = {
 				properties: { text: { type: 'string', maxLength: 200 } },
 			}),
 		);
+	},
+	// A list that draws its items and has a screen for each, to be shown
+	// from its link on the web.
+	'viewable-list': tool => {
+		write(tool, 'index.html', VIEWABLE_PAGE);
+		write(tool, 'app.js', VIEWABLE_SCRIPT);
 	},
 } satisfies Record<string, (tool: string) => void>;
 

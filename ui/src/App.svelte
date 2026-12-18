@@ -9,13 +9,16 @@
 	import { openToolsFromNotifications } from './lib/notifications';
 	import { queryClient } from './lib/queries/client';
 	import { chosenTheme } from './lib/theme';
-	import { toolOfThisWindow } from './lib/tool-window';
+	import { routeOfThisWindow, toolOfThisWindow } from './lib/tool-window';
 	import ToolRenderer from './lib/ToolRenderer.svelte';
 	import routes from './routes';
 
 	const THEME_COLOR = '#2f6f5e';
 
-	const firstPage = toolOfThisWindow ? `/tool/${toolOfThisWindow}/` : '/';
+	const at = routeOfThisWindow
+		? `?route=${encodeURIComponent(routeOfThisWindow)}`
+		: '';
+	const firstPage = toolOfThisWindow ? `/tool/${toolOfThisWindow}/${at}` : '/';
 
 	const params = {
 		name: m.app_name(),

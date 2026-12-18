@@ -96,12 +96,19 @@ export async function agreeToInstall(app: App, timeout = UI_TIMEOUT) {
 	await buttons()[1].click();
 }
 
-/** The link to the app's tool, as sharing it from the launcher gives it and
- * as a desktop app gets it: the web link opens the website, which hands the
- * app its own kind of link. */
+/** The web link the person gets when they share the tool: it opens where
+ * they last were in it. */
+export async function webLink(app: App): Promise<string> {
+	return app.browser.execute(() => window.toolApiForTests.shareLink());
+}
+
+/** The link to the app's tool, as a desktop app gets it: on a phone the web
+ * link opens the app where it is installed; a desktop gets the app's own
+ * kind of link. */
 export async function sharedLink(app: App): Promise<string> {
-	const webLink = await app.browser.execute(() =>
-		window.toolApiForTests.shareLink(),
-	);
-	return `einesdebutxaca://install${new URL(webLink).search}`;
+	const link = new URL(await webLink(app));
+	const [, hash, ...rest] = link.pathname.split('/');
+	const route = `/${rest.join('/')}${link.search}`;
+	const at = route === '/' ? '' : `&route=${encodeURIComponent(route)}`;
+	return `einesdebutxaca://install?tool=${hash}${at}`;
 }

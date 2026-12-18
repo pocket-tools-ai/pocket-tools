@@ -1,0 +1,37 @@
+[package]
+name = "tool-viewer"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "tool-viewer"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+axum = { version = "0.8", features = ["ws"] }
+clap = { version = "4.5", features = ["derive", "env"] }
+futures-util = "0.3"
+governor = "0.10"
+serde = { workspace = true }
+serde_json = { workspace = true }
+supabase-relay = { workspace = true }
+thiserror = { workspace = true }
+tokio = { version = "1", features = ["full"] }
+tool = { workspace = true }
+tool-frame = { workspace = true }
+tool-node = { workspace = true }
+tool-store = { workspace = true }
+tower-http = { version = "0.6", features = ["catch-panic", "trace"] }
+tower_governor = { version = "0.8", default-features = false, features = ["axum"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tool-node = { workspace = true, features = ["testing"] }
+reqwest = { version = "0.12", default-features = false }
+tempfile = "3"
+tokio-tungstenite = "0.29"
+
+[lints]
+workspace = true

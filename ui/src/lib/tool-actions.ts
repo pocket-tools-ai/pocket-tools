@@ -13,6 +13,7 @@ import { mutate, queryClient } from './queries/client';
 import { type Tool, toolQueries } from './queries/tools';
 import { openShareSheet } from './share-sheet';
 import { showEditor } from './show-editor';
+import { lastRoute } from './tool-routes';
 
 /** Opens the tool in the tool editor, to change it by talking. Anyone but
  * its author suggests what they change there. */
@@ -23,14 +24,15 @@ export async function editTool(tool: Tool) {
 	if (opened) showEditor(opened);
 }
 
-/** Hands the tool to the relay, then offers its link to copy or to scan,
+/** Hands the tool to the relay, then offers its link, which opens where the
+ * person last was in it, to copy or to scan,
  * with how to pass it on, and on a phone to hand to the system's share
  * sheet: Android's WebView has no `navigator.share`. */
 export async function shareTool(tool: Tool) {
 	const link = await withPreloader(
 		m.tool_sharing(),
 		m.tool_share_failed(),
-		() => commands.shareTool(tool.id),
+		() => commands.shareTool(tool.id, lastRoute(tool.id)),
 	);
 	if (!link) return;
 	const isPhone = f7.device.android || f7.device.ios;

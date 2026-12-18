@@ -4,16 +4,19 @@
 	import type { ToolApi } from './tool-api';
 
 	/** Shows the tool at `src`, at `route` inside it if given, and answers
-	 * its calls with `api`. */
+	 * its calls with `api`. `onRoute` hears where in it the person is each
+	 * time the tool says. */
 	let {
 		api,
 		src,
 		route,
+		onRoute,
 		frame = $bindable(),
 	}: {
 		api: ToolApi;
 		src: string;
 		route?: string;
+		onRoute?: (route: string) => void;
 		frame?: HTMLIFrameElement;
 	} = $props();
 
@@ -27,20 +30,25 @@
 		})}`,
 	);
 
-	interface ToolMessage {
-		toolApi?: true;
-		kind: 'call';
-		id: number;
-		method: string;
-		args: unknown[];
-	}
+	type ToolMessage = { toolApi?: true } & (
+		| { kind: 'call'; id: number; method: string; args: unknown[] }
+		| { kind: 'route'; route: unknown }
+	);
 
 	function answer(message: object) {
 		// A sandboxed frame has no origin of its own to name as the target.
 		frame?.contentWindow?.postMessage(message, '*');
 	}
 
-	async function answerCall({ id, method, args }: ToolMessage) {
+	async function answerCall({
+		id,
+		method,
+		args,
+	}: {
+		id: number;
+		method: string;
+		args: unknown[];
+	}) {
 		try {
 			const value = await api.call(method, args);
 			answer({ kind: 'result', id, value });
@@ -53,7 +61,11 @@
 		if (event.source !== frame?.contentWindow || event.data.toolApi !== true) {
 			return;
 		}
-		if (event.data.kind === 'call') answerCall(event.data);
+		const message = event.data;
+		if (message.kind === 'call') answerCall(message);
+		if (message.kind === 'route' && typeof message.route === 'string') {
+			onRoute?.(message.route);
+		}
 	}
 
 	$effect(() => {

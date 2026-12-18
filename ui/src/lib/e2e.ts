@@ -14,6 +14,7 @@ import { toolQueries } from './queries/tools';
 import { setTheme } from './theme';
 import { ToolApi } from './tool-api';
 import { toolFileUrl } from './tool-files';
+import { lastRoute } from './tool-routes';
 import { toolOfThisWindow } from './tool-window';
 import { standInVoice } from './voice/voice';
 
@@ -108,8 +109,12 @@ const toolApiForTests = {
 	lastNamed: () => lastNamed,
 	/** What signing in leaves the app with, without the provider's sheet. */
 	signInAs: keepSession,
-	/** The link the person gets when they share the tool. */
-	shareLink: async () => commands.shareTool(await onlyToolId()),
+	/** The link the person gets when they share the tool: where they last
+	 * were in it. */
+	shareLink: async () => {
+		const toolId = await onlyToolId();
+		return commands.shareTool(toolId, lastRoute(toolId));
+	},
 	call: async (method: string, args: unknown[]) =>
 		toolApi(await onlyToolId()).call(method, args),
 	/** Every operation the topic's logs hold now. */

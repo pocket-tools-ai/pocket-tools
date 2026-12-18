@@ -1,0 +1,78 @@
+# tool-viewer
+
+What a shared tool's link opens without the app. A tool's link is
+`https://eina.einesdebutxaca.cat/<bundle hash>/<route inside the tool>`:
+
+- where the app is installed, the phone opens it in the app (App Links on
+  Android, Universal Links on iOS), at that route;
+- anywhere else, the browser gets this server, which shows the tool itself,
+  live, at that route, to look at only.
+
+`einesdebutxaca.cat` stays the static website (GitHub Pages) that says what
+Eines de Butxaca is; the viewer has its own subdomain, `eina.`, since Pages
+can't hand one path to another server.
+
+## How it shows a tool
+
+The same way the app does, with the same code:
+
+1. The first visit to a link fetches the tool's bundle from the relay, checks
+   that its author published that version (as installing it does), and opens
+   a node of the tool's network (`tool-node`), on the author's newest version.
+2. The page puts the tool's files in a sandboxed frame, each served with the
+   policy that keeps it to its own folder (`tool-frame`, as in the app).
+3. The tool calls its API as in the app; the page passes each call over a
+   WebSocket to the node, which answers from its stores and tells the page
+   what the tool hears (new operations, short-lived messages).
+4. Whatever would write (`createOperation`, `storeBlob`, `sendEphemeral`, the
+   private-topic calls, `myKeyBundle`) is refused: the page offers the app in
+   a dialog, and once it is closed, the tool's call rejects. `me()` is
+   `null`, and `readOnly` from `./__api.js` is `true`, for tools that hide
+   what writes. Private topics are never shown: the viewer's key joins none.
+
+A tool's node closes ten minutes after nobody looks at it, and lets go of
+its blobs, which fill the disk the most; its operations stay, so the next
+visit is quick. A tool nobody has looked at for a week is let go of
+altogether.
+
+## Its data is disposable
+
+Nothing here is the only copy of anything. The bundles, operations and
+blobs all come from the relay, and the viewer's key writes nothing anyone
+reads. Delete `DATA_DIR`, or the whole server, whenever: no backups. The next
+visit to each tool syncs it again, which only makes that first visit slower.
+Keep it that way: the viewer must never become the only place something is.
+
+## Running it
+
+```sh
+SUPABASE_URL=… SUPABASE_KEY=… cargo run -p tool-viewer -- \
+  --public-url http://127.0.0.1:3000 --data-dir ./data
+```
+
+| Setting | Default | |
+| --- | --- | --- |
+| `ADDR` | `0.0.0.0:3000` | Where it listens. |
+| `PUBLIC_URL` | `https://eina.einesdebutxaca.cat` | Where browsers reach it; a tool's files may load only from their folder here. |
+| `APP_SITE` | `https://einesdebutxaca.cat` | Where "get the app" goes. |
+| `DATA_DIR` | `./data` | What it syncs. Disposable. |
+| `SUPABASE_URL`, `SUPABASE_KEY` | | The relay, as the app's. |
+| `IROH_RELAY_URL` | n0's in Europe | Where the app's devices home, to reach them directly. |
+| `WELL_KNOWN_DIR` | | `assetlinks.json` and `apple-app-site-association`, served at `/.well-known/`. |
+
+It belongs behind exactly one proxy that sets `X-Forwarded-For` (Caddy does),
+which the per-address limit on opening tools reads.
+
+## Opening links in the app
+
+The phone opens a link in the app only once the domain says the app may:
+`WELL_KNOWN_DIR` must hold
+
+- `assetlinks.json`, with the app's package name and the SHA-256 fingerprint
+  of the key that signs it (Play App Signing's, for builds from the Play
+  Store);
+- `apple-app-site-association`, with the app's team and bundle id under
+  `applinks`, once there is an iPhone build.
+
+`well-known/` holds both with the app's ids, and placeholders for the
+signing key's fingerprint and the Apple team to fill in.

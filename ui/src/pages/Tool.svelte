@@ -5,6 +5,7 @@
 	import { commands } from '../lib/bindings';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
+	import { rememberRoute } from '../lib/tool-routes';
 
 	let {
 		f7route,
@@ -43,6 +44,7 @@
 				{api}
 				src={toolFileUrl(toolId, 'index.html')}
 				route={f7route.query.route}
+				onRoute={route => rememberRoute(toolId, route)}
 			/>
 		{/if}
 	</div>
