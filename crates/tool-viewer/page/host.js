@@ -71,6 +71,8 @@ const unanswered = new Set();
 const waitingForDialog = [];
 let socket;
 let toolFolder;
+// The viewer said the tool can't be shown: trying again shows nothing more.
+let failed = false;
 
 function tellFrame(message) {
 	// A sandboxed frame has no origin of its own to name as the target.
@@ -109,7 +111,7 @@ function heard(message) {
 		case 'failed':
 			showStatus(`${words.failed}: ${message.reason}`);
 			frame.hidden = true;
-			socket.failed = true;
+			failed = true;
 			return;
 		case 'result':
 			unanswered.delete(message.id);
@@ -131,7 +133,7 @@ function connect() {
 	socket.addEventListener('open', () => (reconnectIn = 1000));
 	socket.addEventListener('message', event => heard(JSON.parse(event.data)));
 	socket.addEventListener('close', () => {
-		if (socket.failed) return;
+		if (failed) return;
 		// Its calls will never be answered on this socket.
 		for (const id of unanswered) {
 			tellFrame({ kind: 'result', id, error: words.reconnecting });

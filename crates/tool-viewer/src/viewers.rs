@@ -144,6 +144,13 @@ impl Viewers {
         locked(&self.0.slots).entry(network).or_default().clone()
     }
 
+    fn all_slots(&self) -> Vec<(NetworkId, Slot)> {
+        locked(&self.0.slots)
+            .iter()
+            .map(|(network, slot)| (*network, slot.clone()))
+            .collect()
+    }
+
     fn network_dir(&self, network: NetworkId) -> PathBuf {
         self.0.networks_dir.join(network.to_string())
     }
@@ -311,11 +318,7 @@ impl Viewers {
     /// what fills the disk the most, go with it: the next node fetches them
     /// again. Its operations stay, so the next visit is quick.
     pub async fn close_idle(&self) {
-        let slots: Vec<_> = locked(&self.0.slots)
-            .iter()
-            .map(|(network, slot)| (*network, slot.clone()))
-            .collect();
-        for (network, slot) in slots {
+        for (network, slot) in self.all_slots() {
             let mut open = slot.lock().await;
             let idle = open.as_ref().is_some_and(|open| {
                 let presence = locked(&open.presence);
@@ -361,16 +364,15 @@ impl Viewers {
         }
     }
 
+    // Its slot stays: someone may be waiting on it to open the tool again,
+    // and would open it in a slot nobody else sees.
     async fn let_go(&self, network: NetworkId) {
         let slot = self.slot(network);
         let open = slot.lock().await;
-        if open.is_some() {
-            return;
+        if open.is_none() {
+            self.discard(network).await;
+            tracing::info!(%network, "let go");
         }
-        self.discard(network).await;
-        drop(open);
-        locked(&self.0.slots).remove(&network);
-        tracing::info!(%network, "let go");
     }
 
     /// Everything kept of the network, whose node is not open: whoever
@@ -387,11 +389,7 @@ impl Viewers {
 
     /// Closes every node, as the viewer stops.
     pub async fn close_all(&self) {
-        let slots: Vec<_> = locked(&self.0.slots)
-            .iter()
-            .map(|(network, slot)| (*network, slot.clone()))
-            .collect();
-        for (network, slot) in slots {
+        for (network, slot) in self.all_slots() {
             if let Some(open) = slot.lock().await.take() {
                 self.close(network, &open).await;
             }

@@ -28,7 +28,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{broadcast::error::RecvError, mpsc};
 use tool::BundleHash;
-use tool_node::{NodeEvent, ToolNode};
+use tool_node::{NodeEvent, NodeEvents, ToolNode};
 use tool_store::{Call, HostCall, StoreEvent, Topic};
 
 use crate::{AppState, NEEDS_THE_APP, ReadOnly, read_only};
@@ -71,6 +71,9 @@ async fn bridge(socket: WebSocket, state: AppState, bundle: BundleHash) {
         }
     };
     let node = watching.node.clone();
+    // Listening before the page hears it is ready, so the tool misses
+    // nothing between its first read and its first news.
+    let events = node.events();
     let ready = json!({
         "kind": "ready",
         "tool": node.tool().network_id(),
@@ -97,7 +100,7 @@ async fn bridge(socket: WebSocket, state: AppState, bundle: BundleHash) {
             }
         }
     });
-    let hearing = tokio::spawn(hear(node.clone(), tell.clone()));
+    let hearing = tokio::spawn(hear(node.clone(), events, tell.clone()));
     let calls_at_once = Arc::new(tokio::sync::Semaphore::new(CALLS_AT_ONCE));
     let topics_per_tool = state.config.limits.topics_per_tool;
 
@@ -172,8 +175,7 @@ fn room_for_topic(
 }
 
 /// What the tool hears, as the app tells it.
-async fn hear(node: Arc<ToolNode>, tell: mpsc::Sender<Value>) {
-    let mut events = node.events();
+async fn hear(node: Arc<ToolNode>, mut events: NodeEvents, tell: mpsc::Sender<Value>) {
     loop {
         let heard = match events.recv().await {
             Ok(event) => vec![event],

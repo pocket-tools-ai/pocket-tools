@@ -30,9 +30,15 @@
 		})}`,
 	);
 
+	interface ToolCall {
+		id: number;
+		method: string;
+		args: unknown[];
+	}
+
+	/** What the tool sends: a call to answer, or where in it the person is. */
 	type ToolMessage = { toolApi?: true } & (
-		| { kind: 'call'; id: number; method: string; args: unknown[] }
-		| { kind: 'route'; route: unknown }
+		({ kind: 'call' } & ToolCall) | { kind: 'route'; route: unknown }
 	);
 
 	function answer(message: object) {
@@ -40,15 +46,7 @@
 		frame?.contentWindow?.postMessage(message, '*');
 	}
 
-	async function answerCall({
-		id,
-		method,
-		args,
-	}: {
-		id: number;
-		method: string;
-		args: unknown[];
-	}) {
+	async function answerCall({ id, method, args }: ToolCall) {
 		try {
 			const value = await api.call(method, args);
 			answer({ kind: 'result', id, value });
