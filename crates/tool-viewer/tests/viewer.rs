@@ -359,6 +359,8 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     // The next visit finds it again.
     let (mut page, ready) = Page::open(&viewer, bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
+    // Syncing only what its pages read now.
+    assert_eq!(page.value("listTopics", json!([])).await, json!([]));
     let items = page.value("topic", json!(["items", ""])).await;
     assert_eq!(items, json!(marta.items));
     until("what Marta wrote is shown again", async || {
@@ -423,5 +425,32 @@ async fn what_nobody_looked_at_for_long_is_let_go() {
     // And all of it comes back for whoever looks next.
     let (_, ready) = Page::open(&viewer, marta.bundle).await;
     assert_eq!(ready["kind"], "ready", "{ready}");
+    marta.node.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_page_has_the_viewer_sync_so_many_topics() {
+    let relay = MemRelay::default();
+    let marta = marta_shares(&relay, true).await;
+    let limits = Limits {
+        topics_per_page: 2,
+        ..limits()
+    };
+    let viewer = viewer(&relay, limits).await;
+    let (mut page, _) = Page::open(&viewer, marta.bundle).await;
+    for key in ["a", "b", "a"] {
+        page.value("topic", json!(["items", key])).await;
+    }
+    let refused = page.call("topic", json!(["items", "c"])).await;
+    assert!(
+        refused["error"]
+            .as_str()
+            .unwrap()
+            .contains("more than 2 topics")
+    );
+
+    // Another page counts its own.
+    let (mut other, _) = Page::open(&viewer, marta.bundle).await;
+    other.value("topic", json!(["items", "c"])).await;
     marta.node.close().await;
 }

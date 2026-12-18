@@ -13,7 +13,10 @@
 //! - `{ kind: "newOperations", grown }` and `{ kind: "ephemeral", message }`,
 //!   as the app tells a tool.
 
-use std::sync::Arc;
+use std::{
+    collections::HashSet,
+    sync::{Arc, Mutex},
+};
 
 use axum::{
     extract::{
@@ -29,7 +32,7 @@ use serde_json::{Value, json};
 use tokio::sync::{broadcast::error::RecvError, mpsc};
 use tool::BundleHash;
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
-use tool_store::{Call, HostCall, StoreEvent, Topic};
+use tool_store::{Call, HostCall, StoreEvent};
 
 use crate::{AppState, NEEDS_THE_APP, ReadOnly, bundle_in, read_only};
 
@@ -102,7 +105,10 @@ async fn bridge(socket: WebSocket, state: AppState, bundle: BundleHash) {
     });
     let hearing = tokio::spawn(hear(node.clone(), events, tell.clone()));
     let calls_at_once = Arc::new(tokio::sync::Semaphore::new(CALLS_AT_ONCE));
-    let topics_per_tool = state.config.limits.topics_per_tool;
+    let topics = Arc::new(PageTopics {
+        opened: Mutex::default(),
+        limit: state.config.limits.topics_per_page,
+    });
 
     while let Some(Ok(message)) = from_page.next().await {
         let text = match message {
@@ -116,9 +122,9 @@ async fn bridge(socket: WebSocket, state: AppState, bundle: BundleHash) {
         let Ok(permit) = calls_at_once.clone().acquire_owned().await else {
             break;
         };
-        let (node, tell) = (node.clone(), tell.clone());
+        let (node, tell, topics) = (node.clone(), tell.clone(), topics.clone());
         tokio::spawn(async move {
-            let answer = answer(&node, call, topics_per_tool).await;
+            let answer = answer(&node, call, &topics).await;
             let _ = tell.send(answer).await;
             drop(permit);
         });
@@ -129,7 +135,7 @@ async fn bridge(socket: WebSocket, state: AppState, bundle: BundleHash) {
     drop(watching);
 }
 
-async fn answer(node: &ToolNode, call: ToolCall, topics_per_tool: usize) -> Value {
+async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
     let id = call.id;
     let result = |outcome: Result<Value, String>| match outcome {
         Ok(value) => json!({ "kind": "result", "id": id, "value": value }),
@@ -147,31 +153,34 @@ async fn answer(node: &ToolNode, call: ToolCall, topics_per_tool: usize) -> Valu
         }
     };
     if let Call::Host(HostCall::Topic { topic_type, key }) = &call
-        && let Err(refused) = room_for_topic(node, topic_type, key, topics_per_tool)
+        && let Err(refused) = topics.open(topic_type, key)
     {
         return result(Err(refused));
     }
     result(node.answer(call).await.map_err(|error| error.to_string()))
 }
 
-/// Anyone may open the tool and have it subscribe to topics: past
-/// `limit`, a new one is refused.
-fn room_for_topic(
-    node: &ToolNode,
-    topic_type: &str,
-    key: &str,
+/// The topics a page had the viewer open. Anyone may open a page, and have
+/// the tool subscribe to any number of keys: past `limit`, a new one is
+/// refused.
+struct PageTopics {
+    opened: Mutex<HashSet<(String, String)>>,
     limit: usize,
-) -> Result<(), String> {
-    let topics = node.list_topics().map_err(|error| error.to_string())?;
-    let has_it = topics.iter().any(|topic| {
-        matches!(topic, Topic::Open { topic_type: of, key: named, .. } if of == topic_type && named == key)
-    });
-    if has_it || topics.len() < limit {
-        return Ok(());
+}
+
+impl PageTopics {
+    fn open(&self, topic_type: &str, key: &str) -> Result<(), String> {
+        let mut opened = self.opened.lock().expect("never poisoned");
+        let topic = (topic_type.to_string(), key.to_string());
+        if opened.contains(&topic) || opened.len() < self.limit {
+            opened.insert(topic);
+            return Ok(());
+        }
+        Err(format!(
+            "This tool reads more than {} topics, more than can be shown without the app",
+            self.limit
+        ))
     }
-    Err(format!(
-        "This tool reads more than {limit} topics, more than can be shown without the app"
-    ))
 }
 
 /// What the tool hears, as the app tells it.

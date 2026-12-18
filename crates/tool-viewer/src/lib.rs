@@ -78,8 +78,10 @@ pub struct Limits {
     pub versions_patience: Duration,
     /// How many tools' nodes may run at once.
     pub open_tools: usize,
-    /// How many topics a tool may have the viewer sync.
-    pub topics_per_tool: usize,
+    /// How many topics one page of a tool may have the viewer sync. A
+    /// tool's node lets go of them all as it closes, so what it syncs is
+    /// what its pages read now.
+    pub topics_per_page: usize,
 }
 
 impl Default for Limits {
@@ -89,7 +91,7 @@ impl Default for Limits {
             retention: Duration::from_secs(7 * 24 * 60 * 60),
             versions_patience: Duration::from_secs(30),
             open_tools: 64,
-            topics_per_tool: 64,
+            topics_per_page: 64,
         }
     }
 }

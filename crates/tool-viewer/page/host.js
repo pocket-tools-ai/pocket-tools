@@ -177,5 +177,11 @@ window.addEventListener('message', event => {
 	}
 });
 
+// Someone changed the address by hand: the tool opens where it now says.
+// The tool's own moves replace the address, which tells no one.
+window.addEventListener('hashchange', () => {
+	if (toolFolder !== undefined && !failed) showTool();
+});
+
 showStatus(words.opening);
 connect();

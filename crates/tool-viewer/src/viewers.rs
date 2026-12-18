@@ -343,6 +343,13 @@ impl Viewers {
     }
 
     async fn close(&self, network: NetworkId, open: &Open) {
+        // What it syncs next time is what its pages read then: the topics
+        // of this visit's pages are let go, keeping what they hold.
+        if let Ok(topics) = open.node.list_topics() {
+            for topic in topics {
+                let _ = open.node.leave(&topic.id()).await;
+            }
+        }
         open.node.close().await;
         self.0.open.fetch_sub(1, Ordering::SeqCst);
         if let Err(error) = self.0.blobs.forget_needed(network).await {
