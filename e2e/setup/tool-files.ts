@@ -47,7 +47,7 @@ const CHANGES = {
 	},
 	'notifying-list': tool => {
 		rename(tool, 'Compra avisadora');
-		// Tells everyone else what was added, and opens the list on a tap.
+		// Tells everyone else what was added.
 		write(
 			tool,
 			'topics/items/ops/add-item/notify.js',

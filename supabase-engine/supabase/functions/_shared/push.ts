@@ -22,7 +22,9 @@ function serviceAccount(): ServiceAccount | null {
   return json ? JSON.parse(json) : null;
 }
 
-let accessToken: { token: string; until: number } | null = null;
+// Shared by every send, the one being fetched too, so a batch of sends
+// fetches one token.
+let accessToken: Promise<{ token: string; until: number }> | null = null;
 
 async function signingKey(pem: string): Promise<CryptoKey> {
   const body = pem
@@ -39,10 +41,19 @@ async function signingKey(pem: string): Promise<CryptoKey> {
 }
 
 // An OAuth access token for FCM, from a JWT the service account signs; kept
-// until a minute before it runs out.
+// until a minute before it runs out, and fetched again after a failure.
 async function token(account: ServiceAccount): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  if (accessToken && accessToken.until > now + 60) return accessToken.token;
+  const held = await accessToken?.catch(() => null);
+  if (held && held.until > now + 60) return held.token;
+  accessToken = fetchToken(account);
+  return (await accessToken).token;
+}
+
+async function fetchToken(
+  account: ServiceAccount,
+): Promise<{ token: string; until: number }> {
+  const now = Math.floor(Date.now() / 1000);
   const tokenUri = account.token_uri ?? "https://oauth2.googleapis.com/token";
   const encode = (value: object) =>
     encodeBase64Url(new TextEncoder().encode(JSON.stringify(value)));
@@ -70,8 +81,7 @@ async function token(account: ServiceAccount): Promise<string> {
   });
   if (!answer.ok) throw new Error(`no FCM token: ${await answer.text()}`);
   const { access_token, expires_in } = await answer.json();
-  accessToken = { token: access_token, until: now + expires_in };
-  return access_token;
+  return { token: access_token, until: now + expires_in };
 }
 
 // The push one device gets for one operation. Data only, as strings; iOS

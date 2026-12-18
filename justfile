@@ -50,7 +50,7 @@ e2e *ARGS:
     # nothing else runs: its tests need a Supabase, so `just check` skips them.
     cargo nextest run -p supabase-relay --run-ignored ignored-only
     cd e2e
-    nix shell nixpkgs#xvfb-run nixpkgs#zip nixpkgs#postgresql -c xvfb-run -a -s "-screen 0 420x820x24" pnpm test {{ ARGS }}
+    nix shell nixpkgs#xvfb-run nixpkgs#zip nixpkgs#postgresql nixpkgs#dbus nixpkgs#xdotool -c xvfb-run -a -s "-screen 0 420x820x24" pnpm test {{ ARGS }}
 
 # screenshot every screen of an e2e build in each platform's look, to work on
 # how the app looks
@@ -67,4 +67,4 @@ screenshots OUT="../target/screenshots":
     supabase_env=$(just _supabase-env)
     eval "$supabase_env"
     cd e2e
-    nix shell nixpkgs#xvfb-run nixpkgs#zip -c xvfb-run -a -s "-screen 0 420x820x24" node screenshots.ts {{ OUT }}
+    nix shell nixpkgs#xvfb-run nixpkgs#zip nixpkgs#dbus -c xvfb-run -a -s "-screen 0 420x820x24" node screenshots.ts {{ OUT }}

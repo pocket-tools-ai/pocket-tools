@@ -1,45 +1,31 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import path from 'node:path';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { leaveTool, sharedLink } from '../setup/gestures.ts';
+import { sharedLink } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { addItem, topicRef, untilTexts } from '../setup/tool-api.ts';
 import { toolFile } from '../setup/tool-files.ts';
 
-type Shown = {
-	toolId: string;
-	notification: { title: string; body: string; route?: string };
-};
-
-describe("a tool's notifications, as others write", () => {
+describe("a tool's notifications, on the desktop of whoever didn't write", () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;
 	let joan: App;
 	let list: string;
 
-	/** What the person's app has shown as notifications, as an e2e build
-	 * writes it beside the device's data. */
-	async function shown(person: string): Promise<Shown[]> {
-		const file = path.join(devices.dir, person, 'notifications-shown.jsonl');
-		const lines = await readFile(file, 'utf8').catch(() => '');
-		return lines
-			.split('\n')
-			.filter(line => line)
-			.map(line => JSON.parse(line) as Shown);
+	/** What the desktop of the person's device was asked to show. */
+	async function bodies(person: string): Promise<string[]> {
+		return (await devices.desktop(person)).shown.map(shown => shown.body);
 	}
 
-	async function untilShown(person: string, body: string) {
-		await (person === 'marta' ? marta : joan).browser.waitUntil(
-			async () =>
-				(await shown(person)).some(shown => shown.notification.body === body),
+	async function untilShown(app: App, person: string, body: string) {
+		await app.browser.waitUntil(
+			async () => (await bodies(person)).includes(body),
 			{
 				timeout: SYNC_TIMEOUT,
-				timeoutMsg: `${person} was never told of "${body}"`,
+				timeoutMsg: `${person}'s desktop never showed "${body}"`,
 			},
 		);
 	}
@@ -51,33 +37,34 @@ describe("a tool's notifications, as others write", () => {
 		);
 		joan = await devices.launchToInstall('joan', await sharedLink(marta));
 		list = await topicRef(marta, 'items');
-		// Someone with the tool in front of them is told nothing.
-		await leaveTool(joan);
+		// Someone with the tool in front of them is told nothing; its node
+		// runs only while it is open, so Joan leaves it open behind.
+		await joan.focusLauncher();
 	});
 
-	step('what one adds shows on the other device, at once', async () => {
+	step("what one adds shows on the other's desktop", async () => {
 		await addItem(marta, list, 'llet');
-		await untilShown('joan', 'llet');
-		const [told] = await shown('joan');
-		assert.equal(told.notification.title, 'Compra');
+		await untilShown(joan, 'joan', 'llet');
+		const shown = (await devices.desktop('joan')).shown.find(
+			shown => shown.body === 'llet',
+		);
 		assert.equal(
-			told.notification.route,
-			'/llista',
-			'opens where the tool says',
+			shown?.summary,
+			'Compra',
+			"titled as the tool's notify.js says",
 		);
 	});
 
 	step('nobody is told of what they wrote themselves', async () => {
-		assert.deepEqual(await shown('marta'), []);
+		assert.deepEqual(await bodies('marta'), []);
 	});
 
 	step('each operation shows once, however it arrives', async () => {
-		// Peers and the relay both bring "llet"; once "ous", added after,
+		// Peers and the relay both bring "llet": once "ous", added after,
 		// shows, "llet" has come every way it was going to.
 		await addItem(marta, list, 'ous');
-		await untilShown('joan', 'ous');
+		await untilShown(joan, 'joan', 'ous');
 		await untilTexts(marta, list, ['llet', 'ous']);
-		const bodies = (await shown('joan')).map(shown => shown.notification.body);
-		assert.deepEqual(bodies.sort(), ['llet', 'ous']);
+		assert.deepEqual((await bodies('joan')).sort(), ['llet', 'ous']);
 	});
 });

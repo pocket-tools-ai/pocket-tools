@@ -4,6 +4,7 @@ import path from 'node:path';
 import { after, before, it } from 'node:test';
 
 import { App } from './app.ts';
+import { Desktop } from './desktop.ts';
 import { agreeToInstall, untilToolShown } from './gestures.ts';
 import { type Relay, SYNC_TIMEOUT, localRelay } from './relay.ts';
 
@@ -13,6 +14,8 @@ export function temporaryDevices() {
 	let dir: string;
 	let relay: Relay;
 	const running = new Map<string, App>();
+	// A person's desktop outlives their app: it is still theirs reopened.
+	const desktops = new Map<string, Desktop>();
 	let failed = false;
 
 	before(async () => {
@@ -23,7 +26,20 @@ export function temporaryDevices() {
 
 	after(async () => {
 		for (const app of running.values()) await app.quit();
+		for (const desktop of desktops.values()) desktop.stop();
 	});
+
+	/** The desktop of the person's device, made the first time it is asked. */
+	async function desktop(person: string): Promise<Desktop> {
+		let theirs = desktops.get(person);
+		if (!theirs) {
+			const device = path.join(dir, person);
+			await mkdir(device, { recursive: true });
+			theirs = await Desktop.start(device);
+			desktops.set(person, theirs);
+		}
+		return theirs;
+	}
 
 	/** The person's device is theirs for the whole spec: launching again is
 	 * reopening the app, closed first if it runs. `args` are what the system
@@ -33,7 +49,7 @@ export function temporaryDevices() {
 		running.delete(person);
 		const device = path.join(dir, person);
 		await mkdir(device, { recursive: true });
-		const app = await App.launch(device, relay, args);
+		const app = await App.launch(device, relay, await desktop(person), args);
 		running.set(person, app);
 		return app;
 	}
@@ -75,6 +91,7 @@ export function temporaryDevices() {
 		get relay() {
 			return relay;
 		},
+		desktop,
 		launch,
 		launchToInstall,
 		step,

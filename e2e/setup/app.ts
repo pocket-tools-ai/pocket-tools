@@ -1,9 +1,11 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { remote } from 'webdriverio';
 
 import type { ToolApiForTests } from '../../ui/src/lib/e2e.ts';
+import type { Desktop } from './desktop.ts';
 import { freePort, untilListening } from './ports.ts';
 import type { Relay } from './relay.ts';
 
@@ -46,10 +48,12 @@ export class App {
 	}
 
 	/** `dataDir` is the device: launching again on it is reopening the app.
+	 * `desktop` is the session it runs in, which shows its notifications.
 	 * `args` are what the system passes, such as a link the person opened. */
 	static async launch(
 		dataDir: string,
 		relay: Relay,
+		desktop: Desktop,
 		args: string[] = [],
 	): Promise<App> {
 		const port = await freePort();
@@ -58,6 +62,7 @@ export class App {
 			env: {
 				...process.env,
 				DATA_DIR: dataDir,
+				DBUS_SESSION_BUS_ADDRESS: desktop.busAddress,
 				SUPABASE_URL: relay.url,
 				SUPABASE_KEY: relay.key,
 				TAURI_WEBDRIVER_PORT: String(port),
@@ -94,6 +99,23 @@ export class App {
 			.$(`.page-current${onPage}, .page-current ${onPage}`)
 			.waitForDisplayed({ timeout });
 		await untilRouterSettled(this.browser, timeout);
+	}
+
+	/** As the person switches to the launcher, a tool's window still open
+	 * behind it: the system gives the launcher the focus. */
+	async focusLauncher() {
+		const run = promisify(execFile);
+		const { stdout } = await run('xdotool', [
+			'search',
+			'--onlyvisible',
+			'--pid',
+			String(this.process.pid),
+			'--name',
+			'^Eines de Butxaca$',
+		]);
+		const [launcher] = stdout.trim().split('\n');
+		if (!launcher) throw new Error("the launcher's window was not found");
+		await run('xdotool', ['windowfocus', '--sync', launcher]);
 	}
 
 	$(testId: string) {

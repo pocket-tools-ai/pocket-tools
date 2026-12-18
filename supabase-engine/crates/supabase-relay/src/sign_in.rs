@@ -77,6 +77,9 @@ struct Granted {
 /// Renewed this long before Auth would turn it down.
 const RENEW_EARLY: Duration = Duration::from_secs(60);
 
+/// How long a sign-in may take: every store waits on it meanwhile.
+const SIGN_IN_TIMEOUT: Duration = Duration::from_secs(30);
+
 /// The Sign in with Solana message for `project`, the address being the
 /// device's key. Auth takes the message for the URL it is signed for only if
 /// that URL is allowed to redirect to (`additional_redirect_urls`) and is
@@ -122,6 +125,7 @@ async fn sign_in(
     let signature = credentials.sign(message.as_bytes());
     let grant = http
         .post(format!("{project}/auth/v1/token?grant_type=web3"))
+        .timeout(SIGN_IN_TIMEOUT)
         .header("apikey", key)
         .json(&json!({
             "chain": "solana",
