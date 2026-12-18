@@ -12,7 +12,7 @@ use std::{
 
 use serde::Serialize;
 use tool::{Author, BlobHash, BundleError, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError};
-use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
+use tool_node::{Blobs, NotifiedOperations, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;
@@ -72,6 +72,8 @@ pub struct Tools {
     /// requests.
     versions_heard: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, Heard>>>,
     catching_up: Arc<AtomicBool>,
+    /// What has been shown as a notification already, here or by a push.
+    notified: NotifiedOperations,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -154,6 +156,7 @@ impl Tools {
         node: Arc<AppNode>,
         relays: Option<Relays>,
         iroh_relay: Option<RelayUrl>,
+        notified: NotifiedOperations,
     ) -> (Self, tokio::sync::mpsc::UnboundedReceiver<HeardFromTool>) {
         // Without a limit: nothing an open tool's network says is dropped
         // on its way to whoever shows it, who only hands it on.
@@ -170,6 +173,7 @@ impl Tools {
             changing: Arc::default(),
             versions_heard: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
+            notified,
         };
         (tools, heard_from_tools)
     }

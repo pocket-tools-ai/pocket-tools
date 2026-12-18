@@ -10,7 +10,8 @@ use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::sync::broadcast;
-use tool::{Author, Notification, Tool, TopicId, api::NewOperations};
+use tool::{Author, Notification, OpHash, Tool, TopicId, api::NewOperations};
+use tool_relay::Storer;
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
@@ -163,8 +164,13 @@ impl ToolNode {
                 topics: topics.clone(),
                 spaces: spaces.clone(),
             };
+            let storer = Storer {
+                credentials: credentials.clone(),
+                network: store.tool().network_id(),
+            };
             NodeRelay::start(
                 relays.operations,
+                storer,
                 &logs,
                 synced,
                 store.events(),
@@ -313,13 +319,14 @@ impl ToolNode {
     }
 
     /// What the tool shows as notifications of the operations a log just
-    /// got past the first `known`, as its `notify.js` says: none of this
+    /// got past the first `known`, as its `notify.js` says, each with the
+    /// operation's hash, under which it is recorded as shown: none of this
     /// device's own.
     pub fn notifications(
         &self,
         grown: &NewOperations,
         known: u64,
-    ) -> Result<Vec<Notification>, StoreError> {
+    ) -> Result<Vec<(OpHash, Notification)>, StoreError> {
         let me = self.author();
         if grown.log.author == me || grown.log.length <= known {
             return Ok(Vec::new());
@@ -331,7 +338,9 @@ impl ToolNode {
         let mut shown = Vec::new();
         for logged in new {
             match self.store.notification(&grown.topic_id, &logged.op, &me)? {
-                Ok(notification) => shown.extend(notification),
+                Ok(notification) => {
+                    shown.extend(notification.map(|notification| (logged.op.hash, notification)))
+                }
                 // The tool's to fix: the operation stands, unannounced.
                 Err(failed) => log::warn!("{} {failed}", self.tool().manifest.name),
             }

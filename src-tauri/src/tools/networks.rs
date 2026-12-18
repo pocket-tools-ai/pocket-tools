@@ -344,7 +344,17 @@ impl Tools {
                         let known = lengths.insert(log, grown.log.length).unwrap_or(0);
                         match node.notifications(grown, known) {
                             Ok(shown) => {
-                                for notification in shown {
+                                for (hash, notification) in shown {
+                                    // Shown already, by a push, or this is
+                                    // the app hearing what a push's handler
+                                    // took in for it.
+                                    match tools.notified.first_to_show(&hash).await {
+                                        Ok(true) => {}
+                                        Ok(false) => continue,
+                                        Err(error) => log::warn!(
+                                            "Showing a notification not knowing if it was: {error}"
+                                        ),
+                                    }
                                     let said = ToolSaid::Notification(notification);
                                     let _ = tools.heard.send(HeardFromTool { tool_id, said });
                                 }

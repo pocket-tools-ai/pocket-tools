@@ -18,7 +18,7 @@ use tokio::sync::{
     watch,
 };
 use tool::TopicId;
-use tool_relay::OperationRelay;
+use tool_relay::{OperationRelay, Storer};
 use tool_store::{StoreEvent, VersionOp};
 
 use crate::{
@@ -132,6 +132,8 @@ impl Wakes {
 
 struct Syncing {
     relay: Arc<dyn OperationRelay>,
+    /// This device, signed in for the tool's network, as it stores.
+    storer: Storer,
     /// p2panda's own store of the tool's logs, as signed.
     logs: SqliteStore,
     synced: Arc<SyncedTopics>,
@@ -178,7 +180,7 @@ impl Syncing {
         let anything_went = !missing.is_empty();
         if anything_went {
             let refused = relay
-                .store(missing.clone())
+                .store(&self.storer, missing.clone())
                 .await
                 .map_err(ToolNodeError::relay)?;
             self.known.stored(&missing, refused);
@@ -224,6 +226,7 @@ pub(crate) struct NodeRelay {
 impl NodeRelay {
     pub(crate) fn start(
         relay: Arc<dyn OperationRelay>,
+        storer: Storer,
         logs: &SqliteStore,
         synced: SyncedTopics,
         store_events: broadcast::Receiver<StoreEvent>,
@@ -239,6 +242,7 @@ impl NodeRelay {
         };
         let syncing = Syncing {
             relay,
+            storer,
             logs: logs.clone(),
             synced: synced.clone(),
             known: Known::default(),

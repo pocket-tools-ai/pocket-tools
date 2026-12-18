@@ -85,10 +85,12 @@ pub struct GoogleClient {
 fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let files = FileSystem::new(app.handle())?;
     let relays = supabase().map(|supabase| supabase.relays());
-    let (node, blobs) = tauri::async_runtime::block_on(async {
+    let (node, blobs, notified) = tauri::async_runtime::block_on(async {
         let node = app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
         let blobs = tool_node::Blobs::open(&files.blob_store_dir()).await?;
-        Ok::<_, Box<dyn std::error::Error>>((node, blobs))
+        let notified =
+            tool_node::NotifiedOperations::open(&files.notified_operations_path()).await?;
+        Ok::<_, Box<dyn std::error::Error>>((node, blobs, notified))
     })?;
     let sharing = sharing::Sharing::new(
         blobs.clone(),
@@ -106,6 +108,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         node.clone(),
         relays,
         iroh_relay(),
+        notified,
     );
     let shown_in = app.handle().clone();
     tauri::async_runtime::spawn(async move {

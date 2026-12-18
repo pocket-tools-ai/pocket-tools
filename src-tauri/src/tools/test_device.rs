@@ -88,12 +88,16 @@ impl Device {
         let sharing = Sharing::new(blobs.clone(), Some(relays.blobs.clone()));
         // Devices in a test reach each other on this computer, without an
         // iroh relay, and nobody shows what their tools' networks say.
+        let notified = tool_node::NotifiedOperations::open(&files.notified_operations_path())
+            .await
+            .unwrap();
         let (tools, _) = Tools::new(
             files.clone(),
             blobs.clone(),
             node.clone(),
             Some(relays),
             None,
+            notified,
         );
         Device {
             _folder: folder,

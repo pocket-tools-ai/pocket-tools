@@ -1,6 +1,6 @@
 set dotenv-filename := x'.env.${ENV:-}'
 
-import 'scripts/supabase.just'
+import 'supabase-engine/supabase.just'
 
 # start the app with its dev tools
 mod dev 'scripts/dev.just'
@@ -8,11 +8,11 @@ mod dev 'scripts/dev.just'
 # run and build the app on an android phone
 mod android 'scripts/android.just'
 
-# apply supabase/migrations to the Supabase project linked with `supabase link`, then deploy the store-operations and store-blob functions (e.g. ENV=production just deploy)
+# apply supabase-engine/supabase/migrations to the Supabase project linked with `supabase link`, then deploy the store-operations and store-blob functions (e.g. ENV=production just deploy)
 deploy: build-store-operations
-    supabase db push
-    supabase functions deploy store-operations
-    supabase functions deploy store-blob
+    supabase --workdir supabase-engine db push
+    supabase --workdir supabase-engine functions deploy store-operations
+    supabase --workdir supabase-engine functions deploy store-blob
 
 # Show available recipes.
 _default:
@@ -46,7 +46,7 @@ e2e *ARGS:
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
     supabase_env=$(just _supabase-env)
     eval "$supabase_env"
-    # The relay's client against the functions in supabase/migrations, which
+    # The relay's client against the functions in supabase-engine/supabase/migrations, which
     # nothing else runs: its tests need a Supabase, so `just check` skips them.
     cargo nextest run -p supabase-relay --run-ignored ignored-only
     cd e2e

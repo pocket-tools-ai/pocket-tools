@@ -1,0 +1,208 @@
+-- Push notifications: each device's FCM token, and the topics it follows in
+-- each network, so that the store-operations Edge Function can wake every
+-- other device of a topic when it stores an operation it did not hold. A
+-- device signs in with its p2panda key (Sign in with Solana) and writes only
+-- its own rows; the function reads them all with the service key.
+
+-- The p2panda key the session signed in with, in hex as the relay writes
+-- keys, or null for none. Read from the session's Web3 identity, which only
+-- Supabase Auth writes: `user_metadata` the user may change.
+create function public.signed_in_key() returns text
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+    alphabet constant text := '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+    address text;
+    digit int;
+    n numeric := 0;
+    hex text := '';
+begin
+    select substr(i.provider_id, length('web3:solana:') + 1) into address
+    from auth.identities i
+    where i.user_id = auth.uid()
+      and i.provider = 'web3'
+      and i.provider_id like 'web3:solana:%'
+    limit 1;
+    if address is null then
+        return null;
+    end if;
+    for position in 1..length(address) loop
+        digit := strpos(alphabet, substr(address, position, 1)) - 1;
+        if digit < 0 then
+            return null;
+        end if;
+        n := n * 58 + digit;
+    end loop;
+    -- An ed25519 key is 32 bytes.
+    for byte in 1..32 loop
+        hex := lpad(to_hex(mod(n, 256)::int), 2, '0') || hex;
+        n := div(n, 256);
+    end loop;
+    if n <> 0 then
+        return null;
+    end if;
+    return hex;
+end;
+$$;
+
+revoke all on function public.signed_in_key() from public, anon;
+grant execute on function public.signed_in_key() to authenticated;
+
+-- One row per key: a key is one device, so a new token replaces the old.
+create table public.push_tokens (
+    public_key text primary key check (public_key ~ '^[0-9a-f]{64}$'),
+    fcm_token text not null check (length(fcm_token) between 1 and 4096),
+    updated_at timestamptz not null default now()
+);
+
+-- The topics a key wants pushes for, per network: a topic's ID is only
+-- unique within its tool's network.
+create table public.push_subscriptions (
+    network_id text not null check (network_id ~ '^[0-9a-f]{64}$'),
+    topic_id text not null check (topic_id ~ '^[0-9a-f]{64}$'),
+    public_key text not null check (public_key ~ '^[0-9a-f]{64}$'),
+    primary key (network_id, topic_id, public_key)
+);
+
+create index push_subscriptions_of_key on public.push_subscriptions (public_key);
+
+alter table public.push_tokens enable row level security;
+alter table public.push_subscriptions enable row level security;
+
+create policy "a key keeps its own token" on public.push_tokens
+    for all to authenticated
+    using (public_key = (select public.signed_in_key()))
+    with check (public_key = (select public.signed_in_key()));
+
+create policy "a key keeps its own subscriptions" on public.push_subscriptions
+    for all to authenticated
+    using (public_key = (select public.signed_in_key()))
+    with check (public_key = (select public.signed_in_key()));
+
+grant select, insert, update, delete on public.push_tokens to authenticated;
+grant select, insert, delete on public.push_subscriptions to authenticated;
+
+-- Replaces the key's subscriptions in a network with `topics`, a JSON array
+-- of topic IDs in hex: what a device follows there now, whatever it followed
+-- before. As the caller, so the policies above hold.
+create function public.set_push_subscriptions(network text, topics jsonb) returns void
+language sql
+set search_path = ''
+as $$
+    delete from public.push_subscriptions
+    where network_id = set_push_subscriptions.network
+      and public_key = public.signed_in_key()
+      and not (set_push_subscriptions.topics ? topic_id);
+    insert into public.push_subscriptions (network_id, topic_id, public_key)
+    select set_push_subscriptions.network, topic, public.signed_in_key()
+    from jsonb_array_elements_text(set_push_subscriptions.topics) as topic
+    on conflict do nothing;
+$$;
+
+revoke all on function public.set_push_subscriptions(text, jsonb) from public, anon;
+grant execute on function public.set_push_subscriptions(text, jsonb) to authenticated;
+
+-- Who to push for operations just stored in `topic` of `network`: every
+-- subscriber with a token, but `author`. Only the Edge Function asks.
+create function public.push_targets(network text, topic text, author text)
+returns table (public_key text, fcm_token text)
+language sql
+stable
+set search_path = ''
+as $$
+    select s.public_key, t.fcm_token
+    from public.push_subscriptions s
+    join public.push_tokens t on t.public_key = s.public_key
+    where s.network_id = push_targets.network
+      and s.topic_id = push_targets.topic
+      and s.public_key <> push_targets.author;
+$$;
+
+revoke all on function public.push_targets(text, text, text) from public, anon, authenticated;
+grant execute on function public.push_targets(text, text, text) to service_role;
+
+-- Same as before, but the answer also says what this call stored, so that
+-- only operations the relay did not hold set off pushes: `{ refused, stored }`,
+-- each stored one as `{ topic, log, seq, hash }`, `hash` in hex.
+create or replace function public.store_operations(operations jsonb) returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+    given record;
+    next_seq bigint;
+    held_before bytea;
+    locked_topic text;
+    refused_log text;
+    refused jsonb := '[]'::jsonb;
+    stored jsonb := '[]'::jsonb;
+begin
+    for given in
+        select operation->>'topic' as topic,
+               operation->>'log' as log,
+               (operation->>'seq')::bigint as seq,
+               decode(operation->>'hash', 'hex') as hash,
+               decode(operation->>'backlink', 'hex') as backlink,
+               decode(operation->>'header', 'base64') as header,
+               decode(operation->>'body', 'base64') as body
+        from jsonb_array_elements(store_operations.operations) as operation
+        order by 1, 2, 3
+    loop
+        if locked_topic is distinct from given.topic then
+            perform pg_advisory_xact_lock(hashtextextended(given.topic, 0));
+            locked_topic := given.topic;
+        end if;
+        continue when refused_log = given.topic || ' ' || given.log;
+        select held.height + 1 into next_seq
+        from public.logs held
+        where held.topic = given.topic and held.log = given.log;
+        next_seq := coalesce(next_seq, 0);
+        continue when given.seq < next_seq;
+        if given.seq > next_seq then
+            refused := refused || jsonb_build_object(
+                'topic', given.topic,
+                'log', given.log,
+                'reason', 'not-next',
+                'seq', given.seq,
+                'next', next_seq
+            );
+            refused_log := given.topic || ' ' || given.log;
+            continue;
+        end if;
+        if given.seq > 0 then
+            select held.hash into held_before
+            from public.operations held
+            where held.topic = given.topic
+              and held.log = given.log
+              and held.seq = given.seq - 1;
+            if given.backlink is distinct from held_before then
+                refused := refused || jsonb_build_object(
+                    'topic', given.topic,
+                    'log', given.log,
+                    'reason', 'not-linked',
+                    'seq', given.seq
+                );
+                refused_log := given.topic || ' ' || given.log;
+                continue;
+            end if;
+        end if;
+        insert into public.operations (topic, log, seq, hash, header, body)
+        values (given.topic, given.log, given.seq, given.hash, given.header, given.body);
+        insert into public.logs (topic, log, height)
+        values (given.topic, given.log, given.seq)
+        on conflict (topic, log) do update
+            set height = excluded.height,
+                changed = nextval('public.log_changes');
+        stored := stored || jsonb_build_object(
+            'topic', given.topic,
+            'log', given.log,
+            'seq', given.seq,
+            'hash', encode(given.hash, 'hex')
+        );
+    end loop;
+    return jsonb_build_object('refused', refused, 'stored', stored);
+end;
+$$;

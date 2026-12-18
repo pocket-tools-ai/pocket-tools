@@ -17,7 +17,7 @@ use tool::{Author, BlobHash};
 
 use crate::{
     AuthorLog, BlobRelay, Change, Changes, Got, OperationRelay, Refusal, RefusedLog, Relays,
-    SeqNum, Wanted, encoded_length, log, seq, size_at_front,
+    SeqNum, Storer, Wanted, encoded_length, log, seq, size_at_front,
 };
 
 #[derive(Default)]
@@ -195,6 +195,7 @@ impl OperationRelay for MemRelay {
 
     async fn store(
         &self,
+        _storer: &Storer,
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error> {
         let mut held = self.held.lock().unwrap();
