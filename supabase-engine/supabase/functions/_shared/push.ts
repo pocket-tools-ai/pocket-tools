@@ -22,9 +22,12 @@ function serviceAccount(): ServiceAccount | null {
   return json ? JSON.parse(json) : null;
 }
 
-// Shared by every send, the one being fetched too, so a batch of sends
-// fetches one token.
-let accessToken: Promise<{ token: string; until: number }> | null = null;
+type AccessToken = { token: string; until: number };
+
+// The token held, and the one being fetched: shared by every send, so a
+// batch of sends fetches one.
+let held: AccessToken | null = null;
+let fetching: Promise<AccessToken> | null = null;
 
 async function signingKey(pem: string): Promise<CryptoKey> {
   const body = pem
@@ -41,18 +44,20 @@ async function signingKey(pem: string): Promise<CryptoKey> {
 }
 
 // An OAuth access token for FCM, from a JWT the service account signs; kept
-// until a minute before it runs out, and fetched again after a failure.
+// until a minute before it runs out. Decided before anything is awaited, so
+// sends started together wait on the same fetch.
 async function token(account: ServiceAccount): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
-  const held = await accessToken?.catch(() => null);
   if (held && held.until > now + 60) return held.token;
-  accessToken = fetchToken(account);
-  return (await accessToken).token;
+  fetching ??= fetchToken(account)
+    .then((fetched) => (held = fetched))
+    .finally(() => (fetching = null));
+  return (await fetching).token;
 }
 
 async function fetchToken(
   account: ServiceAccount,
-): Promise<{ token: string; until: number }> {
+): Promise<AccessToken> {
   const now = Math.floor(Date.now() / 1000);
   const tokenUri = account.token_uri ?? "https://oauth2.googleapis.com/token";
   const encode = (value: object) =>

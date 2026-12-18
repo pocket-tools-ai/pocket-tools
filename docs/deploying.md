@@ -53,7 +53,10 @@ in.
    settings, turn on Web3 (Solana) and add the project's own URL,
    `https://<ref>.supabase.co` and `https://<ref>.supabase.co/**`, to the
    redirect URLs. A device signs its sign-in message for that URL, and Auth
-   takes it only from an allowed one.
+   takes it only from an allowed one. Raise the Web3 sign-in rate limit
+   (30 per 5 minutes per IP by default): each device signs in about once an
+   hour while it syncs, and many phones share an address behind a carrier's
+   NAT.
 4. For push notifications, set the Firebase project's service account key:
    `supabase --workdir supabase-engine secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"`,
    and upload the APNs key to that Firebase project. Without the secret,

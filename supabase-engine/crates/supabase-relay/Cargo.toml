@@ -26,7 +26,7 @@ iroh-blobs = { workspace = true }
 tool-node = { workspace = true, features = ["testing"] }
 tool-relay = { workspace = true, features = ["testing"] }
 tempfile = "3.27.0"
-tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio = { version = "1", features = ["macros", "net", "io-util", "rt-multi-thread"] }
 
 [lints]
 workspace = true

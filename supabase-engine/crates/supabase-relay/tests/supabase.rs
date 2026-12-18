@@ -31,7 +31,9 @@ fn supabase_as(credentials: Credentials) -> Supabase {
     Supabase::new(&url, &key, credentials)
 }
 
-/// As the one device the tests share.
+/// As the one device the tests share. Each test has a client of its own,
+/// whose connections live in that test's runtime, so each signs in: the
+/// local project lets an address do so often enough (config.toml).
 fn supabase() -> Supabase {
     static DEVICE: std::sync::OnceLock<Credentials> = std::sync::OnceLock::new();
     supabase_as(DEVICE.get_or_init(Credentials::generate).clone())

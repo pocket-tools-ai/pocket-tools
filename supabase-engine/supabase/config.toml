@@ -205,7 +205,10 @@ sign_in_sign_ups = 30
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
 token_verifications = 30
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
-web3 = 30
+# Every device signs in with its key to store, the relay client's tests and
+# every e2e device among them, all from this machine: the hosted project
+# needs its own limit set for devices sharing an address (docs/deploying.md).
+web3 = 300
 
 # Configure one of the supported captcha providers: `hcaptcha`, `turnstile`.
 # [auth.captcha]

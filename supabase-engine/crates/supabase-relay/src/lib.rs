@@ -262,7 +262,13 @@ impl Supabase {
 }
 
 async fn answered(request: reqwest::RequestBuilder) -> Result<reqwest::Response, SupabaseError> {
-    let response = request.send().await?;
+    answered_response(request.send().await?).await
+}
+
+/// The response, if it is a success; what it refused, if not.
+async fn answered_response(
+    response: reqwest::Response,
+) -> Result<reqwest::Response, SupabaseError> {
     let status = response.status();
     if status.is_success() {
         return Ok(response);
