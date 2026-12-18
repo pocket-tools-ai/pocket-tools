@@ -26,9 +26,9 @@ The same way the app does, with the same code:
    what the tool hears (new operations, short-lived messages).
 4. Whatever would write (`createOperation`, `storeBlob`, `sendEphemeral`, the
    private-topic calls, `myKeyBundle`) is refused: the page offers the app in
-   a dialog, and once it is closed, the tool's call rejects. `me()` is
-   `null`, and `readOnly` from `./__api.js` is `true`, for tools that hide
-   what writes. Private topics are never shown: the viewer's key joins none.
+   a dialog, and once it is closed, the tool's call rejects. Tools show
+   their buttons as in the app: the dialog is what says to get it. `me()`
+   is `null`. Private topics are never shown: the viewer's key joins none.
 
 A tool's node closes ten minutes after nobody looks at it, and lets go of
 its blobs, which fill the disk the most; its operations stay, so the next

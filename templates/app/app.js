@@ -1,4 +1,4 @@
-import { createOperation, me, readOnly, showingRoute, topic } from './__api.js';
+import { createOperation, me, showingRoute, topic } from './__api.js';
 import { topicStores } from './lib/logs.js';
 
 const manifest = await (await fetch('manifest.json')).json();
@@ -148,14 +148,12 @@ async function List(props, context) {
 				</div>
 			</div>
 
-			${readOnly
-				? ''
-				: $h`<div class="fab fab-right-bottom">
-						<a href="/item/new/" id="add-button" aria-label="Afegeix">
-							<span class="if-not-md"><i class="icon f7-icons">plus</i></span>
-							<span class="md-only"><i class="icon material-icons">add</i></span>
-						</a>
-					</div>`}
+			<div class="fab fab-right-bottom">
+				<a href="/item/new/" id="add-button" aria-label="Afegeix">
+					<span class="if-not-md"><i class="icon f7-icons">plus</i></span>
+					<span class="md-only"><i class="icon material-icons">add</i></span>
+				</a>
+			</div>
 
 			<div class="page-content">
 				<div class="list list-strong inset list-dividers">

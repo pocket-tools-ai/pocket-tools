@@ -279,7 +279,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
         .text()
         .await
         .unwrap();
-    assert!(api.contains("export const readOnly"));
+    assert!(api.contains("export function showingRoute"));
 
     // What Marta wrote.
     let items = page.value("topic", json!(["items", ""])).await;

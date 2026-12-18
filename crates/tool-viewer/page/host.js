@@ -78,7 +78,7 @@ function tellFrame(message) {
 }
 
 function showTool() {
-	const params = new URLSearchParams({ readOnly: '1' });
+	const params = new URLSearchParams();
 	const route = currentRoute();
 	if (route) params.set('route', route);
 	frame.src = `/__tool/${toolFolder}/index.html?${params}`;
