@@ -413,8 +413,10 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 # Reached with the publishable key, which is not a JWT; each function checks
 # everything it is sent instead of who sends it.
+# Devices store signed in with their key: the gateway checks the session's
+# token, and the function that it is a signed-in user's, not the anon key's.
 [functions.store-operations]
-verify_jwt = false
+verify_jwt = true
 static_files = ["./functions/_shared/verify.wasm"]
 
 [functions.store-blob]

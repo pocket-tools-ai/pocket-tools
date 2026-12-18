@@ -30,13 +30,14 @@ macro_rules! run_or_build_env {
     };
 }
 
-/// The Supabase project tools sync and share through: its URL and its
-/// publishable key. Set by `just dev` to the local one, and when the app is
-/// built, to the deployed one.
-pub fn supabase() -> Option<supabase_relay::Supabase> {
+/// The Supabase project tools sync and share through, as this device signs
+/// in to it with `credentials`: its URL and its publishable key. Set by
+/// `just dev` to the local one, and when the app is built, to the deployed
+/// one.
+pub fn supabase(credentials: tool_node::Credentials) -> Option<supabase_relay::Supabase> {
     let url = run_or_build_env!("SUPABASE_URL").filter(|url| !url.is_empty())?;
     let key = run_or_build_env!("SUPABASE_KEY").filter(|key| !key.is_empty())?;
-    Some(supabase_relay::Supabase::new(&url, &key))
+    Some(supabase_relay::Supabase::new(&url, &key, credentials))
 }
 
 /// The iroh relay every device homes on, so that tools' nodes reach each
@@ -84,7 +85,7 @@ pub struct GoogleClient {
 
 fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let files = FileSystem::new(app.handle())?;
-    let relays = supabase().map(|supabase| supabase.relays());
+    let relays = supabase(files.credentials()?).map(|supabase| supabase.relays());
     let (node, blobs, notified) = tauri::async_runtime::block_on(async {
         let node = app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
         let blobs = tool_node::Blobs::open(&files.blob_store_dir()).await?;

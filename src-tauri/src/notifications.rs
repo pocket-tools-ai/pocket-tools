@@ -37,8 +37,30 @@ pub async fn show(app: &AppHandle, tool_id: NetworkId, notification: Notificatio
     if let Some(thread) = &notification.thread {
         shown = shown.group(thread);
     }
+    #[cfg(feature = "e2e-tests")]
+    shown_for_tests(tool_id, &notification);
     if let Err(error) = shown.show() {
         log::warn!("A notification of {tool_id} could not be shown: {error}");
+    }
+}
+
+/// What an e2e build shows is also written, a line of JSON each, to
+/// `notifications-shown.jsonl` in the device's `DATA_DIR`: the tests have no
+/// notification server to ask.
+#[cfg(feature = "e2e-tests")]
+fn shown_for_tests(tool_id: NetworkId, notification: &Notification) {
+    use std::io::Write;
+    let Ok(data_dir) = std::env::var("DATA_DIR") else {
+        return;
+    };
+    let line = serde_json::json!({ "toolId": tool_id.to_string(), "notification": notification });
+    let written = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(std::path::Path::new(&data_dir).join("notifications-shown.jsonl"))
+        .and_then(|mut file| writeln!(file, "{line}"));
+    if let Err(error) = written {
+        log::warn!("The tests can't be told of a notification: {error}");
     }
 }
 

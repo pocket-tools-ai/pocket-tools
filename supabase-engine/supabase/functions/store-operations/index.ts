@@ -11,9 +11,9 @@
 // answer, so syncing waits on no push.
 
 import { decodeBase64 } from "jsr:@std/encoding@1/base64";
+import { decodeBase64Url } from "jsr:@std/encoding@1/base64url";
 import { asService } from "../_shared/service.ts";
 import { pushStored, type Stored } from "../_shared/push.ts";
-import { signedIn } from "../_shared/session.ts";
 import { verify } from "../_shared/verifier.ts";
 
 // The Supabase edge runtime's: keeps the function alive until it settles.
@@ -32,12 +32,28 @@ type RefusedLog =
 const TOPIC = /^[0-9a-f]{64}$/;
 const NETWORK = TOPIC;
 
+// Whether the token the gateway verified (`verify_jwt`) is of a device
+// signed in with its key: the anon key is a token the gateway lets through
+// too, and `app_metadata`, unlike `user_metadata`, only Auth writes.
+function signedIn(request: Request): boolean {
+  const token = request.headers.get("Authorization")?.replace(/^Bearer /, "");
+  try {
+    const claims = JSON.parse(
+      new TextDecoder().decode(decodeBase64Url(token!.split(".")[1])),
+    );
+    return claims.role === "authenticated" &&
+      claims.app_metadata?.providers?.includes("web3");
+  } catch {
+    return false;
+  }
+}
+
 function badRequest(why: string): Response {
   return new Response(why, { status: 400 });
 }
 
 Deno.serve(async (request) => {
-  if (!(await signedIn(request))) {
+  if (!signedIn(request)) {
     return new Response("sign in with the device's key", { status: 401 });
   }
   let operations: Record<string, SentOperation[]>;

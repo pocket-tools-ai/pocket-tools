@@ -3,27 +3,68 @@
 //! raw bytes of the message, as a p2panda key does, so the key written in
 //! base58 is the wallet's address. Auth checks the signature and gives a
 //! session whose identity is the key: what the push tables' row-level
-//! security and the store-operations function read.
+//! security reads.
 
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant};
 
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
+use chrono::{DateTime, SecondsFormat, Utc};
 use p2panda::Credentials;
 use p2panda_core::identity::Signer;
 use reqwest::Url;
 use serde::Deserialize;
 use serde_json::json;
+use tokio::sync::Mutex;
+
+use crate::{SupabaseError, answered};
 
 /// A session Auth gave, until a little before it runs out.
-#[derive(Clone, Debug)]
-pub(crate) struct Session {
-    pub access_token: String,
+#[derive(Debug)]
+struct Session {
+    access_token: String,
     renew_after: Instant,
 }
 
-impl Session {
-    pub(crate) fn fresh(&self) -> bool {
-        Instant::now() < self.renew_after
+/// The device's session, signed in for at most once at a time: every tool's
+/// node syncs at once when the app starts, and Auth lets an address sign in
+/// only so often.
+#[derive(Debug, Default)]
+pub(crate) struct Sessions(Mutex<Option<Session>>);
+
+impl Sessions {
+    /// The access token of the device's session, signing in again once the
+    /// last one is about to run out.
+    pub(crate) async fn access_token(
+        &self,
+        http: &reqwest::Client,
+        project: &str,
+        key: &str,
+        credentials: &Credentials,
+    ) -> Result<String, SupabaseError> {
+        let mut held = self.0.lock().await;
+        if let Some(session) = held
+            .as_ref()
+            .filter(|session| Instant::now() < session.renew_after)
+        {
+            return Ok(session.access_token.clone());
+        }
+        let session = sign_in(http, project, key, credentials).await?;
+        let token = session.access_token.clone();
+        *held = Some(session);
+        Ok(token)
+    }
+
+    /// Forgets the session `token` is of, which Auth turned down before it
+    /// ran out here: a clock off, or the session revoked. One signed in for
+    /// since stays.
+    pub(crate) async fn turned_down(&self, token: &str) {
+        let mut held = self.0.lock().await;
+        if held
+            .as_ref()
+            .is_some_and(|session| session.access_token == token)
+        {
+            *held = None;
+        }
     }
 }
 
@@ -40,26 +81,21 @@ const RENEW_EARLY: Duration = Duration::from_secs(60);
 /// device's key. Auth takes the message for the URL it is signed for only if
 /// that URL is allowed to redirect to (`additional_redirect_urls`) and is
 /// https, or names localhost: a project on 127.0.0.1 is named as localhost.
-pub(crate) fn message(project: &str, address: &str, issued_at: SystemTime) -> String {
+fn message(project: &str, address: &str, issued_at: DateTime<Utc>) -> String {
     let mut uri = Url::parse(project).expect("the project's URL is a URL");
     if uri.host_str() == Some("127.0.0.1") {
         uri.set_host(Some("localhost"))
             .expect("localhost is a host");
     }
+    let host = uri.host_str().unwrap_or_default();
     let domain = match uri.port() {
-        Some(port) => format!("{}:{port}", uri.host_str().unwrap_or_default()),
-        None => uri.host_str().unwrap_or_default().to_string(),
+        Some(port) => format!("{host}:{port}"),
+        None => host.to_string(),
     };
     let uri = uri.as_str().trim_end_matches('/');
     // Auth keeps no nonces, so it needs only to differ between messages.
-    let nonce = format!(
-        "{:x}",
-        issued_at
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos()
-    );
-    let issued_at = rfc3339(issued_at);
+    let nonce = format!("{:x}", issued_at.timestamp_nanos_opt().unwrap_or_default());
+    let issued_at = issued_at.to_rfc3339_opts(SecondsFormat::Secs, true);
     format!(
         "{domain} wants you to sign in with your Solana account:\n\
          {address}\n\
@@ -74,19 +110,15 @@ pub(crate) fn message(project: &str, address: &str, issued_at: SystemTime) -> St
     )
 }
 
-/// The device's key as a Solana address.
-pub(crate) fn address(credentials: &Credentials) -> String {
-    bs58::encode(credentials.verifying_key().as_bytes()).into_string()
-}
-
 /// Signs in to the project at `project` with `credentials`.
-pub(crate) async fn sign_in(
+async fn sign_in(
     http: &reqwest::Client,
     project: &str,
     key: &str,
     credentials: &Credentials,
-) -> Result<Session, crate::SupabaseError> {
-    let message = message(project, &address(credentials), SystemTime::now());
+) -> Result<Session, SupabaseError> {
+    let address = bs58::encode(credentials.verifying_key().as_bytes()).into_string();
+    let message = message(project, &address, Utc::now());
     let signature = credentials.sign(message.as_bytes());
     let grant = http
         .post(format!("{project}/auth/v1/token?grant_type=web3"))
@@ -96,7 +128,7 @@ pub(crate) async fn sign_in(
             "message": message,
             "signature": BASE64.encode(signature.to_bytes()),
         }));
-    let granted: Granted = crate::answered(grant).await?.json().await?;
+    let granted: Granted = answered(grant).await?.json().await?;
     Ok(Session {
         access_token: granted.access_token,
         renew_after: Instant::now()
@@ -104,52 +136,13 @@ pub(crate) async fn sign_in(
     })
 }
 
-/// `time` as RFC 3339 in UTC, to the second.
-fn rfc3339(time: SystemTime) -> String {
-    let seconds = time
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
-    let (days, of_day) = (seconds / 86_400, seconds % 86_400);
-    // Howard Hinnant's days-to-civil, from 1970-01-01.
-    let z = days as i64 + 719_468;
-    let era = z.div_euclid(146_097);
-    let day_of_era = z.rem_euclid(146_097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let shifted_month = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * shifted_month + 2) / 5 + 1;
-    let month = if shifted_month < 10 {
-        shifted_month + 3
-    } else {
-        shifted_month - 9
-    };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
-    format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
-        of_day / 3600,
-        of_day % 3600 / 60,
-        of_day % 60
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn times_are_written_as_rfc3339() {
-        let at = UNIX_EPOCH + Duration::from_secs(1_797_590_085);
-        assert_eq!(rfc3339(at), "2026-12-18T10:34:45Z");
-        assert_eq!(rfc3339(UNIX_EPOCH), "1970-01-01T00:00:00Z");
-        let leap = UNIX_EPOCH + Duration::from_secs(951_782_400);
-        assert_eq!(rfc3339(leap), "2000-02-29T00:00:00Z");
-    }
-
-    #[test]
     fn a_local_project_is_signed_in_to_as_localhost() {
-        let message = message("http://127.0.0.1:54321", "Addr", UNIX_EPOCH);
+        let message = message("http://127.0.0.1:54321", "Addr", DateTime::UNIX_EPOCH);
         let lines: Vec<&str> = message.lines().collect();
         assert_eq!(
             lines[0],
@@ -163,7 +156,7 @@ mod tests {
 
     #[test]
     fn a_deployed_project_is_signed_in_to_by_its_host() {
-        let message = message("https://abc.supabase.co", "Addr", UNIX_EPOCH);
+        let message = message("https://abc.supabase.co", "Addr", DateTime::UNIX_EPOCH);
         assert!(message.starts_with("abc.supabase.co wants you to sign in"));
         assert!(message.contains("\nURI: https://abc.supabase.co\n"));
     }

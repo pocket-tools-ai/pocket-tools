@@ -3,21 +3,18 @@
 //! through the store-operations Edge Function, and blobs in a public bucket,
 //! each named by its hash, kept in the encoding the node hands over and
 //! stored through the store-blob Edge Function, which checks it against the
-//! name. A device stores signed in with its p2panda key (`sign_in`), and
-//! registers there what the relay pushes it for (`Supabase::register_push_token`,
-//! `Supabase::set_push_subscriptions`).
+//! name. The device stores signed in with its p2panda key (`sign_in`), and
+//! registers there what the relay pushes it for
+//! (`Supabase::register_push_token`, `Supabase::set_push_subscriptions`).
 
 mod sign_in;
 
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::{Arc, Mutex},
-};
+use std::{collections::BTreeMap, sync::Arc};
 
 use base64::{Engine, display::Base64Display, engine::general_purpose::STANDARD as BASE64};
 use bytes::Bytes;
 use p2panda::{
-    Credentials, Topic, VerifyingKey,
+    Credentials, Topic,
     operation::{Header, Operation},
 };
 use p2panda_core::Body;
@@ -26,8 +23,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::json;
 use tool::{BlobHash, NetworkId, TopicId};
 use tool_relay::{
-    BlobRelay, Change, Changes, Got, OperationRelay, RefusedLog, Relays, Storer, Wanted,
-    encoded_length, size_at_front,
+    BlobRelay, Change, Changes, Got, OperationRelay, RefusedLog, Relays, Wanted, encoded_length,
+    size_at_front,
 };
 
 const BUCKET: &str = "blobs";
@@ -54,14 +51,16 @@ pub enum BlobRefusal {
     LongerThanItsSize,
 }
 
-/// One Supabase project, reached with its publishable key. Cheap to clone:
-/// clones share the sessions each device key signed in for.
-#[derive(Clone, Debug)]
+/// One Supabase project, reached with its publishable key by this device,
+/// which signs in with its key to store and to be pushed. Cheap to clone:
+/// clones share the session.
+#[derive(Clone)]
 pub struct Supabase {
     url: String,
     key: String,
+    credentials: Credentials,
     http: reqwest::Client,
-    sessions: Arc<Mutex<HashMap<VerifyingKey, sign_in::Session>>>,
+    session: Arc<sign_in::Sessions>,
 }
 
 struct Base64(Vec<u8>);
@@ -139,80 +138,75 @@ fn in_requests(
 }
 
 impl Supabase {
-    pub fn new(url: &str, key: &str) -> Self {
+    pub fn new(url: &str, key: &str, credentials: Credentials) -> Self {
         Supabase {
             url: url.trim_end_matches('/').to_string(),
             key: key.to_string(),
+            credentials,
             http: reqwest::Client::new(),
-            sessions: Arc::default(),
+            session: Arc::default(),
         }
     }
 
-    /// The access token of a session for `credentials`' key, signing in
-    /// again once the last one is about to run out: what calls to the
+    /// The access token of the device's session: what calls to the
     /// project's functions carry as their bearer.
-    pub async fn access_token(&self, credentials: &Credentials) -> Result<String, SupabaseError> {
-        let key = credentials.verifying_key();
-        let held = self.sessions.lock().unwrap().get(&key).cloned();
-        if let Some(session) = held.filter(|session| session.fresh()) {
-            return Ok(session.access_token);
-        }
-        let session = sign_in::sign_in(&self.http, &self.url, &self.key, credentials).await?;
-        let token = session.access_token.clone();
-        self.sessions.lock().unwrap().insert(key, session);
-        Ok(token)
+    pub async fn access_token(&self) -> Result<String, SupabaseError> {
+        self.session
+            .access_token(&self.http, &self.url, &self.key, &self.credentials)
+            .await
     }
 
-    /// A request signed in as `credentials`' key.
+    /// Sends `request` to `path` as the signed-in device. A session Auth
+    /// turns down is signed in for again, once.
     async fn signed_in(
         &self,
         method: reqwest::Method,
         path: &str,
-        credentials: &Credentials,
-    ) -> Result<reqwest::RequestBuilder, SupabaseError> {
-        let token = self.access_token(credentials).await?;
-        Ok(self
-            .http
-            .request(method, format!("{}/{path}", self.url))
-            .header("apikey", &self.key)
-            .bearer_auth(token))
+        request: impl Fn(reqwest::RequestBuilder) -> reqwest::RequestBuilder,
+    ) -> Result<reqwest::Response, SupabaseError> {
+        let mut retried = false;
+        loop {
+            let token = self.access_token().await?;
+            let call = self
+                .http
+                .request(method.clone(), format!("{}/{path}", self.url))
+                .header("apikey", &self.key)
+                .bearer_auth(&token);
+            match answered(request(call)).await {
+                Err(SupabaseError::Refused {
+                    status: StatusCode::UNAUTHORIZED,
+                    ..
+                }) if !retried => {
+                    self.session.turned_down(&token).await;
+                    retried = true;
+                }
+                answer => return answer,
+            }
+        }
     }
 
     /// Has the relay push this device's FCM token for the topics it
     /// follows: the one token of its key, replacing any before.
-    pub async fn register_push_token(
-        &self,
-        credentials: &Credentials,
-        fcm_token: &str,
-    ) -> Result<(), SupabaseError> {
-        let upsert = self
-            .signed_in(reqwest::Method::POST, "rest/v1/push_tokens", credentials)
-            .await?
-            .header("Prefer", "resolution=merge-duplicates,return=minimal")
-            .json(&json!({
-                "public_key": credentials.verifying_key().to_hex(),
-                "fcm_token": fcm_token,
-                "updated_at": "now",
-            }));
-        answered(upsert).await?;
+    pub async fn register_push_token(&self, fcm_token: &str) -> Result<(), SupabaseError> {
+        let row = json!({
+            "public_key": self.credentials.verifying_key().to_hex(),
+            "fcm_token": fcm_token,
+        });
+        self.signed_in(reqwest::Method::POST, "rest/v1/push_tokens", |call| {
+            call.header("Prefer", "resolution=merge-duplicates,return=minimal")
+                .json(&row)
+        })
+        .await?;
         Ok(())
     }
 
     /// Stops the relay pushing to this device: with notifications off, it
     /// keeps no token for it.
-    pub async fn unregister_push_token(
-        &self,
-        credentials: &Credentials,
-    ) -> Result<(), SupabaseError> {
-        let key = credentials.verifying_key().to_hex();
-        let delete = self
-            .signed_in(
-                reqwest::Method::DELETE,
-                &format!("rest/v1/push_tokens?public_key=eq.{key}"),
-                credentials,
-            )
+    pub async fn unregister_push_token(&self) -> Result<(), SupabaseError> {
+        let key = self.credentials.verifying_key().to_hex();
+        let path = format!("rest/v1/push_tokens?public_key=eq.{key}");
+        self.signed_in(reqwest::Method::DELETE, &path, |call| call)
             .await?;
-        answered(delete).await?;
         Ok(())
     }
 
@@ -220,20 +214,17 @@ impl Supabase {
     /// whatever it followed there before and is not among them is dropped.
     pub async fn set_push_subscriptions(
         &self,
-        credentials: &Credentials,
         network: &NetworkId,
         topics: impl IntoIterator<Item = TopicId>,
     ) -> Result<(), SupabaseError> {
         let topics: Vec<String> = topics.into_iter().map(|topic| topic.to_string()).collect();
-        let call = self
-            .signed_in(
-                reqwest::Method::POST,
-                "rest/v1/rpc/set_push_subscriptions",
-                credentials,
-            )
-            .await?
-            .json(&json!({ "network": network.to_string(), "topics": topics }));
-        answered(call).await?;
+        let arguments = json!({ "network": network.to_string(), "topics": topics });
+        self.signed_in(
+            reqwest::Method::POST,
+            "rest/v1/rpc/set_push_subscriptions",
+            |call| call.json(&arguments),
+        )
+        .await?;
         Ok(())
     }
 
@@ -345,23 +336,21 @@ impl OperationRelay for Supabase {
 
     async fn store(
         &self,
-        storer: &Storer,
+        network: &NetworkId,
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error> {
         let mut refused = Vec::new();
         for request in in_requests(&operations) {
-            let call = self
+            let body = json!({ "operations": request, "network": network.to_string() });
+            let answer: StoreAnswer = self
                 .signed_in(
                     reqwest::Method::POST,
                     "functions/v1/store-operations",
-                    &storer.credentials,
+                    |call| call.json(&body),
                 )
                 .await?
-                .json(&json!({
-                    "operations": request,
-                    "network": storer.network.to_string(),
-                }));
-            let answer: StoreAnswer = answered(call).await?.json().await?;
+                .json()
+                .await?;
             refused.extend(answer.refused);
         }
         Ok(refused)

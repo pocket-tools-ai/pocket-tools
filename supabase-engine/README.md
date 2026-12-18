@@ -26,8 +26,11 @@ as the recipes in `supabase.just` and the root `justfile` do.
 A device signs in with its p2panda key through Supabase Auth's Sign in with
 Solana: both are ed25519 over the raw message, so the key, written in base58,
 is the wallet address. The session's user carries the key as
-`user_metadata.address`, which the row-level security of the push tables and
-the store-operations function read. See `crates/supabase-relay/src/sign_in.rs`.
+its Web3 identity, which the push tables' row-level security reads; the
+gateway checks the session for store-operations (`verify_jwt`), and the
+function that it is a Web3 sign-in's. One session per device, signed in for
+again when it runs out or Auth turns it down. See
+`crates/supabase-relay/src/sign_in.rs`.
 
 ## Push notifications
 

@@ -4,6 +4,7 @@
 // the tool what to show, or drops it.
 
 import { encodeBase64Url } from "jsr:@std/encoding@1/base64url";
+import { asService } from "./service.ts";
 
 export type Stored = { topic: string; log: string; seq: number; hash: string };
 
@@ -102,43 +103,17 @@ export function message(fcmToken: string, network: string, stored: Stored) {
   };
 }
 
-type Target = { public_key: string; fcm_token: string };
+// One device to wake for one operation stored.
+type Target = Stored & { public_key: string; fcm_token: string };
 
-async function asService(path: string, body: object): Promise<Response> {
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  return await fetch(`${Deno.env.get("SUPABASE_URL")}${path}`, {
-    method: "POST",
-    headers: {
-      apikey: key,
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
-  });
-}
-
-// Every subscriber of the operation's topic in `network` but its author.
-async function targets(network: string, stored: Stored): Promise<Target[]> {
-  const [author] = stored.log.split(".");
-  const answer = await asService("/rest/v1/rpc/push_targets", {
-    network,
-    topic: stored.topic,
-    author,
-  });
-  if (!answer.ok) throw new Error(`no push targets: ${await answer.text()}`);
-  return await answer.json();
-}
-
-// A token FCM no longer knows is the device's no more.
-async function forget(target: Target) {
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-  const url = new URL(`${Deno.env.get("SUPABASE_URL")}/rest/v1/push_tokens`);
-  url.searchParams.set("public_key", `eq.${target.public_key}`);
-  url.searchParams.set("fcm_token", `eq.${target.fcm_token}`);
-  await fetch(url, {
-    method: "DELETE",
-    headers: { apikey: key, Authorization: `Bearer ${key}` },
-  });
+async function rpc(name: string, args: object): Promise<Response> {
+  const answer = await asService(
+    `/rest/v1/rpc/${name}`,
+    JSON.stringify(args),
+    "application/json",
+  );
+  if (!answer.ok) throw new Error(`${name}: ${await answer.text()}`);
+  return answer;
 }
 
 // At most this many sends at once, so a busy topic does not exhaust the
@@ -148,37 +123,40 @@ const AT_ONCE = 50;
 export async function pushStored(network: string, stored: Stored[]) {
   const account = serviceAccount();
   if (!account || stored.length === 0) return;
-  const sends: (() => Promise<void>)[] = [];
-  for (const operation of stored) {
-    for (const target of await targets(network, operation)) {
-      sends.push(async () => {
-        const answer = await fetch(
-          `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,
-          {
-            method: "POST",
-            headers: {
-              Authorization: `Bearer ${await token(account)}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              message: message(target.fcm_token, network, operation),
-            }),
-          },
-        );
-        if (answer.ok) {
-          await answer.body?.cancel();
-          return;
-        }
-        const failed = await answer.text();
-        if (answer.status === 404 || failed.includes("UNREGISTERED")) {
-          await forget(target);
-        } else {
-          console.warn(`push to ${target.public_key} failed: ${failed}`);
-        }
-      });
+  // Every other subscriber of each operation's topic, in one query.
+  const targets: Target[] =
+    await (await rpc("push_targets", { network, stored }))
+      .json();
+  const send = async (target: Target) => {
+    const answer = await fetch(
+      `https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${await token(account)}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: message(target.fcm_token, network, target),
+        }),
+      },
+    );
+    if (answer.ok) {
+      await answer.body?.cancel();
+      return;
     }
-  }
-  for (let i = 0; i < sends.length; i += AT_ONCE) {
-    await Promise.allSettled(sends.slice(i, i + AT_ONCE).map((send) => send()));
+    const failed = await answer.text();
+    // A token FCM no longer knows is the device's no more.
+    if (answer.status === 404 || failed.includes("UNREGISTERED")) {
+      await (await rpc("forget_push_token", {
+        key: target.public_key,
+        token: target.fcm_token,
+      })).body?.cancel();
+    } else {
+      console.warn(`push to ${target.public_key} failed: ${failed}`);
+    }
+  };
+  for (let i = 0; i < targets.length; i += AT_ONCE) {
+    await Promise.allSettled(targets.slice(i, i + AT_ONCE).map(send));
   }
 }

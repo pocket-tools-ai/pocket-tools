@@ -41,9 +41,9 @@ in.
      (`supabase db reset --linked`), which empties the relay;
    - `supabase functions deploy store-operations` and
      `supabase functions deploy store-blob`: upload the functions with
-     `verify.wasm`, and without checking for a JWT, as
-     `supabase-engine/supabase/config.toml` says, since devices call them with the
-     publishable key.
+     `verify.wasm`, as `supabase-engine/supabase/config.toml` says:
+     store-operations only for a device's session token, which the gateway
+     checks, and store-blob for the publishable key alone.
 
    The functions reach the database and the bucket with the `SUPABASE_URL`
    and `SUPABASE_SERVICE_ROLE_KEY` Supabase gives every function. Deploy the

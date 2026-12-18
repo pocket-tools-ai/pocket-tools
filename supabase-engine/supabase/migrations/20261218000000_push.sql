@@ -69,6 +69,20 @@ create table public.push_subscriptions (
 
 create index push_subscriptions_of_key on public.push_subscriptions (public_key);
 
+-- A token is as fresh as its last registration, which may replace it.
+create function public.push_token_updated() returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    new.updated_at := now();
+    return new;
+end;
+$$;
+
+create trigger push_token_updated before update on public.push_tokens
+    for each row execute function public.push_token_updated();
+
 alter table public.push_tokens enable row level security;
 alter table public.push_subscriptions enable row level security;
 
@@ -105,24 +119,40 @@ $$;
 revoke all on function public.set_push_subscriptions(text, jsonb) from public, anon;
 grant execute on function public.set_push_subscriptions(text, jsonb) to authenticated;
 
--- Who to push for operations just stored in `topic` of `network`: every
--- subscriber with a token, but `author`. Only the Edge Function asks.
-create function public.push_targets(network text, topic text, author text)
-returns table (public_key text, fcm_token text)
+-- Who to push for `stored`, the operations store-operations just stored in
+-- `network`, each `{ topic, log, seq, hash }` as `store_operations` gives
+-- them: for each, every subscriber of its topic with a token, but its author
+-- (the key before the dot of `log`). Only the Edge Function asks.
+create function public.push_targets(network text, stored jsonb)
+returns table (public_key text, fcm_token text, topic text, log text, seq bigint, hash text)
 language sql
 stable
 set search_path = ''
 as $$
-    select s.public_key, t.fcm_token
-    from public.push_subscriptions s
-    join public.push_tokens t on t.public_key = s.public_key
-    where s.network_id = push_targets.network
-      and s.topic_id = push_targets.topic
-      and s.public_key <> push_targets.author;
+    select s.public_key, t.fcm_token, o.topic, o.log, o.seq, o.hash
+    from jsonb_to_recordset(push_targets.stored)
+        as o (topic text, log text, seq bigint, hash text)
+    join public.push_subscriptions s
+      on s.network_id = push_targets.network
+     and s.topic_id = o.topic
+     and s.public_key <> split_part(o.log, '.', 1)
+    join public.push_tokens t on t.public_key = s.public_key;
 $$;
 
-revoke all on function public.push_targets(text, text, text) from public, anon, authenticated;
-grant execute on function public.push_targets(text, text, text) to service_role;
+revoke all on function public.push_targets(text, jsonb) from public, anon, authenticated;
+grant execute on function public.push_targets(text, jsonb) to service_role;
+
+-- Drops a token FCM no longer knows, unless the key registered another since.
+create function public.forget_push_token(key text, token text) returns void
+language sql
+set search_path = ''
+as $$
+    delete from public.push_tokens
+    where public_key = forget_push_token.key and fcm_token = forget_push_token.token;
+$$;
+
+revoke all on function public.forget_push_token(text, text) from public, anon, authenticated;
+grant execute on function public.forget_push_token(text, text) to service_role;
 
 -- Same as before, but the answer also says what this call stored, so that
 -- only operations the relay did not hold set off pushes: `{ refused, stored }`,

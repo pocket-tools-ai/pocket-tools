@@ -11,7 +11,6 @@ use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::sync::broadcast;
 use tool::{Author, Notification, OpHash, Tool, TopicId, api::NewOperations};
-use tool_relay::Storer;
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
@@ -164,13 +163,9 @@ impl ToolNode {
                 topics: topics.clone(),
                 spaces: spaces.clone(),
             };
-            let storer = Storer {
-                credentials: credentials.clone(),
-                network: store.tool().network_id(),
-            };
             NodeRelay::start(
                 relays.operations,
-                storer,
+                store.tool().network_id(),
                 &logs,
                 synced,
                 store.events(),

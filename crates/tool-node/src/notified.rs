@@ -41,26 +41,38 @@ impl NotifiedOperations {
         .execute(&pool)
         .await
         .map_err(ToolNodeError::database)?;
+        // A push for an operation comes within days of it, if at all.
+        sqlx::query("DELETE FROM notified_operations WHERE notified_at < ?")
+            .bind(now_millis() - KEPT.as_millis() as i64)
+            .execute(&pool)
+            .await
+            .map_err(ToolNodeError::database)?;
         Ok(NotifiedOperations { pool })
     }
 
     /// Records that `hash` is being shown. True if nothing had shown it yet,
     /// so the caller shows it; false if another path did.
     pub async fn first_to_show(&self, hash: &OpHash) -> Result<bool, ToolNodeError> {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_millis() as i64;
         let inserted = sqlx::query(
             "INSERT OR IGNORE INTO notified_operations (hash, notified_at) VALUES (?, ?)",
         )
         .bind(hash.as_bytes().as_slice())
-        .bind(now)
+        .bind(now_millis())
         .execute(&self.pool)
         .await
         .map_err(ToolNodeError::database)?;
         Ok(inserted.rows_affected() == 1)
     }
+}
+
+/// How long an operation is remembered as shown.
+const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+
+fn now_millis() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as i64
 }
 
 #[cfg(test)]

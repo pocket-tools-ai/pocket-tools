@@ -45,6 +45,15 @@ const CHANGES = {
 			'export function validate(op {\n\treturn true;\n}\n',
 		);
 	},
+	'notifying-list': tool => {
+		rename(tool, 'Compra avisadora');
+		// Tells everyone else what was added, and opens the list on a tap.
+		write(
+			tool,
+			'topics/items/ops/add-item/notify.js',
+			"export function notify(op) {\n\treturn { title: 'Compra', body: op.payload.text, route: '/llista' };\n}\n",
+		);
+	},
 	'secret-lists': tool => {
 		rename(tool, 'Llistes secretes');
 		// Beside the shopping list's tile in the launcher's screenshots.

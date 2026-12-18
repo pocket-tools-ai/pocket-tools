@@ -11,7 +11,7 @@ use std::{collections::BTreeMap, fmt, str::FromStr, sync::Arc};
 
 use bytes::Bytes;
 use p2panda::{
-    Credentials, Hash, Topic, VerifyingKey,
+    Hash, Topic, VerifyingKey,
     operation::{LogId, Operation},
 };
 pub use p2panda_core::SeqNum;
@@ -157,22 +157,14 @@ pub trait OperationRelay: Send + Sync + 'static {
 
     /// Keeps the operations of each topic, each log in order; what the
     /// relay holds already stays as it is. Gives the logs it turned down.
-    /// The device stores as `storer`: signed in with its key, for the
-    /// tool's network, whose other devices that follow a topic the relay
-    /// may wake for what it did not hold.
+    /// The operations are of the tool whose network is `network`: the
+    /// relay may wake that network's other devices that follow a topic for
+    /// what it did not hold.
     async fn store(
         &self,
-        storer: &Storer,
+        network: &NetworkId,
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error>;
-}
-
-/// Who stores operations in a relay: the device, by its key, for one tool's
-/// network.
-#[derive(Clone)]
-pub struct Storer {
-    pub credentials: Credentials,
-    pub network: NetworkId,
 }
 
 /// Where blobs are kept, each in its verified streaming (BAO) encoding: the
