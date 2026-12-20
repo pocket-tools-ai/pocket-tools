@@ -16,7 +16,7 @@ use p2panda::{
 };
 pub use p2panda_core::SeqNum;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use tool::BlobHash;
+use tool::{BlobHash, NetworkId};
 
 /// One author's log, written `<author>.<log id>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -157,8 +157,12 @@ pub trait OperationRelay: Send + Sync + 'static {
 
     /// Keeps the operations of each topic, each log in order; what the
     /// relay holds already stays as it is. Gives the logs it turned down.
+    /// The operations are of the tool whose network is `network`: the
+    /// relay may wake that network's other devices that follow a topic for
+    /// what it did not hold.
     async fn store(
         &self,
+        network: &NetworkId,
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error>;
 }

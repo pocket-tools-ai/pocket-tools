@@ -2,7 +2,12 @@
 //! `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_KEY=<publishable key>
 //! cargo nextest run -p supabase-relay --run-ignored ignored-only`.
 
-use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::Path,
+    sync::Arc,
+    time::Duration,
+};
 
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use iroh_blobs::protocol::ChunkRanges;
@@ -14,7 +19,7 @@ use p2panda_core::Body;
 use reqwest::StatusCode;
 use serde_json::json;
 use supabase_relay::{BlobRefusal, Supabase, SupabaseError};
-use tool::{Author, BlobHash, GenesisNonce, Tool, ToolBundle};
+use tool::{Author, BlobHash, GenesisNonce, NetworkId, Tool, ToolBundle, TopicId};
 use tool_node::{
     Blobs, Credentials, ToolNode, ToolNodeConfig,
     testing::{ops_in, until},
@@ -24,10 +29,24 @@ use tool_relay::{
     Wanted, testing::log_of,
 };
 
-fn supabase() -> Supabase {
+/// As a device signed in with `credentials`.
+fn supabase_as(credentials: Credentials) -> Supabase {
     let url = std::env::var("SUPABASE_URL").expect("SUPABASE_URL is set");
     let key = std::env::var("SUPABASE_KEY").expect("SUPABASE_KEY is set");
-    Supabase::new(&url, &key)
+    Supabase::new(&url, &key, credentials)
+}
+
+/// As the one device the tests share. Each test has a client of its own,
+/// whose connections live in that test's runtime, so each signs in: the
+/// local project lets an address do so often enough (config.toml).
+fn supabase() -> Supabase {
+    static DEVICE: std::sync::OnceLock<Credentials> = std::sync::OnceLock::new();
+    supabase_as(DEVICE.get_or_init(Credentials::generate).clone())
+}
+
+/// The tool's network the tests store for.
+fn network() -> NetworkId {
+    NetworkId::from([7; 32])
 }
 
 /// Different on every run, as the bucket keeps what it gets.
@@ -56,9 +75,11 @@ async fn encoded(bytes: Vec<u8>) -> (BlobHash, Vec<u8>) {
 }
 
 async fn post_bypassing_the_client(path: &str, body: reqwest::Body) -> reqwest::Response {
+    let token = supabase().access_token().await.unwrap();
     reqwest::Client::new()
         .post(format!("{}/{path}", std::env::var("SUPABASE_URL").unwrap()))
         .header("apikey", std::env::var("SUPABASE_KEY").unwrap())
+        .bearer_auth(token)
         .header("Content-Type", "application/json")
         .body(body)
         .send()
@@ -208,10 +229,10 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
     let mut forged = log_of(&SigningKey::generate(), topic, 1).remove(0);
     forged.header.verifying_key = marta.verifying_key();
     let refused = supabase
-        .store(BTreeMap::from([(
-            topic,
-            vec![martas[0].clone(), forged, peres[0].clone()],
-        )]))
+        .store(
+            &network(),
+            BTreeMap::from([(topic, vec![martas[0].clone(), forged, peres[0].clone()])]),
+        )
         .await
         .unwrap();
     assert_eq!(
@@ -235,7 +256,7 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
     let another_body =
         Operation::from_parts(martas[1].header.clone(), Some(Body::from_bytes(b"junk")));
     let refused = supabase
-        .store(BTreeMap::from([(topic, vec![another_body])]))
+        .store(&network(), BTreeMap::from([(topic, vec![another_body])]))
         .await
         .unwrap();
     assert_eq!(refused[0].refusal, Refusal::NotItsBody { seq: 1 });
@@ -247,7 +268,7 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
     tampered[last] ^= 1;
     let answer = post_json_bypassing_the_client(
         "functions/v1/store-operations",
-        json!({ "operations": { topic.to_hex(): [
+        json!({ "network": network().to_string(), "operations": { topic.to_hex(): [
             { "header": BASE64.encode(&tampered), "body": null },
         ] } }),
     )
@@ -258,7 +279,7 @@ async fn a_log_not_signed_by_its_author_is_refused_and_the_others_kept() {
     let unreadable = &martas[0].header.encode()[..8];
     let answer = post_json_bypassing_the_client(
         "functions/v1/store-operations",
-        json!({ "operations": { topic.to_hex(): [
+        json!({ "network": network().to_string(), "operations": { topic.to_hex(): [
             { "header": BASE64.encode(unreadable), "body": null },
         ] } }),
     )
@@ -273,7 +294,7 @@ async fn an_operation_of_another_topic_is_refused() {
     let (written_in, replayed_in) = (Topic::random(), Topic::random());
     let log = log_of(&SigningKey::generate(), written_in, 1);
     let refused = supabase
-        .store(BTreeMap::from([(replayed_in, log.clone())]))
+        .store(&network(), BTreeMap::from([(replayed_in, log.clone())]))
         .await
         .unwrap();
     assert_eq!(
@@ -299,7 +320,7 @@ async fn an_operation_is_kept_where_its_header_says() {
     };
     let answer = post_json_bypassing_the_client(
         "functions/v1/store-operations",
-        json!({ "operations": { topic.to_hex(): [{
+        json!({ "network": network().to_string(), "operations": { topic.to_hex(): [{
             "log": elsewhere.to_string(),
             "seq": 7,
             "header": BASE64.encode(first.header.encode()),
@@ -322,7 +343,7 @@ async fn a_log_is_kept_without_gaps_or_forks() {
     let log = log_of(&marta, topic, 4);
     let store = async |operations: Vec<Operation>| {
         supabase
-            .store(BTreeMap::from([(topic, operations)]))
+            .store(&network(), BTreeMap::from([(topic, operations)]))
             .await
             .unwrap()
     };
@@ -404,7 +425,7 @@ async fn a_push_longer_than_one_request_is_kept_whole() {
     let log = log_of(&SigningKey::generate(), topic, 2500);
     let author_log = tool_relay::log(&log[0]);
     let refused = supabase()
-        .store(BTreeMap::from([(topic, log)]))
+        .store(&network(), BTreeMap::from([(topic, log)]))
         .await
         .unwrap();
     assert!(refused.is_empty());
@@ -538,4 +559,151 @@ async fn a_link_installs_a_bundle_from_the_bucket() {
         .await
         .unwrap();
     assert_eq!(fetched.hash(), bundle);
+}
+
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn only_a_device_signed_in_with_its_key_stores() {
+    let topic = Topic::random();
+    let log = log_of(&SigningKey::generate(), topic, 1);
+    let answer = reqwest::Client::new()
+        .post(format!(
+            "{}/functions/v1/store-operations",
+            std::env::var("SUPABASE_URL").unwrap()
+        ))
+        .header("apikey", std::env::var("SUPABASE_KEY").unwrap())
+        .json(&json!({
+            "network": network().to_string(),
+            "operations": { topic.to_hex(): [{
+                "header": BASE64.encode(log[0].header.encode()),
+                "body": log[0].body.as_ref().map(|body| BASE64.encode(body.as_bytes())),
+            }] },
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(answer.status(), StatusCode::UNAUTHORIZED);
+    assert!(held(topic).await.is_none());
+}
+
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn a_device_registers_what_it_is_pushed_for() {
+    let supabase = supabase_as(Credentials::generate());
+    let (kept, removed) = (NetworkId::from([9; 32]), NetworkId::from([10; 32]));
+    let (one, other) = (TopicId::from([1; 32]), TopicId::from([2; 32]));
+
+    supabase.register_push_token("a token").await.unwrap();
+    supabase.register_push_token("a newer token").await.unwrap();
+    supabase
+        .set_push_subscriptions(&HashMap::from([
+            (kept, vec![one, other]),
+            (removed, vec![one]),
+        ]))
+        .await
+        .unwrap();
+    // The tool of `removed` is gone: it is named no more.
+    supabase
+        .set_push_subscriptions(&HashMap::from([(kept, vec![other])]))
+        .await
+        .unwrap();
+    let token = supabase.access_token().await.unwrap();
+    let rows: Vec<serde_json::Value> = reqwest::Client::new()
+        .get(format!(
+            "{}/rest/v1/push_subscriptions?select=network_id,topic_id",
+            std::env::var("SUPABASE_URL").unwrap()
+        ))
+        .header("apikey", std::env::var("SUPABASE_KEY").unwrap())
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        rows,
+        [json!({ "network_id": kept.to_string(), "topic_id": other.to_string() })]
+    );
+    supabase.unregister_push_token().await.unwrap();
+
+    // Another key's rows are out of reach: writing one is refused.
+    let answer = reqwest::Client::new()
+        .post(format!(
+            "{}/rest/v1/push_tokens",
+            std::env::var("SUPABASE_URL").unwrap()
+        ))
+        .header("apikey", std::env::var("SUPABASE_KEY").unwrap())
+        .bearer_auth(token)
+        .json(&json!({
+            "public_key": Credentials::generate().verifying_key().to_hex(),
+            "fcm_token": "not mine",
+        }))
+        .send()
+        .await
+        .unwrap();
+    assert!(answer.status().is_client_error(), "{answer:?}");
+}
+
+/// The Auth user a device signed in as: the `sub` of its token.
+async fn user_of(supabase: &Supabase) -> String {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    let token = supabase.access_token().await.unwrap();
+    let claims = URL_SAFE_NO_PAD
+        .decode(token.split('.').nth(1).unwrap())
+        .unwrap();
+    let claims: serde_json::Value = serde_json::from_slice(&claims).unwrap();
+    claims["sub"].as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn an_operation_is_pushed_to_every_follower_but_its_author_and_its_uploader() {
+    let network = NetworkId::from([11; 32]);
+    let topic = TopicId::from(<[u8; 32]>::try_from(unique_bytes(32)).unwrap());
+    let [author, uploader, follower] = [(); 3].map(|()| Credentials::generate());
+    for (credentials, token) in [
+        (&author, "author's"),
+        (&uploader, "uploader's"),
+        (&follower, "follower's"),
+    ] {
+        let device = supabase_as(credentials.clone());
+        device.register_push_token(token).await.unwrap();
+        device
+            .set_push_subscriptions(&HashMap::from([(network, vec![topic])]))
+            .await
+            .unwrap();
+    }
+
+    // As store-operations asks, with the key only the Edge Functions hold.
+    let secret = std::env::var("SUPABASE_SECRET_KEY").expect("SUPABASE_SECRET_KEY is set");
+    let targets: Vec<serde_json::Value> = reqwest::Client::new()
+        .post(format!(
+            "{}/rest/v1/rpc/push_targets",
+            std::env::var("SUPABASE_URL").unwrap()
+        ))
+        .header("apikey", secret)
+        .json(&json!({
+            "network": network.to_string(),
+            "uploader": user_of(&supabase_as(uploader.clone())).await,
+            "stored": [{
+                "topic": topic.to_string(),
+                "log": format!("{}.{}", author.verifying_key().to_hex(), "00".repeat(32)),
+                "seq": 0,
+                "hash": "11".repeat(32),
+            }],
+        }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let tokens: Vec<&str> = targets
+        .iter()
+        .map(|target| target["fcm_token"].as_str().unwrap())
+        .collect();
+    assert_eq!(tokens, ["follower's"]);
 }

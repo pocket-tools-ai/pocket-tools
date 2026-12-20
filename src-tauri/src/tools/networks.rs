@@ -12,7 +12,7 @@ use tokio::{
     sync::{broadcast::error::RecvError, watch},
     task::JoinHandle,
 };
-use tool::{NetworkId, Notification, Tool};
+use tool::{NetworkId, Notification, OpHash, Tool};
 use tool_node::{NodeEvent, ToolNode, ToolNodeConfig, Update};
 use tool_store::StoreEvent;
 
@@ -25,15 +25,20 @@ const DELIVERY_LIMIT: Duration = Duration::from_secs(30);
 const EXIT_LIMIT: Duration = Duration::from_secs(3);
 
 /// What the network of an open tool says.
-pub struct HeardFromTool {
+pub struct ToolEvent {
     pub tool_id: NetworkId,
     pub said: ToolSaid,
 }
 
 pub enum ToolSaid {
     Event(NodeEvent),
-    /// For an operation someone else wrote, as the tool's `notify.js` shows it.
-    Notification(Notification),
+    /// For an operation someone else wrote, as the tool's `notify.js` shows
+    /// it. Recorded as shown only by whoever shows it: a push's handler, with
+    /// no app to show what a tool's network says, is not beaten to it.
+    Notification {
+        hash: OpHash,
+        notification: Notification,
+    },
 }
 
 // Each network is locked on its own: opening one, or waiting for one to
@@ -147,7 +152,7 @@ impl Tools {
     /// Runs `work` on the node of `tool`'s network: the one that is open if
     /// the tool is, or one opened for the occasion, which then delivers what
     /// it published and closes.
-    pub(super) async fn with_node<T>(
+    pub(crate) async fn with_node<T>(
         &self,
         tool: Arc<Tool>,
         work: impl AsyncFnOnce(&ToolNode) -> T,
@@ -297,6 +302,7 @@ impl Tools {
             return;
         };
         let has_relay = self.relays.is_some();
+        let nodes_closed = self.nodes_closed.clone();
         network.leaving = Some(tokio::spawn(async move {
             // Without a relay, there is nobody to deliver to.
             if has_relay {
@@ -306,6 +312,7 @@ impl Tools {
             }
             // Only now: until it closes, it may still hear of change requests.
             open.listening.abort();
+            nodes_closed.send_replace(());
         }));
     }
 
@@ -344,9 +351,9 @@ impl Tools {
                         let known = lengths.insert(log, grown.log.length).unwrap_or(0);
                         match node.notifications(grown, known) {
                             Ok(shown) => {
-                                for notification in shown {
-                                    let said = ToolSaid::Notification(notification);
-                                    let _ = tools.heard.send(HeardFromTool { tool_id, said });
+                                for (hash, notification) in shown {
+                                    let said = ToolSaid::Notification { hash, notification };
+                                    let _ = tools.tool_events.send(ToolEvent { tool_id, said });
                                 }
                             }
                             Err(error) => log::warn!("{tool_id} can't notify: {error}"),
@@ -354,7 +361,7 @@ impl Tools {
                     }
                     // Nobody may be showing tools, as in tests.
                     let said = ToolSaid::Event(event);
-                    let _ = tools.heard.send(HeardFromTool { tool_id, said });
+                    let _ = tools.tool_events.send(ToolEvent { tool_id, said });
                 }
                 let event = tokio::select! {
                     event = events.recv() => event,

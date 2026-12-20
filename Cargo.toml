@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/*", "src-tauri"]
+members = ["crates/*", "supabase-engine/crates/*", "src-tauri"]
 resolver = "2"
 
 [workspace.dependencies]
@@ -21,7 +21,7 @@ tool-fuzzer = { path = "crates/tool-fuzzer" }
 tool-editor = { path = "crates/tool-editor" }
 tool-frame = { path = "crates/tool-frame" }
 tool-viewer = { path = "crates/tool-viewer" }
-supabase-relay = { path = "crates/supabase-relay" }
+supabase-relay = { path = "supabase-engine/crates/supabase-relay" }
 
 # The Dash Chat fork of p2panda (upstream 0.8.1 plus Dash Chat's patches), at
 # the revision Dash Chat's p2panda-spaces-refactor branch pins.

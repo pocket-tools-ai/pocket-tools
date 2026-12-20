@@ -10,7 +10,7 @@ use p2panda::{Credentials, RelayUrl, network::MdnsDiscoveryMode, node::AckPolicy
 use p2panda_store::SqliteStore;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use tokio::sync::broadcast;
-use tool::{Author, Notification, Tool, TopicId, api::NewOperations};
+use tool::{Author, Notification, OpHash, Tool, TopicId, api::NewOperations};
 use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 
 use crate::{
@@ -57,6 +57,12 @@ pub struct ToolNode {
     /// Only with an iroh relay to dial them through.
     dialing_authors: Option<Task>,
     pool: sqlx::SqlitePool,
+}
+
+/// The topics this device is subscribed to in the tool whose node keeps its
+/// data in `dir`, read without opening the node.
+pub fn subscribed_topics_in(dir: &Path) -> Result<Vec<TopicId>, StoreError> {
+    tool_store::subscribed_ids_in(&dir.join(DATA_DATABASE))
 }
 
 fn open_store(tool: Arc<Tool>, dir: &Path) -> Result<ToolStore, ToolNodeError> {
@@ -165,6 +171,7 @@ impl ToolNode {
             };
             NodeRelay::start(
                 relays.operations,
+                store.tool().network_id(),
                 &logs,
                 synced,
                 store.events(),
@@ -230,6 +237,47 @@ impl ToolNode {
     /// The tool's own topics this device is subscribed to, private or not.
     pub fn list_topics(&self) -> Result<Vec<Topic>, StoreError> {
         self.store.topics.subscribed()
+    }
+
+    /// What the tool's `notify.js` makes of the operation `hash` in
+    /// `topic_id`, once it is valid here: the topic is followed meanwhile,
+    /// so the relay brings it. None for one this device wrote, one in a topic
+    /// it isn't subscribed to, and one `notify.js` passes over or fails on.
+    /// Never resolves while the operation doesn't arrive: the caller sets
+    /// how long to wait.
+    pub async fn notification_once_valid(
+        &self,
+        topic_id: &TopicId,
+        hash: &OpHash,
+    ) -> Result<Option<Notification>, ToolNodeError> {
+        // Listening before following, so nothing in between is missed.
+        let mut events = self.store.events();
+        let subscribed = self.list_topics()?;
+        let Some(topic) = subscribed.into_iter().find(|topic| topic.id() == *topic_id) else {
+            return Ok(None);
+        };
+        match topic {
+            Topic::Open { .. } => drop(self.topics.open(&topic).await?),
+            Topic::Space { .. } => drop(self.spaces.wait_to_join(&topic).await?),
+        }
+        let me = self.author();
+        loop {
+            if let Some(op) = self.store.valid_op(topic_id, hash)? {
+                if op.written.author == me {
+                    return Ok(None);
+                }
+                return Ok(match self.store.notification(topic_id, &op, &me)? {
+                    Ok(notification) => notification,
+                    Err(failed) => {
+                        log::warn!("{} {failed}", self.tool().manifest.name);
+                        None
+                    }
+                });
+            }
+            if let Err(broadcast::error::RecvError::Closed) = events.recv().await {
+                std::future::pending::<()>().await;
+            }
+        }
     }
 
     /// Opens the topic of this type and key, the same one on every device.
@@ -313,13 +361,14 @@ impl ToolNode {
     }
 
     /// What the tool shows as notifications of the operations a log just
-    /// got past the first `known`, as its `notify.js` says: none of this
+    /// got past the first `known`, as its `notify.js` says, each with the
+    /// operation's hash, under which it is recorded as shown: none of this
     /// device's own.
     pub fn notifications(
         &self,
         grown: &NewOperations,
         known: u64,
-    ) -> Result<Vec<Notification>, StoreError> {
+    ) -> Result<Vec<(OpHash, Notification)>, StoreError> {
         let me = self.author();
         if grown.log.author == me || grown.log.length <= known {
             return Ok(Vec::new());
@@ -331,7 +380,9 @@ impl ToolNode {
         let mut shown = Vec::new();
         for logged in new {
             match self.store.notification(&grown.topic_id, &logged.op, &me)? {
-                Ok(notification) => shown.extend(notification),
+                Ok(notification) => {
+                    shown.extend(notification.map(|notification| (logged.op.hash, notification)))
+                }
                 // The tool's to fix: the operation stands, unannounced.
                 Err(failed) => log::warn!("{} {failed}", self.tool().manifest.name),
             }

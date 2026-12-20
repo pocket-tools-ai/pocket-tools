@@ -155,7 +155,9 @@ site_url = "http://127.0.0.1:3000"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["https://127.0.0.1:3000"]
+# A device signs its sign-in message for the project's own URL; locally
+# that is reached as localhost, which Sign in with Solana takes over http.
+additional_redirect_urls = ["https://127.0.0.1:3000", "http://localhost:54321", "http://localhost:54321/**"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.
@@ -203,7 +205,10 @@ sign_in_sign_ups = 30
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
 token_verifications = 30
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
-web3 = 30
+# Every device signs in with its key to store, the relay client's tests and
+# every e2e device among them, all from this machine: the hosted project
+# needs its own limit set for devices sharing an address (docs/deploying.md).
+web3 = 300
 
 # Configure one of the supported captcha providers: `hcaptcha`, `turnstile`.
 # [auth.captcha]
@@ -332,7 +337,9 @@ email_optional = false
 # Allow Solana wallet holders to sign in to your project via the Sign in with Solana (SIWS, EIP-4361) standard.
 # You can configure "web3" rate limit in the [auth.rate_limit] section and set up [auth.captcha] if self-hosting.
 [auth.web3.solana]
-enabled = false
+# Devices sign in with their p2panda key: both are ed25519 over the raw
+# message, so the key in base58 is the wallet address (crates/supabase-relay).
+enabled = true
 
 # Use Firebase Auth as a third-party provider alongside Supabase Auth.
 [auth.third_party.firebase]
@@ -409,8 +416,10 @@ s3_secret_key = "env(S3_SECRET_KEY)"
 
 # Reached with the publishable key, which is not a JWT; each function checks
 # everything it is sent instead of who sends it.
+# Devices store signed in with their key: the gateway checks the session's
+# token, and the function that it is a signed-in user's, not the anon key's.
 [functions.store-operations]
-verify_jwt = false
+verify_jwt = true
 static_files = ["./functions/_shared/verify.wasm"]
 
 [functions.store-blob]

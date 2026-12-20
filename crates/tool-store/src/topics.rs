@@ -1,9 +1,9 @@
 //! The tool's own topics this device is subscribed to: the ones its rules
 //! name.
 
-use std::sync::Arc;
+use std::{path::Path, sync::Arc};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use tool::{Tool, TopicId, UnknownOpType};
 
@@ -168,4 +168,17 @@ pub(crate) fn topic_type(
         .prepare_cached("SELECT topic_type FROM topics WHERE topic = ?1")?
         .query_row([topic.to_string()], |row| row.get(0))
         .optional()?)
+}
+
+/// Every topic subscribed to in the tool's database at `path`, read apart
+/// from its store, so a tool that isn't open needn't be: none before the
+/// tool first opened.
+pub fn subscribed_ids_in(path: &Path) -> Result<Vec<TopicId>, StoreError> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let connection = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    let mut query = connection.prepare("SELECT topic FROM topics ORDER BY position")?;
+    let ids = query.query_map([], |row| hex_column(row, 0))?;
+    Ok(ids.collect::<Result<_, _>>()?)
 }

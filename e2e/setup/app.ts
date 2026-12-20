@@ -1,9 +1,11 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import { type ChildProcess, execFile, spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import path from 'node:path';
+import { promisify } from 'node:util';
 import { remote } from 'webdriverio';
 
 import type { ToolApiForTests } from '../../ui/src/lib/e2e.ts';
+import type { Desktop } from './desktop.ts';
 import { freePort, untilListening } from './ports.ts';
 import type { Relay } from './relay.ts';
 
@@ -46,10 +48,12 @@ export class App {
 	}
 
 	/** `dataDir` is the device: launching again on it is reopening the app.
+	 * `desktop` is the session it runs in, which shows its notifications.
 	 * `args` are what the system passes, such as a link the person opened. */
 	static async launch(
 		dataDir: string,
 		relay: Relay,
+		desktop: Desktop,
 		args: string[] = [],
 	): Promise<App> {
 		const port = await freePort();
@@ -58,6 +62,7 @@ export class App {
 			env: {
 				...process.env,
 				DATA_DIR: dataDir,
+				DBUS_SESSION_BUS_ADDRESS: desktop.busAddress,
 				SUPABASE_URL: relay.url,
 				SUPABASE_KEY: relay.key,
 				TAURI_WEBDRIVER_PORT: String(port),
@@ -94,6 +99,55 @@ export class App {
 			.$(`.page-current${onPage}, .page-current ${onPage}`)
 			.waitForDisplayed({ timeout });
 		await untilRouterSettled(this.browser, timeout);
+	}
+
+	/** As the person switches to the launcher, a tool's window still open
+	 * behind it: the system gives the launcher the focus. */
+	async focusLauncher() {
+		await this.focusWindow('Eines de Butxaca');
+		await this.untilToolFocused(false);
+	}
+
+	/** As the person switches back to the window of the tool named `name`. */
+	async focusTool(name: string) {
+		await this.focusWindow(name);
+		await this.untilToolFocused(true);
+	}
+
+	/** The system tells the app of a change of focus after xdotool returns:
+	 * this waits until the tool's window has heard. */
+	private async untilToolFocused(focused: boolean) {
+		const windows = await this.browser.getWindowHandles();
+		const tool = windows.find(window => window.startsWith('tool-'));
+		if (!tool) throw new Error('no tool has a window open');
+		await this.browser.switchToWindow(tool);
+		try {
+			await this.browser.waitUntil(
+				async () =>
+					(await this.browser.execute(() => document.hasFocus())) === focused,
+				{ timeoutMsg: `the tool's window never had focus ${focused}` },
+			);
+		} finally {
+			await this.browser.switchToWindow('main');
+		}
+	}
+
+	private async focusWindow(title: string) {
+		const run = promisify(execFile);
+		// Both of this app's and of that name: on its own, xdotool takes a
+		// window that meets either.
+		const { stdout } = await run('xdotool', [
+			'search',
+			'--all',
+			'--onlyvisible',
+			'--pid',
+			String(this.process.pid),
+			'--name',
+			`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
+		]);
+		const [window] = stdout.trim().split('\n');
+		if (!window) throw new Error(`the window "${title}" was not found`);
+		await run('xdotool', ['windowfocus', '--sync', window]);
 	}
 
 	$(testId: string) {

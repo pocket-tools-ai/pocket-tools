@@ -1,11 +1,14 @@
 mod app_node;
+mod app_state;
 mod bindings;
 mod changed;
 mod commands;
 mod editors;
 mod filesystem;
 mod links;
+mod logging;
 mod notifications;
+mod opened;
 mod opened_files;
 mod pending_installs;
 mod sharing;
@@ -30,13 +33,14 @@ macro_rules! run_or_build_env {
     };
 }
 
-/// The Supabase project tools sync and share through: its URL and its
-/// publishable key. Set by `just dev` to the local one, and when the app is
-/// built, to the deployed one.
-pub fn supabase() -> Option<supabase_relay::Supabase> {
+/// The Supabase project tools sync and share through, as this device signs
+/// in to it with `credentials`: its URL and its publishable key. Set by
+/// `just dev` to the local one, and when the app is built, to the deployed
+/// one.
+pub fn supabase(credentials: tool_node::Credentials) -> Option<supabase_relay::Supabase> {
     let url = run_or_build_env!("SUPABASE_URL").filter(|url| !url.is_empty())?;
     let key = run_or_build_env!("SUPABASE_KEY").filter(|key| !key.is_empty())?;
-    Some(supabase_relay::Supabase::new(&url, &key))
+    Some(supabase_relay::Supabase::new(&url, &key, credentials))
 }
 
 /// The iroh relay every device homes on, so that tools' nodes reach each
@@ -97,44 +101,48 @@ pub struct GoogleClient {
 
 fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let files = FileSystem::new(app.handle())?;
-    let relays = supabase().map(|supabase| supabase.relays());
-    let (node, blobs) = tauri::async_runtime::block_on(async {
-        let node = app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
-        let blobs = tool_node::Blobs::open(&files.blob_store_dir()).await?;
-        Ok::<_, Box<dyn std::error::Error>>((node, blobs))
-    })?;
+    // A push may have opened it already, in this process.
+    let state = tauri::async_runtime::block_on(app_state::AppState::get_or_open(files))?;
     let sharing = sharing::Sharing::new(
-        blobs.clone(),
-        relays.as_ref().map(|relays| relays.blobs.clone()),
+        state.blobs.clone(),
+        state
+            .supabase
+            .as_ref()
+            .map(|supabase| supabase.relays().blobs),
     );
-    let node = Arc::new(node);
     app.manage(pending_installs::PendingInstalls::default());
+    app.manage(notifications::AskingWhere::default());
     #[cfg(target_os = "linux")]
     app.manage(voice_sound::VoiceSound::default());
     #[cfg(desktop)]
     app.manage(tool_windows::ToolWindows::default());
-    let (tools, mut heard_from_tools) = tools::Tools::new(
-        files.clone(),
-        blobs.clone(),
-        node.clone(),
-        relays,
-        iroh_relay(),
-    );
-    let shown_in = app.handle().clone();
-    tauri::async_runtime::spawn(async move {
-        while let Some(tools::HeardFromTool { tool_id, said }) = heard_from_tools.recv().await {
-            match said {
-                tools::ToolSaid::Event(event) => {
-                    let target = commands::data::Target::Tool(tool_id);
-                    commands::data::emit_heard(&shown_in, &target, event)
-                }
-                tools::ToolSaid::Notification(notification) => {
-                    notifications::show(&shown_in, tool_id, notification).await
+    app.manage(state.tools.clone());
+    app.manage(editors::Editors::default());
+    app.manage(state.node.clone());
+    app.manage(state.notified.clone());
+    app.manage(sharing);
+    app.manage(state.files.clone());
+    // Only now that what they read is managed: a push may have queued tool
+    // events before the app started.
+    if let Some(mut tool_events) = state.take_tool_events() {
+        let shown_in = app.handle().clone();
+        tauri::async_runtime::spawn(async move {
+            while let Some(tools::ToolEvent { tool_id, said }) = tool_events.recv().await {
+                match said {
+                    tools::ToolSaid::Event(event) => {
+                        let target = commands::data::Target::Tool(tool_id);
+                        commands::data::emit_heard(&shown_in, &target, event)
+                    }
+                    tools::ToolSaid::Notification { hash, notification } => {
+                        notifications::show(&shown_in, tool_id, &hash, notification).await
+                    }
                 }
             }
-        }
-    });
-    let mut changes = Box::pin(tools.changes());
+        });
+    }
+    #[cfg(mobile)]
+    notifications::push::keep_registered(app.handle(), state);
+    let mut changes = Box::pin(state.tools.changes());
     let told_in = app.handle().clone();
     tauri::async_runtime::spawn(async move {
         use futures::StreamExt;
@@ -142,11 +150,6 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             changed::tell(&told_in, &changed);
         }
     });
-    app.manage(tools);
-    app.manage(editors::Editors::default());
-    app.manage(node);
-    app.manage(sharing);
-    app.manage(files);
     Ok(())
 }
 
@@ -157,17 +160,7 @@ pub fn run() {
     // cryptography of its own: without this it panics as the window opens.
     let _ = rustls::crypto::ring::default_provider().install_default();
     filesystem::init_data_dir();
-    // To the terminal and to a file in the app's log folder, which `DATA_DIR`
-    // keeps apart per instance.
-    let builder = tauri::Builder::default().plugin(
-        tauri_plugin_log::Builder::new()
-            .level(log::LevelFilter::Info)
-            // iroh and its crates (iroh_gossip, iroh_relay…) log every packet at info.
-            .filter(|metadata| {
-                !metadata.target().starts_with("iroh") || metadata.level() <= log::Level::Warn
-            })
-            .build(),
-    );
+    let builder = tauri::Builder::default();
     #[cfg(all(not(mobile), feature = "webdriver"))]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     #[cfg(feature = "e2e-tests")]
@@ -190,7 +183,7 @@ pub fn run() {
     } else {
         builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
             let cwd = std::path::Path::new(&cwd);
-            opened_files::arrived(app, opened_files::in_args(argv.into_iter().skip(1), cwd));
+            opened::files_arrived(app, opened_files::in_args(argv.into_iter().skip(1), cwd));
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -208,14 +201,14 @@ pub fn run() {
         }
     });
     // Linux and Windows open a file with the app by passing it as an argument.
-    let opened_files = opened_files::OpenedFiles::default();
+    let waiting = opened::Waiting::default();
     if let Ok(cwd) = std::env::current_dir() {
-        opened_files.add(opened_files::in_args(std::env::args().skip(1), &cwd));
+        waiting.add_files(opened_files::in_args(std::env::args().skip(1), &cwd));
     }
     let bindings = bindings::typed();
     let invoke_handler = bindings::invoke_handler(&bindings);
     builder
-        .manage(opened_files)
+        .manage(waiting)
         .plugin(tauri_plugin_fs::init())
         // The tool editor's coding agent calls the agent gateway from the
         // launcher's window, past what a webview may fetch.
@@ -230,6 +223,7 @@ pub fn run() {
         .plugin(tauri_plugin_sharekit::init())
         .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
+            log_where_the_app_does(app.handle())?;
             bindings.mount_events(app);
             // On Linux and Windows the link scheme is registered at run time.
             #[cfg(any(target_os = "linux", windows))]
@@ -239,6 +233,7 @@ pub fn run() {
                     log::error!("Could not register the link scheme: {error}");
                 }
             }
+            opened::keep_what_arrives(app.handle());
             manage_state(app)
         })
         .register_asynchronous_uri_scheme_protocol(
@@ -271,8 +266,24 @@ pub fn run() {
             // How macOS, iOS and Android open a file with the app.
             #[cfg(any(target_os = "macos", mobile))]
             tauri::RunEvent::Opened { urls } => {
-                opened_files::arrived(app, urls);
+                opened::files_arrived(app, urls);
             }
             _ => {}
         });
+}
+
+/// To the terminal and to a file in the app's log folder, which `DATA_DIR`
+/// keeps apart per instance: from now on, instead of wherever a push handled
+/// before the app started logged to (`logging.rs`).
+fn log_where_the_app_does(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let (plugin, level, log) = tauri_plugin_log::Builder::new()
+        .level(log::LevelFilter::Info)
+        // iroh and its crates (iroh_gossip, iroh_relay…) log every packet at info.
+        .filter(|metadata| {
+            !metadata.target().starts_with("iroh") || metadata.level() <= log::Level::Warn
+        })
+        .split(app)?;
+    logging::log_to(level, log);
+    app.plugin(plugin)?;
+    Ok(())
 }

@@ -13,7 +13,7 @@ use p2panda::{
     operation::{Extensions, Header, Operation},
 };
 use p2panda_core::Body;
-use tool::{Author, BlobHash};
+use tool::{Author, BlobHash, NetworkId};
 
 use crate::{
     AuthorLog, BlobRelay, Change, Changes, Got, OperationRelay, Refusal, RefusedLog, Relays,
@@ -195,6 +195,7 @@ impl OperationRelay for MemRelay {
 
     async fn store(
         &self,
+        _network: &NetworkId,
         operations: BTreeMap<Topic, Vec<Operation>>,
     ) -> Result<Vec<RefusedLog>, anyhow::Error> {
         let mut held = self.held.lock().unwrap();

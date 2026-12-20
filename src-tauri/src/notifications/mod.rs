@@ -1,0 +1,96 @@
+//! What a tool's `notify.js` makes of an operation someone else wrote, shown
+//! by the system, unless the person is looking at the very place in the tool
+//! it would open: elsewhere in the tool, it still shows. A phone also shows
+//! them for pushes (`push`). Tapping one opens the tool at the route it
+//! names (`opened.rs`).
+
+mod asking_where;
+mod notified_operations;
+#[cfg(mobile)]
+pub mod push;
+
+use tauri::{AppHandle, Manager};
+use tauri_plugin_notification::{NotificationExt, PermissionState};
+use tool::{NetworkId, Notification, OpHash};
+
+use crate::{links, tools::Tools};
+
+pub use asking_where::{AskingWhere, WhereInToolAsked};
+pub use notified_operations::NotifiedOperations;
+
+/// Shows what `notify.js` made of the operation `hash`, unless a push's
+/// handler showed it already.
+pub async fn show(app: &AppHandle, tool_id: NetworkId, hash: &OpHash, notification: Notification) {
+    if !first_to_show(&app.state::<NotifiedOperations>(), hash).await
+        || on_screen(app, tool_id, notification.route.as_deref()).await
+    {
+        return;
+    }
+    let notifications = app.notification();
+    // Asked the first time there is something to show.
+    let allowed = match notifications.permission_state() {
+        Ok(PermissionState::Granted) => true,
+        Ok(PermissionState::Prompt | PermissionState::PromptWithRationale) => matches!(
+            notifications.request_permission(),
+            Ok(PermissionState::Granted)
+        ),
+        Ok(PermissionState::Denied) | Err(_) => false,
+    };
+    if !allowed {
+        return;
+    }
+    let mut shown = notifications
+        .builder()
+        .title(&notification.title)
+        .body(&notification.body)
+        .auto_cancel();
+    for (key, value) in opens(tool_id, &notification) {
+        shown = shown.extra(key, value);
+    }
+    if let Some(thread) = &notification.thread {
+        shown = shown.group(thread);
+    }
+    if let Err(error) = shown.show() {
+        log::warn!("A notification of {tool_id} could not be shown: {error}");
+    }
+}
+
+/// What a notification carries for its tap to open the tool where it says:
+/// the same whoever shows it, the app or a push's handler.
+pub fn opens(tool_id: NetworkId, notification: &Notification) -> Vec<(&'static str, String)> {
+    let mut extra = vec![("toolId", tool_id.to_string())];
+    extra.extend(notification.route.clone().map(|route| ("route", route)));
+    extra
+}
+
+/// Records that `hash` is being shown, and says whether nothing had shown
+/// it yet. Shown anyway if the record can't tell.
+pub async fn first_to_show(notified: &NotifiedOperations, hash: &OpHash) -> bool {
+    notified.first_to_show(hash).await.unwrap_or_else(|error| {
+        log::warn!("Showing a notification not knowing if it was: {error}");
+        true
+    })
+}
+
+/// The person has the tool open at `route`, none being its start, in a
+/// window that has the focus on a desktop; on a phone, whose windows never
+/// say they have it, on a page the person can see, as the page says.
+pub async fn on_screen(app: &AppHandle, tool_id: NetworkId, route: Option<&str>) -> bool {
+    if app.state::<Tools>().node(tool_id).await.is_err() {
+        return false;
+    }
+    #[cfg(desktop)]
+    let window = crate::tool_windows::window_of(app, tool_id)
+        .filter(|window| window.is_focused().unwrap_or(true));
+    #[cfg(mobile)]
+    let window = app.get_webview_window("main");
+    let Some(window) = window else {
+        return false;
+    };
+    let on_screen = app
+        .state::<AskingWhere>()
+        .route_on_screen(app, &window, tool_id)
+        .await;
+    on_screen
+        .is_some_and(|on_screen| links::route_of(&on_screen) == route.and_then(links::route_of))
+}

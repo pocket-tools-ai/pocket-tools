@@ -1,0 +1,284 @@
+//! What the system opens the app with: a tool file someone tapped, a tool's
+//! link, a tool's notification. Each waits here until the UI takes it, and
+//! is taken once: the app may still be starting when it arrives, and a
+//! webview that loads again must not open it again. The deep-link plugin
+//! keeps the link that started the app for as long as the app runs, so a
+//! link is let through once.
+
+use std::{collections::HashSet, sync::Mutex};
+
+use serde::Serialize;
+use tauri::{AppHandle, Listener, Manager, Url};
+use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_specta::Event;
+use tool::NetworkId;
+
+use crate::opened_files::is_tool_file;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Opened {
+    /// A tool file or a tool's link: the tool, to install, or to open if it
+    /// is installed.
+    Tool { url: String },
+    /// A tool's notification that was tapped: the tool, where it says.
+    Notification {
+        tool_id: NetworkId,
+        route: Option<String>,
+    },
+}
+
+/// Tells the UI to take what just arrived.
+#[derive(Serialize, Clone, specta::Type, Event)]
+pub struct AppOpened;
+
+#[derive(Default)]
+pub struct Waiting(Mutex<Queue>);
+
+#[derive(Default)]
+struct Queue {
+    waiting: Vec<Opened>,
+    links_handed_over: HashSet<String>,
+}
+
+impl Waiting {
+    /// Says whether anything was added: one already waiting is not again,
+    /// as when a tap is told both ways as it starts the app.
+    fn add(&self, opened: impl IntoIterator<Item = Opened>) -> bool {
+        let mut queue = self.queue();
+        let mut added = false;
+        for opened in opened {
+            if !queue.waiting.contains(&opened) {
+                queue.waiting.push(opened);
+                added = true;
+            }
+        }
+        added
+    }
+
+    /// The tool files among `urls`, kept: links are the deep-link plugin's.
+    pub fn add_files(&self, urls: impl IntoIterator<Item = Url>) -> bool {
+        self.add(urls.into_iter().filter(is_tool_file).map(tool_at))
+    }
+
+    /// Each link opened, even one opened before: the person opened it again.
+    fn add_links(&self, links: impl IntoIterator<Item = Url>) -> bool {
+        let links: Vec<Url> = links.into_iter().collect();
+        self.queue()
+            .links_handed_over
+            .extend(links.iter().map(Url::to_string));
+        self.add(links.into_iter().map(tool_at))
+    }
+
+    /// Everything waiting, after the link the app was opened with if no
+    /// event handed it over yet: none tells of the one that started the app,
+    /// nor of one an Android activity the system made again was made for.
+    /// The plugin keeps it for as long as the app runs, so it is let through
+    /// once.
+    fn take(&self, current_links: Vec<Url>) -> Vec<Opened> {
+        let mut queue = self.queue();
+        let not_handed_over: Vec<Opened> = current_links
+            .into_iter()
+            .filter(|link| queue.links_handed_over.insert(link.to_string()))
+            .map(tool_at)
+            .collect();
+        queue.waiting.splice(0..0, not_handed_over);
+        std::mem::take(&mut queue.waiting)
+    }
+
+    fn queue(&self) -> std::sync::MutexGuard<'_, Queue> {
+        self.0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+}
+
+fn tool_at(url: Url) -> Opened {
+    Opened::Tool { url: url.into() }
+}
+
+fn tell_ui_if(app: &AppHandle, added: bool) {
+    if added {
+        let _ = AppOpened.emit(app);
+    }
+}
+
+/// Keeps the tool files among `urls`, and tells the UI.
+pub fn files_arrived(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
+    tell_ui_if(app, app.state::<Waiting>().add_files(urls));
+}
+
+/// Keeps what the system opens the app with from now on.
+pub fn keep_what_arrives(app: &AppHandle) {
+    let handle = app.clone();
+    app.deep_link().on_open_url(move |event| {
+        let added = handle.state::<Waiting>().add_links(event.urls());
+        tell_ui_if(&handle, added);
+    });
+    // No event may tell of the tap that started the app: read before
+    // listening, and one told both ways waits once.
+    #[cfg(mobile)]
+    {
+        use tauri_plugin_notification::NotificationExt;
+        if let Some(launching) = app.notification().get_launching_notification_action() {
+            let tapped = Tapped {
+                action_id: launching.action_id,
+                notification: TappedNotification {
+                    extra: launching.notification.extra,
+                },
+            };
+            notification_tapped(app, tapped);
+        }
+    }
+    // Only a phone tells of taps.
+    let handle = app.clone();
+    app.listen(
+        "notification://action-performed",
+        move |event| match serde_json::from_str::<Tapped>(event.payload()) {
+            Ok(tapped) => notification_tapped(&handle, tapped),
+            Err(error) => log::warn!("A notification's tap could not be read: {error}"),
+        },
+    );
+}
+
+/// What the notification plugin says of a tap, as much as is read of it.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Tapped {
+    action_id: String,
+    notification: TappedNotification,
+}
+
+#[derive(serde::Deserialize)]
+struct TappedNotification {
+    #[serde(default)]
+    extra: std::collections::HashMap<String, serde_json::Value>,
+}
+
+impl Tapped {
+    /// The tool and place a notification shown by `notifications::show`
+    /// or a push's handler opens; nothing for another action than tapping.
+    fn opens(&self) -> Option<Opened> {
+        if self.action_id != "tap" {
+            return None;
+        }
+        let extra = &self.notification.extra;
+        let text = |key: &str| extra.get(key).and_then(|value| value.as_str());
+        Some(Opened::Notification {
+            tool_id: text("toolId")?.parse().ok()?,
+            route: text("route").map(str::to_string),
+        })
+    }
+}
+
+fn notification_tapped(app: &AppHandle, tapped: Tapped) {
+    if let Some(opened) = tapped.opens() {
+        tell_ui_if(app, app.state::<Waiting>().add([opened]));
+    }
+}
+
+/// What the system opened the app with since the UI last took it.
+#[tauri::command]
+#[specta::specta]
+pub fn take_opened(app: AppHandle, waiting: tauri::State<'_, Waiting>) -> Vec<Opened> {
+    // Read before taking the lock: it is a call into the plugin.
+    let current_links = app.deep_link().get_current().unwrap_or_else(|error| {
+        log::warn!("The link the app opened with could not be read: {error}");
+        None
+    });
+    waiting.take(current_links.unwrap_or_default())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn link(n: u8) -> Url {
+        Url::parse(&format!("https://eina.einesdebutxaca.cat/{n}")).unwrap()
+    }
+
+    #[test]
+    fn only_tool_files_are_kept_as_files() {
+        let waiting = Waiting::default();
+        assert!(!waiting.add_files([Url::parse("https://einesdebutxaca.cat/").unwrap()]));
+        let file = Url::parse("file:///tmp/compra.tool").unwrap();
+        assert!(waiting.add_files([file.clone()]));
+        assert_eq!(waiting.take(Vec::new()), [tool_at(file)]);
+        assert_eq!(waiting.take(Vec::new()), []);
+    }
+
+    #[test]
+    fn the_link_the_app_started_with_is_taken_once() {
+        let waiting = Waiting::default();
+        assert_eq!(waiting.take(vec![link(1)]), [tool_at(link(1))]);
+        // As a webview loaded again asks, with the plugin still holding it.
+        assert_eq!(waiting.take(vec![link(1)]), []);
+    }
+
+    #[test]
+    fn a_link_handed_over_is_not_taken_again_as_the_current_one() {
+        let waiting = Waiting::default();
+        assert!(waiting.add_links([link(2)]));
+        // Opened twice before the UI took it: one is enough.
+        assert!(!waiting.add_links([link(2)]));
+        assert_eq!(waiting.take(vec![link(2)]), [tool_at(link(2))]);
+        assert_eq!(waiting.take(vec![link(2)]), []);
+    }
+
+    #[test]
+    fn a_link_opened_again_opens_again() {
+        let waiting = Waiting::default();
+        assert_eq!(waiting.take(vec![link(4)]), [tool_at(link(4))]);
+        assert!(waiting.add_links([link(4)]));
+        assert_eq!(waiting.take(vec![link(4)]), [tool_at(link(4))]);
+    }
+
+    #[test]
+    fn a_tap_told_both_ways_waits_once() {
+        let waiting = Waiting::default();
+        let tapped = Opened::Notification {
+            tool_id: NetworkId::from([3; 32]),
+            route: None,
+        };
+        assert!(waiting.add([tapped.clone()]));
+        assert!(!waiting.add([tapped.clone()]));
+        assert_eq!(waiting.take(Vec::new()), [tapped]);
+    }
+
+    #[test]
+    fn a_tap_opens_the_tool_where_its_notification_says() {
+        let tool_id = NetworkId::from([2; 32]);
+        let tap = |action: &str| {
+            serde_json::from_value::<Tapped>(serde_json::json!({
+                "actionId": action,
+                "notification": { "id": 7, "extra": {
+                    "toolId": tool_id.to_string(), "route": "/item/pa/",
+                } },
+            }))
+            .unwrap()
+        };
+        assert_eq!(
+            tap("tap").opens(),
+            Some(Opened::Notification {
+                tool_id,
+                route: Some("/item/pa/".to_string()),
+            })
+        );
+        assert_eq!(tap("dismiss").opens(), None);
+    }
+
+    #[test]
+    fn the_link_the_app_started_with_comes_before_what_came_after() {
+        let waiting = Waiting::default();
+        let tapped = Opened::Notification {
+            tool_id: NetworkId::from([1; 32]),
+            route: None,
+        };
+        waiting.add([tapped.clone()]);
+        assert_eq!(waiting.take(vec![link(3)]), [tool_at(link(3)), tapped]);
+    }
+}

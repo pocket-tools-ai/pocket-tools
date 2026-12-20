@@ -1,6 +1,7 @@
-// p2panda's checks and iroh-blobs' encoding, built from crates/relay-verifier
-// into verify.wasm (`just supabase build-store-operations`), as the Edge Functions
-// call them. The C ABI is in crates/relay-verifier/src/wasm.rs.
+// p2panda's checks and iroh-blobs' encoding, built from
+// supabase-engine/crates/relay-verifier into verify.wasm (`just supabase
+// build-store-operations`), as the Edge Functions call them. The C ABI is in
+// supabase-engine/crates/relay-verifier/src/wasm.rs.
 
 import { decodeHex, encodeHex } from "jsr:@std/encoding@1/hex";
 

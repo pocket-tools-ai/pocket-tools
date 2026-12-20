@@ -83,7 +83,8 @@ fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 /// The viewer's key, made the first time: it signs nothing anyone reads,
 /// so a new one is as good.
-fn credentials_in(data_dir: &Path) -> io::Result<Credentials> {
+pub fn credentials_in(data_dir: &Path) -> io::Result<Credentials> {
+    std::fs::create_dir_all(data_dir)?;
     let path = data_dir.join("credentials.json");
     if let Ok(stored) = std::fs::read(&path)
         && let Ok(credentials) = serde_json::from_slice(&stored)

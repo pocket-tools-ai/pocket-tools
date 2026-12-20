@@ -88,6 +88,12 @@ impl FileSystem {
     pub fn blob_store_dir(&self) -> PathBuf {
         self.app_data_dir.join("blob-store")
     }
+
+    /// The record of operations already shown as notifications, every
+    /// tool's: the app and the handler of a push both write to it.
+    pub fn notified_operations_path(&self) -> PathBuf {
+        self.app_data_dir.join("notified-operations.db")
+    }
 }
 
 #[cfg(test)]

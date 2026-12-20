@@ -4,11 +4,11 @@ The app runs no server of its own for syncing. Its relay, which holds
 operations and the blobs they name for devices that are not online at the
 same time, is a Supabase project: a table of operations, one of how far each
 log goes, the database functions that store and read them, and a public
-bucket of blobs, all in `supabase/migrations`; and two Edge Functions, in
-`supabase/functions`, the only ways a device stores anything:
+bucket of blobs, all in `supabase-engine/supabase/migrations`; and two Edge Functions, in
+`supabase-engine/supabase/functions`, the only ways a device stores anything:
 
 - `store-operations` keeps an operation only once p2panda's own checks
-  (`crates/relay-verifier`, built to WebAssembly) find it signed by the
+  (`supabase-engine/crates/relay-verifier`, built to WebAssembly) find it signed by the
   author its header names, over the body it comes with, and of the topic it
   is sent in; it keeps it at the log and sequence number its header says,
   only as the next one of its log and linked to the one before it, so a log
@@ -28,33 +28,51 @@ and Docker running, which `supabase functions deploy` bundles the function
 in.
 
 1. Create the project at Supabase, then link this folder to it:
-   `supabase link --project-ref <the project's ref>`.
+   `supabase --workdir supabase-engine link --project-ref <the project's ref>`.
 2. Run `just supabase deploy`. It runs, in order:
-   - `just supabase build-store-operations`: builds `crates/relay-verifier` for
+   - `just supabase build-store-operations`: builds `supabase-engine/crates/relay-verifier` for
      `wasm32-unknown-unknown` and copies it to
-     `supabase/functions/_shared/verify.wasm`, which is not committed;
-   - `supabase db push`: applies the migration, which lets only the
-     functions' key store operations and blobs. The earlier migrations were
+     `supabase-engine/supabase/functions/_shared/verify.wasm`, which is not committed;
+   - `supabase db push`: applies the migrations, which let only the
+     functions' key store operations and blobs, and each signed-in key keep
+     its own push token and subscriptions. The earlier migrations were
      squashed into it, so the hosted project's history no longer matches:
      on the next deploy, reset its database first
-     (`supabase db reset --linked`), which empties the relay;
+     (`supabase --workdir supabase-engine db reset --linked`), which empties the relay;
    - `supabase functions deploy store-operations` and
      `supabase functions deploy store-blob`: upload the functions with
-     `verify.wasm`, and without checking for a JWT, as
-     `supabase/config.toml` says, since devices call them with the
-     publishable key.
+     `verify.wasm`, as `supabase-engine/supabase/config.toml` says:
+     store-operations only for a device's session token, which the gateway
+     checks, and store-blob for the publishable key alone.
 
    The functions reach the database and the bucket with the `SUPABASE_URL`
-   and `SUPABASE_SERVICE_ROLE_KEY` Supabase gives every function; there is
-   no secret to set. Deploy the migration and both functions together: a
-   device of this version stores through them.
-3. Set `SUPABASE_URL` and `SUPABASE_KEY` in `.env.production` to the
+   and `SUPABASE_SERVICE_ROLE_KEY` Supabase gives every function. Deploy the
+   migrations and both functions together: a device of this version stores
+   through them, signed in with its key.
+3. Let devices sign in with their p2panda key: in the project's Auth
+   settings, turn on Web3 (Solana) and add the project's own URL,
+   `https://<ref>.supabase.co` and `https://<ref>.supabase.co/**`, to the
+   redirect URLs. A device signs its sign-in message for that URL, and Auth
+   takes it only from an allowed one. Raise the Web3 sign-in rate limit
+   (30 per 5 minutes per IP by default): each device signs in about once an
+   hour while it syncs, and many phones share an address behind a carrier's
+   NAT.
+4. For push notifications, set the Firebase project's service account key:
+   `supabase --workdir supabase-engine secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"`,
+   and upload the APNs key to that Firebase project. Without the secret,
+   store-operations stores as before and pushes nothing. The Android app
+   needs the same project: add an Android app for `cat.einesdebutxaca.app`
+   to it, and put its `google-services.json` in `src-tauri/gen/android/`
+   (gitignored). The notification plugin reads its keys as the app builds;
+   a build without it runs, but never gets a push token.
+5. Set `SUPABASE_URL` and `SUPABASE_KEY` in `.env.production` to the
    project's URL and its publishable key. The app is built with them; the
    key is public, like an anon key.
 
 To redeploy only the functions after changing them or the verifier:
-`just supabase build-store-operations && supabase functions deploy store-operations
-&& supabase functions deploy store-blob`.
+`just supabase build-store-operations && supabase --workdir supabase-engine
+functions deploy store-operations && supabase --workdir supabase-engine
+functions deploy store-blob`.
 
 Nothing the relay keeps expires: an install link keeps working.
 
@@ -85,9 +103,9 @@ Locally, `just dev` and `just e2e` start Supabase's own stack in docker
 (`supabase start`) and point the app at it; it keeps running between runs,
 and `just dev clean` empties it. Each time they build the verifier, apply
 any migration the running database lacks, and restart a stack started
-without the edge runtime. Its edge runtime serves `supabase/functions` of
+without the edge runtime. Its edge runtime serves `supabase-engine/supabase/functions` of
 the checkout that started it. `just e2e` also runs the tests of
-`crates/supabase-relay` against it, the only check of the migrations'
+`supabase-engine/crates/supabase-relay` against it, the only check of the migrations'
 functions and of the Edge Function.
 
 What the agent gateway (`crates/agent-gateway`) needs to serve only who

@@ -1,23 +1,19 @@
 //! Tool files the system hands the app: a `.tool` someone tapped in a chat, in
-//! their downloads or in a file manager. They wait here until the UI takes
-//! them, as the app may still be starting when the first one arrives.
+//! their downloads or in a file manager. They wait with the rest of what the
+//! app is opened with (`opened.rs`).
 
-use std::{io::Read, path::Path, sync::Mutex};
+use std::{io::Read, path::Path};
 
 use tool::ToolBundle;
 
-use tauri::{AppHandle, Manager, Url};
+use tauri::{AppHandle, Url};
 use tauri_plugin_fs::{FilePath, FsExt, OpenOptions};
-use tauri_specta::Event;
 
 use crate::links::MAX_ZIP_BYTES;
 
 pub const EXTENSION: &str = "tool";
 /// What a tool file may unpack to, so a stranger's file can't fill the device.
 const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
-/// Tells the UI to take the files that just arrived.
-#[derive(serde::Serialize, Clone, specta::Type, Event)]
-pub struct ToolFilesOpened;
 
 #[derive(thiserror::Error, Debug)]
 pub enum OpenedFileError {
@@ -29,34 +25,9 @@ pub enum OpenedFileError {
     NotATool(#[from] tool::BundleError),
 }
 
-#[derive(Default)]
-pub struct OpenedFiles(Mutex<Vec<Url>>);
-
-impl OpenedFiles {
-    /// Keeps those of `urls` that are tool files, and says whether there were
-    /// any. Links are not: the deep-link plugin hands those over.
-    pub fn add(&self, urls: impl IntoIterator<Item = Url>) -> bool {
-        let mut waiting = self.0.lock().expect("never poisoned");
-        let before = waiting.len();
-        waiting.extend(urls.into_iter().filter(is_tool_file));
-        waiting.len() > before
-    }
-
-    pub fn take(&self) -> Vec<Url> {
-        std::mem::take(&mut *self.0.lock().expect("never poisoned"))
-    }
-}
-
-/// Keeps the tool files among `urls` and tells the UI they arrived.
-pub fn arrived(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
-    if app.state::<OpenedFiles>().add(urls) {
-        let _ = ToolFilesOpened.emit(app);
-    }
-}
-
 /// Android hands over `content://` addresses, which say nothing of the file's
 /// name; its intent filter has already picked tool files.
-fn is_tool_file(url: &Url) -> bool {
+pub fn is_tool_file(url: &Url) -> bool {
     match url.scheme() {
         "file" => url.path().ends_with(&format!(".{EXTENSION}")),
         "content" => true,
@@ -141,17 +112,5 @@ mod tests {
             tool_file_at("einesdebutxaca://install?url=https%3A%2F%2Fa.cat%2Fb.tool").is_none()
         );
         assert!(tool_file_at("/home/marta/notes.txt").is_none());
-    }
-
-    #[test]
-    fn only_tool_files_are_kept() {
-        let opened = OpenedFiles::default();
-        assert!(!opened.add([Url::parse("https://einesdebutxaca.cat/").unwrap()]));
-        assert!(opened.add([Url::parse("file:///tmp/compra.tool").unwrap()]));
-        assert_eq!(
-            opened.take(),
-            vec![Url::parse("file:///tmp/compra.tool").unwrap()]
-        );
-        assert!(opened.take().is_empty());
     }
 }

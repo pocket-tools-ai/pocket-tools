@@ -61,4 +61,4 @@ clean:
     # app's too.
     rm -rf .dbs/dev
     # A reset keeps the stored blobs' files; dropping the volumes does not.
-    supabase stop --no-backup
+    supabase --workdir supabase-engine stop --no-backup

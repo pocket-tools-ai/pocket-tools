@@ -25,6 +25,7 @@ supabase-relay = { workspace = true }
 reqwest = { version = "0.12", features = ["json"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 serde = { workspace = true }
+sqlx = { version = "0.9.1", features = ["runtime-tokio", "sqlite"] }
 serde_json = { workspace = true }
 specta = { workspace = true }
 tauri = { version = "2.12.4", features = ["devtools"] }
@@ -33,7 +34,9 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-http = "~2.9"
 tauri-plugin-log = "2"
-tauri-plugin-notification = "2"
+# The fork Dash Chat uses: FCM pushes, handled in Rust by
+# `#[receive_push_notification]`, and the tap that launched the app.
+tauri-plugin-notification = { git = "https://github.com/guillemcordoba/plugins-workspace", rev = "c31c614fa0dc9cf2f9df205de841ff180fe450c1", features = ["push-notifications-fcm"] }
 tauri-plugin-store = "2"
 tauri-specta = { workspace = true }
 thiserror = { workspace = true }
@@ -62,6 +65,12 @@ webrtc-audio-processing = "2.1"
 # Phones have no system OpenSSL to link: it is built from source for them.
 [target."cfg(any(target_os = \"android\", target_os = \"ios\"))".dependencies]
 openssl-sys = { version = "0.9", features = ["vendored"] }
+
+# What `#[receive_push_notification]` expands to calls through JNI.
+[target."cfg(target_os = \"android\")".dependencies]
+jni = "0.21"
+# What a push handled before the app starts logs to (`logging.rs`).
+android_logger = "0.15"
 
 [features]
 # Serves WebDriver on TAURI_WEBDRIVER_PORT, to drive the app from outside:

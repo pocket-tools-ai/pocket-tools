@@ -4,7 +4,7 @@ set dotenv-filename := x'.env.${ENV:-}'
 mod dev 'scripts/dev.just'
 
 # the relay: the local Supabase and deploying it
-mod supabase 'scripts/supabase.just'
+mod supabase 'supabase-engine/supabase.just'
 
 # create and deploy a server's Droplet (DigitalOcean)
 mod droplet 'scripts/droplet.just'
@@ -65,12 +65,12 @@ e2e *ARGS:
     cargo build -p tool-viewer
     supabase_env=$(just supabase _local-env)
     eval "$supabase_env"
-    # The relay's client against the functions in supabase/migrations, which
+    # The relay's client against the functions in supabase-engine/supabase/migrations, which
     # nothing else runs: its tests need a Supabase, so `just check` skips them.
     cargo nextest run -p supabase-relay --run-ignored ignored-only
     cd e2e
     # Chrome is the browser of a phone without the app.
-    nix shell nixpkgs#xvfb-run nixpkgs#zip nixpkgs#postgresql nixpkgs#chromium nixpkgs#chromedriver -c \
+    nix shell nixpkgs#xvfb-run nixpkgs#zip nixpkgs#postgresql nixpkgs#chromium nixpkgs#chromedriver nixpkgs#dbus nixpkgs#xdotool -c \
         bash -c 'CHROME_BIN=$(command -v chromium) CHROMEDRIVER=$(command -v chromedriver) xvfb-run -a -s "-screen 0 420x820x24" pnpm test "$@"' _ {{ ARGS }}
 
 # screenshot every screen of an e2e build in each platform's look, to work on
@@ -88,4 +88,4 @@ screenshots OUT="../target/screenshots":
     supabase_env=$(just supabase _local-env)
     eval "$supabase_env"
     cd e2e
-    nix shell nixpkgs#xvfb-run nixpkgs#zip -c xvfb-run -a -s "-screen 0 420x820x24" node screenshots.ts {{ OUT }}
+    nix shell nixpkgs#xvfb-run nixpkgs#zip nixpkgs#dbus -c xvfb-run -a -s "-screen 0 420x820x24" node screenshots.ts {{ OUT }}

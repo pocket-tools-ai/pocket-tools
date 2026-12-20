@@ -56,8 +56,8 @@ export const commands = {
 	 *  clone's id.
 	 */
 	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("clone_tool", { toolId, name }, options),
-	/**  The tool files the system opened with the app since the last call. */
-	takeOpenedFiles: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("take_opened_files", undefined, options),
+	/**  What the system opened the app with since the UI last took it. */
+	takeOpened: (options?: InvokeOptions) => __TAURI_INVOKE<Opened[]>("take_opened", undefined, options),
 	/**
 	 *  Starts editing the tool, on a draft of the version this device runs and
 	 *  a copy of its data.
@@ -150,20 +150,29 @@ export const commands = {
 	 *  tool made it.
 	 */
 	toolCall: (target: Target, method: string, args: Value[], options?: InvokeOptions) => __TAURI_INVOKE<Value>("tool_call", { target, method, args }, options),
+	/**
+	 *  Answers `WhereInToolAsked` from the page of the tool on screen, with
+	 *  where in the tool it is.
+	 */
+	hereInTool: (asked: number, route: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("here_in_tool", { asked, route }, options),
 };
 
 /** Events */
 export const events = {
+	appOpened: makeEvent<AppOpened, AppOpened>("app-opened"),
 	changed: makeEvent<Changed, Changed>("changed"),
 	ephemeralMessage: makeEvent<EphemeralEvent, EphemeralEvent>("ephemeral-message"),
 	membersChanged: makeEvent<MembersChangedEvent, MembersChangedEvent>("members-changed"),
 	newOperations: makeEvent<NewOperationsEvent, NewOperationsEvent>("new-operations"),
 	toolClosed: makeEvent<ToolClosed, ToolClosed>("tool-closed"),
-	toolFilesOpened: makeEvent<ToolFilesOpened, ToolFilesOpened>("tool-files-opened"),
+	whereInToolAsked: makeEvent<WhereInToolAsked, WhereInToolAsked>("where-in-tool-asked"),
 };
 
 /* Types */
 export type Access = "read" | "write" | "manage";
+
+/**  Tells the UI to take what just arrived. */
+export type AppOpened = null;
 
 /**  What the interface asks the coding agent. */
 export type Asked = { kind: "change"; request: string } | { kind: "question"; question: string } | 
@@ -327,6 +336,15 @@ export type Op = {
 	timestamp: number,
 } & WrittenOp;
 
+export type Opened = 
+/**
+ *  A tool file or a tool's link: the tool, to install, or to open if it
+ *  is installed.
+ */
+{ kind: "tool"; url: string } | 
+/**  A tool's notification that was tapped: the tool, where it says. */
+{ kind: "notification"; toolId: string; route: string | null };
+
 export type OpenedEditor = {
 	editorId: string,
 	mode: EditorMode,
@@ -410,9 +428,6 @@ export type ToolChangeRequests = {
 /**  Tells the other windows that a tool's window, and its network, closed. */
 export type ToolClosed = string;
 
-/**  Tells the UI to take the files that just arrived. */
-export type ToolFilesOpened = null;
-
 export type ToolInfo = {
 	id: string,
 	/**  None when its files no longer make a tool. */
@@ -438,6 +453,15 @@ export type VersionInfo = {
 	running: boolean,
 	/**  The change request it takes in, if it does. */
 	accepts: string | null,
+};
+
+/**
+ *  The window is asked where in `tool_id` the person is, and answers with
+ *  `here_in_tool` and the same `asked`.
+ */
+export type WhereInToolAsked = {
+	asked: number,
+	toolId: string,
 };
 
 export type WrittenOp = {
