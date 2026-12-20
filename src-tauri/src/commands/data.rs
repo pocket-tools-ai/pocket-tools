@@ -28,12 +28,17 @@ pub enum Target {
     Render(String),
 }
 
-/// Starts the tool's network; it runs until the tool is closed.
+/// Starts the tool's network; it runs until the tool is closed. Answers the
+/// bundle it runs then: opening moves it to its author's newest version
+/// first, whose files show instead of those that may have begun to.
 #[tauri::command]
 #[specta::specta]
-pub async fn open_tool(tools: State<'_, Tools>, tool_id: NetworkId) -> Result<(), CommandError> {
-    tools.open(tool_id).await?;
-    Ok(())
+pub async fn open_tool(
+    tools: State<'_, Tools>,
+    tool_id: NetworkId,
+) -> Result<tool::BundleHash, CommandError> {
+    let node = tools.open(tool_id).await?;
+    Ok(node.tool().bundle().hash())
 }
 
 #[tauri::command]

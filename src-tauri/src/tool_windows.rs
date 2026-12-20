@@ -1,7 +1,9 @@
 //! On a desktop each open tool has a window of its own, which loads the
 //! app's tool page; a phone shows that page in the one window it has.
 
-use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, Manager, Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent, window::Color,
+};
 use tauri_specta::Event;
 use tokio::sync::Mutex;
 use tool::NetworkId;
@@ -14,6 +16,24 @@ const LABEL_PREFIX: &str = "tool-";
 /// released, so a tool closed and opened again at once keeps its network.
 #[derive(Default)]
 pub struct ToolWindows(Mutex<()>);
+
+/// What a window shows before the interface draws in it: the ground of its
+/// pages, light or dark as the system is, so it never flashes white first.
+/// A desktop window shows Framework7's Material look, whose ground is its
+/// surface for the app's colour, #2f6f5e.
+pub fn ground(theme: Theme) -> Color {
+    match theme {
+        Theme::Dark => Color(0x0a, 0x0f, 0x0d, 255),
+        _ => Color(0xf6, 0xfa, 0xf7, 255),
+    }
+}
+
+/// The system's light or dark, as the app's own window has it.
+fn system_theme(app: &AppHandle) -> Theme {
+    app.get_webview_window("main")
+        .and_then(|window| window.theme().ok())
+        .unwrap_or(Theme::Light)
+}
 
 fn label(tool_id: NetworkId) -> String {
     format!("{LABEL_PREFIX}{tool_id}")
@@ -49,6 +69,7 @@ pub async fn show(
     let window = WebviewWindowBuilder::new(app, label(tool_id), page)
         .title(title)
         .inner_size(420.0, 820.0)
+        .background_color(ground(system_theme(app)))
         .build()?;
     let app = app.clone();
     window.on_window_event(move |event| {

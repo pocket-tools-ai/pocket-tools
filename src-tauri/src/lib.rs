@@ -234,6 +234,12 @@ pub fn run() {
                 }
             }
             opened::keep_what_arrives(app.handle());
+            // Its pages' ground until the interface draws, as a tool's window.
+            #[cfg(desktop)]
+            if let Some(window) = app.get_webview_window("main") {
+                let theme = window.theme().unwrap_or(tauri::Theme::Light);
+                let _ = window.set_background_color(Some(tool_windows::ground(theme)));
+            }
             manage_state(app)
         })
         .register_asynchronous_uri_scheme_protocol(

@@ -84,6 +84,8 @@ pub struct InstalledTool {
     /// None when its files no longer make a tool: it is still listed, so
     /// that it can be deleted.
     pub manifest: Option<Manifest>,
+    /// What it runs, until it moves to another version.
+    pub bundle: tool::BundleHash,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -229,6 +231,7 @@ impl Tools {
             installed.push(InstalledTool {
                 id: record.network_id,
                 manifest: self.manifest(&record).await,
+                bundle: record.bundle_hash,
             });
         }
         installed
@@ -390,7 +393,7 @@ pub(crate) mod test_device;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::test_device::{Device, MemRelay, bundle, shopping_list, told};
+    use crate::tools::test_device::{Device, MemRelay, bundle, record, shopping_list, told};
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_installed_tools_are_listed_with_their_names_and_icons() {
@@ -408,6 +411,7 @@ mod tests {
         let listed = InstalledTool {
             id: compra,
             manifest: manifest.clone(),
+            bundle: record(&marta, compra).bundle_hash,
         };
         assert_eq!(marta.tools.installed_tools().await, vec![listed]);
         let about = ToolInfo {

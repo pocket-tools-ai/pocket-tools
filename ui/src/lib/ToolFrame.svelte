@@ -4,16 +4,19 @@
 	import type { ToolApi } from './tool-api';
 
 	/** Shows the tool at `src`, at `route` inside it if given, and answers
-	 * its calls with `api`. `onRoute` hears where in it the person is each
-	 * time the tool says. */
+	 * its calls with `api` once `ready` resolves: the tool loads, and can show
+	 * that it does, before what answers it is there. `onRoute` hears where in
+	 * it the person is each time the tool says. */
 	let {
 		api,
+		ready = Promise.resolve(),
 		src,
 		route,
 		onRoute,
 		frame = $bindable(),
 	}: {
 		api: ToolApi;
+		ready?: Promise<unknown>;
 		src: string;
 		route?: string;
 		onRoute?: (route: string) => void;
@@ -48,6 +51,7 @@
 
 	async function answerCall({ id, method, args }: ToolCall) {
 		try {
+			await ready;
 			const value = await api.call(method, args);
 			answer({ kind: 'result', id, value });
 		} catch (error) {

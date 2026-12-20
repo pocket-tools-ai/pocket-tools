@@ -12,7 +12,7 @@ export interface Tool {
 	iconUrl?: string;
 }
 
-function shown({ id, manifest }: InstalledTool): Tool {
+function shown({ id, manifest }: Pick<InstalledTool, 'id' | 'manifest'>): Tool {
 	if (!manifest) return { id, name: m.tool_broken() };
 	return { id, name: manifest.name, iconUrl: toolFileUrl(id, manifest.icon) };
 }
@@ -21,7 +21,12 @@ export const toolQueries = {
 	installed: () =>
 		queryOptions({
 			queryKey: keys.installedTools,
-			queryFn: async () => (await commands.installedTools()).map(shown),
+			// And the bundle each runs, which opening a tool may move it from.
+			queryFn: async () =>
+				(await commands.installedTools()).map(tool => ({
+					...shown(tool),
+					bundle: tool.bundle,
+				})),
 		}),
 	about: (toolId: string) =>
 		queryOptions({

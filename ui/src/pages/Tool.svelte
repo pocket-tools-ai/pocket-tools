@@ -4,6 +4,8 @@
 
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { commands, events } from '../lib/bindings';
+	import { queryClient } from '../lib/queries/client';
+	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
 	import { rememberRoute } from '../lib/tool-routes';
@@ -17,23 +19,30 @@
 	const api = $derived(new ToolApi({ tool: toolId }));
 
 	// The tool's network runs only while the tool is on screen, and opening
-	// it moves the tool to its author's newest version first. A tool's own
-	// window is destroyed without this page leaving, so the app closes its
-	// network itself.
-	let networkOpen = $state(false);
+	// it moves the tool to its author's newest version first. The tool loads
+	// meanwhile, and can show its own loading screen: its calls wait for the
+	// network, and fail if it never opens. A tool's own window is destroyed
+	// without this page leaving, so the app closes its network itself.
+	let networkOpen = $state<Promise<unknown>>(new Promise(() => {}));
+	// The frame begins on the bundle the tool runs; one that opening moved it
+	// from shows again, on the new one.
+	let loadings = $state(0);
 	$effect(() => {
 		const opened = toolId;
-		let left = false;
-		const opening = commands
-			.openTool(opened)
-			.then(() => (networkOpen = !left))
+		const begunOn = queryClient
+			.query(toolQueries.installed())
+			.then(tools => tools.find(tool => tool.id === opened)?.bundle);
+		const opening = commands.openTool(opened);
+		networkOpen = opening;
+		Promise.all([begunOn, opening])
+			.then(([begun, running]) => {
+				if (begun !== running) loadings += 1;
+			})
 			.catch(error => console.error(`Could not open ${opened}`, error));
 		// Left before it opened: closed once it has, or the close would come
 		// first and leave it open.
 		return () => {
-			left = true;
-			networkOpen = false;
-			void opening.finally(() => commands.closeTool(opened));
+			void opening.catch(() => {}).finally(() => commands.closeTool(opened));
 		};
 	});
 
@@ -70,9 +79,10 @@
 
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>
 	<div class="full-screen" bind:this={shown}>
-		{#if networkOpen}
+		{#key loadings}
 			<ToolFrame
 				{api}
+				ready={networkOpen}
 				src={toolFileUrl(toolId, 'index.html')}
 				route={f7route.query.route}
 				onRoute={route => {
@@ -80,7 +90,7 @@
 					rememberRoute(toolId, route);
 				}}
 			/>
-		{/if}
+		{/key}
 	</div>
 	<!-- The tool fills the screen and swallows every touch, so the app keeps
 	     this strip for itself: a swipe that starts on it goes back. -->
