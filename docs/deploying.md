@@ -95,3 +95,20 @@ needs to serve only who signed in and holds a plan, at Google, in the
 stores, at RevenueCat and in its own settings, is in
 [its design](agent-gateway.md); without those it runs only with `--free`,
 which must never be reachable by strangers.
+
+## The tool viewer
+
+A tool's link, `https://eina.einesdebutxaca.cat/<bundle hash>#<route>`,
+opens the app where it is installed and the tool viewer
+(`crates/tool-viewer`) anywhere else: the tool, live and read-only, synced
+from the relay like any device. It runs on its own subdomain, `eina.`,
+since the main site `einesdebutxaca.cat` is static on GitHub Pages, which
+can't hand one path to a server.
+
+Its data is disposable: everything it keeps came from the relay and is
+fetched again on the next visit, so the server needs no backups and can be
+rebuilt at any time. How to run it, its settings, and the two
+`.well-known` files that let the app open these links (which need the
+app's signing key's fingerprint) are in [its README](../crates/tool-viewer/README.md).
+Point `eina.einesdebutxaca.cat` at it, behind one proxy that sets
+`X-Forwarded-For`.

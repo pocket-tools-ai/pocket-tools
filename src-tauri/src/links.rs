@@ -1,12 +1,16 @@
 //! Getting a tool from a link. A link names the tool by the hash of its
-//! bundle, which the relay keeps (`einesdebutxaca://install?tool=<hash>`);
-//! the same works on the website for phones without the app yet.
+//! bundle, which the relay keeps, and after a `#`, if it points inside the
+//! tool, where: `https://eina.einesdebutxaca.cat/<hash>#/item/abc/`. With
+//! the app installed the phone opens the link here; without it, the
+//! browser shows the tool from the tool viewer (`crates/tool-viewer`), only
+//! to look at, and never sends it the route.
+//! `einesdebutxaca://install?tool=<hash>&route=<route>` names the same.
 
 use reqwest::Url;
 use tool::BundleHash;
 
-const LINK_DOMAIN: &str = "einesdebutxaca.cat";
-const INSTALL_PATH: &str = "install";
+const LINK_DOMAIN: &str = "eina.einesdebutxaca.cat";
+const INSTALL: &str = "install";
 /// What a `.tool` file may weigh.
 pub const MAX_ZIP_BYTES: u64 = 16 * 1024 * 1024;
 
@@ -14,52 +18,119 @@ pub const MAX_ZIP_BYTES: u64 = 16 * 1024 * 1024;
 #[error("{0} is not a link to a tool")]
 pub struct NotALink(String);
 
-/// The link that shares a kept tool.
-pub fn share_link(hash: &BundleHash) -> String {
-    format!("https://{LINK_DOMAIN}/{INSTALL_PATH}?tool={hash}")
+/// What a link names: the tool's bundle, and where inside the tool it
+/// points, if anywhere.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Link {
+    pub bundle: BundleHash,
+    /// Where inside the tool, as the tool said it, with its query if it has
+    /// one: `/item/abc/`.
+    pub route: Option<String>,
 }
 
-/// The bundle the link names.
-pub fn hash_in(link: &str) -> Result<BundleHash, NotALink> {
+/// A route the tool gave, as a link carries it: starting with `/`, and
+/// none for the tool's start.
+fn route_of(given: &str) -> Option<String> {
+    let given = given.trim();
+    let route = if given.starts_with('/') {
+        given.to_string()
+    } else {
+        format!("/{given}")
+    };
+    (route != "/").then_some(route)
+}
+
+/// The link that shares a kept tool, at `route` inside it if given.
+pub fn share_link(bundle: &BundleHash, route: Option<&str>) -> String {
+    let mut link = Url::parse(&format!("https://{LINK_DOMAIN}/{bundle}"))
+        .expect("the domain and a hash make a URL");
+    link.set_fragment(route.and_then(route_of).as_deref());
+    link.to_string()
+}
+
+/// The bundle the link names, and where inside the tool it points.
+pub fn link_in(link: &str) -> Result<Link, NotALink> {
     let not_a_link = || NotALink(link.to_string());
     let parsed = Url::parse(link.trim()).map_err(|_| not_a_link())?;
-    let is_install = match parsed.scheme() {
-        "einesdebutxaca" => parsed.host_str() == Some(INSTALL_PATH),
-        "https" => {
-            parsed.host_str() == Some(LINK_DOMAIN)
-                && parsed.path().trim_matches('/') == INSTALL_PATH
+    let (hash, route) = match parsed.scheme() {
+        "einesdebutxaca" if parsed.host_str() == Some(INSTALL) => {
+            let named = |name: &str| {
+                parsed
+                    .query_pairs()
+                    .find(|(given, _)| given == name)
+                    .map(|(_, value)| value.into_owned())
+            };
+            (named("tool").ok_or_else(not_a_link)?, named("route"))
         }
-        _ => false,
+        "https" if parsed.host_str() == Some(LINK_DOMAIN) => {
+            // The path is the bundle alone, maybe typed with a slash after it.
+            let hash = parsed.path().trim_matches('/').to_string();
+            (hash, parsed.fragment().map(str::to_string))
+        }
+        _ => return Err(not_a_link()),
     };
-    if !is_install {
-        return Err(not_a_link());
-    }
-    let hash = parsed
-        .query_pairs()
-        .find(|(name, _)| name == "tool")
-        .map(|(_, hash)| hash)
-        .ok_or_else(not_a_link)?;
     // Typed out by hand, a link may come in capitals.
-    hash.to_ascii_lowercase().parse().map_err(|_| not_a_link())
+    let bundle = hash
+        .to_ascii_lowercase()
+        .parse()
+        .map_err(|_| not_a_link())?;
+    Ok(Link {
+        bundle,
+        route: route.as_deref().and_then(route_of),
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn hash() -> BundleHash {
+        "ab".repeat(32).parse().unwrap()
+    }
+
     #[test]
     fn a_link_names_a_kept_tool_by_its_hash() {
-        let hash: BundleHash = "ab".repeat(32).parse().unwrap();
+        let hash = hash();
+        let at_the_start = Link {
+            bundle: hash,
+            route: None,
+        };
         for link in [
-            share_link(&hash),
+            share_link(&hash, None),
+            share_link(&hash, Some("/")),
             format!("einesdebutxaca://install?tool={hash}"),
             format!(
-                " https://einesdebutxaca.cat/install/?tool={} ",
+                " https://eina.einesdebutxaca.cat/{}/ ",
                 hash.to_string().to_uppercase()
             ),
+            format!("https://eina.einesdebutxaca.cat/{hash}#/"),
         ] {
-            assert_eq!(hash_in(&link).unwrap(), hash, "{link}");
+            assert_eq!(link_in(&link).unwrap(), at_the_start, "{link}");
         }
+    }
+
+    #[test]
+    fn a_link_points_where_in_the_tool_it_was_shared() {
+        let hash = hash();
+        let link = share_link(&hash, Some("/item/abc/"));
+        assert_eq!(
+            link,
+            format!("https://eina.einesdebutxaca.cat/{hash}#/item/abc/")
+        );
+        let at_the_item = Link {
+            bundle: hash,
+            route: Some("/item/abc/".to_string()),
+        };
+        assert_eq!(link_in(&link).unwrap(), at_the_item);
+        let custom = format!("einesdebutxaca://install?tool={hash}&route=%2Fitem%2Fabc%2F");
+        assert_eq!(link_in(&custom).unwrap(), at_the_item);
+
+        let with_query = share_link(&hash, Some("/search/?q=pa amb tomàquet"));
+        let found = link_in(&with_query).unwrap();
+        assert_eq!(
+            found.route.as_deref(),
+            Some("/search/?q=pa%20amb%20tom%C3%A0quet")
+        );
     }
 
     #[test]
@@ -68,10 +139,17 @@ mod tests {
             "einesdebutxaca://install?tool=not-a-hash".to_string(),
             "einesdebutxaca://install?url=https%3A%2F%2Fexample.com%2Ft.zip".to_string(),
             "einesdebutxaca://install".to_string(),
-            format!("https://example.com/install?tool={}", "ab".repeat(32)),
+            format!("https://example.com/{}", "ab".repeat(32)),
+            "https://eina.einesdebutxaca.cat/".to_string(),
+            "https://eina.einesdebutxaca.cat/hola/item/".to_string(),
+            // The route goes after a `#`, never in the path.
+            format!(
+                "https://eina.einesdebutxaca.cat/{}/item/abc/",
+                "ab".repeat(32)
+            ),
             "hola".to_string(),
         ] {
-            assert!(hash_in(&refused).is_err(), "{refused}");
+            assert!(link_in(&refused).is_err(), "{refused}");
         }
     }
 }

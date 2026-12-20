@@ -60,9 +60,9 @@
 					"scheme": [
 						"https"
 					],
-					"host": "einesdebutxaca.cat",
+					"host": "eina.einesdebutxaca.cat",
 					"pathPrefix": [
-						"/install"
+						"/"
 					],
 					"appLink": true
 				},

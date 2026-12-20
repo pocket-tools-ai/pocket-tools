@@ -71,16 +71,18 @@ pub async fn show_tool_window(
     app: AppHandle,
     tools: State<'_, Tools>,
     tool_id: NetworkId,
+    route: Option<String>,
 ) -> Result<bool, CommandError> {
     #[cfg(desktop)]
     {
         let tool = tools.get(tool_id).await?;
-        crate::tool_windows::show(&app, tool_id, &tool.manifest.name).await?;
+        let title = &tool.manifest.name;
+        crate::tool_windows::show(&app, tool_id, title, route.as_deref()).await?;
         Ok(true)
     }
     #[cfg(mobile)]
     {
-        let _ = (app, tools, tool_id);
+        let _ = (app, tools, tool_id, route);
         Ok(false)
     }
 }
@@ -99,9 +101,12 @@ pub enum Checked {
         name: String,
         icon: Vec<u8>,
         icon_type: &'static str,
+        /// Where in the tool the link points, to show it there.
+        route: Option<String>,
     },
     AlreadyInstalled {
         tool_id: NetworkId,
+        route: Option<String>,
     },
 }
 
@@ -118,13 +123,16 @@ pub async fn check_tool(
     sharing: State<'_, Sharing>,
     url: String,
 ) -> Result<Checked, CommandError> {
-    let bundle = match opened_files::tool_file_at(&url) {
-        Some(file) => opened_files::read(&app, file)?,
-        None => sharing.fetch(links::hash_in(&url)?).await?,
+    let (bundle, route) = match opened_files::tool_file_at(&url) {
+        Some(file) => (opened_files::read(&app, file)?, None),
+        None => {
+            let link = links::link_in(&url)?;
+            (sharing.fetch(link.bundle).await?, link.route)
+        }
     };
     let checked = match tools.check(bundle).await? {
         Ok(checked) => checked,
-        Err(tool_id) => return Ok(Checked::AlreadyInstalled { tool_id }),
+        Err(tool_id) => return Ok(Checked::AlreadyInstalled { tool_id, route }),
     };
     let tool = checked.tool();
     let name = tool.manifest.name.clone();
@@ -137,6 +145,7 @@ pub async fn check_tool(
         name,
         icon,
         icon_type,
+        route,
     })
 }
 
@@ -159,16 +168,18 @@ pub fn cancel_install(pending: State<'_, PendingInstalls>, pending_id: String) {
     pending.take(&pending_id);
 }
 
-/// Makes sure the relay holds the tool and gives the link that installs
-/// it, for a week.
+/// Makes sure the relay holds the tool and gives its link, which opens it
+/// at `route` inside it if given: in the app where it is installed, and
+/// to look at on the web where it is not.
 #[tauri::command]
 #[specta::specta]
 pub async fn share_tool(
     tools: State<'_, Tools>,
     tool_id: NetworkId,
+    route: Option<String>,
 ) -> Result<String, CommandError> {
     let hash = tools.share(tool_id).await?;
-    Ok(links::share_link(&hash))
+    Ok(links::share_link(&hash, route.as_deref()))
 }
 
 /// Writes an installed tool as a `.tool` file at `path`, for someone to open

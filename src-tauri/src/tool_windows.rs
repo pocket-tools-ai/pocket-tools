@@ -23,15 +23,29 @@ pub fn window_of(app: &AppHandle, tool_id: NetworkId) -> Option<tauri::WebviewWi
     app.get_webview_window(&label(tool_id))
 }
 
-/// Brings the tool's window to the front, opening it if it has none.
-pub async fn show(app: &AppHandle, tool_id: NetworkId, title: &str) -> tauri::Result<()> {
+/// Brings the tool's window to the front, opening it if it has none, at
+/// `route` inside the tool if given.
+pub async fn show(
+    app: &AppHandle,
+    tool_id: NetworkId,
+    title: &str,
+    route: Option<&str>,
+) -> tauri::Result<()> {
     let windows = app.state::<ToolWindows>();
     let _opening = windows.0.lock().await;
     if let Some(window) = app.get_webview_window(&label(tool_id)) {
         window.unminimize()?;
         return window.set_focus();
     }
-    let page = WebviewUrl::App(format!("index.html?tool={tool_id}").into());
+    let mut query = reqwest::Url::parse("tauri://localhost/").expect("a URL");
+    query
+        .query_pairs_mut()
+        .append_pair("tool", &tool_id.to_string());
+    if let Some(route) = route {
+        query.query_pairs_mut().append_pair("route", route);
+    }
+    let query = query.query().unwrap_or_default().to_string();
+    let page = WebviewUrl::App(format!("index.html?{query}").into());
     let window = WebviewWindowBuilder::new(app, label(tool_id), page)
         .title(title)
         .inner_size(420.0, 820.0)

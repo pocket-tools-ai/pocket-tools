@@ -201,6 +201,19 @@ impl Blobs {
         Ok(())
     }
 
+    /// Lets go of the blobs the tool needs, keeping the bundle it runs: for
+    /// a device that only looks at a tool, which fetches them from the
+    /// relay again the next time its node opens. The garbage collector
+    /// frees what nothing else keeps.
+    pub async fn forget_needed(&self, network: NetworkId) -> io::Result<()> {
+        self.store
+            .tags()
+            .delete_prefix(needed_prefix(network))
+            .await
+            .map_err(io::Error::other)?;
+        Ok(())
+    }
+
     /// Stores the bundle's files as a collection, each file a blob; gives
     /// its hash and the tag that keeps it until something names it.
     pub async fn put_bundle(&self, bundle: &ToolBundle) -> io::Result<(BundleHash, TempTag)> {

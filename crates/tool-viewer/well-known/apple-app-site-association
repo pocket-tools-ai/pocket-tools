@@ -1,0 +1,10 @@
+{
+	"applinks": {
+		"details": [
+			{
+				"appIDs": ["TEAM_ID.cat.einesdebutxaca.app"],
+				"components": [{ "/": "/*" }]
+			}
+		]
+	}
+}

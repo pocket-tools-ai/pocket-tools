@@ -108,25 +108,17 @@ impl VersionsTopic {
     }
 }
 
-/// Whether the author the tool's genesis names has published exactly this
-/// bundle, for someone who does not have the tool yet: joins its network in
-/// `passing.dir` for as long as it takes the author's versions to arrive, up
-/// to `patience`, and leaves nothing behind.
-pub async fn published_by_its_author(
-    passing: ToolNodeConfig,
-    patience: Duration,
-) -> Result<bool, ToolNodeError> {
-    let bundle = passing.tool.bundle().hash();
-    let network = passing.tool.network_id();
-    let (blobs, dir) = (passing.blobs.clone(), passing.dir.clone());
-    let published = async {
-        let node = ToolNode::open(passing).await?;
-        // Listening before the first read, so a version that arrives in between
-        // is not missed.
-        let mut events = node.events();
+impl ToolNode {
+    /// Whether the author the tool's genesis names has published exactly
+    /// this bundle: waits for the author's versions to arrive, up to
+    /// `patience`.
+    pub async fn published_by_its_author(&self, bundle: BundleHash, patience: Duration) -> bool {
+        // Listening before the first read, so a version that arrives in
+        // between is not missed.
+        let mut events = self.events();
         let arrived = async {
             loop {
-                let versions = node.versions().list_versions();
+                let versions = self.versions().list_versions();
                 if versions.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
                     return true;
                 }
@@ -142,9 +134,26 @@ pub async fn published_by_its_author(
                 }
             }
         };
-        let published = tokio::time::timeout(patience, arrived)
+        tokio::time::timeout(patience, arrived)
             .await
-            .unwrap_or(false);
+            .unwrap_or(false)
+    }
+}
+
+/// Whether the author the tool's genesis names has published exactly this
+/// bundle, for someone who does not have the tool yet: joins its network in
+/// `passing.dir` for as long as it takes the author's versions to arrive, up
+/// to `patience`, and leaves nothing behind.
+pub async fn published_by_its_author(
+    passing: ToolNodeConfig,
+    patience: Duration,
+) -> Result<bool, ToolNodeError> {
+    let bundle = passing.tool.bundle().hash();
+    let network = passing.tool.network_id();
+    let (blobs, dir) = (passing.blobs.clone(), passing.dir.clone());
+    let published = async {
+        let node = ToolNode::open(passing).await?;
+        let published = node.published_by_its_author(bundle, patience).await;
         node.close().await;
         Ok(published)
     }

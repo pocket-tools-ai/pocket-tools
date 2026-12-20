@@ -44,6 +44,16 @@ function call(method, ...args) {
 }
 
 /**
+ * Tells whoever shows the tool where in it the person is now, such as
+ * `/item/abc/`, each time that changes. A link to the tool then opens there,
+ * where the tool finds it as `route` in its address:
+ * `new URLSearchParams(location.search).get('route')`.
+ */
+export function showingRoute(route) {
+	send({ kind: 'route', route: String(route) });
+}
+
+/**
  * Resolves with the id of the topic of this type and key, the same on every
  * device that has the tool, and subscribes to it. The empty key is the one topic of
  * that type the whole tool shares; other keys make more, for example one per
@@ -107,7 +117,9 @@ function toBase64(bytes) {
 /**
  * Resolves with the id of the person using the tool: the `author` of the
  * operations they write, and their `member` id in private topics. The app
- * keeps no names or photos; a tool that shows them keeps its own.
+ * keeps no names or photos; a tool that shows them keeps its own. `null`
+ * for someone only looking at the tool from its link on the web, without
+ * the app: there, a call that would write offers the app, then rejects.
  */
 export const me = () => call('me');
 

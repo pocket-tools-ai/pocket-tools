@@ -33,10 +33,10 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
-                <data android:host="einesdebutxaca.cat" />
+                <data android:host="eina.einesdebutxaca.cat" />
                 
                 
-                <data android:pathPrefix="/install" />
+                <data android:pathPrefix="/" />
                 
             </intent-filter>
             <intent-filter >
