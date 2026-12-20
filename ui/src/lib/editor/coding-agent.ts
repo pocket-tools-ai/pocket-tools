@@ -285,6 +285,14 @@ export function forTheModel(
 			openingOf(opening)?.ended && 'answered' in openingOf(opening)!.ended!,
 	);
 	const whole = ({ opening, messages }: Exchange) => [opening, ...messages];
+	// Anthropic takes a thinking block only after the very conversation it
+	// was thought in, which shrinking an earlier request changes. Only the
+	// request being answered needs its thinking, and keeps it.
+	const unthought = (exchange: Exchange): UIMessage[] =>
+		whole(exchange).map(message => ({
+			...message,
+			parts: message.parts.filter(part => part.type !== 'thinking'),
+		}));
 	const inShort = ({ opening }: Exchange): UIMessage[] => {
 		const { inShort, ended } = openingOf(opening)!;
 		const said = ended && 'answered' in ended ? ended.answered : '';
@@ -311,7 +319,7 @@ export function forTheModel(
 			weight -= weightOf(whole(exchange));
 			return inShort(exchange);
 		}
-		return whole(exchange);
+		return unthought(exchange);
 	});
 	return [...before, ...whole(current)];
 }

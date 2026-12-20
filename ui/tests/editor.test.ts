@@ -599,6 +599,42 @@ test('the oldest requests shrink to what was asked and answered past the budget'
 	);
 });
 
+test('only the request being answered keeps what the model thought', () => {
+	const opening = (id: string, ended: boolean): UIMessage => ({
+		id,
+		role: 'user',
+		parts: [{ type: 'text', content: `Change request: ${id}` }],
+		metadata: {
+			opening: {
+				asked: 'change',
+				inShort: `Change request: ${id}`,
+				ended: ended ? { answered: 'Fet.' } : undefined,
+			},
+		},
+	});
+	const thoughtAndSaid = (id: string): UIMessage => ({
+		id,
+		role: 'assistant',
+		parts: [
+			{ type: 'thinking', content: 'pensant', signature: 'signed' },
+			{ type: 'text', content: 'Fet.' },
+		] as UIMessage['parts'],
+	});
+	const messages = [
+		opening('a', true),
+		thoughtAndSaid('a1'),
+		opening('b', false),
+		thoughtAndSaid('b1'),
+	];
+
+	const shaped = forTheModel(messages);
+
+	assert.deepEqual(
+		shaped.map(message => message.parts.map(part => part.type)),
+		[['text'], ['text'], ['text'], ['thinking', 'text']],
+	);
+});
+
 test('the conversation is kept with the draft, and comes back with it', async () => {
 	const { conversation } = anEditor();
 	gateway.answers = [{ says: 'Fet.' }];
