@@ -1,4 +1,4 @@
-import { createOperation, me, topic } from './__api.js';
+import { createOperation, me, readOnly, topic } from './__api.js';
 import { ops } from './lib/logs.js';
 import { reactive, signal } from './lib/signalium.js';
 import { drawWhenChanged, el } from './lib/ui.js';
@@ -6,6 +6,8 @@ import { drawWhenChanged, el } from './lib/ui.js';
 const manifest = await (await fetch('manifest.json')).json();
 document.title = manifest.name;
 document.getElementById('title').textContent = manifest.name;
+// Opened from its link on the web, where only looking is possible.
+document.getElementById('read-only').hidden = !readOnly;
 
 const myId = await me();
 const lobby = await topic('lobby');

@@ -1,4 +1,4 @@
-import { createOperation, me, showingRoute, topic } from './__api.js';
+import { createOperation, me, readOnly, showingRoute, topic } from './__api.js';
 import { topicStores } from './lib/logs.js';
 
 const manifest = await (await fetch('manifest.json')).json();
@@ -282,6 +282,22 @@ const app = new Framework7({
 		{ path: '/comments/:item/', component: Comments },
 	],
 });
+
+// Opened from its link on the web, where only looking is possible: a bar
+// along the bottom of every page says so, as the app's own bars look.
+if (readOnly) {
+	const bar = document.createElement('div');
+	bar.className = 'toolbar toolbar-bottom';
+	bar.id = 'read-only';
+	bar.innerHTML = `
+		<div class="toolbar-inner justify-content-center">
+			<i class="icon f7-icons if-not-md">eye</i>
+			<i class="icon material-icons md-only">visibility</i>
+			<span class="margin-left-half">Aquí només pots mirar</span>
+		</div>`;
+	// Before the pages: Framework7 makes room for it under each of them.
+	app.views.main.el.prepend(bar);
+}
 
 // Opened from one of its notifications, or from a link: at the route it
 // named, once the first page is in. The router drops a move asked for while
