@@ -77,7 +77,9 @@ async fn the_bucket_keeps_a_blob_only_under_its_own_hash() {
     let (blob, encoding) = encoded(unique_bytes(70_000)).await;
 
     assert_eq!(supabase.get(&blob, 1 << 20).await.unwrap(), Got::Missing);
+    assert!(!supabase.has(&blob).await.unwrap());
     supabase.put(&blob, encoding.clone().into()).await.unwrap();
+    assert!(supabase.has(&blob).await.unwrap());
     // Again is fine, and changes nothing.
     supabase.put(&blob, encoding.clone().into()).await.unwrap();
     let got = supabase.get(&blob, 1 << 20).await.unwrap();
@@ -98,6 +100,33 @@ async fn the_bucket_keeps_a_blob_only_under_its_own_hash() {
         supabase.get(&squatted, 1 << 20).await.unwrap(),
         Got::Missing
     );
+}
+
+/// Storage refuses a large blob it keeps before reading all of it, and the
+/// gateway then hangs the next request it sends Storage on that
+/// connection, until its own timeout a minute later.
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn storing_a_large_blob_again_holds_up_nothing() {
+    let supabase = supabase();
+    let (large, large_encoding) = encoded(unique_bytes(800_000)).await;
+    supabase.put(&large, large_encoding.clone().into()).await.unwrap();
+    for _ in 0..3 {
+        let (next, next_encoding) = encoded(unique_bytes(1000)).await;
+        let again = post_bypassing_the_client(
+            &format!("functions/v1/store-blob/{large}"),
+            large_encoding.clone().into(),
+        )
+        .await;
+        assert_eq!(again.status(), StatusCode::NO_CONTENT);
+        tokio::time::timeout(
+            Duration::from_secs(5),
+            supabase.put(&next, next_encoding.into()),
+        )
+        .await
+        .expect("the next blob is stored without waiting")
+        .unwrap();
+    }
 }
 
 #[tokio::test]

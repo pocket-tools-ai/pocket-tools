@@ -5,6 +5,7 @@ export function asService(
   path: string,
   body: BodyInit,
   contentType: string,
+  signal?: AbortSignal,
 ): Promise<Response> {
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   return fetch(`${Deno.env.get("SUPABASE_URL")}${path}`, {
@@ -15,5 +16,6 @@ export function asService(
       "Content-Type": contentType,
     },
     body,
+    signal,
   });
 }

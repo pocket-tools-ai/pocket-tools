@@ -8,20 +8,47 @@ use tool_store::MAX_BLOB_BYTES;
 
 use super::{Blobs, blob_hash};
 
-/// Hands the blob to the relay. Whatever the relay already holds under its
-/// name is not asked about: only the relay can tell whether that is this
-/// blob.
+/// Hands the blob to the relay, unless the relay says it keeps it: the
+/// relay only keeps a blob under its own hash, so whatever it keeps under
+/// that name is this blob.
+///
+/// An upload that takes too long, or fails, is not the end of it: Supabase's
+/// gateway can hang an upload over a connection that another one of the
+/// same blob left in a bad state, and the other one may have stored it
+/// meanwhile. So the relay is asked again, and only then sent it once more.
 pub(crate) async fn upload_blob(
     blobs: &Blobs,
     relay: &dyn BlobRelay,
     hash: IrohHash,
 ) -> Result<(), anyhow::Error> {
+    let blob = blob_hash(hash);
+    if relay.has(&blob).await? {
+        return Ok(());
+    }
     let encoded = blobs
         .store()
         .export_bao(hash, ChunkRanges::all())
         .bao_to_vec()
         .await?;
-    relay.put(&blob_hash(hash), encoded.into()).await
+    let patience = upload_patience(encoded.len());
+    let first = tokio::time::timeout(patience, relay.put(&blob, encoded.clone().into())).await;
+    match first {
+        Ok(Ok(())) => return Ok(()),
+        Ok(Err(error)) => log::warn!("Uploading {blob} failed, trying again: {error}"),
+        Err(_) => log::warn!("Uploading {blob} took over {patience:?}, trying again"),
+    }
+    if relay.has(&blob).await? {
+        return Ok(());
+    }
+    tokio::time::timeout(patience, relay.put(&blob, encoded.into()))
+        .await
+        .map_err(|_| anyhow::anyhow!("the relay took over {patience:?} to take {blob}"))?
+}
+
+/// Long enough for a slow phone connection to send `bytes`, at 64 KiB a
+/// second, and for the relay to answer.
+fn upload_patience(bytes: usize) -> std::time::Duration {
+    std::time::Duration::from_secs(10 + bytes as u64 / (64 * 1024))
 }
 
 /// Takes the blob from the relay into `blobs` in one request, which stops
@@ -71,6 +98,10 @@ mod tests {
         async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error> {
             self.blobs_asked_for.fetch_add(1, Ordering::SeqCst);
             self.relay.get(blob, max_size).await
+        }
+
+        async fn has(&self, blob: &BlobHash) -> Result<bool, anyhow::Error> {
+            self.relay.has(blob).await
         }
 
         async fn put(&self, blob: &BlobHash, encoded: bytes::Bytes) -> Result<(), anyhow::Error> {

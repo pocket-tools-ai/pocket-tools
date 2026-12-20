@@ -88,6 +88,10 @@ impl tool_relay::BlobRelay for NoBlobs {
         Ok(tool_relay::Got::Missing)
     }
 
+    async fn has(&self, _: &BlobHash) -> Result<bool, anyhow::Error> {
+        Ok(false)
+    }
+
     async fn put(&self, _: &BlobHash, _: bytes::Bytes) -> Result<(), anyhow::Error> {
         Ok(())
     }
@@ -587,6 +591,87 @@ async fn what_the_relay_holds_under_another_hash_is_refused() {
             .await
             .is_ok()
     );
+}
+
+/// A relay that counts the blobs it is sent, and leaves the first one sent
+/// without an answer and unkept, if asked to: as Supabase's gateway does
+/// over a connection another upload of the same blob left in a bad state.
+#[derive(Clone, Default)]
+struct Watched {
+    relay: MemRelay,
+    sent: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    first_never_answered: bool,
+}
+
+impl Watched {
+    fn relays(&self) -> tool_node::Relays {
+        tool_node::Relays {
+            operations: self.relay.relays().operations,
+            blobs: std::sync::Arc::new(self.clone()),
+        }
+    }
+
+    fn sent(&self) -> usize {
+        self.sent.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+#[async_trait::async_trait]
+impl tool_relay::BlobRelay for Watched {
+    async fn get(&self, blob: &BlobHash, max_size: u64) -> anyhow::Result<tool_relay::Got> {
+        self.relay.get(blob, max_size).await
+    }
+
+    async fn has(&self, blob: &BlobHash) -> anyhow::Result<bool> {
+        self.relay.has(blob).await
+    }
+
+    async fn put(&self, blob: &BlobHash, encoded: bytes::Bytes) -> anyhow::Result<()> {
+        let earlier = self.sent.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if self.first_never_answered && earlier == 0 {
+            std::future::pending::<()>().await;
+        }
+        self.relay.put(blob, encoded).await
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_node_opened_again_sends_the_relay_nothing_it_keeps() {
+    let relay = Watched::default();
+    let dir = tempfile::tempdir().unwrap();
+    let credentials = Credentials::generate();
+    let node = open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
+    let bundle = node.tool().bundle().hash();
+    node.blobs().upload_bundle(bundle).await.unwrap();
+    node.close().await;
+    let sent = relay.sent();
+    assert!(sent > 0);
+
+    let again = open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
+    again.blobs().upload_bundle(bundle).await.unwrap();
+    assert_eq!(relay.sent(), sent);
+    again.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_upload_the_relay_never_answers_is_sent_again() {
+    let relay = Watched {
+        first_never_answered: true,
+        ..Watched::default()
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let credentials = Credentials::generate();
+    let node = open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
+    let bundle = node.tool().bundle().hash();
+    tokio::time::timeout(
+        Duration::from_secs(30),
+        node.blobs().upload_bundle(bundle),
+    )
+    .await
+    .expect("sharing does not wait on the upload left unanswered")
+    .unwrap();
+    assert!(relay.relay.holds_blob(&BlobHash::from(*bundle.as_bytes())));
+    node.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]

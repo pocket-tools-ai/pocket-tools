@@ -289,6 +289,15 @@ impl BlobRelay for Supabase {
         Ok(Got::Encoded(encoded.into()))
     }
 
+    async fn has(&self, blob: &BlobHash) -> Result<bool, anyhow::Error> {
+        // A HEAD of a missing blob is a bare 400; a GET says "not found"
+        // inside, and its first byte is all that comes.
+        let first_byte = self
+            .get_public_blob(blob)
+            .header(reqwest::header::RANGE, "bytes=0-0");
+        Ok(public_blob_if_held(first_byte).await?.is_some())
+    }
+
     async fn put(&self, blob: &BlobHash, encoded: Bytes) -> Result<(), anyhow::Error> {
         let upload = self
             .post_with_key(&format!("functions/v1/store-blob/{blob}"))

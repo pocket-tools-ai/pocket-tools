@@ -173,6 +173,10 @@ pub trait BlobRelay: Send + Sync + 'static {
     /// size has is refused.
     async fn get(&self, blob: &BlobHash, max_size: u64) -> Result<Got, anyhow::Error>;
 
+    /// Whether the relay keeps the blob, without taking any of it: asked
+    /// before `put`, since sending one it keeps costs its whole size.
+    async fn has(&self, blob: &BlobHash) -> Result<bool, anyhow::Error>;
+
     /// Keeps the blob's encoding once it matches the hash; one the relay
     /// has stays as it is.
     async fn put(&self, blob: &BlobHash, encoded: Bytes) -> Result<(), anyhow::Error>;
