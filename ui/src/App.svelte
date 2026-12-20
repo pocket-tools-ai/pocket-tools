@@ -4,9 +4,8 @@
 
 	import { listenToBackButton } from './lib/back-button';
 	import { commands } from './lib/bindings';
-	import { installSharedTools } from './lib/links';
+	import { followWhatOpensTheApp } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
-	import { openToolsFromNotifications } from './lib/notifications';
 	import { queryClient } from './lib/queries/client';
 	import { chosenTheme } from './lib/theme';
 	import { routeOfThisWindow, toolOfThisWindow } from './lib/tool-window';
@@ -30,21 +29,16 @@
 		dialog: { buttonOk: m.ok(), buttonCancel: m.cancel() },
 	};
 
-	// Framework7 must have set up its views before a link can navigate.
+	// Framework7 must have set up its views before anything opened can
+	// navigate. Followed once, in the launcher's window.
 	$effect(() => {
-		// Shared tools are offered once, in the launcher's window.
 		if (toolOfThisWindow) return;
-		installSharedTools().catch(error =>
-			console.error('Could not follow shared links', error),
+		followWhatOpensTheApp().catch(error =>
+			console.error('Could not follow what opens the app', error),
 		);
 	});
 
 	$effect(listenToBackButton);
-
-	$effect(() => {
-		if (toolOfThisWindow) return;
-		return openToolsFromNotifications();
-	});
 
 	// Change requests and their answers come in while a tool's network
 	// runs: the app catches up when it starts and comes back to the

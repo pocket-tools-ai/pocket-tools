@@ -1,7 +1,6 @@
-import { getCurrent, onOpenUrl } from '@tauri-apps/plugin-deep-link';
 import { f7 } from 'framework7-svelte';
 
-import { commands, events } from './bindings';
+import { type Opened, commands, events } from './bindings';
 import { withPreloader } from './dialogs';
 import { messageOf } from './errors';
 import { escapeHtml } from './html';
@@ -61,13 +60,30 @@ function failed(error: unknown) {
 	f7.dialog.alert(escapeHtml(message), m.link_failed());
 }
 
-/** Installs the tools shared as links or files: those the app started with,
- * and any that arrive while it runs. */
-export async function installSharedTools() {
-	const installOpenedFiles = async () =>
-		(await commands.takeOpenedFiles()).forEach(installFrom);
-	await events.toolFilesOpened.listen(installOpenedFiles);
-	await installOpenedFiles();
-	(await getCurrent())?.forEach(installFrom);
-	await onOpenUrl(links => links.forEach(installFrom));
+async function follow(opened: Opened) {
+	if (opened.kind === 'tool') await installFrom(opened.url);
+	else await showTool(opened.toolId, opened.route ?? undefined);
+}
+
+// One after another, so two takes don't interleave and leave the person
+// on whichever came last by chance.
+let following = Promise.resolve();
+
+function followWhatWaits() {
+	following = following.then(async () => {
+		for (const opened of await commands.takeOpened()) {
+			// Each is handed out once: one that fails must not take the rest.
+			await follow(opened).catch(error =>
+				console.error('Could not follow what opened the app', error),
+			);
+		}
+	});
+}
+
+/** Follows what the system opens the app with: a tool's file or link, to
+ * install or open, and a tool's notification that was tapped. What it
+ * started with, and whatever comes while it runs. */
+export async function followWhatOpensTheApp() {
+	await events.appOpened.listen(followWhatWaits);
+	followWhatWaits();
 }

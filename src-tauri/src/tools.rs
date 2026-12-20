@@ -16,14 +16,13 @@ use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;
-pub use networks::{HeardFromTool, ToolSaid};
+pub use networks::{ToolEvent, ToolSaid};
 pub use versions::CheckedTool;
 
 use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
     changed::Changed,
     filesystem::FileSystem,
-    notifications::NotifiedOperations,
     sharing::SharingError,
     tools::{change_requests::Heard, networks::Networks},
 };
@@ -65,7 +64,7 @@ pub struct Tools {
     relays: Option<Relays>,
     iroh_relay: Option<RelayUrl>,
     networks: Arc<Networks>,
-    heard: tokio::sync::mpsc::UnboundedSender<HeardFromTool>,
+    tool_events: tokio::sync::mpsc::UnboundedSender<ToolEvent>,
     compiled: Arc<Mutex<HashMap<NetworkId, Arc<Tool>>>>,
     /// One change to a tool's files or record at a time.
     changing: Arc<tokio::sync::Mutex<()>>,
@@ -73,8 +72,9 @@ pub struct Tools {
     /// requests.
     versions_heard: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, Heard>>>,
     catching_up: Arc<AtomicBool>,
-    /// What has been shown as a notification already, here or by a push.
-    notified: NotifiedOperations,
+    /// Told each time a tool's node has closed: the topics it follows may
+    /// have changed while it ran.
+    nodes_closed: Arc<tokio::sync::watch::Sender<()>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -157,11 +157,10 @@ impl Tools {
         node: Arc<AppNode>,
         relays: Option<Relays>,
         iroh_relay: Option<RelayUrl>,
-        notified: NotifiedOperations,
-    ) -> (Self, tokio::sync::mpsc::UnboundedReceiver<HeardFromTool>) {
+    ) -> (Self, tokio::sync::mpsc::UnboundedReceiver<ToolEvent>) {
         // Without a limit: nothing an open tool's network says is dropped
         // on its way to whoever shows it, who only hands it on.
-        let (heard, heard_from_tools) = tokio::sync::mpsc::unbounded_channel();
+        let (sending, tool_events) = tokio::sync::mpsc::unbounded_channel();
         let tools = Tools {
             files,
             blobs,
@@ -169,14 +168,14 @@ impl Tools {
             relays,
             iroh_relay,
             networks: Arc::default(),
-            heard,
+            tool_events: sending,
             compiled: Arc::default(),
             changing: Arc::default(),
             versions_heard: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
-            notified,
+            nodes_closed: Arc::new(tokio::sync::watch::Sender::new(())),
         };
-        (tools, heard_from_tools)
+        (tools, tool_events)
     }
 
     pub async fn get(&self, tool_id: NetworkId) -> Result<Arc<Tool>, ToolsError> {
@@ -233,6 +232,24 @@ impl Tools {
             });
         }
         installed
+    }
+
+    /// For each installed tool, the topics this device follows in it, read
+    /// without opening any.
+    #[cfg(mobile)]
+    pub fn followed_topics(&self) -> Result<HashMap<NetworkId, Vec<tool::TopicId>>, ToolsError> {
+        let mut followed = HashMap::new();
+        for record in self.recorded() {
+            let dir = self.files.network_dir(record.network_id)?;
+            followed.insert(record.network_id, tool_node::subscribed_topics_in(&dir)?);
+        }
+        Ok(followed)
+    }
+
+    /// Changes each time a tool's node has closed.
+    #[cfg(mobile)]
+    pub fn nodes_closed(&self) -> tokio::sync::watch::Receiver<()> {
+        self.nodes_closed.subscribe()
     }
 
     pub async fn tool_info(&self, tool_id: NetworkId) -> Result<ToolInfo, ToolsError> {

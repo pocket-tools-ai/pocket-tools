@@ -6,8 +6,7 @@ use super::{CommandError, changing_tools};
 
 use crate::{
     changed::Mutated,
-    links,
-    opened_files::{self, OpenedFiles},
+    links, opened_files,
     pending_installs::PendingInstalls,
     sharing::Sharing,
     tools::{ToolChangeRequests, ToolInfo, Tools, VersionInfo},
@@ -205,13 +204,6 @@ pub async fn clone_tool(
     name: String,
 ) -> Result<Mutated<NetworkId>, CommandError> {
     changing_tools(&tools, tools.clone_tool(tool_id, &name)).await
-}
-
-/// The tool files the system opened with the app since the last call.
-#[tauri::command]
-#[specta::specta]
-pub fn take_opened_files(opened: State<'_, OpenedFiles>) -> Vec<String> {
-    opened.take().into_iter().map(String::from).collect()
 }
 
 /// Opens every tool's network for a moment, so that change requests and

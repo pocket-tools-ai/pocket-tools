@@ -60,7 +60,11 @@ in.
 4. For push notifications, set the Firebase project's service account key:
    `supabase --workdir supabase-engine secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"`,
    and upload the APNs key to that Firebase project. Without the secret,
-   store-operations stores as before and pushes nothing.
+   store-operations stores as before and pushes nothing. The Android app
+   needs the same project: add an Android app for `cat.einesdebutxaca.app`
+   to it, and put its `google-services.json` in `src-tauri/gen/android/`
+   (gitignored). The notification plugin reads its keys as the app builds;
+   a build without it runs, but never gets a push token.
 5. Set `SUPABASE_URL` and `SUPABASE_KEY` in `.env.production` to the
    project's URL and its publishable key. The app is built with them; the
    key is public, like an anon key.

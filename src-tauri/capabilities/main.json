@@ -9,7 +9,6 @@
 	"permissions": [
 		"core:default",
 		"core:app:allow-exit",
-		"deep-link:default",
 		"dialog:allow-save",
 		"google-auth:default",
 		"iap:default"
