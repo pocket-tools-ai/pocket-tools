@@ -24,6 +24,13 @@
 		if (scroller && shown) scroller.scrollTop = scroller.scrollHeight;
 	});
 
+	// The lines that waited here while their request ran: their answer comes
+	// in as a new bubble, as a message does, not as the waiting line changed.
+	const waited = new Set<string>();
+	$effect(() => {
+		for (const line of lines) if (line.awaiting) waited.add(line.id);
+	});
+
 	const sameAsBefore = (at: number) => lines[at - 1]?.from === lines[at].from;
 	// What is being done now is a line of its own, not one more bubble.
 	const sameAsAfter = (at: number) =>
@@ -47,7 +54,7 @@
 				tail
 			/>
 		{/if}
-		{#each lines as line, at (line.id)}
+		{#each lines as line, at (line.awaiting ? `${line.id}-working` : line.id)}
 			{#if line.awaiting}
 				<WorkingLine text={line.text} />
 			{:else}
@@ -57,6 +64,7 @@
 					first={!sameAsBefore(at)}
 					last={!sameAsAfter(at)}
 					tail={!sameAsAfter(at)}
+					class={waited.has(line.id) ? 'message-appear-from-bottom' : ''}
 					data-testid={line.from === 'person'
 						? 'editor-person-line'
 						: 'editor-agent-line'}
@@ -89,6 +97,11 @@
 		background: none;
 		min-height: 0;
 		padding: 0;
+		/* A bubble sliding in from below would count as more to scroll: the
+		   conversation would scroll past where it ends, and snap back once
+		   it is in. As tall as all it holds, so only that is clipped. */
+		flex-shrink: 0;
+		overflow: clip;
 	}
 
 	/* The last bubble sits on the bar, not 16px above it. */

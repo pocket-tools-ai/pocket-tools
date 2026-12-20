@@ -97,12 +97,14 @@ const saidOf = (message: UIMessage): Said | undefined => {
 		: undefined;
 };
 
-/** What the person sees of the request that runs, until it answers: what
- * the model says, or the tool it is at, or what the request is. */
+/** What the person sees of the request that runs, until it answers: the
+ * last tool it was at, or what the request is. Never what the model says:
+ * its answer would show here before it is one. */
 function progressOf(asked: Asked['kind'], after: UIMessage[]) {
 	const part = after
 		.filter(message => message.role === 'assistant')
 		.flatMap(message => message.parts)
+		.filter(part => part.type === 'tool-call')
 		.at(-1);
 	if (part?.type === 'tool-call') {
 		let input = part.input as Record<string, unknown> | undefined;
@@ -113,7 +115,6 @@ function progressOf(asked: Asked['kind'], after: UIMessage[]) {
 		}
 		return stepOf(part.name, input ?? {});
 	}
-	if (part?.type === 'text' && part.content.trim()) return part.content.trim();
 	return readsOnly(asked) ? '' : m.editor_changing();
 }
 

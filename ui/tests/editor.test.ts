@@ -22,9 +22,9 @@ import { queryClient } from '../src/lib/queries/client.ts';
 import { editorQueries } from '../src/lib/queries/editor.ts';
 
 /** What the stand-in model does with one call: what it says or asks for,
- * after it thought, if `thinks` says what. */
+ * after it thought, if `thinks` says what; `stalls` if it never ends. */
 type Answer =
-	| ({ thinks?: string } & (
+	| ({ thinks?: string; stalls?: true } & (
 			| { says: string }
 			| { asks: string; input: object }
 			/** Searches the web, as the provider does within the call, then
@@ -151,6 +151,7 @@ function streamed(
 		event(res, 'content_block_stop', { index });
 	});
 	call.returned = blocks.map(({ whole }) => whole);
+	if (answer.stalls) return;
 	const searched = 'searches' in answer;
 	event(res, 'message_delta', {
 		delta: { stop_reason: 'asks' in answer ? 'tool_use' : 'end_turn' },
@@ -480,6 +481,22 @@ test('searching and reading the web say what they are at', () => {
 		stepOf('web_fetch', { url: 'not a url' }),
 		m.editor_step_fetching({ site: 'not a url' }),
 	);
+});
+
+// Its answer shows as an answer, once it is one, and never before.
+test('what the model writes is not shown while the request runs', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [{ says: 'El títol ara diu Llista.', stalls: true }];
+
+	const asked = conversation.ask('change', 'que digui Llista');
+	await until('the model is called', () => gateway.calls.length === 1);
+	await settled();
+
+	assert.deepEqual(said(conversation), [
+		['agent', m.editor_changing(), 'change'],
+	]);
+	conversation.stop();
+	await assert.rejects(asked);
 });
 
 test('a stopped change hangs up on the model, says so, and whoever asked is told nothing changed', async () => {
