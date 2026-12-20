@@ -1,4 +1,4 @@
-/* global window, Blob, btoa, console */
+/* global window, Blob, btoa, console, URLSearchParams */
 // The only way out of a tool's sandbox: every call is a message to the app
 // that hosts the tool, and every answer is a message back.
 const pendingCalls = new Map();
@@ -52,6 +52,17 @@ function call(method, ...args) {
 export function showingRoute(route) {
 	send({ kind: 'route', route: String(route) });
 }
+
+/**
+ * Whether the tool is only being looked at: opened from its link on the
+ * web, by someone without the app. Everything reads as in the app, but
+ * nobody writes: `me()` resolves with `null`, and a call that would write,
+ * such as `createOperation`, offers the app and then rejects. A tool may
+ * hide or change what writes when this is true; one that keeps it shows
+ * whoever taps it how to get the app.
+ */
+export const readOnly =
+	new URLSearchParams(window.location.search).get('readOnly') === '1';
 
 /**
  * Resolves with the id of the topic of this type and key, the same on every
@@ -118,8 +129,8 @@ function toBase64(bytes) {
  * Resolves with the id of the person using the tool: the `author` of the
  * operations they write, and their `member` id in private topics. The app
  * keeps no names or photos; a tool that shows them keeps its own. `null`
- * for someone only looking at the tool from its link on the web, without
- * the app: there, a call that would write offers the app, then rejects.
+ * for someone only looking (`readOnly`): there, a call that would write
+ * offers the app, then rejects.
  */
 export const me = () => call('me');
 

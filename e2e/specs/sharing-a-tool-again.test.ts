@@ -6,7 +6,7 @@ import { temporaryDevices } from '../setup/devices.ts';
 import { webLink } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { templateFile } from '../setup/tool-files.ts';
-import { Viewer, phoneBrowser } from '../setup/viewer.ts';
+import { Viewer, inViewedTool, phoneBrowser } from '../setup/viewer.ts';
 
 /** The link, or a failure once sharing takes longer than anyone would wait
  * in front of "Sharing the tool…". The relay itself gives up after 60 s. */
@@ -58,6 +58,12 @@ describe('a tool shared again after the app was reopened', () => {
 		await browser
 			.$('[data-testid="tool-frame"]')
 			.waitForDisplayed({ timeout: SYNC_TIMEOUT });
+		// Only looking, it says so along the bottom, as the app's bars look.
+		await inViewedTool(browser, () =>
+			browser
+				.$('#read-only.toolbar-bottom')
+				.waitForDisplayed({ timeout: SYNC_TIMEOUT }),
+		);
 	});
 
 	step('after reopening the app, sharing it again is quick', async () => {

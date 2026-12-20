@@ -71,7 +71,12 @@ describe('a shared tool, opened from its link without the app', () => {
 			await marta.browser.$('#item-title=pomes').waitForDisplayed();
 		});
 		await leaveTool(marta);
-		link = await webLink(marta);
+		// The tool's window kept where it was in storage the launcher's window
+		// shares, which WebKit hands over between them a moment later.
+		await marta.browser.waitUntil(
+			async () => new URL((link = await webLink(marta))).hash !== '',
+			{ timeoutMsg: 'the shared link never said where in the tool it was' },
+		);
 		const shared = new URL(link);
 		assert.equal(shared.host, 'eina.einesdebutxaca.cat');
 		assert.match(shared.pathname, /^\/[0-9a-f]{64}$/);

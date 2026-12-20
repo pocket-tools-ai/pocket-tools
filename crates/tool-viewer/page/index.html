@@ -9,11 +9,13 @@
 		<meta name="app-site" content="{{APP_SITE}}" />
 		<title>Eines de Butxaca</title>
 		<link rel="icon" href="data:," />
+		<link rel="stylesheet" href="/__viewer/framework7.min.css" />
 		<link rel="stylesheet" href="/__viewer/host.css" />
 		<script type="module" src="/__viewer/host.js"></script>
 	</head>
 	<body>
-		<main>
+		<!-- Framework7's dialog, as the app's, opens in here. -->
+		<div id="app">
 			<p class="status" data-testid="viewer-status" aria-live="polite"></p>
 			<!-- No allow-same-origin: the tool must not reach this page. -->
 			<iframe
@@ -22,22 +24,6 @@
 				sandbox="allow-scripts allow-forms"
 				hidden
 			></iframe>
-		</main>
-		<footer data-testid="viewer-strip">
-			<span class="strip-text"></span>
-			<a class="get-app" target="_blank" rel="noopener"></a>
-		</footer>
-		<dialog data-testid="needs-app-dialog">
-			<h2 class="dialog-title"></h2>
-			<p class="dialog-text"></p>
-			<div class="dialog-buttons">
-				<button
-					type="button"
-					class="not-now"
-					data-testid="needs-app-close"
-				></button>
-				<a class="get-app strong" target="_blank" rel="noopener"></a>
-			</div>
-		</dialog>
+		</div>
 	</body>
 </html>

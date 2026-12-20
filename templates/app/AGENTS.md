@@ -75,6 +75,11 @@ And:
   nothing: ask with `$f7.dialog`.
 - Never edit the files in `lib/` other than adding your own.
 
+- **Read-only on the web.** Opened from its link without the app, `readOnly`
+  (from `./__api.js`) is `true`: `app.js` then adds a `toolbar-bottom` to the
+  main view that says the tool can only be looked at. Keep it, on every
+  screen; Framework7 makes room for it.
+
 ## Shape of `app.js`
 
 1. Get `me()` and the ids of the topics the tool always has, to write to.

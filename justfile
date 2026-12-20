@@ -22,6 +22,19 @@ create-all-servers: supabase::deploy
 _default:
     @just --list --list-submodules
 
+# bundle the Framework7 the tool viewer's page uses (its core and the dialog) from the interface's, into crates/tool-viewer/page; again after upgrading Framework7
+viewer-framework7:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # The interface's own Framework7, so the viewer's dialog is the app's.
+    export NODE_PATH="$PWD/ui/node_modules"
+    from=crates/tool-viewer/framework7
+    to=crates/tool-viewer/page
+    nix run nixpkgs#esbuild -- "$from/framework7.js" --bundle --minify \
+        --format=esm --legal-comments=none --outfile="$to/framework7.min.js"
+    nix run nixpkgs#esbuild -- "$from/framework7.css" --bundle --minify \
+        --legal-comments=none --outfile="$to/framework7.min.css"
+
 # format both UI and rust files
 format:
     cargo fmt
