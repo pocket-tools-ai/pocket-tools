@@ -1,33 +1,28 @@
 :root {
 	color-scheme: light dark;
-	--accent: #d9480f;
-	--strip-height: 3.25rem;
-	font-family:
-		system-ui,
-		-apple-system,
-		'Segoe UI',
-		Roboto,
-		sans-serif;
 }
 
 html,
-body {
+body,
+#app {
 	margin: 0;
 	height: 100%;
 	background: Canvas;
 	color: CanvasText;
 }
 
-main {
-	position: fixed;
-	inset: 0 0 calc(var(--strip-height) + env(safe-area-inset-bottom)) 0;
-}
-
 iframe {
+	position: fixed;
+	inset: 0;
 	width: 100%;
 	height: 100%;
 	border: 0;
 	display: block;
+}
+
+/* Until the tool is ready: `display` above would show it otherwise. */
+iframe[hidden] {
+	display: none;
 }
 
 .status {
@@ -41,76 +36,7 @@ iframe {
 	display: none;
 }
 
-footer {
-	position: fixed;
-	inset: auto 0 0 0;
-	height: var(--strip-height);
-	padding: 0 0.75rem env(safe-area-inset-bottom) 1rem;
-	display: flex;
-	align-items: center;
-	gap: 0.75rem;
-	border-top: 1px solid color-mix(in srgb, CanvasText 15%, transparent);
-	background: Canvas;
-	font-size: 0.9rem;
-}
-
-.strip-text {
-	flex: 1;
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-	opacity: 0.8;
-}
-
-.get-app {
-	flex: none;
-	padding: 0.5rem 0.9rem;
-	border-radius: 999px;
-	background: var(--accent);
-	color: white;
-	font-weight: 600;
+/* The link that takes the place of a dialog's button looks like one. */
+a.dialog-button {
 	text-decoration: none;
-}
-
-dialog {
-	max-width: min(22rem, calc(100vw - 2rem));
-	border: 0;
-	border-radius: 1rem;
-	padding: 1.25rem 1.25rem 1rem;
-	background: Canvas;
-	color: CanvasText;
-	box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 30%);
-}
-
-dialog::backdrop {
-	background: rgb(0 0 0 / 40%);
-}
-
-.dialog-title {
-	margin: 0 0 0.5rem;
-	font-size: 1.15rem;
-}
-
-.dialog-text {
-	margin: 0 0 1.25rem;
-	line-height: 1.4;
-}
-
-.dialog-buttons {
-	display: flex;
-	justify-content: flex-end;
-	align-items: center;
-	gap: 0.5rem;
-}
-
-.not-now {
-	padding: 0.5rem 0.9rem;
-	border: 0;
-	border-radius: 999px;
-	background: transparent;
-	color: inherit;
-	font: inherit;
-	font-weight: 600;
-	cursor: pointer;
 }

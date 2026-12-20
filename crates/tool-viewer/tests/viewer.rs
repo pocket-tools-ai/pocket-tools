@@ -250,6 +250,11 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
             .contains("default-src 'self'")
     );
     assert!(page.text().await.unwrap().contains("/__viewer/host.js"));
+    // The app's dialog comes with it.
+    for file in ["framework7.min.js", "framework7.min.css"] {
+        let served = get(&format!("{}/__viewer/{file}", viewer.url)).await;
+        assert_eq!(served.status(), 200, "{file}");
+    }
     // Only a bundle is a path, not a route.
     for nowhere in ["hola".to_string(), format!("{bundle}/item/abc/")] {
         let page = get(&format!("{}/{nowhere}", viewer.url)).await;
@@ -287,6 +292,7 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
         .await
         .unwrap();
     assert!(api.contains("export function showingRoute"));
+    assert!(api.contains("export const readOnly"));
 
     // What Marta wrote.
     let items = page.value("topic", json!(["items", ""])).await;

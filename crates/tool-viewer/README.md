@@ -28,9 +28,16 @@ The same way the app does, with the same code:
    what the tool hears (new operations, short-lived messages).
 4. Whatever would write (`createOperation`, `storeBlob`, `sendEphemeral`, the
    private-topic calls, `myKeyBundle`) is refused: the page offers the app in
-   a dialog, and once it is closed, the tool's call rejects. Tools show
-   their buttons as in the app: the dialog is what says to get it. `me()`
-   is `null`. Private topics are never shown: the viewer's key joins none.
+   Framework7's dialog, as the app's own dialogs look, and once it is
+   closed, the tool's call rejects. `readOnly` from `./__api.js` is `true`
+   and `me()` is `null`: the templates show a bar along the bottom that says
+   the tool can only be looked at, and keep their buttons, whose dialog is
+   what says to get the app. Private topics are never shown: the viewer's
+   key joins none.
+
+The page around the tool has nothing of its own on screen: the tool takes
+all of it. Its Framework7 (core and the dialog) is bundled from the
+interface's by `just viewer-framework7`, into `page/`.
 
 A tool's node closes ten minutes after nobody looks at it, and lets go of
 its blobs, which fill the disk the most; its operations stay, so the next

@@ -1,4 +1,6 @@
 /* global document, window, location, history, navigator, WebSocket, URLSearchParams, setTimeout */
+import Framework7 from './framework7.min.js';
+
 // The page around a tool shown without the app. It does what the app does
 // for a tool in its frame: passes on the tool's calls, here over a socket to
 // the tool's node on the viewer, and tells the tool what it hears. A call
@@ -10,7 +12,6 @@ const said = {
 		opening: 'Obrint l’eina…',
 		failed: 'Aquesta eina no es pot mostrar',
 		reconnecting: 'S’ha perdut la connexió. Tornant-hi…',
-		strip: 'Aquí només pots mirar.',
 		getApp: 'Obtén l’app',
 		dialogTitle: 'Això es fa amb l’app',
 		dialogText:
@@ -21,7 +22,6 @@ const said = {
 		opening: 'Opening the tool…',
 		failed: 'This tool can’t be shown',
 		reconnecting: 'The connection was lost. Reconnecting…',
-		strip: 'Here you can only look.',
 		getApp: 'Get the app',
 		dialogTitle: 'This needs the app',
 		dialogText:
@@ -37,19 +37,32 @@ document.documentElement.lang = words === said.ca ? 'ca' : 'en';
 const appSite = document.querySelector('meta[name="app-site"]').content;
 const frame = document.querySelector('iframe');
 const status = document.querySelector('.status');
-const dialog = document.querySelector('dialog');
-
-document.querySelector('.strip-text').textContent = words.strip;
-for (const link of document.querySelectorAll('.get-app')) {
-	link.textContent = words.getApp;
-	link.href = appSite;
-}
-document.querySelector('.dialog-title').textContent = words.dialogTitle;
-document.querySelector('.dialog-text').textContent = words.dialogText;
-document.querySelector('.not-now').textContent = words.notNow;
-document
-	.querySelector('.not-now')
-	.addEventListener('click', () => dialog.close());
+// As the app is set up, so its dialog looks the same: iOS on Apple's
+// devices and Material elsewhere, light or dark as the system is.
+const app = new Framework7({
+	el: '#app',
+	theme: 'auto',
+	darkMode: 'auto',
+	colors: { primary: '#2f6f5e' },
+});
+const dialog = app.dialog.create({
+	title: words.dialogTitle,
+	text: words.dialogText,
+	buttons: [{ text: words.notNow }, { text: words.getApp, strong: true }],
+	on: { closed: () => failWaitingCalls() },
+});
+dialog.$el.attr('data-testid', 'needs-app-dialog');
+const [notNow, getAppButton] = dialog.$el.find('.dialog-button');
+notNow.dataset.testid = 'needs-app-close';
+// Getting the app is a link, opened where the browser opens links.
+const getApp = document.createElement('a');
+getApp.className = `${getAppButton.className} get-app`;
+getApp.textContent = words.getApp;
+getApp.href = appSite;
+getApp.target = '_blank';
+getApp.rel = 'noopener';
+getApp.addEventListener('click', () => dialog.close());
+getAppButton.replaceWith(getApp);
 
 // The link is `/<bundle>`, and then, after a `#`, where inside the tool it
 // points. Typed out by hand, a link may come in capitals.
@@ -84,7 +97,7 @@ function showTool() {
 	// waited for is nobody's now.
 	unanswered.clear();
 	waitingForDialog.length = 0;
-	const params = new URLSearchParams();
+	const params = new URLSearchParams({ readOnly: '1' });
 	const route = currentRoute();
 	if (route) params.set('route', route);
 	frame.src = `/__tool/${toolFolder}/index.html?${params}`;
@@ -94,14 +107,14 @@ function showTool() {
 
 function needsApp({ id, error }) {
 	waitingForDialog.push({ id, error });
-	if (!dialog.open) dialog.showModal();
+	if (!dialog.opened) dialog.open();
 }
 
-dialog.addEventListener('close', () => {
+function failWaitingCalls() {
 	for (const { id, error } of waitingForDialog.splice(0)) {
 		tellFrame({ kind: 'result', id, error });
 	}
-});
+}
 
 function heard(message) {
 	switch (message.kind) {
