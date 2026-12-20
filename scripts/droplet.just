@@ -4,7 +4,7 @@ set working-directory := '..'
 # (its domain, port and settings). Each one runs on its own Droplet,
 # `<server>-<ENV>`, behind Caddy.
 
-registry := "ghcr.io/einesdebutxaca"
+registry := "ghcr.io/pocket-tools-ai"
 
 # list the servers there are
 servers:

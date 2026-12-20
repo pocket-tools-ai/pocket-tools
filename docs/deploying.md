@@ -110,7 +110,7 @@ Once, before the first deploy:
    `doctl compute ssh-key import <name> --public-key-file ~/.ssh/id_ed25519.pub`
    if DigitalOcean has none of your keys: every Droplet gets them all.
 2. `gh auth refresh -s write:packages`: images are pushed to
-   `ghcr.io/einesdebutxaca` with your `gh` login.
+   `ghcr.io/pocket-tools-ai` with your `gh` login.
 3. The repository is private, and so are its images: a classic token with
    only `read:packages`, as `GHCR_PULL_TOKEN`, lets each Droplet pull them.
 4. Settings that are secret go in `.env.production.local`, never
