@@ -13,9 +13,9 @@ const said = {
 		failed: 'Aquesta eina no es pot mostrar',
 		reconnecting: 'S’ha perdut la connexió. Tornant-hi…',
 		getApp: 'Obtén l’app',
-		dialogTitle: 'Això es fa amb l’app',
+		dialogTitle: 'Descarrega’t l’app',
 		dialogText:
-			'Aquí només pots mirar aquesta eina. Amb l’app Eines de Butxaca hi pots escriure, jugar i fer-la teva.',
+			'Aquesta eina es mostra en mode de lectura.<br><br>Descarrega’t Eines de Butxaca per poder-hi interactuar.',
 		notNow: 'Ara no',
 	},
 	en: {
@@ -23,9 +23,9 @@ const said = {
 		failed: 'This tool can’t be shown',
 		reconnecting: 'The connection was lost. Reconnecting…',
 		getApp: 'Get the app',
-		dialogTitle: 'This needs the app',
+		dialogTitle: 'Download the app',
 		dialogText:
-			'Here you can only look at this tool. With the Eines de Butxaca app you can write in it, play, and make it your own.',
+			'This tool is shown read-only.<br><br>Download Eines de Butxaca to interact with it.',
 		notNow: 'Not now',
 	},
 };
