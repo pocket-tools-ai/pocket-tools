@@ -72,7 +72,7 @@ impl Refusal {
             Refusal::ChargesNobody => "this gateway charges nobody: there is nothing to sign in to",
             Refusal::CallNotAnObject => "a call is a JSON object",
             Refusal::ToolsTheProviderRuns => {
-                "only tools the phone runs itself can be offered to the model"
+                "the model may only be offered tools the phone runs itself, and the provider's web_search and web_fetch"
             }
             Refusal::CodingModelNotSetUp => "the coding model is not set up on this gateway",
             Refusal::CodingModelUnreachable => "the coding model could not be reached",

@@ -22,6 +22,8 @@ pub(crate) struct CodingModel {
     cache_write: f64,
     cache_read: f64,
     output: f64,
+    /// In dollars for each search, not for a million.
+    web_search: f64,
 }
 
 /// The cache is written for five minutes.
@@ -31,6 +33,7 @@ pub(crate) const CODING: CodingModel = CodingModel {
     cache_write: 2.5,
     cache_read: 0.1,
     output: 10.0,
+    web_search: 0.01,
 };
 
 pub(crate) const VOICE: VoiceModel = VoiceModel {
@@ -50,6 +53,15 @@ pub(crate) struct CodingUsage {
     #[serde(default)]
     pub cache_read_input_tokens: Option<u64>,
     pub output_tokens: u64,
+    #[serde(default)]
+    pub server_tool_use: ServerToolUse,
+}
+
+/// What the provider's own tools did for a call, besides the tokens.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+pub(crate) struct ServerToolUse {
+    #[serde(default)]
+    pub web_search_requests: u64,
 }
 
 impl CodingModel {
@@ -58,6 +70,7 @@ impl CodingModel {
             + usage.cache_creation_input_tokens.unwrap_or(0) as f64 * self.cache_write
             + usage.cache_read_input_tokens.unwrap_or(0) as f64 * self.cache_read
             + usage.output_tokens as f64 * self.output
+            + usage.server_tool_use.web_search_requests as f64 * self.web_search * 1_000_000.0
     }
 
     pub(crate) fn credits_for(&self, usage: &CodingUsage) -> u64 {

@@ -4,6 +4,7 @@
 // What the model is sent of the conversation so far is shaped here too.
 import { type UIMessage, toolDefinition } from '@tanstack/ai';
 import { createAnthropicChat } from '@tanstack/ai-anthropic';
+import { webFetchTool, webSearchTool } from '@tanstack/ai-anthropic/tools';
 
 import { renderAttempt } from '../ToolRenderer.svelte';
 import { type Asked, type Template, commands } from '../bindings';
@@ -70,9 +71,17 @@ async function told<T>(command: Promise<T>): Promise<T> {
 	}
 }
 
+/** Searching the web and reading a page, which the provider runs: the
+ * agent gateway says in which version and how often, whatever is asked
+ * here. */
+const onTheWeb = () => [
+	webSearchTool({ name: 'web_search', type: 'web_search_20250305' }),
+	webFetchTool({}),
+];
+
 /** Every tool the model is offered, the ones that only read for a request
- * that may change nothing. Each is done on the attempt at the request,
- * which a stop drops, a check under way with it. */
+ * that may change nothing. Each of the app's is done on the attempt at the
+ * request, which a stop drops, a check under way with it. */
 export function attemptTools(editorId: string, onlyReading: boolean) {
 	const stopping = (context?: { abortSignal?: AbortSignal }) =>
 		context?.abortSignal?.addEventListener(
@@ -101,6 +110,7 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 				commands.attemptReadFile(editorId, given<{ path: string }>(input).path),
 			),
 		),
+		...onTheWeb(),
 	];
 	if (onlyReading) return reading;
 	return [
@@ -197,6 +207,15 @@ export async function failingCheck(editorId: string) {
 	return commands.attemptFailingCheck(editorId, await renderAttempt(editorId));
 }
 
+/** The site a page is on, which says more to the person than its address. */
+function siteOf(url: string): string {
+	try {
+		return new URL(url).host || url;
+	} catch {
+		return url;
+	}
+}
+
 /** What a tool the model asked for is doing, for the person: a line short
  * enough to stand in for the answer while it is on its way. */
 export function stepOf(name: string, input: Record<string, unknown>): string {
@@ -214,6 +233,10 @@ export function stepOf(name: string, input: Record<string, unknown>): string {
 			return m.editor_step_editing({ path });
 		case 'delete_file':
 			return m.editor_step_deleting({ path });
+		case 'web_search':
+			return m.editor_step_searching({ query: String(input.query ?? '') });
+		case 'web_fetch':
+			return m.editor_step_fetching({ site: siteOf(String(input.url ?? '')) });
 		default:
 			return m.editor_step_checking();
 	}
