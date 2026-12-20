@@ -112,11 +112,12 @@ const CHANGES = {
 	},
 	'notifying-list': tool => {
 		rename(tool, 'Compra avisadora');
-		// Tells everyone else what was added.
+		// Tells everyone else what was added, opening at the tool's start for
+		// bread and on a page of its own for anything else.
 		write(
 			tool,
 			'topics/items/ops/add-item/notify.js',
-			"export function notify(op) {\n\treturn { title: 'Compra', body: op.payload.text, route: '/llista' };\n}\n",
+			"export function notify(op) {\n\tconst route = op.payload.text === 'pa' ? undefined : '/llista';\n\treturn { title: 'Compra', body: op.payload.text, route };\n}\n",
 		);
 	},
 	'secret-lists': tool => {

@@ -104,18 +104,50 @@ export class App {
 	/** As the person switches to the launcher, a tool's window still open
 	 * behind it: the system gives the launcher the focus. */
 	async focusLauncher() {
+		await this.focusWindow('Eines de Butxaca');
+		await this.untilToolFocused(false);
+	}
+
+	/** As the person switches back to the window of the tool named `name`. */
+	async focusTool(name: string) {
+		await this.focusWindow(name);
+		await this.untilToolFocused(true);
+	}
+
+	/** The system tells the app of a change of focus after xdotool returns:
+	 * this waits until the tool's window has heard. */
+	private async untilToolFocused(focused: boolean) {
+		const windows = await this.browser.getWindowHandles();
+		const tool = windows.find(window => window.startsWith('tool-'));
+		if (!tool) throw new Error('no tool has a window open');
+		await this.browser.switchToWindow(tool);
+		try {
+			await this.browser.waitUntil(
+				async () =>
+					(await this.browser.execute(() => document.hasFocus())) === focused,
+				{ timeoutMsg: `the tool's window never had focus ${focused}` },
+			);
+		} finally {
+			await this.browser.switchToWindow('main');
+		}
+	}
+
+	private async focusWindow(title: string) {
 		const run = promisify(execFile);
+		// Both of this app's and of that name: on its own, xdotool takes a
+		// window that meets either.
 		const { stdout } = await run('xdotool', [
 			'search',
+			'--all',
 			'--onlyvisible',
 			'--pid',
 			String(this.process.pid),
 			'--name',
-			'^Eines de Butxaca$',
+			`^${title}$`,
 		]);
-		const [launcher] = stdout.trim().split('\n');
-		if (!launcher) throw new Error("the launcher's window was not found");
-		await run('xdotool', ['windowfocus', '--sync', launcher]);
+		const [window] = stdout.trim().split('\n');
+		if (!window) throw new Error(`the window "${title}" was not found`);
+		await run('xdotool', ['windowfocus', '--sync', window]);
 	}
 
 	$(testId: string) {

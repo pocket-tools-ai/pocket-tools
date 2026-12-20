@@ -37,6 +37,8 @@ describe("a tool's notifications, on the desktop of whoever didn't write", () =>
 		);
 		joan = await devices.launchToInstall('joan', await sharedLink(marta));
 		list = await topicRef(marta, 'items');
+		// The fixture's page follows no topic of its own: as the tool would.
+		await topicRef(joan, 'items');
 		// Someone with the tool in front of them is told nothing; its node
 		// runs only while it is open, so Joan leaves it open behind.
 		await joan.focusLauncher();
@@ -67,4 +69,22 @@ describe("a tool's notifications, on the desktop of whoever didn't write", () =>
 		await untilTexts(marta, list, ['llet', 'ous']);
 		assert.deepEqual((await bodies('joan')).sort(), ['llet', 'ous']);
 	});
+
+	step(
+		'with the tool in front, only what opens elsewhere in it shows',
+		async () => {
+			await joan.focusTool('Compra avisadora');
+			// Bread opens the tool's start, where Joan is; cheese a page of its
+			// own. Once cheese shows, bread has come too.
+			await addItem(marta, list, 'pa');
+			await addItem(marta, list, 'formatge');
+			await untilShown(joan, 'joan', 'formatge');
+			await untilTexts(joan, list, ['formatge', 'llet', 'ous', 'pa']);
+			assert.deepEqual((await bodies('joan')).sort(), [
+				'formatge',
+				'llet',
+				'ous',
+			]);
+		},
+	);
 });

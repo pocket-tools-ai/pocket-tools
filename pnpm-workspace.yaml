@@ -11,6 +11,9 @@ allowBuilds:
   # webdriverio's browser drivers; the e2e tests drive the app's own server.
   edgedriver: false
   geckodriver: false
+  # dbus-next's optional native socket, for passing file descriptors; the
+  # e2e fake desktop passes none.
+  usocket: false
 
 minimumReleaseAgeExclude:
   - '@tanstack/ai-anthropic@1.4.1'
