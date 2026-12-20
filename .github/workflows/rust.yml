@@ -13,13 +13,13 @@ concurrency:
 defaults:
   run:
     # The flake's dev shell: the same toolchain, system libraries and tools
-    # as on a developer's computer.
-    shell: nix develop --command bash -e {0}
+    # as on a developer's computer. But for the compiler cache it sets up,
+    # sccache: here the build is cached by GitHub's cache (rust-cache).
+    shell: nix develop --command env -u RUSTC_WRAPPER bash -e {0}
 
 env:
-  # The dev shell compiles through sccache; on GitHub its cache is the
-  # Actions cache, which sccache-action gives it the address and token of.
-  SCCACHE_GHA_ENABLED: "true"
+  # Incremental builds don't carry over between runs; they only make the
+  # cache bigger.
   CARGO_INCREMENTAL: "0"
 
 jobs:
@@ -41,7 +41,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: DeterminateSystems/nix-installer-action@v23
       - uses: DeterminateSystems/magic-nix-cache-action@v15
-      - uses: mozilla-actions/sccache-action@v0.0.11
+      # rust-cache keys the cache on the toolchain and runs cargo: the dev
+      # shell's, not one the runner's rustup would download.
+      - name: Put the dev shell's toolchain on the path
+        run: dirname "$(command -v cargo)" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@v2
 
       - name: Install the interface's packages
         run: pnpm install --frozen-lockfile
