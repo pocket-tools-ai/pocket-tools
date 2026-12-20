@@ -1,5 +1,6 @@
 import dbus from 'dbus-next';
 import { type ChildProcess, spawn } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 /** A notification the app asked the desktop to show. */
@@ -71,9 +72,27 @@ export class Desktop {
 	/** Starts the session bus with its socket in `dir`. */
 	static async start(dir: string): Promise<Desktop> {
 		const busAddress = `unix:path=${path.join(dir, 'session-bus')}`;
+		// A session bus of its own making: `--session` reads the system's
+		// /etc/dbus-1/session.conf, which a CI runner may not have.
+		const config = path.join(dir, 'session-bus.conf');
+		await writeFile(
+			config,
+			`<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>${busAddress}</listen>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+`,
+		);
 		const daemon = spawn(
 			'dbus-daemon',
-			['--session', '--nofork', `--address=${busAddress}`, '--print-address'],
+			[`--config-file=${config}`, '--nofork', '--print-address'],
 			{ stdio: ['ignore', 'pipe', 'inherit'] },
 		);
 		// It prints the address once it listens; one that can't start says so.
