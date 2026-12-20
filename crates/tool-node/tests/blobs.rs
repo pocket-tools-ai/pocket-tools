@@ -640,14 +640,16 @@ async fn a_node_opened_again_sends_the_relay_nothing_it_keeps() {
     let relay = Watched::default();
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
-    let node = open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
+    let node =
+        open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
     let bundle = node.tool().bundle().hash();
     node.blobs().upload_bundle(bundle).await.unwrap();
     node.close().await;
     let sent = relay.sent();
     assert!(sent > 0);
 
-    let again = open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
+    let again =
+        open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
     again.blobs().upload_bundle(bundle).await.unwrap();
     assert_eq!(relay.sent(), sent);
     again.close().await;
@@ -661,15 +663,13 @@ async fn an_upload_the_relay_never_answers_is_sent_again() {
     };
     let dir = tempfile::tempdir().unwrap();
     let credentials = Credentials::generate();
-    let node = open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
+    let node =
+        open_list_through(dir.path(), &credentials, &credentials, Some(relay.relays())).await;
     let bundle = node.tool().bundle().hash();
-    tokio::time::timeout(
-        Duration::from_secs(30),
-        node.blobs().upload_bundle(bundle),
-    )
-    .await
-    .expect("sharing does not wait on the upload left unanswered")
-    .unwrap();
+    tokio::time::timeout(Duration::from_secs(30), node.blobs().upload_bundle(bundle))
+        .await
+        .expect("sharing does not wait on the upload left unanswered")
+        .unwrap();
     assert!(relay.relay.holds_blob(&BlobHash::from(*bundle.as_bytes())));
     node.close().await;
 }

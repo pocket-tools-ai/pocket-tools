@@ -110,7 +110,10 @@ async fn the_bucket_keeps_a_blob_only_under_its_own_hash() {
 async fn storing_a_large_blob_again_holds_up_nothing() {
     let supabase = supabase();
     let (large, large_encoding) = encoded(unique_bytes(800_000)).await;
-    supabase.put(&large, large_encoding.clone().into()).await.unwrap();
+    supabase
+        .put(&large, large_encoding.clone().into())
+        .await
+        .unwrap();
     for _ in 0..3 {
         let (next, next_encoding) = encoded(unique_bytes(1000)).await;
         let again = post_bypassing_the_client(
