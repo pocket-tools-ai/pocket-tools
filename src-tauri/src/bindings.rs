@@ -50,6 +50,7 @@ pub fn typed() -> Builder<Wry> {
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::tool_call,
+            commands::notifications::here_in_tool,
         ])
         .events(collect_events![
             changed::Changed,
@@ -58,6 +59,7 @@ pub fn typed() -> Builder<Wry> {
             commands::data::EphemeralEvent,
             commands::tools::ToolClosed,
             opened_files::ToolFilesOpened,
+            crate::notifications::WhereInToolAsked,
         ])
         // What `tool_call` answers as plain JSON: no typed command names
         // them.

@@ -30,7 +30,7 @@ pub struct Link {
 
 /// A route the tool gave, as a link carries it: starting with `/`, and
 /// none for the tool's start.
-fn route_of(given: &str) -> Option<String> {
+pub fn route_of(given: &str) -> Option<String> {
     let given = given.trim();
     let route = if given.starts_with('/') {
         given.to_string()

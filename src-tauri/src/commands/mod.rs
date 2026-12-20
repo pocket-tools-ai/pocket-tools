@@ -5,6 +5,7 @@ pub mod data;
 pub mod editor;
 mod error;
 pub mod gateway;
+pub mod notifications;
 pub mod personal;
 pub mod tools;
 #[cfg(target_os = "linux")]

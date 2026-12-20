@@ -1,8 +1,9 @@
 <script lang="ts">
-	import { Page } from 'framework7-svelte';
+	import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
+	import { f7, Page } from 'framework7-svelte';
 
 	import ToolFrame from '../lib/ToolFrame.svelte';
-	import { commands } from '../lib/bindings';
+	import { commands, events } from '../lib/bindings';
 	import { ToolApi } from '../lib/tool-api';
 	import { toolFileUrl } from '../lib/tool-files';
 	import { rememberRoute } from '../lib/tool-routes';
@@ -35,6 +36,32 @@
 			void opening.finally(() => commands.closeTool(opened));
 		};
 	});
+
+	// Where in the tool the person is, as the tool last said: a notification
+	// of the place on screen doesn't show, one of anywhere else does.
+	let saidRoute = $state<string>();
+	const routeOnScreen = $derived(saidRoute ?? f7route.query.route ?? '/');
+
+	function onScreen() {
+		const current = f7.views.main?.router.currentRoute;
+		return (
+			current?.route?.path === '/tool/:toolId/' &&
+			current.params.toolId === toolId
+		);
+	}
+
+	$effect(() => {
+		const listening = events
+			.whereInToolAsked(getCurrentWebviewWindow())
+			.listen(({ payload: { asked, toolId: of } }) => {
+				if (of !== toolId) return;
+				const route = onScreen() ? routeOnScreen : null;
+				commands.hereInTool(asked, route).catch(() => {});
+			});
+		return () => {
+			listening.then(stop => stop()).catch(() => {});
+		};
+	});
 </script>
 
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>
@@ -44,7 +71,10 @@
 				{api}
 				src={toolFileUrl(toolId, 'index.html')}
 				route={f7route.query.route}
-				onRoute={route => rememberRoute(toolId, route)}
+				onRoute={route => {
+					saidRoute = route;
+					rememberRoute(toolId, route);
+				}}
 			/>
 		{/if}
 	</div>

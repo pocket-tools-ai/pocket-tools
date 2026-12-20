@@ -150,6 +150,11 @@ export const commands = {
 	 *  tool made it.
 	 */
 	toolCall: (target: Target, method: string, args: Value[], options?: InvokeOptions) => __TAURI_INVOKE<Value>("tool_call", { target, method, args }, options),
+	/**
+	 *  Answers `WhereInToolAsked`: the route of the tool on screen, none for a
+	 *  page of anything else.
+	 */
+	hereInTool: (asked: number, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("here_in_tool", { asked, route }, options),
 };
 
 /** Events */
@@ -160,6 +165,7 @@ export const events = {
 	newOperations: makeEvent<NewOperationsEvent, NewOperationsEvent>("new-operations"),
 	toolClosed: makeEvent<ToolClosed, ToolClosed>("tool-closed"),
 	toolFilesOpened: makeEvent<ToolFilesOpened, ToolFilesOpened>("tool-files-opened"),
+	whereInToolAsked: makeEvent<WhereInToolAsked, WhereInToolAsked>("where-in-tool-asked"),
 };
 
 /* Types */
@@ -440,6 +446,15 @@ export type VersionInfo = {
 	running: boolean,
 	/**  The change request it takes in, if it does. */
 	accepts: string | null,
+};
+
+/**
+ *  The window is asked where in `tool_id` the person is, and answers with
+ *  `here_in_tool` and the same `asked`.
+ */
+export type WhereInToolAsked = {
+	asked: number,
+	toolId: string,
 };
 
 export type WrittenOp = {
