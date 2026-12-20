@@ -147,6 +147,11 @@ pub fn verified_blob(hash: &[u8; 32], encoded: &[u8]) -> Result<(), BlobRefusal>
         .split_first_chunk::<8>()
         .ok_or(BlobRefusal::NoSize)?;
     let size = u64::from_le_bytes(*size);
+    // The data alone would not fit in what came. Checked first: on wasm32 a
+    // size past what memory can address makes the tree's arithmetic panic.
+    if size > tree_and_data.len() as u64 {
+        return Err(BlobRefusal::NotItsHash);
+    }
     let tree = BaoTree::new(size, IROH_BLOCK_SIZE);
     let root = blake3::Hash::from_bytes(*hash);
     let all = ChunkRanges::all();
@@ -279,5 +284,19 @@ mod tests {
             verified_blob(hash.as_bytes(), &[1, 2]),
             Err(BlobRefusal::NoSize)
         );
+    }
+
+    #[test]
+    fn a_size_no_blob_could_have_is_refused() {
+        let hash = blake3::hash(b"whatever");
+        for size in [u64::MAX, u64::MAX / 2, 1 << 40, 1_000_000] {
+            let mut encoding = size.to_le_bytes().to_vec();
+            encoding.extend([0xab; 200_000]);
+            assert_eq!(
+                verified_blob(hash.as_bytes(), &encoding),
+                Err(BlobRefusal::NotItsHash),
+                "{size}"
+            );
+        }
     }
 }
