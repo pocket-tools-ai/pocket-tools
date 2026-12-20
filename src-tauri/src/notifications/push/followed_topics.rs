@@ -79,6 +79,7 @@ async fn tell_followed(
         supabase
             .set_push_subscriptions(&network, topics.iter().copied())
             .await?;
+        log::info!("The relay pushes {} topics of {network}", topics.len());
         told.insert(network, topics);
     }
     Ok(())

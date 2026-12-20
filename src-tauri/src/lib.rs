@@ -6,6 +6,7 @@ mod commands;
 mod editors;
 mod filesystem;
 mod links;
+mod logging;
 mod notifications;
 mod opened;
 mod opened_files;
@@ -145,17 +146,7 @@ pub fn run() {
     // cryptography of its own: without this it panics as the window opens.
     let _ = rustls::crypto::ring::default_provider().install_default();
     filesystem::init_data_dir();
-    // To the terminal and to a file in the app's log folder, which `DATA_DIR`
-    // keeps apart per instance.
-    let builder = tauri::Builder::default().plugin(
-        tauri_plugin_log::Builder::new()
-            .level(log::LevelFilter::Info)
-            // iroh and its crates (iroh_gossip, iroh_relay…) log every packet at info.
-            .filter(|metadata| {
-                !metadata.target().starts_with("iroh") || metadata.level() <= log::Level::Warn
-            })
-            .build(),
-    );
+    let builder = tauri::Builder::default();
     #[cfg(all(not(mobile), feature = "webdriver"))]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     #[cfg(feature = "e2e-tests")]
@@ -218,6 +209,7 @@ pub fn run() {
         .plugin(tauri_plugin_sharekit::init())
         .plugin(tauri_plugin_notification::init())
         .setup(move |app| {
+            log_where_the_app_does(app.handle())?;
             bindings.mount_events(app);
             // On Linux and Windows the link scheme is registered at run time.
             #[cfg(any(target_os = "linux", windows))]
@@ -264,4 +256,20 @@ pub fn run() {
             }
             _ => {}
         });
+}
+
+/// To the terminal and to a file in the app's log folder, which `DATA_DIR`
+/// keeps apart per instance: from now on, instead of wherever a push handled
+/// before the app started logged to (`logging.rs`).
+fn log_where_the_app_does(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let (plugin, level, log) = tauri_plugin_log::Builder::new()
+        .level(log::LevelFilter::Info)
+        // iroh and its crates (iroh_gossip, iroh_relay…) log every packet at info.
+        .filter(|metadata| {
+            !metadata.target().starts_with("iroh") || metadata.level() <= log::Level::Warn
+        })
+        .split(app)?;
+    logging::log_to(level, log);
+    app.plugin(plugin)?;
+    Ok(())
 }

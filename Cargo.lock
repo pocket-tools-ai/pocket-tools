@@ -2175,6 +2175,7 @@ dependencies = [
 name = "einesdebutxaca"
 version = "0.1.0"
 dependencies = [
+ "android_logger",
  "async-stream",
  "blake3",
  "cpal",

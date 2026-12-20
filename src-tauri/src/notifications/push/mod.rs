@@ -73,6 +73,7 @@ async fn register_token(
     })
     .await??;
     supabase.register_push_token(&token).await?;
+    log::info!("The relay has this device's push token");
     Ok(())
 }
 

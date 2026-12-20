@@ -69,6 +69,8 @@ openssl-sys = { version = "0.9", features = ["vendored"] }
 # What `#[receive_push_notification]` expands to calls through JNI.
 [target."cfg(target_os = \"android\")".dependencies]
 jni = "0.21"
+# What a push handled before the app starts logs to (`logging.rs`).
+android_logger = "0.15"
 
 [features]
 # Serves WebDriver on TAURI_WEBDRIVER_PORT, to drive the app from outside:

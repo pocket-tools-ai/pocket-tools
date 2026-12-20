@@ -46,10 +46,17 @@ pub fn receive_push_notification(
     push: NotificationData,
     context: ReceivePushNotificationContext,
 ) -> Option<NotificationData> {
+    crate::logging::log_to_the_system_unless_the_app_does();
     let Some(pushed) = Pushed::read(&push) else {
         log::warn!("A push names no operation: {push:?}");
         return None;
     };
+    log::info!(
+        "A push for {} in topic {} of {}",
+        pushed.hash,
+        pushed.topic,
+        pushed.network
+    );
     // The thread FCM calls on has a small stack, too small for opening a
     // node.
     let handling = std::thread::Builder::new()
@@ -99,16 +106,20 @@ async fn shown_for(pushed: Pushed, data_dir: PathBuf) -> Result<Option<Notificat
         return Ok(None);
     };
     let Some(notification) = notification? else {
+        log::info!("The tool tells nothing of {}", pushed.hash);
         return Ok(None);
     };
     if !first_to_show(&state.notified, &pushed.hash).await {
+        log::info!("{} was shown already", pushed.hash);
         return Ok(None);
     }
     if let Some(app) = RUNNING_APP.get()
         && on_screen(app, pushed.network, notification.route.as_deref()).await
     {
+        log::info!("{} is not shown: the person is looking at it", pushed.hash);
         return Ok(None);
     }
+    log::info!("Showing {}", pushed.hash);
     Ok(Some(shown(pushed.network, notification)))
 }
 
