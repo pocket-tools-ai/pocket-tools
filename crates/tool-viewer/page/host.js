@@ -15,7 +15,7 @@ const said = {
 		getApp: 'Obtén l’app',
 		dialogTitle: 'Descarrega’t l’app',
 		dialogText:
-			'Aquesta eina es mostra en mode de lectura.<br><br>Descarrega’t Eines de Butxaca per poder-hi interactuar.',
+			'Aquesta eina es mostra en mode de només lectura.<br><br>Descarrega’t Eines de Butxaca per poder-hi interactuar.',
 		notNow: 'Ara no',
 	},
 	en: {
