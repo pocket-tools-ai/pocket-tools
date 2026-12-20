@@ -24,6 +24,9 @@ use crate::{
 const RELAYED: [&str; 4] = ["system", "messages", "tools", "tool_choice"];
 /// The `anthropic-version` whose answers the app reads.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
+/// What lets a call say what to do with a thinking block whose conversation
+/// changed since it was thought.
+const THINKING_BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
 /// The most one message of the model may weigh, whatever a phone asks.
 const MAX_TOKENS: u64 = 32_000;
 /// Fewer than this is not worth a call: a short answer, or one small file.
@@ -168,6 +171,13 @@ pub(crate) async fn messages(
     }
     call.insert("model".to_string(), CODING.name.into());
     call.insert("stream".to_string(), true.into());
+    // The model thinks as it does without the field; a thinking block whose
+    // conversation the phone has since shortened is left out, instead of
+    // the whole call being refused.
+    call.insert(
+        "thinking".to_string(),
+        json!({ "type": "adaptive", "block_binding": { "prefix_mismatch_behavior": "drop_block" } }),
+    );
     // Each call repeats the conversation so far: it is read from the cache.
     call.insert("cache_control".to_string(), json!({ "type": "ephemeral" }));
     let asked_tokens = asked
@@ -208,6 +218,7 @@ pub(crate) async fn messages(
         .post(format!("{}/v1/messages", coding.api_url))
         .header("x-api-key", coding.api_key.as_deref().unwrap_or_default())
         .header("anthropic-version", ANTHROPIC_VERSION)
+        .header("anthropic-beta", THINKING_BINDING_BETA)
         .json(&call)
         .send();
     let answer = match tokio::time::timeout(PATIENCE, sending).await {

@@ -44,8 +44,8 @@ fn max_tokens(provider: &Provider) -> Vec<u64> {
 }
 
 /// The most a call saying "Hola" may cost, for the 32,000 tokens it may
-/// write: 3,200 credits, and less than one for what it reads.
-const A_WHOLE_CALL: i64 = 3_201;
+/// write: 3,200 credits, and less than two for what it reads.
+const A_WHOLE_CALL: i64 = 3_202;
 
 #[tokio::test]
 async fn a_call_nobody_pays_for_never_reaches_the_model() {
@@ -217,7 +217,7 @@ async fn a_call_may_write_only_as_much_as_the_credits_left_pay_for() {
     assert_eq!(call(&gateway, Some(&maria)).await.0, StatusCode::OK);
     assert_eq!(ledger.credits(&ledger.customer()), Some(100));
     // What it reads is less than a credit.
-    assert_eq!(max_tokens(&provider), [1_592, 1_292]);
+    assert_eq!(max_tokens(&provider), [1_586, 1_286]);
 
     // A hundred credits left pay for fewer tokens than a call is worth.
     assert_eq!(
@@ -345,7 +345,7 @@ async fn what_a_call_under_way_reserved_is_not_lent_to_another() {
     let answer = || said(json!([]), 1000, 100);
     let provider =
         Provider::answering(vec![answer(), answer(), answer()]).slowly(Duration::from_millis(300));
-    // What is left after one whole call pays for 7,982 tokens of another,
+    // What is left after one whole call pays for 7,976 tokens of another,
     // on top of what it reads.
     let (gateway, ledger, maria) = with_a_plan(&provider, A_WHOLE_CALL + 799).await;
 
@@ -354,7 +354,7 @@ async fn what_a_call_under_way_reserved_is_not_lent_to_another() {
     assert_eq!((one.0, other.0), (StatusCode::OK, StatusCode::OK));
     let mut let_write = max_tokens(&provider);
     let_write.sort();
-    assert_eq!(let_write, [7_982, 32_000]);
+    assert_eq!(let_write, [7_976, 32_000]);
     // Once both ended, what they reserved is free again.
     assert_eq!(call(&gateway, Some(&maria)).await.0, StatusCode::OK);
     assert_eq!(max_tokens(&provider)[2], 32_000);

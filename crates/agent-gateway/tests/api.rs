@@ -42,14 +42,23 @@ async fn a_coding_call_is_made_with_the_gateways_key_and_model() {
     let call = &provider.calls()[0];
     assert_eq!(call.headers["x-api-key"], "the-secret-key");
     assert_eq!(call.headers["anthropic-version"], "2023-06-01");
+    assert_eq!(
+        call.headers["anthropic-beta"],
+        "thinking-binding-controls-2026-08-01"
+    );
     // The phone picks neither the model nor how much it may write, and
-    // nothing the gateway does not know goes through.
+    // nothing the gateway does not know goes through. A thinking block
+    // whose conversation the phone shortened since is left out, not refused.
     assert_eq!(
         call.body,
         json!({
             "model": "claude-sonnet-5-5",
             "max_tokens": 32_000,
             "stream": true,
+            "thinking": {
+                "type": "adaptive",
+                "block_binding": { "prefix_mismatch_behavior": "drop_block" },
+            },
             "cache_control": { "type": "ephemeral" },
             "system": "You change a tool.",
             "messages": asked()["messages"],
