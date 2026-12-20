@@ -275,6 +275,12 @@ pub(crate) async fn messages(
         // Leaving the rest unread hangs up on the provider, which stops
         // writing.
         drop(events);
+        // The phone sent a conversation other than the one the model
+        // thought in: the model went on without that reasoning.
+        if !read.dropped_thinking.is_empty() {
+            let dropped = Value::Array(read.dropped_thinking.clone());
+            tracing::warn!(%dropped, "the coding model's earlier thinking was left out");
+        }
         charge(payer, read.cost()).await;
     });
     let body = Body::from_stream(futures_util::stream::poll_fn(move |cx| {
@@ -296,6 +302,10 @@ struct StreamedUsage {
     usage: Option<CodingUsage>,
     written_bytes: u64,
     ended: bool,
+    /// What Anthropic says it left out of the call, as `message_start`
+    /// says it, or `message_delta` when that one does not.
+    dropped_thinking: Vec<Value>,
+    told_what_was_dropped: bool,
 }
 
 impl StreamedUsage {
@@ -314,9 +324,11 @@ impl StreamedUsage {
         match event["type"].as_str() {
             Some("message_start") => {
                 self.usage = serde_json::from_value(event["message"]["usage"].clone()).ok();
+                self.told_dropped(&event["message"]["input_transformations"]);
             }
             // Its counts are the call's so far, not what was added.
             Some("message_delta") => {
+                self.told_dropped(&event["input_transformations"]);
                 let Some(usage) = &mut self.usage else { return };
                 let said = |field: &str| event["usage"][field].as_u64();
                 usage.output_tokens = said("output_tokens").unwrap_or(usage.output_tokens);
@@ -344,6 +356,16 @@ impl StreamedUsage {
         }
     }
 
+    fn told_dropped(&mut self, transformations: &Value) {
+        let Some(transformations) = transformations.as_array() else {
+            return;
+        };
+        if !self.told_what_was_dropped {
+            self.told_what_was_dropped = true;
+            self.dropped_thinking = transformations.clone();
+        }
+    }
+
     fn cost(&self) -> Cost {
         match self.usage {
             // It may have read and written without a word of it coming back.
@@ -357,5 +379,42 @@ impl StreamedUsage {
                 ..usage
             }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(events: &[Value]) -> StreamedUsage {
+        let mut read = StreamedUsage::default();
+        for event in events {
+            read.read(format!("event: x\ndata: {event}\n\n").as_bytes());
+        }
+        read
+    }
+
+    #[test]
+    fn what_anthropic_left_out_of_a_call_is_read_once() {
+        let dropped = json!({
+            "type": "thinking_dropped",
+            "path": "messages.11.content.1",
+            "reason": "prefix_binding_mismatch",
+        });
+        let told = read(&[
+            json!({ "type": "message_start", "message": {
+                "usage": { "input_tokens": 10, "output_tokens": 1 },
+                "input_transformations": [dropped],
+            }}),
+            json!({ "type": "message_delta", "usage": { "output_tokens": 5 },
+                "input_transformations": [dropped] }),
+        ]);
+        assert_eq!(told.dropped_thinking, vec![dropped]);
+
+        let nothing_left_out = read(&[json!({ "type": "message_start", "message": {
+            "usage": { "input_tokens": 10, "output_tokens": 1 },
+            "input_transformations": [],
+        }})]);
+        assert!(nothing_left_out.dropped_thinking.is_empty());
     }
 }
