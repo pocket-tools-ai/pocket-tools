@@ -38,10 +38,9 @@ use tower_http::{catch_panic::CatchPanicLayer, trace::TraceLayer};
 
 pub use read_only::{NEEDS_THE_APP, ReadOnly, read_only};
 
-/// The bundle a link names. Typed out by hand, a link may come in capitals,
-/// which the app takes too.
+/// The bundle a link names, by its hash in base64url.
 fn bundle_in(named: &str) -> Option<tool::BundleHash> {
-    named.to_ascii_lowercase().parse().ok()
+    tool::BundleHash::from_link_name(named)
 }
 pub use viewers::{ViewError, Viewers, credentials_in};
 

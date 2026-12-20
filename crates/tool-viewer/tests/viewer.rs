@@ -162,7 +162,11 @@ struct Page {
 
 impl Page {
     async fn open(viewer: &Viewer, bundle: BundleHash) -> (Page, Value) {
-        let socket_url = format!("{}/__socket/{bundle}", viewer.url.replace("http", "ws"));
+        let socket_url = format!(
+            "{}/__socket/{}",
+            viewer.url.replace("http", "ws"),
+            bundle.link_name()
+        );
         let (socket, _) = connect_async(socket_url).await.unwrap();
         let mut page = Page {
             socket,
@@ -238,10 +242,11 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
     let marta = marta_shares(&relay, true).await;
     let viewer = viewer(&relay, limits()).await;
     let bundle = marta.bundle;
+    let name = bundle.link_name();
 
     // The link, deep inside the tool, is a page: the route after the `#`
     // never reaches the viewer.
-    let page = get(&format!("{}/{bundle}#/item/abc/", viewer.url)).await;
+    let page = get(&format!("{}/{name}#/item/abc/", viewer.url)).await;
     assert_eq!(page.status(), 200);
     assert!(
         page.headers()["content-security-policy"]
@@ -256,12 +261,16 @@ async fn a_shared_link_shows_the_tool_live_and_only_to_look_at() {
         assert_eq!(served.status(), 200, "{file}");
     }
     // Only a bundle is a path, not a route.
-    for nowhere in ["hola".to_string(), format!("{bundle}/item/abc/")] {
+    // Nor is a hash in hex, as links once named it.
+    for nowhere in [
+        "hola".to_string(),
+        format!("{name}/item/abc/"),
+        bundle.to_string(),
+    ] {
         let page = get(&format!("{}/{nowhere}", viewer.url)).await;
         assert_eq!(page.status(), 404, "/{nowhere}");
     }
-    let capitals = bundle.to_string().to_uppercase();
-    for typed in [format!("{bundle}"), format!("{bundle}/"), capitals] {
+    for typed in [name.clone(), format!("{name}/")] {
         let page = get(&format!("{}/{typed}", viewer.url)).await;
         assert_eq!(page.status(), 200, "/{typed}");
     }

@@ -64,9 +64,9 @@ getApp.rel = 'noopener';
 getApp.addEventListener('click', () => dialog.close());
 getAppButton.replaceWith(getApp);
 
-// The link is `/<bundle>`, and then, after a `#`, where inside the tool it
-// points. Typed out by hand, a link may come in capitals.
-const bundle = location.pathname.split('/')[1].toLowerCase();
+// The link is `/<bundle>`, its hash in base64url, and then, after a `#`,
+// where inside the tool it points.
+const bundle = location.pathname.split('/')[1];
 
 /** Where in the tool the person is: what follows the `#` in the address. */
 function currentRoute() {

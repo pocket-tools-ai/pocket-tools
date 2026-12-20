@@ -79,7 +79,7 @@ describe('a shared tool, opened from its link without the app', () => {
 		);
 		const shared = new URL(link);
 		assert.equal(shared.host, 'eina.einesdebutxaca.cat');
-		assert.match(shared.pathname, /^\/[0-9a-f]{64}$/);
+		assert.match(shared.pathname, /^\/[A-Za-z0-9_-]{43}$/);
 		assert.equal(shared.hash, '#/item/pomes/');
 	});
 
@@ -107,7 +107,7 @@ describe('a shared tool, opened from its link without the app', () => {
 			await untilListed(browser, ['pomes', 'peres']);
 		});
 		const address = new URL(await browser.getUrl());
-		assert.match(address.pathname, /^\/[0-9a-f]{64}$/);
+		assert.match(address.pathname, /^\/[A-Za-z0-9_-]{43}$/);
 		assert.equal(address.hash, '');
 	});
 

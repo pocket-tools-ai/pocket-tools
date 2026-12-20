@@ -162,9 +162,37 @@ impl From<BundleHash> for BlobHash {
     }
 }
 
+impl BundleHash {
+    /// How a link names the bundle: its hash in unpadded base64url, 43
+    /// characters instead of hex's 64. Case matters in it.
+    pub fn link_name(&self) -> String {
+        use base64::Engine;
+        base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(self.0)
+    }
+
+    /// The bundle a link names, if it names one.
+    pub fn from_link_name(name: &str) -> Option<Self> {
+        use base64::Engine;
+        let bytes = base64::engine::general_purpose::URL_SAFE_NO_PAD
+            .decode(name)
+            .ok()?;
+        Some(Self(bytes.try_into().ok()?))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_names_a_bundle_in_43_characters_and_only_as_written() {
+        let hash = BundleHash::of(b"a zip");
+        let name = hash.link_name();
+        assert_eq!(name.len(), 43);
+        assert_eq!(BundleHash::from_link_name(&name), Some(hash));
+        assert_eq!(BundleHash::from_link_name(&name[1..]), None);
+        assert_eq!(BundleHash::from_link_name(&hash.to_string()), None);
+    }
 
     #[test]
     fn a_hash_is_written_as_blake3_writes_it() {

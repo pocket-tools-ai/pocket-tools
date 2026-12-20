@@ -1,12 +1,13 @@
 //! Getting a tool from a link. A link names the tool by the hash of its
-//! bundle, which the relay keeps, and after a `#`, if it points inside the
-//! tool, where: `https://eina.einesdebutxaca.cat/<hash>#/item/abc/`. With
+//! bundle, which the relay keeps, in base64url, and after a `#`, if it
+//! points inside the tool, where:
+//! `https://eina.einesdebutxaca.cat/<bundle>#/item/abc/`. With
 //! the app installed the phone opens the link here; without it, the
 //! browser shows the tool from the tool viewer (`crates/tool-viewer`), only
 //! to look at, and never sends it the route. `VIEWER_URL` names another
 //! viewer, such as the one `just dev` runs: links then point at it, and
 //! links to either are read.
-//! `einesdebutxaca://install?tool=<hash>&route=<route>` names the same.
+//! `einesdebutxaca://install?tool=<bundle>&route=<route>` names the same.
 
 use reqwest::Url;
 use tool::BundleHash;
@@ -48,7 +49,9 @@ pub fn share_link(bundle: &BundleHash, route: Option<&str>) -> String {
 }
 
 fn share_link_at(viewer: &Url, bundle: &BundleHash, route: Option<&str>) -> String {
-    let mut link = viewer.join(&bundle.to_string()).expect("a hash is a path");
+    let mut link = viewer
+        .join(&bundle.link_name())
+        .expect("base64url is a path");
     link.set_fragment(route.and_then(route_of).as_deref());
     link.to_string()
 }
@@ -82,11 +85,7 @@ fn link_in_at(viewer: &Url, link: &str) -> Result<Link, NotALink> {
         }
         _ => return Err(not_a_link()),
     };
-    // Typed out by hand, a link may come in capitals.
-    let bundle = hash
-        .to_ascii_lowercase()
-        .parse()
-        .map_err(|_| not_a_link())?;
+    let bundle = BundleHash::from_link_name(&hash).ok_or_else(not_a_link)?;
     Ok(Link {
         bundle,
         route: route.as_deref().and_then(route_of),
@@ -104,6 +103,7 @@ mod tests {
     #[test]
     fn a_link_names_a_kept_tool_by_its_hash() {
         let hash = hash();
+        let name = hash.link_name();
         let at_the_start = Link {
             bundle: hash,
             route: None,
@@ -111,12 +111,10 @@ mod tests {
         for link in [
             share_link(&hash, None),
             share_link(&hash, Some("/")),
-            format!("einesdebutxaca://install?tool={hash}"),
-            format!(
-                " https://eina.einesdebutxaca.cat/{}/ ",
-                hash.to_string().to_uppercase()
-            ),
-            format!("https://eina.einesdebutxaca.cat/{hash}#/"),
+            format!("einesdebutxaca://install?tool={name}"),
+            // Pasted with spaces, or with a slash after it.
+            format!(" https://eina.einesdebutxaca.cat/{name}/ "),
+            format!("https://eina.einesdebutxaca.cat/{name}#/"),
         ] {
             assert_eq!(link_in(&link).unwrap(), at_the_start, "{link}");
         }
@@ -125,17 +123,18 @@ mod tests {
     #[test]
     fn a_link_points_where_in_the_tool_it_was_shared() {
         let hash = hash();
+        let name = hash.link_name();
         let link = share_link(&hash, Some("/item/abc/"));
         assert_eq!(
             link,
-            format!("https://eina.einesdebutxaca.cat/{hash}#/item/abc/")
+            format!("https://eina.einesdebutxaca.cat/{name}#/item/abc/")
         );
         let at_the_item = Link {
             bundle: hash,
             route: Some("/item/abc/".to_string()),
         };
         assert_eq!(link_in(&link).unwrap(), at_the_item);
-        let custom = format!("einesdebutxaca://install?tool={hash}&route=%2Fitem%2Fabc%2F");
+        let custom = format!("einesdebutxaca://install?tool={name}&route=%2Fitem%2Fabc%2F");
         assert_eq!(link_in(&custom).unwrap(), at_the_item);
 
         let with_query = share_link(&hash, Some("/search/?q=pa amb tomàquet"));
@@ -149,37 +148,38 @@ mod tests {
     #[test]
     fn a_link_points_at_the_viewer_named_and_either_is_read() {
         let hash = hash();
+        let name = hash.link_name();
         let local: Url = "http://127.0.0.1:3000".parse().unwrap();
         let link = share_link_at(&local, &hash, Some("/item/abc/"));
-        assert_eq!(link, format!("http://127.0.0.1:3000/{hash}#/item/abc/"));
+        assert_eq!(link, format!("http://127.0.0.1:3000/{name}#/item/abc/"));
         let at_the_item = Link {
             bundle: hash,
             route: Some("/item/abc/".to_string()),
         };
         for link in [
             link,
-            format!("https://eina.einesdebutxaca.cat/{hash}#/item/abc/"),
+            format!("https://eina.einesdebutxaca.cat/{name}#/item/abc/"),
         ] {
             assert_eq!(link_in_at(&local, &link).unwrap(), at_the_item, "{link}");
         }
-        let elsewhere = format!("http://127.0.0.1:3001/{hash}#/item/abc/");
+        let elsewhere = format!("http://127.0.0.1:3001/{name}#/item/abc/");
         assert!(link_in_at(&local, &elsewhere).is_err());
     }
 
     #[test]
     fn anything_else_is_not_a_link() {
+        let name = hash().link_name();
         for refused in [
             "einesdebutxaca://install?tool=not-a-hash".to_string(),
             "einesdebutxaca://install?url=https%3A%2F%2Fexample.com%2Ft.zip".to_string(),
             "einesdebutxaca://install".to_string(),
-            format!("https://example.com/{}", "ab".repeat(32)),
+            format!("https://example.com/{name}"),
+            // A hash in hex, as links once named it.
+            format!("https://eina.einesdebutxaca.cat/{}", "ab".repeat(32)),
             "https://eina.einesdebutxaca.cat/".to_string(),
             "https://eina.einesdebutxaca.cat/hola/item/".to_string(),
             // The route goes after a `#`, never in the path.
-            format!(
-                "https://eina.einesdebutxaca.cat/{}/item/abc/",
-                "ab".repeat(32)
-            ),
+            format!("https://eina.einesdebutxaca.cat/{name}/item/abc/"),
             "hola".to_string(),
         ] {
             assert!(link_in(&refused).is_err(), "{refused}");
