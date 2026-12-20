@@ -47,6 +47,11 @@ Keep it that way: the viewer must never become the only place something is.
 
 ## Running it
 
+`just dev` runs one against the local Supabase, and sets the app's
+`VIEWER_URL` to it: the links the app shares then open it. `ENV=production just droplet deploy
+tool-viewer` runs it on its Droplet ([deploying](../../docs/deploying.md#servers)).
+By hand:
+
 ```sh
 SUPABASE_URL=… SUPABASE_KEY=… cargo run -p tool-viewer -- \
   --public-url http://127.0.0.1:3000 --data-dir ./data

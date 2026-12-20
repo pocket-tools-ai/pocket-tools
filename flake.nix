@@ -12,6 +12,7 @@
     inputs.flake-parts.lib.mkFlake { inherit inputs; } {
       imports = [
         ./nix/android.nix
+        ./nix/servers.nix
       ];
 
       systems = [
@@ -57,6 +58,9 @@
               pkgs.cargo-nextest
               pkgs.sccache
               pkgs.supabase-cli
+              # Servers: their Droplets, and their images into the GitHub registry.
+              pkgs.doctl
+              pkgs.skopeo
               pkgs.jq
               pkgs.pkg-config
               # openssl-sys is built from source and its configure step is a perl script.

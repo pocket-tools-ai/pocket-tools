@@ -1,18 +1,22 @@
 set dotenv-filename := x'.env.${ENV:-}'
 
-import 'scripts/supabase.just'
-
 # start the app with its dev tools
 mod dev 'scripts/dev.just'
+
+# the relay: the local Supabase and deploying it
+mod supabase 'scripts/supabase.just'
+
+# create and deploy a server's Droplet (DigitalOcean)
+mod droplet 'scripts/droplet.just'
 
 # run and build the app on an android phone
 mod android 'scripts/android.just'
 
-# apply supabase/migrations to the Supabase project linked with `supabase link`, then deploy the store-operations and store-blob functions (e.g. ENV=production just deploy)
-deploy: build-store-operations
-    supabase db push
-    supabase functions deploy store-operations
-    supabase functions deploy store-blob
+# deploy the whole backend: Supabase as `just supabase deploy` does, then each server on its own Droplet, created if missing (e.g. ENV=production just create-all-servers)
+create-all-servers: supabase::deploy
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for server in $(just droplet servers); do just droplet up "$server"; done
 
 # Show available recipes.
 _default:
@@ -46,7 +50,7 @@ e2e *ARGS:
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
     # What a link opens in a browser without the app.
     cargo build -p tool-viewer
-    supabase_env=$(just _supabase-env)
+    supabase_env=$(just supabase _local-env)
     eval "$supabase_env"
     # The relay's client against the functions in supabase/migrations, which
     # nothing else runs: its tests need a Supabase, so `just check` skips them.
@@ -68,7 +72,7 @@ screenshots OUT="../target/screenshots":
     exec 9>"$target/e2e-build.lock"
     flock 9
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
-    supabase_env=$(just _supabase-env)
+    supabase_env=$(just supabase _local-env)
     eval "$supabase_env"
     cd e2e
     nix shell nixpkgs#xvfb-run nixpkgs#zip -c xvfb-run -a -s "-screen 0 420x820x24" node screenshots.ts {{ OUT }}

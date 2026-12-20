@@ -3,13 +3,15 @@
 //! tool, where: `https://eina.einesdebutxaca.cat/<hash>#/item/abc/`. With
 //! the app installed the phone opens the link here; without it, the
 //! browser shows the tool from the tool viewer (`crates/tool-viewer`), only
-//! to look at, and never sends it the route.
+//! to look at, and never sends it the route. `VIEWER_URL` names another
+//! viewer, such as the one `just dev` runs: links then point at it, and
+//! links to either are read.
 //! `einesdebutxaca://install?tool=<hash>&route=<route>` names the same.
 
 use reqwest::Url;
 use tool::BundleHash;
 
-const LINK_DOMAIN: &str = "eina.einesdebutxaca.cat";
+pub const PUBLIC_VIEWER: &str = "https://eina.einesdebutxaca.cat";
 const INSTALL: &str = "install";
 /// What a `.tool` file may weigh.
 pub const MAX_ZIP_BYTES: u64 = 16 * 1024 * 1024;
@@ -42,15 +44,26 @@ fn route_of(given: &str) -> Option<String> {
 
 /// The link that shares a kept tool, at `route` inside it if given.
 pub fn share_link(bundle: &BundleHash, route: Option<&str>) -> String {
-    let mut link = Url::parse(&format!("https://{LINK_DOMAIN}/{bundle}"))
-        .expect("the domain and a hash make a URL");
+    share_link_at(&crate::viewer_url(), bundle, route)
+}
+
+fn share_link_at(viewer: &Url, bundle: &BundleHash, route: Option<&str>) -> String {
+    let mut link = viewer.join(&bundle.to_string()).expect("a hash is a path");
     link.set_fragment(route.and_then(route_of).as_deref());
     link.to_string()
 }
 
 /// The bundle the link names, and where inside the tool it points.
 pub fn link_in(link: &str) -> Result<Link, NotALink> {
+    link_in_at(&crate::viewer_url(), link)
+}
+
+fn link_in_at(viewer: &Url, link: &str) -> Result<Link, NotALink> {
     let not_a_link = || NotALink(link.to_string());
+    let public_viewer = Url::parse(PUBLIC_VIEWER).expect("a URL");
+    let at_a_viewer = |parsed: &Url| {
+        parsed.origin() == viewer.origin() || parsed.origin() == public_viewer.origin()
+    };
     let parsed = Url::parse(link.trim()).map_err(|_| not_a_link())?;
     let (hash, route) = match parsed.scheme() {
         "einesdebutxaca" if parsed.host_str() == Some(INSTALL) => {
@@ -62,7 +75,7 @@ pub fn link_in(link: &str) -> Result<Link, NotALink> {
             };
             (named("tool").ok_or_else(not_a_link)?, named("route"))
         }
-        "https" if parsed.host_str() == Some(LINK_DOMAIN) => {
+        _ if at_a_viewer(&parsed) => {
             // The path is the bundle alone, maybe typed with a slash after it.
             let hash = parsed.path().trim_matches('/').to_string();
             (hash, parsed.fragment().map(str::to_string))
@@ -131,6 +144,26 @@ mod tests {
             found.route.as_deref(),
             Some("/search/?q=pa%20amb%20tom%C3%A0quet")
         );
+    }
+
+    #[test]
+    fn a_link_points_at_the_viewer_named_and_either_is_read() {
+        let hash = hash();
+        let local: Url = "http://127.0.0.1:3000".parse().unwrap();
+        let link = share_link_at(&local, &hash, Some("/item/abc/"));
+        assert_eq!(link, format!("http://127.0.0.1:3000/{hash}#/item/abc/"));
+        let at_the_item = Link {
+            bundle: hash,
+            route: Some("/item/abc/".to_string()),
+        };
+        for link in [
+            link,
+            format!("https://eina.einesdebutxaca.cat/{hash}#/item/abc/"),
+        ] {
+            assert_eq!(link_in_at(&local, &link).unwrap(), at_the_item, "{link}");
+        }
+        let elsewhere = format!("http://127.0.0.1:3001/{hash}#/item/abc/");
+        assert!(link_in_at(&local, &elsewhere).is_err());
     }
 
     #[test]

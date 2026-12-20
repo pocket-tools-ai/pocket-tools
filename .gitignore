@@ -16,6 +16,7 @@ src-tauri/gen/schemas/
 
 # Local AI keys: never committed, never in a build that is handed out
 .env.local
+.env.*.local
 service-account-key.json
 **/*/google-services.json
 **/*/GoogleService-Info.plist

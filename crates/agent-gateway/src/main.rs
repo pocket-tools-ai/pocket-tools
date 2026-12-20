@@ -12,7 +12,7 @@ use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 )]
 struct Args {
     /// Address the HTTP API listens on
-    #[arg(long, default_value = "0.0.0.0:3000")]
+    #[arg(long, env = "ADDR", default_value = "0.0.0.0:3000")]
     addr: SocketAddr,
 
     /// The key the coding model's calls are made with
