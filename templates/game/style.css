@@ -188,3 +188,28 @@ body:has(#read-only:not([hidden])) {
 body:has(#read-only:not([hidden])) #toast {
 	bottom: calc(max(24px, env(safe-area-inset-bottom)) + 56px);
 }
+
+/* Until the lobby's operations are in: a spinner, in the game's colours,
+   which are right from the first frame. */
+body.loading > * {
+	visibility: hidden;
+}
+
+body.loading::after {
+	content: '';
+	position: fixed;
+	inset: 0;
+	margin: auto;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	border: 3px solid var(--line);
+	border-top-color: var(--accent);
+	animation: turning 0.8s linear infinite;
+}
+
+@keyframes turning {
+	to {
+		transform: rotate(360deg);
+	}
+}

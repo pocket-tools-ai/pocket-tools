@@ -44,6 +44,10 @@ Tic-tac-toe for two. Two public topic types:
   become text, never markup), and `drawWhenChanged(compute, draw)` calls
   `draw` now and whenever `compute`'s result changes.
 - Never edit the files in `lib/` other than adding your own.
+- **A loading screen from the first frame.** `<body class="loading">` shows
+  only a spinner, in the game's colours, until the lobby's operations are in
+  (`lobbyOps.loaded`). A screen of your own that is drawn from a topic waits
+  for its `ops(…).loaded` the same way.
 - **Each platform's way.** The app says which look it shows in the tool's
   address, `theme` (`ios`, `md`, or `auto` for the platform's own): `app.js`
   draws `#back` as iOS's chevron or Material's arrow from it. Do the same

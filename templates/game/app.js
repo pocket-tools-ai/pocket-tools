@@ -15,6 +15,8 @@ readOnlyBar.addEventListener('click', offerApp);
 const myId = await me();
 const lobby = await topic('lobby');
 const lobbyOps = ops(lobby);
+// The lobby shows once its operations are in, not empty before.
+lobbyOps.loaded.then(() => document.body.classList.remove('loading'));
 
 // ---- Names, from the lobby ----
 
@@ -206,8 +208,13 @@ drawWhenChanged(
 // Material's arrow. The app says which look it shows in the tool's address;
 // `auto` is the platform's own.
 const theme = new URLSearchParams(location.search).get('theme');
+// As Framework7 decides: iPhones and iPads, iPadOS included, which says it
+// is a Mac with a touch screen.
 const looksLikeIos =
-	theme === 'ios' || (theme !== 'md' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent));
+	theme === 'ios' ||
+	(theme !== 'md' &&
+		(/iPhone|iPad|iPod/.test(navigator.userAgent) ||
+			(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)));
 const back = document.getElementById('back');
 back.innerHTML = looksLikeIos
 	? '<svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'

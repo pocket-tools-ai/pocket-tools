@@ -15,3 +15,24 @@
 	text-overflow: ellipsis;
 	white-space: nowrap;
 }
+
+/* The loading screen, over everything until the first screen is in, on the
+   ground Framework7 gives its pages: Material's is worked out once it
+   starts, so until then it is its surface for its default colour. */
+#loading {
+	position: fixed;
+	inset: 0;
+	z-index: 20000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--f7-page-bg-color);
+}
+
+.md #loading {
+	background: var(--f7-md-surface, #faf9fe);
+}
+
+.md.dark #loading {
+	background: var(--f7-md-surface, #0d0e12);
+}

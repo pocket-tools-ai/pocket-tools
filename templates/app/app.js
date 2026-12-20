@@ -317,6 +317,9 @@ const app = new Framework7({
 	],
 });
 
+// The first screen is in: the loading screen goes.
+app.once('pageInit', () => document.getElementById('loading')?.remove());
+
 // Opened from its link on the web, where only looking is possible: a bar
 // along the bottom of every page says so, as the app's own bars look, and
 // tapping it offers the app.
