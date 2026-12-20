@@ -437,6 +437,51 @@ async fn a_topic_left_is_neither_synced_nor_listed_until_opened_again() {
     node.close().await;
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_pushed_operation_is_brought_and_notified_with_its_topic_closed() {
+    let relay = MemRelay::default();
+    let (martas_dir, joans_dir) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (martas, joans) = (Credentials::generate(), Credentials::generate());
+    let marta = open_through(martas_dir.path(), &martas, &relay).await;
+    let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(relay.relays())).await;
+    until_writable(&joan).await;
+    // Joan follows the list, then closes the tool.
+    let followed = joan.topic("items", "").await.unwrap().id();
+    joan.close().await;
+    assert_eq!(
+        tool_node::subscribed_topics_in(joans_dir.path()).unwrap(),
+        [followed]
+    );
+
+    let items = marta.topic("items", "").await.unwrap();
+    let pomes = items
+        .publish("add-item", json!({ "text": "pomes" }), Vec::new())
+        .await
+        .unwrap();
+    let removed = items
+        .publish("remove-item", json!({ "item": pomes }), Vec::new())
+        .await
+        .unwrap();
+
+    // As a push for it wakes Joan's device: the tool opens with no topic.
+    let joan = open_list_through(joans_dir.path(), &joans, &martas, Some(relay.relays())).await;
+    let notification = tokio::time::timeout(
+        Duration::from_secs(30),
+        joan.notification_once_valid(&followed, &removed),
+    )
+    .await
+    .expect("the operation arrived in time")
+    .unwrap()
+    .expect("notify.js tells of a removal");
+    assert_eq!(notification.body, "Fora: pomes");
+    // Nobody is told of their own.
+    let own = marta.notification_once_valid(&items.id(), &removed).await;
+    assert!(own.unwrap().is_none());
+
+    marta.close().await;
+    joan.close().await;
+}
+
 /// Needs the internet: `cargo test -p tool-node --test network -- --ignored`.
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs n0's relay on the internet"]

@@ -28,7 +28,7 @@ pub use named_blobs::NamedBlob;
 pub use operations::ReceivedOp;
 pub use status::Status;
 pub use stored_blobs::{MAX_BLOB_BYTES, StoredBlob, StoredBlobs};
-pub use topics::{Topic, Topics};
+pub use topics::{Topic, Topics, subscribed_ids_in};
 pub use versions::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp, RequestState,
     VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsStore, WantedBundle,
@@ -39,7 +39,7 @@ use std::sync::Arc;
 use database::SharedDatabase;
 use operations::ByTheToolsRules;
 use tokio::sync::broadcast;
-use tool::{Author, Notification, NotifyError, Op, RulesHash, Tool, TopicId};
+use tool::{Author, Notification, NotifyError, Op, OpHash, RulesHash, Tool, TopicId};
 
 /// The tool's versions, its own topics with the logs of valid operations in
 /// them, and what this device knows of the blobs it stored.
@@ -157,6 +157,15 @@ impl ToolStore {
             &op.written.rules,
             |readable| self.tool.notify(&topic_type, op, readable, me),
         )?)
+    }
+
+    /// The operation with this hash in `topic`, once it is valid here.
+    pub fn valid_op(&self, topic: &TopicId, hash: &OpHash) -> Result<Option<Op>, StoreError> {
+        let database = self.database.lock();
+        let stored = operations::queries::op(&database.connection, hash)?;
+        Ok(stored
+            .filter(|stored| stored.topic == *topic && stored.status == Status::Valid)
+            .map(|stored| stored.op))
     }
 
     /// Everyone with a valid operation in the topic.
