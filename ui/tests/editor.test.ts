@@ -11,7 +11,11 @@ import { after, beforeEach, test } from 'node:test';
 
 import { type Asked, type JsonValue, commands } from '../src/lib/bindings.ts';
 import { Access } from '../src/lib/editor/access.svelte.ts';
-import { MAX_TURNS, forTheModel } from '../src/lib/editor/coding-agent.ts';
+import {
+	MAX_TURNS,
+	forTheModel,
+	stepOf,
+} from '../src/lib/editor/coding-agent.ts';
 import { Conversation } from '../src/lib/editor/conversation.svelte.ts';
 import { m } from '../src/lib/paraglide/messages.js';
 import { queryClient } from '../src/lib/queries/client.ts';
@@ -21,6 +25,8 @@ import { editorQueries } from '../src/lib/queries/editor.ts';
 type Answer =
 	| { says: string }
 	| { asks: string; input: object }
+	/** Searches the web, as the provider does within the call, then says. */
+	| { searches: string; says: string }
 	| { refuses: number }
 	/** Begins to answer, and never goes on. */
 	| 'holds';
@@ -56,6 +62,54 @@ function streamed(
 			usage: { input_tokens: 10, output_tokens: 1 },
 		},
 	});
+	if ('searches' in answer) {
+		const id = `srvtoolu_${gateway.calls.length}`;
+		const searching = { type: 'server_tool_use', id, name: 'web_search' };
+		event(res, 'content_block_start', {
+			index: 0,
+			content_block: { ...searching, input: {} },
+		});
+		event(res, 'content_block_delta', {
+			index: 0,
+			delta: {
+				type: 'input_json_delta',
+				partial_json: JSON.stringify({ query: answer.searches }),
+			},
+		});
+		event(res, 'content_block_stop', { index: 0 });
+		event(res, 'content_block_start', {
+			index: 1,
+			content_block: {
+				type: 'web_search_tool_result',
+				tool_use_id: id,
+				content: [
+					{
+						type: 'web_search_result',
+						url: 'https://framework7.io/docs/list-view',
+						title: 'List View',
+						encrypted_content: 'abc',
+						page_age: null,
+					},
+				],
+			},
+		});
+		event(res, 'content_block_stop', { index: 1 });
+		event(res, 'content_block_start', {
+			index: 2,
+			content_block: { type: 'text', text: '' },
+		});
+		event(res, 'content_block_delta', {
+			index: 2,
+			delta: { type: 'text_delta', text: answer.says },
+		});
+		event(res, 'content_block_stop', { index: 2 });
+		event(res, 'message_delta', {
+			delta: { stop_reason: 'end_turn' },
+			usage: { output_tokens: 5, server_tool_use: { web_search_requests: 1 } },
+		});
+		event(res, 'message_stop', {});
+		return res.end();
+	}
 	const tool = 'asks' in answer;
 	const block = tool
 		? {
@@ -299,6 +353,8 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 		[
 			'list_files',
 			'read_file',
+			'web_search',
+			'web_fetch',
 			'start_from_template',
 			'write_file',
 			'edit_file',
@@ -308,7 +364,7 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 	);
 });
 
-test('a question is offered only the tools that read', async () => {
+test('a question is offered only the tools that read, and the web', async () => {
 	const { conversation } = anEditor();
 	gateway.answers = [{ says: 'Diu Hola.' }];
 
@@ -316,7 +372,71 @@ test('a question is offered only the tools that read', async () => {
 
 	assert.deepEqual(
 		gateway.calls[0].body.tools.map((tool: any) => tool.name),
-		['list_files', 'read_file'],
+		['list_files', 'read_file', 'web_search', 'web_fetch'],
+	);
+	// The provider runs those: the gateway says in which version.
+	assert.deepEqual(
+		gateway.calls[0].body.tools
+			.slice(2)
+			.map(({ name, type }: any) => ({ name, type })),
+		[
+			{ name: 'web_search', type: 'web_search_20250305' },
+			{ name: 'web_fetch', type: 'web_fetch_20250910' },
+		],
+	);
+});
+
+test('what the model found on the web stays in the conversation, and the app runs none of it', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [
+		{ searches: 'framework7 list view', says: 'Ara és una llista.' },
+		{ says: 'Fet.' },
+	];
+
+	assert.equal(
+		await conversation.ask('change', 'fes-ho una llista'),
+		'Ara és una llista.',
+	);
+	// The search was the model's whole turn: nothing of the app's was asked.
+	assert.deepEqual(done, ['begin change', 'check', 'commit']);
+	await conversation.ask('change', 'amb títol');
+
+	// The next change reads the search and what it found as they were.
+	const answered = gateway.calls[1].body.messages.find(
+		(message: any) =>
+			message.role === 'assistant' &&
+			Array.isArray(message.content) &&
+			message.content.some((block: any) => block.type === 'server_tool_use'),
+	);
+	assert.ok(answered, JSON.stringify(gateway.calls[1].body.messages));
+	const [searched, found] = answered.content;
+	assert.equal(searched.type, 'server_tool_use');
+	assert.equal(searched.name, 'web_search');
+	assert.deepEqual(searched.input, { query: 'framework7 list view' });
+	assert.equal(found.type, 'web_search_tool_result');
+	assert.equal(found.tool_use_id, searched.id);
+	assert.equal(found.content[0].url, 'https://framework7.io/docs/list-view');
+	const answeredByTheApp = gateway.calls[1].body.messages.flatMap(
+		(message: any) =>
+			Array.isArray(message.content)
+				? message.content.filter((block: any) => block.type === 'tool_result')
+				: [],
+	);
+	assert.deepEqual(answeredByTheApp, []);
+});
+
+test('searching and reading the web say what they are at', () => {
+	assert.equal(
+		stepOf('web_search', { query: 'framework7 list view' }),
+		m.editor_step_searching({ query: 'framework7 list view' }),
+	);
+	assert.equal(
+		stepOf('web_fetch', { url: 'https://framework7.io/docs/list-view' }),
+		m.editor_step_fetching({ site: 'framework7.io' }),
+	);
+	assert.equal(
+		stepOf('web_fetch', { url: 'not a url' }),
+		m.editor_step_fetching({ site: 'not a url' }),
 	);
 });
 

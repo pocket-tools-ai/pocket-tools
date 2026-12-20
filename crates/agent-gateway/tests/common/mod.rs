@@ -142,6 +142,9 @@ pub fn streamed(message: &Value) -> Vec<String> {
         json!({ "type": "message_delta", "delta": { "stop_reason": message["stop_reason"] } });
     if let Some(usage) = usage {
         ended["usage"] = json!({ "output_tokens": usage["output_tokens"] });
+        if let Some(server_tool_use) = usage.get("server_tool_use") {
+            ended["usage"]["server_tool_use"] = server_tool_use.clone();
+        }
     }
     events.push(event(ended));
     events.push(event(json!({ "type": "message_stop" })));

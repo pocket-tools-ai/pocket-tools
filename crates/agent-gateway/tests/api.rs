@@ -106,8 +106,8 @@ async fn what_the_provider_refuses_comes_back_in_its_own_words() {
 }
 
 #[tokio::test]
-async fn only_tools_the_phone_runs_itself_reach_the_coding_model() {
-    let provider = Provider::answering(vec![said(json!([]), 0, 0)]);
+async fn only_tools_the_phone_runs_itself_and_the_web_ones_reach_the_coding_model() {
+    let provider = Provider::answering(vec![said(json!([]), 0, 0), said(json!([]), 0, 0)]);
     let gateway = gateway_coding_with(&provider).await;
     let own = json!({ "name": "list_files", "description": "Lists files", "input_schema": { "type": "object" } });
     let call = |tools: Value| {
@@ -116,13 +116,39 @@ async fn only_tools_the_phone_runs_itself_reach_the_coding_model() {
         async move { coding_call(&gateway, None, &body).await.0 }
     };
 
-    // One the provider would run, and bill for, is not passed on.
-    let searching = json!({ "type": "web_search_20250305", "name": "web_search" });
-    assert_eq!(call(json!([own, searching])).await, StatusCode::BAD_REQUEST);
+    // Any other the provider would run, and bill for, is not passed on.
+    for theirs in [
+        json!({ "type": "code_execution_20260521", "name": "code_execution" }),
+        json!({ "type": "bash_20250124", "name": "bash" }),
+        json!({ "type": "web_search_20250305", "name": "web_fetch" }),
+        json!({ "type": "custom", "name": "no_schema" }),
+    ] {
+        assert_eq!(call(json!([own, theirs])).await, StatusCode::BAD_REQUEST);
+    }
     assert!(provider.calls().is_empty());
 
     assert_eq!(call(json!([own])).await, StatusCode::OK);
     assert_eq!(provider.calls()[0].body["tools"], json!([own]));
+
+    // Searching the web and reading a page go in the version and within
+    // the limits the gateway says, whatever the phone asked of them.
+    let searching = json!({ "type": "web_search_20250305", "name": "web_search",
+        "max_uses": 50, "allowed_domains": ["example.com"] });
+    let fetching = json!({ "type": "web_fetch_20250910", "name": "web_fetch", "max_uses": 50,
+        "cache_control": { "type": "ephemeral" } });
+    assert_eq!(
+        call(json!([own, searching, fetching])).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        provider.calls()[1].body["tools"],
+        json!([
+            own,
+            { "type": "web_search_20260209", "name": "web_search", "max_uses": 3 },
+            { "type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 3,
+                "max_content_tokens": 10_000, "cache_control": { "type": "ephemeral" } },
+        ])
+    );
 }
 
 #[tokio::test]

@@ -61,6 +61,8 @@
 	"editor_step_editing": "Editing {path}…",
 	"editor_step_deleting": "Deleting {path}…",
 	"editor_step_checking": "Checking…",
+	"editor_step_searching": "Searching the web for {query}…",
+	"editor_step_fetching": "Reading {site}…",
 	"editor_failed": "It could not be done: {why}",
 	"editor_placeholder": "What should change?",
 	"editor_type_here": "Type it here…",

@@ -61,6 +61,8 @@
 	"editor_step_editing": "Editant {path}…",
 	"editor_step_deleting": "Esborrant {path}…",
 	"editor_step_checking": "Comprovant…",
+	"editor_step_searching": "Cercant {query} al web…",
+	"editor_step_fetching": "Llegint {site}…",
 	"editor_failed": "No s'ha pogut fer: {why}",
 	"editor_placeholder": "Què ha de canviar?",
 	"editor_type_here": "Escriu-ho aquí…",

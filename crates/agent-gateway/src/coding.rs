@@ -39,14 +39,82 @@ const PATIENCE: Duration = Duration::from_secs(300);
 /// long has broken off.
 const SILENCE: Duration = Duration::from_secs(120);
 
-/// Whether every tool offered is one the phone runs itself: a name, a
-/// description and a schema. The provider's own tools, which it runs and
-/// bills for (searching the web, running code), have a `type`.
-fn own_tools(tools: &Value) -> bool {
-    let own = |tool: &Value| {
-        tool.get("input_schema").is_some() && tool.get("type").is_none_or(|kind| kind == "custom")
-    };
-    tools.as_array().is_some_and(|tools| tools.iter().all(own))
+/// How often one call may search the web. Each search costs on top of the
+/// tokens, and its results are read as the call's own input.
+const WEB_SEARCHES: u64 = 3;
+/// How many pages one call may read. Fetching costs nothing but what the
+/// page adds to what the call reads, which this caps.
+const PAGES_READ: u64 = 3;
+const PAGE_TOKENS: u64 = 10_000;
+/// About what one search's results add to what the call reads.
+const SEARCH_RESULT_TOKENS: u64 = 8_000;
+
+/// The tools offered, as the gateway passes them on, and which of the
+/// provider's it runs for the call. A tool the phone runs itself has a name,
+/// a description and a schema. Of the provider's own, which it runs and
+/// bills for, only searching the web and reading a page are let through, in
+/// the version the coding model takes and within the gateway's limits,
+/// whatever the phone asked of them. Where the phone has the prompt cached
+/// up to stays as it asked.
+fn offered(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
+    let tools = tools.as_array().ok_or(Refusal::ToolsTheProviderRuns)?;
+    let mut provider = ProviderTools::default();
+    let offered = tools.iter().map(|tool| {
+        let kind = tool.get("type").and_then(Value::as_str);
+        let name = tool.get("name").and_then(Value::as_str);
+        let mut theirs = match (kind, name) {
+            (None | Some("custom"), _) if tool.get("input_schema").is_some() => {
+                return Ok(tool.clone());
+            }
+            (Some(kind), Some("web_search")) if kind.starts_with("web_search_") => {
+                provider.searches = true;
+                json!({
+                    "type": "web_search_20260209",
+                    "name": "web_search",
+                    "max_uses": WEB_SEARCHES,
+                })
+            }
+            (Some(kind), Some("web_fetch")) if kind.starts_with("web_fetch_") => {
+                provider.fetches = true;
+                json!({
+                    "type": "web_fetch_20260209",
+                    "name": "web_fetch",
+                    "max_uses": PAGES_READ,
+                    "max_content_tokens": PAGE_TOKENS,
+                })
+            }
+            _ => return Err(Refusal::ToolsTheProviderRuns),
+        };
+        if let Some(cached) = tool.get("cache_control") {
+            theirs["cache_control"] = cached.clone();
+        }
+        Ok(theirs)
+    });
+    let offered = offered.collect::<Result<Vec<_>, _>>()?;
+    Ok((Value::Array(offered), provider))
+}
+
+#[derive(Clone, Copy, Default)]
+struct ProviderTools {
+    searches: bool,
+    fetches: bool,
+}
+
+impl ProviderTools {
+    /// The most the provider's tools may add to what a call costs.
+    fn at_most(self) -> CodingUsage {
+        let mut usage = CodingUsage::default();
+        let mut read = 0;
+        if self.searches {
+            usage.server_tool_use.web_search_requests = WEB_SEARCHES;
+            read += WEB_SEARCHES * SEARCH_RESULT_TOKENS;
+        }
+        if self.fetches {
+            read += PAGES_READ * PAGE_TOKENS;
+        }
+        usage.cache_creation_input_tokens = Some(read);
+        usage
+    }
 }
 
 /// What one call is charged once it ends.
@@ -82,14 +150,21 @@ pub(crate) async fn messages(
     let Value::Object(asked) = asked else {
         return Err(Refusal::CallNotAnObject);
     };
-    if !asked.get("tools").is_none_or(own_tools) {
-        return Err(Refusal::ToolsTheProviderRuns);
-    }
+    let (tools, provider_tools) = match asked.get("tools") {
+        Some(tools) => {
+            let (tools, provider) = offered(tools)?;
+            (Some(tools), provider)
+        }
+        None => (None, ProviderTools::default()),
+    };
     let mut call = Map::new();
     for field in RELAYED {
         if let Some(value) = asked.get(field) {
             call.insert(field.to_string(), value.clone());
         }
+    }
+    if let Some(tools) = tools {
+        call.insert("tools".to_string(), tools);
     }
     call.insert("model".to_string(), CODING.name.into());
     call.insert("stream".to_string(), true.into());
@@ -100,11 +175,13 @@ pub(crate) async fn messages(
         .and_then(Value::as_u64)
         .map_or(MAX_TOKENS, |asked| asked.min(MAX_TOKENS));
 
+    let provider_reads = provider_tools.at_most();
     let reading = CodingUsage {
         cache_creation_input_tokens: Some(
-            Value::Object(call.clone()).to_string().len() as u64 / BYTES_A_TOKEN,
+            Value::Object(call.clone()).to_string().len() as u64 / BYTES_A_TOKEN
+                + provider_reads.cache_creation_input_tokens.unwrap_or(0),
         ),
-        ..CodingUsage::default()
+        ..provider_reads
     };
     let reserving = |unreserved: u64| {
         let max_tokens = asked_tokens.min(CODING.most_output_for(unreserved, &reading));
@@ -238,6 +315,10 @@ impl StreamedUsage {
                 }
                 if let Some(tokens) = said("cache_read_input_tokens") {
                     usage.cache_read_input_tokens = Some(tokens);
+                }
+                let searches = event["usage"]["server_tool_use"]["web_search_requests"].as_u64();
+                if let Some(searches) = searches {
+                    usage.server_tool_use.web_search_requests = searches;
                 }
             }
             Some("content_block_delta") => {

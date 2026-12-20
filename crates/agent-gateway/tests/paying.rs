@@ -233,6 +233,57 @@ async fn a_call_may_write_only_as_much_as_the_credits_left_pay_for() {
     assert_eq!(provider.calls().len(), 2);
 }
 
+/// A call that may search the web and read pages.
+fn on_the_web() -> Value {
+    json!({
+        "messages": [{ "role": "user", "content": "Hola" }],
+        "tools": [
+            { "type": "web_search_20250305", "name": "web_search" },
+            { "type": "web_fetch_20250910", "name": "web_fetch" },
+        ],
+    })
+}
+
+#[tokio::test]
+async fn each_search_on_the_web_is_paid_on_top_of_the_tokens() {
+    // 1000 tokens read and 100 written cost 30 credits; two searches, a
+    // cent each, 200 more.
+    let (status, mut answer) = said(json!([]), 1000, 100);
+    answer["usage"]["server_tool_use"] =
+        json!({ "web_search_requests": 2, "web_fetch_requests": 1 });
+    let provider = Provider::answering(vec![(status, answer)]);
+    let (gateway, ledger, maria) = with_a_plan(&provider, 2_000).await;
+
+    let (status, _) = coding_call(&gateway, Some(&maria), &on_the_web()).await;
+
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(ledger.credits(&ledger.customer()), Some(1_770));
+}
+
+#[tokio::test]
+async fn a_call_on_the_web_is_let_in_only_if_the_credits_pay_for_its_searches_and_pages() {
+    // At most 3 searches, 300 credits, and 54,000 tokens of results and
+    // pages read, 1,350: more than these credits, with 1,000 tokens to
+    // write on top.
+    let provider = Provider::answering(vec![said(json!([]), 1000, 100)]);
+    let (gateway, ledger, maria) = with_a_plan(&provider, 1_500).await;
+
+    let (status, refusal) = coding_call(&gateway, Some(&maria), &on_the_web()).await;
+    assert_eq!(status, StatusCode::PAYMENT_REQUIRED);
+    assert_eq!(
+        serde_json::from_str::<Value>(&refusal).unwrap(),
+        gateway_refusal(
+            "the plan's credits left are too few for a call",
+            "too_few_credits"
+        )
+    );
+    assert!(provider.calls().is_empty());
+
+    // Without the web, the same credits pay for a call.
+    assert_eq!(call(&gateway, Some(&maria)).await.0, StatusCode::OK);
+    assert_eq!(ledger.credits(&ledger.customer()), Some(1_470));
+}
+
 #[tokio::test]
 async fn credits_end_with_a_call_that_read_more_than_they_pay_for() {
     // What a call reads is only guessed before: this one read 100,000
