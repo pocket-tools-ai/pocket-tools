@@ -77,8 +77,9 @@ And:
 
 - **Read-only on the web.** Opened from its link without the app, `readOnly`
   (from `./__api.js`) is `true`: `app.js` then adds a `toolbar-bottom` to the
-  main view that says the tool can only be looked at. Keep it, on every
-  screen; Framework7 makes room for it.
+  main view that says it is read-only ("Només de lectura"), and tapping it
+  calls `offerApp()`, which offers the app. Keep it, on every screen;
+  Framework7 makes room for it.
 
 ## Shape of `app.js`
 

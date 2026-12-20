@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import path from 'node:path';
 import { after, describe } from 'node:test';
 
@@ -58,12 +59,18 @@ describe('a tool shared again after the app was reopened', () => {
 		await browser
 			.$('[data-testid="tool-frame"]')
 			.waitForDisplayed({ timeout: SYNC_TIMEOUT });
-		// Only looking, it says so along the bottom, as the app's bars look.
-		await inViewedTool(browser, () =>
-			browser
-				.$('#read-only.toolbar-bottom')
-				.waitForDisplayed({ timeout: SYNC_TIMEOUT }),
-		);
+		// Only looking, it says so along the bottom, as the app's bars look,
+		// and tapping that offers the app.
+		await inViewedTool(browser, async () => {
+			const bar = browser.$('#read-only.toolbar-bottom');
+			await bar.waitForDisplayed({ timeout: SYNC_TIMEOUT });
+			assert.match(await bar.getText(), /Només de lectura/);
+			await bar.$('a').click();
+		});
+		const offer = browser.$('[data-testid="needs-app-dialog"]');
+		await offer.waitForDisplayed();
+		await browser.$('[data-testid="needs-app-close"]').click();
+		await offer.waitForDisplayed({ reverse: true });
 	});
 
 	step('after reopening the app, sharing it again is quick', async () => {

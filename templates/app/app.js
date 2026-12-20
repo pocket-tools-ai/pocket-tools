@@ -1,4 +1,4 @@
-import { createOperation, me, readOnly, showingRoute, topic } from './__api.js';
+import { createOperation, me, offerApp, readOnly, showingRoute, topic } from './__api.js';
 import { topicStores } from './lib/logs.js';
 
 const manifest = await (await fetch('manifest.json')).json();
@@ -284,17 +284,24 @@ const app = new Framework7({
 });
 
 // Opened from its link on the web, where only looking is possible: a bar
-// along the bottom of every page says so, as the app's own bars look.
+// along the bottom of every page says so, as the app's own bars look, and
+// tapping it offers the app.
 if (readOnly) {
 	const bar = document.createElement('div');
 	bar.className = 'toolbar toolbar-bottom';
 	bar.id = 'read-only';
 	bar.innerHTML = `
 		<div class="toolbar-inner justify-content-center">
-			<i class="icon f7-icons if-not-md">eye</i>
-			<i class="icon material-icons md-only">visibility</i>
-			<span class="margin-left-half">Aquí només pots mirar</span>
+			<a href="#" class="link">
+				<i class="icon f7-icons if-not-md">eye</i>
+				<i class="icon material-icons md-only">visibility</i>
+				<span class="margin-left-half">Només de lectura</span>
+			</a>
 		</div>`;
+	bar.querySelector('a').addEventListener('click', event => {
+		event.preventDefault();
+		offerApp();
+	});
 	// Before the pages: Framework7 makes room for it under each of them.
 	app.views.main.el.prepend(bar);
 }

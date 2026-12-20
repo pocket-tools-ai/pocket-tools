@@ -46,8 +46,8 @@ Tic-tac-toe for two. Two public topic types:
 - Never edit the files in `lib/` other than adding your own.
 - **Read-only on the web.** Opened from its link without the app, `readOnly`
   (from `./__api.js`) is `true`, and `#read-only`, a bar along the bottom,
-  says the tool can only be looked at. Keep it, and the room `style.css`
-  makes for it.
+  says it is read-only ("Només de lectura"); tapping it calls `offerApp()`,
+  which offers the app. Keep it, and the room `style.css` makes for it.
 
 ## Shape of `app.js`
 

@@ -180,6 +180,8 @@ window.addEventListener('message', event => {
 			}),
 		);
 	}
+	// The tool asks to offer the app, as a call that writes does.
+	if (message.kind === 'offerApp' && !dialog.opened) dialog.open();
 	if (message.kind === 'route' && typeof message.route === 'string') {
 		const route = message.route.startsWith('/')
 			? message.route

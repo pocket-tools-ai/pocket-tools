@@ -32,7 +32,8 @@ The same way the app does, with the same code:
    closed, the tool's call rejects. `readOnly` from `./__api.js` is `true`
    and `me()` is `null`: the templates show a bar along the bottom that says
    the tool can only be looked at, and keep their buttons, whose dialog is
-   what says to get the app. Private topics are never shown: the viewer's
+   what says to get the app; tapping the bar opens it too, through the
+   tool API's `offerApp()`. Private topics are never shown: the viewer's
    key joins none.
 
 The page around the tool has nothing of its own on screen: the tool takes

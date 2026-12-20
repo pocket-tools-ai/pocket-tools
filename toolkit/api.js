@@ -65,6 +65,15 @@ export const readOnly =
 	new URLSearchParams(window.location.search).get('readOnly') === '1';
 
 /**
+ * Offers the app to someone only looking (`readOnly`), as a call that would
+ * write does: says what the app is for and where to get it. Nothing happens
+ * in the app itself.
+ */
+export function offerApp() {
+	send({ kind: 'offerApp' });
+}
+
+/**
  * Resolves with the id of the topic of this type and key, the same on every
  * device that has the tool, and subscribes to it. The empty key is the one topic of
  * that type the whole tool shares; other keys make more, for example one per

@@ -19,4 +19,5 @@ says, and keep the screen made for a phone, light and dark
   else.
 - **Read-only on the web.** Opened from its link without the app, `readOnly`
   (from `./__api.js`) is `true`, and `#read-only`, a bar along the bottom,
-  says the page can only be looked at. Keep it.
+  says it is read-only ("Només de lectura"); tapping it calls `offerApp()`,
+  which offers the app. Keep it.
