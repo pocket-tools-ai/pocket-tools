@@ -202,7 +202,17 @@ drawWhenChanged(
 	},
 );
 
-document.getElementById('back').addEventListener('click', () => (openKey.value = null));
+// Back as the phone's own apps go back: iOS with a chevron, Android with
+// Material's arrow. The app says which look it shows in the tool's address;
+// `auto` is the platform's own.
+const theme = new URLSearchParams(location.search).get('theme');
+const looksLikeIos =
+	theme === 'ios' || (theme !== 'md' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent));
+const back = document.getElementById('back');
+back.innerHTML = looksLikeIos
+	? '<svg viewBox="0 0 12 20" width="12" height="20" aria-hidden="true"><path d="M10 2 2 10l8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+	: '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z" fill="currentColor"/></svg>';
+back.addEventListener('click', () => (openKey.value = null));
 
 document.getElementById('join').addEventListener('click', () => {
 	const game = openGame();

@@ -44,6 +44,10 @@ Tic-tac-toe for two. Two public topic types:
   become text, never markup), and `drawWhenChanged(compute, draw)` calls
   `draw` now and whenever `compute`'s result changes.
 - Never edit the files in `lib/` other than adding your own.
+- **Each platform's way.** The app says which look it shows in the tool's
+  address, `theme` (`ios`, `md`, or `auto` for the platform's own): `app.js`
+  draws `#back` as iOS's chevron or Material's arrow from it. Do the same
+  for anything else that differs, and keep what is tapped at least 44px.
 - **Read-only on the web.** Opened from its link without the app, `readOnly`
   (from `./__api.js`) is `true`, and `#read-only`, a bar along the bottom,
   says it is read-only ("Només de lectura"); tapping it calls `offerApp()`,

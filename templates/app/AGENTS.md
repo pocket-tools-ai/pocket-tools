@@ -180,9 +180,20 @@ of its components. So:
   for people such as "tancar", which shows as text. Names are listed at
   https://framework7.io/icons/ (f7-icons) and https://fonts.google.com/icons
   (material-icons). A button with only an icon needs an `aria-label`.
-  In a `fab`, Framework7 takes a second `<i>` for its open state and hides
-  it, so wrap each theme's icon in its own span:
-  `<span class="if-not-md"><i class="icon f7-icons">plus</i></span><span class="md-only"><i class="icon material-icons">add</i></span>`.
+  A `fab` is Material's alone: give it `md-only`, and one Material icon (a
+  second `<i>` would be taken for its open state and hidden).
+- Navbar actions follow each platform: on iOS they are words (`Cancel·la`,
+  `Desa`, `Comenta`); on Android, Material's app bar actions are icons, and a
+  popup that edits closes with `close` and confirms with a word (`Desa`), as
+  Material's full-screen dialogs do. Write both, one per theme:
+  `<a href="#" class="link popup-close" aria-label="Cancel·la"><span class="if-not-md">Cancel·la</span><i class="icon material-icons md-only">close</i></a>`.
+- Adding something: on Android a floating button (`fab md-only`); on iOS a
+  `plus` in the navigation bar (`link icon-only ios-only`), since iOS apps
+  have no floating buttons. On iOS the action that confirms a popup (`Desa`)
+  is bold (`<b>`), as iOS's own sheets have it.
+- A confirmation names what it does on its button (`Esborra`, not
+  `D'acord`), and a destructive one is `color: 'red'`. Framework7's own
+  dialog buttons are set in Catalan in `new Framework7({ dialog })`.
 - A component made through `$f7` (`$f7.calendar.create`, `$f7.picker.create`)
   calls its `on` handlers while `create` is still running, before the
   variable it returns exists: attach them after, `calendar.on('change', …)`.

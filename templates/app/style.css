@@ -1,5 +1,6 @@
-/* Room under the last item, so the floating + button never covers it. */
-.page-content {
+/* Room under the last item, so Material's floating + button never covers
+   it; iOS adds from the navigation bar. */
+.md .page-content {
 	padding-bottom: 88px;
 }
 

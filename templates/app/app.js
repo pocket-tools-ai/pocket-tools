@@ -87,10 +87,23 @@ async function List(props, context) {
 		}
 	};
 
+	// A confirmation names what it does, in red where iOS shows a destructive
+	// action so.
 	const remove = item =>
-		$f7.dialog.confirm(`Ningú més veurà «${item.text}».`, 'Esborrar-ho?', () =>
-			write(itemsTopic, 'remove-item', { item: item.hash }),
-		);
+		$f7.dialog
+			.create({
+				title: 'Esborrar-ho?',
+				text: `Ningú més veurà «${item.text}».`,
+				buttons: [
+					{ text: 'Cancel·la' },
+					{
+						text: 'Esborra',
+						color: 'red',
+						onClick: () => write(itemsTopic, 'remove-item', { item: item.hash }),
+					},
+				],
+			})
+			.open();
 
 	const askName = () =>
 		$f7.dialog.prompt(
@@ -139,6 +152,9 @@ async function List(props, context) {
 				<div class="navbar-inner">
 					<div class="title">${manifest.name}</div>
 					<div class="right">
+						<a href="/item/new/" class="link icon-only ios-only" aria-label="Afegeix">
+							<i class="icon f7-icons">plus</i>
+						</a>
 						<a href="#" class="link" aria-label="El teu nom" @click.prevent=${askName}>
 							<i class="icon f7-icons if-not-md">person_crop_circle</i>
 							<i class="icon material-icons md-only">account_circle</i>
@@ -148,10 +164,10 @@ async function List(props, context) {
 				</div>
 			</div>
 
-			<div class="fab fab-right-bottom">
+			<!-- Material adds with a floating button; iOS, from its navigation bar. -->
+			<div class="fab fab-right-bottom md-only">
 				<a href="/item/new/" id="add-button" aria-label="Afegeix">
-					<span class="if-not-md"><i class="icon f7-icons">plus</i></span>
-					<span class="md-only"><i class="icon material-icons">add</i></span>
+					<i class="icon material-icons">add</i>
 				</a>
 			</div>
 
@@ -196,9 +212,20 @@ async function ItemPopup(props, context) {
 					<div class="navbar">
 						<div class="navbar-bg"></div>
 						<div class="navbar-inner">
-							<div class="left"><a href="#" class="link popup-close">Cancel·la</a></div>
+							<div class="left">
+								<a href="#" class="link popup-close" aria-label="Cancel·la">
+									<span class="if-not-md">Cancel·la</span>
+									<i class="icon material-icons md-only">close</i>
+								</a>
+							</div>
 							<div class="title">${editing ? 'Edita' : 'Afegeix'}</div>
-							<div class="right"><a href="#" class="link" id="item-save" @click.prevent=${save}>Desa</a></div>
+							<div class="right">
+								<!-- iOS confirms in bold, as its own sheets do. -->
+								<a href="#" class="link" id="item-save" @click.prevent=${save}>
+									<span class="if-not-md"><b>Desa</b></span>
+									<span class="md-only">Desa</span>
+								</a>
+							</div>
 						</div>
 					</div>
 					<div class="page-content">
@@ -245,7 +272,12 @@ async function Comments(props, context) {
 						</a>
 					</div>
 					<div class="title" id="comments-title">${items.value.find(item => item.hash === props.item)?.text ?? ''}</div>
-					<div class="right"><a href="#" class="link" id="add-comment" @click.prevent=${add}>Comenta</a></div>
+					<div class="right">
+						<a href="#" class="link" id="add-comment" aria-label="Comenta" @click.prevent=${add}>
+							<span class="if-not-md">Comenta</span>
+							<i class="icon material-icons md-only">add_comment</i>
+						</a>
+					</div>
 				</div>
 			</div>
 			<div class="page-content">
@@ -275,6 +307,8 @@ const app = new Framework7({
 	// The look chosen in the app, which it puts in the tool's address.
 	theme: new URLSearchParams(location.search).get('theme') ?? 'auto',
 	darkMode: 'auto',
+	// Framework7's own buttons, in the tool's language.
+	dialog: { buttonOk: 'D’acord', buttonCancel: 'Cancel·la' },
 	routes: [
 		{ path: '/', component: List },
 		{ path: '/item/new/', popup: { component: ItemPopup } },
