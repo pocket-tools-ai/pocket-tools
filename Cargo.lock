@@ -2192,6 +2192,7 @@ dependencies = [
  "serde_json",
  "specta",
  "specta-typescript",
+ "sqlx",
  "supabase-relay",
  "tauri",
  "tauri-build",

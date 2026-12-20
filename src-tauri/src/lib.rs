@@ -90,7 +90,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let node = app_node::AppNode::open(files.credentials()?, &files.node_dir()?).await?;
         let blobs = tool_node::Blobs::open(&files.blob_store_dir()).await?;
         let notified =
-            tool_node::NotifiedOperations::open(&files.notified_operations_path()).await?;
+            notifications::NotifiedOperations::open(&files.notified_operations_path()).await?;
         Ok::<_, Box<dyn std::error::Error>>((node, blobs, notified))
     })?;
     let sharing = sharing::Sharing::new(

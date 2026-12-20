@@ -9,8 +9,6 @@ use std::{path::Path, time::Duration};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use tool::OpHash;
 
-use crate::ToolNodeError;
-
 /// One for the whole device, every tool's operations together. Cheap to
 /// clone.
 #[derive(Clone, Debug)]
@@ -21,7 +19,7 @@ pub struct NotifiedOperations {
 impl NotifiedOperations {
     /// Opens the record at `path`, made if there is none. Two processes may
     /// write to it at once: WAL, and waiting for the other's write.
-    pub async fn open(path: &Path) -> Result<Self, ToolNodeError> {
+    pub async fn open(path: &Path) -> Result<Self, sqlx::Error> {
         let options = SqliteConnectOptions::new()
             .filename(path)
             .create_if_missing(true)
@@ -30,8 +28,7 @@ impl NotifiedOperations {
         let pool = SqlitePoolOptions::new()
             .max_connections(2)
             .connect_with(options)
-            .await
-            .map_err(ToolNodeError::database)?;
+            .await?;
         sqlx::query(
             "CREATE TABLE IF NOT EXISTS notified_operations (
                 hash BLOB PRIMARY KEY,
@@ -39,28 +36,25 @@ impl NotifiedOperations {
             )",
         )
         .execute(&pool)
-        .await
-        .map_err(ToolNodeError::database)?;
+        .await?;
         // A push for an operation comes within days of it, if at all.
         sqlx::query("DELETE FROM notified_operations WHERE notified_at < ?")
             .bind(now_millis() - KEPT.as_millis() as i64)
             .execute(&pool)
-            .await
-            .map_err(ToolNodeError::database)?;
+            .await?;
         Ok(NotifiedOperations { pool })
     }
 
     /// Records that `hash` is being shown. True if nothing had shown it yet,
     /// so the caller shows it; false if another path did.
-    pub async fn first_to_show(&self, hash: &OpHash) -> Result<bool, ToolNodeError> {
+    pub async fn first_to_show(&self, hash: &OpHash) -> Result<bool, sqlx::Error> {
         let inserted = sqlx::query(
             "INSERT OR IGNORE INTO notified_operations (hash, notified_at) VALUES (?, ?)",
         )
         .bind(hash.as_bytes().as_slice())
         .bind(now_millis())
         .execute(&self.pool)
-        .await
-        .map_err(ToolNodeError::database)?;
+        .await?;
         Ok(inserted.rows_affected() == 1)
     }
 }

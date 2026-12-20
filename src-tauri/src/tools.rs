@@ -12,7 +12,7 @@ use std::{
 
 use serde::Serialize;
 use tool::{Author, BlobHash, BundleError, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError};
-use tool_node::{Blobs, NotifiedOperations, RelayUrl, Relays, ShownBlob};
+use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;
@@ -23,6 +23,7 @@ use crate::{
     app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
     changed::Changed,
     filesystem::FileSystem,
+    notifications::NotifiedOperations,
     sharing::SharingError,
     tools::{change_requests::Heard, networks::Networks},
 };

@@ -3,11 +3,15 @@
 //! opens the tool at the route it names, where the system tells the
 //! interface of the tap: on a phone.
 
+mod notified_operations;
+
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
 use tool::{NetworkId, Notification};
 
 use crate::tools::Tools;
+
+pub use notified_operations::NotifiedOperations;
 
 pub async fn show(app: &AppHandle, tool_id: NetworkId, notification: Notification) {
     if in_front(app, tool_id).await {
