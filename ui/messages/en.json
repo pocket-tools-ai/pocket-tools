@@ -52,6 +52,7 @@
 	"editor_suggest_confirm": "Send these changes to the tool's author? You'll get them once they accept them.",
 	"editor_accept_confirm": "Accept this change? Everyone who has the tool will get it.",
 	"editor_changing": "Changing the tool…",
+	"editor_thinking": "Thinking…",
 	"editor_stop": "Stop",
 	"editor_stopped": "Stopped. Nothing changed.",
 	"editor_step_listing": "Looking at the files…",

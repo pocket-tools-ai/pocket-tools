@@ -92,7 +92,9 @@ describe('a change someone asks the author for, from editing to everyone having 
 			() =>
 				app.browser.execute(
 					() =>
-						!document.querySelector('.page-current .message.awaiting') &&
+						!document.querySelector(
+							'.page-current [data-testid="editor-working"]',
+						) &&
 						!document.querySelector(
 							'.page-current [data-testid^="editor-"][aria-disabled="true"]',
 						),

@@ -2,6 +2,7 @@
 	import { Message, Messages } from 'framework7-svelte';
 
 	import { m } from '../paraglide/messages.js';
+	import WorkingLine from './WorkingLine.svelte';
 	import type { Conversation } from './conversation.svelte';
 
 	let {
@@ -24,7 +25,9 @@
 	});
 
 	const sameAsBefore = (at: number) => lines[at - 1]?.from === lines[at].from;
-	const sameAsAfter = (at: number) => lines[at + 1]?.from === lines[at].from;
+	// What is being done now is a line of its own, not one more bubble.
+	const sameAsAfter = (at: number) =>
+		lines[at + 1]?.from === lines[at].from && !lines[at + 1].awaiting;
 </script>
 
 <div
@@ -45,18 +48,20 @@
 			/>
 		{/if}
 		{#each lines as line, at (line.id)}
-			<Message
-				type={line.from === 'person' ? 'sent' : 'received'}
-				text={line.text}
-				typing={line.awaiting !== undefined}
-				first={!sameAsBefore(at)}
-				last={!sameAsAfter(at)}
-				tail={!sameAsAfter(at)}
-				class={line.awaiting ? 'awaiting' : ''}
-				data-testid={line.from === 'person'
-					? 'editor-person-line'
-					: 'editor-agent-line'}
-			/>
+			{#if line.awaiting}
+				<WorkingLine text={line.text} />
+			{:else}
+				<Message
+					type={line.from === 'person' ? 'sent' : 'received'}
+					text={line.text}
+					first={!sameAsBefore(at)}
+					last={!sameAsAfter(at)}
+					tail={!sameAsAfter(at)}
+					data-testid={line.from === 'person'
+						? 'editor-person-line'
+						: 'editor-agent-line'}
+				/>
+			{/if}
 		{/each}
 	</Messages>
 </div>
@@ -95,23 +100,5 @@
 	   would fade into it. */
 	.conversation :global(.message-received .message-bubble) {
 		background: var(--f7-page-bg-color);
-	}
-
-	/* Waiting looks as the other bubbles do: iOS gives it a thought bubble's
-	   tail, in a colour of its own. */
-	:global(.ios) .conversation :global(.message-typing .message-content::before),
-	:global(.ios) .conversation :global(.message-typing .message-content::after) {
-		display: none;
-	}
-
-	.conversation :global(.message-typing .message-bubble) {
-		border-radius: var(--f7-message-bubble-border-radius);
-	}
-
-	/* What is said while a request runs: dots that wait with the words. */
-	.conversation :global(.message.awaiting .message-text) {
-		display: flex;
-		align-items: center;
-		gap: 8px;
 	}
 </style>

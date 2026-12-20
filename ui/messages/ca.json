@@ -52,6 +52,7 @@
 	"editor_suggest_confirm": "Vols enviar aquests canvis a qui ha fet l'eina? Els rebràs quan els accepti.",
 	"editor_accept_confirm": "Vols acceptar aquest canvi? Tothom qui té l'eina el rebrà.",
 	"editor_changing": "Canviant l'eina…",
+	"editor_thinking": "Pensant…",
 	"editor_stop": "Atura",
 	"editor_stopped": "Aturat. No ha canviat res.",
 	"editor_step_listing": "Mirant els fitxers…",
