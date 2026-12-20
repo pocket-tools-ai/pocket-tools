@@ -37,9 +37,10 @@ again when it runs out or Auth turns it down. See
 A device registers its FCM token (`push_tokens`) and the topics it follows in
 each network (`push_subscriptions`), each row its own key's only. When
 store-operations stores an operation the relay did not hold before, it sends
-every other subscriber of that network and topic a data push of
-`{ network, topic, author, log, seq, hash }`, with `mutable-content` for the
-iOS extension, after answering the device.
+every subscriber of that network and topic but its author and its uploader a
+data push of `{ title: "<network>.<topic>", body: "<hash>" }` (the shape the
+notification plugin reads a push as), with `mutable-content` for the iOS
+extension, after answering the device.
 
 Secrets the function reads, one Firebase project for the app:
 

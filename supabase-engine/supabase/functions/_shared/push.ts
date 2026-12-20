@@ -89,22 +89,19 @@ async function fetchToken(
   return { token: access_token, until: now + expires_in };
 }
 
-// The push one device gets for one operation. Data only, as strings; iOS
-// shows nothing on its own: `mutable-content` hands it to the app's
-// Notification Service Extension, which replaces the placeholder alert, or
-// drops it with the filtering entitlement.
+// The push one device gets for one operation. Data only, as strings: the
+// notification plugin reads a push's data as a notification, keeping only
+// what a notification has, so the operation goes in its `title` (the tool's
+// network and the topic, `network.topic`) and its `body` (the operation's
+// hash). The app's push handler reads them back and shows what the tool
+// makes of the operation instead. iOS shows nothing on its own:
+// `mutable-content` hands it to the app's Notification Service Extension,
+// which replaces the placeholder alert, or drops it with the filtering
+// entitlement.
 export function message(fcmToken: string, network: string, stored: Stored) {
-  const [author, log] = stored.log.split(".");
   return {
     token: fcmToken,
-    data: {
-      network,
-      topic: stored.topic,
-      author,
-      log,
-      seq: String(stored.seq),
-      hash: stored.hash,
-    },
+    data: { title: `${network}.${stored.topic}`, body: stored.hash },
     android: { priority: "HIGH" },
     apns: {
       headers: { "apns-push-type": "alert", "apns-priority": "10" },
