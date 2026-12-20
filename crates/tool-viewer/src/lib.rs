@@ -43,7 +43,7 @@ pub use read_only::{NEEDS_THE_APP, ReadOnly, read_only};
 fn bundle_in(named: &str) -> Option<tool::BundleHash> {
     named.to_ascii_lowercase().parse().ok()
 }
-pub use viewers::{ViewError, Viewers};
+pub use viewers::{ViewError, Viewers, credentials_in};
 
 /// How the viewer runs.
 pub struct Config {

@@ -2,7 +2,7 @@ use std::{net::SocketAddr, path::PathBuf};
 
 use anyhow::{Context, bail};
 use clap::Parser;
-use tool_viewer::{Config, Limits, router};
+use tool_viewer::{Config, Limits, credentials_in, router};
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 #[derive(Parser, Debug)]
@@ -74,7 +74,11 @@ async fn main() -> anyhow::Result<()> {
         .iroh_relay_url
         .parse()
         .with_context(|| format!("IROH_RELAY_URL {} is no URL", args.iroh_relay_url))?;
-    let supabase = supabase_relay::Supabase::new(&args.supabase_url, &args.supabase_key);
+    // The viewer only reads, which needs no session: this key never signs in.
+    let credentials = credentials_in(&args.data_dir)
+        .with_context(|| format!("no credentials in {}", args.data_dir.display()))?;
+    let supabase =
+        supabase_relay::Supabase::new(&args.supabase_url, &args.supabase_key, credentials);
     let config = Config {
         data_dir: args.data_dir,
         public_url: args.public_url,
