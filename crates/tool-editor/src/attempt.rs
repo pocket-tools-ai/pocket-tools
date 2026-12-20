@@ -59,15 +59,6 @@ pub enum AttemptError {
     TooHeavy(usize),
 }
 
-/// What the model is first told of a request.
-pub struct Opening {
-    /// The request, the files there are, and for a change to a tool that
-    /// is still blank, how to start it.
-    pub whole: String,
-    /// The request alone: what it is told of it when it comes up again.
-    pub in_short: String,
-}
-
 pub struct Attempt {
     mode: Mode,
     files: ToolBundle,
@@ -175,8 +166,9 @@ fn started_from_template(
 
 impl Attempt {
     /// Begins `request` on a copy of the draft's files, and gives what the
-    /// model is first told of it.
-    pub fn begin(draft: &Draft, request: Request) -> (Self, Opening) {
+    /// model is first told of it: the request, the files there are, and for
+    /// a change to a tool that is still blank, how to start it.
+    pub fn begin(draft: &Draft, request: Request) -> (Self, String) {
         let attempt = Attempt {
             mode: request.mode(),
             files: draft.files().clone(),
@@ -190,9 +182,7 @@ impl Attempt {
             }
             _ => files,
         };
-        let in_short = request.asked(draft);
-        let whole = format!("{in_short}{begins}");
-        (attempt, Opening { in_short, whole })
+        (attempt, format!("{}{begins}", request.asked(draft)))
     }
 
     pub fn list_files(&self) -> String {

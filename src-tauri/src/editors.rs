@@ -126,8 +126,6 @@ pub enum Asked {
 pub struct Begun {
     pub instructions: String,
     pub opening: String,
-    /// The request alone, which it is told of it when it comes up again.
-    pub in_short: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -462,8 +460,7 @@ impl Editors {
         *locked(&session.attempting) = Some(Arc::new(attempting));
         Ok(Begun {
             instructions: INSTRUCTIONS.to_string(),
-            opening: opening.whole,
-            in_short: opening.in_short,
+            opening,
         })
     }
 

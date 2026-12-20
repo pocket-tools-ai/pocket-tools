@@ -15,9 +15,6 @@ import { mutate } from '../queries/client';
 
 /** How many times the model may answer within one request. */
 export const MAX_TURNS = 40;
-/** Past this the oldest requests shrink to what was asked and answered. In
- * bytes of text: a few of them make a token. */
-export const HISTORY_BUDGET = 200_000;
 /** Stands for the answer of a model that finished without a word. */
 export const NOTHING_SAID = 'Done.';
 
@@ -31,9 +28,6 @@ export type Ended =
  * is sent. */
 export interface Opening {
 	asked: Asked['kind'];
-	/** The request alone, without the files it was sent with: what later
-	 * requests are told of it in short. */
-	inShort: string;
 	/** What the person typed, when they typed it. */
 	typed?: string;
 	ended?: Ended;
@@ -79,10 +73,12 @@ const onTheWeb = () => [
 	webFetchTool({}),
 ];
 
-/** Every tool the model is offered, the ones that only read for a request
- * that may change nothing. Each of the app's is done on the attempt at the
- * request, which a stop drops, a check under way with it. */
-export function attemptTools(editorId: string, onlyReading: boolean) {
+/** Every tool the model is offered, the same for every request: Anthropic
+ * holds the model's thinking only while they stay the same. A request that
+ * may change nothing is offered the ones that write too, and the app
+ * refuses them on its attempt. Each of the app's is done on the attempt at
+ * the request, which a stop drops, a check under way with it. */
+export function attemptTools(editorId: string) {
 	const stopping = (context?: { abortSignal?: AbortSignal }) =>
 		context?.abortSignal?.addEventListener(
 			'abort',
@@ -112,7 +108,6 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 		),
 		...onTheWeb(),
 	];
-	if (onlyReading) return reading;
 	return [
 		...reading,
 		toolDefinition({
@@ -250,28 +245,19 @@ export function textOf(message: UIMessage): string {
 	return texts.join('\n');
 }
 
-const weightOf = (messages: UIMessage[]) =>
-	messages.reduce(
-		(weight, message) => weight + JSON.stringify(message.parts).length,
-		0,
-	);
-
 interface Exchange {
 	opening: UIMessage;
 	messages: UIMessage[];
 }
 
 /** What the model is sent for the request the conversation ends with: the
- * requests that were answered before it, and all of it. A request that
- * reads only gets the ones before in short, so nothing in them names a
- * tool it is not offered; a change gets them whole, the oldest in short
- * once together they weigh more than `budget`. One dropped midway, or that
- * failed, was never said. What the person and the voice said is not for
- * the model. */
-export function forTheModel(
-	messages: readonly UIMessage[],
-	budget = HISTORY_BUDGET,
-): UIMessage[] {
+ * requests answered before it, and all of it, each whole and as it was
+ * sent. Anthropic holds the model's thinking, and its prompt cache, only
+ * for a conversation sent again as it was, so nothing sent once is ever
+ * changed: a request that was stopped or failed, which is never sent
+ * again, only goes from its end. What the person and the voice said is
+ * not for the model. */
+export function forTheModel(messages: readonly UIMessage[]): UIMessage[] {
 	const exchanges: Exchange[] = [];
 	for (const message of messages) {
 		if (openingOf(message)) exchanges.push({ opening: message, messages: [] });
@@ -284,44 +270,10 @@ export function forTheModel(
 		({ opening }) =>
 			openingOf(opening)?.ended && 'answered' in openingOf(opening)!.ended!,
 	);
-	const whole = ({ opening, messages }: Exchange) => [opening, ...messages];
-	// Anthropic takes a thinking block only after the very conversation it
-	// was thought in, which shrinking an earlier request changes. Only the
-	// request being answered needs its thinking, and keeps it.
-	const unthought = (exchange: Exchange): UIMessage[] =>
-		whole(exchange).map(message => ({
-			...message,
-			parts: message.parts.filter(part => part.type !== 'thinking'),
-		}));
-	const inShort = ({ opening }: Exchange): UIMessage[] => {
-		const { inShort, ended } = openingOf(opening)!;
-		const said = ended && 'answered' in ended ? ended.answered : '';
-		return [
-			{
-				id: `${opening.id}-asked`,
-				role: 'user',
-				parts: [{ type: 'text', content: inShort }],
-			},
-			{
-				id: `${opening.id}-answered`,
-				role: 'assistant',
-				parts: [{ type: 'text', content: said }],
-			},
-		];
-	};
-	const shortOnly = readsOnly(openingOf(current.opening)!.asked);
-	let weight = answered.reduce(
-		(sum, exchange) => sum + weightOf(whole(exchange)),
-		0,
-	);
-	const before = answered.flatMap(exchange => {
-		if (shortOnly || weight > budget) {
-			weight -= weightOf(whole(exchange));
-			return inShort(exchange);
-		}
-		return unthought(exchange);
-	});
-	return [...before, ...whole(current)];
+	return [...answered, current].flatMap(({ opening, messages }) => [
+		opening,
+		...messages,
+	]);
 }
 
 /** Why a call failed, in the words of whoever refused it. */

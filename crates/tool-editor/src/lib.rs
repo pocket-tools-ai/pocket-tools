@@ -17,7 +17,7 @@ mod stand_in;
 mod templates;
 mod text;
 
-pub use attempt::{Attempt, AttemptError, INSTRUCTIONS, Opening, Request};
+pub use attempt::{Attempt, AttemptError, INSTRUCTIONS, Request};
 pub use draft::{Draft, DraftError};
 pub use merge::{Conflict, Merged, merge};
 pub use render::{PageFinding, PageShown, RenderReport};

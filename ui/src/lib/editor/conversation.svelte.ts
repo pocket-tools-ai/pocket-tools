@@ -312,14 +312,12 @@ export class Conversation {
 			once: true,
 		});
 		const messages = forTheModel(this.chat.messages);
-		const current = messages.filter(message => openingOf(message)).at(-1);
-		const onlyReading = !current || readsOnly(openingOf(current)!.asked);
 		const turnsLeft = this.turnsLeft;
 		yield* chat({
 			adapter: await codingModel(),
 			messages,
 			systemPrompts: [this.instructions],
-			tools: attemptTools(this.editorId, onlyReading),
+			tools: attemptTools(this.editorId),
 			// A check renders the attempt's files as they are when it runs:
 			// a write asked for in the same turn must land first.
 			toolExecution: 'sequential',
@@ -388,11 +386,7 @@ export class Conversation {
 		const begun = await mutate(commands.attemptBegin(editorId, asked));
 		if (this.stopping) return stopped;
 		this.instructions = begun.instructions;
-		const opening: Opening = {
-			asked: asked.kind,
-			inShort: begun.inShort,
-			typed,
-		};
+		const opening: Opening = { asked: asked.kind, typed };
 		let sending = chat.sendMessage({
 			id,
 			content: begun.opening,

@@ -67,7 +67,8 @@ voice model reaches the coding model through exactly two typed calls:
   and the tool reloads when the call comes back with a sentence on what
   changed.
 - **`ask_question(question)`** never edits: the coding model gets the same
-  files but only the tools that read them, and comes back with an answer.
+  files and the same tools, the app refuses any that would change the
+  tool, and it comes back with an answer.
 
 So the app knows, before the coding model has done anything, whether the
 tool is about to change.
@@ -307,10 +308,13 @@ Its tools:
   judges operations by the rules alone.
 - `genesis.json` and `history/` are out of its reach, to read or to write.
 - A session lasts while the draft does, and remembers: "a bit bigger"
-  means bigger than what it just did. When the conversation grows past a
-  budget, the oldest requests shrink to what was asked and what was
-  answered; a question gets them all so. A request that was stopped or
-  failed was never said.
+  means bigger than what it just did. Each call to the model is the one
+  before it, with what the model answered and what is new: the same
+  instructions, the same tools, every earlier request whole. Anthropic
+  holds the model's thinking, and its prompt cache, only for a
+  conversation sent again as it was; the agent gateway asks it to leave
+  out, not refuse, a thinking block whose conversation changed, and logs
+  each one. A request that was stopped or failed is never sent again.
 - A request gets at most 40 turns of the model.
 
 The model is TanStack AI's Anthropic adapter, pointed at the agent
