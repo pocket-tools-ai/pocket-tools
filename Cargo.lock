@@ -2180,6 +2180,7 @@ dependencies = [
  "cpal",
  "futures",
  "iroh-blobs",
+ "jni 0.21.1",
  "log",
  "mime_guess",
  "openssl-sys",
@@ -9215,22 +9216,51 @@ dependencies = [
 
 [[package]]
 name = "tauri-plugin-notification"
-version = "2.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14a226bfb8189ec4ab2c1936e66330ad06c44d9f6c54a674338208491dee177f"
+version = "2.3.3"
+source = "git+https://github.com/guillemcordoba/plugins-workspace?rev=c31c614fa0dc9cf2f9df205de841ff180fe450c1#c31c614fa0dc9cf2f9df205de841ff180fe450c1"
 dependencies = [
  "log",
+ "ndk-context",
  "notify-rust",
- "rand 0.10.4",
+ "rand 0.9.5",
+ "regex",
  "serde",
  "serde_json",
  "serde_repr",
  "tauri",
  "tauri-plugin",
+ "tauri-plugin-notification-macros",
+ "tauri-plugin-notification-models",
  "thiserror 2.0.21",
  "time",
  "url",
- "zbus 5.19.0",
+]
+
+[[package]]
+name = "tauri-plugin-notification-macros"
+version = "0.1.0"
+source = "git+https://github.com/guillemcordoba/plugins-workspace?rev=c31c614fa0dc9cf2f9df205de841ff180fe450c1#c31c614fa0dc9cf2f9df205de841ff180fe450c1"
+dependencies = [
+ "jni 0.21.1",
+ "libc",
+ "once_cell",
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+ "tauri-plugin-notification-models",
+]
+
+[[package]]
+name = "tauri-plugin-notification-models"
+version = "0.1.0"
+source = "git+https://github.com/guillemcordoba/plugins-workspace?rev=c31c614fa0dc9cf2f9df205de841ff180fe450c1#c31c614fa0dc9cf2f9df205de841ff180fe450c1"
+dependencies = [
+ "rand 0.8.8",
+ "serde",
+ "serde_json",
+ "serde_repr",
+ "time",
+ "url",
 ]
 
 [[package]]
