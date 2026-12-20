@@ -39,7 +39,7 @@ impl NotifiedOperations {
         .await?;
         // A push for an operation comes within days of it, if at all.
         sqlx::query("DELETE FROM notified_operations WHERE notified_at < ?")
-            .bind(now_millis() - KEPT.as_millis() as i64)
+            .bind(now_millis() - REMEMBERED_AS_SHOWN_FOR.as_millis() as i64)
             .execute(&pool)
             .await?;
         Ok(NotifiedOperations { pool })
@@ -59,8 +59,7 @@ impl NotifiedOperations {
     }
 }
 
-/// How long an operation is remembered as shown.
-const KEPT: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+const REMEMBERED_AS_SHOWN_FOR: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 
 fn now_millis() -> i64 {
     std::time::SystemTime::now()

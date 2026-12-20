@@ -23,7 +23,7 @@ type Error = Box<dyn std::error::Error + Send + Sync>;
 pub async fn keep_followed_topics_pushed(tools: Tools, supabase: Supabase) {
     let mut changes = Box::pin(tools.changes());
     let mut nodes_closed = tools.nodes_closed();
-    let mut told = HashMap::new();
+    let mut told = None;
     let mut retry = SHORTEST_RETRY;
     loop {
         let retrying = match tell_followed(&tools, &supabase, &mut told).await {
@@ -54,33 +54,24 @@ async fn sleep_if(retrying: Option<Duration>) {
     }
 }
 
-/// Tells the relay the topics followed in each tool it was not told of as
-/// they are now: all of them the first time, which replaces whatever it
-/// kept from before. A tool removed is told it follows none.
+/// Tells the relay the topics followed in every tool, unless it was told
+/// them as they are: the first time replaces whatever it kept from before,
+/// in tools no longer here too.
 async fn tell_followed(
     tools: &Tools,
     supabase: &Supabase,
-    told: &mut HashMap<NetworkId, Vec<TopicId>>,
+    told: &mut Option<HashMap<NetworkId, Vec<TopicId>>>,
 ) -> Result<(), Error> {
     let followed = tools.followed_topics()?;
-    let removed: Vec<NetworkId> = told
-        .keys()
-        .filter(|network| !followed.contains_key(network))
-        .copied()
-        .collect();
-    for network in removed {
-        supabase.set_push_subscriptions(&network, []).await?;
-        told.remove(&network);
+    if told.as_ref() == Some(&followed) {
+        return Ok(());
     }
-    for (network, topics) in followed {
-        if told.get(&network) == Some(&topics) {
-            continue;
-        }
-        supabase
-            .set_push_subscriptions(&network, topics.iter().copied())
-            .await?;
-        log::info!("The relay pushes {} topics of {network}", topics.len());
-        told.insert(network, topics);
-    }
+    supabase.set_push_subscriptions(&followed).await?;
+    let topics: usize = followed.values().map(Vec::len).sum();
+    log::info!(
+        "The relay pushes {topics} topics of {} tools",
+        followed.len()
+    );
+    *told = Some(followed);
     Ok(())
 }

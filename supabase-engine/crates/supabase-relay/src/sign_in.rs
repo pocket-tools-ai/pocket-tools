@@ -139,7 +139,7 @@ async fn sign_in(
     };
     let mut answer = grant(Utc::now()).await?;
     if !answer.status().is_success()
-        && let Some(theirs) = date_of(&answer)
+        && let Some(theirs) = answered_at(&answer)
     {
         let status = answer.status();
         let refused = answer.text().await.unwrap_or_default();
@@ -159,8 +159,7 @@ async fn sign_in(
     })
 }
 
-/// The time the answer was given at, by its `Date` header.
-fn date_of(answer: &reqwest::Response) -> Option<DateTime<Utc>> {
+fn answered_at(answer: &reqwest::Response) -> Option<DateTime<Utc>> {
     let date = answer.headers().get(reqwest::header::DATE)?.to_str().ok()?;
     Some(DateTime::parse_from_rfc2822(date).ok()?.with_timezone(&Utc))
 }

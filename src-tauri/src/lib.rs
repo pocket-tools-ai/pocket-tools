@@ -103,6 +103,14 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(voice_sound::VoiceSound::default());
     #[cfg(desktop)]
     app.manage(tool_windows::ToolWindows::default());
+    app.manage(state.tools.clone());
+    app.manage(editors::Editors::default());
+    app.manage(state.node.clone());
+    app.manage(state.notified.clone());
+    app.manage(sharing);
+    app.manage(state.files.clone());
+    // Only now that what they read is managed: a push may have queued tool
+    // events before the app started.
     if let Some(mut tool_events) = state.take_tool_events() {
         let shown_in = app.handle().clone();
         tauri::async_runtime::spawn(async move {
@@ -121,8 +129,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     #[cfg(mobile)]
     notifications::push::keep_registered(app.handle(), state);
-    let tools = state.tools.clone();
-    let mut changes = Box::pin(tools.changes());
+    let mut changes = Box::pin(state.tools.changes());
     let told_in = app.handle().clone();
     tauri::async_runtime::spawn(async move {
         use futures::StreamExt;
@@ -130,12 +137,6 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             changed::tell(&told_in, &changed);
         }
     });
-    app.manage(tools);
-    app.manage(editors::Editors::default());
-    app.manage(state.node.clone());
-    app.manage(state.notified.clone());
-    app.manage(sharing);
-    app.manage(state.files.clone());
     Ok(())
 }
 

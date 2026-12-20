@@ -38,7 +38,7 @@ in.
      its own push token and subscriptions. The earlier migrations were
      squashed into it, so the hosted project's history no longer matches:
      on the next deploy, reset its database first
-     (`supabase db reset --linked`), which empties the relay;
+     (`supabase --workdir supabase-engine db reset --linked`), which empties the relay;
    - `supabase functions deploy store-operations` and
      `supabase functions deploy store-blob`: upload the functions with
      `verify.wasm`, as `supabase-engine/supabase/config.toml` says:

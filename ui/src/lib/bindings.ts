@@ -151,10 +151,10 @@ export const commands = {
 	 */
 	toolCall: (target: Target, method: string, args: Value[], options?: InvokeOptions) => __TAURI_INVOKE<Value>("tool_call", { target, method, args }, options),
 	/**
-	 *  Answers `WhereInToolAsked`: the route of the tool on screen, none for a
-	 *  page of anything else.
+	 *  Answers `WhereInToolAsked` from the page of the tool on screen, with
+	 *  where in the tool it is.
 	 */
-	hereInTool: (asked: number, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<void>("here_in_tool", { asked, route }, options),
+	hereInTool: (asked: number, route: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("here_in_tool", { asked, route }, options),
 };
 
 /** Events */

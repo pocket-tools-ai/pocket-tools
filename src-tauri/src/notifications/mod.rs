@@ -73,17 +73,18 @@ pub async fn first_to_show(notified: &NotifiedOperations, hash: &OpHash) -> bool
 }
 
 /// The person has the tool open at `route`, none being its start, in a
-/// window that has the focus; where the system can't tell focus, open is
-/// enough.
+/// window that has the focus on a desktop; on a phone, whose windows never
+/// say they have it, on a page the person can see, as the page says.
 pub async fn on_screen(app: &AppHandle, tool_id: NetworkId, route: Option<&str>) -> bool {
     if app.state::<Tools>().node(tool_id).await.is_err() {
         return false;
     }
     #[cfg(desktop)]
-    let window = crate::tool_windows::window_of(app, tool_id);
+    let window = crate::tool_windows::window_of(app, tool_id)
+        .filter(|window| window.is_focused().unwrap_or(true));
     #[cfg(mobile)]
     let window = app.get_webview_window("main");
-    let Some(window) = window.filter(|window| window.is_focused().unwrap_or(true)) else {
+    let Some(window) = window else {
         return false;
     };
     let on_screen = app

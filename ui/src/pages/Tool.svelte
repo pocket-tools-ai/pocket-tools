@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-	import { f7, Page } from 'framework7-svelte';
+	import { Page } from 'framework7-svelte';
 
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { commands, events } from '../lib/bindings';
@@ -42,21 +42,25 @@
 	let saidRoute = $state<string>();
 	const routeOnScreen = $derived(saidRoute ?? f7route.query.route ?? '/');
 
+	let shown = $state<HTMLElement>();
+
+	// The page the router shows, one the person can see: another page of the
+	// same tool may be under it, at another place.
 	function onScreen() {
-		const current = f7.views.main?.router.currentRoute;
 		return (
-			current?.route?.path === '/tool/:toolId/' &&
-			current.params.toolId === toolId
+			document.visibilityState === 'visible' &&
+			shown?.closest('.page-current') != null
 		);
 	}
 
+	// Only the page on screen answers: one that doesn't answer in time is
+	// not where the person is, and a notification then shows.
 	$effect(() => {
 		const listening = events
 			.whereInToolAsked(getCurrentWebviewWindow())
 			.listen(({ payload: { asked, toolId: of } }) => {
-				if (of !== toolId) return;
-				const route = onScreen() ? routeOnScreen : null;
-				commands.hereInTool(asked, route).catch(() => {});
+				if (of !== toolId || !onScreen()) return;
+				commands.hereInTool(asked, routeOnScreen).catch(() => {});
 			});
 		return () => {
 			listening.then(stop => stop()).catch(() => {});
@@ -65,7 +69,7 @@
 </script>
 
 <Page name="tool" data-testid="tool-page" noNavbar noToolbar>
-	<div class="full-screen">
+	<div class="full-screen" bind:this={shown}>
 		{#if networkOpen}
 			<ToolFrame
 				{api}

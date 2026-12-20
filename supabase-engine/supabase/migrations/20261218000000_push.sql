@@ -112,25 +112,34 @@ create policy "a key keeps its own subscriptions" on public.push_subscriptions
 grant select, insert, update, delete on public.push_tokens to authenticated;
 grant select, insert, delete on public.push_subscriptions to authenticated;
 
--- Replaces the key's subscriptions in a network with `topics`, a JSON array
--- of topic IDs in hex: what a device follows there now, whatever it followed
--- before. As the caller, so the policies above hold.
-create function public.set_push_subscriptions(network text, topics jsonb) returns void
+-- Replaces everything the key follows with `followed`, a JSON object of
+-- each network to the topic IDs followed in it, all in hex: what a device
+-- follows now, in every tool it has, whatever it followed before, in tools
+-- it no longer has too. As the caller, so the policies above hold.
+create function public.set_push_subscriptions(followed jsonb) returns void
 language sql
 set search_path = ''
 as $$
-    delete from public.push_subscriptions
-    where network_id = set_push_subscriptions.network
-      and public_key = public.signed_in_key()
-      and not (set_push_subscriptions.topics ? topic_id);
+    with now_followed as (
+        select network.key as network_id, topic.value as topic_id
+        from jsonb_each(set_push_subscriptions.followed) as network,
+             jsonb_array_elements_text(network.value) as topic
+    )
+    delete from public.push_subscriptions s
+    where s.public_key = public.signed_in_key()
+      and not exists (
+          select 1 from now_followed f
+          where f.network_id = s.network_id and f.topic_id = s.topic_id
+      );
     insert into public.push_subscriptions (network_id, topic_id, public_key)
-    select set_push_subscriptions.network, topic, public.signed_in_key()
-    from jsonb_array_elements_text(set_push_subscriptions.topics) as topic
+    select network.key, topic.value, public.signed_in_key()
+    from jsonb_each(set_push_subscriptions.followed) as network,
+         jsonb_array_elements_text(network.value) as topic
     on conflict do nothing;
 $$;
 
-revoke all on function public.set_push_subscriptions(text, jsonb) from public, anon;
-grant execute on function public.set_push_subscriptions(text, jsonb) to authenticated;
+revoke all on function public.set_push_subscriptions(jsonb) from public, anon;
+grant execute on function public.set_push_subscriptions(jsonb) to authenticated;
 
 -- Who to push for `stored`, the operations store-operations just stored in
 -- `network` for `uploader`, each `{ topic, log, seq, hash }` as

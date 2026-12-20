@@ -17,14 +17,14 @@ use tauri_specta::Event;
 use tokio::sync::oneshot;
 use tool::NetworkId;
 
-/// A window that shows no page of the tool says nothing, and one busy
-/// elsewhere may not answer: past this the notification shows.
+/// Only a page of the tool the person can see answers: past this, nobody
+/// is looking at the tool, and the notification shows.
 const ANSWERED_WITHIN: Duration = Duration::from_millis(500);
 
 #[derive(Default)]
 pub struct AskingWhere {
     last_asked: AtomicU32,
-    waiting: Mutex<HashMap<u32, oneshot::Sender<Option<String>>>>,
+    waiting: Mutex<HashMap<u32, oneshot::Sender<String>>>,
 }
 
 /// The window is asked where in `tool_id` the person is, and answers with
@@ -37,8 +37,8 @@ pub struct WhereInToolAsked {
 }
 
 impl AskingWhere {
-    /// The route of `tool_id` that `window` has on screen, or none if it
-    /// shows another page or doesn't answer in time.
+    /// The route of `tool_id` that `window` has on screen, or none if no
+    /// page of it on screen answers in time.
     pub async fn route_on_screen(
         &self,
         app: &AppHandle,
@@ -53,23 +53,20 @@ impl AskingWhere {
             Ok(()) => tokio::time::timeout(ANSWERED_WITHIN, answered)
                 .await
                 .ok()
-                .and_then(Result::ok)
-                .flatten(),
+                .and_then(Result::ok),
             Err(_) => None,
         };
         self.waiting_now().remove(&asked);
         route
     }
 
-    pub fn answer(&self, asked: u32, route: Option<String>) {
+    pub fn answer(&self, asked: u32, route: String) {
         if let Some(answer) = self.waiting_now().remove(&asked) {
             let _ = answer.send(route);
         }
     }
 
-    fn waiting_now(
-        &self,
-    ) -> std::sync::MutexGuard<'_, HashMap<u32, oneshot::Sender<Option<String>>>> {
+    fn waiting_now(&self) -> std::sync::MutexGuard<'_, HashMap<u32, oneshot::Sender<String>>> {
         self.waiting
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())

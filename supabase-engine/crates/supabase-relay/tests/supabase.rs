@@ -2,7 +2,12 @@
 //! `SUPABASE_URL=http://127.0.0.1:54321 SUPABASE_KEY=<publishable key>
 //! cargo nextest run -p supabase-relay --run-ignored ignored-only`.
 
-use std::{collections::BTreeMap, path::Path, sync::Arc, time::Duration};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::Path,
+    sync::Arc,
+    time::Duration,
+};
 
 use base64::{Engine, engine::general_purpose::STANDARD as BASE64};
 use iroh_blobs::protocol::ChunkRanges;
@@ -553,23 +558,44 @@ async fn only_a_device_signed_in_with_its_key_stores() {
 #[ignore = "needs a local Supabase"]
 async fn a_device_registers_what_it_is_pushed_for() {
     let supabase = supabase_as(Credentials::generate());
-    let network = NetworkId::from([9; 32]);
+    let (kept, removed) = (NetworkId::from([9; 32]), NetworkId::from([10; 32]));
     let (one, other) = (TopicId::from([1; 32]), TopicId::from([2; 32]));
 
     supabase.register_push_token("a token").await.unwrap();
     supabase.register_push_token("a newer token").await.unwrap();
     supabase
-        .set_push_subscriptions(&network, [one, other])
+        .set_push_subscriptions(&HashMap::from([
+            (kept, vec![one, other]),
+            (removed, vec![one]),
+        ]))
         .await
         .unwrap();
+    // The tool of `removed` is gone: it is named no more.
     supabase
-        .set_push_subscriptions(&network, [other])
+        .set_push_subscriptions(&HashMap::from([(kept, vec![other])]))
         .await
         .unwrap();
+    let token = supabase.access_token().await.unwrap();
+    let rows: Vec<serde_json::Value> = reqwest::Client::new()
+        .get(format!(
+            "{}/rest/v1/push_subscriptions?select=network_id,topic_id",
+            std::env::var("SUPABASE_URL").unwrap()
+        ))
+        .header("apikey", std::env::var("SUPABASE_KEY").unwrap())
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(
+        rows,
+        [json!({ "network_id": kept.to_string(), "topic_id": other.to_string() })]
+    );
     supabase.unregister_push_token().await.unwrap();
 
     // Another key's rows are out of reach: writing one is refused.
-    let token = supabase.access_token().await.unwrap();
     let answer = reqwest::Client::new()
         .post(format!(
             "{}/rest/v1/push_tokens",
@@ -612,7 +638,7 @@ async fn an_operation_is_pushed_to_every_follower_but_its_author_and_its_uploade
         let device = supabase_as(credentials.clone());
         device.register_push_token(token).await.unwrap();
         device
-            .set_push_subscriptions(&network, [topic])
+            .set_push_subscriptions(&HashMap::from([(network, vec![topic])]))
             .await
             .unwrap();
     }

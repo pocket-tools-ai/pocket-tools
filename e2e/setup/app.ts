@@ -143,7 +143,7 @@ export class App {
 			'--pid',
 			String(this.process.pid),
 			'--name',
-			`^${title}$`,
+			`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`,
 		]);
 		const [window] = stdout.trim().split('\n');
 		if (!window) throw new Error(`the window "${title}" was not found`);

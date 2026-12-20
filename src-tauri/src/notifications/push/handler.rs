@@ -22,18 +22,18 @@ const BRINGING_LIMIT: Duration = Duration::from_secs(25);
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
-/// What the relay's push names: an operation of a tool's topic. It comes as
-/// a notification, its title `network.topic`, its body the operation's hash.
-struct Pushed {
+/// Comes as a notification, the shape the plugin reads a push as: its title
+/// `network.topic`, its body the operation's hash.
+struct PushedOperation {
     network: NetworkId,
     topic: TopicId,
     hash: OpHash,
 }
 
-impl Pushed {
-    fn read(push: &NotificationData) -> Option<Pushed> {
+impl PushedOperation {
+    fn read(push: &NotificationData) -> Option<PushedOperation> {
         let (network, topic) = push.title.as_deref()?.split_once('.')?;
-        Some(Pushed {
+        Some(PushedOperation {
             network: network.parse().ok()?,
             topic: topic.parse().ok()?,
             hash: push.body.as_deref()?.parse().ok()?,
@@ -47,7 +47,7 @@ pub fn receive_push_notification(
     context: ReceivePushNotificationContext,
 ) -> Option<NotificationData> {
     crate::logging::log_to_the_system_unless_the_app_does();
-    let Some(pushed) = Pushed::read(&push) else {
+    let Some(pushed) = PushedOperation::read(&push) else {
         log::warn!("A push names no operation: {push:?}");
         return None;
     };
@@ -91,7 +91,10 @@ pub fn fetching_push_notification_data(
 /// What the tool makes of the pushed operation, once it has come: nothing
 /// for a tool no longer here, or if something showed it already, or if the
 /// person is looking at where it opens.
-async fn shown_for(pushed: Pushed, data_dir: PathBuf) -> Result<Option<NotificationData>, Error> {
+async fn shown_for(
+    pushed: PushedOperation,
+    data_dir: PathBuf,
+) -> Result<Option<NotificationData>, Error> {
     let state = AppState::get_or_open(FileSystem::from_app_data_dir(data_dir)?).await?;
     let tool = state.tools.get(pushed.network).await?;
     let bringing = state

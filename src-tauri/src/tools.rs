@@ -246,7 +246,6 @@ impl Tools {
         Ok(followed)
     }
 
-    /// Changes each time a tool's node has closed.
     #[cfg(mobile)]
     pub fn nodes_closed(&self) -> tokio::sync::watch::Receiver<()> {
         self.nodes_closed.subscribe()

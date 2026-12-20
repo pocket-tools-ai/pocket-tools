@@ -9,7 +9,10 @@
 
 mod sign_in;
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::Arc,
+};
 
 use base64::{Engine, display::Base64Display, engine::general_purpose::STANDARD as BASE64};
 use bytes::Bytes;
@@ -210,15 +213,21 @@ impl Supabase {
         Ok(())
     }
 
-    /// The topics this device wants pushes for in a tool's network, now:
-    /// whatever it followed there before and is not among them is dropped.
+    /// The topics this device wants pushes for, in each tool's network, now:
+    /// whatever it followed before and is not among them is dropped, in
+    /// networks it no longer names too.
     pub async fn set_push_subscriptions(
         &self,
-        network: &NetworkId,
-        topics: impl IntoIterator<Item = TopicId>,
+        followed: &HashMap<NetworkId, Vec<TopicId>>,
     ) -> Result<(), SupabaseError> {
-        let topics: Vec<String> = topics.into_iter().map(|topic| topic.to_string()).collect();
-        let arguments = json!({ "network": network.to_string(), "topics": topics });
+        let followed: HashMap<String, Vec<String>> = followed
+            .iter()
+            .map(|(network, topics)| {
+                let topics = topics.iter().map(TopicId::to_string).collect();
+                (network.to_string(), topics)
+            })
+            .collect();
+        let arguments = json!({ "followed": followed });
         self.signed_in(
             reqwest::Method::POST,
             "rest/v1/rpc/set_push_subscriptions",

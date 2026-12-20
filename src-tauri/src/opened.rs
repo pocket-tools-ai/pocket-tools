@@ -42,16 +42,22 @@ pub struct Waiting(Mutex<Queue>);
 #[derive(Default)]
 struct Queue {
     waiting: Vec<Opened>,
-    links_seen: HashSet<String>,
+    links_handed_over: HashSet<String>,
 }
 
 impl Waiting {
-    /// Says whether anything was added.
+    /// Says whether anything was added: one already waiting is not again,
+    /// as when a tap is told both ways as it starts the app.
     fn add(&self, opened: impl IntoIterator<Item = Opened>) -> bool {
         let mut queue = self.queue();
-        let before = queue.waiting.len();
-        queue.waiting.extend(opened);
-        queue.waiting.len() > before
+        let mut added = false;
+        for opened in opened {
+            if !queue.waiting.contains(&opened) {
+                queue.waiting.push(opened);
+                added = true;
+            }
+        }
+        added
     }
 
     /// The tool files among `urls`, kept: links are the deep-link plugin's.
@@ -59,29 +65,28 @@ impl Waiting {
         self.add(urls.into_iter().filter(is_tool_file).map(tool_at))
     }
 
+    /// Each link opened, even one opened before: the person opened it again.
     fn add_links(&self, links: impl IntoIterator<Item = Url>) -> bool {
-        let mut queue = self.queue();
-        let before = queue.waiting.len();
-        for link in links {
-            if queue.links_seen.insert(link.to_string()) {
-                queue.waiting.push(tool_at(link));
-            }
-        }
-        queue.waiting.len() > before
+        let links: Vec<Url> = links.into_iter().collect();
+        self.queue()
+            .links_handed_over
+            .extend(links.iter().map(Url::to_string));
+        self.add(links.into_iter().map(tool_at))
     }
 
-    /// Everything waiting, after the links the app was opened with that
-    /// nothing handed over yet: no event tells of the one that started the
-    /// app, nor of one an Android activity the system made again was made
-    /// for.
+    /// Everything waiting, after the link the app was opened with if no
+    /// event handed it over yet: none tells of the one that started the app,
+    /// nor of one an Android activity the system made again was made for.
+    /// The plugin keeps it for as long as the app runs, so it is let through
+    /// once.
     fn take(&self, current_links: Vec<Url>) -> Vec<Opened> {
         let mut queue = self.queue();
-        let unseen: Vec<Opened> = current_links
+        let not_handed_over: Vec<Opened> = current_links
             .into_iter()
-            .filter(|link| queue.links_seen.insert(link.to_string()))
+            .filter(|link| queue.links_handed_over.insert(link.to_string()))
             .map(tool_at)
             .collect();
-        queue.waiting.splice(0..0, unseen);
+        queue.waiting.splice(0..0, not_handed_over);
         std::mem::take(&mut queue.waiting)
     }
 
@@ -114,16 +119,8 @@ pub fn keep_what_arrives(app: &AppHandle) {
         let added = handle.state::<Waiting>().add_links(event.urls());
         tell_ui_if(&handle, added);
     });
-    // Only a phone tells of taps.
-    let handle = app.clone();
-    app.listen(
-        "notification://action-performed",
-        move |event| match serde_json::from_str::<Tapped>(event.payload()) {
-            Ok(tapped) => notification_tapped(&handle, tapped),
-            Err(error) => log::warn!("A notification's tap could not be read: {error}"),
-        },
-    );
-    // No event tells of the tap that started the app.
+    // No event may tell of the tap that started the app: read before
+    // listening, and one told both ways waits once.
     #[cfg(mobile)]
     {
         use tauri_plugin_notification::NotificationExt;
@@ -137,6 +134,15 @@ pub fn keep_what_arrives(app: &AppHandle) {
             notification_tapped(app, tapped);
         }
     }
+    // Only a phone tells of taps.
+    let handle = app.clone();
+    app.listen(
+        "notification://action-performed",
+        move |event| match serde_json::from_str::<Tapped>(event.payload()) {
+            Ok(tapped) => notification_tapped(&handle, tapped),
+            Err(error) => log::warn!("A notification's tap could not be read: {error}"),
+        },
+    );
 }
 
 /// What the notification plugin says of a tap, as much as is read of it.
@@ -217,9 +223,30 @@ mod tests {
     fn a_link_handed_over_is_not_taken_again_as_the_current_one() {
         let waiting = Waiting::default();
         assert!(waiting.add_links([link(2)]));
+        // Opened twice before the UI took it: one is enough.
         assert!(!waiting.add_links([link(2)]));
         assert_eq!(waiting.take(vec![link(2)]), [tool_at(link(2))]);
         assert_eq!(waiting.take(vec![link(2)]), []);
+    }
+
+    #[test]
+    fn a_link_opened_again_opens_again() {
+        let waiting = Waiting::default();
+        assert_eq!(waiting.take(vec![link(4)]), [tool_at(link(4))]);
+        assert!(waiting.add_links([link(4)]));
+        assert_eq!(waiting.take(vec![link(4)]), [tool_at(link(4))]);
+    }
+
+    #[test]
+    fn a_tap_told_both_ways_waits_once() {
+        let waiting = Waiting::default();
+        let tapped = Opened::Notification {
+            tool_id: NetworkId::from([3; 32]),
+            route: None,
+        };
+        assert!(waiting.add([tapped.clone()]));
+        assert!(!waiting.add([tapped.clone()]));
+        assert_eq!(waiting.take(Vec::new()), [tapped]);
     }
 
     #[test]
