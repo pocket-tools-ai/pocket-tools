@@ -1,0 +1,104 @@
+//! What someone without the app may ask of a tool: everything that reads,
+//! nothing that writes. The tool asks as it does in the app; what it may
+//! not do is answered with `NeedsApp`, for the page around it to offer the
+//! app, and only then is the call refused.
+
+use serde_json::{Value, json};
+use tool_store::{Call, HostCall};
+
+/// What the tool hears when a call it made needed the app.
+pub const NEEDS_THE_APP: &str = "This needs the Eines de Butxaca app";
+
+#[derive(Debug, PartialEq)]
+pub enum ReadOnly {
+    /// The node answers it, as it would in the app.
+    Ask(Call),
+    /// Answered as it is for nobody in particular.
+    Answer(Value),
+    /// It would write: only the app can.
+    NeedsApp,
+}
+
+/// How the viewer takes a call.
+pub fn read_only(call: Call) -> ReadOnly {
+    let host = match call {
+        Call::Store(_) => return ReadOnly::Ask(call),
+        Call::Host(host) => host,
+    };
+    match host {
+        // Subscribing to a topic in the open only reads it: a private type
+        // is refused by the store.
+        HostCall::Topic { .. } => ReadOnly::Ask(Call::Host(host)),
+        // Whoever looks is nobody the tool knows, and in no private topic.
+        HostCall::Me {} => ReadOnly::Answer(Value::Null),
+        HostCall::GetMembers { .. } => ReadOnly::Answer(json!([])),
+        // Its key bundle would let someone add the viewer to a private
+        // topic, whose data it would then show to anyone.
+        HostCall::MyKeyBundle {}
+        | HostCall::StoreBlob { .. }
+        | HostCall::CreateOperation { .. }
+        | HostCall::SendEphemeral { .. }
+        | HostCall::CreateSpace { .. }
+        | HostCall::JoinSpace { .. }
+        | HostCall::AddMember { .. }
+        | HostCall::RemoveMember { .. } => ReadOnly::NeedsApp,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const TOPIC: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
+    const MEMBER: &str = "00000000000000000000000000000000000000000000000000000000000000bb";
+
+    fn taken(method: &str, args: &[Value]) -> ReadOnly {
+        read_only(Call::parse(method, args).expect("a call the API has"))
+    }
+
+    #[test]
+    fn whatever_reads_is_answered() {
+        for (method, args) in [
+            ("listTopics", vec![]),
+            ("allLogsForTopic", vec![json!(TOPIC)]),
+            (
+                "getLog",
+                vec![json!(TOPIC), json!(MEMBER), json!(0), json!(1)],
+            ),
+            ("getLogByTimestamp", vec![json!(TOPIC), json!(MEMBER)]),
+            ("topic", vec![json!("items"), json!("")]),
+        ] {
+            assert!(matches!(taken(method, &args), ReadOnly::Ask(_)), "{method}");
+        }
+        assert_eq!(taken("me", &[]), ReadOnly::Answer(Value::Null));
+        assert_eq!(
+            taken("getMembers", &[json!(TOPIC)]),
+            ReadOnly::Answer(json!([]))
+        );
+    }
+
+    #[test]
+    fn whatever_writes_needs_the_app() {
+        for (method, args) in [
+            (
+                "createOperation",
+                vec![json!(TOPIC), json!("add-item"), json!({}), json!({})],
+            ),
+            (
+                "sendEphemeral",
+                vec![json!(TOPIC), json!("typing"), json!({})],
+            ),
+            ("storeBlob", vec![json!(""), json!(""), json!({})]),
+            ("createSpace", vec![json!("chat")]),
+            ("joinSpace", vec![json!("chat"), json!(TOPIC)]),
+            ("myKeyBundle", vec![]),
+            (
+                "addMember",
+                vec![json!(TOPIC), json!("bundle"), json!("write")],
+            ),
+            ("removeMember", vec![json!(TOPIC), json!(MEMBER)]),
+        ] {
+            assert_eq!(taken(method, &args), ReadOnly::NeedsApp, "{method}");
+        }
+    }
+}

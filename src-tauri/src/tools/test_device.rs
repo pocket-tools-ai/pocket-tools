@@ -129,7 +129,7 @@ impl Device {
     pub async fn install_link(&self, link: &str) -> NetworkId {
         let bundle = self
             .sharing
-            .fetch(crate::links::hash_in(link).unwrap())
+            .fetch(crate::links::link_in(link).unwrap().bundle)
             .await
             .unwrap();
         let checked = self.tools.check(bundle).await.unwrap().unwrap();
@@ -138,7 +138,7 @@ impl Device {
 
     /// The link that shares the tool as this device runs it.
     pub async fn share(&self, tool_id: NetworkId) -> String {
-        crate::links::share_link(&self.tools.share(tool_id).await.unwrap())
+        crate::links::share_link(&self.tools.share(tool_id).await.unwrap(), None)
     }
 
     pub async fn close(&self) {

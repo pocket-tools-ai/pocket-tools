@@ -1,4 +1,4 @@
-import { createOperation, me, topic } from './__api.js';
+import { createOperation, me, showingRoute, topic } from './__api.js';
 import { topicStores } from './lib/logs.js';
 
 const manifest = await (await fetch('manifest.json')).json();
@@ -283,6 +283,13 @@ const app = new Framework7({
 	],
 });
 
-// Opened from one of its notifications: at the route the notification named.
+// Opened from one of its notifications, or from a link: at the route it
+// named, once the first page is in. The router drops a move asked for while
+// it still puts that one in.
 const route = new URLSearchParams(location.search).get('route');
-if (route) app.views.main.router.navigate(route);
+if (route) {
+	app.once('pageInit', () => setTimeout(() => app.views.main.router.navigate(route)));
+}
+// A link to the tool opens where the person is.
+// The path alone: the first page's address carries what the app put in it.
+app.views.main.router.on('routeChanged', newRoute => showingRoute(newRoute.path));

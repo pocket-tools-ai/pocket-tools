@@ -25,7 +25,7 @@ export const commands = {
 	 *  Shows the tool in a window of its own and answers true, where there are
 	 *  windows; a phone answers false and shows it in the one it has.
 	 */
-	showToolWindow: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId }, options),
+	showToolWindow: (toolId: string, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId, route }, options),
 	/**
 	 *  Gets the tool a link or a tool file points to, and checks it: its rules
 	 *  must compile, and if its files name an author, that
@@ -36,10 +36,11 @@ export const commands = {
 	install: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("install", { pendingId }, options),
 	cancelInstall: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_install", { pendingId }, options),
 	/**
-	 *  Makes sure the relay holds the tool and gives the link that installs
-	 *  it, for a week.
+	 *  Makes sure the relay holds the tool and gives its link, which opens it
+	 *  at `route` inside it if given: in the app where it is installed, and
+	 *  to look at on the web where it is not.
 	 */
-	shareTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("share_tool", { toolId }, options),
+	shareTool: (toolId: string, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("share_tool", { toolId, route }, options),
 	/**
 	 *  Writes an installed tool as a `.tool` file at `path`, for someone to open
 	 *  with the app. Nothing leaves the device but the file.
@@ -210,7 +211,9 @@ export type Changed =
  *  A shared tool, checked: waiting for the person to agree to install it, or
  *  installed before.
  */
-export type Checked = { kind: "pending"; pendingId: string; name: string; icon: number[]; iconType: string } | { kind: "alreadyInstalled"; toolId: string };
+export type Checked = { kind: "pending"; pendingId: string; name: string; icon: number[]; iconType: string; 
+/**  Where in the tool the link points, to show it there. */
+route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };
 
 /**
  *  What a command fails with: what kind of failure, for the interface to

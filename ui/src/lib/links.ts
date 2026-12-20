@@ -10,17 +10,18 @@ import { mutate } from './queries/client';
 import { showTool } from './show-tool';
 
 /** Gets the tool a link or a tool file points to, shows it, and installs it
- * if the person agrees; one installed before just opens. */
+ * if the person agrees; one installed before just opens. Either opens where
+ * in the tool the link points. */
 export async function installFrom(url: string) {
 	const checked = await withPreloader(m.link_opening(), m.link_failed(), () =>
 		commands.checkTool(url),
 	);
 	if (!checked) return;
 	if (checked.kind === 'alreadyInstalled') {
-		await showTool(checked.toolId);
+		await showTool(checked.toolId, checked.route ?? undefined);
 		return;
 	}
-	const { pendingId, name, icon, iconType } = checked;
+	const { pendingId, name, icon, iconType, route } = checked;
 	const iconUrl = URL.createObjectURL(
 		new Blob([new Uint8Array(icon)], { type: iconType }),
 	);
@@ -37,7 +38,9 @@ export async function installFrom(url: string) {
 					strong: true,
 					onClick: () => {
 						installing = true;
-						mutate(commands.install(pendingId)).then(showTool).catch(failed);
+						mutate(commands.install(pendingId))
+							.then(toolId => showTool(toolId, route ?? undefined))
+							.catch(failed);
 					},
 				},
 			],

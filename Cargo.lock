@@ -2179,7 +2179,6 @@ dependencies = [
  "blake3",
  "cpal",
  "futures",
- "infer",
  "iroh-blobs",
  "log",
  "mime_guess",
@@ -2216,6 +2215,7 @@ dependencies = [
  "tokio-util",
  "tool",
  "tool-editor",
+ "tool-frame",
  "tool-node",
  "tool-store",
  "uuid",
@@ -9859,6 +9859,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tool-frame"
+version = "0.1.0"
+dependencies = [
+ "http",
+ "infer",
+ "mime_guess",
+ "tool",
+]
+
+[[package]]
 name = "tool-fuzzer"
 version = "0.1.0"
 dependencies = [
@@ -9931,6 +9941,33 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tool",
+]
+
+[[package]]
+name = "tool-viewer"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "axum",
+ "clap",
+ "futures-util",
+ "governor",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "supabase-relay",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-tungstenite",
+ "tool",
+ "tool-frame",
+ "tool-node",
+ "tool-store",
+ "tower-http",
+ "tower_governor",
+ "tracing",
+ "tracing-subscriber",
 ]
 
 [[package]]

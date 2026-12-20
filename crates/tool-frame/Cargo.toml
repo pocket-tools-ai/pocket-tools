@@ -1,0 +1,13 @@
+[package]
+name = "tool-frame"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+http = "1"
+infer = "0.22"
+mime_guess = "2"
+tool = { workspace = true }
+
+[lints]
+workspace = true
