@@ -6,9 +6,9 @@
 // other log is kept, and the answer says which logs were refused and why.
 //
 // Only a device signed in with its p2panda key stores. Each operation the
-// relay did not hold before wakes every other device that follows its topic
-// in the tool's network the request names (../_shared/push.ts), after the
-// answer, so syncing waits on no push.
+// relay did not hold before wakes every device that follows its topic in the
+// tool's network the request names, but its author's and the uploader's
+// (../_shared/push.ts), after the answer, so syncing waits on no push.
 
 import { decodeBase64 } from "jsr:@std/encoding@1/base64";
 import { decodeBase64Url } from "jsr:@std/encoding@1/base64url";
@@ -32,19 +32,21 @@ type RefusedLog =
 const TOPIC = /^[0-9a-f]{64}$/;
 const NETWORK = TOPIC;
 
-// Whether the token the gateway verified (`verify_jwt`) is of a device
-// signed in with its key: the anon key is a token the gateway lets through
-// too, and `app_metadata`, unlike `user_metadata`, only Auth writes.
-function signedIn(request: Request): boolean {
+// The Auth user of a device signed in with its key, if the token the gateway
+// verified (`verify_jwt`) is one's: the anon key is a token the gateway lets
+// through too, and `app_metadata`, unlike `user_metadata`, only Auth writes.
+function signedInUser(request: Request): string | null {
   const token = request.headers.get("Authorization")?.replace(/^Bearer /, "");
   try {
     const claims = JSON.parse(
       new TextDecoder().decode(decodeBase64Url(token!.split(".")[1])),
     );
-    return claims.role === "authenticated" &&
-      claims.app_metadata?.providers?.includes("web3");
+    const signedIn = claims.role === "authenticated" &&
+      claims.app_metadata?.providers?.includes("web3") &&
+      typeof claims.sub === "string";
+    return signedIn ? claims.sub : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -53,7 +55,8 @@ function badRequest(why: string): Response {
 }
 
 Deno.serve(async (request) => {
-  if (!signedIn(request)) {
+  const uploader = signedInUser(request);
+  if (uploader === null) {
     return new Response("sign in with the device's key", { status: 401 });
   }
   let operations: Record<string, SentOperation[]>;
@@ -119,7 +122,7 @@ Deno.serve(async (request) => {
     stored: Stored[];
   } = await stored.json();
   EdgeRuntime.waitUntil(
-    pushStored(networkId, newlyStored).catch((error) =>
+    pushStored(networkId, uploader, newlyStored).catch((error) =>
       console.warn(`pushing what was stored failed: ${error}`)
     ),
   );

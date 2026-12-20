@@ -135,12 +135,18 @@ async function rpc(name: string, args: object): Promise<Response> {
 // function's connections.
 const AT_ONCE = 50;
 
-export async function pushStored(network: string, stored: Stored[]) {
+// `uploader` is the Auth user that stored them, whose own devices already
+// hold them.
+export async function pushStored(
+  network: string,
+  uploader: string,
+  stored: Stored[],
+) {
   const account = serviceAccount();
   if (!account || stored.length === 0) return;
   // Every other subscriber of each operation's topic, in one query.
   const targets: Target[] =
-    await (await rpc("push_targets", { network, stored }))
+    await (await rpc("push_targets", { network, uploader, stored }))
       .json();
   const send = async (target: Target) => {
     const answer = await fetch(

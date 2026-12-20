@@ -586,3 +586,66 @@ async fn a_device_registers_what_it_is_pushed_for() {
         .unwrap();
     assert!(answer.status().is_client_error(), "{answer:?}");
 }
+
+/// The Auth user a device signed in as: the `sub` of its token.
+async fn user_of(supabase: &Supabase) -> String {
+    use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+    let token = supabase.access_token().await.unwrap();
+    let claims = URL_SAFE_NO_PAD
+        .decode(token.split('.').nth(1).unwrap())
+        .unwrap();
+    let claims: serde_json::Value = serde_json::from_slice(&claims).unwrap();
+    claims["sub"].as_str().unwrap().to_string()
+}
+
+#[tokio::test]
+#[ignore = "needs a local Supabase"]
+async fn an_operation_is_pushed_to_every_follower_but_its_author_and_its_uploader() {
+    let network = NetworkId::from([11; 32]);
+    let topic = TopicId::from(<[u8; 32]>::try_from(unique_bytes(32)).unwrap());
+    let [author, uploader, follower] = [(); 3].map(|()| Credentials::generate());
+    for (credentials, token) in [
+        (&author, "author's"),
+        (&uploader, "uploader's"),
+        (&follower, "follower's"),
+    ] {
+        let device = supabase_as(credentials.clone());
+        device.register_push_token(token).await.unwrap();
+        device
+            .set_push_subscriptions(&network, [topic])
+            .await
+            .unwrap();
+    }
+
+    // As store-operations asks, with the key only the Edge Functions hold.
+    let secret = std::env::var("SUPABASE_SECRET_KEY").expect("SUPABASE_SECRET_KEY is set");
+    let targets: Vec<serde_json::Value> = reqwest::Client::new()
+        .post(format!(
+            "{}/rest/v1/rpc/push_targets",
+            std::env::var("SUPABASE_URL").unwrap()
+        ))
+        .header("apikey", secret)
+        .json(&json!({
+            "network": network.to_string(),
+            "uploader": user_of(&supabase_as(uploader.clone())).await,
+            "stored": [{
+                "topic": topic.to_string(),
+                "log": format!("{}.{}", author.verifying_key().to_hex(), "00".repeat(32)),
+                "seq": 0,
+                "hash": "11".repeat(32),
+            }],
+        }))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let tokens: Vec<&str> = targets
+        .iter()
+        .map(|target| target["fcm_token"].as_str().unwrap())
+        .collect();
+    assert_eq!(tokens, ["follower's"]);
+}

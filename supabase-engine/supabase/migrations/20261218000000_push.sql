@@ -4,10 +4,10 @@
 -- device signs in with its p2panda key (Sign in with Solana) and writes only
 -- its own rows; the function reads them all with the service key.
 
--- The p2panda key the session signed in with, in hex as the relay writes
--- keys, or null for none. Read from the session's Web3 identity, which only
--- Supabase Auth writes: `user_metadata` the user may change.
-create function public.signed_in_key() returns text
+-- The p2panda key `user_id` signed in with, in hex as the relay writes keys,
+-- or null for none. Read from the user's Web3 identity, which only Supabase
+-- Auth writes: `user_metadata` the user may change.
+create function public.key_of_user(user_id uuid) returns text
 language plpgsql
 stable
 security definer
@@ -22,7 +22,7 @@ declare
 begin
     select substr(i.provider_id, length('web3:solana:') + 1) into address
     from auth.identities i
-    where i.user_id = auth.uid()
+    where i.user_id = key_of_user.user_id
       and i.provider = 'web3'
       and i.provider_id like 'web3:solana:%'
     limit 1;
@@ -46,6 +46,19 @@ begin
     end if;
     return hex;
 end;
+$$;
+
+revoke all on function public.key_of_user(uuid) from public, anon, authenticated;
+grant execute on function public.key_of_user(uuid) to service_role;
+
+-- The p2panda key the session signed in with.
+create function public.signed_in_key() returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+    select public.key_of_user(auth.uid());
 $$;
 
 revoke all on function public.signed_in_key() from public, anon;
@@ -120,10 +133,12 @@ revoke all on function public.set_push_subscriptions(text, jsonb) from public, a
 grant execute on function public.set_push_subscriptions(text, jsonb) to authenticated;
 
 -- Who to push for `stored`, the operations store-operations just stored in
--- `network`, each `{ topic, log, seq, hash }` as `store_operations` gives
--- them: for each, every subscriber of its topic with a token, but its author
--- (the key before the dot of `log`). Only the Edge Function asks.
-create function public.push_targets(network text, stored jsonb)
+-- `network` for `uploader`, each `{ topic, log, seq, hash }` as
+-- `store_operations` gives them: for each, every subscriber of its topic with
+-- a token, but its author (the key before the dot of `log`) and the key that
+-- uploaded it, which a device may do for someone else's operations it holds.
+-- Only the Edge Function asks.
+create function public.push_targets(network text, uploader uuid, stored jsonb)
 returns table (public_key text, fcm_token text, topic text, log text, seq bigint, hash text)
 language sql
 stable
@@ -136,11 +151,12 @@ as $$
       on s.network_id = push_targets.network
      and s.topic_id = o.topic
      and s.public_key <> split_part(o.log, '.', 1)
+     and s.public_key is distinct from public.key_of_user(push_targets.uploader)
     join public.push_tokens t on t.public_key = s.public_key;
 $$;
 
-revoke all on function public.push_targets(text, jsonb) from public, anon, authenticated;
-grant execute on function public.push_targets(text, jsonb) to service_role;
+revoke all on function public.push_targets(text, uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.push_targets(text, uuid, jsonb) to service_role;
 
 -- Drops a token FCM no longer knows, unless the key registered another since.
 create function public.forget_push_token(key text, token text) returns void
