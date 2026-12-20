@@ -11,16 +11,26 @@ import { after, beforeEach, test } from 'node:test';
 
 import { type Asked, type JsonValue, commands } from '../src/lib/bindings.ts';
 import { Access } from '../src/lib/editor/access.svelte.ts';
-import { MAX_TURNS, forTheModel } from '../src/lib/editor/coding-agent.ts';
+import {
+	MAX_TURNS,
+	forTheModel,
+	stepOf,
+} from '../src/lib/editor/coding-agent.ts';
 import { Conversation } from '../src/lib/editor/conversation.svelte.ts';
 import { m } from '../src/lib/paraglide/messages.js';
 import { queryClient } from '../src/lib/queries/client.ts';
 import { editorQueries } from '../src/lib/queries/editor.ts';
 
-/** What the stand-in model does with one call. */
+/** What the stand-in model does with one call: what it says or asks for,
+ * after it thought, if `thinks` says what. */
 type Answer =
-	| { says: string }
-	| { asks: string; input: object }
+	| ({ thinks?: string } & (
+			| { says: string }
+			| { asks: string; input: object }
+			/** Searches the web, as the provider does within the call, then
+			 * says. */
+			| { searches: string; says: string }
+	  ))
 	| { refuses: number }
 	/** Begins to answer, and never goes on. */
 	| 'holds';
@@ -28,6 +38,9 @@ type Answer =
 interface Call {
 	body: any;
 	hungUp: boolean;
+	/** The blocks the model answered with, whole, as the provider keeps
+	 * them for the next call to send back. */
+	returned: object[];
 }
 
 const gateway = {
@@ -41,8 +54,82 @@ function event(res: ServerResponse, type: string, data: object) {
 	res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
 }
 
+/** One block of an answer: how it starts, what follows it, and what it is
+ * once whole. */
+interface Streamed {
+	start: object;
+	deltas: object[];
+	whole: object;
+}
+
+/** The blocks `answer` streams, in order. */
+function blocksOf(
+	answer: Exclude<Answer, 'holds' | { refuses: number }>,
+	call: number,
+): Streamed[] {
+	const blocks: Streamed[] = [];
+	if (answer.thinks) {
+		const signature = `signed-${call}`;
+		blocks.push({
+			start: { type: 'thinking', thinking: '', signature: '' },
+			deltas: [
+				{ type: 'thinking_delta', thinking: answer.thinks },
+				{ type: 'signature_delta', signature },
+			],
+			whole: { type: 'thinking', thinking: answer.thinks, signature },
+		});
+	}
+	if ('searches' in answer) {
+		const id = `srvtoolu_${call}`;
+		const input = { query: answer.searches };
+		const searching = { type: 'server_tool_use', id, name: 'web_search' };
+		blocks.push({
+			start: { ...searching, input: {} },
+			deltas: [
+				{ type: 'input_json_delta', partial_json: JSON.stringify(input) },
+			],
+			whole: { ...searching, input },
+		});
+		const found = {
+			type: 'web_search_tool_result',
+			tool_use_id: id,
+			content: [
+				{
+					type: 'web_search_result',
+					url: 'https://framework7.io/docs/list-view',
+					title: 'List View',
+					encrypted_content: 'abc',
+					page_age: null,
+				},
+			],
+		};
+		blocks.push({ start: found, deltas: [], whole: found });
+	}
+	if ('asks' in answer) {
+		const asking = { type: 'tool_use', id: `toolu_${call}`, name: answer.asks };
+		blocks.push({
+			start: { ...asking, input: {} },
+			deltas: [
+				{
+					type: 'input_json_delta',
+					partial_json: JSON.stringify(answer.input),
+				},
+			],
+			whole: { ...asking, input: answer.input },
+		});
+	} else {
+		blocks.push({
+			start: { type: 'text', text: '' },
+			deltas: [{ type: 'text_delta', text: answer.says }],
+			whole: { type: 'text', text: answer.says },
+		});
+	}
+	return blocks;
+}
+
 function streamed(
 	res: ServerResponse,
+	call: Call,
 	answer: Exclude<Answer, 'holds' | { refuses: number }>,
 ) {
 	res.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -56,25 +143,21 @@ function streamed(
 			usage: { input_tokens: 10, output_tokens: 1 },
 		},
 	});
-	const tool = 'asks' in answer;
-	const block = tool
-		? {
-				type: 'tool_use',
-				id: `toolu_${gateway.calls.length}`,
-				name: answer.asks,
-				input: {},
-			}
-		: { type: 'text', text: '' };
-	const delta = tool
-		? { type: 'input_json_delta', partial_json: JSON.stringify(answer.input) }
-		: { type: 'text_delta', text: answer.says };
-	event(res, 'content_block_start', { index: 0, content_block: block });
-	event(res, 'content_block_delta', { index: 0, delta });
-	event(res, 'content_block_stop', { index: 0 });
-	const stop_reason = tool ? 'tool_use' : 'end_turn';
+	const blocks = blocksOf(answer, gateway.calls.length);
+	blocks.forEach(({ start, deltas }, index) => {
+		event(res, 'content_block_start', { index, content_block: start });
+		for (const delta of deltas)
+			event(res, 'content_block_delta', { index, delta });
+		event(res, 'content_block_stop', { index });
+	});
+	call.returned = blocks.map(({ whole }) => whole);
+	const searched = 'searches' in answer;
 	event(res, 'message_delta', {
-		delta: { stop_reason },
-		usage: { output_tokens: 5 },
+		delta: { stop_reason: 'asks' in answer ? 'tool_use' : 'end_turn' },
+		usage: {
+			output_tokens: 5,
+			...(searched && { server_tool_use: { web_search_requests: 1 } }),
+		},
 	});
 	event(res, 'message_stop', {});
 	res.end();
@@ -83,7 +166,7 @@ function streamed(
 const server = createServer(async (req, res) => {
 	let raw = '';
 	for await (const chunk of req) raw += chunk;
-	const call: Call = { body: JSON.parse(raw), hungUp: false };
+	const call: Call = { body: JSON.parse(raw), hungUp: false, returned: [] };
 	gateway.calls.push(call);
 	res.on('close', () => (call.hungUp = !res.writableFinished));
 	await gateway.until;
@@ -96,7 +179,7 @@ const server = createServer(async (req, res) => {
 		res.writeHead(answer.refuses, { 'content-type': 'application/json' });
 		return res.end(JSON.stringify({ error: 'no' }));
 	}
-	streamed(res, answer);
+	streamed(res, call, answer);
 });
 await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
 const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -142,14 +225,14 @@ beforeEach(() => {
 	commands.gatewayUrl = async () => url;
 	commands.attemptBegin = async (_, asked: Asked) => {
 		done.push(`begin ${asked.kind}`);
-		const inShort =
+		const request =
 			'request' in asked
 				? `Change request: ${asked.request}`
 				: 'question' in asked
 					? `Question: ${asked.question}`
 					: asked.kind;
-		const opening = `${inShort}\n\nThe tool's files now:\n- index.html (13 bytes)`;
-		const begun = { instructions: 'You change a tool.', opening, inShort };
+		const opening = `${request}\n\nThe tool's files now:\n- index.html (13 bytes)`;
+		const begun = { instructions: 'You change a tool.', opening };
 		return { value: begun, changed: [] };
 	};
 	commands.attemptReadFile = async (_, path) => {
@@ -299,6 +382,8 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 		[
 			'list_files',
 			'read_file',
+			'web_search',
+			'web_fetch',
 			'start_from_template',
 			'write_file',
 			'edit_file',
@@ -308,15 +393,92 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 	);
 });
 
-test('a question is offered only the tools that read', async () => {
+// The app refuses on a question's attempt whatever would change the tool.
+test('a question is offered the same tools as a change, the web among them', async () => {
 	const { conversation } = anEditor();
-	gateway.answers = [{ says: 'Diu Hola.' }];
+	gateway.answers = [{ says: 'Diu Hola.' }, { says: 'Fet.' }];
 
 	assert.equal(await conversation.ask('question', 'què diu?'), 'Diu Hola.');
+	await conversation.ask('change', 'que digui Llista');
 
 	assert.deepEqual(
 		gateway.calls[0].body.tools.map((tool: any) => tool.name),
-		['list_files', 'read_file'],
+		[
+			'list_files',
+			'read_file',
+			'web_search',
+			'web_fetch',
+			'start_from_template',
+			'write_file',
+			'edit_file',
+			'delete_file',
+			'check',
+		],
+	);
+	assert.deepEqual(gateway.calls[1].body.tools, gateway.calls[0].body.tools);
+	// The provider runs those: the gateway says in which version.
+	assert.deepEqual(
+		gateway.calls[0].body.tools
+			.filter(({ name }: any) => name.startsWith('web_'))
+			.map(({ name, type }: any) => ({ name, type })),
+		[
+			{ name: 'web_search', type: 'web_search_20250305' },
+			{ name: 'web_fetch', type: 'web_fetch_20250910' },
+		],
+	);
+});
+
+test('what the model found on the web stays in the conversation, and the app runs none of it', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [
+		{ searches: 'framework7 list view', says: 'Ara és una llista.' },
+		{ says: 'Fet.' },
+	];
+
+	assert.equal(
+		await conversation.ask('change', 'fes-ho una llista'),
+		'Ara és una llista.',
+	);
+	// The search was the model's whole turn: nothing of the app's was asked.
+	assert.deepEqual(done, ['begin change', 'check', 'commit']);
+	await conversation.ask('change', 'amb títol');
+
+	// The next change reads the search and what it found as they were.
+	const answered = gateway.calls[1].body.messages.find(
+		(message: any) =>
+			message.role === 'assistant' &&
+			Array.isArray(message.content) &&
+			message.content.some((block: any) => block.type === 'server_tool_use'),
+	);
+	assert.ok(answered, JSON.stringify(gateway.calls[1].body.messages));
+	const [searched, found] = answered.content;
+	assert.equal(searched.type, 'server_tool_use');
+	assert.equal(searched.name, 'web_search');
+	assert.deepEqual(searched.input, { query: 'framework7 list view' });
+	assert.equal(found.type, 'web_search_tool_result');
+	assert.equal(found.tool_use_id, searched.id);
+	assert.equal(found.content[0].url, 'https://framework7.io/docs/list-view');
+	const answeredByTheApp = gateway.calls[1].body.messages.flatMap(
+		(message: any) =>
+			Array.isArray(message.content)
+				? message.content.filter((block: any) => block.type === 'tool_result')
+				: [],
+	);
+	assert.deepEqual(answeredByTheApp, []);
+});
+
+test('searching and reading the web say what they are at', () => {
+	assert.equal(
+		stepOf('web_search', { query: 'framework7 list view' }),
+		m.editor_step_searching({ query: 'framework7 list view' }),
+	);
+	assert.equal(
+		stepOf('web_fetch', { url: 'https://framework7.io/docs/list-view' }),
+		m.editor_step_fetching({ site: 'framework7.io' }),
+	);
+	assert.equal(
+		stepOf('web_fetch', { url: 'not a url' }),
+		m.editor_step_fetching({ site: 'not a url' }),
 	);
 });
 
@@ -394,7 +556,7 @@ test('whoever was refused hears whether what was missing is there, once the offe
 	assert.deepEqual([await granted, await again], [false, false]);
 });
 
-test('a question gets what came before in short, a change gets it whole', async () => {
+test('every request gets what came before whole, questions too', async () => {
 	const { conversation } = anEditor();
 	gateway.answers = [
 		{ asks: 'read_file', input: { path: 'index.html' } },
@@ -413,36 +575,37 @@ test('a question gets what came before in short, a change gets it whole', async 
 		['agent', 'Diu Llista.', undefined],
 		['agent', 'Res a canviar.', undefined],
 	]);
-	assert.deepEqual(sent(gateway.calls[2]), [
-		['user', 'Change request: que el títol digui Llista'],
-		['assistant', 'El títol ara diu Llista.'],
+	const toAsk = gateway.calls[2].body.messages;
+	assert.deepEqual(sent(gateway.calls[2]).slice(0, 1), [
 		[
 			'user',
-			"Question: i ara què diu?\n\nThe tool's files now:\n- index.html (13 bytes)",
+			"Change request: que el títol digui Llista\n\nThe tool's files now:\n- index.html (13 bytes)",
 		],
 	]);
-	const toChange = gateway.calls[3].body.messages;
 	assert.ok(
-		toChange.some((message: any) =>
+		toAsk.some((message: any) =>
 			message.content.some?.((block: any) => block.type === 'tool_use'),
 		),
 	);
-	assert.equal(toChange.length, 7);
+	assert.deepEqual(sent(gateway.calls[2]).at(-1), [
+		'user',
+		"Question: i ara què diu?\n\nThe tool's files now:\n- index.html (13 bytes)",
+	]);
+	assert.equal(gateway.calls[3].body.messages.length, toAsk.length + 2);
 });
 
-test('the oldest requests shrink to what was asked and answered past the budget', () => {
+test('a request that was stopped or failed is not sent again, and every answered one is, whole', () => {
 	const opening = (
 		id: string,
-		inShort: string,
+		asked: string,
 		answered?: string,
 	): UIMessage => ({
 		id,
 		role: 'user',
-		parts: [{ type: 'text', content: `${inShort} and every file` }],
+		parts: [{ type: 'text', content: `${asked} and every file` }],
 		metadata: {
 			opening: {
 				asked: 'change',
-				inShort,
 				ended: answered ? { answered } : undefined,
 			},
 		},
@@ -463,20 +626,73 @@ test('the oldest requests shrink to what was asked and answered past the budget'
 		opening('4', 'Change request: d'),
 	];
 
-	const shaped = forTheModel(messages, 200);
+	const shaped = forTheModel(messages);
 
 	assert.deepEqual(
-		shaped.map(message =>
-			message.parts.map(part => (part as any).content).join(),
-		),
-		[
-			'Change request: a',
-			'A fet.',
-			'Change request: c and every file',
-			'C fet.',
-			'Change request: d and every file',
-		],
+		shaped.map(message => message.id),
+		['1', '1a', '1b', '3', '3a', '4'],
 	);
+});
+
+/** What a call says, without where it asks the provider to cache: that is
+ * no part of the conversation. A message said in words alone is the same
+ * as one made of a text block. */
+function asSaid(value: any): any {
+	if (Array.isArray(value)) return value.map(asSaid);
+	if (value === null || typeof value !== 'object') return value;
+	const { cache_control: _, ...rest } = value;
+	if (typeof rest.content === 'string' && 'role' in rest)
+		rest.content = [{ type: 'text', text: rest.content }];
+	return Object.fromEntries(
+		Object.entries(rest).map(([key, inside]) => [key, asSaid(inside)]),
+	);
+}
+
+// The model's thinking, and the prompt cache, hold only for a conversation
+// sent again as it was: each call is the one before, with what the model
+// answered to it, as it answered, and what is new after.
+test('each call to the model is the one before it, with its answer and what is new', async () => {
+	const { conversation } = anEditor();
+	gateway.answers = [
+		{ thinks: 'Ho busco.', searches: 'framework7 list', says: 'Diu Hola.' },
+		{
+			thinks: 'Ho llegeixo.',
+			asks: 'read_file',
+			input: { path: 'index.html' },
+		},
+		{
+			thinks: 'Ho canvio.',
+			asks: 'edit_file',
+			input: { path: 'index.html', old: 'Hola', new: 'Llista' },
+		},
+		{ thinks: 'Fet.', says: 'Fet.' },
+		{ thinks: 'Ara passa.', says: 'Ara sí.' },
+		{ thinks: 'Ho miro.', says: 'Diu Llista.' },
+	];
+	failing = [
+		null,
+		'The check does not pass, so the person cannot see this change yet.',
+	];
+
+	await conversation.ask('question', 'què diu?');
+	await conversation.ask('change', 'que digui Llista');
+	await conversation.ask('question', 'i ara?');
+
+	assert.equal(gateway.calls.length, 6);
+	gateway.calls.slice(1).forEach((call, at) => {
+		const before = gateway.calls[at];
+		assert.deepEqual(call.body.system, before.body.system, `call ${at + 1}`);
+		assert.deepEqual(call.body.tools, before.body.tools, `call ${at + 1}`);
+		const sentBefore = [
+			...asSaid(before.body.messages),
+			{ role: 'assistant', content: before.returned },
+		];
+		assert.deepEqual(
+			asSaid(call.body.messages).slice(0, sentBefore.length),
+			sentBefore,
+			`call ${at + 1} begins with call ${at} and its answer`,
+		);
+	});
 });
 
 test('the conversation is kept with the draft, and comes back with it', async () => {

@@ -1,0 +1,65 @@
+name: End-to-end
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # The flake's dev shell: the same toolchain, system libraries and tools
+    # as on a developer's computer.
+    shell: nix develop --command bash -e {0}
+
+env:
+  # The dev shell compiles through sccache; on GitHub its cache is the
+  # Actions cache, which sccache-action gives it the address and token of.
+  SCCACHE_GHA_ENABLED: "true"
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  e2e:
+    name: Run the end-to-end specs
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      # The app's e2e build and Supabase's images nearly fill the runner's
+      # disk. Docker stays: `just e2e` starts Supabase in it.
+      - uses: jlumbroso/free-disk-space@v2.0.0
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          docker-images: true
+          large-packages: false
+          tool-cache: false
+          swap-storage: false
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Install the packages
+        run: pnpm install --frozen-lockfile
+      # Builds the e2e app and the viewer, starts the local Supabase, and
+      # runs every spec under a virtual display.
+      - name: Run the specs
+        run: just e2e
+
+      # Each spec keeps its devices' logs and a screenshot at the failure in
+      # a temporary folder of its own.
+      - name: Keep the logs of a failed run
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: e2e-logs
+          path: |
+            /tmp/eines-e2e-*/
+            /tmp/nix-shell.*/eines-e2e-*/
+          if-no-files-found: ignore
+          retention-days: 14

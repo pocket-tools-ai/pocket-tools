@@ -1,0 +1,55 @@
+name: Rust
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    # The flake's dev shell: the same toolchain, system libraries and tools
+    # as on a developer's computer.
+    shell: nix develop --command bash -e {0}
+
+env:
+  # The dev shell compiles through sccache; on GitHub its cache is the
+  # Actions cache, which sccache-action gives it the address and token of.
+  SCCACHE_GHA_ENABLED: "true"
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  test:
+    name: Lint and test the workspace
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # A debug build of the app and its tests nearly fills the runner's disk.
+      - uses: jlumbroso/free-disk-space@v2.0.0
+        with:
+          android: true
+          dotnet: true
+          haskell: true
+          docker-images: true
+          large-packages: false
+          tool-cache: false
+          swap-storage: false
+      - uses: actions/checkout@v7
+      - uses: DeterminateSystems/nix-installer-action@v23
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Install the interface's packages
+        run: pnpm install --frozen-lockfile
+      # The app's crate embeds the built interface, which must exist to
+      # compile it.
+      - name: Build the interface
+        run: pnpm -F ui build
+      - name: Lint
+        run: cargo clippy --workspace --all-targets
+      - name: Test
+        run: cargo nextest run --workspace

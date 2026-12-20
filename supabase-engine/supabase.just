@@ -1,7 +1,23 @@
+set working-directory := '..'
+
+# apply supabase-engine/supabase/migrations to the Supabase project linked with `supabase link`, then deploy the store-operations and store-blob functions (e.g. ENV=production just supabase deploy)
+deploy: build-store-operations
+    supabase --workdir supabase-engine db push
+    supabase --workdir supabase-engine functions deploy store-operations
+    supabase --workdir supabase-engine functions deploy store-blob
+
+# build the relay's checks (supabase-engine/crates/relay-verifier) into the WebAssembly the store-operations and store-blob functions load
+build-store-operations:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cargo build -p relay-verifier --target wasm32-unknown-unknown --profile relay-verifier >&2
+    target="${CARGO_TARGET_DIR:-$PWD/target}"
+    cp "$target/wasm32-unknown-unknown/relay-verifier/relay_verifier.wasm" supabase-engine/supabase/functions/_shared/verify.wasm
+
 # Starts the local Supabase, the relay for `just dev` and `just e2e`, unless
 # it runs already (it keeps running, shared by every worktree), brings its
 # database up to supabase-engine/supabase/migrations, and prints the exports that reach it.
-_supabase-env: build-store-operations
+_local-env: build-store-operations
     #!/usr/bin/env bash
     set -euo pipefail
     supabase --workdir supabase-engine start >&2
@@ -14,11 +30,3 @@ _supabase-env: build-store-operations
     supabase --workdir supabase-engine migration up --local >&2
     eval "$(supabase --workdir supabase-engine status -o env 2>/dev/null)"
     echo "export SUPABASE_URL=$API_URL SUPABASE_KEY=$PUBLISHABLE_KEY SUPABASE_SECRET_KEY=$SECRET_KEY SUPABASE_DB_URL=$DB_URL"
-
-# build the relay's checks (supabase-engine/crates/relay-verifier) into the WebAssembly the store-operations and store-blob functions load
-build-store-operations:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    cargo build -p relay-verifier --target wasm32-unknown-unknown --profile relay-verifier >&2
-    target="${CARGO_TARGET_DIR:-$PWD/target}"
-    cp "$target/wasm32-unknown-unknown/relay-verifier/relay_verifier.wasm" supabase-engine/supabase/functions/_shared/verify.wasm

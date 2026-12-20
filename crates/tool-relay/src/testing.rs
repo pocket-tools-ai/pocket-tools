@@ -238,6 +238,10 @@ impl BlobRelay for MemRelay {
         Ok(Got::Encoded(encoded))
     }
 
+    async fn has(&self, blob: &BlobHash) -> Result<bool, anyhow::Error> {
+        Ok(self.holds_blob(blob))
+    }
+
     async fn put(&self, blob: &BlobHash, encoded: Bytes) -> Result<(), anyhow::Error> {
         self.blobs.lock().unwrap().entry(*blob).or_insert(encoded);
         Ok(())

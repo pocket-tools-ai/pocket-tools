@@ -24,6 +24,9 @@ use crate::{
 const RELAYED: [&str; 4] = ["system", "messages", "tools", "tool_choice"];
 /// The `anthropic-version` whose answers the app reads.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
+/// What lets a call say what to do with a thinking block whose conversation
+/// changed since it was thought.
+const THINKING_BINDING_BETA: &str = "thinking-binding-controls-2026-08-01";
 /// The most one message of the model may weigh, whatever a phone asks.
 const MAX_TOKENS: u64 = 32_000;
 /// Fewer than this is not worth a call: a short answer, or one small file.
@@ -39,14 +42,82 @@ const PATIENCE: Duration = Duration::from_secs(300);
 /// long has broken off.
 const SILENCE: Duration = Duration::from_secs(120);
 
-/// Whether every tool offered is one the phone runs itself: a name, a
-/// description and a schema. The provider's own tools, which it runs and
-/// bills for (searching the web, running code), have a `type`.
-fn own_tools(tools: &Value) -> bool {
-    let own = |tool: &Value| {
-        tool.get("input_schema").is_some() && tool.get("type").is_none_or(|kind| kind == "custom")
-    };
-    tools.as_array().is_some_and(|tools| tools.iter().all(own))
+/// How often one call may search the web. Each search costs on top of the
+/// tokens, and its results are read as the call's own input.
+const WEB_SEARCHES: u64 = 3;
+/// How many pages one call may read. Fetching costs nothing but what the
+/// page adds to what the call reads, which this caps.
+const PAGES_READ: u64 = 3;
+const PAGE_TOKENS: u64 = 10_000;
+/// About what one search's results add to what the call reads.
+const SEARCH_RESULT_TOKENS: u64 = 8_000;
+
+/// The tools offered, as the gateway passes them on, and which of the
+/// provider's it runs for the call. A tool the phone runs itself has a name,
+/// a description and a schema. Of the provider's own, which it runs and
+/// bills for, only searching the web and reading a page are let through, in
+/// the version the coding model takes and within the gateway's limits,
+/// whatever the phone asked of them. Where the phone has the prompt cached
+/// up to stays as it asked.
+fn offered(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
+    let tools = tools.as_array().ok_or(Refusal::ToolsTheProviderRuns)?;
+    let mut provider = ProviderTools::default();
+    let offered = tools.iter().map(|tool| {
+        let kind = tool.get("type").and_then(Value::as_str);
+        let name = tool.get("name").and_then(Value::as_str);
+        let mut theirs = match (kind, name) {
+            (None | Some("custom"), _) if tool.get("input_schema").is_some() => {
+                return Ok(tool.clone());
+            }
+            (Some(kind), Some("web_search")) if kind.starts_with("web_search_") => {
+                provider.searches = true;
+                json!({
+                    "type": "web_search_20260209",
+                    "name": "web_search",
+                    "max_uses": WEB_SEARCHES,
+                })
+            }
+            (Some(kind), Some("web_fetch")) if kind.starts_with("web_fetch_") => {
+                provider.fetches = true;
+                json!({
+                    "type": "web_fetch_20260209",
+                    "name": "web_fetch",
+                    "max_uses": PAGES_READ,
+                    "max_content_tokens": PAGE_TOKENS,
+                })
+            }
+            _ => return Err(Refusal::ToolsTheProviderRuns),
+        };
+        if let Some(cached) = tool.get("cache_control") {
+            theirs["cache_control"] = cached.clone();
+        }
+        Ok(theirs)
+    });
+    let offered = offered.collect::<Result<Vec<_>, _>>()?;
+    Ok((Value::Array(offered), provider))
+}
+
+#[derive(Clone, Copy, Default)]
+struct ProviderTools {
+    searches: bool,
+    fetches: bool,
+}
+
+impl ProviderTools {
+    /// The most the provider's tools may add to what a call costs.
+    fn at_most(self) -> CodingUsage {
+        let mut usage = CodingUsage::default();
+        let mut read = 0;
+        if self.searches {
+            usage.server_tool_use.web_search_requests = WEB_SEARCHES;
+            read += WEB_SEARCHES * SEARCH_RESULT_TOKENS;
+        }
+        if self.fetches {
+            read += PAGES_READ * PAGE_TOKENS;
+        }
+        usage.cache_creation_input_tokens = Some(read);
+        usage
+    }
 }
 
 /// What one call is charged once it ends.
@@ -82,17 +153,31 @@ pub(crate) async fn messages(
     let Value::Object(asked) = asked else {
         return Err(Refusal::CallNotAnObject);
     };
-    if !asked.get("tools").is_none_or(own_tools) {
-        return Err(Refusal::ToolsTheProviderRuns);
-    }
+    let (tools, provider_tools) = match asked.get("tools") {
+        Some(tools) => {
+            let (tools, provider) = offered(tools)?;
+            (Some(tools), provider)
+        }
+        None => (None, ProviderTools::default()),
+    };
     let mut call = Map::new();
     for field in RELAYED {
         if let Some(value) = asked.get(field) {
             call.insert(field.to_string(), value.clone());
         }
     }
+    if let Some(tools) = tools {
+        call.insert("tools".to_string(), tools);
+    }
     call.insert("model".to_string(), CODING.name.into());
     call.insert("stream".to_string(), true.into());
+    // The model thinks as it does without the field; a thinking block whose
+    // conversation the phone has since shortened is left out, instead of
+    // the whole call being refused.
+    call.insert(
+        "thinking".to_string(),
+        json!({ "type": "adaptive", "block_binding": { "prefix_mismatch_behavior": "drop_block" } }),
+    );
     // Each call repeats the conversation so far: it is read from the cache.
     call.insert("cache_control".to_string(), json!({ "type": "ephemeral" }));
     let asked_tokens = asked
@@ -100,11 +185,13 @@ pub(crate) async fn messages(
         .and_then(Value::as_u64)
         .map_or(MAX_TOKENS, |asked| asked.min(MAX_TOKENS));
 
+    let provider_reads = provider_tools.at_most();
     let reading = CodingUsage {
         cache_creation_input_tokens: Some(
-            Value::Object(call.clone()).to_string().len() as u64 / BYTES_A_TOKEN,
+            Value::Object(call.clone()).to_string().len() as u64 / BYTES_A_TOKEN
+                + provider_reads.cache_creation_input_tokens.unwrap_or(0),
         ),
-        ..CodingUsage::default()
+        ..provider_reads
     };
     let reserving = |unreserved: u64| {
         let max_tokens = asked_tokens.min(CODING.most_output_for(unreserved, &reading));
@@ -131,6 +218,7 @@ pub(crate) async fn messages(
         .post(format!("{}/v1/messages", coding.api_url))
         .header("x-api-key", coding.api_key.as_deref().unwrap_or_default())
         .header("anthropic-version", ANTHROPIC_VERSION)
+        .header("anthropic-beta", THINKING_BINDING_BETA)
         .json(&call)
         .send();
     let answer = match tokio::time::timeout(PATIENCE, sending).await {
@@ -187,6 +275,12 @@ pub(crate) async fn messages(
         // Leaving the rest unread hangs up on the provider, which stops
         // writing.
         drop(events);
+        // The phone sent a conversation other than the one the model
+        // thought in: the model went on without that reasoning.
+        if !read.dropped_thinking.is_empty() {
+            let dropped = Value::Array(read.dropped_thinking.clone());
+            tracing::warn!(%dropped, "the coding model's earlier thinking was left out");
+        }
         charge(payer, read.cost()).await;
     });
     let body = Body::from_stream(futures_util::stream::poll_fn(move |cx| {
@@ -208,6 +302,10 @@ struct StreamedUsage {
     usage: Option<CodingUsage>,
     written_bytes: u64,
     ended: bool,
+    /// What Anthropic says it left out of the call, as `message_start`
+    /// says it, or `message_delta` when that one does not.
+    dropped_thinking: Vec<Value>,
+    told_what_was_dropped: bool,
 }
 
 impl StreamedUsage {
@@ -226,9 +324,11 @@ impl StreamedUsage {
         match event["type"].as_str() {
             Some("message_start") => {
                 self.usage = serde_json::from_value(event["message"]["usage"].clone()).ok();
+                self.told_dropped(&event["message"]["input_transformations"]);
             }
             // Its counts are the call's so far, not what was added.
             Some("message_delta") => {
+                self.told_dropped(&event["input_transformations"]);
                 let Some(usage) = &mut self.usage else { return };
                 let said = |field: &str| event["usage"][field].as_u64();
                 usage.output_tokens = said("output_tokens").unwrap_or(usage.output_tokens);
@@ -238,6 +338,10 @@ impl StreamedUsage {
                 }
                 if let Some(tokens) = said("cache_read_input_tokens") {
                     usage.cache_read_input_tokens = Some(tokens);
+                }
+                let searches = event["usage"]["server_tool_use"]["web_search_requests"].as_u64();
+                if let Some(searches) = searches {
+                    usage.server_tool_use.web_search_requests = searches;
                 }
             }
             Some("content_block_delta") => {
@@ -249,6 +353,16 @@ impl StreamedUsage {
             }
             Some("message_stop") => self.ended = true,
             _ => {}
+        }
+    }
+
+    fn told_dropped(&mut self, transformations: &Value) {
+        let Some(transformations) = transformations.as_array() else {
+            return;
+        };
+        if !self.told_what_was_dropped {
+            self.told_what_was_dropped = true;
+            self.dropped_thinking = transformations.clone();
         }
     }
 
@@ -265,5 +379,42 @@ impl StreamedUsage {
                 ..usage
             }),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn read(events: &[Value]) -> StreamedUsage {
+        let mut read = StreamedUsage::default();
+        for event in events {
+            read.read(format!("event: x\ndata: {event}\n\n").as_bytes());
+        }
+        read
+    }
+
+    #[test]
+    fn what_anthropic_left_out_of_a_call_is_read_once() {
+        let dropped = json!({
+            "type": "thinking_dropped",
+            "path": "messages.11.content.1",
+            "reason": "prefix_binding_mismatch",
+        });
+        let told = read(&[
+            json!({ "type": "message_start", "message": {
+                "usage": { "input_tokens": 10, "output_tokens": 1 },
+                "input_transformations": [dropped],
+            }}),
+            json!({ "type": "message_delta", "usage": { "output_tokens": 5 },
+                "input_transformations": [dropped] }),
+        ]);
+        assert_eq!(told.dropped_thinking, vec![dropped]);
+
+        let nothing_left_out = read(&[json!({ "type": "message_start", "message": {
+            "usage": { "input_tokens": 10, "output_tokens": 1 },
+            "input_transformations": [],
+        }})]);
+        assert!(nothing_left_out.dropped_thinking.is_empty());
     }
 }

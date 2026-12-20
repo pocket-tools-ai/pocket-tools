@@ -1,17 +1,21 @@
 set working-directory := '..'
 
-# start an app instance, the local Supabase and a local agent gateway (a second instance from mprocs)
+# start an app instance, the local Supabase, a local agent gateway and a local tool viewer (a second instance from mprocs)
 [default]
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
-    supabase_env=$(just _supabase-env)
+    supabase_env=$(just supabase _local-env)
     eval "$supabase_env"
     echo "SUPABASE_URL=$SUPABASE_URL"
     # A free port keeps concurrent `just dev` runs in different folders apart.
     export AGENT_GATEWAY_PORT=$(pnpm --silent exec get-port)
     export AGENT_GATEWAY_URL="http://127.0.0.1:$AGENT_GATEWAY_PORT"
     echo "AGENT_GATEWAY_URL=$AGENT_GATEWAY_URL"
+    # The app's links point at this viewer too.
+    export VIEWER_PORT=$(pnpm --silent exec get-port)
+    export VIEWER_URL="http://127.0.0.1:$VIEWER_PORT"
+    echo "VIEWER_URL=$VIEWER_URL"
     pnpm exec mprocs
 
 # start a tauri instance with its own Vite dev server on a free port, so several
@@ -34,6 +38,20 @@ agent-gateway:
     # tool editor has no voice and no coding model.
     if [ -f .env.local ]; then set -a; . ./.env.local; set +a; fi
     exec cargo run -p agent-gateway -- --free --addr 127.0.0.1:${AGENT_GATEWAY_PORT:-3002}
+
+# the tool viewer alone, on VIEWER_PORT (3000 if unset), against the local Supabase; the app's links point at it under `just dev`
+viewer:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # From mprocs, `just dev` has already started Supabase.
+    if [ -z "${SUPABASE_URL:-}" ]; then
+        supabase_env=$(just supabase _local-env)
+        eval "$supabase_env"
+    fi
+    port=${VIEWER_PORT:-3000}
+    echo "VIEWER_URL=http://127.0.0.1:$port"
+    exec cargo run -p tool-viewer -- --addr 127.0.0.1:$port \
+        --public-url http://127.0.0.1:$port --data-dir .dbs/dev/viewer
 
 # remove every dev instance's data and everything the local Supabase holds; the next `just dev` starts from nothing
 clean:

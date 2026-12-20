@@ -192,8 +192,6 @@ export type Asked = { kind: "change"; request: string } | { kind: "question"; qu
 export type Begun = {
 	instructions: string,
 	opening: string,
-	/**  The request alone, which it is told of it when it comes up again. */
-	inShort: string,
 };
 
 export type ChangeRequestInfo = {

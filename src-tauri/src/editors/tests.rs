@@ -36,7 +36,7 @@ impl Editors {
     ) -> Committed {
         let request = "a change".to_string();
         let begun = self.begin(editor_id, Asked::Change { request }).unwrap();
-        assert!(begun.in_short.starts_with("Change request: a change"));
+        assert!(begun.opening.starts_with("Change request: a change"));
         self.attempt(editor_id, work).await.unwrap();
         let failing = self.attempt(editor_id, async |attempt| {
             attempt.failing_check(nothing_wrong()).await

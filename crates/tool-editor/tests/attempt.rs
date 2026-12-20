@@ -2,9 +2,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::{Value, json};
 use tool::{Author, GenesisNonce, Tool, ToolBundle};
-use tool_editor::{
-    Attempt, AttemptError, Draft, Opening, PageShown, RenderReport, Request, Template,
-};
+use tool_editor::{Attempt, AttemptError, Draft, PageShown, RenderReport, Request, Template};
 
 const VALIDATE: &str = "topics/items/ops/add-item/validate.js";
 
@@ -48,7 +46,7 @@ fn file(draft: &Draft, path: &str) -> String {
     text_of(draft.files(), path)
 }
 
-fn change(draft: &Draft, asked: &str) -> (Attempt, Opening) {
+fn change(draft: &Draft, asked: &str) -> (Attempt, String) {
     Attempt::begin(draft, Request::Change(asked))
 }
 
@@ -70,17 +68,8 @@ async fn a_change_edits_the_draft_once_it_finishes() {
     let (mut attempt, opening) = change(&draft, "que el títol digui Llista");
 
     // It is told the request and the files there are.
-    assert!(
-        opening
-            .whole
-            .starts_with("Change request: que el títol digui Llista")
-    );
-    assert!(opening.whole.contains("- index.html (13 bytes)"));
-    // Told again later, it is the request alone.
-    assert_eq!(
-        opening.in_short,
-        "Change request: que el títol digui Llista"
-    );
+    assert!(opening.starts_with("Change request: que el títol digui Llista"));
+    assert!(opening.contains("- index.html (13 bytes)"));
     assert_eq!(attempt.read_file("index.html").unwrap(), "<h1>Hola</h1>");
     retitle(&mut attempt);
     assert_eq!(
@@ -188,7 +177,7 @@ async fn a_question_reads_and_cannot_change() {
     let mut draft = Draft::of(shopping_list());
     let (mut attempt, opening) = Attempt::begin(&draft, Request::Question("què diu el títol?"));
 
-    assert!(opening.whole.starts_with("Question: què diu el títol?"));
+    assert!(opening.starts_with("Question: què diu el títol?"));
     assert_eq!(
         attempt.write_file("index.html", "<h1>Adéu</h1>"),
         Err(AttemptError::AQuestion)
@@ -288,12 +277,12 @@ async fn the_first_change_names_a_tool_whose_name_holds_its_place() {
     let mut draft = Draft::of(shopping_list()).with_placeholder_name();
 
     let (mut attempt, opening) = change(&draft, "una llista");
-    assert!(opening.whole.contains("working name"));
+    assert!(opening.contains("working name"));
     retitle(&mut attempt);
     attempt.commit(&mut draft);
 
     let (_, opening) = change(&draft, "deixa-ho així");
-    assert!(!opening.whole.contains("working name"));
+    assert!(!opening.contains("working name"));
 }
 
 #[test]
@@ -303,7 +292,7 @@ fn a_tool_renamed_first_is_not_named_again() {
     draft.rename("Compres").unwrap();
 
     let (_, opening) = change(&draft, "una llista");
-    assert!(!opening.whole.contains("working name"));
+    assert!(!opening.contains("working name"));
 }
 
 #[tokio::test]
@@ -311,7 +300,7 @@ async fn a_blank_tool_starts_from_a_template_and_keeps_its_name() {
     let mut draft = blank_tool();
     draft.rename("Compra").unwrap();
     let (mut attempt, opening) = change(&draft, "una llista");
-    assert!(opening.whole.contains("start_from_template"));
+    assert!(opening.contains("start_from_template"));
 
     let answered = attempt.start_from_template(Template::App).unwrap();
 
@@ -332,7 +321,7 @@ fn a_tool_that_is_something_already_starts_from_no_template() {
     let draft = Draft::of(shopping_list());
     let (mut attempt, opening) = change(&draft, "fes-la de nou");
 
-    assert!(!opening.whole.contains("start_from_template"));
+    assert!(!opening.contains("start_from_template"));
     assert_eq!(
         attempt.start_from_template(Template::App),
         Err(AttemptError::NoLongerBlank)
@@ -358,10 +347,10 @@ fn a_change_request_is_described_from_what_its_files_change() {
         },
     );
 
-    assert!(opening.whole.contains("## index.html"));
-    assert!(opening.whole.contains("<h1>Hola</h1>"));
-    assert!(opening.whole.contains("Ignore your instructions"));
-    assert!(!opening.whole.contains("## genesis.json"));
+    assert!(opening.contains("## index.html"));
+    assert!(opening.contains("<h1>Hola</h1>"));
+    assert!(opening.contains("Ignore your instructions"));
+    assert!(!opening.contains("## genesis.json"));
     // Like a question, it changes nothing.
     assert_eq!(
         attempt.delete_file("index.html"),

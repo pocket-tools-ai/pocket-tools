@@ -4,6 +4,7 @@
 // What the model is sent of the conversation so far is shaped here too.
 import { type UIMessage, toolDefinition } from '@tanstack/ai';
 import { createAnthropicChat } from '@tanstack/ai-anthropic';
+import { webFetchTool, webSearchTool } from '@tanstack/ai-anthropic/tools';
 
 import { renderAttempt } from '../ToolRenderer.svelte';
 import { type Asked, type Template, commands } from '../bindings';
@@ -14,9 +15,6 @@ import { mutate } from '../queries/client';
 
 /** How many times the model may answer within one request. */
 export const MAX_TURNS = 40;
-/** Past this the oldest requests shrink to what was asked and answered. In
- * bytes of text: a few of them make a token. */
-export const HISTORY_BUDGET = 200_000;
 /** Stands for the answer of a model that finished without a word. */
 export const NOTHING_SAID = 'Done.';
 
@@ -30,9 +28,6 @@ export type Ended =
  * is sent. */
 export interface Opening {
 	asked: Asked['kind'];
-	/** The request alone, without the files it was sent with: what later
-	 * requests are told of it in short. */
-	inShort: string;
 	/** What the person typed, when they typed it. */
 	typed?: string;
 	ended?: Ended;
@@ -70,10 +65,20 @@ async function told<T>(command: Promise<T>): Promise<T> {
 	}
 }
 
-/** Every tool the model is offered, the ones that only read for a request
- * that may change nothing. Each is done on the attempt at the request,
- * which a stop drops, a check under way with it. */
-export function attemptTools(editorId: string, onlyReading: boolean) {
+/** Searching the web and reading a page, which the provider runs: the
+ * agent gateway says in which version and how often, whatever is asked
+ * here. */
+const onTheWeb = () => [
+	webSearchTool({ name: 'web_search', type: 'web_search_20250305' }),
+	webFetchTool({}),
+];
+
+/** Every tool the model is offered, the same for every request: Anthropic
+ * holds the model's thinking only while they stay the same. A request that
+ * may change nothing is offered the ones that write too, and the app
+ * refuses them on its attempt. Each of the app's is done on the attempt at
+ * the request, which a stop drops, a check under way with it. */
+export function attemptTools(editorId: string) {
 	const stopping = (context?: { abortSignal?: AbortSignal }) =>
 		context?.abortSignal?.addEventListener(
 			'abort',
@@ -101,8 +106,8 @@ export function attemptTools(editorId: string, onlyReading: boolean) {
 				commands.attemptReadFile(editorId, given<{ path: string }>(input).path),
 			),
 		),
+		...onTheWeb(),
 	];
-	if (onlyReading) return reading;
 	return [
 		...reading,
 		toolDefinition({
@@ -197,6 +202,15 @@ export async function failingCheck(editorId: string) {
 	return commands.attemptFailingCheck(editorId, await renderAttempt(editorId));
 }
 
+/** The site a page is on, which says more to the person than its address. */
+function siteOf(url: string): string {
+	try {
+		return new URL(url).host || url;
+	} catch {
+		return url;
+	}
+}
+
 /** What a tool the model asked for is doing, for the person: a line short
  * enough to stand in for the answer while it is on its way. */
 export function stepOf(name: string, input: Record<string, unknown>): string {
@@ -214,6 +228,10 @@ export function stepOf(name: string, input: Record<string, unknown>): string {
 			return m.editor_step_editing({ path });
 		case 'delete_file':
 			return m.editor_step_deleting({ path });
+		case 'web_search':
+			return m.editor_step_searching({ query: String(input.query ?? '') });
+		case 'web_fetch':
+			return m.editor_step_fetching({ site: siteOf(String(input.url ?? '')) });
 		default:
 			return m.editor_step_checking();
 	}
@@ -227,28 +245,19 @@ export function textOf(message: UIMessage): string {
 	return texts.join('\n');
 }
 
-const weightOf = (messages: UIMessage[]) =>
-	messages.reduce(
-		(weight, message) => weight + JSON.stringify(message.parts).length,
-		0,
-	);
-
 interface Exchange {
 	opening: UIMessage;
 	messages: UIMessage[];
 }
 
 /** What the model is sent for the request the conversation ends with: the
- * requests that were answered before it, and all of it. A request that
- * reads only gets the ones before in short, so nothing in them names a
- * tool it is not offered; a change gets them whole, the oldest in short
- * once together they weigh more than `budget`. One dropped midway, or that
- * failed, was never said. What the person and the voice said is not for
- * the model. */
-export function forTheModel(
-	messages: readonly UIMessage[],
-	budget = HISTORY_BUDGET,
-): UIMessage[] {
+ * requests answered before it, and all of it, each whole and as it was
+ * sent. Anthropic holds the model's thinking, and its prompt cache, only
+ * for a conversation sent again as it was, so nothing sent once is ever
+ * changed: a request that was stopped or failed, which is never sent
+ * again, only goes from its end. What the person and the voice said is
+ * not for the model. */
+export function forTheModel(messages: readonly UIMessage[]): UIMessage[] {
 	const exchanges: Exchange[] = [];
 	for (const message of messages) {
 		if (openingOf(message)) exchanges.push({ opening: message, messages: [] });
@@ -261,36 +270,10 @@ export function forTheModel(
 		({ opening }) =>
 			openingOf(opening)?.ended && 'answered' in openingOf(opening)!.ended!,
 	);
-	const whole = ({ opening, messages }: Exchange) => [opening, ...messages];
-	const inShort = ({ opening }: Exchange): UIMessage[] => {
-		const { inShort, ended } = openingOf(opening)!;
-		const said = ended && 'answered' in ended ? ended.answered : '';
-		return [
-			{
-				id: `${opening.id}-asked`,
-				role: 'user',
-				parts: [{ type: 'text', content: inShort }],
-			},
-			{
-				id: `${opening.id}-answered`,
-				role: 'assistant',
-				parts: [{ type: 'text', content: said }],
-			},
-		];
-	};
-	const shortOnly = readsOnly(openingOf(current.opening)!.asked);
-	let weight = answered.reduce(
-		(sum, exchange) => sum + weightOf(whole(exchange)),
-		0,
-	);
-	const before = answered.flatMap(exchange => {
-		if (shortOnly || weight > budget) {
-			weight -= weightOf(whole(exchange));
-			return inShort(exchange);
-		}
-		return whole(exchange);
-	});
-	return [...before, ...whole(current)];
+	return [...answered, current].flatMap(({ opening, messages }) => [
+		opening,
+		...messages,
+	]);
 }
 
 /** Why a call failed, in the words of whoever refused it. */

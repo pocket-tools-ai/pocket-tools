@@ -29,8 +29,8 @@ in.
 
 1. Create the project at Supabase, then link this folder to it:
    `supabase --workdir supabase-engine link --project-ref <the project's ref>`.
-2. Run `just deploy`. It runs, in order:
-   - `just build-store-operations`: builds `supabase-engine/crates/relay-verifier` for
+2. Run `just supabase deploy`. It runs, in order:
+   - `just supabase build-store-operations`: builds `supabase-engine/crates/relay-verifier` for
      `wasm32-unknown-unknown` and copies it to
      `supabase-engine/supabase/functions/_shared/verify.wasm`, which is not committed;
    - `supabase db push`: applies the migrations, which let only the
@@ -70,9 +70,9 @@ in.
    key is public, like an anon key.
 
 To redeploy only the functions after changing them or the verifier:
-`just build-store-operations && supabase --workdir supabase-engine functions
-deploy store-operations && supabase --workdir supabase-engine functions deploy
-store-blob`.
+`just supabase build-store-operations && supabase --workdir supabase-engine
+functions deploy store-operations && supabase --workdir supabase-engine
+functions deploy store-blob`.
 
 Nothing the relay keeps expires: an install link keeps working.
 
@@ -108,11 +108,39 @@ the checkout that started it. `just e2e` also runs the tests of
 `supabase-engine/crates/supabase-relay` against it, the only check of the migrations'
 functions and of the Edge Function.
 
-The agent gateway (`crates/agent-gateway`) has no recipe here yet. What it
-needs to serve only who signed in and holds a plan, at Google, in the
-stores, at RevenueCat and in its own settings, is in
-[its design](agent-gateway.md); without those it runs only with `--free`,
-which must never be reachable by strangers.
+What the agent gateway (`crates/agent-gateway`) needs to serve only who
+signed in and holds a plan, at Google, in the stores, at RevenueCat and in
+its own settings, is in [its design](agent-gateway.md); without those it
+runs only with `--free`, which must never be reachable by strangers, and
+which its Droplet never passes.
+
+## Servers
+
+A server is a crate with an `image.nix`, its Docker image
+(`nix build .#<crate>-image`), and a `deploy.env`: its domain, the port it
+listens on, and which settings it gets. Each runs on its own DigitalOcean
+Droplet, `<crate>-<ENV>`, with Caddy in front for HTTPS. Today: the tool
+viewer and the agent gateway.
+
+Once, before the first deploy:
+
+1. `doctl auth init` with a DigitalOcean token, and
+   `doctl compute ssh-key import <name> --public-key-file ~/.ssh/id_ed25519.pub`
+   if DigitalOcean has none of your keys: every Droplet gets them all.
+2. `gh auth refresh -s write:packages`: images are pushed to
+   `ghcr.io/pocket-tools-ai` with your `gh` login.
+3. The repository is private, and so are its images: a classic token with
+   only `read:packages`, as `GHCR_PULL_TOKEN`, lets each Droplet pull them.
+4. Settings that are secret go in `.env.production.local`, never
+   committed: `GHCR_PULL_TOKEN` and the gateway's keys (the `SETTINGS` in
+   `crates/agent-gateway/deploy.env`). The rest come from `.env.production`.
+
+Then `ENV=production just create-all-servers` deploys Supabase (`just supabase deploy`)
+and every server, creating any Droplet that is missing. It prints each
+Droplet's address: point its `DOMAIN` at it, an A record, and Caddy gets
+the certificate by itself. Later, `ENV=production just droplet deploy
+<crate>` deploys one server again, tagged with the commit it was built
+from.
 
 ## The tool viewer
 

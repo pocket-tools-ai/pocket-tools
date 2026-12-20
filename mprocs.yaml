@@ -12,3 +12,5 @@ procs:
     autostart: false
   agent-gateway:
     shell: just dev agent-gateway
+  viewer:
+    shell: just dev viewer

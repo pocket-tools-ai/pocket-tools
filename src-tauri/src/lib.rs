@@ -62,6 +62,19 @@ pub fn agent_gateway_url() -> Option<String> {
     run_or_build_env!("AGENT_GATEWAY_URL")
 }
 
+/// Where a tool's link points: the tool viewer, which the phone hands to
+/// the app where it is installed. Set by `just dev` to the local one.
+pub fn viewer_url() -> reqwest::Url {
+    run_or_build_env!("VIEWER_URL")
+        .filter(|url| !url.is_empty())
+        .and_then(|url| {
+            url.parse()
+                .inspect_err(|error| log::error!("The viewer {url} is no URL: {error}"))
+                .ok()
+        })
+        .unwrap_or_else(|| links::PUBLIC_VIEWER.parse().expect("a URL"))
+}
+
 /// The app's client at Google that this device signs in with: on a phone
 /// the "web application" one, which the phone's sheet gives tokens for; on
 /// a computer the "desktop app" one, whose secret a browser sign-in needs

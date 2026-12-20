@@ -1,0 +1,7 @@
+#cloud-config
+# What every server's Droplet starts with: Docker, which runs the server and
+# Caddy in front of it (scripts/droplet.just).
+package_update: true
+packages:
+  - docker.io
+  - docker-compose-v2
