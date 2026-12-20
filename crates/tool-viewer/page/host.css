@@ -30,6 +30,11 @@ iframe {
 	display: block;
 }
 
+/* Until the tool is ready: the status shows instead. */
+iframe[hidden] {
+	display: none;
+}
+
 .status {
 	margin: 0;
 	padding: 2rem 1.5rem;
