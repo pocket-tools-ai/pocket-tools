@@ -75,7 +75,7 @@ pub async fn rename_draft(
     editor_id: String,
     name: String,
 ) -> Result<Mutated<String>, CommandError> {
-    let renaming = async { editors.rename(&editor_id, &name) };
+    let renaming = async { editors.rename(&editor_id, &name).await };
     editing(&tools, &editors, &editor_id, renaming).await
 }
 
@@ -128,6 +128,19 @@ pub async fn attempt_start_from_template(
         attempt.start_from_template(template)
     });
     Ok(starting.await?)
+}
+
+/// Calls the tool something else once the request finishes. Resolves with
+/// the name as it was kept.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_name_tool(
+    editors: State<'_, Editors>,
+    editor_id: String,
+    name: String,
+) -> Result<String, CommandError> {
+    let naming = editors.attempt(&editor_id, async |attempt| attempt.name_tool(&name));
+    Ok(naming.await?)
 }
 
 #[tauri::command]

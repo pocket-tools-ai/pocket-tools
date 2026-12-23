@@ -1,5 +1,5 @@
 //! What a tool's node should hold of the device's blobs: worked out from the
-//! tool's stores and the lists of bundles already on the device each time it is
+//! tool's stores and the bundle lists already on the device each time it is
 //! asked, with nothing remembered in between.
 
 use std::collections::BTreeMap;
@@ -19,7 +19,7 @@ pub(super) struct NamedIn {
 
 /// Every blob named by an operation of the tool's own topics that has not
 /// been refused, and every blob of each bundle the versions want here: its
-/// lists, and once those are on this device, the names in them and each file.
+/// list, and once that is on this device, the names in it and each file.
 pub(super) async fn needed(
     store: &ToolStore,
     blobs: &Blobs,

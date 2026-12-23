@@ -8,7 +8,7 @@
 //! changed it or not, or declines it.
 
 use std::{
-    collections::{BTreeSet, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     sync::{Arc, atomic::Ordering},
     time::Duration,
 };
@@ -35,8 +35,8 @@ const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
 pub(super) struct Heard {
     pub(super) versions: Vec<Version>,
     requests: Vec<ChangeRequest>,
-    /// Which files a request touches shows once the lists of its bundle's
-    /// files are on this device.
+    /// Which files a request touches shows once the list of its bundle's
+    /// files is on this device.
     arrived: HashSet<BundleHash>,
 }
 
@@ -45,6 +45,10 @@ pub(super) struct Heard {
 pub struct RequestBundles {
     pub base: ToolBundle,
     pub requested: ToolBundle,
+    /// What the tool was called in that version, and what the request would
+    /// have it called.
+    pub base_name: String,
+    pub requested_name: String,
 }
 
 /// A tool's change requests, as this device is concerned with them.
@@ -63,6 +67,9 @@ pub struct ChangeRequestInfo {
     pub hash: OpHash,
     pub timestamp: u64,
     pub state: RequestState,
+    /// What it would have the tool called, if not as in the version it was
+    /// made on.
+    pub renames_to: Option<String>,
     /// It changes the rules of the version it was made on.
     pub changes_rules: bool,
     /// Made on an older version than the newest.
@@ -96,7 +103,10 @@ impl Tools {
             hash: request.hash,
             timestamp: request.timestamp,
             state: request.state,
-            changes_rules: base.is_some_and(|base| base.parts.rules != request.parts.rules),
+            renames_to: base
+                .filter(|base| base.name != request.name)
+                .map(|_| request.name.clone()),
+            changes_rules: base.is_some_and(|base| base.rules != request.rules),
             outdated: versions
                 .last()
                 .is_some_and(|newest| newest.hash != request.based_on),
@@ -107,8 +117,11 @@ impl Tools {
     /// The files whose contents differ between two bundles, the app's own
     /// left out, once both lists of files are on this device.
     async fn touched(&self, base: BundleHash, requested: BundleHash) -> Option<Vec<String>> {
-        let base = self.blobs.bundle_files(base).await?;
-        let requested = self.blobs.bundle_files(requested).await?;
+        let files = async |bundle| -> Option<BTreeMap<String, iroh_blobs::Hash>> {
+            let collection = self.blobs.bundle_files(bundle).await?;
+            Some(collection.iter().cloned().collect())
+        };
+        let (base, requested) = (files(base).await?, files(requested).await?);
         let paths: BTreeSet<&String> = base.keys().chain(requested.keys()).collect();
         Some(
             paths
@@ -179,16 +192,23 @@ impl Tools {
 
     /// The tool's versions as its network last said, newest first.
     pub fn tool_versions(&self, tool_id: NetworkId) -> Result<Vec<VersionInfo>, ToolsError> {
-        let running = self.record(tool_id)?.bundle_hash;
+        let record = self.record(tool_id)?;
         let heard = self.versions_heard.borrow();
         let versions = heard.get(&tool_id).map(|heard| &heard.versions[..]);
+        let versions = versions.unwrap_or_default();
+        // A version that only renames the tool has the bundle of the one
+        // before.
+        let running = versions
+            .iter()
+            .rev()
+            .find(|version| version.bundle == record.bundle_hash && version.name == record.name);
+        let running = running.map(|version| version.hash);
         Ok(versions
-            .unwrap_or_default()
             .iter()
             .rev()
             .map(|version| VersionInfo {
                 hash: version.hash,
-                running: version.bundle == running,
+                running: Some(version.hash) == running,
                 accepts: version.accepts,
             })
             .collect())
@@ -218,7 +238,7 @@ impl Tools {
 
     /// What the author tries a waiting change request with: its bundle and
     /// the version it was made on. Waits for the request's bundle to arrive,
-    /// and refuses one whose parts are not the ones it names.
+    /// and refuses one whose rules are not the ones it names.
     pub async fn change_request_bundles(
         &self,
         tool_id: NetworkId,
@@ -233,9 +253,9 @@ impl Tools {
         };
         // What is tried is what was compiled, so how its bundle lists its files
         // doesn't matter: accepting it lists them anew.
-        if checked.parts() != request.parts {
+        if checked.rules_hash() != request.rules {
             return Err(ToolsError::Refused(
-                "this change is not what it says: its parts are not the ones it names".to_string(),
+                "this change is not what it says: its rules are not the ones it names".to_string(),
             ));
         }
         let base = versions
@@ -244,25 +264,33 @@ impl Tools {
             .ok_or_else(|| {
                 ToolsError::Refused("the version it was made on is unknown".to_string())
             })?;
+        let base_name = base.name.clone();
         let base = self.bundle_arrived(&current, base.bundle).await?;
-        Ok(RequestBundles { base, requested })
+        Ok(RequestBundles {
+            base,
+            requested,
+            base_name,
+            requested_name: request.name,
+        })
     }
 
     /// Takes a waiting change request in, as the tool's author: `files`,
-    /// the request as the author tried and maybe changed it, become the
-    /// tool's newest version, for everyone. Gives the version's bundle hash.
+    /// called `name`, the request as the author tried and maybe changed it,
+    /// become the tool's newest version, for everyone. Gives the version's
+    /// bundle hash.
     pub async fn accept_change_request(
         &self,
         tool_id: NetworkId,
         change_request: OpHash,
+        name: String,
         files: ToolBundle,
     ) -> Result<BundleHash, ToolsError> {
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
         let current = self.get(tool_id).await?;
         self.waiting_request(&current, change_request).await?;
-        let next = next_version(files, &current, record.bundle_hash).await?;
-        self.publish_next(record, &current, next, Some(change_request))
+        let next = next_version(files, &name, &current, &record).await?;
+        self.publish_next(record, &current, next, name, Some(change_request))
             .await
     }
 

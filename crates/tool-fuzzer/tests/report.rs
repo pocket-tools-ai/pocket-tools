@@ -3,10 +3,10 @@
 
 use std::collections::BTreeMap;
 
-use tool::ToolBundle;
+use tool::{ToolBundle, rules, ui};
 use tool_fuzzer::report::{Report, check};
 
-const REFUSES_NOTHING: &str = "rules/topics/items/ops/check-item/validate.js";
+const REFUSES_NOTHING: &str = rules!("items/ops/check-item/validate.js");
 
 /// A shared list where `check-item` refers to an `add-item`. `check_item` is
 /// the rule that says so.
@@ -17,30 +17,26 @@ fn report_on(check_item: &str) -> Report {
 /// The same, with its `scenarios.json` if it has one.
 fn report_with(check_item: &str, scenarios: Option<&str>) -> Report {
     let mut files = BTreeMap::from([
+        (ui!("icon.svg"), "<svg/>"),
+        (rules!("items/topic.json"), r#"{ "private": false }"#),
         (
-            "view/ui/manifest.json",
-            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-        ),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "rules/topics/items/ops/add-item/schema.json",
+            rules!("items/ops/add-item/schema.json"),
             r#"{ "type": "object", "required": ["text"], "additionalProperties": false,
                 "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 200 } } }"#,
         ),
         (
-            "rules/topics/items/ops/add-item/validate.js",
+            rules!("items/ops/add-item/validate.js"),
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
         (
-            "rules/topics/items/ops/check-item/schema.json",
+            rules!("items/ops/check-item/schema.json"),
             r#"{ "type": "object", "required": ["item"], "additionalProperties": false,
                 "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128 } } }"#,
         ),
         (REFUSES_NOTHING, check_item),
     ]);
     if let Some(scenarios) = scenarios {
-        files.insert("view/scenarios.json", scenarios);
+        files.insert("scenarios.json", scenarios);
     }
     let files = files
         .into_iter()
@@ -89,7 +85,7 @@ fn what_made_up_operations_show_is_in_the_report() {
 
     assert!(!report.valid());
     assert_eq!(kinds(&report.problems), ["ran-out-of-steps"]);
-    assert_eq!(report.problems[0].at, "rules/topics/items/ops/check-item");
+    assert_eq!(report.problems[0].at, rules!("items/ops/check-item"));
 }
 
 #[test]
@@ -102,5 +98,5 @@ fn scenarios_the_rules_break_are_a_problem() {
 
     assert!(!report.valid());
     assert_eq!(kinds(&report.problems), ["scenario-refused"]);
-    assert_eq!(report.problems[0].at, "view/scenarios.json");
+    assert_eq!(report.problems[0].at, "scenarios.json");
 }

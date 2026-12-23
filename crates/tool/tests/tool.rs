@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use tool::{BundleError, GroupOp, Problem, ProblemKind, Tool, ToolBundle, ToolError};
+use tool::{
+    BundleError, GroupOp, Problem, ProblemKind, Tool, ToolBundle, ToolError, notification, rules,
+    ui,
+};
 
 const MAX_UNPACKED_BYTES: u64 = 1024 * 1024;
 
@@ -27,29 +30,19 @@ fn kinds(read: Result<Tool, ToolError>) -> Vec<ProblemKind> {
 
 fn word_list_files() -> BTreeMap<String, Vec<u8>> {
     let files = [
+        (ui!("icon.svg"), "<svg xmlns='http://www.w3.org/2000/svg'/>"),
+        (ui!("index.html"), "<!doctype html><title>Paraules</title>"),
+        (rules!("words/topic.json"), r#"{ "private": false }"#),
         (
-            "view/ui/manifest.json",
-            r#"{ "name": "Paraules", "icon": "icon.svg" }"#,
-        ),
-        (
-            "view/ui/icon.svg",
-            "<svg xmlns='http://www.w3.org/2000/svg'/>",
-        ),
-        (
-            "view/ui/index.html",
-            "<!doctype html><title>Paraules</title>",
-        ),
-        ("rules/topics/words/topic.json", r#"{ "private": false }"#),
-        (
-            "rules/topics/words/ops/add-word/schema.json",
+            rules!("words/ops/add-word/schema.json"),
             r#"{ "type": "object", "required": ["word"] }"#,
         ),
         (
-            "rules/topics/words/ops/add-word/validate.js",
+            rules!("words/ops/add-word/validate.js"),
             "export function validate(op) { return op.payload.word.length > 0; }",
         ),
         (
-            "view/notifications/words/add-word.js",
+            notification!("words/add-word.js"),
             "export function notify(op) { return { title: 'Paraules', body: op.payload.word }; }",
         ),
     ];
@@ -74,9 +67,8 @@ fn without_file(mut files: BTreeMap<String, Vec<u8>>, path: &str) -> BTreeMap<St
 }
 
 #[test]
-fn reads_manifest_topic_types_and_op_types() {
+fn reads_topic_types_and_op_types() {
     let tool = read(word_list_files()).unwrap();
-    assert_eq!(tool.manifest.name, "Paraules");
 
     let words = &tool.topic_types["words"];
     assert!(!words.private);
@@ -89,7 +81,7 @@ fn reads_manifest_topic_types_and_op_types() {
 fn reads_short_lived_message_types() {
     let tool = read(with_file(
         word_list_files(),
-        "rules/topics/words/ephemeral/typing/schema.json",
+        rules!("words/ephemeral/typing/schema.json"),
         r#"{ "type": "object", "required": ["word"] }"#,
     ))
     .unwrap();
@@ -106,7 +98,7 @@ fn reads_short_lived_message_types() {
 
     let with_script = read(with_file(
         word_list_files(),
-        "rules/topics/words/ephemeral/typing/validate.js",
+        rules!("words/ephemeral/typing/validate.js"),
         "export function validate() { return true; }",
     ));
     assert!(kinds(with_script).contains(&ProblemKind::UnexpectedFile));
@@ -115,12 +107,8 @@ fn reads_short_lived_message_types() {
 #[test]
 fn a_page_needs_no_topic_types() {
     let files = [
-        (
-            "view/ui/manifest.json",
-            r#"{ "name": "Web", "icon": "icon.svg" }"#,
-        ),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("view/ui/index.html", "<h1>Hola</h1>"),
+        (ui!("icon.svg"), "<svg/>"),
+        (ui!("index.html"), "<h1>Hola</h1>"),
     ];
     let files = files
         .into_iter()
@@ -134,18 +122,11 @@ fn changing_the_look_keeps_the_network() {
     let original = read(word_list_files()).unwrap();
     let restyled = read(with_file(
         word_list_files(),
-        "view/ui/style.css",
+        ui!("style.css"),
         "h1 { color: red }",
     ))
     .unwrap();
-    let renamed = read(with_file(
-        word_list_files(),
-        "view/ui/manifest.json",
-        r#"{ "name": "Mots", "icon": "icon.svg" }"#,
-    ))
-    .unwrap();
     assert_eq!(original.network_id(), restyled.network_id());
-    assert_eq!(original.network_id(), renamed.network_id());
 }
 
 #[test]
@@ -153,19 +134,19 @@ fn changing_the_rules_changes_the_network() {
     let original = read(word_list_files()).unwrap();
     let stricter = read(with_file(
         word_list_files(),
-        "rules/topics/words/ops/add-word/validate.js",
+        rules!("words/ops/add-word/validate.js"),
         "export function validate(op) { return op.payload.word.length > 2; }",
     ))
     .unwrap();
     let made_private = read(with_file(
         word_list_files(),
-        "rules/topics/words/topic.json",
+        rules!("words/topic.json"),
         r#"{ "private": true }"#,
     ))
     .unwrap();
     let with_notify_removed = read(without_file(
         word_list_files(),
-        "view/notifications/words/add-word.js",
+        notification!("words/add-word.js"),
     ))
     .unwrap();
     assert_ne!(original.network_id(), stricter.network_id());
@@ -209,9 +190,9 @@ fn an_oversized_zip_is_refused() {
 
 #[test]
 fn every_problem_is_named_at_once_with_where_it_is() {
-    let files = without_file(word_list_files(), "view/ui/icon.svg");
-    let files = without_file(files, "rules/topics/words/ops/add-word/validate.js");
-    let files = with_file(files, "rules/topics/words/stray.txt", "hola");
+    let files = without_file(word_list_files(), ui!("icon.svg"));
+    let files = without_file(files, rules!("words/ops/add-word/validate.js"));
+    let files = with_file(files, rules!("words/stray.txt"), "hola");
     let mut found: Vec<(String, ProblemKind)> = problems(read(files))
         .into_iter()
         .map(|problem| (problem.file, problem.kind))
@@ -221,35 +202,29 @@ fn every_problem_is_named_at_once_with_where_it_is() {
         found,
         [
             (
-                "rules/topics/words/ops/add-word".to_string(),
+                rules!("words/ops/add-word").to_string(),
                 ProblemKind::IncompleteOpType
             ),
             (
-                "rules/topics/words/stray.txt".to_string(),
+                rules!("words/stray.txt").to_string(),
                 ProblemKind::UnexpectedFile
             ),
-            (
-                "view/ui/manifest.json".to_string(),
-                ProblemKind::MissingIcon("icon.svg".to_string())
-            ),
+            (ui!("icon.svg").to_string(), ProblemKind::MissingIcon),
         ]
     );
 }
 
 #[test]
 fn an_op_type_needs_schema_and_validate() {
-    let files = without_file(
-        word_list_files(),
-        "rules/topics/words/ops/add-word/validate.js",
-    );
+    let files = without_file(word_list_files(), rules!("words/ops/add-word/validate.js"));
     assert!(kinds(read(files)).contains(&ProblemKind::IncompleteOpType));
 }
 
 #[test]
 fn a_topic_type_needs_its_config() {
-    let files = without_file(word_list_files(), "rules/topics/words/topic.json");
+    let files = without_file(word_list_files(), rules!("words/topic.json"));
     assert!(problems(read(files)).contains(&Problem {
-        file: "rules/topics/words/topic.json".to_string(),
+        file: rules!("words/topic.json").to_string(),
         kind: ProblemKind::MissingFile,
     }));
 }
@@ -258,12 +233,12 @@ fn a_topic_type_needs_its_config() {
 fn group_ops_can_be_notified_but_not_redefined() {
     let private = with_file(
         word_list_files(),
-        "rules/topics/words/topic.json",
+        rules!("words/topic.json"),
         r#"{ "private": true }"#,
     );
     let notified = with_file(
         private.clone(),
-        "view/notifications/words/add-member.js",
+        notification!("words/add-member.js"),
         "export function notify() { return { title: 'Paraules', body: 'Nova persona' }; }",
     );
     let tool = read(notified).unwrap();
@@ -273,11 +248,7 @@ fn group_ops_can_be_notified_but_not_redefined() {
             .contains_key(&GroupOp::AddMember)
     );
 
-    let redefined = with_file(
-        private,
-        "rules/topics/words/ops/add-member/schema.json",
-        "{}",
-    );
+    let redefined = with_file(private, rules!("words/ops/add-member/schema.json"), "{}");
     assert!(kinds(read(redefined)).contains(&ProblemKind::GroupOpRedefined));
 }
 
@@ -285,7 +256,7 @@ fn group_ops_can_be_notified_but_not_redefined() {
 fn group_ops_do_not_belong_in_public_topics() {
     let files = with_file(
         word_list_files(),
-        "view/notifications/words/add-member.js",
+        notification!("words/add-member.js"),
         "export function notify() { return null; }",
     );
     assert!(kinds(read(files)).contains(&ProblemKind::GroupOpInPublicTopic));
@@ -293,7 +264,7 @@ fn group_ops_do_not_belong_in_public_topics() {
 
 #[test]
 fn stray_files_under_topics_are_refused() {
-    let files = with_file(word_list_files(), "rules/topics/words/notes.txt", "hola");
+    let files = with_file(word_list_files(), rules!("words/notes.txt"), "hola");
     assert!(kinds(read(files)).contains(&ProblemKind::UnexpectedFile));
 }
 
@@ -308,8 +279,8 @@ fn paths_cannot_leave_the_tool() {
 
 #[test]
 fn the_icon_must_be_among_the_files() {
-    let files = without_file(word_list_files(), "view/ui/icon.svg");
-    assert!(kinds(read(files)).contains(&ProblemKind::MissingIcon("icon.svg".to_string())));
+    let files = without_file(word_list_files(), ui!("icon.svg"));
+    assert!(kinds(read(files)).contains(&ProblemKind::MissingIcon));
 }
 
 #[test]
@@ -317,10 +288,10 @@ fn rules_that_cannot_run_are_each_named() {
     let files = with_file(
         with_file(
             word_list_files(),
-            "rules/topics/words/ops/add-word/schema.json",
+            rules!("words/ops/add-word/schema.json"),
             r#"{ "type": "no-such-type" }"#,
         ),
-        "rules/topics/words/ops/add-word/validate.js",
+        rules!("words/ops/add-word/validate.js"),
         "export function check() { return true; }",
     );
     let problems = problems(read(files));
@@ -331,8 +302,8 @@ fn rules_that_cannot_run_are_each_named() {
     assert_eq!(
         files,
         [
-            "rules/topics/words/ops/add-word/schema.json",
-            "rules/topics/words/ops/add-word/validate.js"
+            rules!("words/ops/add-word/schema.json"),
+            rules!("words/ops/add-word/validate.js")
         ]
     );
     assert!(matches!(
@@ -349,13 +320,13 @@ fn rules_that_cannot_run_are_each_named() {
 fn a_notification_is_for_an_operation_type_the_rules_have() {
     let files = with_file(
         word_list_files(),
-        "view/notifications/words/remove-word.js",
+        notification!("words/remove-word.js"),
         "export function notify() { return null; }",
     );
     assert_eq!(
         problems(read(files)),
         [Problem {
-            file: "view/notifications/words/remove-word.js".to_string(),
+            file: notification!("words/remove-word.js").to_string(),
             kind: ProblemKind::NotifiesNothing,
         }]
     );

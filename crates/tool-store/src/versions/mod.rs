@@ -1,6 +1,7 @@
 //! A tool's versions: what its author publishes in the topic every tool has
-//! for them. Each pins a bundle by its hash and states the hash of each of
-//! its parts: the rules, the view and the mcp. Every other operation names
+//! for them. Each pins a bundle by its hash and states the hash of that
+//! bundle's rules. It says what the tool is
+//! called too, which none of its files does. Every other operation names
 //! the rules it was written under, and is validated by them once a version
 //! has them.
 //!
@@ -17,7 +18,7 @@
 pub mod store;
 
 use serde::{Deserialize, Serialize};
-use tool::{Author, BlobHash, BundleHash, OpHash, ToolParts};
+use tool::{Author, BlobHash, BundleHash, OpHash, RulesHash};
 
 pub use store::{VersionsStore, WantedBundle};
 
@@ -33,8 +34,10 @@ pub const DECLINE_OP_TYPE: &str = "decline";
 pub struct Version {
     /// The operation that published it.
     pub hash: OpHash,
+    /// What the tool is called from this version on.
+    pub name: String,
     pub bundle: BundleHash,
-    pub parts: ToolParts,
+    pub rules: RulesHash,
     /// The change request this version takes in, if it does.
     pub accepts: Option<OpHash>,
 }
@@ -47,11 +50,14 @@ pub struct ChangeRequest {
     /// Who asks.
     pub author: Author,
     pub timestamp: u64,
+    /// What they would have the tool called: as it is, unless they ask for
+    /// another name.
+    pub name: String,
     /// The whole edited bundle.
     pub bundle: BundleHash,
     /// As whoever asks says: the author checks it against the bundle before
     /// accepting.
-    pub parts: ToolParts,
+    pub rules: RulesHash,
     /// The version it was made on: the operation that published it.
     pub based_on: OpHash,
     /// As this device has seen the author's answers.
@@ -75,14 +81,16 @@ pub enum VersionOp {
     /// The tool's author publishes a version, taking in the change request
     /// `accepts` if it does.
     Version {
+        name: String,
         bundle: BundleHash,
-        parts: ToolParts,
+        rules: RulesHash,
         accepts: Option<OpHash>,
     },
     /// Anyone else asks for a change, made on the version `based_on`.
     ChangeRequest {
+        name: String,
         bundle: BundleHash,
-        parts: ToolParts,
+        rules: RulesHash,
         based_on: OpHash,
     },
     /// The author turns a change request down.
@@ -124,6 +132,14 @@ impl VersionOp {
         self.bundle().map(BlobHash::from).into_iter().collect()
     }
 
+    /// What a version or a change request has the tool called.
+    pub fn name(&self) -> Option<&str> {
+        match self {
+            VersionOp::Version { name, .. } | VersionOp::ChangeRequest { name, .. } => Some(name),
+            VersionOp::Decline { .. } => None,
+        }
+    }
+
     /// The operation it answers or was made on, which it builds on: it is
     /// validated once that one is.
     pub fn refers_to(&self) -> Option<OpHash> {
@@ -143,6 +159,8 @@ pub enum VersionRejection {
     NotTheAuthor,
     #[error("the tool's author publishes versions, and does not ask for changes")]
     AuthorAsks,
+    #[error("a tool can't be called that")]
+    NotAName,
     #[error("it is not made on a version of the tool that this device has")]
     NotBasedOnAVersion,
     #[error("it answers something that is not a waiting change request")]

@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use futures::{Stream, StreamExt};
 use serde_json::{Value, json};
-use tool::{Author, NetworkId, OpHash, ToolBundle};
+use tool::{Author, NetworkId, OpHash, ToolBundle, rules, ui};
 
 use super::Tools;
 use crate::{
@@ -33,27 +33,25 @@ pub async fn told(changes: &mut (impl Stream<Item = Vec<Changed>> + Unpin), expe
 
 /// The files of a small shopping list: `add-item` needs some text, and
 /// `remove-item` must name an item that exists.
-pub fn shopping_list(name: &str) -> BTreeMap<String, Vec<u8>> {
-    let manifest = format!(r#"{{ "name": "{name}", "icon": "icon.svg" }}"#);
+pub fn shopping_list() -> BTreeMap<String, Vec<u8>> {
     [
-        ("view/ui/manifest.json", manifest.as_str()),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("view/ui/index.html", "<h1>Hola</h1>"),
-        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
+        (ui!("icon.svg"), "<svg/>"),
+        (ui!("index.html"), "<h1>Hola</h1>"),
+        (rules!("items/topic.json"), r#"{ "private": false }"#),
         (
-            "rules/topics/items/ops/add-item/schema.json",
+            rules!("items/ops/add-item/schema.json"),
             r#"{ "type": "object", "required": ["text"] }"#,
         ),
         (
-            "rules/topics/items/ops/add-item/validate.js",
+            rules!("items/ops/add-item/validate.js"),
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
         (
-            "rules/topics/items/ops/remove-item/schema.json",
+            rules!("items/ops/remove-item/schema.json"),
             r#"{ "type": "object", "required": ["item"] }"#,
         ),
         (
-            "rules/topics/items/ops/remove-item/validate.js",
+            rules!("items/ops/remove-item/validate.js"),
             "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }",
         ),
     ]
@@ -110,7 +108,8 @@ impl Device {
         tool_node::author(&self.files.credentials().unwrap().verifying_key())
     }
 
-    /// Makes a tool from files that are nobody's: it is this device's.
+    /// Makes a tool called Compra from files that are nobody's: it is this
+    /// device's.
     pub async fn create(&self, files: BTreeMap<String, Vec<u8>>) -> NetworkId {
         let checked = self
             .tools
@@ -118,7 +117,7 @@ impl Device {
             .await
             .unwrap()
             .unwrap();
-        self.tools.install(checked).await.unwrap()
+        self.tools.install(checked, Some("Compra")).await.unwrap()
     }
 
     /// Installs the tool a link names.
@@ -129,7 +128,7 @@ impl Device {
             .await
             .unwrap();
         let checked = self.tools.check(bundle).await.unwrap().unwrap();
-        self.tools.install(checked).await.unwrap()
+        self.tools.install(checked, Some("Compra")).await.unwrap()
     }
 
     /// The link that shares the tool as this device runs it.
@@ -239,24 +238,21 @@ pub fn bundle(files: BTreeMap<String, Vec<u8>>) -> ToolBundle {
 }
 
 /// What a coding agent would hand back after "make the title say Llista".
-pub fn restyled(name: &str) -> BTreeMap<String, Vec<u8>> {
-    let mut files = shopping_list(name);
-    files.insert(
-        "view/ui/index.html".to_string(),
-        b"<h1>Llista</h1>".to_vec(),
-    );
+pub fn restyled() -> BTreeMap<String, Vec<u8>> {
+    let mut files = shopping_list();
+    files.insert(ui!("index.html").to_string(), b"<h1>Llista</h1>".to_vec());
     files
 }
 
 /// What a coding agent would hand back after "items need a quantity".
-pub fn with_quantities(name: &str) -> BTreeMap<String, Vec<u8>> {
-    let mut files = shopping_list(name);
+pub fn with_quantities() -> BTreeMap<String, Vec<u8>> {
+    let mut files = shopping_list();
     files.insert(
-        "rules/topics/items/ops/add-item/schema.json".to_string(),
+        rules!("items/ops/add-item/schema.json").to_string(),
         br#"{ "type": "object", "required": ["text", "quantity"] }"#.to_vec(),
     );
     files.insert(
-        "rules/topics/items/ops/add-item/validate.js".to_string(),
+        rules!("items/ops/add-item/validate.js").to_string(),
         b"export function validate(op) { return op.payload.text.trim().length > 0 && op.payload.quantity > 0; }"
             .to_vec(),
     );

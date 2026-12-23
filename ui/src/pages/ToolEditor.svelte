@@ -104,9 +104,9 @@
 		<div class={changing ? 'tool changing' : 'tool'}>
 			<!-- A new tool shows nothing until it is something. -->
 			{#if draft.files && !draft.begins}
-				<!-- Anew each time its files change: what the one before
-				     subscribed to and waited for ends with it. -->
-				{#key draft.files}
+				<!-- Anew each time its files or its name change: what the one
+				     before subscribed to and waited for ends with it. -->
+				{#key `${draft.files} ${draft.name}`}
 					<ToolFrame
 						{api}
 						src={toolFileUrl(`${editorId}.draft`, 'index.html')}

@@ -48,7 +48,7 @@ impl ToolBundle {
         let genesis = Genesis {
             author,
             nonce,
-            rules: self.parts().rules,
+            rules: self.rules_hash(),
         };
         let written = serde_json::to_string_pretty(&genesis).expect("a genesis is plain JSON");
         self.files.insert(
@@ -75,7 +75,7 @@ impl ToolBundle {
             layout::GENESIS_PATH.to_string(),
             previous.files()[layout::GENESIS_PATH].clone(),
         );
-        let rules = self.parts().rules;
+        let rules = self.rules_hash();
         let previous_rules = previous.rules_hash();
         for (path, contents) in previous.files() {
             if path.starts_with(HISTORY_DIR) {

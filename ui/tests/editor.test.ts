@@ -232,7 +232,7 @@ beforeEach(() => {
 				: 'question' in asked
 					? `Question: ${asked.question}`
 					: asked.kind;
-		const opening = `${request}\n\nThe tool's files now:\n- view/ui/index.html (13 bytes)`;
+		const opening = `${request}\n\nThe tool's files now:\n- index.html (13 bytes)`;
 		const begun = { instructions: 'You change a tool.', opening };
 		return { value: begun, changed: [] };
 	};
@@ -245,7 +245,7 @@ beforeEach(() => {
 		await editing;
 		return null;
 	};
-	commands.attemptListFiles = async () => '- view/ui/index.html (13 bytes)';
+	commands.attemptListFiles = async () => '- index.html (13 bytes)';
 	commands.attemptIsUnchecked = async () => true;
 	commands.attemptFailingCheck = async () => {
 		done.push('check');
@@ -329,7 +329,7 @@ test('what is typed waits for its answer in the conversation, and nothing else i
 	assert.deepEqual(sent(call), [
 		[
 			'user',
-			"Change request: Una llista\n\nThe tool's files now:\n- view/ui/index.html (13 bytes)",
+			"Change request: Una llista\n\nThe tool's files now:\n- index.html (13 bytes)",
 		],
 	]);
 });
@@ -361,15 +361,13 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 	gateway.answers = [
 		{
 			asks: 'edit_file',
-			input: { path: 'view/ui/index.html', old: 'Hola', new: 'Llista' },
+			input: { path: 'index.html', old: 'Hola', new: 'Llista' },
 		},
 		{ says: 'El títol ara diu Llista.' },
 	];
 
 	const asking = conversation.ask('change', 'que digui Llista');
-	await until('the edit is under way', () =>
-		done.includes('edit view/ui/index.html'),
-	);
+	await until('the edit is under way', () => done.includes('edit index.html'));
 
 	assert.deepEqual(said(conversation), [
 		['agent', m.editor_step_editing({ path: 'index.html' }), 'change'],
@@ -388,6 +386,7 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 			'web_search',
 			'web_fetch',
 			'start_from_template',
+			'name_tool',
 			'write_file',
 			'edit_file',
 			'delete_file',
@@ -412,6 +411,7 @@ test('a question is offered the same tools as a change, the web among them', asy
 			'web_search',
 			'web_fetch',
 			'start_from_template',
+			'name_tool',
 			'write_file',
 			'edit_file',
 			'delete_file',
@@ -523,7 +523,7 @@ test('a stopped change hangs up on the model, says so, and whoever asked is told
 	assert.deepEqual(sent(gateway.calls[1]), [
 		[
 			'user',
-			"Question: què diu?\n\nThe tool's files now:\n- view/ui/index.html (13 bytes)",
+			"Question: què diu?\n\nThe tool's files now:\n- index.html (13 bytes)",
 		],
 	]);
 });
@@ -578,7 +578,7 @@ test('whoever was refused hears whether what was missing is there, once the offe
 test('every request gets what came before whole, questions too', async () => {
 	const { conversation } = anEditor();
 	gateway.answers = [
-		{ asks: 'read_file', input: { path: 'view/ui/index.html' } },
+		{ asks: 'read_file', input: { path: 'index.html' } },
 		{ says: 'El títol ara diu Llista.' },
 		{ says: 'Diu Llista.' },
 		{ says: 'Res a canviar.' },
@@ -598,7 +598,7 @@ test('every request gets what came before whole, questions too', async () => {
 	assert.deepEqual(sent(gateway.calls[2]).slice(0, 1), [
 		[
 			'user',
-			"Change request: que el títol digui Llista\n\nThe tool's files now:\n- view/ui/index.html (13 bytes)",
+			"Change request: que el títol digui Llista\n\nThe tool's files now:\n- index.html (13 bytes)",
 		],
 	]);
 	assert.ok(
@@ -608,7 +608,7 @@ test('every request gets what came before whole, questions too', async () => {
 	);
 	assert.deepEqual(sent(gateway.calls[2]).at(-1), [
 		'user',
-		"Question: i ara què diu?\n\nThe tool's files now:\n- view/ui/index.html (13 bytes)",
+		"Question: i ara què diu?\n\nThe tool's files now:\n- index.html (13 bytes)",
 	]);
 	assert.equal(gateway.calls[3].body.messages.length, toAsk.length + 2);
 });
@@ -677,12 +677,12 @@ test('each call to the model is the one before it, with its answer and what is n
 		{
 			thinks: 'Ho llegeixo.',
 			asks: 'read_file',
-			input: { path: 'view/ui/index.html' },
+			input: { path: 'index.html' },
 		},
 		{
 			thinks: 'Ho canvio.',
 			asks: 'edit_file',
-			input: { path: 'view/ui/index.html', old: 'Hola', new: 'Llista' },
+			input: { path: 'index.html', old: 'Hola', new: 'Llista' },
 		},
 		{ thinks: 'Fet.', says: 'Fet.' },
 		{ thinks: 'Ara passa.', says: 'Ara sí.' },
@@ -757,7 +757,7 @@ test('a step of the introduction refused until someone signs in runs again once 
 		changed: true,
 		blank: false,
 		files: 'hash',
-		conflicts: ['view/ui/index.html'],
+		conflicts: ['index.html'],
 	});
 	gateway.answers = [
 		{ refuses: 401 },

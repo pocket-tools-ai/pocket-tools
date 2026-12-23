@@ -5,9 +5,7 @@ use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
 use sandbox::Script;
 
-use crate::{
-    Genesis, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, ToolParts, TopicId,
-};
+use crate::{Genesis, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, TopicId};
 
 // Group changes come from p2panda's own group rules, so a tool can react to
 // them (notify) but cannot define what they look like or when they are
@@ -111,15 +109,14 @@ pub struct OpType {
     pub notify: Option<Script>,
 }
 
-/// What a tool's files mean, read once: its manifest, the rules of its topics
+/// What a tool's files mean, read once: the rules of its topics
 /// and the files its interface is made of.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tool {
-    pub manifest: Manifest,
     pub topic_types: BTreeMap<Name, TopicType>,
     // What was written under earlier rules is still judged by them.
     pub(crate) history: BTreeMap<RulesHash, BTreeMap<Name, TopicType>>,
-    pub(crate) parts: ToolParts,
+    pub(crate) rules_hash: RulesHash,
     pub(crate) genesis: Genesis,
     pub(crate) bundle: ToolBundle,
 }
@@ -188,11 +185,7 @@ impl Tool {
     /// Today's rules: what the operations this version writes say they were
     /// written under.
     pub fn rules_hash(&self) -> RulesHash {
-        self.parts.rules
-    }
-
-    pub fn parts(&self) -> ToolParts {
-        self.parts
+        self.rules_hash
     }
 
     /// The rules with this hash: today's, or earlier ones the bundle
@@ -201,7 +194,7 @@ impl Tool {
     /// them to keep under `history/`.
     pub fn rules(&self, rules: &RulesHash) -> Option<&BTreeMap<Name, TopicType>> {
         static NO_TOPIC_TYPES: BTreeMap<Name, TopicType> = BTreeMap::new();
-        if *rules == self.parts.rules {
+        if *rules == self.rules_hash {
             return Some(&self.topic_types);
         }
         if *rules == RulesHash::of_no_files() {
@@ -266,9 +259,9 @@ impl Tool {
         self.bundle.files()
     }
 
-    /// The icon the manifest names, which every tool has.
+    /// An SVG, which every tool has.
     pub fn icon(&self) -> &[u8] {
-        let icon = self.bundle.ui_file(&self.manifest.icon);
+        let icon = self.bundle.icon();
         icon.expect("a tool compiles only with its icon")
     }
 

@@ -143,6 +143,10 @@ function toBase64(bytes) {
  */
 export const me = () => call('me');
 
+/** What the tool is called now, for wherever it shows its own name: its
+ * author can change it at any time, without changing its files. */
+export const toolName = () => call('toolName');
+
 /**
  * A URL the tool can show a blob with, for example as an `<img>` source:
  * one it stored, or one an operation names, once it is on this device. One

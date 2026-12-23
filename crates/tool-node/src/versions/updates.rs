@@ -23,8 +23,13 @@ use crate::{NodeEvent, ToolNode, ToolNodeConfig, ToolNodeError};
 pub enum Update {
     /// It runs it.
     UpToDate,
-    /// Arrived and checked: the tool it makes, and its bundle.
-    Ready { tool: Arc<Tool>, bundle: BundleHash },
+    /// Arrived and checked: the tool it makes, what it is called, and its
+    /// bundle.
+    Ready {
+        tool: Arc<Tool>,
+        name: String,
+        bundle: BundleHash,
+    },
     /// Its bundle has not arrived yet: not the author's doing.
     Later,
     /// Not a version this device can move to: it stays on the one it has,
@@ -40,8 +45,8 @@ pub enum Unsound {
     AnotherTools,
     #[error("its bundle does not list its files as the app does")]
     NotAsTheAppListsIt,
-    #[error("its parts are not the ones it names")]
-    NotThePartsItNames,
+    #[error("its rules are not the ones it names")]
+    NotTheRulesItNames,
     #[error("it does not carry the rules of the versions before it")]
     DropsEarlierRules,
 }
@@ -62,13 +67,13 @@ fn sound(
     if tool.bundle().hash() != newest.bundle {
         return Err(Unsound::NotAsTheAppListsIt);
     }
-    if tool.parts() != newest.parts {
-        return Err(Unsound::NotThePartsItNames);
+    if tool.rules_hash() != newest.rules {
+        return Err(Unsound::NotTheRulesItNames);
     }
     // Everything written so far keeps the rules it is judged by.
     if versions
         .iter()
-        .any(|version| tool.rules(&version.parts.rules).is_none())
+        .any(|version| tool.rules(&version.rules).is_none())
     {
         return Err(Unsound::DropsEarlierRules);
     }
@@ -78,7 +83,7 @@ fn sound(
 impl VersionsTopic {
     /// Looks at the versions the author published and, if the newest does
     /// not name the bundle this device runs, checks the one it names, once
-    /// it has arrived: the same tool, with the parts the version names,
+    /// it has arrived: the same tool, with the rules the version names,
     /// carrying the rules of every version before it.
     pub async fn update(&self, running: BundleHash) -> Result<Update, ToolNodeError> {
         let versions = self.list_versions()?;
@@ -110,24 +115,30 @@ impl VersionsTopic {
         }
         Ok(Update::Ready {
             tool: Arc::new(tool),
+            name: newest.name.clone(),
             bundle: newest.bundle,
         })
     }
 }
 
 impl ToolNode {
-    /// Whether the author the tool's genesis names has published exactly
-    /// this bundle: waits for the author's versions to arrive, up to
-    /// `patience`.
-    pub async fn published_by_its_author(&self, bundle: BundleHash, patience: Duration) -> bool {
+    /// What the author the tool's genesis names called it in the newest
+    /// version that is exactly this bundle; nothing if they published none.
+    /// Waits for the author's versions to arrive, up to `patience`.
+    pub async fn published_by_its_author(
+        &self,
+        bundle: BundleHash,
+        patience: Duration,
+    ) -> Option<String> {
         // Listening before the first read, so a version that arrives in
         // between is not missed.
         let mut events = self.events();
         let arrived = async {
             loop {
-                let versions = self.versions().list_versions();
-                if versions.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
-                    return true;
+                let versions = self.versions().list_versions().unwrap_or_default();
+                let mut newest_first = versions.into_iter().rev();
+                if let Some(version) = newest_first.find(|version| version.bundle == bundle) {
+                    return Some(version.name);
                 }
                 loop {
                     match events.recv().await {
@@ -136,25 +147,23 @@ impl ToolNode {
                         Ok(NodeEvent::Store(StoreEvent::VersionPublished(_)))
                         | Err(RecvError::Lagged(_)) => break,
                         Ok(_) => {}
-                        Err(RecvError::Closed) => return false,
+                        Err(RecvError::Closed) => return None,
                     }
                 }
             }
         };
-        tokio::time::timeout(patience, arrived)
-            .await
-            .unwrap_or(false)
+        tokio::time::timeout(patience, arrived).await.ok().flatten()
     }
 }
 
-/// Whether the author the tool's genesis names has published exactly this
-/// bundle, for someone who does not have the tool yet: joins its network in
-/// `passing.dir` for as long as it takes the author's versions to arrive, up
-/// to `patience`, and leaves nothing behind.
+/// What the author the tool's genesis names called this bundle, if they
+/// published exactly it, for someone who does not have the tool yet: joins its
+/// network in `passing.dir` for as long as it takes the author's versions to
+/// arrive, up to `patience`, and leaves nothing behind.
 pub async fn published_by_its_author(
     passing: ToolNodeConfig,
     patience: Duration,
-) -> Result<bool, ToolNodeError> {
+) -> Result<Option<String>, ToolNodeError> {
     let bundle = passing.tool.bundle().hash();
     let network = passing.tool.network_id();
     let (blobs, dir) = (passing.blobs.clone(), passing.dir.clone());

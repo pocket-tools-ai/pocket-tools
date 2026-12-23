@@ -7,7 +7,6 @@
 	"tool_share": "Comparteix",
 	"tool_share_title": "Comparteix {name}",
 	"tool_share_explanation": "Escaneja aquest codi amb un altre mòbil, o copia l'enllaç i envia'l a qui vulguis, perquè pugui afegir aquesta eina a la seva butxaca.",
-	"tool_broken": "Una eina que ja no funciona",
 	"tool_sharing": "Compartint l'eina…",
 	"tool_share_failed": "No s'ha pogut compartir l'eina",
 	"tool_save_file": "Exporta",
@@ -126,5 +125,8 @@
 	"account_no_gateway": "Aquesta versió no fa eines parlant.",
 	"account_failed": "No s'ha pogut llegir el teu compte ({why}).",
 	"account_try_again": "Torna-ho a provar",
-	"plan_see_account": "El teu compte"
+	"plan_see_account": "El teu compte",
+	"install_name": "Nom de l'eina",
+	"change_request_renames": "Es diria «{name}»",
+	"editor_step_naming": "Posant-li «{name}»…"
 }

@@ -1,5 +1,6 @@
 pub mod api;
 mod bundle;
+mod called;
 mod checks;
 mod compile;
 mod ids;
@@ -7,19 +8,16 @@ mod operations;
 mod rules;
 
 pub use bundle::{
-    BundleError, Manifest, ToolBundle,
-    layout::{
-        AGENTS_PATH, GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, MCP_DIR, RULES_DIR, SCENARIOS_PATH,
-        UI_DIR, VIEW_DIR, is_kept_by_the_app, is_plain_relative_path,
-    },
+    BundleError, ToolBundle,
+    layout::{GENESIS_PATH, HISTORY_DIR, is_kept_by_the_app, is_plain_relative_path},
     lineage::Genesis,
-    parts::{BundleEntry, ToolParts, in_its_collection, is_a_collection},
+    paths::{op_type_path, ui_path},
 };
+pub use called::tool_name;
 pub use checks::playground::Playground;
 pub use compile::problems::{Problem, ProblemKind, ToolError};
 pub use ids::{
-    Author, BlobHash, BundleHash, GenesisNonce, LogId, McpHash, NetworkId, OpHash, RulesHash,
-    TopicId, ViewHash,
+    Author, BlobHash, BundleHash, GenesisNonce, LogId, NetworkId, OpHash, RulesHash, TopicId,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},

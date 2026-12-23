@@ -78,33 +78,29 @@ mod tests {
 
     use crate::{
         Author, GroupOp, InvalidReference, MissingOp, NoContext, OpHash, Rejection, RulesHash,
-        Tool, TopicContext, Unanswered, UnknownOpType, WrittenOp,
+        Tool, TopicContext, Unanswered, UnknownOpType, WrittenOp, notification, rules, ui,
     };
 
     /// A list of words, where `mark-learned` refers to an `add-word`.
     fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
         let topic_config = format!(r#"{{ "private": {private} }}"#);
         let base = [
+            (ui!("icon.svg"), "<svg/>"),
+            (rules!("words/topic.json"), topic_config.as_str()),
             (
-                "view/ui/manifest.json",
-                r#"{ "name": "Paraules", "icon": "icon.svg" }"#,
-            ),
-            ("view/ui/icon.svg", "<svg/>"),
-            ("rules/topics/words/topic.json", topic_config.as_str()),
-            (
-                "rules/topics/words/ops/add-word/schema.json",
+                rules!("words/ops/add-word/schema.json"),
                 r#"{ "type": "object", "required": ["word"], "properties": { "word": { "type": "string" } }, "additionalProperties": false }"#,
             ),
             (
-                "rules/topics/words/ops/add-word/validate.js",
+                rules!("words/ops/add-word/validate.js"),
                 "export function validate(op) { return op.payload.word.trim().length > 0; }",
             ),
             (
-                "rules/topics/words/ops/mark-learned/schema.json",
+                rules!("words/ops/mark-learned/schema.json"),
                 r#"{ "type": "object", "required": ["word"] }"#,
             ),
             (
-                "rules/topics/words/ops/mark-learned/validate.js",
+                rules!("words/ops/mark-learned/validate.js"),
                 "export function validate(op, ctx) { return ctx.get(op.payload.word).type === 'add-word'; }",
             ),
         ];
@@ -243,11 +239,11 @@ mod tests {
     fn validate_sees_no_hash_or_timestamp_of_any_operation() {
         let peeking = [
             (
-                "rules/topics/words/ops/peek/schema.json",
+                rules!("words/ops/peek/schema.json"),
                 r#"{ "type": "object", "required": ["word"] }"#,
             ),
             (
-                "rules/topics/words/ops/peek/validate.js",
+                rules!("words/ops/peek/validate.js"),
                 "export function validate(op, ctx) {
                     const seen = [op, ctx.get(op.payload.word), ...ctx.getLog(op.payload.word, 1)];
                     return seen.every(each => each.author !== undefined
@@ -263,7 +259,7 @@ mod tests {
     #[test]
     fn no_operation_is_a_group_change() {
         let notified = [(
-            "view/notifications/words/add-member.js",
+            notification!("words/add-member.js"),
             "export function notify() { return null; }",
         )];
         for tool in [word_list(true, &[]), word_list(true, &notified)] {

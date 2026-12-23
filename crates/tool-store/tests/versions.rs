@@ -12,6 +12,7 @@ use fixtures::whole_logs;
 use serde_json::json;
 use tool::{
     Author, BundleHash, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp,
+    rules, ui,
 };
 use tool_store::{
     Database, OwnPreviousOp, ReceivedOp, ReceivedVersionOp, Rejection, RequestState, StoreError,
@@ -47,24 +48,20 @@ fn edited_bundle() -> BundleHash {
 
 fn list_files(validate: &str, title: &str) -> BTreeMap<String, Vec<u8>> {
     [
+        (ui!("icon.svg"), "<svg/>"),
+        (ui!("index.html"), title),
+        (rules!("items/topic.json"), r#"{ "private": false }"#),
         (
-            "view/ui/manifest.json",
-            r#"{ "name": "Llista", "icon": "icon.svg" }"#,
-        ),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("view/ui/index.html", title),
-        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "rules/topics/items/ops/add-item/schema.json",
+            rules!("items/ops/add-item/schema.json"),
             r#"{ "type": "object", "required": ["text"] }"#,
         ),
-        ("rules/topics/items/ops/add-item/validate.js", validate),
+        (rules!("items/ops/add-item/validate.js"), validate),
         (
-            "rules/topics/items/ops/remove-item/schema.json",
+            rules!("items/ops/remove-item/schema.json"),
             r#"{ "type": "object", "required": ["item"] }"#,
         ),
         (
-            "rules/topics/items/ops/remove-item/validate.js",
+            rules!("items/ops/remove-item/validate.js"),
             "export function validate(op, ctx) { return ctx.get(op.payload.item).type === 'add-item'; }",
         ),
     ]
@@ -130,8 +127,9 @@ fn in_versions(hash: &str, by: &str, seq: u64, op: VersionOp) -> ReceivedVersion
 
 fn version_of(tool: &Tool) -> VersionOp {
     VersionOp::Version {
+        name: "Compra".to_string(),
         bundle: tool.bundle().hash(),
-        parts: tool.parts(),
+        rules: tool.rules_hash(),
         accepts: None,
     }
 }
@@ -143,8 +141,9 @@ fn version(hash: &str, by: &str, seq: u64, tool: &Tool) -> ReceivedVersionOp {
 /// A version of `tool` that takes in the change request called `request`.
 fn accepting(hash: &str, seq: u64, tool: &Tool, request: &str) -> ReceivedVersionOp {
     let accepting = VersionOp::Version {
+        name: "Compra".to_string(),
         bundle: tool.bundle().hash(),
-        parts: tool.parts(),
+        rules: tool.rules_hash(),
         accepts: Some(op_hash(request)),
     };
     in_versions(hash, AUTHOR, seq, accepting)
@@ -218,8 +217,9 @@ fn only_the_author_publishes_versions() {
 fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
     let with_rules = |hash: &str, seq: u64, rules: &Tool| {
         let version = VersionOp::Version {
+            name: "Compra".to_string(),
             bundle: first().bundle().hash(),
-            parts: rules.parts(),
+            rules: rules.rules_hash(),
             accepts: None,
         };
         in_versions(hash, AUTHOR, seq, version)
@@ -407,7 +407,7 @@ fn a_new_look_changes_nothing_about_the_data() {
         .unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
     let versions = store.versions.published().unwrap();
-    assert_eq!(versions[0].parts.rules, versions[1].parts.rules);
+    assert_eq!(versions[0].rules, versions[1].rules);
 }
 
 #[test]
@@ -497,8 +497,9 @@ fn rules_that_were_replaced_do_not_come_back() {
         .compile();
     assert!(came_back.is_err());
     let again = VersionOp::Version {
+        name: "Compra".to_string(),
         bundle: edited_bundle(),
-        parts: first().parts(),
+        rules: first().rules_hash(),
         accepts: None,
     };
     store
@@ -516,8 +517,9 @@ fn rules_that_were_replaced_do_not_come_back() {
     ));
     // The rules it has now, with another look, are no change of rules.
     let restyled = VersionOp::Version {
+        name: "Compra".to_string(),
         bundle: edited_bundle(),
-        parts: stricter().parts(),
+        rules: stricter().rules_hash(),
         accepts: None,
     };
     assert!(
@@ -529,14 +531,15 @@ fn rules_that_were_replaced_do_not_come_back() {
     release(&fresh, "v3", 2, &stricter());
     let published = fresh.versions.published().unwrap();
     assert_eq!(published.len(), 3);
-    assert_eq!(published[1].parts.rules, published[2].parts.rules);
+    assert_eq!(published[1].rules, published[2].rules);
 }
 
 /// The change `by` asks for, made on the version called `based_on`.
 fn change_request(hash: &str, by: &str, seq: u64, based_on: &str) -> ReceivedVersionOp {
     let request = VersionOp::ChangeRequest {
+        name: "Compra".to_string(),
         bundle: edited_bundle(),
-        parts: first().parts(),
+        rules: first().rules_hash(),
         based_on: op_hash(based_on),
     };
     ReceivedVersionOp {
@@ -581,8 +584,9 @@ fn anyone_but_the_author_asks_for_changes() {
 
     // Before anything is signed, too.
     let on = |based_on: &str| VersionOp::ChangeRequest {
+        name: "Compra".to_string(),
         bundle: edited_bundle(),
-        parts: first().parts(),
+        rules: first().rules_hash(),
         based_on: op_hash(based_on),
     };
     let ferran = author("ferran");
@@ -747,7 +751,7 @@ fn a_topic_type_the_rules_dropped_can_not_be_opened() {
 
     let mut renamed = list_files(ANY_TEXT, "<h1>Hola</h1>");
     for path in list_files(ANY_TEXT, "").keys() {
-        if let Some(rest) = path.strip_prefix("rules/topics/items/") {
+        if let Some(rest) = path.strip_prefix(rules!("items/")) {
             let contents = renamed.remove(path).unwrap();
             renamed.insert(format!("rules/topics/things/{rest}"), contents);
         }

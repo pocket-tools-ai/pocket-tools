@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use crate::{
-    Author, OpHash, OpTypeLookup, Playground, Problem, ProblemKind, SCENARIOS_PATH, Tool, WrittenOp,
+    Author, OpHash, OpTypeLookup, Playground, Problem, ProblemKind, Tool, WrittenOp,
+    bundle::paths::SCENARIOS_PATH,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -37,7 +38,7 @@ impl Tool {
     /// before it is installed, not on every tool a device runs: a device
     /// judges operations by the rules alone.
     pub fn check_scenarios(&self) -> Vec<Problem> {
-        let Some(file) = self.files().get(SCENARIOS_PATH) else {
+        let Some(file) = self.bundle().scenarios() else {
             return Vec::new();
         };
         let checks: Map<String, Value> = match serde_json::from_slice(file) {

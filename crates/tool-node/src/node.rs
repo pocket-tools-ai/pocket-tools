@@ -30,6 +30,9 @@ const NETWORK_DATABASE: &str = "network.db";
 
 pub struct ToolNodeConfig {
     pub tool: Arc<Tool>,
+    /// What this device knows it is called, until its author's versions
+    /// arrive.
+    pub name: String,
     pub credentials: Credentials,
     /// Every tool on the device shares them.
     pub blobs: Blobs,
@@ -45,6 +48,7 @@ pub struct ToolNodeConfig {
 /// step with the relay. Everything it receives, from peers or the relay, goes
 /// through the tool's rules before anyone sees it.
 pub struct ToolNode {
+    name: String,
     p2panda: Arc<p2panda::Node>,
     credentials: Credentials,
     pub(crate) store: ToolStore,
@@ -127,6 +131,7 @@ impl ToolNode {
     pub async fn open(config: ToolNodeConfig) -> Result<Self, ToolNodeError> {
         let ToolNodeConfig {
             tool,
+            name,
             credentials,
             blobs,
             relays,
@@ -181,6 +186,7 @@ impl ToolNode {
         let dialing_authors =
             iroh_relay.map(|url| dial_authors(p2panda.clone(), url, me, store.clone()));
         let node = ToolNode {
+            name,
             p2panda,
             credentials,
             store,
@@ -226,6 +232,13 @@ impl ToolNode {
         self.store.tool()
     }
 
+    /// What its author's newest version has it called, or, until one
+    /// arrives, what this device knew it as.
+    pub fn name(&self) -> String {
+        let newest = self.store.versions.name();
+        newest.ok().flatten().unwrap_or_else(|| self.name.clone())
+    }
+
     pub fn versions(&self) -> &VersionsTopic {
         &self.versions
     }
@@ -269,7 +282,7 @@ impl ToolNode {
                 return Ok(match self.store.notification(topic_id, &op, &me)? {
                     Ok(notification) => notification,
                     Err(failed) => {
-                        log::warn!("{} {failed}", self.tool().manifest.name);
+                        log::warn!("{} {failed}", self.name());
                         None
                     }
                 });
@@ -384,7 +397,7 @@ impl ToolNode {
                     shown.extend(notification.map(|notification| (logged.op.hash, notification)))
                 }
                 // The tool's to fix: the operation stands, unannounced.
-                Err(failed) => log::warn!("{} {failed}", self.tool().manifest.name),
+                Err(failed) => log::warn!("{} {failed}", self.name()),
             }
         }
         Ok(shown)

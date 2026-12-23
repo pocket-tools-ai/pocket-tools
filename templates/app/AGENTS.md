@@ -4,7 +4,7 @@ What an eina de butxaca is, its files and rules and the tool API are in the
 guide: the one the app's tool editor gave you, or outside the app
 https://einesdebutxaca.cat/agents.md. This file says how this kind of tool
 is built. The page's files (`index.html`, `app.js`, `style.css`, `lib/`) are
-in `view/ui/`, and the rules in `rules/topics/`.
+in `ui/`, and the rules in `rules/topics/`.
 
 Lists, trackers and everyday tools with a top navbar, built for a phone
 screen first.

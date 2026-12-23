@@ -29,14 +29,14 @@
 	};
 
 	// A file as whoever changes the tool knows it: the page's files are in
-	// view/ui/, and the app serves a render's in a folder of its own,
+	// ui/, and the app serves a render's in a folder of its own,
 	// wherever it serves tools from.
 	function inTool(url) {
 		try {
 			const parts = new URL(url).pathname.split('/');
 			const folder = parts.findIndex(part => part.endsWith('.render'));
 			const path = folder === -1 ? '' : parts.slice(folder + 1).join('/');
-			return path ? `view/ui/${path}` : url;
+			return path ? `ui/${path}` : url;
 		} catch {
 			return String(url ?? '');
 		}

@@ -121,8 +121,6 @@ macro_rules! hash_type {
 hash_type!(BundleHash);
 hash_type!(BlobHash);
 hash_type!(RulesHash);
-hash_type!(ViewHash);
-hash_type!(McpHash);
 hash_type!(NetworkId);
 hash_type!(TopicId);
 hash_type!(OpHash);

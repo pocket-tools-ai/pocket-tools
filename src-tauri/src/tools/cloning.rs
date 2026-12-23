@@ -6,9 +6,9 @@
 
 use std::sync::Arc;
 
-use tool::{NetworkId, Tool, ToolBundle};
+use tool::{NetworkId, tool_name};
 
-use super::{Tools, ToolsError, kept_name, off_the_runtime};
+use super::{Tools, ToolsError, off_the_runtime};
 
 impl Tools {
     /// Clones the tool as a new one called `name`; gives the clone's id.
@@ -17,24 +17,14 @@ impl Tools {
         tool_id: NetworkId,
         name: &str,
     ) -> Result<NetworkId, ToolsError> {
-        let name = kept_name(name)
+        let name = tool_name(name)
             .ok_or_else(|| ToolsError::Refused("a clone needs a name".to_string()))?;
         let _changing = self.changing.lock().await;
         let original = self.get(tool_id).await?;
-        let clone = self.made_here(renamed(&original, &name)?)?;
+        let clone = self.made_here(original.bundle().clone())?;
         let clone = Arc::new(off_the_runtime(move || Ok(clone.compile()?)).await?);
-        self.begin(clone).await
+        self.begin(clone, name).await
     }
-}
-
-/// The tool's files with another name in the manifest.
-fn renamed(tool: &Tool, name: &str) -> Result<ToolBundle, ToolsError> {
-    let mut files = tool.files().clone();
-    let mut manifest = tool.manifest.clone();
-    manifest.name = name.to_string();
-    let manifest = serde_json::to_vec_pretty(&manifest).map_err(std::io::Error::other)?;
-    files.insert(tool::MANIFEST_PATH.to_string(), manifest);
-    Ok(ToolBundle::new(files)?)
 }
 
 #[cfg(test)]

@@ -3,24 +3,11 @@ use std::{collections::BTreeMap, sync::LazyLock};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::parts::rules_hash;
-use crate::{Manifest, Name, Problem, ProblemKind, RulesHash};
+use super::paths::{AGENTS_PATH, ICON_PATH, NOTIFICATIONS_DIR, SCENARIOS_PATH, UI_DIR};
+use crate::{Name, Problem, ProblemKind, RulesHash};
 
 /// What judges operations, the same for everyone who has the tool.
-pub const RULES_DIR: &str = "rules/";
-/// What the person sees, and what goes with it.
-pub const VIEW_DIR: &str = "view/";
-/// What other tools may ask this one.
-pub const MCP_DIR: &str = "mcp/";
-/// The files the tool's page is made of: what its frame can load.
-pub const UI_DIR: &str = "view/ui/";
-const NOTIFICATIONS_DIR: &str = "view/notifications/";
-/// How the tool is built, for whoever changes it next.
-pub const AGENTS_PATH: &str = "view/AGENTS.md";
-// Not among the rules, though it is about them: a tool that says more of
-// what it means still has the same ones.
-pub const SCENARIOS_PATH: &str = "view/scenarios.json";
-pub const MANIFEST_PATH: &str = "view/ui/manifest.json";
+pub(crate) const RULES_DIR: &str = "rules/";
 /// What the tool is from the day it is made; see `Genesis`.
 pub const GENESIS_PATH: &str = "genesis.json";
 /// Inside a set of rules.
@@ -57,30 +44,14 @@ pub(crate) struct TopicTypeFiles {
     pub(crate) ephemeral_schemas: BTreeMap<Name, Value>,
 }
 
-/// The manifest, if it can be read; what can't, or has no icon, goes into
-/// `problems`.
-pub(crate) fn manifest(
-    files: &BTreeMap<String, Vec<u8>>,
-    problems: &mut Vec<Problem>,
-) -> Option<Manifest> {
-    let manifest = match parse_json::<Manifest>(files, MANIFEST_PATH) {
-        Ok(manifest) => manifest,
-        Err(kind) => {
-            problems.push(Problem::new(MANIFEST_PATH, kind));
-            return None;
-        }
-    };
-    if !files.contains_key(&format!("{UI_DIR}{}", manifest.icon)) {
-        problems.push(Problem::new(
-            MANIFEST_PATH,
-            ProblemKind::MissingIcon(manifest.icon.clone()),
-        ));
-    }
-    Some(manifest)
+/// Every tool has an icon.
+pub(crate) fn missing_icon(files: &BTreeMap<String, Vec<u8>>) -> Option<Problem> {
+    let missing = !files.contains_key(ICON_PATH);
+    missing.then(|| Problem::new(ICON_PATH, ProblemKind::MissingIcon))
 }
 
 /// Whether a tool has a place for the file. What is under `rules/topics/`,
-/// `view/notifications/` and `history/` is looked at apart, file by file.
+/// `notifications/` and `history/` is looked at apart, file by file.
 fn has_a_place(path: &str) -> bool {
     path == GENESIS_PATH
         || path == AGENTS_PATH
@@ -108,6 +79,19 @@ pub(crate) fn rules_files(files: &BTreeMap<String, Vec<u8>>) -> BTreeMap<String,
             Some((path.strip_prefix(RULES_DIR)?.to_string(), contents.clone()))
         })
         .collect()
+}
+
+/// The hash of a set of rules, from its files by their paths inside it.
+pub(crate) fn rules_hash(rules: &BTreeMap<String, Vec<u8>>) -> RulesHash {
+    let mut hasher = blake3::Hasher::new();
+    for (path, contents) in rules {
+        // Length prefixes keep ("ab", "c") and ("a", "bc") apart.
+        hasher.update(&(path.len() as u64).to_le_bytes());
+        hasher.update(path.as_bytes());
+        hasher.update(&(contents.len() as u64).to_le_bytes());
+        hasher.update(contents);
+    }
+    hasher.finalize().into()
 }
 
 /// Each topic type's files in a set of rules, sorted by what they are.
@@ -139,7 +123,7 @@ pub(crate) struct NotificationFile {
     pub(crate) source: String,
 }
 
-/// Every `view/notifications/<topic type>/<operation type>.js`.
+/// Every `notifications/<topic type>/<operation type>.js`.
 pub(crate) fn notifications(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,

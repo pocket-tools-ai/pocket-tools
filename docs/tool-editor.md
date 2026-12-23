@@ -73,11 +73,12 @@ voice model reaches the coding model through exactly two typed calls:
 So the app knows, before the coding model has done anything, whether the
 tool is about to change.
 
-A third call never reaches the coding model: **`name_tool(name)`** writes
-`name` in the draft's `view/ui/manifest.json` at once; it is the only way to rename a
-tool in the editor, which shows no name. A name given while a change runs is
-written once the change is over. Since a name changes without the coding
-model, a tool that shows its own name reads it from its page's `manifest.json`.
+A third call never reaches the coding model: **`name_tool(name)`** gives the
+draft another name at once. The coding model has a `name_tool` of its own, for
+a request that asks for a name and for a new tool's first change. A name given
+while a change runs stays, whatever the change calls it. The name is in none
+of the draft's files, so a tool that shows its own asks the app for it
+(`toolName()`), and the draft shows anew when it changes.
 
 While a change runs the microphone is not listened to. **Stop** is the only
 way to interrupt it, and it throws away whatever the change had done so far:
@@ -190,13 +191,13 @@ refused once the tool is anything other than blank.
 
 The app says nothing about how a tool is built beyond what is true of every
 tool (`crates/tool-editor/src/instructions.md`: the files, the rules, the
-tool API, the frame). Each template says the rest in its `view/AGENTS.md`, which
+tool API, the frame). Each template says the rest in its `AGENTS.md`, which
 stays in the tool for whoever changes it next, and the coding model is told
 to read it first and keep it true.
 
-The app serves a tool nothing but the files in its `view/ui/`, the tool API
+The app serves a tool nothing but the files in its `ui/`, the tool API
 (`__api.js`) and its blobs.
-A tool carries the libraries it uses in its own `view/ui/lib/`, Framework7
+A tool carries the libraries it uses in its own `ui/lib/`, Framework7
 included: the `app` template's copy weighs about 1.5 MB. So a tool keeps
 looking as it was made whatever Framework7 the app moves to. The one thing
 the app passes is the look chosen in it, in the frame's address as

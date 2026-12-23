@@ -78,14 +78,14 @@ pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri_path: &str) -> Re
 #[cfg(test)]
 mod tests {
     use tauri::http::header;
-    use tool::{BlobHash, NetworkId};
+    use tool::{BlobHash, NetworkId, rules};
 
     use super::*;
     use crate::tools::test_device::{Device, MemRelay, shopping_list};
 
     async fn with_tool() -> (Device, NetworkId) {
         let device = Device::new(&MemRelay::default()).await;
-        let compra = device.create(shopping_list("Compra")).await;
+        let compra = device.create(shopping_list()).await;
         (device, compra)
     }
 
@@ -101,7 +101,7 @@ mod tests {
         assert_eq!(response.body().as_slice(), b"<h1>Hola</h1>");
         // Its page's alone: what else is in its bundle is not the page's to
         // read.
-        for path in ["rules/topics/items/topic.json", "genesis.json"] {
+        for path in [rules!("items/topic.json"), "genesis.json"] {
             let elsewhere = respond(&device, &format!("/{compra}/{path}")).await;
             assert_eq!(elsewhere.status(), StatusCode::NOT_FOUND);
         }

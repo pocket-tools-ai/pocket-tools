@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use tool::{ToolBundle, is_kept_by_the_app};
+use tool::{ToolBundle, is_kept_by_the_app, tool_name};
 
 use crate::{
     check::check,
@@ -34,6 +34,9 @@ pub enum Request<'a> {
     Describe {
         base: &'a ToolBundle,
         requested: &'a ToolBundle,
+        /// What it was called and what they would call it, if they would
+        /// have it called something else.
+        renamed: Option<(&'a str, &'a str)>,
     },
     /// Bring a change request's side of each conflicting file into the
     /// draft, keeping what changed in the tool since.
@@ -53,6 +56,8 @@ pub enum AttemptError {
     Text(#[from] TextError),
     #[error("this is a question: nothing can change while it is answered")]
     AQuestion,
+    #[error("a tool can't be called that")]
+    NotAName,
     #[error("the tool is no longer blank: change it as it is, file by file")]
     NoLongerBlank,
     #[error("that would make the tool {0} bytes; it may weigh {MAX_DRAFT_BYTES}")]
@@ -62,6 +67,8 @@ pub enum AttemptError {
 pub struct Attempt {
     mode: Mode,
     files: ToolBundle,
+    /// What the tool is to be called, if this names it.
+    name: Option<String>,
     /// Nothing changed since the check last passed, or since the request
     /// began.
     checked: bool,
@@ -115,8 +122,17 @@ impl Request<'_> {
                 asked
             }
             Request::Question(question) => format!("Question: {question}"),
-            Request::Describe { base, requested } => {
+            Request::Describe {
+                base,
+                requested,
+                renamed,
+            } => {
                 let mut asked = String::from(DESCRIBE);
+                if let Some((was, asks)) = renamed {
+                    asked.push_str(&format!(
+                        "\n\n## The tool's name\n\nAs it was: {was}\n\nAs they would have it: {asks}"
+                    ));
+                }
                 let (was, asks) = (base.files(), requested.files());
                 let paths: BTreeSet<&String> = was.keys().chain(asks.keys()).collect();
                 for path in paths.into_iter().filter(|path| !is_kept_by_the_app(path)) {
@@ -154,14 +170,10 @@ fn started_from_template(
     if !templates::is_blank(blank) {
         return Err(AttemptError::NoLongerBlank);
     }
-    let mut files = template.files();
-    for naming in templates::NAMING {
-        match blank.files().get(naming) {
-            Some(kept) => files.insert(naming.to_string(), kept.clone()),
-            None => files.remove(naming),
-        };
-    }
-    Ok(ToolBundle::new(files).expect("a template's paths are plain"))
+    let icon = blank.icon().expect("a blank tool has its icon");
+    let icon = String::from_utf8_lossy(icon).into_owned();
+    let files = ToolBundle::new(template.files()).expect("a template's paths are plain");
+    Ok(files.with_icon(icon))
 }
 
 impl Attempt {
@@ -172,6 +184,7 @@ impl Attempt {
         let attempt = Attempt {
             mode: request.mode(),
             files: draft.files().clone(),
+            name: None,
             checked: true,
             began: draft.began.clone(),
         };
@@ -199,10 +212,19 @@ impl Attempt {
         self.files = started_from_template(&self.files, template)?;
         self.checked = false;
         Ok(format!(
-            "The tool is now a copy of the {} template. Read view/AGENTS.md before changing it. Its files:\n{}",
+            "The tool is now a copy of the {} template. Read AGENTS.md before changing it. Its files:\n{}",
             template.folder(),
             listing(&self.files)
         ))
+    }
+
+    /// Calls the tool `name`, for everyone who has it. Answers the name as
+    /// it was kept.
+    pub fn name_tool(&mut self, name: &str) -> Result<String, AttemptError> {
+        self.changes()?;
+        let name = tool_name(name).ok_or(AttemptError::NotAName)?;
+        self.name = Some(name.clone());
+        Ok(name)
     }
 
     /// The file is written whether it is new or replaces one.
@@ -247,6 +269,11 @@ impl Attempt {
         &self.files
     }
 
+    /// What the tool is to be called, if this names it.
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+
     pub fn is_unchecked(&self) -> bool {
         !self.checked
     }
@@ -271,10 +298,11 @@ impl Attempt {
         Ok((!self.checked).then(|| format!("{CHECK_FAILS}\n{told}")))
     }
 
-    /// The request finished: its files become the draft's. Says whether the
+    /// The request finished: its files, and the name if it gave one, become
+    /// the draft's. Says whether the
     /// draft is other than before.
     pub fn commit(&self, draft: &mut Draft) -> bool {
-        draft.becomes(self.files.clone())
+        draft.becomes(self.name(), self.files.clone())
     }
 }
 

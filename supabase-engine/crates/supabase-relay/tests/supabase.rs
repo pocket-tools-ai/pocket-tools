@@ -19,7 +19,7 @@ use p2panda_core::Body;
 use reqwest::StatusCode;
 use serde_json::json;
 use supabase_relay::{BlobRefusal, Supabase, SupabaseError};
-use tool::{Author, BlobHash, GenesisNonce, NetworkId, Tool, ToolBundle, TopicId};
+use tool::{Author, BlobHash, GenesisNonce, NetworkId, Tool, ToolBundle, TopicId, rules, ui};
 use tool_node::{
     Blobs, Credentials, ToolNode, ToolNodeConfig,
     testing::{ops_in, until},
@@ -436,18 +436,14 @@ async fn a_push_longer_than_one_request_is_kept_whole() {
 
 fn list_tool_of(author: Author) -> Arc<Tool> {
     let files = [
+        (ui!("icon.svg"), "<svg/>"),
+        (rules!("items/topic.json"), r#"{ "private": false }"#),
         (
-            "view/ui/manifest.json",
-            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-        ),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "rules/topics/items/ops/add-item/schema.json",
+            rules!("items/ops/add-item/schema.json"),
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         ),
         (
-            "rules/topics/items/ops/add-item/validate.js",
+            rules!("items/ops/add-item/validate.js"),
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
     ];
@@ -473,11 +469,12 @@ async fn open_list(
 ) -> (ToolNode, Blobs) {
     let author = tool_node::author(&author.verifying_key());
     let tool = list_tool_of(author);
-    let parts = tool.parts();
+    let rules = tool.rules_hash();
     let blobs = Blobs::open(&dir.join("blobs")).await.unwrap();
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
     blobs.keep_running(tool.network_id(), bundle).await.unwrap();
     let node = ToolNode::open(ToolNodeConfig {
+        name: "Compra".to_string(),
         tool,
         credentials: credentials.clone(),
         blobs: blobs.clone(),
@@ -489,7 +486,7 @@ async fn open_list(
     .unwrap();
     if node.author() == author {
         node.versions()
-            .publish_version(bundle, parts, None)
+            .publish_version("Compra".to_string(), bundle, rules, None)
             .await
             .unwrap();
     }

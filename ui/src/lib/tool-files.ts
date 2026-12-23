@@ -1,13 +1,22 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 
+// Where a tool's page is among its files, as crates/tool/src/bundle/paths.rs
+// has it.
+const PAGE = 'ui/';
+
+/** The path among the tool's files of one of its page's. */
+export const uiPath = (path: string) => `${PAGE}${path}`;
+
 /** A tool's file as people are shown it, without the folders every tool
  * has. */
 export function shownPath(path: string) {
-	return path.replace(/^(view\/ui|view|rules)\//, '');
+	for (const folder of [PAGE, 'rules/'])
+		if (path.startsWith(folder)) return path.slice(folder.length);
+	return path;
 }
 
 /** `folder` is a tool's id, or an editor's draft or render: what is
- * served of either is the page's files, by their paths in its `view/ui/`. */
+ * served of either is the page's files, by their paths in it. */
 export function toolFileUrl(folder: string, path: string) {
 	// convertFileSrc would encode the slashes of a path, so it only gives
 	// the platform's way of writing the scheme's root.

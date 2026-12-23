@@ -71,7 +71,7 @@ fn accept(
     let versions = store.versions.published().ok()?;
     versions
         .iter()
-        .find(|version| version.parts.rules == body.rules)?;
+        .find(|version| version.rules == body.rules)?;
     store
         .validate_ephemeral(
             &body.rules,

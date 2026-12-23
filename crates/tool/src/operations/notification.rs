@@ -68,7 +68,7 @@ impl Tool {
     /// What a valid operation should show as a notification, if anything. `me`
     /// lets the tool treat this device's own operations differently.
     // A notification is how this device shows what was written, as the
-    // tool's pages are: it is the view's notification that says, whatever the
+    // tool's pages are: it is the notification that says, whatever the
     // rules the operation was written under, and it may read the hash and
     // timestamp the signature gave the operation.
     pub fn notify(

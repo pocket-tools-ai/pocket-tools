@@ -1,7 +1,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use serde_json::{Value, json};
-use tool::{Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId};
+use tool::{Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId, rules, ui};
 use tool_editor::{Draft, StandIn, blank};
 use tool_node::NodeEvent;
 use tool_store::{Call, Database, StoreEvent, ToolStore};
@@ -29,28 +29,24 @@ fn call(stand_in: &mut StandIn, method: &str, args: &[Value]) -> Result<Value, S
 
 fn files(validate: &str) -> ToolBundle {
     let files = [
+        (ui!("icon.svg"), "<svg/>"),
+        (rules!("items/topic.json"), r#"{ "private": false }"#),
         (
-            "view/ui/manifest.json",
-            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-        ),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "rules/topics/items/ops/add-item/schema.json",
+            rules!("items/ops/add-item/schema.json"),
             r#"{ "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] }"#,
         ),
-        ("rules/topics/items/ops/add-item/validate.js", validate),
+        (rules!("items/ops/add-item/validate.js"), validate),
         (
-            "rules/topics/items/ephemeral/typing/schema.json",
+            rules!("items/ephemeral/typing/schema.json"),
             r#"{ "type": "object", "required": ["who"] }"#,
         ),
-        ("rules/topics/secrets/topic.json", r#"{ "private": true }"#),
+        (rules!("secrets/topic.json"), r#"{ "private": true }"#),
         (
-            "rules/topics/secrets/ops/add-secret/schema.json",
+            rules!("secrets/ops/add-secret/schema.json"),
             r#"{ "type": "object" }"#,
         ),
         (
-            "rules/topics/secrets/ops/add-secret/validate.js",
+            rules!("secrets/ops/add-secret/validate.js"),
             "export function validate() { return true; }",
         ),
     ];
@@ -69,8 +65,8 @@ const LONG_TEXT: &str = "export function validate(op) { return op.payload.text.l
 fn made_just_now(files: ToolBundle) -> (StandIn, Draft) {
     let made = Arc::new(files.made_by_stand_in("me").compile().unwrap());
     let empty = Database::open_in_memory().unwrap();
-    let stand_in = StandIn::new(me(), made.clone(), empty).unwrap();
-    (stand_in, Draft::of_a_new_tool(made))
+    let stand_in = StandIn::new(me(), made.clone(), "Compra", empty).unwrap();
+    (stand_in, Draft::of_a_new_tool(made, "Compra"))
 }
 
 fn new_tool(validate: &str) -> (StandIn, Draft) {
@@ -146,8 +142,8 @@ fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
 
 fn on_a_copy_of(running: &Arc<Tool>, real: &ToolStore) -> (StandIn, Draft) {
     let copied = real.copy_in_memory().unwrap();
-    let stand_in = StandIn::new(me(), running.clone(), copied).unwrap();
-    (stand_in, Draft::of(running.clone()))
+    let stand_in = StandIn::new(me(), running.clone(), "Compra", copied).unwrap();
+    (stand_in, Draft::of(running.clone(), "Compra"))
 }
 
 #[test]
@@ -244,7 +240,7 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
 
     // A change of the look alone clears nothing.
     let mut restyled = files(SOME_TEXT).files().clone();
-    restyled.insert("view/ui/icon.svg".to_string(), b"<svg></svg>".to_vec());
+    restyled.insert(ui!("icon.svg").to_string(), b"<svg></svg>".to_vec());
     change_draft(&mut stand_in, &draft, ToolBundle::new(restyled).unwrap());
     assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
 
@@ -428,11 +424,10 @@ fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
     assert!(!blank.files().contains_key("genesis.json"));
     let tool = blank.made_by_stand_in("me").compile().unwrap();
 
-    assert_eq!(tool.manifest.name, "Llista <de> la \"compra\"");
-    // Renaming changes only the manifest, which the page reads its name from.
-    let index = String::from_utf8(tool.files()["view/ui/index.html"].clone()).unwrap();
+    // The page asks what it is called.
+    let index = String::from_utf8(tool.files()[ui!("index.html")].clone()).unwrap();
     assert!(!index.contains("compra"));
-    let icon = String::from_utf8(tool.files()["view/ui/icon.svg"].clone()).unwrap();
+    let icon = String::from_utf8(tool.files()[ui!("icon.svg")].clone()).unwrap();
     assert!(icon.contains(">L</text>"));
 }
 

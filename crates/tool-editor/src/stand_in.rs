@@ -49,6 +49,7 @@ struct HeldBlob {
 
 pub struct StandIn {
     me: Author,
+    name: String,
     /// The tool's data as it was copied, which nothing is written to.
     copied: Database,
     /// The copy and what was written in the editor, by the draft's rules.
@@ -83,17 +84,28 @@ pub struct Answered {
 }
 
 impl StandIn {
-    /// For `tool` as this device runs it, or as it made it, on `copied`, a
-    /// copy of the data it has. `me` is the id of the person editing.
-    pub fn new(me: Author, tool: Arc<Tool>, copied: Database) -> Result<Self, StandInError> {
+    /// For `tool` as this device runs it, or as it made it, called `name`, on
+    /// `copied`, a copy of the data it has. `me` is the id of the person editing.
+    pub fn new(
+        me: Author,
+        tool: Arc<Tool>,
+        name: &str,
+        copied: Database,
+    ) -> Result<Self, StandInError> {
         Ok(StandIn {
             me,
+            name: name.to_string(),
             store: store_over(tool, copied.copy_in_memory()?)?,
             copied,
             blobs: HashMap::new(),
             members: HashMap::new(),
             spaces_started: 0,
         })
+    }
+
+    /// What the draft is called now.
+    pub fn call_it(&mut self, name: &str) {
+        self.name = name.to_string();
     }
 
     /// Who is in a private topic the tool really has, as far as this device
@@ -131,6 +143,7 @@ impl StandIn {
     pub fn copy(&self) -> Result<StandIn, StandInError> {
         Ok(StandIn {
             me: self.me,
+            name: self.name.clone(),
             copied: self.copied.copy_in_memory()?,
             store: store_over(self.store.tool().clone(), self.store.copy_in_memory()?)?,
             blobs: self.blobs.clone(),
@@ -197,6 +210,7 @@ impl StandIn {
         };
         Ok(match call {
             HostCall::Me {} => json!(self.me),
+            HostCall::ToolName {} => json!(self.name),
             HostCall::Topic { topic_type, key } => {
                 json!(self.store.topics.topic(&topic_type, &key)?.id())
             }

@@ -41,6 +41,8 @@ pub struct ToolRecord {
     /// Named after its genesis, the same whatever version it runs. A tool
     /// and its network are one: written as hex, this is the tool's id.
     pub network_id: NetworkId,
+    /// What its author calls it in the version it runs.
+    pub name: String,
     /// The bundle the tool runs.
     pub bundle_hash: BundleHash,
 }
@@ -56,7 +58,6 @@ pub enum PersonalOp {
 /// What the personal space holds, after every operation so far.
 #[derive(Clone, Debug, Default)]
 pub struct Personal {
-    /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
@@ -223,6 +224,7 @@ mod tests {
     fn record() -> ToolRecord {
         ToolRecord {
             network_id: "b".repeat(64).parse().unwrap(),
+            name: "Compra".to_string(),
             bundle_hash: "a".repeat(64).parse().unwrap(),
         }
     }

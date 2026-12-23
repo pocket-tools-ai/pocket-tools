@@ -25,8 +25,7 @@ time it is needed, with nothing remembered in between:
   been refused;
 - the bundles its versions want there: the newest version's, and a change
   request's only on the device of the tool's author and of whoever asked;
-- for a bundle whose list is already there, the lists of its parts, and each
-  file those name.
+- for a bundle whose list is already there, each file the list names.
 
 One loop makes the device match it. It wakes whenever an operation is taken
 in, and now and then:
@@ -40,8 +39,8 @@ in, and now and then:
 - **Serving.** A tool's node serves a blob if and only if it is needed, and
   only to people in its network.
 
-There is one kind of thing throughout: a blob. A bundle is its list, then,
-once that is there, the lists of its parts, and then the files they name.
+There is one kind of thing throughout: a blob. A bundle is its list, and
+then, once the list is there, the files it names.
 
 ## Private topics
 
@@ -53,11 +52,9 @@ topic that names a blob not stored for that topic is refused.
 
 ## A tool's files are blobs too
 
-- Each of a tool's parts (`rules`, `view`, `mcp`) is an iroh-blobs collection
-  of its files: each file a blob, and the part the list of names and hashes.
-  The bundle is a collection of those collections (see
-  [The three parts](tool-versions.md#the-three-parts)). A bundle's hash is
-  its collection's, and so is each part's.
+- A bundle is an iroh-blobs collection of its files: each file a blob, and
+  the bundle the list of names and hashes. A bundle's hash is the
+  collection's. The rules hash is unchanged: the hash of the rules files.
 - A version is an operation in the tool's versions topic that names one blob,
   its bundle. Publishing one is publishing that operation. Moving to a newer
   version is its bundle arriving like any blob, and since files that did not
@@ -69,9 +66,8 @@ topic that names a blob not stored for that topic is refused.
 
 ## Keeping and letting go
 
-Blobs are tagged per tool: one tag for each blob it needs, and one for each
-collection of the bundle it runs, which the app sets: a tag on a collection
-keeps the files it names, but not those of a collection it names. Uninstalling a tool drops its tags, and
+Blobs are tagged per tool: one tag for each blob it needs, and one for the
+bundle it runs, which the app sets. Uninstalling a tool drops its tags, and
 the store's garbage collector frees what nothing else keeps. A tool keeps
 the bundle it runs; earlier bundles go once a newer version arrives.
 
@@ -131,8 +127,8 @@ above:
   topic opening and a private topic's members changing ask at once. A blob
   is asked of the relay in one request, which starts with its size and
   stops there if it is over the cap.
-- **Installing from a link** fetches the bundle's list from the relay, then
-  its parts' lists, then the files, a few at a time.
+- **Installing from a link** fetches the bundle's files from the relay a few
+  at a time.
 - **Tools have no folders of their own any more.** The app compiles a tool,
   and serves its files, straight from the bundle it runs, in the blob store.
 - **Sharing a link** makes sure the relay holds every blob of the bundle the

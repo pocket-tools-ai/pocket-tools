@@ -7,5 +7,5 @@ use crate::tools::{InstalledTool, Tools};
 #[tauri::command]
 #[specta::specta]
 pub async fn installed_tools(tools: State<'_, Tools>) -> Result<Vec<InstalledTool>, CommandError> {
-    Ok(tools.installed_tools().await)
+    Ok(tools.installed_tools())
 }
