@@ -94,13 +94,17 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn serves_a_tools_own_files() {
+    async fn serves_the_files_of_a_tools_page_and_no_others() {
         let (device, compra) = with_tool().await;
         let response = respond(&device, &format!("/{compra}/index.html")).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.body().as_slice(), b"<h1>Hola</h1>");
-        let nested = respond(&device, &format!("/{compra}/topics/items/topic.json")).await;
-        assert_eq!(nested.status(), StatusCode::OK);
+        // Its page's alone: what else is in its bundle is not the page's to
+        // read.
+        for path in ["rules/topics/items/topic.json", "genesis.json"] {
+            let elsewhere = respond(&device, &format!("/{compra}/{path}")).await;
+            assert_eq!(elsewhere.status(), StatusCode::NOT_FOUND);
+        }
         device.close().await;
     }
 

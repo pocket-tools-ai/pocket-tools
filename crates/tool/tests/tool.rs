@@ -82,6 +82,7 @@ fn reads_manifest_topic_types_and_op_types() {
     assert!(!words.private);
     let add_word = &words.op_types["add-word"];
     assert!(add_word.notify.is_some());
+    assert!(tool.icon().starts_with(b"<svg"));
 }
 
 #[test]

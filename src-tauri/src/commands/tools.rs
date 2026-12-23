@@ -135,7 +135,7 @@ pub async fn check_tool(
     };
     let tool = checked.tool();
     let name = tool.manifest.name.clone();
-    let icon = tool.files()[&tool.manifest.icon].clone();
+    let icon = tool.icon().to_vec();
     let icon_type = mime_guess::from_path(&tool.manifest.icon)
         .first_raw()
         .unwrap_or("image/svg+xml");

@@ -266,6 +266,12 @@ impl Tool {
         self.bundle.files()
     }
 
+    /// The icon the manifest names, which every tool has.
+    pub fn icon(&self) -> &[u8] {
+        let icon = self.bundle.ui_file(&self.manifest.icon);
+        icon.expect("a tool compiles only with its icon")
+    }
+
     /// The network the tool's data lives in: named after its genesis, the
     /// same for every version.
     pub fn network_id(&self) -> NetworkId {
