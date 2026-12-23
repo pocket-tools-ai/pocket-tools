@@ -35,7 +35,9 @@ export interface Opening {
 }
 
 export function workOf(asked: Asked['kind']): Work {
-	return asked === 'description' || asked === 'resolution'
+	return asked === 'description' ||
+		asked === 'resolution' ||
+		asked === 'combination'
 		? 'introduction'
 		: asked;
 }

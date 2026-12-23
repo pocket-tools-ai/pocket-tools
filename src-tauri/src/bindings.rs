@@ -22,6 +22,7 @@ pub fn typed() -> Builder<Wry> {
             commands::tools::save_tool_file,
             commands::tools::catch_up_on_change_requests,
             commands::tools::clone_tool,
+            commands::tools::use_official,
             opened::take_opened,
             commands::editor::open_editor,
             commands::editor::open_change_request,

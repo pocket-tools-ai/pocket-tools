@@ -1,7 +1,11 @@
 //! The app's own node, running as long as the app does. It holds the
 //! personal space: what this person has, encrypted, with only them in it.
 
-use std::{collections::HashSet, path::Path, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+    time::Duration,
+};
 
 use p2panda::{
     Credentials,
@@ -15,7 +19,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, NetworkId};
+use tool::{BundleHash, McpHash, NetworkId, RulesHash, ViewHash};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -41,8 +45,32 @@ pub struct ToolRecord {
     /// Named after its genesis, the same whatever version it runs. A tool
     /// and its network are one: written as hex, this is the tool's id.
     pub network_id: NetworkId,
-    /// The bundle the tool runs.
+    /// The version of its author's that the tool runs, which this person's
+    /// own view or mcp may stand on.
     pub bundle_hash: BundleHash,
+}
+
+/// A part of a tool, its view or its mcp, that this person made theirs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OwnPart<H> {
+    pub hash: H,
+    /// The rules it was made for: under others it could misread what is
+    /// written, or write what is refused.
+    pub rules: RulesHash,
+    /// The author's version it was made from.
+    pub based_on: BundleHash,
+    /// What the person asked for, in their words, for the coding agent to go
+    /// by when it brings this onto another version.
+    pub asked: Vec<String>,
+}
+
+/// The parts of a tool this person made theirs: the author's in place of
+/// each that is not there.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct OwnParts {
+    pub view: Option<OwnPart<ViewHash>>,
+    pub mcp: Option<OwnPart<McpHash>>,
 }
 
 /// What can be published in the personal space.
@@ -50,7 +78,23 @@ pub struct ToolRecord {
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PersonalOp {
     ToolInstalled(ToolRecord),
-    ToolRemoved { network_id: NetworkId },
+    ToolRemoved {
+        network_id: NetworkId,
+    },
+    UseView {
+        network_id: NetworkId,
+        view: OwnPart<ViewHash>,
+    },
+    UseOfficialView {
+        network_id: NetworkId,
+    },
+    UseMcp {
+        network_id: NetworkId,
+        mcp: OwnPart<McpHash>,
+    },
+    UseOfficialMcp {
+        network_id: NetworkId,
+    },
 }
 
 /// What the personal space holds, after every operation so far.
@@ -58,6 +102,7 @@ pub enum PersonalOp {
 pub struct Personal {
     /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
+    pub own: HashMap<NetworkId, OwnParts>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
@@ -80,9 +125,23 @@ impl Personal {
                     None => self.tools.push(record),
                 }
             }
-            PersonalOp::ToolRemoved { network_id } => self
-                .tools
-                .retain(|installed| installed.network_id != network_id),
+            PersonalOp::ToolRemoved { network_id } => {
+                self.tools
+                    .retain(|installed| installed.network_id != network_id);
+                self.own.remove(&network_id);
+            }
+            PersonalOp::UseView { network_id, view } => {
+                self.own.entry(network_id).or_default().view = Some(view);
+            }
+            PersonalOp::UseOfficialView { network_id } => {
+                self.own.entry(network_id).or_default().view = None;
+            }
+            PersonalOp::UseMcp { network_id, mcp } => {
+                self.own.entry(network_id).or_default().mcp = Some(mcp);
+            }
+            PersonalOp::UseOfficialMcp { network_id } => {
+                self.own.entry(network_id).or_default().mcp = None;
+            }
         }
         true
     }
@@ -240,12 +299,71 @@ mod tests {
             .unwrap();
         // There as soon as it is published.
         assert_eq!(node.personal().borrow().tools, vec![record()]);
+        let network_id = record().network_id;
+        let view = OwnPart {
+            hash: "c".repeat(64).parse().unwrap(),
+            rules: "d".repeat(64).parse().unwrap(),
+            based_on: record().bundle_hash,
+            asked: vec!["Fes-la verda".to_string()],
+        };
+        node.publish(PersonalOp::UseView {
+            network_id,
+            view: view.clone(),
+        })
+        .await
+        .unwrap();
         node.close().await;
 
         // Reopened, everything is there before anyone asks.
         let node = AppNode::open(credentials, dir.path()).await.unwrap();
         assert_eq!(node.personal().borrow().tools, vec![record()]);
+        let own = node.personal().borrow().own[&network_id].clone();
+        assert_eq!((own.view, own.mcp), (Some(view), None));
         node.close().await;
+    }
+
+    #[test]
+    fn each_part_is_ones_own_apart_from_the_other() {
+        let network_id = record().network_id;
+        let part = |hash: &str| OwnPart {
+            hash: hash.repeat(64).parse().unwrap(),
+            rules: "d".repeat(64).parse().unwrap(),
+            based_on: record().bundle_hash,
+            asked: Vec::new(),
+        };
+        let mut personal = Personal::default();
+        let mut then = |op| {
+            let id = Hash::digest(serde_json::to_vec(&op).unwrap());
+            personal.apply(id, op);
+            personal.own.get(&network_id).cloned().unwrap_or_default()
+        };
+        then(PersonalOp::ToolInstalled(record()));
+        let mcp = OwnPart {
+            hash: "e".repeat(64).parse().unwrap(),
+            rules: "d".repeat(64).parse().unwrap(),
+            based_on: record().bundle_hash,
+            asked: Vec::new(),
+        };
+        then(PersonalOp::UseMcp {
+            network_id,
+            mcp: mcp.clone(),
+        });
+        // The last one said is the one used.
+        for hash in ["a", "b"] {
+            let view = part(hash);
+            let own = then(PersonalOp::UseView {
+                network_id,
+                view: view.clone(),
+            });
+            assert_eq!((own.view, own.mcp), (Some(view), Some(mcp.clone())));
+        }
+        let own = then(PersonalOp::UseOfficialView { network_id });
+        assert_eq!((own.view, own.mcp), (None, Some(mcp)));
+        // A tool installed again begins as its author has it.
+        assert_eq!(
+            then(PersonalOp::ToolRemoved { network_id }),
+            OwnParts::default()
+        );
     }
 
     #[test]

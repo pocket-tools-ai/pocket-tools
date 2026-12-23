@@ -73,7 +73,10 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
     let tool = list_of(&credentials);
     let blobs = Blobs::open(&dir.path().join("blobs")).await.unwrap();
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs.keep_running(tool.network_id(), bundle).await.unwrap();
+    blobs
+        .keep_running(tool.network_id(), &[bundle])
+        .await
+        .unwrap();
     let parts = tool.parts();
     std::fs::create_dir_all(dir.path().join("network")).unwrap();
     let node = ToolNode::open(ToolNodeConfig {

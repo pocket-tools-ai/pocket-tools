@@ -143,9 +143,10 @@ impl Tools {
             }
             Update::UpToDate | Update::Later => return Ok(node),
         };
-        self.move_to(record, newer.clone(), bundle).await?;
+        self.move_to(record, newer, bundle).await?;
         // Its network starts again, on the newer version.
-        let (node, _) = self.hold(&newer, Holder::Person).await?;
+        let tool = self.get(tool_id).await?;
+        let (node, _) = self.hold(&tool, Holder::Person).await?;
         Ok(node)
     }
 

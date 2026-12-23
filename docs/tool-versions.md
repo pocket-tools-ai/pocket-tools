@@ -2,8 +2,9 @@
 
 A tool keeps being the same tool, with the same data, while its author changes
 how it looks and what its rules are. Anyone who has it can edit it: the
-author's edit is a new version, anyone else's goes to the author, who
-accepts it or not. Or they clone it, and the clone is theirs.
+author's edit is a new version. Anyone else's is their own, on their device
+alone, or goes to the author, who accepts it or not. Or they clone it, and
+the clone is theirs.
 
 ## What a tool is
 
@@ -193,9 +194,12 @@ versions it has. If the newest isn't the bundle the device runs:
    version arrived, like any blob an operation names: only the files that
    changed travel, since the others keep their hash. If it hasn't arrived yet,
    the device stays on what it has and looks again the next time.
-2. Check it: it lists its files as the app does, same genesis, its parts are the ones the version states, and it carries every set of rules there has been before
-   it.
-3. Swap it in, and start the tool's network on it.
+2. Check it: it lists its files as the app does, same genesis, its parts are
+   the ones the version states, and it carries every set of rules there has
+   been before it.
+3. Swap it in, with whatever this person made theirs of the tool brought onto
+   it (see [One's own version](#ones-own-version)), and start the tool's
+   network on it.
 
 A version that arrives while the tool is open is taken the next time it is
 opened. One that fails the check is refused and logged; the device stays on
@@ -207,12 +211,69 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 
 - **The author's edit** is published as the tool's newest version. Everyone
   who has the tool moves to it the next time they open it.
-- **Anyone else's edit** goes to the author as a change request. Every one waits for the author, even one that
-  only changes the look: until the author accepts it, nothing changes on
-  anybody's device, theirs included. Once accepted, it is a version like
-  any other.
+- **Anyone else** says who their edit is for as they save it. **Just for
+  them**: it is their [own version](#ones-own-version), at once. **For
+  everyone**: it goes to the author as a change request, and changes nothing
+  on anybody's device, theirs included, until the author accepts it. It is
+  then a version like any other.
+- **A change of the rules can only be for everyone.** Whoever has other
+  rules is not on the same data any more.
 - The app puts the tool's genesis and `history/` into every edit, whatever the
   edited files said.
+
+### One's own version
+
+Anyone who has a tool they didn't make can have its view, and its mcp once
+tools have one, their own way. The rules are always the author's, so they go
+on writing and reading the same data as everyone else.
+
+**What a tool runs is no longer always a version its author published.** The
+device keeps the two apart:
+
+- The **author's version**, which the tool's record in the personal space
+  names. It is what updates are compared with, what a change request says it
+  was made on, and what a link or a `.tool` file carries: nobody could
+  install anything else.
+- **What runs**: the author's bundle with the person's own view or mcp in the
+  place of the author's. Its hash is another, and nobody else is told of it.
+  A tool's node hands other devices only what the operations of its network
+  name, so a person's own never leaves the device.
+
+The personal space says what is a person's own. Its files are in the blob
+store, as any bundle's:
+
+| Operation | Says |
+| --- | --- |
+| `useView` | the tool, the hash of the view, the rules it was made for, the author's version it was made from, and what the person asked for |
+| `useOfficialView` | the tool |
+| `useMcp`, `useOfficialMcp` | the same, for the mcp |
+
+The last one said for each part is the one that counts.
+
+**When the author publishes a version**, what is the person's is brought onto
+it as the tool moves to it, each part on its own, with the merge change
+requests use (see
+[Requests made on an older version](#requests-made-on-an-older-version)):
+
+| The version | What happens |
+| --- | --- |
+| Has the same rules, and changed other files | The person's own runs on the new version. Nobody is asked anything |
+| Has already what the person had changed | It is the author's now: nothing is the person's own any more |
+| Has the same rules, and changed the same files | The person's own goes on as it was, and the manage page offers to put both together |
+| Has other rules | The author's runs, since the person's own could misread what is written or write what is refused. The manage page offers to adapt it |
+
+**Putting both together** is the coding agent's work, in the tool editor: the
+draft is the author's version with everything that could be brought over by
+itself, and the agent is given what the person had asked for, the rules that
+changed and the files both changed. Until it finishes, the draft can't be
+kept. Closing the editor leaves everything as it was, to try again.
+
+**Back to the original**, on the manage page, goes back to the author's
+version and lets go of what was the person's. The data stays: it was always
+the same.
+
+The author has no version of their own of a tool they made: what they
+change is everyone's.
 
 ### Change requests
 
@@ -324,8 +385,8 @@ be rules the tool had before, Accept is refused, as for any edit.
 Long-press a tool in the launcher → **Manage** → **Clone**, and give it a
 name.
 
-- The clone is made from the version this device runs: the author's, or the
-  one kept after an update was refused.
+- The clone is made from what this device runs: the author's version, or the
+  one kept after an update was refused, with whatever is the person's own.
 - It gets a new genesis: this device as its author, a new nonce, and the
   rules it has now as the ones it begins with. So it is a tool of its own, in
   a network of its own, with its own versions. Nothing points back at the

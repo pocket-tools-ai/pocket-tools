@@ -15,8 +15,8 @@ use tool::{
 };
 use tool_store::MAX_BLOB_BYTES;
 
-use super::{Tools, ToolsError, locked, off_the_runtime};
-use crate::app_node::ToolRecord;
+use super::{Tools, ToolsError, off_the_runtime};
+use crate::app_node::{OwnParts, ToolRecord};
 
 /// How long installing waits for the author's versions to arrive.
 const VERSIONS_TIMEOUT: Duration = Duration::from_secs(30);
@@ -133,20 +133,18 @@ impl Tools {
         self.keep(made, bundle_hash).await
     }
 
-    /// Keeps the bundle the tool runs and writes its record; gives its id.
+    /// Keeps a tool just installed and writes its record; gives its id.
     async fn keep(
         &self,
         tool: Arc<Tool>,
         bundle_hash: BundleHash,
     ) -> Result<NetworkId, ToolsError> {
         let network_id = tool.network_id();
-        self.blobs.keep_running(network_id, bundle_hash).await?;
-        locked(&self.compiled).insert(network_id, tool);
-        self.save_record(ToolRecord {
+        let record = ToolRecord {
             network_id,
             bundle_hash,
-        })
-        .await?;
+        };
+        self.settle(record, tool, OwnParts::default()).await?;
         Ok(network_id)
     }
 
@@ -208,24 +206,22 @@ impl Tools {
         Ok(bundle_hash)
     }
 
-    /// Makes the tool run another bundle, which this device has, and keeps
-    /// it instead of the one it ran. Whoever calls holds the tool's changes.
+    /// Moves the tool to another of its author's versions, whose bundle this
+    /// device has, and brings what this person made theirs onto it. Whoever
+    /// calls holds the tool's changes.
     pub(super) async fn move_to(
         &self,
         record: ToolRecord,
         tool: Arc<Tool>,
         bundle_hash: BundleHash,
     ) -> Result<(), ToolsError> {
-        self.blobs
-            .keep_running(record.network_id, bundle_hash)
-            .await?;
-        locked(&self.compiled).insert(record.network_id, tool);
-        self.save_record(ToolRecord {
+        let own = self.own(record.network_id);
+        let (own, _kept) = self.brought_onto(own, &tool, bundle_hash).await?;
+        let record = ToolRecord {
             bundle_hash,
             ..record
-        })
-        .await?;
-        Ok(())
+        };
+        self.settle(record, tool, own).await
     }
 }
 
@@ -237,6 +233,16 @@ pub(super) async fn next_version(
     current: &Tool,
     running: BundleHash,
 ) -> Result<Arc<Tool>, ToolsError> {
+    let next = after(files, current)?;
+    if next.hash() == running {
+        return Err(ToolsError::Refused("nothing changed".to_string()));
+    }
+    compiled(next).await
+}
+
+/// These files as what comes after `current`. Refused if a file is larger
+/// than a blob may be.
+pub(super) fn after(files: ToolBundle, current: &Tool) -> Result<ToolBundle, ToolsError> {
     let next = files.as_version_after(current);
     if let Some((path, _)) = next
         .files()
@@ -247,12 +253,12 @@ pub(super) async fn next_version(
             "{path} is larger than {MAX_BLOB_BYTES} bytes"
         )));
     }
-    if next.hash() == running {
-        return Err(ToolsError::Refused("nothing changed".to_string()));
-    }
-    Ok(Arc::new(
-        off_the_runtime(move || Ok(next.compile()?)).await?,
-    ))
+    Ok(next)
+}
+
+pub(super) async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, ToolsError> {
+    let tool = off_the_runtime(move || Ok(files.compile()?)).await?;
+    Ok(Arc::new(tool))
 }
 
 #[cfg(test)]

@@ -21,14 +21,15 @@
 	const LABELS: Record<EditorMode, () => string> = {
 		creating: m.editor_save,
 		editing: m.editor_save,
-		suggesting: m.editor_suggest,
+		suggesting: m.editor_save,
+		combining: m.editor_save,
 		tryingRequest: m.editor_accept,
 	};
 
 	const accepts = $derived(finishing.mode === 'tryingRequest');
 </script>
 
-<!-- Save, suggest or accept: always at the bottom right. -->
+<!-- Save or accept: always at the bottom right. -->
 <Link
 	iconOnly
 	class={away ? 'save swap away' : 'save swap'}

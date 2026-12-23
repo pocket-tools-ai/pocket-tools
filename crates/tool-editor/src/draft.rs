@@ -120,6 +120,12 @@ impl Draft {
         self.files != own_files(self.began.tool().bundle())
     }
 
+    /// Rules are the same for everyone who has the tool: only its author
+    /// can change them.
+    pub fn changes_rules(&self) -> bool {
+        self.files.parts().rules != self.began.tool().rules_hash()
+    }
+
     /// A tool made from nothing that nothing was made of yet, whatever it
     /// was named since.
     pub fn is_blank(&self) -> bool {

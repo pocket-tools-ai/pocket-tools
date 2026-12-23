@@ -2,7 +2,12 @@
 // dropped. Either leaves the editor.
 import { f7 } from 'framework7-svelte';
 
-import { type EditorMode, type Finished, commands } from '../bindings';
+import {
+	type EditorMode,
+	type Finished,
+	type Reach,
+	commands,
+} from '../bindings';
 import { orTellWhy, toast } from '../dialogs';
 import { escapeHtml } from '../html';
 import { m } from '../paraglide/messages.js';
@@ -25,6 +30,10 @@ const HANDING_IN: Record<
 	suggesting: {
 		confirm: m.editor_suggest_confirm,
 		failed: m.editor_send_failed,
+	},
+	combining: {
+		confirm: m.editor_keep_confirm,
+		failed: m.editor_finish_failed,
 	},
 	tryingRequest: {
 		confirm: m.editor_accept_confirm,
@@ -52,11 +61,47 @@ export class Finishing {
 	 * more: none of them can be taken back from here. */
 	async finish() {
 		const { mode } = this.draft;
-		const { changed, name } = await this.draft.now();
-		if (!changed && mode !== 'tryingRequest') return this.handIn(name);
+		const { changed, name, changesRules } = await this.draft.now();
+		const combines = mode === 'combining';
+		// Combined into just what the author has, it is still to be said so.
+		if (!changed && !combines && mode !== 'tryingRequest')
+			return this.handIn(name);
+		// Rules are everyone's: a change of them can only be suggested.
+		if (mode === 'suggesting' && !changesRules) return this.askForWhom(name);
+		if (combines) {
+			const [question, reach]: [string, Reach] = changesRules
+				? [m.editor_suggest_confirm(), 'everyone']
+				: [m.editor_keep_confirm(), 'me'];
+			f7.dialog.confirm(question, escapeHtml(name), () =>
+				this.handIn(name, reach),
+			);
+			return;
+		}
 		f7.dialog.confirm(HANDING_IN[mode].confirm(), escapeHtml(name), () =>
 			this.handIn(name),
 		);
+	}
+
+	/** What is done to someone else's tool can be the person's own, at once,
+	 * or everyone's, once its author accepts it. */
+	private askForWhom(name: string) {
+		f7.dialog
+			.create({
+				title: escapeHtml(name),
+				text: m.editor_for_whom(),
+				cssClass: 'for-whom',
+				verticalButtons: true,
+				buttons: [
+					{
+						text: m.editor_for_me(),
+						strong: true,
+						onClick: () => this.handIn(name, 'me'),
+					},
+					{ text: m.editor_suggest(), onClick: () => this.handIn(name) },
+					{ text: m.cancel(), color: 'gray' },
+				],
+			})
+			.open();
 	}
 
 	/** Leaves without handing anything in; a request being tried is
@@ -77,7 +122,7 @@ export class Finishing {
 		this.leaveEditor();
 	}
 
-	private async handIn(name: string) {
+	private async handIn(name: string, reach: Reach = 'everyone') {
 		const { draft } = this;
 		// A second tap, before the editor is gone.
 		if (this.settled) return;
@@ -91,7 +136,7 @@ export class Finishing {
 			})
 			.open();
 		const finished = await orTellWhy(HANDING_IN[draft.mode].failed(), () =>
-			mutate(commands.finishEditing(draft.editorId)).finally(() =>
+			mutate(commands.finishEditing(draft.editorId, reach)).finally(() =>
 				handingIn.close(),
 			),
 		);
@@ -115,6 +160,8 @@ export class Finishing {
 				return toast(m.tool_change_request_accepted());
 			case 'published':
 				return toast(m.tool_edit_published());
+			case 'kept':
+				return toast(m.tool_edit_kept());
 			case 'requested':
 				return toast(m.tool_edit_requested());
 		}

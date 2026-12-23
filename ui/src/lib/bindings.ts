@@ -56,6 +56,11 @@ export const commands = {
 	 *  clone's id.
 	 */
 	cloneTool: (toolId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("clone_tool", { toolId, name }, options),
+	/**
+	 *  Goes back to the tool as its author has it, and lets go of what this
+	 *  person made theirs of it.
+	 */
+	useOfficial: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("use_official", { toolId }, options),
 	/**  What the system opened the app with since the UI last took it. */
 	takeOpened: (options?: InvokeOptions) => __TAURI_INVOKE<Opened[]>("take_opened", undefined, options),
 	/**
@@ -130,9 +135,11 @@ export const commands = {
 	keepConversation: (editorId: string, conversation: Value | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_conversation", { editorId, conversation }, options),
 	/**
 	 *  The person is done: the draft becomes one edit of the tool, or a new
-	 *  tool. Resolves with what became of it, or nothing if nothing was changed.
+	 *  tool. Someone else's tool changes for this person alone, or for everyone
+	 *  once its author accepts it, as `reach` says. Resolves with what became of
+	 *  it, or nothing if nothing was changed.
 	 */
-	finishEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Finished | null>>("finish_editing", { editorId }, options),
+	finishEditing: (editorId: string, reach: Reach, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Finished | null>>("finish_editing", { editorId, reach }, options),
 	/**  Drops the draft and the copy of the data it ran on. */
 	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("discard_editing", { editorId }, options),
 	/**  None in a build without an agent gateway to reach the models through. */
@@ -187,7 +194,12 @@ export type Asked = { kind: "change"; request: string } | { kind: "question"; qu
  *  both changed, brought into the draft. Only once: they are then as
  *  the newest version has them, unless this finishes.
  */
-{ kind: "resolution" };
+{ kind: "resolution" } | 
+/**
+ *  What the person made theirs of the tool, brought onto its author's
+ *  version since.
+ */
+{ kind: "combination" };
 
 /**
  *  What the coding model is sent first for a request: its instructions,
@@ -247,8 +259,16 @@ export type EditorMode =
 "creating" | 
 /**  The author's own tool. */
 "editing" | 
-/**  Someone else's tool: what is done here is suggested to its author. */
+/**
+ *  Someone else's tool: what is done here is the person's own, or is
+ *  suggested to its author.
+ */
 "suggesting" | 
+/**
+ *  What the person made theirs of someone else's tool, being brought
+ *  onto its author's version since.
+ */
+"combining" | 
 /**  A change request its author tries, to accept or decline. */
 "tryingRequest";
 
@@ -281,7 +301,9 @@ export type Finished =
  */
 { kind: "requested" } | 
 /**  A change request the author tried: it is the tool's newest version. */
-{ kind: "accepted" };
+{ kind: "accepted" } | 
+/**  It is the person's own of someone's tool, on this device alone. */
+{ kind: "kept" };
 
 export type GoogleClient = {
 	id: string,
@@ -295,7 +317,10 @@ export type InstalledTool = {
 	 *  that it can be deleted.
 	 */
 	manifest: Manifest | null,
-	/**  What it runs, until it moves to another version. */
+	/**
+	 *  What it runs, until it moves to another version or this person
+	 *  changes their own of it.
+	 */
 	bundle: string,
 };
 
@@ -356,6 +381,21 @@ export type OpenedEditor = {
 	mode: EditorMode,
 };
 
+/**
+ *  Where what a person made theirs of a tool stands with its author's
+ *  version.
+ */
+export type OwnState = 
+/**  It runs, on the version the tool runs. */
+"used" | 
+/**
+ *  It runs, without something the author changed since that touches the
+ *  same.
+ */
+"toCombine" | 
+/**  The rules changed since: the author's runs until it is adapted. */
+"toAdapt";
+
 export type PageFinding = {
 	kind?: string,
 	/**
@@ -372,6 +412,13 @@ export type PageFinding = {
  *  it is not.
  */
 export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: never; nothingShowedIt?: never } | ({ didNotFinishWithin: number }) & { nothingShowedIt?: never; rendered?: never } | ({ nothingShowedIt: string }) & { didNotFinishWithin?: never; rendered?: never };
+
+/**  How far an edit of someone else's tool is to go. */
+export type Reach = 
+/**  It is this person's own. */
+"me" | 
+/**  It is suggested to the tool's author, for everyone who has it. */
+"everyone";
 
 /**  What the page showed once it had loaded and settled. */
 export type RenderReport = {
@@ -405,8 +452,13 @@ export type ShownDraft = {
 	/**  Its files, which the draft is shown anew from each time they change. */
 	files: string,
 	/**
-	 *  The files a change request being tried and the newest version both
-	 *  changed, still for the coding agent to bring over.
+	 *  It has other rules than the tool, which are everyone's: it can't be
+	 *  the person's own.
+	 */
+	changesRules: boolean,
+	/**
+	 *  The files a change request being tried, or the person's own, and the
+	 *  newest version both changed, still for the coding agent to bring over.
 	 */
 	conflicts: string[],
 };
@@ -443,6 +495,8 @@ export type ToolInfo = {
 	 *  none.
 	 */
 	isAuthor: boolean,
+	/**  Where what this person made theirs of it stands, if they did. */
+	own: OwnState | null,
 };
 
 export type TopicLog = {

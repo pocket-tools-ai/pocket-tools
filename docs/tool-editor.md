@@ -48,7 +48,11 @@ what matters, so it takes the screen.
   change away.
 - **Save** asks first, saying who gets it ("Tothom qui té l'eina els
   rebrà"), and the editor closes with a toast: "Desat", "Enviat a l'autor"
-  or "Acceptat". **Quit** asks first only if something changed. A tool's
+  or "Acceptat". For someone else's tool it asks who the changes are for:
+  **"Només per a mi"**, and they are the person's own at once ("Desat només
+  per a tu"), or **"Proposa el canvi"**, and its author gets them. A change
+  of the rules can only be proposed (see
+  [One's own version](tool-versions.md#ones-own-version)). **Quit** asks first only if something changed. A tool's
   name is given by voice ("call it Compra").
 - **Opening the editor** starts a live talk, the same for a new tool as
   for one that exists: the voice asks "Quina eina fem avui?" for a new
@@ -231,6 +235,15 @@ declining goes back to that page:
   want anything different.
 - **The bar has Decline and Accept instead of Save.** Accept publishes the
   draft as it is then, changed by the author or not.
+
+## Bringing one's own onto a newer version
+
+Editing a tool that has changes of the person's own which couldn't be brought
+onto its author's version by themselves (see
+[One's own version](tool-versions.md#ones-own-version)) begins with the coding
+agent doing it, as the conversation's first change. Save keeps it for this
+person alone. It is refused until the agent has finished, since nobody tried
+the two together.
 
 ## The coding agent
 

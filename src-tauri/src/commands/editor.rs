@@ -10,7 +10,7 @@ use tool_editor::{PageShown, Template};
 use super::{CommandError, changing_tools};
 use crate::{
     changed::{Changed, Mutated},
-    editors::{Asked, Begun, Committed, Editors, Finished, OpenedEditor, ShownDraft},
+    editors::{Asked, Begun, Committed, Editors, Finished, OpenedEditor, Reach, ShownDraft},
     tools::Tools,
 };
 
@@ -264,15 +264,18 @@ pub fn keep_conversation(
 }
 
 /// The person is done: the draft becomes one edit of the tool, or a new
-/// tool. Resolves with what became of it, or nothing if nothing was changed.
+/// tool. Someone else's tool changes for this person alone, or for everyone
+/// once its author accepts it, as `reach` says. Resolves with what became of
+/// it, or nothing if nothing was changed.
 #[tauri::command]
 #[specta::specta]
 pub async fn finish_editing(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
+    reach: Reach,
 ) -> Result<Mutated<Option<Finished>>, CommandError> {
-    let finishing = editors.finish(&tools, &editor_id);
+    let finishing = editors.finish(&tools, &editor_id, reach);
     editing(&tools, &editors, &editor_id, finishing).await
 }
 

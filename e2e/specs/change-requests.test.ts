@@ -3,15 +3,21 @@ import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
-import { endTalk, standInVoice, typedBox } from '../setup/editor.ts';
+import {
+	ask,
+	endTalk,
+	finishEditing,
+	openEditorAtHome,
+	standInVoice,
+	untilIdle,
+} from '../setup/editor.ts';
 import { standInGateway } from '../setup/gateway.ts';
 import {
-	dialog,
 	goBack,
 	leaveTool,
-	openTool,
 	sharedLink,
 	toolAction,
+	toolText,
 } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
 import { toolFile } from '../setup/tool-files.ts';
@@ -61,47 +67,9 @@ describe('a change someone asks the author for, from editing to everyone having 
 	const tileName = async (app: App) =>
 		(await app.$('tool-tile').$('.name').getText()).trim();
 
-	/** The page of the app's only tool, as the version it runs has it. */
-	async function toolText(app: App): Promise<string> {
-		// Opening it moves it to the newest version that arrived.
-		await openTool(app);
-		await leaveTool(app);
-		return app.browser.execute(() =>
-			window.toolApiForTests.toolFile('index.html'),
-		);
-	}
-
 	// An item is tapped on its link, as a menu item is.
 	const tapRequest = (app: App) =>
 		app.browser.$('[data-testid="change-request"] .item-link').click();
-
-	/** Opens the editor by `opening` it, which starts a live talk, and ends
-	 * the talk to type. */
-	async function openEditorAtHome(app: App, opening: () => Promise<void>) {
-		await standInVoice(app, { said: 'Hola! Què hi vols canviar?' });
-		await opening();
-		await app.page('tool-editor-page');
-		await endTalk(app);
-	}
-
-	/** Until the editor waits on nothing: a change request opens with the
-	 * coding agent introducing it, and the buttons that end editing wait
-	 * for that. */
-	async function untilIdle(app: App) {
-		await app.browser.waitUntil(
-			() =>
-				app.browser.execute(
-					() =>
-						!document.querySelector(
-							'.page-current [data-testid="editor-working"]',
-						) &&
-						!document.querySelector(
-							'.page-current [data-testid^="editor-"][aria-disabled="true"]',
-						),
-				),
-			{ timeoutMsg: 'the editor never stopped working' },
-		);
-	}
 
 	/** Says the tool is called `name`, in a talk, as nothing else renames it
 	 * in the editor, and goes back to typing. */
@@ -118,35 +86,11 @@ describe('a change someone asks the author for, from editing to everyone having 
 		await endTalk(app);
 	}
 
-	/** Taps the bottom right button that ends editing, and says yes to it. */
-	async function finishEditing(app: App, testId: string) {
-		await app.$(testId).click();
-		await dialog(app).$$('.dialog-button')[1].click();
-	}
-
-	/** Types a change and waits for the editor to answer it, and to be done
-	 * with it. */
-	async function ask(app: App, change: string, answer: string) {
-		await typedBox(app).setValue(change);
-		await app.$('editor-send').click();
-		await app.browser.waitUntil(
-			async () =>
-				(await app.$('editor-conversation').getText()).includes(answer),
-			{ timeoutMsg: `the editor never answered ${answer}` },
-		);
-		// The answer shows while what it changed is still being checked.
-		await untilIdle(app);
-	}
-
 	/** Joan edits the tool and sends what he did to the author. */
 	async function suggest(edit: (app: App) => Promise<void>) {
 		await openEditorAtHome(joan, () => toolAction(joan, 'edit'));
 		await edit(joan);
-		assert.equal(
-			await joan.$('editor-done').getAttribute('aria-label'),
-			'Proposa el canvi',
-		);
-		await finishEditing(joan, 'editor-done');
+		await finishEditing(joan, 'editor-done', 'Proposa el canvi');
 		await joan.page('launcher-page');
 	}
 

@@ -194,6 +194,17 @@ pub async fn save_tool_file(
     Ok(())
 }
 
+/// Goes back to the tool as its author has it, and lets go of what this
+/// person made theirs of it.
+#[tauri::command]
+#[specta::specta]
+pub async fn use_official(
+    tools: State<'_, Tools>,
+    tool_id: NetworkId,
+) -> Result<Mutated<()>, CommandError> {
+    changing_tools(&tools, tools.use_official(tool_id)).await
+}
+
 /// Clones the tool as a new tool of this device's, called `name`; gives the
 /// clone's id.
 #[tauri::command]

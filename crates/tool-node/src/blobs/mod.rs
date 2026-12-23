@@ -35,7 +35,8 @@ use iroh_blobs::{
     },
 };
 use tool::{
-    BlobHash, BundleEntry, BundleHash, NetworkId, ToolBundle, in_its_collection, is_a_collection,
+    BlobHash, BundleEntry, BundleHash, McpHash, NetworkId, ToolBundle, ToolParts, ViewHash,
+    in_its_collection, is_a_collection,
 };
 
 use crate::ToolNodeError;
@@ -59,6 +60,18 @@ impl NamesBlob for BundleHash {
     }
 }
 
+impl NamesBlob for ViewHash {
+    fn blob_bytes(&self) -> [u8; 32] {
+        *self.as_bytes()
+    }
+}
+
+impl NamesBlob for McpHash {
+    fn blob_bytes(&self) -> [u8; 32] {
+        *self.as_bytes()
+    }
+}
+
 impl NamesBlob for Hash {
     fn blob_bytes(&self) -> [u8; 32] {
         *self.as_bytes()
@@ -73,9 +86,14 @@ pub(crate) fn blob_hash(hash: Hash) -> BlobHash {
     BlobHash::from(*hash.as_bytes())
 }
 
+/// What a bundle's own collection calls each part.
+const RULES: &str = "rules";
+const VIEW: &str = "view";
+const MCP: &str = "mcp";
+
 /// A named tag is what keeps a blob: one per tool for each blob it needs,
-/// and one for each collection of the bundle it runs. What nothing keeps,
-/// the garbage collector frees.
+/// and one for each collection of the bundles it runs from. What nothing
+/// keeps, the garbage collector frees.
 fn tool_prefix(network: NetworkId) -> String {
     format!("tool/{network}/")
 }
@@ -184,18 +202,21 @@ impl Blobs {
         Ok(())
     }
 
-    /// Keeps the bundle the tool runs, whatever names it, instead of the one
-    /// it ran. Refused unless its list is on this device: without it, its
-    /// parts would go unkept.
-    pub async fn keep_running(&self, network: NetworkId, bundle: BundleHash) -> io::Result<()> {
+    /// Keeps the bundles the tool runs from, whatever names them, instead of
+    /// those it did. Refused unless the list of each is on this device:
+    /// without it, its parts would go unkept.
+    pub async fn keep_running(&self, network: NetworkId, bundles: &[BundleHash]) -> io::Result<()> {
         let prefix = running_prefix(network);
         // A tag keeps a collection and the files it names, but not what a
         // collection it names does.
-        let parts = self.collections_in(bundle).await.ok_or_else(|| {
-            io::Error::new(io::ErrorKind::NotFound, "the bundle is not on this device")
-        })?;
-        let mut running = HashSet::from([iroh_hash(bundle)]);
-        running.extend(parts);
+        let mut running = HashSet::new();
+        for bundle in bundles {
+            let parts = self.collections_in(*bundle).await.ok_or_else(|| {
+                io::Error::new(io::ErrorKind::NotFound, "the bundle is not on this device")
+            })?;
+            running.insert(iroh_hash(*bundle));
+            running.extend(parts);
+        }
         for collection in &running {
             let name = format!("{prefix}{collection}");
             self.tag(name, HashAndFormat::hash_seq(*collection)).await?;
@@ -271,6 +292,51 @@ impl Blobs {
             .store(&self.store)
             .await
             .map_err(io::Error::other)
+    }
+
+    /// The bundle with another view or mcp in the place of its own, each a
+    /// collection this device has: its hash, and what keeps it until
+    /// something names it. Nothing if the bundle's list is not here.
+    pub async fn bundle_with(
+        &self,
+        bundle: BundleHash,
+        view: Option<ViewHash>,
+        mcp: Option<McpHash>,
+    ) -> io::Result<Option<(BundleHash, TempTag)>> {
+        let Some(root) = self.collection(iroh_hash(bundle)).await else {
+            return Ok(None);
+        };
+        let root: Collection = root
+            .into_iter()
+            .map(|(name, hash)| {
+                let other = match name.as_str() {
+                    VIEW => view.map(iroh_hash),
+                    MCP => mcp.map(iroh_hash),
+                    _ => None,
+                };
+                (name, other.unwrap_or(hash))
+            })
+            .collect();
+        let hash = collection_hash(&root);
+        // It usually is: a tool runs the same bundle each time it is asked.
+        let kept = if self.has(hash).await {
+            let known = HashAndFormat::hash_seq(hash);
+            let tagged = self.store.tags().temp_tag(known).await;
+            tagged.map_err(io::Error::other)?
+        } else {
+            self.put_collection(root).await?
+        };
+        Ok(Some((BundleHash::from(*hash.as_bytes()), kept)))
+    }
+
+    /// The parts the bundle is made of, once its list is on this device.
+    pub async fn bundle_parts(&self, bundle: BundleHash) -> Option<ToolParts> {
+        let root = self.collection(iroh_hash(bundle)).await?;
+        Some(ToolParts {
+            rules: (*named(&root, RULES)?.as_bytes()).into(),
+            view: (*named(&root, VIEW)?.as_bytes()).into(),
+            mcp: (*named(&root, MCP)?.as_bytes()).into(),
+        })
     }
 
     /// The names and hashes a collection lists, once both its lists are on
@@ -354,6 +420,11 @@ impl Blobs {
         }
         blobs
     }
+}
+
+fn collection_hash(collection: &Collection) -> Hash {
+    let root = collection.to_blobs().last();
+    Hash::new(root.expect("a collection always has its root"))
 }
 
 fn named(collection: &Collection, name: &str) -> Option<Hash> {

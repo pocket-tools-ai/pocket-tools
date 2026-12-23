@@ -476,7 +476,10 @@ async fn open_list(
     let parts = tool.parts();
     let blobs = Blobs::open(&dir.join("blobs")).await.unwrap();
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-    blobs.keep_running(tool.network_id(), bundle).await.unwrap();
+    blobs
+        .keep_running(tool.network_id(), &[bundle])
+        .await
+        .unwrap();
     let node = ToolNode::open(ToolNodeConfig {
         tool,
         credentials: credentials.clone(),

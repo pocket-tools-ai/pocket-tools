@@ -126,5 +126,20 @@
 	"account_no_gateway": "This build makes no tools by talking.",
 	"account_failed": "Your account could not be read ({why}).",
 	"account_try_again": "Try again",
-	"plan_see_account": "Your account"
+	"plan_see_account": "Your account",
+	"editor_for_whom": "Who are these changes for? Keep them, and you have them right away, only you. Suggest them to whoever made the tool, and everyone has them once they are accepted.",
+	"editor_for_me": "Just for me",
+	"editor_keep_confirm": "Do you want to use the tool like this? Only you will see it this way.",
+	"editor_not_combined": "Your changes and those of whoever made the tool could not be put together. Close and try again, or go back to the original from Manage.",
+	"tool_edit_kept": "Saved just for you",
+	"tool_own_title": "Your version",
+	"tool_own_used": "You use it with your changes",
+	"tool_own_used_hint": "Only you see your changes. If you share the tool, you share the original.",
+	"tool_own_combine": "Put your changes together with the new ones",
+	"tool_own_combine_hint": "Whoever made the tool changed the same thing as you. For now you go on with your version.",
+	"tool_own_adapt_hint": "Whoever made the tool changed its rules, and your changes have to be adapted to them. For now you use the original.",
+	"tool_own_back": "Back to the original",
+	"tool_own_back_confirm": "Do you want to go back to the version of whoever made the tool? You will lose your changes, but not your data.",
+	"tool_own_back_done": "You use the original now",
+	"tool_own_back_failed": "Could not go back to the original"
 }

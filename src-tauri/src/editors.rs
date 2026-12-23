@@ -5,12 +5,15 @@
 //! agent's loop and has the attempt do what the model asks for; the
 //! attempt's files become the draft's once the request finishes, and an
 //! attempt dropped leaves nothing. When the person is done the draft
-//! becomes an edit of the tool, or, if the editor began from nothing, a new
-//! tool of this device's.
+//! becomes an edit of the tool, or the person's own of it, or, if the editor
+//! began from nothing, a new tool of this device's.
 
 use std::{
     collections::HashMap,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{
+        Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use serde::{Deserialize, Serialize};
@@ -26,7 +29,9 @@ use tool_editor::{
 };
 use tool_store::{Call, Database};
 
-use crate::tools::{EditOutcome, RequestBundles, Tools, ToolsError, kept_name, off_the_runtime};
+use crate::tools::{
+    EditOutcome, RequestBundles, ToCombine, Tools, ToolsError, kept_name, off_the_runtime,
+};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -56,8 +61,12 @@ pub enum EditorMode {
     Creating,
     /// The author's own tool.
     Editing,
-    /// Someone else's tool: what is done here is suggested to its author.
+    /// Someone else's tool: what is done here is the person's own, or is
+    /// suggested to its author.
     Suggesting,
+    /// What the person made theirs of someone else's tool, being brought
+    /// onto its author's version since.
+    Combining,
     /// A change request its author tries, to accept or decline.
     TryingRequest,
 }
@@ -80,8 +89,11 @@ pub struct ShownDraft {
     pub blank: bool,
     /// Its files, which the draft is shown anew from each time they change.
     pub files: BundleHash,
-    /// The files a change request being tried and the newest version both
-    /// changed, still for the coding agent to bring over.
+    /// It has other rules than the tool, which are everyone's: it can't be
+    /// the person's own.
+    pub changes_rules: bool,
+    /// The files a change request being tried, or the person's own, and the
+    /// newest version both changed, still for the coding agent to bring over.
     pub conflicts: Vec<String>,
 }
 
@@ -99,6 +111,18 @@ pub enum Finished {
     Requested,
     /// A change request the author tried: it is the tool's newest version.
     Accepted,
+    /// It is the person's own of someone's tool, on this device alone.
+    Kept,
+}
+
+/// How far an edit of someone else's tool is to go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum Reach {
+    /// It is this person's own.
+    Me,
+    /// It is suggested to the tool's author, for everyone who has it.
+    Everyone,
 }
 
 /// What the interface asks the coding agent.
@@ -117,6 +141,9 @@ pub enum Asked {
     /// both changed, brought into the draft. Only once: they are then as
     /// the newest version has them, unless this finishes.
     Resolution,
+    /// What the person made theirs of the tool, brought onto its author's
+    /// version since.
+    Combination,
 }
 
 /// What the coding model is sent first for a request: its instructions,
@@ -143,7 +170,17 @@ struct TriedRequest {
 enum Edits {
     New,
     Own(NetworkId),
-    Someone(NetworkId),
+    Someone {
+        tool_id: NetworkId,
+        /// The author's version the draft was made from.
+        based_on: BundleHash,
+    },
+    Combine {
+        tool_id: NetworkId,
+        combined: Box<ToCombine>,
+        /// The coding agent finished bringing them together.
+        done: AtomicBool,
+    },
     Request {
         tool_id: NetworkId,
         tried: TriedRequest,
@@ -156,7 +193,8 @@ impl Edits {
         match self {
             Edits::New => EditorMode::Creating,
             Edits::Own(_) => EditorMode::Editing,
-            Edits::Someone(_) => EditorMode::Suggesting,
+            Edits::Someone { .. } => EditorMode::Suggesting,
+            Edits::Combine { .. } => EditorMode::Combining,
             Edits::Request { .. } => EditorMode::TryingRequest,
         }
     }
@@ -164,9 +202,10 @@ impl Edits {
     fn tool_id(&self) -> Option<NetworkId> {
         match self {
             Edits::New => None,
-            Edits::Own(tool_id) | Edits::Someone(tool_id) | Edits::Request { tool_id, .. } => {
-                Some(*tool_id)
-            }
+            Edits::Own(tool_id)
+            | Edits::Someone { tool_id, .. }
+            | Edits::Combine { tool_id, .. }
+            | Edits::Request { tool_id, .. } => Some(*tool_id),
         }
     }
 }
@@ -178,6 +217,7 @@ type Rendered = Option<(BundleHash, StandIn)>;
 /// The attempt at the request that runs, and what drops it: a tool still
 /// at work on it then stops.
 struct Attempting {
+    asked: Asked,
     attempt: tokio::sync::Mutex<Attempt>,
     dropped: CancellationToken,
     /// What the draft was called meanwhile, which outlasts what the attempt
@@ -190,6 +230,9 @@ struct Session {
     edits: Edits,
     draft: Mutex<Arc<Draft>>,
     attempting: Mutex<Option<Arc<Attempting>>>,
+    /// The changes the person asked for that are in the draft, in their
+    /// words.
+    asked: Mutex<Vec<String>>,
     /// Kept with the draft for as long as it is, for the interface to show
     /// again: the interface's to say what it holds.
     conversation: Mutex<Option<Value>>,
@@ -274,6 +317,7 @@ impl Editors {
             edits,
             draft: Mutex::new(Arc::new(draft)),
             attempting: Mutex::default(),
+            asked: Mutex::default(),
             conversation: Mutex::default(),
             backend: tokio::sync::Mutex::new(backend),
         };
@@ -289,6 +333,10 @@ impl Editors {
                 .iter()
                 .map(|conflict| conflict.path.clone())
                 .collect(),
+            Edits::Combine { combined, done, .. } if !done.load(Ordering::SeqCst) => {
+                let conflicts = combined.merged.conflicts.iter();
+                conflicts.map(|conflict| conflict.path.clone()).collect()
+            }
             _ => Vec::new(),
         };
         Ok(ShownDraft {
@@ -296,12 +344,15 @@ impl Editors {
             changed: draft.is_changed(),
             blank: draft.is_blank(),
             files: draft.files().hash(),
+            changes_rules: draft.changes_rules(),
             conflicts,
         })
     }
 
     /// Starts editing the tool as this device runs it: a draft of its files,
-    /// on a copy of its data.
+    /// on a copy of its data. Where what is the person's own waits to be
+    /// brought onto its author's version, the draft is what could be brought
+    /// over by itself.
     pub async fn open(
         &self,
         tools: &Tools,
@@ -335,6 +386,7 @@ impl Editors {
         tool_id: NetworkId,
         change_request: Option<TriedRequest>,
     ) -> Result<OpenedEditor, EditorsError> {
+        let based_on = tools.official(tool_id)?;
         let running = tools.get(tool_id).await?;
         let me = tools.me()?;
         let data = tools.data(tool_id).await?;
@@ -368,7 +420,20 @@ impl Editors {
                 }
             }
             None if tools.is_author(&running)? => Edits::Own(tool_id),
-            None => Edits::Someone(tool_id),
+            None => match tools.to_combine(tool_id).await? {
+                Some(combined) => {
+                    draft = Draft::of(combined.official.clone()).with_files(&combined.merged.files);
+                    if let Ok(next) = compiled(draft.next_version()).await {
+                        backend.use_tool(next)?;
+                    }
+                    Edits::Combine {
+                        tool_id,
+                        combined: Box::new(combined),
+                        done: AtomicBool::new(false),
+                    }
+                }
+                None => Edits::Someone { tool_id, based_on },
+            },
         };
         Ok(self.start(edits, draft, backend))
     }
@@ -449,10 +514,22 @@ impl Editors {
                 resolved = std::mem::take(&mut *locked(conflicts));
                 Request::Resolve(&resolved)
             }
+            (Asked::Combination, Edits::Combine { combined, .. }) => Request::Combine {
+                asked: &combined.asked,
+                base: &combined.base,
+                newest: combined.official.bundle(),
+                conflicts: &combined.merged.conflicts,
+            },
             (Asked::Description | Asked::Resolution, _) => return Err(not_trying_a_request()),
+            (Asked::Combination, _) => {
+                return Err(EditorsError::Refused(
+                    "nothing waits to be brought together in this editor".to_string(),
+                ));
+            }
         };
         let (attempt, opening) = Attempt::begin(&draft, request);
         let attempting = Attempting {
+            asked,
             attempt: tokio::sync::Mutex::new(attempt),
             dropped: CancellationToken::new(),
             renamed: Mutex::default(),
@@ -498,6 +575,15 @@ impl Editors {
             let changed = attempt.commit(draft);
             if let Some(name) = locked(&attempting.renamed).take() {
                 draft.rename(&name)?;
+            }
+            match (&attempting.asked, &session.edits) {
+                (Asked::Change { request }, _) if changed => {
+                    locked(&session.asked).push(request.clone());
+                }
+                (Asked::Combination, Edits::Combine { done, .. }) => {
+                    done.store(true, Ordering::SeqCst);
+                }
+                _ => {}
             }
             changed.then(|| draft.next_version())
         };
@@ -551,7 +637,8 @@ impl Editors {
     }
 
     /// The person is done. The draft of a tool becomes one edit of it: the
-    /// author's a new version, anyone else's a change request. A change
+    /// author's a new version, anyone else's their own or a change request,
+    /// as `reach` says, which is theirs alone to choose. A change
     /// request the author tried is accepted, as the draft has it. The draft
     /// of a tool that began from nothing becomes a tool of this device's.
     /// Gives nothing if no change was made. What was written in the
@@ -561,6 +648,7 @@ impl Editors {
         &self,
         tools: &Tools,
         editor_id: &str,
+        reach: Reach,
     ) -> Result<Option<Finished>, EditorsError> {
         let session = self.session(editor_id)?;
         let draft = locked(&session.draft).clone();
@@ -572,12 +660,30 @@ impl Editors {
                     .await?;
                 Some(Finished::Accepted)
             }
+            Edits::Combine {
+                tool_id,
+                combined,
+                done,
+            } if reach == Reach::Me => {
+                if !done.load(Ordering::SeqCst) {
+                    return Err(EditorsError::Refused(
+                        "your changes and the author's are not together yet".to_string(),
+                    ));
+                }
+                let based_on = combined.official.bundle().hash();
+                self.keep(tools, &session, *tool_id, based_on).await?
+            }
             // Nothing to hand in, also when changes undid each other.
             _ if !draft.is_changed() => None,
             Edits::New => Some(Finished::Created {
                 tool_id: tools.install_made_here(draft.next_version()).await?,
             }),
-            Edits::Own(tool_id) | Edits::Someone(tool_id) => {
+            Edits::Someone { tool_id, based_on } if reach == Reach::Me => {
+                self.keep(tools, &session, *tool_id, *based_on).await?
+            }
+            Edits::Own(tool_id)
+            | Edits::Someone { tool_id, .. }
+            | Edits::Combine { tool_id, .. } => {
                 Some(match tools.edit(*tool_id, draft.files().clone()).await? {
                     EditOutcome::Published => Finished::Published,
                     EditOutcome::Requested => Finished::Requested,
@@ -586,6 +692,19 @@ impl Editors {
         };
         self.discard(editor_id);
         Ok(finished)
+    }
+
+    async fn keep(
+        &self,
+        tools: &Tools,
+        session: &Session,
+        tool_id: NetworkId,
+        based_on: BundleHash,
+    ) -> Result<Option<Finished>, EditorsError> {
+        let asked = locked(&session.asked).clone();
+        let files = locked(&session.draft).files().clone();
+        tools.keep_own(tool_id, files, based_on, asked).await?;
+        Ok(Some(Finished::Kept))
     }
 
     /// Answers a call through the tool API, from the editor's stand-in

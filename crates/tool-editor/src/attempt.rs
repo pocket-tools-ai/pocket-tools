@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use tool::{ToolBundle, is_kept_by_the_app};
+use tool::{RULES_DIR, ToolBundle, is_kept_by_the_app};
 
 use crate::{
     check::check,
@@ -23,6 +23,7 @@ const START_IT: &str = include_str!("requests/start_it.md").trim_ascii_end();
 const NAME_IT: &str = include_str!("requests/name_it.md").trim_ascii_end();
 const DESCRIBE: &str = include_str!("requests/describe.md").trim_ascii_end();
 const RESOLVE: &str = include_str!("requests/resolve.md").trim_ascii_end();
+const COMBINE: &str = include_str!("requests/combine.md").trim_ascii_end();
 const CHECK_FAILS: &str = include_str!("requests/check_fails.md").trim_ascii_end();
 
 /// What the coding agent is asked to do with the tool.
@@ -38,6 +39,15 @@ pub enum Request<'a> {
     /// Bring a change request's side of each conflicting file into the
     /// draft, keeping what changed in the tool since.
     Resolve(&'a [Conflict]),
+    /// Bring what a person made theirs of the tool, on `base`, onto the
+    /// author's version since, `newest`: what could be brought over by
+    /// itself is in the draft.
+    Combine {
+        asked: &'a [String],
+        base: &'a ToolBundle,
+        newest: &'a ToolBundle,
+        conflicts: &'a [Conflict],
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -96,10 +106,32 @@ fn listing(files: &ToolBundle) -> String {
     lines.join("\n")
 }
 
+/// Every file that differs between two bundles and `counts`, as it is in
+/// each.
+fn differences(
+    (was, before): (&str, &ToolBundle),
+    (is, after): (&str, &ToolBundle),
+    counts: impl Fn(&str) -> bool,
+) -> String {
+    let (before, after) = (before.files(), after.files());
+    let paths: BTreeSet<&String> = before.keys().chain(after.keys()).collect();
+    let mut told = String::new();
+    for path in paths.into_iter().filter(|path| counts(path)) {
+        if before.get(path) != after.get(path) {
+            told.push_str(&format!(
+                "\n\n## {path}\n\n{was}:\n{}\n\n{is}:\n{}",
+                shown(before.get(path)),
+                shown(after.get(path)),
+            ));
+        }
+    }
+    told
+}
+
 impl Request<'_> {
     fn mode(&self) -> Mode {
         match self {
-            Request::Change(_) | Request::Resolve(_) => Mode::Change,
+            Request::Change(_) | Request::Resolve(_) | Request::Combine { .. } => Mode::Change,
             Request::Question(_) | Request::Describe { .. } => Mode::Question,
         }
     }
@@ -116,25 +148,47 @@ impl Request<'_> {
             }
             Request::Question(question) => format!("Question: {question}"),
             Request::Describe { base, requested } => {
-                let mut asked = String::from(DESCRIBE);
-                let (was, asks) = (base.files(), requested.files());
-                let paths: BTreeSet<&String> = was.keys().chain(asks.keys()).collect();
-                for path in paths.into_iter().filter(|path| !is_kept_by_the_app(path)) {
-                    if was.get(path) != asks.get(path) {
-                        asked.push_str(&format!(
-                            "\n\n## {path}\n\nAs it was:\n{}\n\nAs they would have it:\n{}",
-                            shown(was.get(path)),
-                            shown(asks.get(path)),
-                        ));
-                    }
-                }
-                asked
+                let changed = differences(
+                    ("As it was", base),
+                    ("As they would have it", requested),
+                    |path| !is_kept_by_the_app(path),
+                );
+                format!("{DESCRIBE}{changed}")
             }
             Request::Resolve(conflicts) => {
                 let mut asked = String::from(RESOLVE);
                 for conflict in *conflicts {
                     asked.push_str(&format!(
                         "\n\n## {}\n\nAs it was when they made their change:\n{}\n\nAs the tool has it now, which is the draft's:\n{}\n\nAs their change has it:\n{}",
+                        conflict.path,
+                        shown(conflict.base.as_ref()),
+                        shown(conflict.newest.as_ref()),
+                        shown(conflict.request.as_ref()),
+                    ));
+                }
+                asked
+            }
+            Request::Combine {
+                asked: wanted,
+                base,
+                newest,
+                conflicts,
+            } => {
+                let mut asked = String::from(COMBINE);
+                if !wanted.is_empty() {
+                    asked.push_str("\n\n## What the person had asked for\n");
+                    for request in *wanted {
+                        asked.push_str(&format!("\n- {request}"));
+                    }
+                }
+                asked.push_str(&differences(
+                    ("As it was", base),
+                    ("As it is now", newest),
+                    |path| path.starts_with(RULES_DIR),
+                ));
+                for conflict in *conflicts {
+                    asked.push_str(&format!(
+                        "\n\n## {}\n\nAs it was when they made it theirs:\n{}\n\nAs the author has it now, which is the draft's:\n{}\n\nAs the person's own has it:\n{}",
                         conflict.path,
                         shown(conflict.base.as_ref()),
                         shown(conflict.newest.as_ref()),
@@ -172,7 +226,8 @@ impl Attempt {
         let attempt = Attempt {
             mode: request.mode(),
             files: draft.files().clone(),
-            checked: true,
+            // What was brought together by itself was never tried.
+            checked: !matches!(request, Request::Combine { .. }),
             began: draft.began.clone(),
         };
         let files = format!("\n\nThe tool's files now:\n{}", listing(&attempt.files));

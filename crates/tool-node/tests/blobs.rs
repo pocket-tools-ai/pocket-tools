@@ -377,7 +377,7 @@ async fn the_bundle_a_tool_runs_is_kept_with_every_part_and_no_other() {
     let network = first.network_id();
     for tool in [&*first, &next] {
         let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-        blobs.keep_running(network, bundle).await.unwrap();
+        blobs.keep_running(network, &[bundle]).await.unwrap();
     }
 
     let tags = blobs.store().tags().list().await.unwrap();
@@ -400,6 +400,30 @@ async fn the_bundle_a_tool_runs_is_kept_with_every_part_and_no_other() {
     ];
     running.sort();
     assert_eq!(kept, running);
+}
+
+#[tokio::test]
+async fn a_bundle_with_another_view_is_the_one_its_files_would_make() {
+    let dir = tempfile::tempdir().unwrap();
+    let blobs = tool_node::Blobs::open(dir.path()).await.unwrap();
+    let official = fixtures::list_tool_of(tool::Author::stand_in("marta"), "");
+    let own = restyled_list(&official);
+    let (bundle, _kept) = blobs.put_bundle(official.bundle()).await.unwrap();
+    assert_eq!(blobs.bundle_parts(bundle).await, Some(official.parts()));
+    let (made, _made_kept) = {
+        // The view alone is on the device, as after the rest was let go.
+        let _own = blobs.put_bundle(own.bundle()).await.unwrap();
+        let view = Some(own.parts().view);
+        let made = blobs.bundle_with(bundle, view, None).await.unwrap();
+        made.unwrap()
+    };
+    assert_eq!(made, own.bundle().hash());
+    let read = blobs.read_bundle(made).await.unwrap();
+    assert_eq!(read.as_ref(), Some(own.bundle()));
+    // Back with the author's own parts, it is the author's again.
+    let parts = official.parts();
+    let back = blobs.bundle_with(made, Some(parts.view), Some(parts.mcp));
+    assert_eq!(back.await.unwrap().unwrap().0, bundle);
 }
 
 #[tokio::test(flavor = "multi_thread")]

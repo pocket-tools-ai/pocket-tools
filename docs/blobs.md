@@ -70,7 +70,9 @@ topic that names a blob not stored for that topic is refused.
 ## Keeping and letting go
 
 Blobs are tagged per tool: one tag for each blob it needs, and one for each
-collection of the bundle it runs, which the app sets: a tag on a collection
+collection of the bundles it runs from, which the app sets (its author's
+version, and what the person made theirs of it, with the version that was
+made from): a tag on a collection
 keeps the files it names, but not those of a collection it names. Uninstalling a tool drops its tags, and
 the store's garbage collector frees what nothing else keeps. A tool keeps
 the bundle it runs; earlier bundles go once a newer version arrives.

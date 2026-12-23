@@ -70,7 +70,8 @@
 
 	// The editor starts in a live talk, a new tool's as an existing one's,
 	// once the plan the store has for whoever is signed in was handed over;
-	// a change request once the coding agent has said what it does.
+	// a change request once the coding agent has said what it does, and what is
+	// the person's own once it is brought onto the author's version.
 	// Leaving the editor any way drops the draft, unless the person was done.
 	onMount(() => {
 		let left = false;
@@ -78,6 +79,8 @@
 			await access.resume();
 			if (!left && mode === 'tryingRequest')
 				await conversation.introduceRequest();
+			if (!left && mode === 'combining')
+				await conversation.introduceCombination();
 			talk.beginFirst();
 		})();
 		return () => {

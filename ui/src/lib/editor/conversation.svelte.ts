@@ -482,6 +482,20 @@ export class Conversation {
 		}
 	}
 
+	/** What the person made theirs of a tool, to be brought onto its author's
+	 * version since, opens with the coding agent doing that. */
+	async introduceCombination() {
+		this.running = 'introduction';
+		try {
+			const combined = await this.introducing({ kind: 'combination' });
+			if (combined !== 'failed') return;
+			this.unsayLast();
+			this.say('agent', m.editor_not_combined());
+		} finally {
+			this.running = undefined;
+		}
+	}
+
 	/** Takes back the last request, which came to nothing. */
 	private unsayLast() {
 		const last = this.chat.messages
@@ -490,7 +504,7 @@ export class Conversation {
 		if (last) this.unsay(last.id);
 	}
 
-	/** One step of introducing a change request. A step the gateway refused
+	/** One step of what an editor opens with. A step the gateway refused
 	 * runs again once what was missing is there; `refused` if it stays
 	 * missing, and the rest of the introduction would be refused too. */
 	private async introducing(asked: Asked) {

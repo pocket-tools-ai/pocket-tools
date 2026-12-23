@@ -270,7 +270,7 @@ impl Viewers {
         // As on a device that has the tool installed.
         let blobs = &self.0.blobs;
         let (_, _kept) = blobs.put_bundle(tool.bundle()).await?;
-        blobs.keep_running(network, bundle).await?;
+        blobs.keep_running(network, &[bundle]).await?;
         Ok(ToolNode::open(ToolNodeConfig {
             tool,
             credentials: self.0.credentials.clone(),

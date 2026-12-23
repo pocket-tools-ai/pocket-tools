@@ -2,6 +2,7 @@ mod change_requests;
 mod cloning;
 mod editing;
 mod networks;
+mod own;
 mod versions;
 
 use std::{
@@ -12,17 +13,19 @@ use std::{
 
 use serde::Serialize;
 use tool::{
-    Author, BlobHash, BundleError, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError, UI_DIR,
+    Author, BlobHash, BundleError, BundleHash, MANIFEST_PATH, Manifest, NetworkId, Tool,
+    ToolBundle, ToolError, UI_DIR,
 };
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;
 pub use networks::{ToolEvent, ToolSaid};
+pub use own::{OwnState, ToCombine};
 pub use versions::CheckedTool;
 
 use crate::{
-    app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
+    app_node::{AppNode, AppNodeError, OwnParts, PersonalOp, ToolRecord},
     changed::Changed,
     filesystem::FileSystem,
     sharing::SharingError,
@@ -86,8 +89,9 @@ pub struct InstalledTool {
     /// None when its files no longer make a tool: it is still listed, so
     /// that it can be deleted.
     pub manifest: Option<Manifest>,
-    /// What it runs, until it moves to another version.
-    pub bundle: tool::BundleHash,
+    /// What it runs, until it moves to another version or this person
+    /// changes their own of it.
+    pub bundle: BundleHash,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -99,6 +103,8 @@ pub struct ToolInfo {
     /// This device made the tool: it answers change requests, and asks for
     /// none.
     pub is_author: bool,
+    /// Where what this person made theirs of it stands, if they did.
+    pub own: Option<OwnState>,
 }
 
 /// Everything the interface shows of the tools comes from these: the
@@ -108,6 +114,7 @@ pub struct ToolInfo {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     records: Vec<ToolRecord>,
+    own: HashMap<NetworkId, OwnParts>,
     heard: HashMap<NetworkId, Heard>,
 }
 
@@ -121,14 +128,16 @@ impl Snapshot {
         };
         // The list shows what each tool is called, from the files of the
         // version it runs.
-        if self.records != before.records {
+        if self.records != before.records || self.own != before.own {
             tell(Changed::InstalledTools);
         }
         let record = |of: &Snapshot, tool_id: NetworkId| {
-            of.records
+            let record = of
+                .records
                 .iter()
                 .find(|record| record.network_id == tool_id)
-                .cloned()
+                .cloned();
+            (record, of.own.get(&tool_id).cloned())
         };
         for tool_id in self.records.iter().chain(&before.records) {
             let tool_id = tool_id.network_id;
@@ -186,7 +195,8 @@ impl Tools {
         if let Some(tool) = locked(&self.compiled).get(&tool_id) {
             return Ok(tool.clone());
         }
-        let bundle = self.bundle(tool_id).await?;
+        let running = self.running(&self.record(tool_id)?).await?;
+        let bundle = self.read_bundle(running).await?;
         // Compiling a tool loads each of its scripts: off the async threads, and
         // without holding up every other tool meanwhile.
         let tool = Arc::new(off_the_runtime(move || Ok(bundle.compile()?)).await?);
@@ -212,17 +222,17 @@ impl Tools {
         Ok(())
     }
 
-    /// The bundle the tool runs as a `.tool` file: the zip of its files, to
-    /// carry it outside the app.
+    /// The author's version the tool runs as a `.tool` file: the zip of its
+    /// files, to carry it outside the app. What this person made theirs
+    /// stays here: nobody could install it, as no author published it.
     pub async fn zip(&self, tool_id: NetworkId) -> Result<Vec<u8>, ToolsError> {
-        Ok(self.bundle(tool_id).await?.to_zip()?)
+        let official = self.record(tool_id)?.bundle_hash;
+        Ok(self.read_bundle(official).await?.to_zip()?)
     }
 
-    /// The bundle the tool runs.
-    pub async fn bundle(&self, tool_id: NetworkId) -> Result<tool::ToolBundle, ToolsError> {
-        let record = self.record(tool_id)?;
+    async fn read_bundle(&self, bundle: BundleHash) -> Result<ToolBundle, ToolsError> {
         self.blobs
-            .read_bundle(record.bundle_hash)
+            .read_bundle(bundle)
             .await?
             .ok_or(ToolsError::NoBundle)
     }
@@ -230,10 +240,12 @@ impl Tools {
     pub async fn installed_tools(&self) -> Vec<InstalledTool> {
         let mut installed = Vec::new();
         for record in self.recorded() {
+            let running = self.running(&record).await;
+            let bundle = running.unwrap_or(record.bundle_hash);
             installed.push(InstalledTool {
                 id: record.network_id,
-                manifest: self.manifest(&record).await,
-                bundle: record.bundle_hash,
+                manifest: self.manifest(bundle).await,
+                bundle,
             });
         }
         installed
@@ -265,14 +277,16 @@ impl Tools {
         };
         Ok(ToolInfo {
             id: tool_id,
-            manifest: self.manifest(&record).await,
+            manifest: self.manifest(self.running(&record).await?).await,
             is_author,
+            own: self.own_state(&record).await,
         })
     }
 
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             records: self.recorded(),
+            own: self.node.personal().borrow().own.clone(),
             heard: self.versions_heard.borrow().clone(),
         }
     }
@@ -302,11 +316,8 @@ impl Tools {
         }
     }
 
-    async fn manifest(&self, record: &ToolRecord) -> Option<Manifest> {
-        let written = self
-            .blobs
-            .bundle_file(record.bundle_hash, MANIFEST_PATH)
-            .await?;
+    async fn manifest(&self, running: BundleHash) -> Option<Manifest> {
+        let written = self.blobs.bundle_file(running, MANIFEST_PATH).await?;
         serde_json::from_slice(&written).ok()
     }
 
@@ -345,13 +356,6 @@ impl Tools {
         Ok(tool.genesis().author == me)
     }
 
-    async fn save_record(&self, record: ToolRecord) -> Result<(), ToolsError> {
-        // The record must never name a bundle the device could lose.
-        self.blobs.persist().await?;
-        self.node.publish(PersonalOp::ToolInstalled(record)).await?;
-        Ok(())
-    }
-
     /// A blob of the tool, as it shows it: through its node, which reads
     /// private ones, and knows of no other tool's.
     pub async fn tool_blob(&self, tool_id: NetworkId, blob: &BlobHash) -> Option<ShownBlob> {
@@ -366,7 +370,8 @@ impl Tools {
     pub async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>> {
         let record = self.record(tool_id).ok()?;
         let path = format!("{UI_DIR}{path}");
-        self.blobs.bundle_file(record.bundle_hash, &path).await
+        let running = self.running(&record).await.ok()?;
+        self.blobs.bundle_file(running, &path).await
     }
 }
 
@@ -422,6 +427,7 @@ mod tests {
             id: compra,
             manifest,
             is_author: true,
+            own: None,
         };
         assert_eq!(marta.tools.tool_info(compra).await.unwrap(), about);
         told(

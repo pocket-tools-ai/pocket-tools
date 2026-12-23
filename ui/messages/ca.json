@@ -126,5 +126,20 @@
 	"account_no_gateway": "Aquesta versió no fa eines parlant.",
 	"account_failed": "No s'ha pogut llegir el teu compte ({why}).",
 	"account_try_again": "Torna-ho a provar",
-	"plan_see_account": "El teu compte"
+	"plan_see_account": "El teu compte",
+	"editor_for_whom": "Per a qui són aquests canvis? Si te'ls quedes, els tens de seguida i només tu. Si els proposes a qui ha fet l'eina, els tindreu tots quan els accepti.",
+	"editor_for_me": "Només per a mi",
+	"editor_keep_confirm": "Vols fer servir l'eina així? Només la veuràs així tu.",
+	"editor_not_combined": "No s'han pogut ajuntar els teus canvis amb els de qui ha fet l'eina. Tanca i torna-ho a provar, o torna a la versió original des de Gestiona.",
+	"tool_edit_kept": "Desat només per a tu",
+	"tool_own_title": "La teva versió",
+	"tool_own_used": "La fas servir amb els teus canvis",
+	"tool_own_used_hint": "Els teus canvis només els veus tu. Si comparteixes l'eina, comparteixes l'original.",
+	"tool_own_combine": "Ajunta els teus canvis amb els nous",
+	"tool_own_combine_hint": "Qui ha fet l'eina ha canviat el mateix que tu. De moment continues amb la teva versió.",
+	"tool_own_adapt_hint": "Qui ha fet l'eina n'ha canviat les regles, i els teus canvis s'hi han d'adaptar. De moment fas servir l'original.",
+	"tool_own_back": "Torna a l'original",
+	"tool_own_back_confirm": "Vols tornar a la versió de qui ha fet l'eina? Perdràs els teus canvis, però no les dades.",
+	"tool_own_back_done": "Ja fas servir l'original",
+	"tool_own_back_failed": "No s'ha pogut tornar a l'original"
 }

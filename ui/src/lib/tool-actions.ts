@@ -15,8 +15,8 @@ import { openShareSheet } from './share-sheet';
 import { showEditor } from './show-editor';
 import { lastRoute } from './tool-routes';
 
-/** Opens the tool in the tool editor, to change it by talking. Anyone but
- * its author suggests what they change there. */
+/** Opens the tool in the tool editor, to change it by talking. What anyone
+ * but its author changes there is their own, or suggested to the author. */
 export async function editTool(tool: Tool) {
 	const opened = await orTellWhy(m.editor_open_failed(), () =>
 		commands.openEditor(tool.id),
@@ -88,6 +88,20 @@ export function cloneTool(tool: Tool) {
 		},
 		undefined,
 		m.tool_clone_default({ name: tool.name }),
+	);
+}
+
+/** Asks first: what the person made theirs of the tool is gone then. */
+export function backToOfficial(tool: Tool) {
+	f7.dialog.confirm(
+		m.tool_own_back_confirm(),
+		escapeHtml(tool.name),
+		async () => {
+			await orTellWhy(m.tool_own_back_failed(), async () => {
+				await mutate(commands.useOfficial(tool.id));
+				toast(m.tool_own_back_done());
+			});
+		},
 	);
 }
 

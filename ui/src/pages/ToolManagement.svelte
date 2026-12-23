@@ -1,11 +1,13 @@
 <script lang="ts">
 	import {
+		mdiAccountEditOutline,
 		mdiSourceFork,
 		mdiContentSaveOutline,
 		mdiDeleteOutline,
 		mdiPencilOutline,
 		mdiSendClockOutline,
 		mdiShareVariantOutline,
+		mdiUndoVariant,
 	} from '@mdi/js';
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
@@ -24,6 +26,7 @@
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
 	import {
+		backToOfficial,
 		cloneTool,
 		deleteTool,
 		editTool,
@@ -183,6 +186,53 @@
 					{/snippet}
 				</ListItem>
 			</List>
+		{/if}
+
+		{#if tool.own}
+			<BlockTitle>{m.tool_own_title()}</BlockTitle>
+			<List insetIos strongIos dividersIos>
+				{#if tool.own === 'used'}
+					<ListItem
+						title={m.tool_own_used()}
+						data-testid="tool-manage-own"
+						data-state={tool.own}
+					>
+						{#snippet media()}
+							<MdiIcon path={mdiAccountEditOutline} size={22} />
+						{/snippet}
+					</ListItem>
+				{:else}
+					<ListItem
+						link="#"
+						title={m.tool_own_combine()}
+						data-testid="tool-manage-own"
+						data-state={tool.own}
+						onClick={() => editTool(tool)}
+					>
+						{#snippet media()}
+							<MdiIcon path={mdiAccountEditOutline} size={22} />
+						{/snippet}
+					</ListItem>
+				{/if}
+				<ListItem
+					link="#"
+					noChevron
+					title={m.tool_own_back()}
+					data-testid="tool-manage-official"
+					onClick={() => backToOfficial(tool)}
+				>
+					{#snippet media()}
+						<MdiIcon path={mdiUndoVariant} size={22} />
+					{/snippet}
+				</ListItem>
+			</List>
+			<BlockFooter>
+				{{
+					used: m.tool_own_used_hint(),
+					toCombine: m.tool_own_combine_hint(),
+					toAdapt: m.tool_own_adapt_hint(),
+				}[tool.own]}
+			</BlockFooter>
 		{/if}
 
 		<!-- Handlers go in as onClick: an onclick would also land on the list

@@ -88,7 +88,7 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
     assert_eq!(author, marta.author());
 
     // Installing it again finds it installed.
-    let files = joan.tools.bundle(joans).await.unwrap();
+    let files = joan.tools.get(joans).await.unwrap().bundle().clone();
     assert_eq!(joan.tools.check(files).await.unwrap().err(), Some(joans));
 
     add_item(&marta, compra, "pomes").await;
@@ -579,7 +579,7 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
     let pere = Device::new(&relay).await;
     let compra = marta.create(shopping_list("Compra")).await;
     marta.share(compra).await;
-    let files = marta.tools.bundle(compra).await.unwrap();
+    let files = marta.tools.get(compra).await.unwrap().bundle().clone();
 
     // Checked, and then the person does not install it.
     let checked = pere.tools.check(files).await.unwrap().unwrap();
