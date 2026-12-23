@@ -108,7 +108,6 @@
 	"change_request_title": "Suggested change",
 	"change_request_changes_rules": "Changes the rules",
 	"change_request_outdated": "Made on an older version",
-	"change_request_takes_in_others": "Includes a change someone else suggested",
 	"change_request_opening": "Getting the change…",
 	"change_request_open_failed": "The change could not be opened",
 	"change_requests_empty": "No changes are waiting",

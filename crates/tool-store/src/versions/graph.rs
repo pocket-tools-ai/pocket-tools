@@ -57,26 +57,46 @@ impl VersionGraph {
     }
 
     /// The last version two of them have in common, which is what each side
-    /// changed from: in both histories, and in that of no other that is.
-    /// Two sides that took each other in crosswise may have several: every
-    /// device then takes the same one.
+    /// changed from.
     pub fn last_in_common(&self, one: VersionHash, other: VersionHash) -> Option<&Version> {
         let others = self.history(other);
-        let in_common: HashSet<VersionHash> = self
-            .history(one)
-            .into_iter()
-            .filter(|hash| others.contains(hash))
-            .collect();
-        let has_a_later_one: HashSet<VersionHash> = in_common
-            .iter()
-            .filter_map(|hash| self.get(hash))
-            .flat_map(|version| &version.parents)
-            .copied()
-            .collect();
-        in_common
-            .difference(&has_a_later_one)
-            .max()
-            .and_then(|hash| self.get(hash))
+        self.last_among(one, |hash| others.contains(hash))
+    }
+
+    /// The last version in the history of `of` that is one of `those`, which
+    /// must have all that each of them comes from: one that no other of them
+    /// there comes from. Two sides that took each other in crosswise may
+    /// leave several: every device then takes the same one. It looks no
+    /// further back than it has to.
+    pub fn last_among(
+        &self,
+        of: VersionHash,
+        those: impl Fn(&VersionHash) -> bool,
+    ) -> Option<&Version> {
+        let (mut seen, mut last) = (HashSet::new(), Vec::new());
+        let mut to_visit = vec![of];
+        while let Some(hash) = to_visit.pop() {
+            if !seen.insert(hash) {
+                continue;
+            }
+            if those(&hash) {
+                last.push(hash);
+            } else if let Some(version) = self.get(&hash) {
+                to_visit.extend(&version.parents);
+            }
+        }
+        if last.len() > 1 {
+            let histories: Vec<_> = last
+                .iter()
+                .map(|&hash| (hash, self.history(hash)))
+                .collect();
+            last.retain(|hash| {
+                !histories
+                    .iter()
+                    .any(|(other, history)| other != hash && history.contains(hash))
+            });
+        }
+        last.into_iter().max().and_then(|hash| self.get(&hash))
     }
 }
 
@@ -145,6 +165,16 @@ mod tests {
         assert_eq!(common(&two, &four), Some(two.clone()));
         assert_eq!(common(&two, &two), Some(two.clone()));
         assert_eq!(common(&version("elsewhere", &[]), &two), None);
+
+        // A branch that took `main` in, and went on: the last of the two it
+        // comes from.
+        let caught_up = version("caught up", &[&b, &two]);
+        let graph: VersionGraph = [&one, &two, &a, &b, &three, &caught_up]
+            .into_iter()
+            .cloned()
+            .collect();
+        let with_two = graph.last_in_common(caught_up.hash(), two.hash());
+        assert_eq!(with_two, Some(&two));
 
         let history = graph.history(three.hash());
         assert_eq!(history.len(), 5);

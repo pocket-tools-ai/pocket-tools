@@ -55,20 +55,25 @@ pub fn key_of(credentials: &tool_node::Credentials) -> tool::Author {
     tool_node::author(&credentials.verifying_key())
 }
 
+static OPEN: std::sync::LazyLock<
+    std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, tool_node::Blobs>>,
+> = std::sync::LazyLock::new(Default::default);
+
 /// The device's blobs, in `dir`: opened once, as the app does, since a store
 /// is only open in one place at a time.
 pub async fn blobs_in(dir: &std::path::Path) -> tool_node::Blobs {
-    static OPEN: std::sync::LazyLock<
-        std::sync::Mutex<std::collections::HashMap<std::path::PathBuf, tool_node::Blobs>>,
-    > = std::sync::LazyLock::new(Default::default);
     if let Some(open) = OPEN.lock().unwrap().get(dir) {
         return open.clone();
     }
     let blobs = tool_node::Blobs::open(&dir.join("blobs")).await.unwrap();
-    OPEN.lock()
-        .unwrap()
-        .insert(dir.to_path_buf(), blobs.clone());
+    use_blobs(dir, &blobs);
     blobs
+}
+
+/// Has the device in `dir` use these blobs from the start.
+pub fn use_blobs(dir: &std::path::Path, blobs: &tool_node::Blobs) {
+    let mut open = OPEN.lock().unwrap();
+    open.insert(dir.to_path_buf(), blobs.clone());
 }
 
 /// Waits until the author's version has reached the device, so it can write.

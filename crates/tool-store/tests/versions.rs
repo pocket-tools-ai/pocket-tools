@@ -283,25 +283,59 @@ fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
     assert!(later.versions.published().unwrap().is_empty());
 
     // The author's own device does not begin it another way either, nor
-    // twice, nor with a version that comes from another.
+    // with a version that comes from another.
     let fresh = self::store(first());
     assert_eq!(
         refusal(&fresh, AUTHOR, &makes(AUTHOR, 0, &other_rules)),
         Some(VersionRejection::NotTheGenesisRules)
     );
-    receive(&fresh, [makes(AUTHOR, 0, &beginning())]);
-    let not_a_beginning = Some(VersionRejection::NotABeginning);
-    assert_eq!(
-        refusal(&fresh, AUTHOR, &makes(AUTHOR, 1, &edited("again", &[]))),
-        not_a_beginning
-    );
     let after_it = edited("after it", &[&beginning()]);
-    receive(&fresh, [makes(AUTHOR, 1, &after_it)]);
+    receive(
+        &fresh,
+        [makes(AUTHOR, 0, &beginning()), makes(AUTHOR, 1, &after_it)],
+    );
     assert_eq!(
         refusal(&fresh, AUTHOR, &moves_main(2, &after_it)),
-        not_a_beginning
+        Some(VersionRejection::NotABeginning)
     );
     assert_eq!(refusal(&fresh, AUTHOR, &moves_main(2, &beginning())), None);
+}
+
+#[test]
+fn a_first_version_published_halfway_can_be_published_again() {
+    let store = store(first());
+    let halfway = beginning();
+    receive(&store, [makes(AUTHOR, 0, &halfway)]);
+    assert!(store.versions.published().unwrap().is_empty());
+
+    // The same again, or changed meanwhile.
+    let retried = makes(AUTHOR, 1, &halfway);
+    assert_eq!(refusal(&store, AUTHOR, &retried), None);
+    let changed = edited("changed", &[]);
+    receive(
+        &store,
+        [makes(AUTHOR, 1, &changed), moves_main(2, &changed)],
+    );
+    assert_eq!(
+        store.versions.published().unwrap(),
+        std::slice::from_ref(&changed)
+    );
+
+    // Nobody asks for anything on the one that was left halfway, nor does
+    // `main` go there.
+    let stray = edited("stray", &[&halfway]);
+    receive(&store, [makes(ANNA, 0, &stray)]);
+    let asking = asks("r1", ANNA, 1, &stray);
+    assert_eq!(
+        refusal(&store, ANNA, &asking),
+        Some(VersionRejection::NotFromMain)
+    );
+    receive(&store, [asking]);
+    assert!(store.versions.change_requests().unwrap().is_empty());
+    assert_eq!(
+        refusal(&store, AUTHOR, &moves_main(3, &halfway)),
+        Some(VersionRejection::LeavesMain)
+    );
 }
 
 #[test]
@@ -609,7 +643,6 @@ fn anyone_but_the_author_asks_for_changes() {
     assert_eq!(requests[0].author, author(ANNA));
     assert_eq!(requests[0].version, annas);
     assert_eq!(requests[0].base, one);
-    assert!(!requests[0].takes_in_others);
 
     // Asking is not publishing: the tool's versions are still the author's.
     assert_eq!(
@@ -617,7 +650,7 @@ fn anyone_but_the_author_asks_for_changes() {
         std::slice::from_ref(&one)
     );
 
-    // Whoever asks for a change on top of another says so.
+    // Nor does it matter whether what one is on top of was asked for too.
     let bernats = edited("bernat's", &[&annas]);
     let ops = [
         makes("bernat", 0, &bernats),
@@ -627,17 +660,7 @@ fn anyone_but_the_author_asks_for_changes() {
     let requests = store.versions.change_requests().unwrap();
     let by_bernat = requests.iter().find(|one| one.version == bernats).unwrap();
     assert_eq!(by_bernat.base, one);
-    assert!(by_bernat.takes_in_others);
-    // One of one's own is no one else's.
-    let later = edited("anna's later", &[&annas]);
-    receive(
-        &store,
-        [makes(ANNA, 3, &later), asks("r3", ANNA, 4, &later)],
-    );
-    let requests = store.versions.change_requests().unwrap();
-    let annas_later = requests.iter().find(|one| one.version == later).unwrap();
-    assert!(!annas_later.takes_in_others);
-    assert_eq!(waiting().len(), 3);
+    assert_eq!(waiting().len(), 2);
 
     // Before anything is signed, too.
     let unknown = edited("unknown", &[&one]);
@@ -757,31 +780,37 @@ fn the_order_versions_arrive_in_changes_nothing() {
     let two = made_from(&restyled(), &[&one]);
     let draft = edited("a draft", &[&one]);
     let annas = edited("anna's", &[&draft]);
-    let both = edited("both", &[&two, &annas]);
+    let halfway = edited("halfway", &[]);
+    let stray = edited("stray", &[&halfway]);
+    let both = edited("both", &[&two, &annas, &halfway]);
     let later = edited("anna's later", &[&annas]);
     let bernats = edited("bernat's", &[&both]);
     let nowhere = edited("nowhere", &[&edited("unknown", &[&one])]);
     let arrivals = [
-        makes(AUTHOR, 0, &one),
-        moves_main(1, &one),
-        makes(AUTHOR, 2, &two),
-        moves_main(3, &two),
+        makes(AUTHOR, 0, &halfway),
+        makes(AUTHOR, 1, &one),
+        moves_main(2, &one),
+        makes(AUTHOR, 3, &two),
+        moves_main(4, &two),
         makes(ANNA, 0, &draft),
         makes(ANNA, 1, &annas),
         asks("r1", ANNA, 2, &annas),
-        makes(AUTHOR, 4, &both),
-        moves_main(5, &both),
+        makes(AUTHOR, 5, &both),
+        moves_main(6, &both),
         makes(ANNA, 3, &later),
         asks("r2", ANNA, 4, &later),
         makes("bernat", 0, &bernats),
         asks("r3", "bernat", 1, &bernats),
-        decline("d1", AUTHOR, 6, "r3"),
+        decline("d1", AUTHOR, 7, "r3"),
         // The same edit, made by someone else too.
         makes("dolors", 0, &bernats),
         asks("r4", "dolors", 1, &bernats),
         // From a version nobody published.
         makes("carme", 0, &nowhere),
         asks("x1", "carme", 1, &nowhere),
+        // From a first version the author left halfway, and took in later.
+        makes("ferran", 0, &stray),
+        asks("x2", "ferran", 1, &stray),
         // Someone who begins the tool again.
         makes("pere", 0, &one),
         makes("pere", 1, &edited("pere's", &[&one])),
@@ -1039,4 +1068,17 @@ fn how_long_many_saves_take() {
     let began = std::time::Instant::now();
     assert_eq!(store.versions.change_requests().unwrap().len(), 20);
     println!("listing 20 change requests takes {:?}", began.elapsed());
+    let began = std::time::Instant::now();
+    store.versions.bundles_wanted(&author(AUTHOR)).unwrap();
+    println!("what the author's device keeps takes {:?}", began.elapsed());
+    let began = std::time::Instant::now();
+    for nth in 20..420 {
+        let (by, asked) = (format!("p{nth}"), edited(&format!("p{nth}"), &[&newest]));
+        let ops = [
+            makes(&by, 0, &asked),
+            asks(&format!("r{nth}"), &by, 1, &asked),
+        ];
+        receive(&store, ops);
+    }
+    println!("400 more arriving takes {:?}", began.elapsed());
 }

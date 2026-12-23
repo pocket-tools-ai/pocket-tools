@@ -120,8 +120,9 @@ several.
   in. So a version is only judged once all it comes from is here.
 - **`main` never leaves a version behind**: each one it moves to comes from
   the one it was at. Any other is refused.
-- Only the author begins the tool, with one version. Every other has parents,
-  so all of them come from that one.
+- Only the author publishes a version with no parents. The tool begins with
+  the one `main` is first moved to, and a change request must come from it.
+  Another, left when publishing stopped halfway, is nothing.
 - **Only the bundles somebody needs travel**: those of the newest version and
   of the change requests. The files of A and B stay where they were made: a
   device serves only what the tool's network needs from it, even to whoever
@@ -280,8 +281,7 @@ They live in `$versions`, next to the versions:
 - `decline`, from the author, names a change request, which must be open.
 - **A request is accepted once `main` has its version.** Nothing else says
   so. Otherwise it is open until a decline declines it.
-- So accepting one also accepts any other it comes from. If that is someone
-  else's, the author is told so before they accept it.
+- So accepting one also accepts any other it comes from.
 - The author publishes versions and declines and doesn't ask; nobody else
   publishes versions or declines.
 

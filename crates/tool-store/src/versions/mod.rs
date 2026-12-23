@@ -46,9 +46,6 @@ pub struct ChangeRequest {
     /// The last version it had in common with `main` before `main` took it
     /// in, if it did: what it changes is what it changes from this one.
     pub base: Version,
-    /// It comes from what someone else asks for too, which accepting it
-    /// would close.
-    pub takes_in_others: bool,
     /// As this device has seen the author's answers.
     pub state: RequestState,
 }
@@ -134,8 +131,10 @@ pub enum VersionRejection {
     UnknownVersion,
     #[error("a version its author publishes comes from the one before it")]
     LeavesMain,
-    #[error("a tool begins with one version, made from no other")]
+    #[error("only the tool's author begins it, with a version made from no other")]
     NotABeginning,
+    #[error("it does not come from any version the tool's author published")]
+    NotFromMain,
     #[error("it answers something that is not a waiting change request")]
     AnswersNothing,
     #[error("a tool's first version has the rules its genesis names, and these are others")]

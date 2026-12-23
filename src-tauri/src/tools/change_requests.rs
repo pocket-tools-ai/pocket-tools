@@ -68,9 +68,6 @@ pub struct ChangeRequestInfo {
     pub changes_rules: bool,
     /// The author has published others since it was made.
     pub outdated: bool,
-    /// It comes from what someone else asks for too: accepting it closes
-    /// that one.
-    pub takes_in_others: bool,
     /// The files it adds, changes or removes from the version it was made
     /// on, once its bundle is on this device. What it says it changes, it
     /// doesn't say: the author's coding agent tells them, from its files.
@@ -94,7 +91,6 @@ impl Tools {
             state: request.state,
             changes_rules: base.rules != asked.rules,
             outdated: versions.last().is_some_and(|newest| newest != base),
-            takes_in_others: request.takes_in_others,
             touches: self.touched(base.bundle, asked.bundle).await,
         }
     }

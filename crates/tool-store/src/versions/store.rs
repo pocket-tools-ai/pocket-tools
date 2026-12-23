@@ -1,4 +1,7 @@
-use std::{collections::HashSet, sync::Arc};
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
 use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool, VersionHash};
@@ -244,43 +247,84 @@ fn declined(connection: &Connection, genesis: &Genesis) -> rusqlite::Result<Hash
         .collect())
 }
 
-/// Every change request with what it changes and as the author answered it,
-/// oldest first.
+/// The history of `main`: every version in it, with the first that the
+/// author published it in, by its place among them.
+struct MainHistory {
+    /// Every version there is here, of `main` or not.
+    graph: VersionGraph,
+    published_in: HashMap<VersionHash, usize>,
+}
+
+impl MainHistory {
+    fn read(connection: &Connection, genesis: &Genesis) -> rusqlite::Result<Self> {
+        let graph = graph(connection)?;
+        let mut published_in = HashMap::new();
+        for (place, published) in published(connection, genesis)?.iter().enumerate() {
+            let mut to_visit = vec![published.hash()];
+            while let Some(hash) = to_visit.pop() {
+                if published_in.contains_key(&hash) {
+                    continue;
+                }
+                published_in.insert(hash, place);
+                if let Some(version) = graph.get(&hash) {
+                    to_visit.extend(&version.parents);
+                }
+            }
+        }
+        Ok(MainHistory {
+            graph,
+            published_in,
+        })
+    }
+
+    fn contains(&self, version: &VersionHash) -> bool {
+        self.published_in.contains_key(version)
+    }
+
+    /// Whether this version comes from the one the tool began with. That
+    /// never changes, whatever `main` takes in later.
+    fn comes_from_the_first(&self, version: VersionHash) -> bool {
+        let is_the_first = |hash: &VersionHash| self.published_in.get(hash) == Some(&0);
+        !is_the_first(&version) && self.graph.last_among(version, is_the_first).is_some()
+    }
+
+    /// The last version this one had in common with `main` before `main`
+    /// took it in, if it did.
+    fn base_of(&self, version: VersionHash) -> Option<&Version> {
+        let taken_in = self.published_in.get(&version);
+        self.graph.last_among(version, |hash| {
+            self.published_in
+                .get(hash)
+                .is_some_and(|place| taken_in.is_none_or(|taken_in| place < taken_in))
+        })
+    }
+}
+
+/// The change requests that are `wanted`, each with what it changes and
+/// as the author answered it, oldest first.
 fn change_requests(
     connection: &Connection,
     genesis: &Genesis,
+    wanted: impl Fn(&ReceivedVersionOp) -> bool,
 ) -> rusqlite::Result<Vec<ChangeRequest>> {
-    let requests = list(
+    let mut requests = list(
         connection,
         "status = ?1 AND kind = ?2 ORDER BY timestamp, hash",
         params![Status::Valid, CHANGE_REQUEST_OP_TYPE],
     )?;
+    requests.retain(|stored| wanted(&stored.received));
     if requests.is_empty() {
         return Ok(Vec::new());
     }
-    let published = published(connection, genesis)?;
-    let graph = graph(connection)?;
+    let main = MainHistory::read(connection, genesis)?;
     let declined = declined(connection, genesis)?;
-    let main = published
-        .last()
-        .map(|newest| graph.history(newest.hash()))
-        .unwrap_or_default();
-    let mut requests: Vec<ChangeRequest> = requests
+    Ok(requests
         .into_iter()
         .filter_map(|Stored { received, .. }| {
             let VersionOp::ChangeRequest { version } = received.op else {
                 return None;
             };
-            let accepted = main.contains(&version);
-            // `main` only grows: each version it was at has all that those
-            // before it had.
-            let before = if accepted {
-                published.partition_point(|at| !graph.history(at.hash()).contains(&version))
-            } else {
-                published.len()
-            };
-            let before = published[..before].last()?;
-            let state = if accepted {
+            let state = if main.contains(&version) {
                 RequestState::Accepted
             } else if declined.contains(&received.hash) {
                 RequestState::Declined
@@ -291,40 +335,31 @@ fn change_requests(
                 hash: received.hash,
                 author: received.author,
                 timestamp: received.timestamp,
-                version: graph.get(&version)?.clone(),
-                base: graph.last_in_common(version, before.hash())?.clone(),
-                takes_in_others: false,
+                version: main.graph.get(&version)?.clone(),
+                base: main.base_of(version)?.clone(),
                 state,
             })
         })
-        .collect();
-    let waiting: Vec<(Author, VersionHash)> = requests
-        .iter()
-        .filter(|request| request.state == RequestState::Waiting)
-        .map(|request| (request.author, request.version.hash()))
-        .collect();
-    for request in &mut requests {
-        if request.state == RequestState::Waiting {
-            let history = graph.history(request.version.hash());
-            request.takes_in_others = waiting
-                .iter()
-                .any(|(author, version)| *author != request.author && history.contains(version));
-        }
-    }
-    Ok(requests)
+        .collect())
 }
 
 /// The app's rules for the versions topic. The tool's genesis names its
-/// author, who alone publishes versions, and the rules it began with, which
-/// the first version must have: so a tool's network can only begin one way.
+/// author, who alone moves `main`, and the rules it began with, which the
+/// first version must have: so a tool's network can only begin one way.
 /// And rules never come back once replaced: each set has one place in the
 /// tool's past, which is how the rules an operation names say when it was
-/// written. `main` never leaves a version behind: each one the author
-/// publishes comes from the one before it. Anyone may publish a version,
-/// which is nothing by itself, made from others that are here. Only the one
-/// a tool begins with is made from no other, and it is the author's. For a
-/// received operation, called once everything before it in its author's log
-/// is valid, so the versions the author published are the ones before it.
+/// written. `main` never leaves a version behind: each one it moves to comes
+/// from the one it was at.
+///
+/// Anyone may publish a version made from others that are here, which is
+/// nothing by itself. Only the author publishes one made from no other. The
+/// tool begins with the first of those `main` is at, and what anyone asks
+/// for must come from it: another the author never moved `main` to, as when
+/// publishing stopped halfway, is left aside.
+///
+/// For a received operation, called once everything before it in its
+/// author's log is valid, so the versions the author published are the ones
+/// before it.
 fn validate(
     connection: &Connection,
     genesis: &Genesis,
@@ -340,8 +375,7 @@ fn validate(
             if !version.parents.is_empty() {
                 return Ok(Ok(()));
             }
-            let begins = by_the_author && !has_begun(connection, genesis)?;
-            if !begins {
+            if !by_the_author {
                 return Ok(Err(VersionRejection::NotABeginning));
             }
             if version.rules != genesis.rules {
@@ -378,36 +412,26 @@ fn validate(
                 return Ok(Err(VersionRejection::RulesCameBack));
             }
         }
-        VersionOp::ChangeRequest { .. } => {
+        VersionOp::ChangeRequest { version } => {
             if by_the_author {
                 return Ok(Err(VersionRejection::AuthorAsks));
+            }
+            let main = MainHistory::read(connection, genesis)?;
+            if !main.comes_from_the_first(*version) {
+                return Ok(Err(VersionRejection::NotFromMain));
             }
         }
         VersionOp::Decline { change_request } => {
             if !by_the_author {
                 return Ok(Err(VersionRejection::NotTheAuthor));
             }
-            let waits = change_requests(connection, genesis)?
-                .iter()
-                .any(|one| one.hash == *change_request && one.state == RequestState::Waiting);
-            if !waits {
+            let answered = change_requests(connection, genesis, |one| one.hash == *change_request)?;
+            if !matches!(&answered[..], [one] if one.state == RequestState::Waiting) {
                 return Ok(Err(VersionRejection::AnswersNothing));
             }
         }
     }
     Ok(Ok(()))
-}
-
-/// Whether the author has published the version the tool begins with.
-fn has_begun(connection: &Connection, genesis: &Genesis) -> rusqlite::Result<bool> {
-    let mut query = connection.prepare_cached(
-        "SELECT 1 FROM version_ops WHERE author = ?1 AND kind = ?2 AND status = ?3",
-    )?;
-    Ok(query.exists(params![
-        genesis.author.to_string(),
-        VERSION_OP_TYPE,
-        Status::Valid
-    ])?)
 }
 
 /// Validates the operations of the versions topic, by the app's own rules.
@@ -581,9 +605,9 @@ pub(crate) fn told(
                 told.extend(version.map(StoreEvent::VersionPublished));
             }
             VersionOp::ChangeRequest { .. } => {
-                let requests = change_requests(connection, genesis)?;
-                let request = requests.into_iter().find(|one| one.hash == received.hash);
-                told.extend(request.map(StoreEvent::ChangeRequested));
+                let request =
+                    change_requests(connection, genesis, |one| one.hash == received.hash)?;
+                told.extend(request.into_iter().map(StoreEvent::ChangeRequested));
             }
             VersionOp::Decline { change_request } => {
                 told.push(StoreEvent::ChangeRequestDeclined {
@@ -613,6 +637,7 @@ impl VersionsStore {
         Ok(change_requests(
             &self.database.lock().connection,
             self.tool.genesis(),
+            |_| true,
         )?)
     }
 
@@ -660,10 +685,9 @@ impl VersionsStore {
                 author: genesis.author,
             });
         }
-        for request in change_requests(&database.connection, genesis)? {
-            if *me != genesis.author && *me != request.author {
-                continue;
-            }
+        let is_my_business =
+            |asked: &ReceivedVersionOp| *me == genesis.author || *me == asked.author;
+        for request in change_requests(&database.connection, genesis, is_my_business)? {
             let from_whoever_asks = |bundle| WantedBundle {
                 bundle,
                 author: request.author,

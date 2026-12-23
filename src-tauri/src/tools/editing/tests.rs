@@ -281,6 +281,42 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_request_on_top_of_another_is_accepted_after_it() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
+    let compra = marta.create(shopping_list()).await;
+    let joans = joan.install_link(&marta.share(compra).await).await;
+    let one = ask_for(&joan, joans, restyled()).await;
+
+    // Joan goes on from what was asked for, before Marta answers.
+    let node = joan.tools.open(joans).await.unwrap();
+    let asked = node.versions().list_change_requests().unwrap().remove(0);
+    let later = restyled()
+        .ui("later.css", "h1 { color: red }")
+        .bundle()
+        .as_version_after(node.tool());
+    let rules = later.rules_hash();
+    let (bundle, _kept) = joan.blobs.put_bundle(&later).await.unwrap();
+    let other = node
+        .versions()
+        .create_change_request(bundle, rules, asked.version.hash())
+        .await
+        .unwrap();
+    joan.tools.close(joans).await;
+
+    accept(&marta, compra, one).await;
+    accept(&marta, compra, other).await;
+    let newest = marta.tools.get(compra).await.unwrap();
+    assert_eq!(newest.ui_file("index.html").unwrap(), b"<h1>Llista</h1>");
+    assert_eq!(newest.ui_file("later.css").unwrap(), b"h1 { color: red }");
+    // Nothing was published in between: they are the versions Joan made.
+    assert_eq!(parents_of_the_newest(&marta, compra).await, 1);
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_file_both_changed_is_left_for_the_coding_agent() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
