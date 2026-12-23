@@ -260,7 +260,7 @@ export function topicLogs(topicId, onLogs) {
  * Sends a short-lived message to everyone who has the tool open on the topic
  * right now, such as a move while both play, or "typing…". It is never
  * stored and does not reach anyone later: what must last is an operation.
- * `messageType` needs `topics/<topicType>/ephemeral/<messageType>/schema.json`,
+ * `messageType` needs `rules/topics/<topicType>/ephemeral/<messageType>/schema.json`,
  * and the payload must fit it. In a private topic, only members who may write
  * can send. Rejects if it is refused, or weighs more than 4 KB as JSON.
  */

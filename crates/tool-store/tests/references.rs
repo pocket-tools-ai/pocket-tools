@@ -18,19 +18,19 @@ const SCHEMA: &str = r#"{ "type": "object" }"#;
 fn chain_tool() -> Arc<Tool> {
     let files = [
         (
-            "manifest.json",
+            "view/ui/manifest.json",
             r#"{ "name": "Cadena", "icon": "icon.svg" }"#,
         ),
-        ("icon.svg", "<svg/>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
-        ("topics/items/ops/add-item/schema.json", SCHEMA),
+        ("view/ui/icon.svg", "<svg/>"),
+        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
+        ("rules/topics/items/ops/add-item/schema.json", SCHEMA),
         (
-            "topics/items/ops/add-item/validate.js",
+            "rules/topics/items/ops/add-item/validate.js",
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
-        ("topics/items/ops/step/schema.json", SCHEMA),
+        ("rules/topics/items/ops/step/schema.json", SCHEMA),
         (
-            "topics/items/ops/step/validate.js",
+            "rules/topics/items/ops/step/validate.js",
             "export function validate(op, ctx) {
                 let step = ctx.get(op.payload.after);
                 while (step.type === 'step') {
@@ -39,9 +39,9 @@ fn chain_tool() -> Arc<Tool> {
                 return step.type === 'add-item';
             }",
         ),
-        ("topics/items/ops/thank/schema.json", SCHEMA),
+        ("rules/topics/items/ops/thank/schema.json", SCHEMA),
         (
-            "topics/items/ops/thank/validate.js",
+            "rules/topics/items/ops/thank/validate.js",
             "export function validate(op, ctx) {
                 return ctx.getLog(op.payload.last, 2).length === 2;
             }",

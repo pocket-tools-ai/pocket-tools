@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 
-use crate::{Author, OpHash, OpTypeLookup, Playground, Problem, ProblemKind, Tool, WrittenOp};
+use crate::{
+    Author, OpHash, OpTypeLookup, Playground, Problem, ProblemKind, SCENARIOS_PATH, Tool, WrittenOp,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value};
-
-const SCENARIOS_FILE: &str = "scenarios.json";
 
 // Each step runs validate.js once; past this, scenarios.json would keep a server
 // or phone checking for long.
@@ -37,14 +37,14 @@ impl Tool {
     /// before it is installed, not on every tool a device runs: a device
     /// judges operations by the rules alone.
     pub fn check_scenarios(&self) -> Vec<Problem> {
-        let Some(file) = self.files().get(SCENARIOS_FILE) else {
+        let Some(file) = self.files().get(SCENARIOS_PATH) else {
             return Vec::new();
         };
         let checks: Map<String, Value> = match serde_json::from_slice(file) {
             Ok(checks) => checks,
             Err(error) => {
                 return vec![Problem::new(
-                    SCENARIOS_FILE,
+                    SCENARIOS_PATH,
                     ProblemKind::InvalidScenarios(format!(
                         "must be an object with a list of steps for each topic type: {error}"
                     )),
@@ -58,7 +58,7 @@ impl Tool {
             .sum();
         if steps > MAX_STEPS {
             return vec![Problem::new(
-                SCENARIOS_FILE,
+                SCENARIOS_PATH,
                 ProblemKind::InvalidScenarios(format!(
                     "has {steps} steps; up to {MAX_STEPS} are played"
                 )),
@@ -69,7 +69,7 @@ impl Tool {
             match serde_json::from_value::<Vec<Step>>(steps.clone()) {
                 Ok(steps) => problems.extend(play_topic(self, topic_type, &steps)),
                 Err(error) => problems.push(Problem::new(
-                    SCENARIOS_FILE,
+                    SCENARIOS_PATH,
                     ProblemKind::InvalidScenarios(format!("{topic_type}: {error}")),
                 )),
             }
@@ -91,7 +91,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
         );
         if !has_own_rules(tool, topic_type, &step.op_type) {
             problems.push(Problem::new(
-                SCENARIOS_FILE,
+                SCENARIOS_PATH,
                 ProblemKind::ScenarioUnknownOpType(format!(
                     "{at}: topic type {topic_type} has no operation type {} with rules of its own",
                     step.op_type
@@ -103,7 +103,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             && hash_by_name.contains_key(name)
         {
             problems.push(Problem::new(
-                SCENARIOS_FILE,
+                SCENARIOS_PATH,
                 ProblemKind::ScenarioNameTaken(format!(
                     "{at}: another step is already called {name}"
                 )),
@@ -119,7 +119,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             Ok(payload) => payload,
             Err(UnknownStep(name)) => {
                 problems.push(Problem::new(
-                    SCENARIOS_FILE,
+                    SCENARIOS_PATH,
                     ProblemKind::InvalidScenarios(format!(
                         "{at}: no earlier step is called {name}"
                     )),
@@ -143,7 +143,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             (Ok(Ok(())), true) => {
                 playground.refuse(hash);
                 problems.push(Problem::new(
-                    SCENARIOS_FILE,
+                    SCENARIOS_PATH,
                     ProblemKind::ScenarioAccepted(format!(
                         "{at} should be refused, but the rules accept it"
                     )),
@@ -153,7 +153,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
                 playground.refuse(hash);
                 if !refused {
                     problems.push(Problem::new(
-                        SCENARIOS_FILE,
+                        SCENARIOS_PATH,
                         ProblemKind::ScenarioRefused(format!(
                             "{at} should be accepted, but {refusal}"
                         )),
@@ -163,7 +163,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             // A device holds it until that operation arrives, which none
             // of these steps writes.
             (Err(missing), false) => problems.push(Problem::new(
-                SCENARIOS_FILE,
+                SCENARIOS_PATH,
                 ProblemKind::ScenarioRefused(format!(
                     "{at} should be accepted, but {missing}: no earlier step wrote it"
                 )),

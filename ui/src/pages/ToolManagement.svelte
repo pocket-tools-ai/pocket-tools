@@ -31,6 +31,7 @@
 		shareTool,
 	} from '../lib/tool-actions';
 	import { toolQueries } from '../lib/queries/tools';
+	import { shownPath } from '../lib/tool-files';
 
 	let {
 		f7route,
@@ -104,7 +105,7 @@
 		const facts = [];
 		if (request.changesRules) facts.push(m.change_request_changes_rules());
 		if (request.outdated) facts.push(m.change_request_outdated());
-		if (request.touches) facts.push(request.touches.join(', '));
+		if (request.touches) facts.push(request.touches.map(shownPath).join(', '));
 		return facts.join(' · ');
 	}
 </script>

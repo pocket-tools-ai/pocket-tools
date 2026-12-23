@@ -17,27 +17,27 @@ use tool_viewer::{Config, Limits, NEEDS_THE_APP, Viewers, router};
 
 const FILES: [(&str, &str); 9] = [
     (
-        "manifest.json",
+        "view/ui/manifest.json",
         r#"{ "name": "Compra", "icon": "icon.svg" }"#,
     ),
-    ("icon.svg", "<svg/>"),
-    ("index.html", "<h1>Compra</h1>"),
-    ("topics/items/topic.json", r#"{ "private": false }"#),
+    ("view/ui/icon.svg", "<svg/>"),
+    ("view/ui/index.html", "<h1>Compra</h1>"),
+    ("rules/topics/items/topic.json", r#"{ "private": false }"#),
     (
-        "topics/items/ops/add-item/schema.json",
+        "rules/topics/items/ops/add-item/schema.json",
         r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
     ),
     (
-        "topics/items/ops/add-item/validate.js",
+        "rules/topics/items/ops/add-item/validate.js",
         "export function validate(op) { return op.payload.text.trim().length > 0; }",
     ),
-    ("topics/secrets/topic.json", r#"{ "private": true }"#),
+    ("rules/topics/secrets/topic.json", r#"{ "private": true }"#),
     (
-        "topics/secrets/ops/add-item/schema.json",
+        "rules/topics/secrets/ops/add-item/schema.json",
         r#"{ "type": "object" }"#,
     ),
     (
-        "topics/secrets/ops/add-item/validate.js",
+        "rules/topics/secrets/ops/add-item/validate.js",
         "export function validate() { return true; }",
     ),
 ];
@@ -74,7 +74,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
     let blobs = Blobs::open(&dir.path().join("blobs")).await.unwrap();
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
     blobs.keep_running(tool.network_id(), bundle).await.unwrap();
-    let rules = tool.rules_hash();
+    let parts = tool.parts();
     std::fs::create_dir_all(dir.path().join("network")).unwrap();
     let node = ToolNode::open(ToolNodeConfig {
         tool,
@@ -88,7 +88,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
     .unwrap();
     if publish {
         node.versions()
-            .publish_version(bundle, rules, None)
+            .publish_version(bundle, parts, None)
             .await
             .unwrap();
     }

@@ -26,7 +26,7 @@ pub async fn open_list_through(
 ) -> tool_node::ToolNode {
     let author = key_of(author);
     let tool = list_tool_of(author, "");
-    let rules = tool.rules_hash();
+    let parts = tool.parts();
     let blobs = blobs_in(dir).await;
     // As on a device that has the tool installed.
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
@@ -43,7 +43,7 @@ pub async fn open_list_through(
     .unwrap();
     if node.author() == author && node.versions().list_versions().unwrap().is_empty() {
         node.versions()
-            .publish_version(bundle, rules, None)
+            .publish_version(bundle, parts, None)
             .await
             .unwrap();
     }

@@ -68,7 +68,7 @@ impl Tool {
     /// What a valid operation should show as a notification, if anything. `me`
     /// lets the tool treat this device's own operations differently.
     // A notification is how this device shows what was written, as the
-    // tool's pages are: it is today's `notify.js` that says, whatever the
+    // tool's pages are: it is the view's notification that says, whatever the
     // rules the operation was written under, and it may read the hash and
     // timestamp the signature gave the operation.
     pub fn notify(
@@ -78,7 +78,7 @@ impl Tool {
         context: &dyn TopicContext,
         me: &Author,
     ) -> Result<Option<Notification>, NotifyError> {
-        let notify = match self.op_type(&self.rules_hash, topic_type, &op.written.op_type) {
+        let notify = match self.op_type(&self.rules_hash(), topic_type, &op.written.op_type) {
             Ok(OpTypeLookup::DefinedByTool(declared)) => declared.notify.as_ref(),
             Ok(OpTypeLookup::GroupManagement(_, notify)) => notify,
             Err(_) => None,

@@ -36,24 +36,24 @@ pub async fn told(changes: &mut (impl Stream<Item = Vec<Changed>> + Unpin), expe
 pub fn shopping_list(name: &str) -> BTreeMap<String, Vec<u8>> {
     let manifest = format!(r#"{{ "name": "{name}", "icon": "icon.svg" }}"#);
     [
-        ("manifest.json", manifest.as_str()),
-        ("icon.svg", "<svg/>"),
-        ("index.html", "<h1>Hola</h1>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
+        ("view/ui/manifest.json", manifest.as_str()),
+        ("view/ui/icon.svg", "<svg/>"),
+        ("view/ui/index.html", "<h1>Hola</h1>"),
+        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
         (
-            "topics/items/ops/add-item/schema.json",
+            "rules/topics/items/ops/add-item/schema.json",
             r#"{ "type": "object", "required": ["text"] }"#,
         ),
         (
-            "topics/items/ops/add-item/validate.js",
+            "rules/topics/items/ops/add-item/validate.js",
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
         (
-            "topics/items/ops/remove-item/schema.json",
+            "rules/topics/items/ops/remove-item/schema.json",
             r#"{ "type": "object", "required": ["item"] }"#,
         ),
         (
-            "topics/items/ops/remove-item/validate.js",
+            "rules/topics/items/ops/remove-item/validate.js",
             "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }",
         ),
     ]
@@ -241,7 +241,10 @@ pub fn bundle(files: BTreeMap<String, Vec<u8>>) -> ToolBundle {
 /// What a coding agent would hand back after "make the title say Llista".
 pub fn restyled(name: &str) -> BTreeMap<String, Vec<u8>> {
     let mut files = shopping_list(name);
-    files.insert("index.html".to_string(), b"<h1>Llista</h1>".to_vec());
+    files.insert(
+        "view/ui/index.html".to_string(),
+        b"<h1>Llista</h1>".to_vec(),
+    );
     files
 }
 
@@ -249,11 +252,11 @@ pub fn restyled(name: &str) -> BTreeMap<String, Vec<u8>> {
 pub fn with_quantities(name: &str) -> BTreeMap<String, Vec<u8>> {
     let mut files = shopping_list(name);
     files.insert(
-        "topics/items/ops/add-item/schema.json".to_string(),
+        "rules/topics/items/ops/add-item/schema.json".to_string(),
         br#"{ "type": "object", "required": ["text", "quantity"] }"#.to_vec(),
     );
     files.insert(
-        "topics/items/ops/add-item/validate.js".to_string(),
+        "rules/topics/items/ops/add-item/validate.js".to_string(),
         b"export function validate(op) { return op.payload.text.trim().length > 0 && op.payload.quantity > 0; }"
             .to_vec(),
     );

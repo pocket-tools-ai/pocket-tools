@@ -1,6 +1,6 @@
 //! Pushes from the relay, on a phone: the device keeps its FCM token and the
 //! topics it follows registered there, and a push for an operation is turned
-//! into what the tool's `notify.js` makes of it.
+//! into what the tool's view makes of it.
 
 mod followed_topics;
 #[cfg(target_os = "android")]

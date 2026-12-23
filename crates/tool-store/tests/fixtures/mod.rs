@@ -53,7 +53,7 @@ pub fn released(store: ToolStore) -> ToolStore {
         timestamp: 0,
         op: VersionOp::Version {
             bundle: tool.bundle().hash(),
-            rules: tool.rules_hash(),
+            parts: tool.parts(),
             accepts: None,
         },
     };
@@ -78,41 +78,44 @@ pub fn list_tool(style: &str) -> Arc<Tool> {
 pub fn list_tool_of(author: Author, style: &str) -> Arc<Tool> {
     let files = [
         (
-            "manifest.json",
+            "view/ui/manifest.json",
             r#"{ "name": "Compra", "icon": "icon.svg" }"#,
         ),
-        ("icon.svg", "<svg/>"),
-        ("style.css", style),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
+        ("view/ui/icon.svg", "<svg/>"),
+        ("view/ui/style.css", style),
+        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
         (
-            "topics/items/ops/add-item/schema.json",
+            "rules/topics/items/ops/add-item/schema.json",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         ),
         (
-            "topics/items/ops/add-item/validate.js",
+            "rules/topics/items/ops/add-item/validate.js",
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
         (
-            "topics/items/ops/remove-item/schema.json",
+            "rules/topics/items/ops/remove-item/schema.json",
             r#"{ "type": "object", "required": ["item"] }"#,
         ),
-        ("topics/items/ops/remove-item/validate.js", VALIDATE_REMOVE),
-        ("topics/items/ops/remove-item/notify.js", NOTIFY_REMOVE),
         (
-            "topics/items/ephemeral/typing/schema.json",
+            "rules/topics/items/ops/remove-item/validate.js",
+            VALIDATE_REMOVE,
+        ),
+        ("view/notifications/items/remove-item.js", NOTIFY_REMOVE),
+        (
+            "rules/topics/items/ephemeral/typing/schema.json",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         ),
-        ("topics/secrets/topic.json", r#"{ "private": true }"#),
+        ("rules/topics/secrets/topic.json", r#"{ "private": true }"#),
         (
-            "topics/secrets/ephemeral/typing/schema.json",
+            "rules/topics/secrets/ephemeral/typing/schema.json",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         ),
         (
-            "topics/secrets/ops/add-item/schema.json",
+            "rules/topics/secrets/ops/add-item/schema.json",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         ),
         (
-            "topics/secrets/ops/add-item/validate.js",
+            "rules/topics/secrets/ops/add-item/validate.js",
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
     ];

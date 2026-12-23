@@ -47,7 +47,7 @@ impl Tools {
             return Ok(EditOutcome::Published);
         }
         let running = record.bundle_hash;
-        let rules = next.rules_hash();
+        let parts = next.parts();
         self.with_node(current, async |node| {
                 let versions = node.versions().list_versions()?;
                 let based_on = versions
@@ -63,7 +63,7 @@ impl Tools {
                 // Kept until the request names it, which takes it to the author.
                 let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
                 node.versions()
-                    .request_change(bundle_hash, rules, based_on.hash)
+                    .request_change(bundle_hash, parts, based_on.hash)
                     .await?;
                 self.hear_versions(node).await?;
                 Ok::<_, ToolsError>(())

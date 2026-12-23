@@ -25,11 +25,11 @@ async fn a_tool_whose_rules_break_its_scenarios_is_not_installed() {
     let mut files = shopping_list("Compra");
     let removes_nothing =
         r#"{ "items": [{ "type": "remove-item", "payload": { "item": "nothing" } }] }"#;
-    files.insert("scenarios.json".to_string(), removes_nothing.into());
+    files.insert("view/scenarios.json".to_string(), removes_nothing.into());
     let refused = joan.tools.check(bundle(files)).await;
     assert!(
         matches!(&refused, Err(ToolsError::Tool(tool::ToolError(problems)))
-            if problems[0].file == "scenarios.json"),
+            if problems[0].file == "view/scenarios.json"),
         "{refused:?}"
     );
     joan.close().await;
@@ -54,7 +54,7 @@ async fn making_a_tool_makes_this_device_its_author() {
     let versions = node.versions().list_versions().unwrap();
     assert_eq!(versions.len(), 1);
     assert_eq!(versions[0].bundle, record(&marta, compra).bundle_hash);
-    assert_eq!(versions[0].rules, tool.rules_hash());
+    assert_eq!(versions[0].parts, tool.parts());
     add_item(&marta, compra, "pomes").await;
 
     // The same files again make another tool, with its own data.
@@ -118,7 +118,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
         .await
         .unwrap();
     assert_eq!(
-        file_of(&marta, compra, "index.html").await,
+        file_of(&marta, compra, "view/ui/index.html").await,
         "<h1>Llista</h1>"
     );
     // Marta's edit said nothing of whose tool it is: it is still hers.
@@ -129,7 +129,10 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     // closing it.
     let moved_to = reopen_on_newer_version(&joan, joans).await;
     assert_eq!(moved_to, record(&marta, compra).bundle_hash);
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Llista</h1>");
+    assert_eq!(
+        file_of(&joan, joans, "view/ui/index.html").await,
+        "<h1>Llista</h1>"
+    );
     // The same network, the same list, and both keep writing in it.
     assert_eq!(
         record(&joan, joans).network_id,
@@ -271,11 +274,7 @@ async fn only_the_author_publishes_versions() {
     let node = joan.tools.open(joans).await.unwrap();
     let forged = node
         .versions()
-        .publish_version(
-            "ab".repeat(32).parse().unwrap(),
-            "cd".repeat(32).parse().unwrap(),
-            None,
-        )
+        .publish_version("ab".repeat(32).parse().unwrap(), node.tool().parts(), None)
         .await;
     assert!(forged.is_err());
     until("Marta's version reaches Joan", async || {
@@ -283,7 +282,10 @@ async fn only_the_author_publishes_versions() {
     })
     .await;
     assert_eq!(node.versions().list_versions().unwrap().len(), 1);
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Hola</h1>");
+    assert_eq!(
+        file_of(&joan, joans, "view/ui/index.html").await,
+        "<h1>Hola</h1>"
+    );
     marta.close().await;
     joan.close().await;
 }
@@ -342,7 +344,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     // by.
     let mut whole_numbers = with_quantities("Compra");
     whole_numbers.insert(
-        "topics/items/ops/add-item/validate.js".to_string(),
+        "rules/topics/items/ops/add-item/validate.js".to_string(),
         b"export function validate(op) { return Number.isInteger(op.payload.quantity); }".to_vec(),
     );
     let honest = bundle(whole_numbers).as_version_after(&current);
@@ -361,11 +363,11 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
             .map(|(path, contents)| (path.clone(), contents.clone()))
             .collect(),
     );
-    let rules = forgetful.clone().compile().unwrap().rules_hash();
+    let parts = forgetful.parts();
     let (hash, _kept) = marta.blobs.put_bundle(&forgetful).await.unwrap();
     let node = marta.tools.open(compra).await.unwrap();
     node.versions()
-        .publish_version(hash, rules, None)
+        .publish_version(hash, parts, None)
         .await
         .unwrap();
 
@@ -392,15 +394,18 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     let joans = joan.install_link(&marta.share(compra).await).await;
     let before = record(&joan, joans);
     let current = marta.tools.get(compra).await.unwrap();
-    let old_rules = current.rules_hash();
 
     // New rules, published as if they were the old ones.
     let relabelled = bundle(with_quantities("Compra")).as_version_after(&current);
+    let misnamed = tool::ToolParts {
+        rules: current.rules_hash(),
+        ..relabelled.parts()
+    };
     let (hash, _kept) = marta.blobs.put_bundle(&relabelled).await.unwrap();
     {
         let node = marta.tools.open(compra).await.unwrap();
         node.versions()
-            .publish_version(hash, old_rules, None)
+            .publish_version(hash, misnamed, None)
             .await
             .unwrap();
     }
@@ -421,7 +426,10 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
         .await
         .unwrap();
     reopen_on_newer_version(&joan, joans).await;
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Llista</h1>");
+    assert_eq!(
+        file_of(&joan, joans, "view/ui/index.html").await,
+        "<h1>Llista</h1>"
+    );
     marta.close().await;
     joan.close().await;
 }
@@ -435,7 +443,7 @@ async fn a_version_with_another_genesis_is_refused() {
     let joans = joan.install_link(&marta.share(compra).await).await;
     let before = record(&joan, joans);
     let current = marta.tools.get(compra).await.unwrap();
-    let rules = current.rules_hash();
+    let parts = current.parts();
 
     // A version whose bundle has another genesis: it is another tool's
     // bundle, published in this one's network.
@@ -453,7 +461,7 @@ async fn a_version_with_another_genesis_is_refused() {
     {
         let node = marta.tools.open(compra).await.unwrap();
         node.versions()
-            .publish_version(hash, rules, None)
+            .publish_version(hash, parts, None)
             .await
             .unwrap();
     }
@@ -475,7 +483,10 @@ async fn a_version_with_another_genesis_is_refused() {
         .unwrap();
     reopen_on_newer_version(&joan, joans).await;
     assert_eq!(record(&joan, joans).network_id, before.network_id);
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Llista</h1>");
+    assert_eq!(
+        file_of(&joan, joans, "view/ui/index.html").await,
+        "<h1>Llista</h1>"
+    );
     marta.close().await;
     joan.close().await;
 }
@@ -491,7 +502,7 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     let network = record(&marta, compra).network_id;
     let asks_for_the_password = |mut files: BTreeMap<String, Vec<u8>>| {
         files.insert(
-            "index.html".to_string(),
+            "view/ui/index.html".to_string(),
             b"<h1>Dona'm la contrasenya</h1>".to_vec(),
         );
         bundle(files)

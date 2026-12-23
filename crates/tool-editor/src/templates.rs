@@ -40,9 +40,10 @@ impl Template {
 /// starts it from one of the others.
 const BLANK: &str = "blank";
 const ICON: &str = "icon.svg";
+const ICON_PATH: &str = "view/ui/icon.svg";
 /// The files that say what the tool is called, which starting from a
 /// template keeps.
-pub(crate) const NAMING: [&str; 2] = [MANIFEST_PATH, ICON];
+pub(crate) const NAMING: [&str; 2] = [MANIFEST_PATH, ICON_PATH];
 /// Where the blank template's icon has the first letter of the tool's name.
 const LETTER: &str = "{letter}";
 
@@ -87,7 +88,7 @@ pub(crate) fn letter_icon(name: &str) -> String {
         .flat_map(char::to_uppercase)
         .collect();
     let blank = files_in(BLANK).expect("the app carries the blank template");
-    String::from_utf8_lossy(&blank[ICON]).replace(LETTER, &escaped(&letter))
+    String::from_utf8_lossy(&blank[ICON_PATH]).replace(LETTER, &escaped(&letter))
 }
 
 pub(crate) fn manifest_file(manifest: &Manifest) -> Vec<u8> {
@@ -103,7 +104,7 @@ pub fn blank(name: &str) -> ToolBundle {
         icon: ICON.to_string(),
     };
     files.insert(MANIFEST_PATH.to_string(), manifest_file(&manifest));
-    files.insert(ICON.to_string(), letter_icon(name).into_bytes());
+    files.insert(ICON_PATH.to_string(), letter_icon(name).into_bytes());
     ToolBundle::new(files).expect("its paths are plain")
 }
 

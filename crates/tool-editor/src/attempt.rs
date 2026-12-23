@@ -199,7 +199,7 @@ impl Attempt {
         self.files = started_from_template(&self.files, template)?;
         self.checked = false;
         Ok(format!(
-            "The tool is now a copy of the {} template. Read AGENTS.md before changing it. Its files:\n{}",
+            "The tool is now a copy of the {} template. Read view/AGENTS.md before changing it. Its files:\n{}",
             template.folder(),
             listing(&self.files)
         ))

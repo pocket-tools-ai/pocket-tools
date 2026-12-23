@@ -31,8 +31,8 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     let cloned = joan.tools.get(clone).await.unwrap();
     assert_eq!(cloned.manifest.name, "La meva compra");
     assert_eq!(
-        file_of(&joan, clone, "index.html").await,
-        file_of(&joan, joans, "index.html").await
+        file_of(&joan, clone, "view/ui/index.html").await,
+        file_of(&joan, joans, "view/ui/index.html").await
     );
     // It is Joan's, in a network of its own.
     assert_eq!(cloned.genesis().author, joans_key);
@@ -56,7 +56,10 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
         .await
         .unwrap();
     let peres = pere.install_link(&joan.share(clone).await).await;
-    assert_eq!(file_of(&pere, peres, "index.html").await, "<h1>Llista</h1>");
+    assert_eq!(
+        file_of(&pere, peres, "view/ui/index.html").await,
+        "<h1>Llista</h1>"
+    );
     until_items(&pere, peres, &[(joans_key, "sal")]).await;
 
     // An empty name is no name.

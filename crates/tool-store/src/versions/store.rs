@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
-use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool};
+use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool, ToolParts};
 
 use super::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp, RequestState,
@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS version_ops (
     kind TEXT NOT NULL,
     bundle TEXT,
     rules TEXT,
+    view TEXT,
+    mcp TEXT,
     -- The change request a version accepts or a decline turns down, or the
     -- version a change request was made on.
     refers_to TEXT
@@ -56,12 +58,12 @@ impl ReceivedVersionOp {
         match self.op {
             VersionOp::Version {
                 bundle,
-                rules,
+                parts,
                 accepts,
             } => Some(Version {
                 hash: self.hash,
                 bundle,
-                rules,
+                parts,
                 accepts,
             }),
             _ => None,
@@ -72,14 +74,14 @@ impl ReceivedVersionOp {
         match self.op {
             VersionOp::ChangeRequest {
                 bundle,
-                rules,
+                parts,
                 based_on,
             } => Some(ChangeRequest {
                 hash: self.hash,
                 author: self.author,
                 timestamp: self.timestamp,
                 bundle,
-                rules,
+                parts,
                 based_on,
                 state,
             }),
@@ -88,23 +90,32 @@ impl ReceivedVersionOp {
     }
 }
 
-const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, bundle, rules, refers_to";
+const COLUMNS: &str =
+    "hash, author, seq, timestamp, status, kind, bundle, rules, refers_to, view, mcp";
 
 #[derive(thiserror::Error, Debug)]
 #[error("a row of the versions topic is not as this database writes them")]
 struct NotAVersionOp;
+
+fn parts(row: &Row<'_>) -> rusqlite::Result<ToolParts> {
+    Ok(ToolParts {
+        rules: hex_column(row, 7)?,
+        view: hex_column(row, 9)?,
+        mcp: hex_column(row, 10)?,
+    })
+}
 
 fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
     let kind: String = row.get(5)?;
     let op = match (kind.as_str(), hex_column_if_written(row, 8)?) {
         (VERSION_OP_TYPE, accepts) => VersionOp::Version {
             bundle: hex_column(row, 6)?,
-            rules: hex_column(row, 7)?,
+            parts: parts(row)?,
             accepts,
         },
         (CHANGE_REQUEST_OP_TYPE, Some(based_on)) => VersionOp::ChangeRequest {
             bundle: hex_column(row, 6)?,
-            rules: hex_column(row, 7)?,
+            parts: parts(row)?,
             based_on,
         },
         (DECLINE_OP_TYPE, Some(declines)) => VersionOp::Decline { declines },
@@ -186,8 +197,8 @@ pub(crate) fn rules_in_order(
 ) -> rusqlite::Result<Vec<RulesHash>> {
     let mut rules: Vec<RulesHash> = Vec::new();
     for version in published(connection, genesis)? {
-        if rules.last() != Some(&version.rules) {
-            rules.push(version.rules);
+        if rules.last() != Some(&version.parts.rules) {
+            rules.push(version.parts.rules);
         }
     }
     Ok(rules)
@@ -270,7 +281,8 @@ fn validate(
                 return Ok(Err(VersionRejection::AnswersNothing));
             }
         }
-        VersionOp::Version { rules, accepts, .. } => {
+        VersionOp::Version { parts, accepts, .. } => {
+            let rules = &parts.rules;
             if !by_the_author {
                 return Ok(Err(VersionRejection::NotTheAuthor));
             }
@@ -380,17 +392,15 @@ pub(crate) fn receive(
     received: &ReceivedVersionOp,
 ) -> Result<Vec<ReceivedVersionOp>, StoreError> {
     let op = &received.op;
-    let (bundle, rules) = match op {
-        VersionOp::Version { bundle, rules, .. }
-        | VersionOp::ChangeRequest { bundle, rules, .. } => {
-            (Some(bundle.to_string()), Some(rules.to_string()))
-        }
+    let (bundle, parts) = match op {
+        VersionOp::Version { bundle, parts, .. }
+        | VersionOp::ChangeRequest { bundle, parts, .. } => (Some(bundle), Some(parts)),
         VersionOp::Decline { .. } => (None, None),
     };
     let inserted = connection.execute(
         "INSERT OR IGNORE INTO version_ops
-         (hash, author, seq, timestamp, status, kind, bundle, rules, refers_to)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+         (hash, author, seq, timestamp, status, kind, bundle, rules, view, mcp, refers_to)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![
             received.hash.to_string(),
             received.author.to_string(),
@@ -398,8 +408,10 @@ pub(crate) fn receive(
             received.timestamp,
             Status::Received,
             op.op_type(),
-            bundle,
-            rules,
+            bundle.map(|bundle| bundle.to_string()),
+            parts.map(|parts| parts.rules.to_string()),
+            parts.map(|parts| parts.view.to_string()),
+            parts.map(|parts| parts.mcp.to_string()),
             op.refers_to().map(|referred| referred.to_string()),
         ],
     )?;

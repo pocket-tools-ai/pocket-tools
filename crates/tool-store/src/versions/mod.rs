@@ -1,6 +1,6 @@
 //! A tool's versions: what its author publishes in the topic every tool has
-//! for them. Each pins a bundle by its hash and states the hash of that
-//! bundle's rules files. Every other operation names the rules it was
+//! for them. Each pins a bundle by its hash and states the hash of each of
+//! its parts: the rules, the view and the mcp. Every other operation names the rules it was
 //! written under, and is validated by them once a version has them.
 //!
 //! Anyone else who has the tool can ask for a change there: a change request
@@ -16,7 +16,7 @@
 pub mod store;
 
 use serde::{Deserialize, Serialize};
-use tool::{Author, BlobHash, BundleHash, OpHash, RulesHash};
+use tool::{Author, BlobHash, BundleHash, OpHash, ToolParts};
 
 pub use store::{VersionsStore, WantedBundle};
 
@@ -33,7 +33,7 @@ pub struct Version {
     /// The operation that published it.
     pub hash: OpHash,
     pub bundle: BundleHash,
-    pub rules: RulesHash,
+    pub parts: ToolParts,
     /// The change request this version takes in, if it does.
     pub accepts: Option<OpHash>,
 }
@@ -50,7 +50,7 @@ pub struct ChangeRequest {
     pub bundle: BundleHash,
     /// As whoever asks says: the author checks it against the bundle before
     /// accepting.
-    pub rules: RulesHash,
+    pub parts: ToolParts,
     /// The version it was made on: the operation that published it.
     pub based_on: OpHash,
     /// As this device has seen the author's answers.
@@ -75,13 +75,13 @@ pub enum VersionOp {
     /// `accepts` if it does.
     Version {
         bundle: BundleHash,
-        rules: RulesHash,
+        parts: ToolParts,
         accepts: Option<OpHash>,
     },
     /// Anyone else asks for a change, made on the version `based_on`.
     ChangeRequest {
         bundle: BundleHash,
-        rules: RulesHash,
+        parts: ToolParts,
         based_on: OpHash,
     },
     /// The author turns a change request down.

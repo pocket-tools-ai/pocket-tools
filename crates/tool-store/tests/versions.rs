@@ -48,23 +48,23 @@ fn edited_bundle() -> BundleHash {
 fn list_files(validate: &str, title: &str) -> BTreeMap<String, Vec<u8>> {
     [
         (
-            "manifest.json",
+            "view/ui/manifest.json",
             r#"{ "name": "Llista", "icon": "icon.svg" }"#,
         ),
-        ("icon.svg", "<svg/>"),
-        ("index.html", title),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
+        ("view/ui/icon.svg", "<svg/>"),
+        ("view/ui/index.html", title),
+        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
         (
-            "topics/items/ops/add-item/schema.json",
+            "rules/topics/items/ops/add-item/schema.json",
             r#"{ "type": "object", "required": ["text"] }"#,
         ),
-        ("topics/items/ops/add-item/validate.js", validate),
+        ("rules/topics/items/ops/add-item/validate.js", validate),
         (
-            "topics/items/ops/remove-item/schema.json",
+            "rules/topics/items/ops/remove-item/schema.json",
             r#"{ "type": "object", "required": ["item"] }"#,
         ),
         (
-            "topics/items/ops/remove-item/validate.js",
+            "rules/topics/items/ops/remove-item/validate.js",
             "export function validate(op, ctx) { return ctx.get(op.payload.item).type === 'add-item'; }",
         ),
     ]
@@ -131,7 +131,7 @@ fn in_versions(hash: &str, by: &str, seq: u64, op: VersionOp) -> ReceivedVersion
 fn version_of(tool: &Tool) -> VersionOp {
     VersionOp::Version {
         bundle: tool.bundle().hash(),
-        rules: tool.rules_hash(),
+        parts: tool.parts(),
         accepts: None,
     }
 }
@@ -144,7 +144,7 @@ fn version(hash: &str, by: &str, seq: u64, tool: &Tool) -> ReceivedVersionOp {
 fn accepting(hash: &str, seq: u64, tool: &Tool, request: &str) -> ReceivedVersionOp {
     let accepting = VersionOp::Version {
         bundle: tool.bundle().hash(),
-        rules: tool.rules_hash(),
+        parts: tool.parts(),
         accepts: Some(op_hash(request)),
     };
     in_versions(hash, AUTHOR, seq, accepting)
@@ -219,7 +219,7 @@ fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
     let with_rules = |hash: &str, seq: u64, rules: &Tool| {
         let version = VersionOp::Version {
             bundle: first().bundle().hash(),
-            rules: rules.rules_hash(),
+            parts: rules.parts(),
             accepts: None,
         };
         in_versions(hash, AUTHOR, seq, version)
@@ -407,7 +407,7 @@ fn a_new_look_changes_nothing_about_the_data() {
         .unwrap();
     assert_eq!(hashes(&store, &topic), op_hashes(&["a1"]));
     let versions = store.versions.published().unwrap();
-    assert_eq!(versions[0].rules, versions[1].rules);
+    assert_eq!(versions[0].parts.rules, versions[1].parts.rules);
 }
 
 #[test]
@@ -498,7 +498,7 @@ fn rules_that_were_replaced_do_not_come_back() {
     assert!(came_back.is_err());
     let again = VersionOp::Version {
         bundle: edited_bundle(),
-        rules: rules(&first()),
+        parts: first().parts(),
         accepts: None,
     };
     store
@@ -517,7 +517,7 @@ fn rules_that_were_replaced_do_not_come_back() {
     // The rules it has now, with another look, are no change of rules.
     let restyled = VersionOp::Version {
         bundle: edited_bundle(),
-        rules: stricter().rules_hash(),
+        parts: stricter().parts(),
         accepts: None,
     };
     assert!(
@@ -529,14 +529,14 @@ fn rules_that_were_replaced_do_not_come_back() {
     release(&fresh, "v3", 2, &stricter());
     let published = fresh.versions.published().unwrap();
     assert_eq!(published.len(), 3);
-    assert_eq!(published[1].rules, published[2].rules);
+    assert_eq!(published[1].parts.rules, published[2].parts.rules);
 }
 
 /// The change `by` asks for, made on the version called `based_on`.
 fn change_request(hash: &str, by: &str, seq: u64, based_on: &str) -> ReceivedVersionOp {
     let request = VersionOp::ChangeRequest {
         bundle: edited_bundle(),
-        rules: rules(&first()),
+        parts: first().parts(),
         based_on: op_hash(based_on),
     };
     ReceivedVersionOp {
@@ -582,7 +582,7 @@ fn anyone_but_the_author_asks_for_changes() {
     // Before anything is signed, too.
     let on = |based_on: &str| VersionOp::ChangeRequest {
         bundle: edited_bundle(),
-        rules: first().rules_hash(),
+        parts: first().parts(),
         based_on: op_hash(based_on),
     };
     let ferran = author("ferran");
@@ -747,9 +747,9 @@ fn a_topic_type_the_rules_dropped_can_not_be_opened() {
 
     let mut renamed = list_files(ANY_TEXT, "<h1>Hola</h1>");
     for path in list_files(ANY_TEXT, "").keys() {
-        if let Some(rest) = path.strip_prefix("topics/items/") {
+        if let Some(rest) = path.strip_prefix("rules/topics/items/") {
             let contents = renamed.remove(path).unwrap();
-            renamed.insert(format!("topics/things/{rest}"), contents);
+            renamed.insert(format!("rules/topics/things/{rest}"), contents);
         }
     }
     let things = Arc::new(

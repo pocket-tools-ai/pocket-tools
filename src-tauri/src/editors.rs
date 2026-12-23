@@ -404,14 +404,15 @@ impl Editors {
     pub fn draft_file(&self, editor_id: &str, path: &str) -> Option<Vec<u8>> {
         let session = self.session(editor_id).ok()?;
         let draft = locked(&session.draft).clone();
-        draft.files().files().get(path).cloned()
+        draft.files().ui_file(path).cloned()
     }
 
-    /// One file of the attempt that runs, as a check renders it.
+    /// One of the files of the page of the attempt that runs, as a check
+    /// renders it.
     pub async fn rendered_file(&self, editor_id: &str, path: &str) -> Option<Vec<u8>> {
         let attempting = self.session(editor_id).ok()?.attempting().ok()?;
         let attempt = attempting.attempt.lock().await;
-        attempt.files().files().get(path).cloned()
+        attempt.files().ui_file(path).cloned()
     }
 
     pub fn edited_tool(&self, editor_id: &str) -> Option<NetworkId> {

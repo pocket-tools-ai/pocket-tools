@@ -32,8 +32,7 @@ pub struct ToolEvent {
 
 pub enum ToolSaid {
     Event(NodeEvent),
-    /// For an operation someone else wrote, as the tool's `notify.js` shows
-    /// it. Recorded as shown only by whoever shows it: a push's handler, with
+    /// For an operation someone else wrote, as the tool's view shows it. Recorded as shown only by whoever shows it: a push's handler, with
     /// no app to show what a tool's network says, is not beaten to it.
     Notification {
         hash: OpHash,
@@ -473,7 +472,10 @@ mod tests {
         let compra = device.create(shopping_list("Compra")).await;
         let end = working_on(&device, compra).await;
         let mut renamed = shopping_list("Compra");
-        renamed.insert("index.html".to_string(), b"<h1>Mercat</h1>".to_vec());
+        renamed.insert(
+            "view/ui/index.html".to_string(),
+            b"<h1>Mercat</h1>".to_vec(),
+        );
         device.tools.edit(compra, bundle(renamed)).await.unwrap();
 
         let tools = device.tools.clone();
@@ -482,7 +484,10 @@ mod tests {
         assert!(!opening.is_finished());
         end.send(()).unwrap();
         let node = opening.await.unwrap();
-        assert_eq!(node.tool().files()["index.html"], b"<h1>Mercat</h1>");
+        assert_eq!(
+            node.tool().files()["view/ui/index.html"],
+            b"<h1>Mercat</h1>"
+        );
         device.close().await;
     }
 

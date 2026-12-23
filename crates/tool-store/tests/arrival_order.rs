@@ -26,17 +26,17 @@ const THANK: &str =
 fn files(add_item: &str) -> BTreeMap<String, Vec<u8>> {
     [
         (
-            "manifest.json",
+            "view/ui/manifest.json",
             r#"{ "name": "Ordre", "icon": "icon.svg" }"#,
         ),
-        ("icon.svg", "<svg/>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
-        ("topics/items/ops/add-item/schema.json", SCHEMA),
-        ("topics/items/ops/add-item/validate.js", add_item),
-        ("topics/items/ops/step/schema.json", SCHEMA),
-        ("topics/items/ops/step/validate.js", STEP),
-        ("topics/items/ops/thank/schema.json", SCHEMA),
-        ("topics/items/ops/thank/validate.js", THANK),
+        ("view/ui/icon.svg", "<svg/>"),
+        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
+        ("rules/topics/items/ops/add-item/schema.json", SCHEMA),
+        ("rules/topics/items/ops/add-item/validate.js", add_item),
+        ("rules/topics/items/ops/step/schema.json", SCHEMA),
+        ("rules/topics/items/ops/step/validate.js", STEP),
+        ("rules/topics/items/ops/thank/schema.json", SCHEMA),
+        ("rules/topics/items/ops/thank/validate.js", THANK),
     ]
     .into_iter()
     .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
@@ -72,7 +72,7 @@ fn version(seq: u64, tool: &Tool) -> Arrival {
         timestamp: seq,
         op: VersionOp::Version {
             bundle: tool.bundle().hash(),
-            rules: tool.rules_hash(),
+            parts: tool.parts(),
             accepts: None,
         },
     })

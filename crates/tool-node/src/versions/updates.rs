@@ -38,8 +38,8 @@ pub enum Unsound {
     NotATool(Vec<Problem>),
     #[error("its bundle is another tool's")]
     AnotherTools,
-    #[error("its rules are not the ones it names")]
-    NotTheRulesItNames,
+    #[error("its parts are not the ones it names")]
+    NotThePartsItNames,
     #[error("it does not carry the rules of the versions before it")]
     DropsEarlierRules,
 }
@@ -55,13 +55,13 @@ fn sound(
     if tool.genesis() != current.genesis() {
         return Err(Unsound::AnotherTools);
     }
-    if tool.rules_hash() != newest.rules {
-        return Err(Unsound::NotTheRulesItNames);
+    if tool.parts() != newest.parts {
+        return Err(Unsound::NotThePartsItNames);
     }
     // Everything written so far keeps the rules it is judged by.
     if versions
         .iter()
-        .any(|version| tool.rules(&version.rules).is_none())
+        .any(|version| tool.rules(&version.parts.rules).is_none())
     {
         return Err(Unsound::DropsEarlierRules);
     }
@@ -71,7 +71,7 @@ fn sound(
 impl VersionsTopic {
     /// Looks at the versions the author published and, if the newest does
     /// not name the bundle this device runs, checks the one it names, once
-    /// it has arrived: the same tool, with the rules the version names,
+    /// it has arrived: the same tool, with the parts the version names,
     /// carrying the rules of every version before it.
     pub async fn update(&self, running: BundleHash) -> Result<Update, ToolNodeError> {
         let versions = self.list_versions()?;

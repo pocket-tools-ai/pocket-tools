@@ -7,7 +7,8 @@ use rand_chacha::ChaCha8Rng;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tool::{
-    Author, MissingOp, OpHash, Playground, Rejection, SandboxError, Schema, Tool, WrittenOp,
+    Author, MissingOp, OpHash, Playground, RULES_DIR, Rejection, SandboxError, Schema, Tool,
+    WrittenOp,
 };
 
 const MAX_EXAMPLE_CHARS: usize = 200;
@@ -29,7 +30,7 @@ pub struct Finding {
     /// Named as `Kind` and `tool::ProblemKind` name it.
     pub kind: String,
     /// A file inside the tool, or the folder of an operation type such as
-    /// `topics/polls/ops/vote`.
+    /// `rules/topics/polls/ops/vote`.
     pub at: String,
     pub message: String,
 }
@@ -128,7 +129,7 @@ pub fn run(tool: &Tool, seed: u32) -> Findings {
                 .or_default()
                 .push(Rules {
                     op_type: op_type.as_str(),
-                    folder: format!("topics/{topic_type}/ops/{op_type}"),
+                    folder: format!("{RULES_DIR}topics/{topic_type}/ops/{op_type}"),
                     schema: &declared.schema,
                     too_large: too_large(declared.schema.json()),
                 });

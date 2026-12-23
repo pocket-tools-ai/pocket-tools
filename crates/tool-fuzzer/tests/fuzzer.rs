@@ -8,29 +8,29 @@ fn list_tool() -> BTreeMap<&'static str, String> {
     let item = r#"{ "type": "object", "required": ["item"], "additionalProperties": false,
         "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128 } } }"#;
     BTreeMap::from([
-        ("manifest.json", r#"{ "name": "Compra", "icon": "icon.svg" }"#.to_string()),
-        ("icon.svg", "<svg/>".to_string()),
-        ("index.html", "<h1>Compra</h1>".to_string()),
-        ("README.md", "# An eina de butxaca".to_string()),
-        ("topics/items/topic.json", r#"{ "private": false }"#.to_string()),
+        ("view/ui/manifest.json", r#"{ "name": "Compra", "icon": "icon.svg" }"#.to_string()),
+        ("view/ui/icon.svg", "<svg/>".to_string()),
+        ("view/ui/index.html", "<h1>Compra</h1>".to_string()),
+        ("view/AGENTS.md", "# An eina de butxaca".to_string()),
+        ("rules/topics/items/topic.json", r#"{ "private": false }"#.to_string()),
         (
-            "topics/items/ops/add-item/schema.json",
+            "rules/topics/items/ops/add-item/schema.json",
             r#"{ "type": "object", "required": ["text"], "additionalProperties": false,
                 "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 200 } } }"#
                 .to_string(),
         ),
         (
-            "topics/items/ops/add-item/validate.js",
+            "rules/topics/items/ops/add-item/validate.js",
             "export function validate(op) { return op.payload.text.trim().length > 0; }".to_string(),
         ),
-        ("topics/items/ops/check-item/schema.json", item.to_string()),
+        ("rules/topics/items/ops/check-item/schema.json", item.to_string()),
         (
-            "topics/items/ops/check-item/validate.js",
+            "rules/topics/items/ops/check-item/validate.js",
             "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }".to_string(),
         ),
-        ("topics/items/ops/remove-item/schema.json", item.to_string()),
+        ("rules/topics/items/ops/remove-item/schema.json", item.to_string()),
         (
-            "topics/items/ops/remove-item/validate.js",
+            "rules/topics/items/ops/remove-item/validate.js",
             "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item' && item.author === op.author; }".to_string(),
         ),
     ])
@@ -75,7 +75,7 @@ fn a_sound_tool_has_nothing_to_report() {
 fn accepting_a_reference_to_any_type_is_noted() {
     // Looks the item up, then forgets to check what it is.
     let findings = fuzz(&with(
-        "topics/items/ops/check-item/validate.js",
+        "rules/topics/items/ops/check-item/validate.js",
         "export function validate(op, ctx) { ctx.get(op.payload.item); return true; }",
     ));
     // Found by watching ctx.get: the schema says nothing about references.
@@ -86,7 +86,7 @@ fn accepting_a_reference_to_any_type_is_noted() {
 #[test]
 fn an_endless_loop_is_a_problem() {
     let findings = fuzz(&with(
-        "topics/items/ops/add-item/validate.js",
+        "rules/topics/items/ops/add-item/validate.js",
         "export function validate(op) { if (op.payload.text.includes('a')) { while (true) {} } return true; }",
     ));
     assert!(has(&findings.problems, Kind::RanOutOfSteps));
@@ -95,7 +95,7 @@ fn an_endless_loop_is_a_problem() {
 #[test]
 fn a_rule_that_needs_the_clock_never_accepts() {
     let findings = fuzz(&with(
-        "topics/items/ops/add-item/validate.js",
+        "rules/topics/items/ops/add-item/validate.js",
         "export function validate(op) { return Date.now() > 0; }",
     ));
     assert!(has(&findings.notes, Kind::NeverAccepted));
@@ -109,7 +109,7 @@ fn a_schema_allowing_huge_payloads_is_not_made_up_from() {
         r#"{ "type": "array", "minItems": 100, "items": { "type": "array", "minItems": 100, "items": { "type": "array", "minItems": 100 } } }"#,
         r##"{ "type": "array", "items": { "$ref": "#" } }"##,
     ] {
-        let findings = fuzz(&with("topics/items/ops/add-item/schema.json", schema));
+        let findings = fuzz(&with("rules/topics/items/ops/add-item/schema.json", schema));
         assert!(has(&findings.notes, Kind::NoPayloadFits), "{schema}");
     }
 }
@@ -117,7 +117,7 @@ fn a_schema_allowing_huge_payloads_is_not_made_up_from() {
 #[test]
 fn a_schema_that_requires_itself_ends() {
     let findings = fuzz(&with(
-        "topics/items/ops/add-item/schema.json",
+        "rules/topics/items/ops/add-item/schema.json",
         r##"{ "type": "object", "required": ["next"], "properties": { "next": { "$ref": "#" } } }"##,
     ));
     assert!(has(&findings.notes, Kind::NoPayloadFits));

@@ -1,6 +1,13 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 
-/** `folder` is a tool's id, or an editor's draft or render. */
+/** A tool's file as people are shown it, without the folders every tool
+ * has. */
+export function shownPath(path: string) {
+	return path.replace(/^(view\/ui|view|rules)\//, '');
+}
+
+/** `folder` is a tool's id, or an editor's draft or render: what is
+ * served of either is the page's files, by their paths in its `view/ui/`. */
 export function toolFileUrl(folder: string, path: string) {
 	// convertFileSrc would encode the slashes of a path, so it only gives
 	// the platform's way of writing the scheme's root.

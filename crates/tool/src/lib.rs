@@ -9,14 +9,17 @@ mod rules;
 pub use bundle::{
     BundleError, Manifest, ToolBundle,
     layout::{
-        GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, is_kept_by_the_app, is_plain_relative_path,
+        AGENTS_PATH, GENESIS_PATH, HISTORY_DIR, MANIFEST_PATH, MCP_DIR, RULES_DIR, SCENARIOS_PATH,
+        UI_DIR, VIEW_DIR, is_kept_by_the_app, is_plain_relative_path,
     },
     lineage::Genesis,
+    parts::{BundleEntry, ToolParts, in_its_collection, is_a_collection},
 };
 pub use checks::playground::Playground;
 pub use compile::problems::{Problem, ProblemKind, ToolError};
 pub use ids::{
-    Author, BlobHash, BundleHash, GenesisNonce, LogId, NetworkId, OpHash, RulesHash, TopicId,
+    Author, BlobHash, BundleHash, GenesisNonce, LogId, McpHash, NetworkId, OpHash, RulesHash,
+    TopicId, ViewHash,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},

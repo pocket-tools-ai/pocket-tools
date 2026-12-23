@@ -11,7 +11,9 @@ use std::{
 };
 
 use serde::Serialize;
-use tool::{Author, BlobHash, BundleError, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError};
+use tool::{
+    Author, BlobHash, BundleError, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError, UI_DIR,
+};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
@@ -358,11 +360,13 @@ impl Tools {
         shown.await.ok()?.ok()?
     }
 
-    /// One file of the bundle the tool runs, straight from its bundle:
-    /// showing a tool needs its files, not its rules compiled.
+    /// One of the files the tool's page is made of, by its path there,
+    /// straight from the bundle it runs: showing a tool needs its files, not
+    /// its rules compiled.
     pub async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>> {
         let record = self.record(tool_id).ok()?;
-        self.blobs.bundle_file(record.bundle_hash, path).await
+        let path = format!("{UI_DIR}{path}");
+        self.blobs.bundle_file(record.bundle_hash, &path).await
     }
 }
 
@@ -441,7 +445,10 @@ mod tests {
 
         let before = marta.tools.snapshot();
         let mut renamed = shopping_list("Compra");
-        renamed.insert("index.html".to_string(), b"<h1>Compra</h1>".to_vec());
+        renamed.insert(
+            "view/ui/index.html".to_string(),
+            b"<h1>Compra</h1>".to_vec(),
+        );
         marta.tools.edit(compra, bundle(renamed)).await.unwrap();
         let changed = marta.tools.snapshot().changed_since(&before);
         for expected in [
@@ -470,13 +477,13 @@ mod tests {
     fn a_broken_tool_is_refused_with_what_is_wrong() {
         let mut files = shopping_list("Compra");
         files.insert(
-            "topics/items/ops/add-item/validate.js".to_string(),
+            "rules/topics/items/ops/add-item/validate.js".to_string(),
             b"export function validate(op { return true; }".to_vec(),
         );
         let refused = bundle(files).compile();
         assert!(
             matches!(&refused, Err(ToolError(problems))
-                if problems[0].file == "topics/items/ops/add-item/validate.js"),
+                if problems[0].file == "rules/topics/items/ops/add-item/validate.js"),
             "{refused:?}"
         );
     }

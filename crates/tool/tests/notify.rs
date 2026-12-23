@@ -5,19 +5,19 @@ use tool::{Author, LargeIcon, NoContext, NotifyError, Op, OpHash, Tool, ToolBund
 fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
     let topic_config = format!(r#"{{ "private": {private} }}"#);
     let base = [
-        ("manifest.json", r#"{ "name": "Paraules", "icon": "icon.svg" }"#),
-        ("icon.svg", "<svg/>"),
-        ("topics/words/topic.json", topic_config.as_str()),
+        ("view/ui/manifest.json", r#"{ "name": "Paraules", "icon": "icon.svg" }"#),
+        ("view/ui/icon.svg", "<svg/>"),
+        ("rules/topics/words/topic.json", topic_config.as_str()),
         (
-            "topics/words/ops/add-word/schema.json",
+            "rules/topics/words/ops/add-word/schema.json",
             r#"{ "type": "object", "required": ["word"] }"#,
         ),
         (
-            "topics/words/ops/add-word/validate.js",
+            "rules/topics/words/ops/add-word/validate.js",
             "export function validate(op) { return op.payload.word.trim().length > 0; }",
         ),
         (
-            "topics/words/ops/add-word/notify.js",
+            "view/notifications/words/add-word.js",
             "export function notify(op, ctx) {
                 if (op.author === ctx.me) return null;
                 if (op.payload.word === 'trencat') return { heading: 'no body or title' };
@@ -29,11 +29,11 @@ fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
             }",
         ),
         (
-            "topics/words/ops/mark-learned/schema.json",
+            "rules/topics/words/ops/mark-learned/schema.json",
             r#"{ "type": "object", "required": ["word"] }"#,
         ),
         (
-            "topics/words/ops/mark-learned/validate.js",
+            "rules/topics/words/ops/mark-learned/validate.js",
             "export function validate(op, ctx) { return ctx.get(op.payload.word).type === 'add-word'; }",
         ),
     ];
@@ -67,7 +67,7 @@ fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
 #[test]
 fn sees_what_the_signature_gave_the_operation() {
     let signed = [(
-        "topics/words/ops/mark-learned/notify.js",
+        "view/notifications/words/mark-learned.js",
         "export function notify(op) { return { title: op.hash, body: String(op.timestamp) }; }",
     )];
     let tool = word_list(false, &signed);
@@ -86,32 +86,32 @@ fn notifications_are_not_rules() {
     let quieter = word_list(
         false,
         &[(
-            "topics/words/ops/add-word/notify.js",
+            "view/notifications/words/add-word.js",
             "export function notify() { return null; }",
         )],
     );
     let louder = word_list(
         false,
         &[(
-            "topics/words/ops/mark-learned/notify.js",
+            "view/notifications/words/mark-learned.js",
             "export function notify() { return { title: 'Paraules', body: 'Apresa' }; }",
         )],
     );
     assert_eq!(quieter.rules_hash(), tool.rules_hash());
     assert_eq!(louder.rules_hash(), tool.rules_hash());
 
-    // What was written under earlier rules is shown by today's notify.js.
+    // What was written under earlier rules is shown by today's notification.
     let later = ToolBundle::new(
         tool.files()
             .iter()
             .filter(|(path, _)| !path.starts_with("genesis.json"))
             .map(|(path, contents)| (path.clone(), contents.clone()))
             .chain([(
-                "topics/words/ops/add-word/notify.js".to_string(),
+                "view/notifications/words/add-word.js".to_string(),
                 b"export function notify() { return { title: 'Ara', body: 'nou' }; }".to_vec(),
             )])
             .chain([(
-                "topics/words/ops/add-word/validate.js".to_string(),
+                "rules/topics/words/ops/add-word/validate.js".to_string(),
                 b"export function validate(op) { return op.payload.word.length < 9; }".to_vec(),
             )])
             .collect(),
@@ -124,7 +124,7 @@ fn notifications_are_not_rules() {
         later
             .files()
             .keys()
-            .all(|path| !(path.starts_with("history/") && path.ends_with("notify.js")))
+            .all(|path| !(path.starts_with("history/") && path.contains("notif")))
     );
     let earlier = op(&tool, "add-word", json!({ "word": "poma" }));
     let shown = later
@@ -185,7 +185,7 @@ fn a_malformed_notification_is_an_error() {
 #[test]
 fn a_tool_can_notify_group_ops() {
     let joined = [(
-        "topics/words/ops/add-member/notify.js",
+        "view/notifications/words/add-member.js",
         "export function notify() { return { title: 'Paraules', body: 'Algú ha entrat' }; }",
     )];
     let tool = word_list(true, &joined);
@@ -209,7 +209,7 @@ fn an_icon_names_a_blob_by_its_hash() {
         );
         let tool = word_list(
             false,
-            &[("topics/words/ops/mark-learned/notify.js", &notify)],
+            &[("view/notifications/words/mark-learned.js", &notify)],
         );
         let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
         tool.notify("words", &learned, &NoContext, &guillem())

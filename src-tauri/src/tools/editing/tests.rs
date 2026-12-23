@@ -122,7 +122,10 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
         vec![Changed::ToolChangeRequests { tool_id: joans }]
     );
     assert_eq!(record(&joan, joans), before);
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Hola</h1>");
+    assert_eq!(
+        file_of(&joan, joans, "view/ui/index.html").await,
+        "<h1>Hola</h1>"
+    );
     add_item(&joan, joans, "pa").await;
     assert_eq!(record(&joan, joans), before);
     joan.tools.close(joans).await;
@@ -159,7 +162,7 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     assert!(!request.changes_rules && !request.outdated);
     assert_eq!(
         request.touches.as_deref(),
-        Some(&["index.html".to_string()][..])
+        Some(&["view/ui/index.html".to_string()][..])
     );
 
     // Only the author accepts it; then it is the tool's newest version.
@@ -170,7 +173,7 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     assert!(matches!(not_the_author, Err(ToolsError::Refused(_))));
     accept(&marta, compra, change_request).await;
     assert_eq!(
-        file_of(&marta, compra, "index.html").await,
+        file_of(&marta, compra, "view/ui/index.html").await,
         "<h1>Llista</h1>"
     );
     until("accepting closes it", async || {
@@ -186,7 +189,10 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     // Joan gets it when opening the tool, as everyone does, with the data,
     // and sees it accepted.
     assert_eq!(reopen_on_newer_version(&joan, joans).await, accepted);
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Llista</h1>");
+    assert_eq!(
+        file_of(&joan, joans, "view/ui/index.html").await,
+        "<h1>Llista</h1>"
+    );
     until_requests(&joan, joans, "Joan hears it was accepted", |requests| {
         requests
             .mine
@@ -267,7 +273,7 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
     let accepted = marta.tools.get(compra).await.unwrap();
     assert_eq!(accepted.rules_hash(), new_rules);
     assert_eq!(
-        file_of(&marta, compra, "index.html").await,
+        file_of(&marta, compra, "view/ui/index.html").await,
         "<h1>Llista</h1>"
     );
     marta.close().await;
@@ -285,7 +291,10 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
 
     // Marta changes the same file meanwhile.
     let mut another_look = shopping_list("Compra");
-    another_look.insert("index.html".to_string(), b"<h1>Mercat</h1>".to_vec());
+    another_look.insert(
+        "view/ui/index.html".to_string(),
+        b"<h1>Mercat</h1>".to_vec(),
+    );
     marta
         .tools
         .edit(compra, bundle(another_look))
@@ -300,10 +309,13 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
     .await;
     let draft = draft(&marta, compra, change_request).await;
     // Until it is resolved, the file is Marta's.
-    assert_eq!(draft.files.files()["index.html"], b"<h1>Mercat</h1>");
+    assert_eq!(
+        draft.files.files()["view/ui/index.html"],
+        b"<h1>Mercat</h1>"
+    );
     assert_eq!(draft.conflicts.len(), 1);
     let conflict = &draft.conflicts[0];
-    assert_eq!(conflict.path, "index.html");
+    assert_eq!(conflict.path, "view/ui/index.html");
     assert_eq!(conflict.request.as_deref(), Some(&b"<h1>Llista</h1>"[..]));
     marta.close().await;
     joan.close().await;
@@ -359,7 +371,10 @@ async fn a_declined_request_is_closed_for_everyone() {
             .is_some_and(|mine| mine.state == RequestState::Declined)
     })
     .await;
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Hola</h1>");
+    assert_eq!(
+        file_of(&joan, joans, "view/ui/index.html").await,
+        "<h1>Hola</h1>"
+    );
     marta.close().await;
     joan.close().await;
 }
@@ -378,7 +393,7 @@ async fn the_authors_edit_of_an_open_tool_applies_at_once() {
         .unwrap();
     assert_eq!(published, EditOutcome::Published);
     assert_eq!(
-        file_of(&marta, compra, "index.html").await,
+        file_of(&marta, compra, "view/ui/index.html").await,
         "<h1>Llista</h1>"
     );
     add_item(&marta, compra, "pa").await;

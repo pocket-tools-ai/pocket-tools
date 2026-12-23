@@ -24,6 +24,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { mutate, queryClient } from '../queries/client';
 import { editorQueries } from '../queries/editor';
+import { shownPath } from '../tool-files';
 import type { Line } from '../voice/voice';
 import type { Access } from './access.svelte';
 import {
@@ -473,7 +474,7 @@ export class Conversation {
 			if (resolved === 'refused') return;
 			if (resolved === 'failed') this.unsayLast();
 			if (resolved === 'failed' || !resolved.changed) {
-				const files = draft.conflicts.join(', ');
+				const files = draft.conflicts.map(shownPath).join(', ');
 				this.say('agent', m.editor_request_left_out({ files }));
 			}
 		} finally {

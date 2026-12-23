@@ -8,7 +8,7 @@
 //! changed it or not, or declines it.
 
 use std::{
-    collections::{BTreeMap, BTreeSet, HashSet},
+    collections::{BTreeSet, HashSet},
     sync::{Arc, atomic::Ordering},
     time::Duration,
 };
@@ -96,7 +96,7 @@ impl Tools {
             hash: request.hash,
             timestamp: request.timestamp,
             state: request.state,
-            changes_rules: base.is_some_and(|base| base.rules != request.rules),
+            changes_rules: base.is_some_and(|base| base.parts.rules != request.parts.rules),
             outdated: versions
                 .last()
                 .is_some_and(|newest| newest.hash != request.based_on),
@@ -107,11 +107,8 @@ impl Tools {
     /// The files whose contents differ between two bundles, the app's own
     /// left out, once both lists of files are on this device.
     async fn touched(&self, base: BundleHash, requested: BundleHash) -> Option<Vec<String>> {
-        let files = async |bundle| -> Option<BTreeMap<String, iroh_blobs::Hash>> {
-            let collection = self.blobs.bundle_files(bundle).await?;
-            Some(collection.iter().cloned().collect())
-        };
-        let (base, requested) = (files(base).await?, files(requested).await?);
+        let base = self.blobs.bundle_files(base).await?;
+        let requested = self.blobs.bundle_files(requested).await?;
         let paths: BTreeSet<&String> = base.keys().chain(requested.keys()).collect();
         Some(
             paths
@@ -221,7 +218,7 @@ impl Tools {
 
     /// What the author tries a waiting change request with: its bundle and
     /// the version it was made on. Waits for the request's bundle to arrive,
-    /// and refuses one whose rules are not the ones it names.
+    /// and refuses one whose parts are not the ones it names.
     pub async fn change_request_bundles(
         &self,
         tool_id: NetworkId,
@@ -234,9 +231,9 @@ impl Tools {
             let as_asked = requested.clone();
             off_the_runtime(move || Ok(as_asked.compile()?)).await?
         };
-        if checked.rules_hash() != request.rules {
+        if checked.parts() != request.parts {
             return Err(ToolsError::Refused(
-                "this change is not what it says: its rules are not the ones it names".to_string(),
+                "this change is not what it says: its parts are not the ones it names".to_string(),
             ));
         }
         let base = versions

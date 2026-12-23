@@ -86,25 +86,25 @@ mod tests {
         let topic_config = format!(r#"{{ "private": {private} }}"#);
         let base = [
             (
-                "manifest.json",
+                "view/ui/manifest.json",
                 r#"{ "name": "Paraules", "icon": "icon.svg" }"#,
             ),
-            ("icon.svg", "<svg/>"),
-            ("topics/words/topic.json", topic_config.as_str()),
+            ("view/ui/icon.svg", "<svg/>"),
+            ("rules/topics/words/topic.json", topic_config.as_str()),
             (
-                "topics/words/ops/add-word/schema.json",
+                "rules/topics/words/ops/add-word/schema.json",
                 r#"{ "type": "object", "required": ["word"], "properties": { "word": { "type": "string" } }, "additionalProperties": false }"#,
             ),
             (
-                "topics/words/ops/add-word/validate.js",
+                "rules/topics/words/ops/add-word/validate.js",
                 "export function validate(op) { return op.payload.word.trim().length > 0; }",
             ),
             (
-                "topics/words/ops/mark-learned/schema.json",
+                "rules/topics/words/ops/mark-learned/schema.json",
                 r#"{ "type": "object", "required": ["word"] }"#,
             ),
             (
-                "topics/words/ops/mark-learned/validate.js",
+                "rules/topics/words/ops/mark-learned/validate.js",
                 "export function validate(op, ctx) { return ctx.get(op.payload.word).type === 'add-word'; }",
             ),
         ];
@@ -243,11 +243,11 @@ mod tests {
     fn validate_sees_no_hash_or_timestamp_of_any_operation() {
         let peeking = [
             (
-                "topics/words/ops/peek/schema.json",
+                "rules/topics/words/ops/peek/schema.json",
                 r#"{ "type": "object", "required": ["word"] }"#,
             ),
             (
-                "topics/words/ops/peek/validate.js",
+                "rules/topics/words/ops/peek/validate.js",
                 "export function validate(op, ctx) {
                     const seen = [op, ctx.get(op.payload.word), ...ctx.getLog(op.payload.word, 1)];
                     return seen.every(each => each.author !== undefined
@@ -263,7 +263,7 @@ mod tests {
     #[test]
     fn no_operation_is_a_group_change() {
         let notified = [(
-            "topics/words/ops/add-member/notify.js",
+            "view/notifications/words/add-member.js",
             "export function notify() { return null; }",
         )];
         for tool in [word_list(true, &[]), word_list(true, &notified)] {

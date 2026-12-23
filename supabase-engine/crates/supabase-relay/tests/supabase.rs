@@ -437,17 +437,17 @@ async fn a_push_longer_than_one_request_is_kept_whole() {
 fn list_tool_of(author: Author) -> Arc<Tool> {
     let files = [
         (
-            "manifest.json",
+            "view/ui/manifest.json",
             r#"{ "name": "Compra", "icon": "icon.svg" }"#,
         ),
-        ("icon.svg", "<svg/>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
+        ("view/ui/icon.svg", "<svg/>"),
+        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
         (
-            "topics/items/ops/add-item/schema.json",
+            "rules/topics/items/ops/add-item/schema.json",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         ),
         (
-            "topics/items/ops/add-item/validate.js",
+            "rules/topics/items/ops/add-item/validate.js",
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
     ];
@@ -473,7 +473,7 @@ async fn open_list(
 ) -> (ToolNode, Blobs) {
     let author = tool_node::author(&author.verifying_key());
     let tool = list_tool_of(author);
-    let rules = tool.rules_hash();
+    let parts = tool.parts();
     let blobs = Blobs::open(&dir.join("blobs")).await.unwrap();
     let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
     blobs.keep_running(tool.network_id(), bundle).await.unwrap();
@@ -489,7 +489,7 @@ async fn open_list(
     .unwrap();
     if node.author() == author {
         node.versions()
-            .publish_version(bundle, rules, None)
+            .publish_version(bundle, parts, None)
             .await
             .unwrap();
     }

@@ -1,44 +1,44 @@
-use tool::{BundleHash, OpHash, RulesHash};
+use tool::{BundleHash, OpHash, ToolParts};
 use tool_store::VersionOp;
 
 use super::VersionsTopic;
 use crate::{ToolNodeError, take_in::publish_and_take_in};
 
 impl VersionsTopic {
-    /// Publishes a version of the tool, as its author: this bundle, whose
-    /// rules files have this hash, taking in the change request `accepts`
+    /// Publishes a version of the tool, as its author: this bundle, made
+    /// of these parts, taking in the change request `accepts`
     /// if it does. The bundle must be on this device: the version names it,
     /// and it travels with it. Resolves with the hash of the operation that
     /// says so.
     pub async fn publish_version(
         &self,
         bundle: BundleHash,
-        rules: RulesHash,
+        parts: ToolParts,
         accepts: Option<OpHash>,
     ) -> Result<OpHash, ToolNodeError> {
         self.has_bundle(bundle).await?;
         self.publish(VersionOp::Version {
             bundle,
-            rules,
+            parts,
             accepts,
         })
         .await
     }
 
-    /// Asks the tool's author for a change: the whole edited bundle, whose
-    /// rules files have this hash, made on the version `based_on`. The bundle
+    /// Asks the tool's author for a change: the whole edited bundle, made
+    /// of these parts, on the version `based_on`. The bundle
     /// must be on this device, and travels with the request. Resolves with
     /// the request's hash.
     pub async fn request_change(
         &self,
         bundle: BundleHash,
-        rules: RulesHash,
+        parts: ToolParts,
         based_on: OpHash,
     ) -> Result<OpHash, ToolNodeError> {
         self.has_bundle(bundle).await?;
         self.publish(VersionOp::ChangeRequest {
             bundle,
-            rules,
+            parts,
             based_on,
         })
         .await

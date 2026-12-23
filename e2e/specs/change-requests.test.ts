@@ -33,7 +33,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		if (asked.includes('Saluda en català'))
 			return {
 				edit: {
-					path: 'index.html',
+					path: 'view/ui/index.html',
 					old: '<p>A shopping list',
 					new: '<p>Una llista de la compra',
 				},
@@ -42,7 +42,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		if (asked.includes('Afegeix un peu'))
 			return {
 				edit: {
-					path: 'index.html',
+					path: 'view/ui/index.html',
 					old: '</body>',
 					new: '<footer>Fet a casa</footer></body>',
 				},

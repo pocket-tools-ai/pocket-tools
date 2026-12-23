@@ -271,7 +271,7 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     // the list names. Asked as a list, though, a blob would bring along
     // whatever it names, so nothing is served that way.
     let bundle = BlobHash::from(*node.tool().bundle().hash().as_bytes());
-    let manifest = BlobHash::of(&node.tool().files()["manifest.json"]);
+    let manifest = BlobHash::of(&node.tool().files()["view/ui/manifest.json"]);
     assert!(size_from(&node, &in_the_network, bundle).await.is_ok());
     assert!(size_from(&node, &in_the_network, manifest).await.is_ok());
     assert!(
@@ -289,7 +289,10 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
 /// The list, written anew with another look.
 fn restyled_list(previous: &tool::Tool) -> tool::Tool {
     let mut files = previous.files().clone();
-    files.insert("style.css".to_string(), b"h1 { color: teal }".to_vec());
+    files.insert(
+        "view/ui/style.css".to_string(),
+        b"h1 { color: teal }".to_vec(),
+    );
     tool::ToolBundle::new(files)
         .unwrap()
         .as_version_after(previous)
@@ -333,7 +336,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
         .unwrap();
     marta
         .versions()
-        .publish_version(next_bundle, next.rules_hash(), None)
+        .publish_version(next_bundle, next.parts(), None)
         .await
         .unwrap();
     let bundle = until("Joan has the new version's bundle", async || {
@@ -344,23 +347,58 @@ async fn a_new_version_brings_only_the_files_that_changed() {
             .unwrap()
     })
     .await;
-    assert_eq!(bundle.files()["style.css"], b"h1 { color: teal }");
+    assert_eq!(bundle.files()["view/ui/style.css"], b"h1 { color: teal }");
 
     let mut fetched = Vec::new();
     while let Ok(hash) = arrived.try_recv() {
         fetched.push(hash);
     }
     fetched.sort();
-    // The bundle's list and the one file that changed: its names, and every
-    // other file, Joan had already.
+    // The bundle's list, the view's and the one file that changed: their
+    // names, the other parts and every other file, Joan had already.
     let mut changed = vec![
         tool::BlobHash::from(*next_bundle.as_bytes()),
+        tool::BlobHash::from(*next.parts().view.as_bytes()),
         tool::BlobHash::of(b"h1 { color: teal }"),
     ];
     changed.sort();
     assert_eq!(fetched, changed);
     marta.close().await;
     joan.close().await;
+}
+
+#[tokio::test]
+async fn the_bundle_a_tool_runs_is_kept_with_every_part_and_no_other() {
+    let dir = tempfile::tempdir().unwrap();
+    let blobs = tool_node::Blobs::open(dir.path()).await.unwrap();
+    let first = fixtures::list_tool_of(tool::Author::stand_in("marta"), "");
+    let next = restyled_list(&first);
+    let network = first.network_id();
+    for tool in [&*first, &next] {
+        let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
+        blobs.keep_running(network, bundle).await.unwrap();
+    }
+
+    let tags = blobs.store().tags().list().await.unwrap();
+    let tags: Vec<_> = tags.try_collect().await.unwrap();
+    let mut kept: Vec<[u8; 32]> = tags
+        .into_iter()
+        .map(|tag| {
+            // As a list, so that the files it names are kept too.
+            assert_eq!(tag.format, iroh_blobs::BlobFormat::HashSeq);
+            *tag.hash.as_bytes()
+        })
+        .collect();
+    kept.sort();
+    let parts = next.parts();
+    let mut running = [
+        *next.bundle().hash().as_bytes(),
+        *parts.rules.as_bytes(),
+        *parts.view.as_bytes(),
+        *parts.mcp.as_bytes(),
+    ];
+    running.sort();
+    assert_eq!(kept, running);
 }
 
 /// The blob, as whoever in the tool's network who asks the node for it gets
@@ -518,7 +556,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     let alpn = alpn_in(node.tool().network_id().as_bytes());
     let first = node.tool().clone();
     let first_list = BlobHash::from(*first.bundle().hash().as_bytes());
-    let manifest = BlobHash::of(&first.files()["manifest.json"]);
+    let manifest = BlobHash::of(&first.files()["view/ui/manifest.json"]);
     until("the first version's bundle is kept", async || {
         let kept = kept_for_the_tool(&node).await;
         (kept.contains(&first_list) && kept.contains(&manifest)).then_some(())
@@ -534,7 +572,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
         .await
         .unwrap();
     node.versions()
-        .publish_version(next_bundle, next.rules_hash(), None)
+        .publish_version(next_bundle, next.parts(), None)
         .await
         .unwrap();
     let next_list = BlobHash::from(*next_bundle.as_bytes());

@@ -1,6 +1,7 @@
 //! The device's blobs: the bytes operations name, by the BLAKE3 hash of
 //! those bytes, in one iroh-blobs store every tool shares. A tool's bundle is
-//! a collection there: one blob per file, and the list of names and hashes.
+//! a collection there whose parts are collections too: one blob per file,
+//! and a list of names and hashes for each part and for the whole.
 
 mod fetching;
 mod from_peers;
@@ -33,7 +34,9 @@ use iroh_blobs::{
         fs::{FsStore, options::Options},
     },
 };
-use tool::{BlobHash, BundleHash, NetworkId, ToolBundle};
+use tool::{
+    BlobHash, BundleEntry, BundleHash, NetworkId, ToolBundle, in_its_collection, is_a_collection,
+};
 
 use crate::ToolNodeError;
 
@@ -71,7 +74,7 @@ pub(crate) fn blob_hash(hash: Hash) -> BlobHash {
 }
 
 /// A named tag is what keeps a blob: one per tool for each blob it needs,
-/// and one for the bundle each tool runs. What nothing keeps, the garbage
+/// and one for each collection of the bundle it runs. What nothing keeps, the garbage
 /// collector frees.
 fn tool_prefix(network: NetworkId) -> String {
     format!("tool/{network}/")
@@ -81,8 +84,8 @@ fn needed_prefix(network: NetworkId) -> String {
     format!("{}needed/", tool_prefix(network))
 }
 
-fn running_tag(network: NetworkId) -> String {
-    format!("{}running", tool_prefix(network))
+fn running_prefix(network: NetworkId) -> String {
+    format!("{}running/", tool_prefix(network))
 }
 
 /// Cheap to clone: every clone is the same store.
@@ -181,13 +184,27 @@ impl Blobs {
         Ok(())
     }
 
-    /// Keeps the bundle the tool runs, whatever names it.
+    /// Keeps the bundle the tool runs, whatever names it, instead of the one
+    /// it ran.
     pub async fn keep_running(&self, network: NetworkId, bundle: BundleHash) -> io::Result<()> {
-        self.tag(
-            running_tag(network),
-            HashAndFormat::hash_seq(iroh_hash(bundle)),
-        )
-        .await
+        let prefix = running_prefix(network);
+        // A tag keeps a collection and the files it names, but not what a
+        // collection it names does.
+        let mut running = HashSet::from([iroh_hash(bundle)]);
+        running.extend(self.collections_in(bundle).await.into_values());
+        for collection in &running {
+            let name = format!("{prefix}{collection}");
+            self.tag(name, HashAndFormat::hash_seq(*collection)).await?;
+        }
+        let tags = self.store.tags();
+        let kept = tags.list_prefix(&prefix).await.map_err(io::Error::other)?;
+        let kept: Vec<_> = kept.try_collect().await.map_err(io::Error::other)?;
+        for kept in kept {
+            if !running.contains(&kept.hash) {
+                tags.delete(kept.name).await.map_err(io::Error::other)?;
+            }
+        }
+        Ok(())
     }
 
     /// Lets go of everything the tool kept: the blobs it needs and the
@@ -214,42 +231,86 @@ impl Blobs {
         Ok(())
     }
 
-    /// Stores the bundle's files as a collection, each file a blob; gives
-    /// its hash and the tag that keeps it until something names it.
-    pub async fn put_bundle(&self, bundle: &ToolBundle) -> io::Result<(BundleHash, TempTag)> {
-        let mut collection = Collection::default();
+    /// Stores the bundle, each file a blob and each part a collection of
+    /// them; gives its hash and the tags that keep it until something names
+    /// it.
+    pub async fn put_bundle(&self, bundle: &ToolBundle) -> io::Result<(BundleHash, Vec<TempTag>)> {
+        let mut root = Collection::default();
         let mut kept = Vec::new();
-        for (path, contents) in bundle.files() {
-            let file = self.put(contents.clone()).await?;
-            collection.push(path.clone(), file.hash());
-            kept.push(file);
+        for (name, entry) in bundle.entries() {
+            let stored = match entry {
+                BundleEntry::File(contents) => self.put(contents.to_vec()).await?,
+                BundleEntry::Collection(files) => {
+                    let mut collection = Collection::default();
+                    let mut files_kept = Vec::new();
+                    for (path, contents) in files {
+                        let file = self.put(contents.to_vec()).await?;
+                        collection.push(path.to_string(), file.hash());
+                        files_kept.push(file);
+                    }
+                    // Its own tag keeps its files from here on.
+                    self.put_collection(collection).await?
+                }
+            };
+            root.push(name.to_string(), stored.hash());
+            kept.push(stored);
         }
-        let root = collection
-            .store(&self.store)
-            .await
-            .map_err(io::Error::other)?;
+        let root = self.put_collection(root).await?;
         let hash = BundleHash::from(*root.hash().as_bytes());
         debug_assert_eq!(hash, bundle.hash());
-        Ok((hash, root))
+        kept.push(root);
+        Ok((hash, kept))
     }
 
-    /// The names and hashes the bundle's collection lists, once its list is
-    /// on this device.
-    pub async fn bundle_files(&self, bundle: BundleHash) -> Option<Collection> {
-        let root = iroh_hash(bundle);
-        if !self.has(bundle).await {
+    async fn put_collection(&self, collection: Collection) -> io::Result<TempTag> {
+        collection
+            .store(&self.store)
+            .await
+            .map_err(io::Error::other)
+    }
+
+    /// The names and hashes a collection lists, once both its lists are on
+    /// this device.
+    async fn collection(&self, hash: Hash) -> Option<Collection> {
+        if !self.has(hash).await {
             return None;
         }
-        Collection::load(root, self.store()).await.ok()
+        Collection::load(hash, self.store()).await.ok()
+    }
+
+    /// The collections the bundle names, once its own list is on this
+    /// device.
+    async fn collections_in(&self, bundle: BundleHash) -> BTreeMap<String, Hash> {
+        let root = self.collection(iroh_hash(bundle)).await;
+        root.unwrap_or_default()
+            .into_iter()
+            .filter(|(name, _)| is_a_collection(name))
+            .collect()
+    }
+
+    /// Every file of the bundle by its path, with its hash, once the lists
+    /// of all its parts are on this device.
+    pub async fn bundle_files(&self, bundle: BundleHash) -> Option<BTreeMap<String, Hash>> {
+        let mut files = BTreeMap::new();
+        for (name, hash) in self.collection(iroh_hash(bundle)).await? {
+            if !is_a_collection(&name) {
+                files.insert(name, hash);
+                continue;
+            }
+            for (path, hash) in self.collection(hash).await? {
+                files.insert(format!("{name}/{path}"), hash);
+            }
+        }
+        Some(files)
     }
 
     /// The bundle, once all of it is on this device.
     pub async fn read_bundle(&self, bundle: BundleHash) -> io::Result<Option<ToolBundle>> {
-        let Some(collection) = self.bundle_files(bundle).await else {
+        let Some(listed) = self.bundle_files(bundle).await else {
             return Ok(None);
         };
         let mut files = BTreeMap::new();
-        for (path, hash) in collection {
+        for (path, hash) in listed {
             if !self.has(hash).await {
                 return Ok(None);
             }
@@ -261,22 +322,39 @@ impl Blobs {
 
     /// One file of the bundle, without reading the rest.
     pub async fn bundle_file(&self, bundle: BundleHash, path: &str) -> Option<Vec<u8>> {
-        let collection = self.bundle_files(bundle).await?;
-        let (_, hash) = collection.iter().find(|(name, _)| name == path)?;
-        self.read(&blob_hash(*hash)).await
+        let mut collection = self.collection(iroh_hash(bundle)).await?;
+        let mut path = path;
+        if let Some((name, inside)) = in_its_collection(path) {
+            collection = self.collection(named(&collection, name)?).await?;
+            path = inside;
+        }
+        self.read(&blob_hash(named(&collection, path)?)).await
     }
 
-    /// Every blob of the bundle this device has: its list, the names in it
-    /// and each file. What it lacks of the list itself, it can't know yet.
+    /// Every blob of the bundle this device knows of: its list and each of
+    /// its parts', the names in them and each file. What it lacks of a
+    /// list itself, it can't know yet.
     pub(crate) async fn bundle_blobs(&self, bundle: BundleHash) -> Vec<Hash> {
-        let root = iroh_hash(bundle);
-        let mut blobs = vec![root];
-        let Ok(links) = self.store.get_bytes(root).await else {
-            return blobs;
-        };
-        if let Ok(links) = HashSeq::try_from(links) {
+        let mut blobs = self.with_what_it_lists(iroh_hash(bundle)).await;
+        for collection in self.collections_in(bundle).await.into_values() {
+            blobs.extend(self.with_what_it_lists(collection).await);
+        }
+        blobs
+    }
+
+    async fn with_what_it_lists(&self, collection: Hash) -> Vec<Hash> {
+        let mut blobs = vec![collection];
+        if self.has(collection).await
+            && let Ok(links) = self.store.get_bytes(collection).await
+            && let Ok(links) = HashSeq::try_from(links)
+        {
             blobs.extend(links.iter());
         }
         blobs
     }
+}
+
+fn named(collection: &Collection, name: &str) -> Option<Hash> {
+    let (_, hash) = collection.iter().find(|(named, _)| named == name)?;
+    Some(*hash)
 }

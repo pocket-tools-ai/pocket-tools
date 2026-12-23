@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use tool::{MANIFEST_PATH, Manifest, Tool, ToolBundle, is_kept_by_the_app};
+use tool::{MANIFEST_PATH, Manifest, Tool, ToolBundle, UI_DIR, is_kept_by_the_app};
 
 use crate::templates::{self, letter_icon, manifest_file};
 
@@ -162,10 +162,9 @@ impl Draft {
     pub fn rename(&mut self, name: &str) -> Result<(), DraftError> {
         let mut manifest = self.manifest()?;
         let mut files = self.files.files().clone();
-        if files.get(&manifest.icon).map(Vec::as_slice)
-            == Some(letter_icon(&manifest.name).as_bytes())
-        {
-            files.insert(manifest.icon.clone(), letter_icon(name).into_bytes());
+        let icon = format!("{UI_DIR}{}", manifest.icon);
+        if files.get(&icon).map(Vec::as_slice) == Some(letter_icon(&manifest.name).as_bytes()) {
+            files.insert(icon, letter_icon(name).into_bytes());
         }
         manifest.name = name.to_string();
         files.insert(MANIFEST_PATH.to_string(), manifest_file(&manifest));

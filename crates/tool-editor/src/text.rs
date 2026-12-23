@@ -103,7 +103,7 @@ mod tests {
 
     fn bundle_with(files: &[(&str, &str)]) -> ToolBundle {
         let app = (
-            "app.js",
+            "view/ui/app.js",
             "const title = 'Compra';\nconst other = 'Compra';\nconst unique = 1;\n",
         );
         ToolBundle::new(
@@ -123,11 +123,11 @@ mod tests {
     fn an_edit_replaces_the_one_place_it_names() {
         let edited = edited(
             &bundle_with(&[]),
-            &own("app.js"),
+            &own("view/ui/app.js"),
             "const unique = 1;",
             "const unique = 2;",
         );
-        let edited = read(&edited.unwrap(), &own("app.js")).unwrap();
+        let edited = read(&edited.unwrap(), &own("view/ui/app.js")).unwrap();
         assert!(edited.contains("const unique = 2;"));
     }
 
@@ -135,11 +135,11 @@ mod tests {
     fn an_edit_that_could_land_in_two_places_is_refused() {
         let bundle = bundle_with(&[]);
         assert!(matches!(
-            edited(&bundle, &own("app.js"), "'Compra'", "'Mercat'"),
+            edited(&bundle, &own("view/ui/app.js"), "'Compra'", "'Mercat'"),
             Err(TextError::AmbiguousReplace { count: 2, .. })
         ));
         assert!(matches!(
-            edited(&bundle, &own("app.js"), "not there", "x"),
+            edited(&bundle, &own("view/ui/app.js"), "not there", "x"),
             Err(TextError::NothingToReplace(_))
         ));
     }
@@ -181,10 +181,12 @@ mod tests {
     #[test]
     fn a_library_sized_file_is_not_read() {
         let big = "x".repeat(200 * 1024);
-        let bundle = bundle_with(&[("lib/framework.js", big.as_str())]);
+        let bundle = bundle_with(&[("view/ui/lib/framework.js", big.as_str())]);
         assert_eq!(
-            read(&bundle, &own("lib/framework.js")),
-            Err(TextError::TooLargeToRead("lib/framework.js".to_string()))
+            read(&bundle, &own("view/ui/lib/framework.js")),
+            Err(TextError::TooLargeToRead(
+                "view/ui/lib/framework.js".to_string()
+            ))
         );
     }
 }

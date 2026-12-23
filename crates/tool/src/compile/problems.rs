@@ -7,7 +7,7 @@ use crate::SandboxError;
 #[error("{file}: {kind}")]
 pub struct Problem {
     /// The file or folder inside the tool, such as
-    /// `topics/votes/ops/vote/schema.json` or `topics/votes/ops/vote`.
+    /// `rules/topics/votes/ops/vote/schema.json` or `rules/topics/votes/ops/vote`.
     pub file: String,
     #[serde(flatten)]
     pub kind: ProblemKind,
@@ -22,17 +22,19 @@ pub enum ProblemKind {
     InvalidJson(String),
     #[error("is not valid UTF-8")]
     NotUtf8,
-    #[error("is not a file a tool can contain under topics/")]
+    #[error("is not a file a tool can have there")]
     UnexpectedFile,
     #[error("{0} is not a usable name: use lowercase letters, digits and dashes")]
     InvalidName(String),
     #[error("needs both a schema.json and a validate.js")]
     IncompleteOpType,
-    #[error("is a group operation: only a notify.js can be added for it")]
+    #[error("is a group operation: a tool can only notify of it, not give it rules")]
     GroupOpRedefined,
     #[error("is a group operation, and its topic type is not private")]
     GroupOpInPublicTopic,
-    #[error("names the icon {0}, which is not among the tool's files")]
+    #[error("shows an operation type that the rules do not have")]
+    NotifiesNothing,
+    #[error("names the icon {0}, which is not next to it")]
     MissingIcon(String),
     #[error("not a valid JSON Schema: {0}")]
     InvalidSchema(String),
@@ -55,7 +57,7 @@ pub enum ProblemKind {
     #[error("holds rules that do not hash to its name")]
     HistoryMismatch,
     #[error(
-        "is not a file a tool can contain under history/: only earlier rules, as history/<hash>/topics/…, and no notify.js"
+        "is not a file a tool can contain under history/: only earlier rules, as history/<hash>/topics/…"
     )]
     UnexpectedHistoryFile,
     #[error("holds today's rules: rules that were replaced can't come back as they were")]

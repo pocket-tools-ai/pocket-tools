@@ -30,27 +30,27 @@ fn call(stand_in: &mut StandIn, method: &str, args: &[Value]) -> Result<Value, S
 fn files(validate: &str) -> ToolBundle {
     let files = [
         (
-            "manifest.json",
+            "view/ui/manifest.json",
             r#"{ "name": "Compra", "icon": "icon.svg" }"#,
         ),
-        ("icon.svg", "<svg/>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
+        ("view/ui/icon.svg", "<svg/>"),
+        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
         (
-            "topics/items/ops/add-item/schema.json",
+            "rules/topics/items/ops/add-item/schema.json",
             r#"{ "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] }"#,
         ),
-        ("topics/items/ops/add-item/validate.js", validate),
+        ("rules/topics/items/ops/add-item/validate.js", validate),
         (
-            "topics/items/ephemeral/typing/schema.json",
+            "rules/topics/items/ephemeral/typing/schema.json",
             r#"{ "type": "object", "required": ["who"] }"#,
         ),
-        ("topics/secrets/topic.json", r#"{ "private": true }"#),
+        ("rules/topics/secrets/topic.json", r#"{ "private": true }"#),
         (
-            "topics/secrets/ops/add-secret/schema.json",
+            "rules/topics/secrets/ops/add-secret/schema.json",
             r#"{ "type": "object" }"#,
         ),
         (
-            "topics/secrets/ops/add-secret/validate.js",
+            "rules/topics/secrets/ops/add-secret/validate.js",
             "export function validate() { return true; }",
         ),
     ];
@@ -244,7 +244,7 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
 
     // A change of the look alone clears nothing.
     let mut restyled = files(SOME_TEXT).files().clone();
-    restyled.insert("icon.svg".to_string(), b"<svg></svg>".to_vec());
+    restyled.insert("view/ui/icon.svg".to_string(), b"<svg></svg>".to_vec());
     change_draft(&mut stand_in, &draft, ToolBundle::new(restyled).unwrap());
     assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
 
@@ -430,9 +430,9 @@ fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
 
     assert_eq!(tool.manifest.name, "Llista <de> la \"compra\"");
     // Renaming changes only the manifest, which the page reads its name from.
-    let index = String::from_utf8(tool.files()["index.html"].clone()).unwrap();
+    let index = String::from_utf8(tool.files()["view/ui/index.html"].clone()).unwrap();
     assert!(!index.contains("compra"));
-    let icon = String::from_utf8(tool.files()["icon.svg"].clone()).unwrap();
+    let icon = String::from_utf8(tool.files()["view/ui/icon.svg"].clone()).unwrap();
     assert!(icon.contains(">L</text>"));
 }
 

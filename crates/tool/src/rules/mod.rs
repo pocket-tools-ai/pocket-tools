@@ -5,7 +5,9 @@ use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
 use sandbox::Script;
 
-use crate::{Genesis, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, TopicId};
+use crate::{
+    Genesis, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, ToolParts, TopicId,
+};
 
 // Group changes come from p2panda's own group rules, so a tool can react to
 // them (notify) but cannot define what they look like or when they are
@@ -117,7 +119,7 @@ pub struct Tool {
     pub topic_types: BTreeMap<Name, TopicType>,
     // What was written under earlier rules is still judged by them.
     pub(crate) history: BTreeMap<RulesHash, BTreeMap<Name, TopicType>>,
-    pub(crate) rules_hash: RulesHash,
+    pub(crate) parts: ToolParts,
     pub(crate) genesis: Genesis,
     pub(crate) bundle: ToolBundle,
 }
@@ -186,7 +188,11 @@ impl Tool {
     /// Today's rules: what the operations this version writes say they were
     /// written under.
     pub fn rules_hash(&self) -> RulesHash {
-        self.rules_hash
+        self.parts.rules
+    }
+
+    pub fn parts(&self) -> ToolParts {
+        self.parts
     }
 
     /// The rules with this hash: today's, or earlier ones the bundle
@@ -195,7 +201,7 @@ impl Tool {
     /// them to keep under `history/`.
     pub fn rules(&self, rules: &RulesHash) -> Option<&BTreeMap<Name, TopicType>> {
         static NO_TOPIC_TYPES: BTreeMap<Name, TopicType> = BTreeMap::new();
-        if *rules == self.rules_hash {
+        if *rules == self.parts.rules {
             return Some(&self.topic_types);
         }
         if *rules == RulesHash::of_no_files() {

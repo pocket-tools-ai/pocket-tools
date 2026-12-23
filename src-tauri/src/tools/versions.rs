@@ -162,10 +162,10 @@ impl Tools {
     ) -> Result<BundleHash, ToolsError> {
         // Kept until the version names it.
         let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
-        let rules = next.rules_hash();
+        let parts = next.parts();
         self.with_node(running.clone(), async |node| {
             node.versions()
-                .publish_version(bundle_hash, rules, accepts)
+                .publish_version(bundle_hash, parts, accepts)
                 .await?;
             // Heard at once, so that what it changed is told before this
             // resolves.

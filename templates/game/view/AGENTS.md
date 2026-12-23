@@ -3,7 +3,8 @@
 What an eina de butxaca is, its files and rules and the tool API are in the
 guide: the one the app's tool editor gave you, or outside the app
 https://einesdebutxaca.cat/agents.md. This file says how this kind of tool
-is built.
+is built. The page's files (`index.html`, `app.js`, `style.css`, `lib/`) are
+in `view/ui/`, and the rules in `rules/topics/`.
 
 Something playful, drawn on a canvas. Everything the game must remember,
 moves included, goes through operations in a topic. What only matters live
@@ -77,7 +78,7 @@ Tic-tac-toe for two. Two public topic types:
 - **Turns as a chain.** Each move names the one before it in `after`. The
   rule walks back the chain with `ctx.get` to rebuild the board, and refuses
   a move out of turn, on a taken cell, or after someone has won
-  (`topics/game/ops/move/validate.js`). A device that gets a move before
+  (`rules/topics/game/ops/move/validate.js`). A device that gets a move before
   the one it names holds it until that one arrives and is judged, so moves
   can arrive in any order. Rules cannot import, so what they
   share with `app.js`, such as the winning lines, is written in both.
