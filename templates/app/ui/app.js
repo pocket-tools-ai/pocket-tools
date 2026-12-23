@@ -1,7 +1,7 @@
-import { createOperation, me, offerApp, readOnly, showingRoute, topic, toolName } from './__api.js';
+import { createOperation, manifest, me, offerApp, readOnly, showingRoute, topic } from './__api.js';
 import { topicStores } from './lib/logs.js';
 
-const name = await toolName();
+const { name } = await manifest();
 document.title = name;
 
 const myId = await me();

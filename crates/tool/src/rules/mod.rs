@@ -265,6 +265,10 @@ impl Tool {
         &self.manifest.name
     }
 
+    pub fn manifest(&self) -> &Manifest {
+        &self.manifest
+    }
+
     pub fn icon(&self) -> &Icon {
         &self.icon
     }

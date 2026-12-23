@@ -58,7 +58,7 @@ A tool shows from its first frame, before what it reads has arrived: the app loa
 
 A tool's link also opens without the app, on the web, where someone can only look: `readOnly` (from `./__api.js`) is then `true`, `me()` resolves with `null`, and anything that writes offers the app and then rejects. Keep the buttons that write as they are unless the request says otherwise: tapping one is how that person learns to get the app. A tool may still read `readOnly` to change what it shows there, and call `offerApp()` to offer the app from anything of its own, as the templates' read-only bar does. A link opens where the person was: when the tool moves between screens, it calls `showingRoute(route)` with where it is now (`/item/abc/`), and finds it again as `route` in its address on opening (`new URLSearchParams(location.search).get('route')`).
 
-The person renames the tool in the app, which changes only `name` in `manifest.json`, and its icon while it is the first letter of the name; you change it only when asked to. The page can't read that file, so where the tool shows its own name, it asks for it: `await toolName()` (from `./__api.js`). A name is one to three words.
+The person renames the tool in the app, which changes only `name` in `manifest.json`, and its icon while it is the first letter of the name; you change it only when asked to. That file is not among those the page can load, so where the tool shows its own name, it asks for it: `const { name } = await manifest();` (from `./__api.js`). A name is one to three words.
 
 Everything the person reads is in their language: titles, buttons, empty states, dialogs.
 

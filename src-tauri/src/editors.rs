@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 use tool::{
-    BundleHash, NetworkId, OpHash, Tool, ToolBundle,
+    BundleHash, NetworkId, OpHash, Problem, Tool, ToolBundle,
     api::{Access, Member},
 };
 use tool_editor::{
@@ -40,6 +40,8 @@ pub enum EditorsError {
     Refused(String),
     #[error(transparent)]
     Attempt(#[from] AttemptError),
+    #[error(transparent)]
+    Manifest(#[from] Problem),
     #[error(transparent)]
     StandIn(#[from] StandInError),
     #[error(transparent)]
@@ -208,6 +210,16 @@ impl Session {
         Some(dropped)
     }
 
+    /// Has the draft on show run on what the draft is now.
+    async fn run_draft(&self) -> Result<(), EditorsError> {
+        // The backend is held from before the draft is read, so whoever is
+        // last leaves it on the newest.
+        let mut backend = self.backend.lock().await;
+        let next = locked(&self.draft).next_version();
+        backend.use_tool(compiled(next).await?)?;
+        Ok(())
+    }
+
     /// The copy of the stand-in backend that a render of the attempt's files
     /// runs on: a copy of what was written in the editor, on the rules of
     /// those files, made again whenever they change.
@@ -354,7 +366,6 @@ impl Editors {
                 let RequestBundles { base, requested } = &tried.bundles;
                 let merged = tool_editor::merge(base, running.bundle(), requested);
                 draft = draft.with_files(&merged.files);
-                backend.call_it(&draft.name());
                 // Until its conflicts are resolved it may not compile: it then
                 // runs on the version's rules.
                 if let Ok(next) = compiled(draft.next_version()).await {
@@ -391,13 +402,17 @@ impl Editors {
         let session = self.session(editor_id)?;
         {
             let mut draft = locked(&session.draft);
-            Arc::make_mut(&mut draft).rename(&name);
+            Arc::make_mut(&mut draft).rename(&name)?;
             if let Some(attempting) = locked(&session.attempting).as_ref() {
                 *locked(&attempting.renamed) = Some(name.clone());
             }
         }
-        session.backend.lock().await.call_it(&name);
-        Ok(name)
+        // With conflicts still to resolve it may not compile: what is on show
+        // then goes on as it was.
+        match session.run_draft().await {
+            Ok(()) | Err(EditorsError::Tools(ToolsError::Tool(_))) => Ok(name),
+            Err(error) => Err(error),
+        }
     }
 
     /// One file of the editor's draft, as it is after the last finished
@@ -489,7 +504,7 @@ impl Editors {
         let session = self.session(editor_id)?;
         // The draft is held from before the attempt ends, so a rename
         // meanwhile is either the attempt's to keep or comes after it.
-        let next = {
+        let changed = {
             let mut draft = locked(&session.draft);
             let attempting = session.drop_attempt().ok_or(EditorsError::NoAttempt)?;
             let attempt = attempting.attempt.try_lock().map_err(|_| {
@@ -497,14 +512,11 @@ impl Editors {
             })?;
             let draft = Arc::make_mut(&mut draft);
             let renamed = locked(&attempting.renamed).take();
-            let changed = attempt.commit(draft, renamed.as_deref());
-            changed.then(|| draft.next_version())
+            attempt.commit(draft, renamed.as_deref())?
         };
-        let changed = next.is_some();
-        if let Some(next) = next {
+        if changed {
             // It passed the check as the tool's next version, so it compiles.
-            let next = compiled(next).await?;
-            session.backend.lock().await.use_tool(next)?;
+            session.run_draft().await?;
         }
         Ok(Committed { changed })
     }

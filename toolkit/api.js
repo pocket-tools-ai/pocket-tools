@@ -143,9 +143,9 @@ function toBase64(bytes) {
  */
 export const me = () => call('me');
 
-/** What the tool is called now, for wherever it shows its own name: its
- * author can change it at any time, without changing its files. */
-export const toolName = () => call('toolName');
+/** The tool's `manifest.json`, `{ name, icon }`, which is not among the files
+ * a page can load: what it is called, for wherever it shows its own name. */
+export const manifest = () => call('manifest');
 
 /**
  * A URL the tool can show a blob with, for example as an `<img>` source:

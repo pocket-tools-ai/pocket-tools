@@ -423,8 +423,8 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
         (EditorMode::Creating, "Compra")
     );
     let editor = opened.editor_id;
-    let called = editors.call(&editor, OfDraft::Shown, "toolName", &[]).await;
-    assert_eq!(called.unwrap(), "Compra");
+    let called = editors.call(&editor, OfDraft::Shown, "manifest", &[]).await;
+    assert_eq!(called.unwrap()["name"], "Compra");
     assert!(marta.tools.recorded().is_empty());
 
     // The first request gives it rules, which the draft runs on at once.
@@ -567,8 +567,8 @@ async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
     assert!(editors.rename(&editor, " ").await.is_err());
     let kept = editors.rename(&editor, " Compra ").await.unwrap();
     assert_eq!(kept, "Compra");
-    let called = editors.call(&editor, OfDraft::Shown, "toolName", &[]).await;
-    assert_eq!(called.unwrap(), "Compra");
+    let called = editors.call(&editor, OfDraft::Shown, "manifest", &[]).await;
+    assert_eq!(called.unwrap()["name"], "Compra");
     let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
 
     let Some(Finished::Created { tool_id }) = outcome else {

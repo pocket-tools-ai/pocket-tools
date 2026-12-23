@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use iroh_blobs::format::collection::Collection;
 use serde::{Deserialize, Serialize};
 
-use crate::{BundleHash, RulesHash, Tool, ToolError, compile};
+use crate::{BundleHash, Problem, RulesHash, Tool, ToolError, compile};
 
 /// A tool's files as written: what is shared as a zip and kept in a folder.
 /// `compile()` reads what they mean.
@@ -56,44 +56,10 @@ impl ToolBundle {
         self.files.get(&layout::ui_path(path))
     }
 
-    /// The manifest as it is written, if it can be read: a compiled tool has
-    /// it checked.
-    pub fn manifest(&self) -> Option<Manifest> {
-        serde_json::from_slice(self.files.get(layout::MANIFEST_PATH)?).ok()
-    }
-
-    /// The same files, called `name`; as they are if their manifest can't be
-    /// read.
-    pub fn with_name(mut self, name: &str) -> Self {
-        if let Some(manifest) = self.manifest() {
-            let named = Manifest {
-                name: name.to_string(),
-                ..manifest
-            };
-            let written = serde_json::to_string_pretty(&named).expect("it is plain JSON");
-            self.files.insert(
-                layout::MANIFEST_PATH.to_string(),
-                format!(
-                    "{written}
-"
-                )
-                .into_bytes(),
-            );
-        }
-        self
-    }
-
-    /// The icon as it is written.
-    pub fn icon(&self) -> Option<&Vec<u8>> {
-        self.files.get(&self.manifest()?.icon)
-    }
-
-    /// The same files with this icon, if their manifest names one.
-    pub fn with_icon(mut self, svg: String) -> Self {
-        if let Some(manifest) = self.manifest() {
-            self.files.insert(manifest.icon, svg.into_bytes());
-        }
-        self
+    /// The manifest as it is written: a compiled tool has it checked.
+    pub fn manifest(&self) -> Result<Manifest, Problem> {
+        layout::parse_json(&self.files, layout::MANIFEST_PATH)
+            .map_err(|kind| Problem::new(layout::MANIFEST_PATH, kind))
     }
 
     /// What the tool means its rules to accept and refuse, if it says.

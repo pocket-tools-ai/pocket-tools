@@ -1,9 +1,9 @@
-import { createOperation, me, offerApp, readOnly, topic, toolName } from './__api.js';
+import { createOperation, manifest, me, offerApp, readOnly, topic } from './__api.js';
 import { ops } from './lib/logs.js';
 import { reactive, signal } from './lib/signalium.js';
 import { drawWhenChanged, el } from './lib/ui.js';
 
-const name = await toolName();
+const { name } = await manifest();
 document.title = name;
 document.getElementById('title').textContent = name;
 // Opened from its link on the web, where only looking is possible: the
