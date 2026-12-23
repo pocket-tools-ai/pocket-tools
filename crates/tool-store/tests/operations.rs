@@ -3,8 +3,8 @@ mod fixtures;
 use std::time::Duration;
 
 use fixtures::{
-    Log, author, list_rules, list_tool, log_id, op_hash, published, released, the_tools_author,
-    whole_logs,
+    Log, author, first_version, list_rules, list_tool, log_id, op_hash, published, released,
+    the_tools_author, whole_logs,
 };
 use futures::{Stream, StreamExt};
 use serde_json::json;
@@ -13,7 +13,7 @@ use tool::{
     api::{LoggedOp, NewOperations, TopicLog},
 };
 use tool_store::{
-    Database, ReceivedOp, ReceivedVersionOp, Rejection, StoreError, StoreEvent, ToolStore,
+    Database, ReceivedOp, ReceivedVersionOp, Rejection, StoreError, StoreEvent, ToolStore, Version,
     VersionOp,
 };
 
@@ -414,11 +414,13 @@ async fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
         author: author("pau"),
         seq: 0,
         timestamp: 1,
-        op: VersionOp::ChangeRequest {
-            bundle: tool.tool().bundle().hash(),
-            rules: tool.tool().rules_hash(),
-            based_on: op_hash("version-1"),
-        },
+        op: VersionOp::ChangeRequest(
+            Version {
+                parents: vec![first_version(tool.tool()).hash()],
+                ..first_version(tool.tool())
+            }
+            .into(),
+        ),
     };
     tool.receive_version(&change_request).unwrap();
     let topic = tool.topics.topic("items", "").unwrap().id();

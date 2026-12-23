@@ -202,9 +202,9 @@ export type ChangeRequestInfo = {
 	hash: string,
 	timestamp: number,
 	state: RequestState,
-	/**  It changes the rules of the version it was made on. */
+	/**  It changes the rules. */
 	changesRules: boolean,
-	/**  Made on an older version than the newest. */
+	/**  The author has published others since it was made. */
 	outdated: boolean,
 	/**
 	 *  The files it adds, changes or removes from the version it was made
@@ -457,8 +457,6 @@ export type VersionInfo = {
 	hash: string,
 	/**  The one this device runs. */
 	running: boolean,
-	/**  The change request it takes in, if it does. */
-	accepts: string | null,
 };
 
 /**

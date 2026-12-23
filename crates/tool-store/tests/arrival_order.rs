@@ -5,12 +5,12 @@
 
 mod fixtures;
 
-use fixtures::{author, op_hash, the_tools_author, whole_logs};
+use fixtures::{author, first_version, op_hash, shuffled, the_tools_author, whole_logs};
 use serde_json::{Value, json};
 use tool::{
     BlobHash, GenesisNonce, Op, OpHash, RulesHash, Tool, TopicId, WrittenOp, testing::TestTool,
 };
-use tool_store::{Database, ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp};
+use tool_store::{Database, ReceivedOp, ReceivedVersionOp, ToolStore, Version, VersionOp};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
 const ANY_TEXT: &str = "export function validate(op) { return op.payload.text.trim().length > 0; }";
@@ -52,17 +52,13 @@ enum Arrival {
     Op(ReceivedOp),
 }
 
-fn version(seq: u64, tool: &Tool) -> Arrival {
+fn version(seq: u64, version: Version) -> Arrival {
     Arrival::Version(ReceivedVersionOp {
         hash: op_hash(&format!("version-{seq}")),
         author: the_tools_author(),
         seq,
         timestamp: seq,
-        op: VersionOp::Version {
-            bundle: tool.bundle().hash(),
-            rules: tool.rules_hash(),
-            accepts: None,
-        },
+        op: VersionOp::Version(version.into()),
     })
 }
 
@@ -95,8 +91,14 @@ fn arrivals(first: &Tool, stricter: &Tool) -> Vec<Arrival> {
         written(by, seq, rules, "step", json!({ "after": op_hash(after) }))
     };
     let mut arrivals = vec![
-        version(0, first),
-        version(1, stricter),
+        version(0, first_version(first)),
+        version(
+            1,
+            Version {
+                parents: vec![first_version(first).hash()],
+                ..first_version(stricter)
+            },
+        ),
         adds("marta", 0, old, "pomes"),
         adds("marta", 1, old, "  "),
         adds("marta", 2, old, "pa"),
@@ -161,22 +163,6 @@ fn verdicts_after(order: &[usize]) -> Verdicts {
         .collect();
     not_refused.sort();
     Verdicts { valid, not_refused }
-}
-
-// A permutation of its own for each seed, the same every run.
-fn shuffled(count: usize, seed: u64) -> Vec<usize> {
-    let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
-    let mut next = move || {
-        state ^= state << 13;
-        state ^= state >> 7;
-        state ^= state << 17;
-        state
-    };
-    let mut order: Vec<usize> = (0..count).collect();
-    for last in (1..count).rev() {
-        order.swap(last, (next() % (last as u64 + 1)) as usize);
-    }
-    order
 }
 
 fn sorted(names: &[&str]) -> Vec<OpHash> {

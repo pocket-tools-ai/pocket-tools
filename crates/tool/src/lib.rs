@@ -24,6 +24,7 @@ pub use compile::problems::{Problem, ProblemKind, ToolError};
 pub use icon::Icon;
 pub use ids::{
     Author, BlobHash, BundleHash, GenesisNonce, LogId, NetworkId, OpHash, RulesHash, TopicId,
+    VersionHash,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},

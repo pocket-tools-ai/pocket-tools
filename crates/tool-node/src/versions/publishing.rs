@@ -1,47 +1,89 @@
-use tool::{BundleHash, OpHash, RulesHash};
-use tool_store::VersionOp;
+use tool::{BundleHash, OpHash, RulesHash, VersionHash};
+use tool_store::{
+    Carried, ChangeRequest, Rejection, StoreError, Version, VersionOp, VersionRejection,
+};
 
 use super::VersionsTopic;
 use crate::{ToolNodeError, take_in::publish_and_take_in};
 
 impl VersionsTopic {
     /// Publishes a version of the tool, as its author: this bundle, whose
-    /// rules have this hash, taking in the change request `accepts`
-    /// if it does. The bundle must be on this device: the version names it,
-    /// and it travels with it. Resolves with the hash of the operation that
-    /// says so.
+    /// rules have this hash, made from the newest one and, if it takes a
+    /// change request in, from the version that one asks for. The bundle
+    /// must be on this device: the version names it, and it travels with
+    /// it. Resolves with the version's hash.
     pub async fn publish_version(
         &self,
         bundle: BundleHash,
         rules: RulesHash,
-        accepts: Option<OpHash>,
-    ) -> Result<OpHash, ToolNodeError> {
+        takes_in: Option<OpHash>,
+    ) -> Result<VersionHash, ToolNodeError> {
         self.has_bundle(bundle).await?;
-        self.publish(VersionOp::Version {
-            bundle,
-            rules,
-            accepts,
-        })
-        .await
+        let carried = match takes_in {
+            Some(request) => self.taking_in(request, bundle, rules)?,
+            None => Carried::from(Version {
+                bundle,
+                rules,
+                parents: self.newest()?.into_iter().collect(),
+            }),
+        };
+        let version = carried.head().hash();
+        self.publish(VersionOp::Version(carried)).await?;
+        Ok(version)
     }
 
     /// Asks the tool's author for a change: the whole edited bundle, whose
-    /// rules have this hash, made on the version `based_on`. The bundle
+    /// rules have this hash, made from the version `made_from`. The bundle
     /// must be on this device, and travels with the request. Resolves with
     /// the request's hash.
     pub async fn request_change(
         &self,
         bundle: BundleHash,
         rules: RulesHash,
-        based_on: OpHash,
+        made_from: VersionHash,
     ) -> Result<OpHash, ToolNodeError> {
         self.has_bundle(bundle).await?;
-        self.publish(VersionOp::ChangeRequest {
+        let version = Version {
             bundle,
             rules,
-            based_on,
-        })
-        .await
+            parents: vec![made_from],
+        };
+        self.publish(VersionOp::ChangeRequest(version.into())).await
+    }
+
+    fn newest(&self) -> Result<Option<VersionHash>, StoreError> {
+        Ok(self.list_versions()?.last().map(Version::hash))
+    }
+
+    /// What brings `main` to this bundle with the request in it. If nothing
+    /// was published since what it was made from, and the bundle is as it
+    /// asked, that is the very version it asks for. Otherwise it is one made
+    /// from both.
+    fn taking_in(
+        &self,
+        request: OpHash,
+        bundle: BundleHash,
+        rules: RulesHash,
+    ) -> Result<Carried, ToolNodeError> {
+        let requests = self.list_change_requests()?;
+        let ChangeRequest { carried, base, .. } = requests
+            .into_iter()
+            .find(|asked| asked.hash == request)
+            .ok_or_else(|| {
+                StoreError::Rejected(Rejection::from(VersionRejection::AnswersNothing))
+            })?;
+        let newest = self.newest()?;
+        let asked = carried.head();
+        if newest == Some(base.hash()) && (asked.bundle, asked.rules) == (bundle, rules) {
+            return Ok(carried);
+        }
+        let parents = newest.into_iter().chain([asked.hash()]).collect();
+        let version = Version {
+            bundle,
+            rules,
+            parents,
+        };
+        Ok(Carried::new(carried.into(), version))
     }
 
     /// Turns down a change request, as the tool's author. Resolves with the

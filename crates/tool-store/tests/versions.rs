@@ -2,21 +2,21 @@
 //! rules the tool's genesis names, every operation is validated by the rules
 //! it names once a version has them, and nothing builds on what was written
 //! after a later change of the rules. Anyone else asks for changes there,
-//! which a version may accept.
+//! which are accepted once the author's branch has them.
 
 mod fixtures;
 
 use std::sync::Arc;
 
-use fixtures::whole_logs;
+use fixtures::{shuffled, whole_logs};
 use serde_json::json;
 use tool::{
     Author, BundleHash, GenesisNonce, Op, OpHash, RulesHash, Tool, TopicId, WrittenOp,
     testing::TestTool,
 };
 use tool_store::{
-    Database, OwnPreviousOp, ReceivedOp, ReceivedVersionOp, Rejection, RequestState, StoreError,
-    StoreEvent, ToolStore, VersionOp,
+    Carried, Database, OwnPreviousOp, ReceivedOp, ReceivedVersionOp, Rejection, RequestState,
+    StoreError, StoreEvent, ToolStore, Version, VersionOp, VersionRejection,
 };
 
 /// Who made the list.
@@ -39,11 +39,6 @@ fn op_hashes(names: &[&str]) -> Vec<OpHash> {
     let mut hashes: Vec<OpHash> = names.iter().map(|name| op_hash(name)).collect();
     hashes.sort();
     hashes
-}
-
-/// The bundle of an edit nobody has the files of.
-fn edited_bundle() -> BundleHash {
-    BundleHash::of(b"an edited bundle")
 }
 
 fn list(validate: &str, title: &str) -> TestTool {
@@ -114,33 +109,68 @@ fn in_versions(hash: &str, by: &str, seq: u64, op: VersionOp) -> ReceivedVersion
     }
 }
 
-fn version_of(tool: &Tool) -> VersionOp {
-    VersionOp::Version {
+/// The version `tool` makes of these others.
+fn made_from(tool: &Tool, parents: &[&Version]) -> Version {
+    Version {
         bundle: tool.bundle().hash(),
         rules: tool.rules_hash(),
-        accepts: None,
+        parents: parents.iter().map(|parent| parent.hash()).collect(),
     }
 }
 
-fn version(hash: &str, by: &str, seq: u64, tool: &Tool) -> ReceivedVersionOp {
-    in_versions(hash, by, seq, version_of(tool))
+/// What a tool begins with.
+fn beginning() -> Version {
+    made_from(&first(), &[])
 }
 
-/// A version of `tool` that takes in the change request called `request`.
-fn accepting(hash: &str, seq: u64, tool: &Tool, request: &str) -> ReceivedVersionOp {
-    let accepting = VersionOp::Version {
-        bundle: tool.bundle().hash(),
-        rules: tool.rules_hash(),
-        accepts: Some(op_hash(request)),
-    };
-    in_versions(hash, AUTHOR, seq, accepting)
+/// An edit nobody has the files of, made from these versions; `edit` tells
+/// one from another.
+fn edited(edit: &str, parents: &[&Version]) -> Version {
+    Version {
+        bundle: BundleHash::of(edit.as_bytes()),
+        ..made_from(&first(), parents)
+    }
 }
 
-/// Publishes `tool` as the author's version number `seq`, called `hash`.
-fn release(store: &ToolStore, hash: &str, seq: u64, tool: &Tool) {
+/// The author publishes the version `before` leads to.
+fn publishing(hash: &str, seq: u64, before: &[&Version], version: &Version) -> ReceivedVersionOp {
+    let carried = Carried::new(before.iter().copied().cloned().collect(), version.clone());
+    in_versions(hash, AUTHOR, seq, VersionOp::Version(carried))
+}
+
+/// `by` asks for the version `before` leads to.
+fn asking(
+    hash: &str,
+    by: &str,
+    seq: u64,
+    before: &[&Version],
+    version: &Version,
+) -> ReceivedVersionOp {
+    let carried = Carried::new(before.iter().copied().cloned().collect(), version.clone());
+    ReceivedVersionOp {
+        timestamp: 100 + seq,
+        ..in_versions(hash, by, seq, VersionOp::ChangeRequest(carried))
+    }
+}
+
+/// Publishes `tool` as the author's version number `seq`, called `hash`,
+/// made from the newest one the store has.
+fn release(store: &ToolStore, hash: &str, seq: u64, tool: &Tool) -> Version {
+    let published = store.versions.published().unwrap();
+    let version = made_from(tool, &published.last().into_iter().collect::<Vec<_>>());
     store
-        .receive_version(&version(hash, AUTHOR, seq, tool))
+        .receive_version(&publishing(hash, seq, &[], &version))
         .unwrap();
+    version
+}
+
+/// Why the store would refuse to publish this.
+fn refusal(store: &ToolStore, by: &str, op: &ReceivedVersionOp) -> Option<VersionRejection> {
+    match store.versions.validate_draft(&author(by), &op.op) {
+        Ok(()) => None,
+        Err(StoreError::Rejected(Rejection::Version(rejection))) => Some(rejection),
+        Err(error) => panic!("{error}"),
+    }
 }
 
 /// What Anna adds at `seq` in her log, called `hash`, written under the
@@ -179,92 +209,123 @@ fn hashes(store: &ToolStore, topic: &TopicId) -> Vec<OpHash> {
 #[test]
 fn only_the_author_publishes_versions() {
     let store = store(first());
-    store
-        .receive_version(&version("x1", ANNA, 0, &first()))
-        .unwrap();
+    let version = publishing("x1", 0, &[], &beginning());
+    let by_anna = ReceivedVersionOp {
+        author: author(ANNA),
+        ..version.clone()
+    };
+    store.receive_version(&by_anna).unwrap();
     assert!(store.versions.published().unwrap().is_empty());
     assert!(!store.versions.can_write().unwrap());
 
     // Nobody but the author can even prepare one.
     let fresh = self::store(first());
-    let mine = version_of(&first());
-    assert!(matches!(
-        fresh.versions.validate_draft(&author(ANNA), &mine),
-        Err(StoreError::Rejected(Rejection::Version(_)))
-    ));
-    assert!(
-        fresh
-            .versions
-            .validate_draft(&author(AUTHOR), &mine)
-            .is_ok()
+    assert_eq!(
+        refusal(&fresh, ANNA, &version),
+        Some(VersionRejection::NotTheAuthor)
     );
+    assert_eq!(refusal(&fresh, AUTHOR, &version), None);
 }
 
 #[test]
 fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
-    let with_rules = |hash: &str, seq: u64, rules: &Tool| {
-        let version = VersionOp::Version {
-            bundle: first().bundle().hash(),
-            rules: rules.rules_hash(),
-            accepts: None,
-        };
-        in_versions(hash, AUTHOR, seq, version)
-    };
-
     // Not even the author begins the tool another way in its network: a
     // first version with other rules is refused, and so is whatever comes
     // after it.
+    let other_rules = made_from(&stricter(), &[]);
     let hijacked = store(first());
     hijacked
-        .receive_version(&with_rules("x0", 0, &stricter()))
+        .receive_version(&publishing("x0", 0, &[], &other_rules))
         .unwrap();
+    let after_it = made_from(&first(), &[&other_rules]);
     hijacked
-        .receive_version(&with_rules("x1", 1, &first()))
+        .receive_version(&publishing("x1", 1, &[], &after_it))
         .unwrap();
     assert!(hijacked.versions.published().unwrap().is_empty());
     assert!(!hijacked.versions.can_write().unwrap());
 
     // A later version waits for the first one, then stands.
     let store = self::store(first());
+    let (one, two) = (beginning(), made_from(&stricter(), &[&beginning()]));
     store
-        .receive_version(&with_rules("v2", 1, &stricter()))
+        .receive_version(&publishing("v2", 1, &[], &two))
         .unwrap();
     assert!(store.versions.published().unwrap().is_empty());
     store
-        .receive_version(&with_rules("v1", 0, &first()))
+        .receive_version(&publishing("v1", 0, &[], &one))
         .unwrap();
-    let published: Vec<OpHash> = store
-        .versions
-        .published()
-        .unwrap()
-        .into_iter()
-        .map(|version| version.hash)
-        .collect();
-    assert_eq!(published, vec![op_hash("v1"), op_hash("v2")]);
+    assert_eq!(store.versions.published().unwrap(), [one, two.clone()]);
 
     // A device that runs a later version asks the same of the first one:
     // every version's bundle carries the genesis as it was written.
     assert_eq!(stricter().genesis(), first().genesis());
     let later = self::store(stricter());
     later
-        .receive_version(&with_rules("x0", 0, &stricter()))
+        .receive_version(&publishing("x0", 0, &[], &other_rules))
         .unwrap();
     assert!(later.versions.published().unwrap().is_empty());
 
-    // The author's own device does not begin it another way either.
+    // The author's own device does not begin it another way either, nor
+    // from something that came before.
     let fresh = self::store(first());
-    assert!(matches!(
-        fresh
-            .versions
-            .validate_draft(&author(AUTHOR), &version_of(&stricter())),
-        Err(StoreError::Rejected(Rejection::Version(_)))
-    ));
-    assert!(
-        fresh
-            .versions
-            .validate_draft(&author(AUTHOR), &version_of(&first()))
-            .is_ok()
+    let refused = |version: &Version, before: &[&Version]| {
+        refusal(&fresh, AUTHOR, &publishing("v1", 0, before, version))
+    };
+    assert_eq!(
+        refused(&other_rules, &[]),
+        Some(VersionRejection::NotTheGenesisRules)
     );
+    let made_from_another = edited("b", &[&beginning()]);
+    let not_a_beginning = Some(VersionRejection::NotABeginning);
+    assert_eq!(refused(&made_from_another, &[]), not_a_beginning);
+    assert_eq!(
+        refused(&made_from_another, &[&beginning()]),
+        not_a_beginning
+    );
+    assert_eq!(refused(&beginning(), &[]), None);
+}
+
+#[test]
+fn main_never_leaves_a_version_behind() {
+    let store = store(first());
+    let one = release(&store, "v1", 0, &first());
+    let two = release(&store, "v2", 1, &restyled());
+    let refused = |before: &[&Version], version: &Version| {
+        refusal(&store, AUTHOR, &publishing("v3", 2, before, version))
+    };
+
+    let from_the_newest = edited("a", &[&two]);
+    assert_eq!(refused(&[], &from_the_newest), None);
+    let leaves = Some(VersionRejection::LeavesMain);
+    assert_eq!(refused(&[], &edited("a", &[&one])), leaves);
+    // The same version again is no version after it.
+    assert_eq!(refused(&[], &two), leaves);
+    // Nor does it begin again.
+    let begins_again = edited("a", &[]);
+    assert_eq!(
+        refused(&[&begins_again], &edited("b", &[&two, &begins_again])),
+        Some(VersionRejection::NotABeginning)
+    );
+
+    // All it comes from is in what it carries or in the author's log
+    // already, and it carries nothing else.
+    let elsewhere = edited("elsewhere", &[&one]);
+    let with_it = edited("b", &[&two, &elsewhere]);
+    assert_eq!(refused(&[], &with_it), Some(VersionRejection::NotFromMain));
+    assert_eq!(refused(&[&elsewhere], &with_it), None);
+    assert_eq!(
+        refused(&[&elsewhere], &from_the_newest),
+        Some(VersionRejection::CarriesOthers)
+    );
+
+    // One that arrives so is refused, and all that comes after it.
+    store
+        .receive_version(&publishing("x3", 2, &[], &edited("a", &[&one])))
+        .unwrap();
+    store
+        .receive_version(&publishing("x4", 3, &[], &from_the_newest))
+        .unwrap();
+    assert_eq!(store.versions.published().unwrap(), [one, two]);
 }
 
 #[test]
@@ -482,112 +543,145 @@ fn rules_that_were_replaced_do_not_come_back() {
         .as_version_after(&stricter())
         .compile();
     assert!(came_back.is_err());
-    let again = VersionOp::Version {
-        bundle: edited_bundle(),
-        rules: first().rules_hash(),
-        accepts: None,
+    let again = |store: &ToolStore| {
+        let newest = store.versions.published().unwrap().pop().unwrap();
+        publishing("v3", 2, &[], &edited("again", &[&newest]))
     };
-    store
-        .receive_version(&in_versions("v3", AUTHOR, 2, again.clone()))
-        .unwrap();
+    store.receive_version(&again(&store)).unwrap();
     assert_eq!(store.versions.published().unwrap().len(), 2);
 
     // The author's own device does not publish it either.
     let fresh = self::store(stricter());
     release(&fresh, "v1", 0, &first());
     release(&fresh, "v2", 1, &stricter());
-    assert!(matches!(
-        fresh.versions.validate_draft(&author(AUTHOR), &again),
-        Err(StoreError::Rejected(Rejection::Version(_)))
-    ));
-    // The rules it has now, with another look, are no change of rules.
-    let restyled = VersionOp::Version {
-        bundle: edited_bundle(),
-        rules: stricter().rules_hash(),
-        accepts: None,
-    };
-    assert!(
-        fresh
-            .versions
-            .validate_draft(&author(AUTHOR), &restyled)
-            .is_ok()
+    assert_eq!(
+        refusal(&fresh, AUTHOR, &again(&fresh)),
+        Some(VersionRejection::RulesCameBack)
     );
+    // The rules it has now, with another look, are no change of rules.
     release(&fresh, "v3", 2, &stricter());
     let published = fresh.versions.published().unwrap();
     assert_eq!(published.len(), 3);
     assert_eq!(published[1].rules, published[2].rules);
 }
 
-/// The change `by` asks for, made on the version called `based_on`.
-fn change_request(hash: &str, by: &str, seq: u64, based_on: &str) -> ReceivedVersionOp {
-    let request = VersionOp::ChangeRequest {
-        bundle: edited_bundle(),
-        rules: first().rules_hash(),
-        based_on: op_hash(based_on),
-    };
-    ReceivedVersionOp {
-        timestamp: 100 + seq,
-        ..in_versions(hash, by, seq, request)
-    }
+/// The hashes of the change requests in this state.
+fn requests_that_are(store: &ToolStore, state: RequestState) -> Vec<OpHash> {
+    let requests = store.versions.change_requests().unwrap();
+    requests
+        .into_iter()
+        .filter(|request| request.state == state)
+        .map(|request| request.hash)
+        .collect()
 }
 
 #[test]
 fn anyone_but_the_author_asks_for_changes() {
     let store = store(first());
-    release(&store, "v1", 0, &first());
+    let one = release(&store, "v1", 0, &first());
     let receive = |op: &ReceivedVersionOp| store.receive_version(op).unwrap();
-    let open = || -> Vec<OpHash> {
-        let requests = store.versions.change_requests().unwrap();
-        requests
-            .into_iter()
-            .filter(|request| request.state == RequestState::Waiting)
-            .map(|request| request.hash)
-            .collect()
-    };
+    let waiting = || requests_that_are(&store, RequestState::Waiting);
 
-    receive(&change_request("r1", ANNA, 0, "v1"));
+    let annas = edited("anna's", &[&one]);
+    receive(&asking("r1", ANNA, 0, &[], &annas));
     let requests = store.versions.change_requests().unwrap();
     assert_eq!(requests.len(), 1);
     assert_eq!(requests[0].author, author(ANNA));
-    assert_eq!(requests[0].based_on, op_hash("v1"));
-
-    // Not made on a version.
-    receive(&change_request("x1", "bernat", 0, "r1"));
-    assert_eq!(open(), op_hashes(&["r1"]));
+    assert_eq!(requests[0].version(), &annas);
+    assert_eq!(requests[0].base, one);
 
     // Asking is not publishing: the tool's versions are still the author's.
-    assert_eq!(store.versions.published().unwrap().len(), 1);
+    assert_eq!(
+        store.versions.published().unwrap(),
+        std::slice::from_ref(&one)
+    );
 
-    // A version that takes a request in closes it.
-    receive(&accepting("v2", 1, &restyled(), "r1"));
-    let published = store.versions.published().unwrap();
-    assert_eq!(published.len(), 2);
-    assert_eq!(published[1].accepts, Some(op_hash("r1")));
-    assert!(open().is_empty());
+    // Nor is it a version of the tool, for others to ask on: whoever does
+    // says all it takes to get there.
+    let bernats = edited("bernat's", &[&annas]);
+    receive(&asking("x1", "bernat", 0, &[], &bernats));
+    assert_eq!(waiting(), op_hashes(&["r1"]));
+    receive(&asking("r2", "carme", 0, &[&annas], &bernats));
+    assert_eq!(waiting().len(), 2);
+    assert_eq!(store.versions.change_requests().unwrap()[1].base, one);
 
     // Before anything is signed, too.
-    let on = |based_on: &str| VersionOp::ChangeRequest {
-        bundle: edited_bundle(),
-        rules: first().rules_hash(),
-        based_on: op_hash(based_on),
+    let refused = |before: &[&Version], version: &Version| {
+        refusal(&store, "ferran", &asking("r", "ferran", 0, before, version))
     };
-    let ferran = author("ferran");
-    store.versions.validate_draft(&ferran, &on("v2")).unwrap();
-    assert!(matches!(
-        store.versions.validate_draft(&ferran, &on("r1")),
-        Err(StoreError::Rejected(Rejection::Version(_)))
-    ));
+    assert_eq!(refused(&[], &annas), None);
+    assert_eq!(refused(&[], &bernats), Some(VersionRejection::NotFromMain));
+    assert_eq!(
+        refused(&[], &edited("begins", &[])),
+        Some(VersionRejection::NotABeginning)
+    );
 }
 
 #[test]
-fn what_arrives_before_what_it_builds_on_is_held_until_that_is_valid() {
+fn a_request_is_accepted_once_main_has_its_version() {
+    let accepted = |store: &ToolStore| requests_that_are(store, RequestState::Accepted);
+
+    // As it was asked, with nothing published since: it is the newest one.
+    let store = self::store(first());
+    let one = release(&store, "v1", 0, &first());
+    let draft = edited("a draft", &[&one]);
+    let annas = edited("anna's", &[&draft]);
+    let asked = asking("r1", ANNA, 0, &[&draft], &annas);
+    store.receive_version(&asked).unwrap();
+    assert!(accepted(&store).is_empty());
+    let as_asked = publishing("v2", 1, &[&draft], &annas);
+    store.receive_version(&as_asked).unwrap();
+    assert_eq!(accepted(&store), op_hashes(&["r1"]));
+    let published = store.versions.published().unwrap();
+    assert_eq!(published, [one.clone(), annas.clone()]);
+    // What it changed is still told from where it began.
+    assert_eq!(store.versions.change_requests().unwrap()[0].base, one);
+
+    // Another device has the whole of `main` without the request, and tells
+    // the same if it arrives later.
+    let late = self::store(first());
+    release(&late, "v1", 0, &first());
+    late.receive_version(&as_asked).unwrap();
+    assert_eq!(late.versions.published().unwrap(), published);
+    late.receive_version(&asked).unwrap();
+    assert_eq!(
+        late.versions.change_requests().unwrap(),
+        store.versions.change_requests().unwrap()
+    );
+
+    // With others published since, in a version made from both.
+    let store = self::store(first());
+    let one = release(&store, "v1", 0, &first());
+    store.receive_version(&asked).unwrap();
+    let two = release(&store, "v2", 1, &restyled());
+    assert_eq!(store.versions.change_requests().unwrap()[0].base, one);
+    let both = edited("both", &[&two, &annas]);
+    let taking_in = publishing("v3", 2, &[&draft, &annas], &both);
+    store.receive_version(&taking_in).unwrap();
+    assert_eq!(accepted(&store), op_hashes(&["r1"]));
+    assert_eq!(store.versions.published().unwrap().last(), Some(&both));
+
+    // What Anna made meanwhile goes on from what was taken in.
+    let later = edited("anna's later", &[&annas]);
+    store
+        .receive_version(&asking("r2", ANNA, 1, &[], &later))
+        .unwrap();
+    let requests = store.versions.change_requests().unwrap();
+    assert_eq!(requests[1].state, RequestState::Waiting);
+    assert_eq!(requests[1].base, annas);
+}
+
+#[test]
+fn a_request_waits_for_the_version_it_was_made_from() {
     let store = store(first());
     let receive = |op: &ReceivedVersionOp| store.receive_version(op).unwrap();
     let mut events = store.events();
+    let one = beginning();
+    let two = made_from(&restyled(), &[&one]);
+    let annas = edited("anna's", &[&two]);
 
-    // Made on a version that has not arrived, and answered before it has.
-    receive(&change_request("r1", ANNA, 0, "v1"));
-    receive(&accepting("v2", 1, &restyled(), "r1"));
+    receive(&asking("r1", ANNA, 0, &[], &annas));
+    receive(&publishing("v2", 1, &[], &two));
     assert!(store.versions.published().unwrap().is_empty());
     assert!(store.versions.change_requests().unwrap().is_empty());
     let nothing_became_valid = std::iter::from_fn(|| events.try_recv().ok())
@@ -595,74 +689,94 @@ fn what_arrives_before_what_it_builds_on_is_held_until_that_is_valid() {
     assert!(nothing_became_valid);
 
     release(&store, "v1", 0, &first());
-    let published: Vec<OpHash> = store
-        .versions
-        .published()
-        .unwrap()
-        .into_iter()
-        .map(|version| version.hash)
-        .collect();
-    assert_eq!(published, [op_hash("v1"), op_hash("v2")]);
-    let requests = store.versions.change_requests().unwrap();
-    assert_eq!(requests.len(), 1);
-    assert_eq!(requests[0].state, RequestState::Accepted);
-    // Each is told after what it builds on.
-    let told: Vec<&str> = std::iter::from_fn(|| events.try_recv().ok())
+    assert_eq!(
+        store.versions.published().unwrap(),
+        [one.clone(), two.clone()]
+    );
+    // Each is told after what it comes from.
+    let told: Vec<Version> = std::iter::from_fn(|| events.try_recv().ok())
         .filter_map(|event| match event {
-            StoreEvent::VersionPublished(version) if version.accepts.is_none() => Some("v1"),
-            StoreEvent::VersionPublished(_) => Some("v2"),
-            StoreEvent::ChangeRequested(_) => Some("r1"),
-            StoreEvent::ChangeRequestDeclined { .. } => Some("declined"),
-            StoreEvent::OperationTakenIn | StoreEvent::LogGrew(_) => None,
+            StoreEvent::VersionPublished(version) => Some(version),
+            StoreEvent::ChangeRequested(request) => Some(request.version().clone()),
+            _ => None,
         })
         .collect();
-    assert_eq!(told, ["v1", "r1", "v2"]);
+    assert_eq!(told, [one, two.clone(), annas]);
 
     // Whatever builds on a refused one is refused when it arrives or after.
-    receive(&change_request("r2", "bernat", 1, "v2"));
-    receive(&in_versions(
-        "x0",
+    receive(&asking(
+        "r2",
         "bernat",
-        0,
-        VersionOp::Decline {
-            declines: op_hash("r1"),
-        },
+        1,
+        &[],
+        &edited("bernat's", &[&two]),
     ));
+    receive(&decline("x0", "bernat", 0, "r1"));
     assert_eq!(store.versions.change_requests().unwrap().len(), 1);
+}
+
+#[test]
+fn the_order_versions_arrive_in_changes_nothing() {
+    let one = beginning();
+    let two = made_from(&restyled(), &[&one]);
+    let draft = edited("a draft", &[&one]);
+    let annas = edited("anna's", &[&draft]);
+    let both = edited("both", &[&two, &annas]);
+    let later = edited("anna's later", &[&annas]);
+    let bernats = edited("bernat's", &[&both]);
+    let nowhere = edited("nowhere", &[&edited("unknown", &[&one])]);
+    let arrivals = [
+        publishing("v1", 0, &[], &one),
+        publishing("v2", 1, &[], &two),
+        asking("r1", ANNA, 0, &[&draft], &annas),
+        publishing("v3", 2, &[&draft, &annas], &both),
+        asking("r2", ANNA, 1, &[], &later),
+        asking("r3", "bernat", 0, &[], &bernats),
+        decline("d1", AUTHOR, 3, "r3"),
+        asking("x1", "carme", 0, &[], &nowhere),
+        asking("x2", "dolors", 0, &[&draft], &bernats),
+    ];
+    let after = |order: &[usize]| {
+        let store = store(first());
+        for &index in order {
+            store.receive_version(&arrivals[index]).unwrap();
+        }
+        (
+            store.versions.published().unwrap(),
+            store.versions.change_requests().unwrap(),
+        )
+    };
+    let in_order = after(&(0..arrivals.len()).collect::<Vec<_>>());
+    assert_eq!(in_order.0, [one.clone(), two, both.clone()]);
+    let asked: Vec<_> = in_order
+        .1
+        .iter()
+        .map(|request| (request.hash, request.state, request.base.clone()))
+        .collect();
+    let expected = [
+        (op_hash("r1"), RequestState::Accepted, one),
+        (op_hash("r3"), RequestState::Declined, both),
+        (op_hash("r2"), RequestState::Waiting, annas),
+    ];
+    assert_eq!(asked.len(), expected.len());
+    assert!(expected.iter().all(|one| asked.contains(one)));
+    for seed in 0..200 {
+        let order = shuffled(arrivals.len(), seed);
+        assert_eq!(after(&order), in_order, "{order:?}");
+    }
 }
 
 #[test]
 fn the_author_publishes_versions_and_does_not_ask() {
     let store = store(first());
-    release(&store, "v1", 0, &first());
-    store
-        .receive_version(&change_request("r1", ANNA, 0, "v1"))
-        .unwrap();
-
-    // A version can only accept a change request.
-    let accepts = |request: &str| accepting("v2", 1, &restyled(), request);
-    let the_author = author(AUTHOR);
-    assert!(matches!(
-        store
-            .versions
-            .validate_draft(&the_author, &accepts("v1").op),
-        Err(StoreError::Rejected(Rejection::Version(_)))
-    ));
-    store
-        .versions
-        .validate_draft(&the_author, &accepts("r1").op)
-        .unwrap();
-
-    // The author's own request is refused, and so is a version of theirs
-    // that accepts what is not a request.
-    let own = change_request("r2", AUTHOR, 1, "v1").op;
-    assert!(matches!(
-        store.versions.validate_draft(&the_author, &own),
-        Err(StoreError::Rejected(Rejection::Version(_)))
-    ));
-    store.receive_version(&accepts("v1")).unwrap();
-    assert_eq!(store.versions.published().unwrap().len(), 1);
-    assert_eq!(store.versions.change_requests().unwrap().len(), 1);
+    let one = release(&store, "v1", 0, &first());
+    let own = asking("r1", AUTHOR, 1, &[], &edited("own", &[&one]));
+    assert_eq!(
+        refusal(&store, AUTHOR, &own),
+        Some(VersionRejection::AuthorAsks)
+    );
+    store.receive_version(&own).unwrap();
+    assert!(store.versions.change_requests().unwrap().is_empty());
 }
 
 fn decline(hash: &str, by: &str, seq: u64, declines: &str) -> ReceivedVersionOp {
@@ -673,53 +787,49 @@ fn decline(hash: &str, by: &str, seq: u64, declines: &str) -> ReceivedVersionOp 
 }
 
 #[test]
-fn the_author_answers_each_request_once() {
+fn the_author_declines_a_request_that_waits() {
     let store = store(first());
-    release(&store, "v1", 0, &first());
+    let one = release(&store, "v1", 0, &first());
     let receive = |op: &ReceivedVersionOp| store.receive_version(op).unwrap();
-    receive(&change_request("r1", ANNA, 0, "v1"));
-    receive(&change_request("r2", "bernat", 0, "v1"));
-    let state = |hash: &str| {
-        let requests = store.versions.change_requests().unwrap();
-        requests
-            .into_iter()
-            .find(|request| request.hash == op_hash(hash))
-            .unwrap()
-            .state
+    let annas = edited("anna's", &[&one]);
+    receive(&asking("r1", ANNA, 0, &[], &annas));
+    receive(&asking(
+        "r2",
+        "bernat",
+        0,
+        &[],
+        &edited("bernat's", &[&one]),
+    ));
+    let answers_nothing = Some(VersionRejection::AnswersNothing);
+    let declining = |request: &str| {
+        let decline = decline("d", AUTHOR, 1, request);
+        refusal(&store, AUTHOR, &decline)
     };
-    let the_author = author(AUTHOR);
-    let declining = |request: &str| decline("d", AUTHOR, 1, request).op;
 
     // Only the author declines, and only a request.
     receive(&decline("d0", ANNA, 1, "r1"));
-    assert!(matches!(
-        store.versions.validate_draft(&the_author, &declining("v1")),
-        Err(StoreError::Rejected(Rejection::Version(_)))
-    ));
-    assert_eq!(state("r1"), RequestState::Waiting);
+    assert_eq!(declining("v1"), answers_nothing);
+    assert_eq!(requests_that_are(&store, RequestState::Waiting).len(), 2);
 
     receive(&decline("d1", AUTHOR, 1, "r1"));
-    assert_eq!(state("r1"), RequestState::Declined);
-    assert_eq!(state("r2"), RequestState::Waiting);
+    assert_eq!(
+        requests_that_are(&store, RequestState::Declined),
+        op_hashes(&["r1"])
+    );
+    assert_eq!(
+        requests_that_are(&store, RequestState::Waiting),
+        op_hashes(&["r2"])
+    );
+    assert_eq!(declining("r1"), answers_nothing);
 
-    // A declined request can't be accepted, nor declined again.
-    receive(&accepting("v2", 2, &restyled(), "r1"));
-    assert_eq!(store.versions.published().unwrap().len(), 1);
-    assert!(matches!(
-        store.versions.validate_draft(&the_author, &declining("r1")),
-        Err(StoreError::Rejected(Rejection::Version(_)))
-    ));
-
-    // An accepted one can't be declined.
-    let store = self::store(first());
-    release(&store, "v1", 0, &first());
-    let receive = |op: &ReceivedVersionOp| store.receive_version(op).unwrap();
-    receive(&change_request("r1", ANNA, 0, "v1"));
-    receive(&accepting("v2", 1, &restyled(), "r1"));
-    receive(&decline("d1", AUTHOR, 2, "r1"));
-    let requests = store.versions.change_requests().unwrap();
-    assert_eq!(requests[0].state, RequestState::Accepted);
-    assert_eq!(store.versions.published().unwrap().len(), 2);
+    // Once `main` has it, it was accepted, whatever was said before, and
+    // is no longer there to decline.
+    receive(&publishing("v2", 2, &[], &annas));
+    assert_eq!(
+        requests_that_are(&store, RequestState::Accepted),
+        op_hashes(&["r1"])
+    );
+    assert_eq!(declining("r1"), answers_nothing);
 }
 
 #[test]
@@ -769,11 +879,14 @@ fn a_device_wants_the_newest_bundle_and_the_requests_that_are_its_business() {
     assert_eq!(wanted(ANNA), [bundle_of(&restyled())]);
 
     // A change request's bundle only reaches the tool's author and whoever
-    // asked.
+    // asked, and those of the versions before it reach nobody.
+    let newest = store.versions.published().unwrap().pop().unwrap();
+    let draft = edited("a draft", &[&newest]);
+    let asked = edited("anna's", &[&draft]);
     store
-        .receive_version(&change_request("r1", ANNA, 0, "v2"))
+        .receive_version(&asking("r1", ANNA, 0, &[&draft], &asked))
         .unwrap();
-    let requested = (edited_bundle(), author(ANNA));
+    let requested = (asked.bundle, author(ANNA));
     assert_eq!(wanted(ANNA), [bundle_of(&restyled()), requested]);
     assert_eq!(wanted(AUTHOR), [bundle_of(&restyled()), requested]);
     assert_eq!(wanted("bernat"), [bundle_of(&restyled())]);

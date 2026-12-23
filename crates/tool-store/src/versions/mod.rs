@@ -1,23 +1,29 @@
 //! A tool's versions: what its author publishes in the topic every tool has
-//! for them. Each pins a bundle by its hash and states the hash of that
-//! bundle's rules. Every other operation names the rules it was
-//! written under, and is validated by them once a version has them.
+//! for them. They are a graph (see `graph`), and `main` is the author's
+//! branch of it: each version the author publishes is its new head. Every
+//! other operation of the tool names the rules it was written under, and is
+//! validated by them once a version of `main` has them.
 //!
 //! Anyone else who has the tool can ask for a change there: a change request
-//! names the whole edited bundle and the version it was made on. It says
-//! nothing of what changed in words: those would be a stranger's, so the
-//! author's own side says what changed. It stays open until the author
-//! answers it: a version that accepts it, or a decline.
+//! is a version of theirs, for the author to take in. It says nothing of
+//! what changed in words: those would be a stranger's, so the author's own
+//! side says what changed. It stays open until it is part of `main`, or the
+//! author declines it.
+//!
+//! An operation carries every version it leads to that `main` hasn't got, so
+//! the author's log alone tells the whole of `main`, whoever made it.
 //!
 //! The rules of this topic are the app's own, the same for every tool and
-//! every version of it: only the author publishes versions and answers
-//! requests, and only others ask for changes.
+//! every version of it: only the author moves `main` and declines requests,
+//! and only others ask for changes.
 
+pub mod graph;
 pub mod store;
 
 use serde::{Deserialize, Serialize};
-use tool::{Author, BlobHash, BundleHash, OpHash, RulesHash};
+use tool::{Author, BlobHash, BundleHash, OpHash};
 
+pub use graph::{Version, VersionGraph};
 pub use store::{VersionsStore, WantedBundle};
 
 /// What the tool's author publishes in the versions topic.
@@ -27,17 +33,6 @@ pub const CHANGE_REQUEST_OP_TYPE: &str = "change-request";
 /// What the author publishes there to turn a change request down.
 pub const DECLINE_OP_TYPE: &str = "decline";
 
-/// A version of the tool, as its author published it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Version {
-    /// The operation that published it.
-    pub hash: OpHash,
-    pub bundle: BundleHash,
-    pub rules: RulesHash,
-    /// The change request this version takes in, if it does.
-    pub accepts: Option<OpHash>,
-}
-
 /// A change someone asks the tool's author for.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ChangeRequest {
@@ -46,15 +41,20 @@ pub struct ChangeRequest {
     /// Who asks.
     pub author: Author,
     pub timestamp: u64,
-    /// The whole edited bundle.
-    pub bundle: BundleHash,
-    /// As whoever asks says: the author checks it against the bundle before
-    /// accepting.
-    pub rules: RulesHash,
-    /// The version it was made on: the operation that published it.
-    pub based_on: OpHash,
+    /// What it asks `main` to take in, with the versions that lead to it.
+    pub carried: Carried,
+    /// The last version it had in common with `main` before `main` took it
+    /// in, if it did: what it changes is what it changes from this one.
+    pub base: Version,
     /// As this device has seen the author's answers.
     pub state: RequestState,
+}
+
+impl ChangeRequest {
+    /// The version it asks for.
+    pub fn version(&self) -> &Version {
+        self.carried.head()
+    }
 }
 
 /// Where a change request stands.
@@ -67,23 +67,65 @@ pub enum RequestState {
     Declined,
 }
 
+/// A version, and before it those that lead to it from `main`: never empty.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "Vec<Version>", into = "Vec<Version>")]
+pub struct Carried {
+    before: Vec<Version>,
+    head: Version,
+}
+
+impl Carried {
+    pub fn new(before: Vec<Version>, head: Version) -> Self {
+        Carried { before, head }
+    }
+
+    /// The version all the others lead to.
+    pub fn head(&self) -> &Version {
+        &self.head
+    }
+
+    pub fn iter(&self) -> impl Iterator<Item = &Version> {
+        self.before.iter().chain([&self.head])
+    }
+}
+
+impl From<Version> for Carried {
+    fn from(head: Version) -> Self {
+        Carried::new(Vec::new(), head)
+    }
+}
+
+#[derive(thiserror::Error, Debug)]
+#[error("it carries no version")]
+pub struct CarriesNothing;
+
+impl TryFrom<Vec<Version>> for Carried {
+    type Error = CarriesNothing;
+
+    fn try_from(mut versions: Vec<Version>) -> Result<Self, CarriesNothing> {
+        let head = versions.pop().ok_or(CarriesNothing)?;
+        Ok(Carried::new(versions, head))
+    }
+}
+
+impl From<Carried> for Vec<Version> {
+    fn from(carried: Carried) -> Self {
+        let mut versions = carried.before;
+        versions.push(carried.head);
+        versions
+    }
+}
+
 /// What is published in the versions topic: the whole of what an operation
 /// there says, which is how it travels.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VersionOp {
-    /// The tool's author publishes a version, taking in the change request
-    /// `accepts` if it does.
-    Version {
-        bundle: BundleHash,
-        rules: RulesHash,
-        accepts: Option<OpHash>,
-    },
-    /// Anyone else asks for a change, made on the version `based_on`.
-    ChangeRequest {
-        bundle: BundleHash,
-        rules: RulesHash,
-        based_on: OpHash,
-    },
+    /// The tool's author moves `main` to a version that comes from the one
+    /// it was at.
+    Version(Carried),
+    /// Anyone else asks `main` to take in a version of theirs.
+    ChangeRequest(Carried),
     /// The author turns a change request down.
     Decline { declines: OpHash },
 }
@@ -102,35 +144,27 @@ pub struct ReceivedVersionOp {
 impl VersionOp {
     pub fn op_type(&self) -> &'static str {
         match self {
-            VersionOp::Version { .. } => VERSION_OP_TYPE,
-            VersionOp::ChangeRequest { .. } => CHANGE_REQUEST_OP_TYPE,
+            VersionOp::Version(_) => VERSION_OP_TYPE,
+            VersionOp::ChangeRequest(_) => CHANGE_REQUEST_OP_TYPE,
             VersionOp::Decline { .. } => DECLINE_OP_TYPE,
         }
     }
 
-    /// The bundle a version or a change request names, which travels with
-    /// it as its one blob.
-    pub fn bundle(&self) -> Option<BundleHash> {
+    pub fn carried(&self) -> Option<&Carried> {
         match self {
-            VersionOp::Version { bundle, .. } | VersionOp::ChangeRequest { bundle, .. } => {
-                Some(*bundle)
-            }
+            VersionOp::Version(carried) | VersionOp::ChangeRequest(carried) => Some(carried),
             VersionOp::Decline { .. } => None,
         }
     }
 
-    pub fn blobs(&self) -> Vec<BlobHash> {
-        self.bundle().map(BlobHash::from).into_iter().collect()
+    /// The bundle of the version it leads to, which travels with it as its
+    /// one blob. Those of the versions before it stay where they were made.
+    pub fn bundle(&self) -> Option<BundleHash> {
+        self.carried().map(|carried| carried.head().bundle)
     }
 
-    /// The operation it answers or was made on, which it builds on: it is
-    /// validated once that one is.
-    pub fn refers_to(&self) -> Option<OpHash> {
-        match self {
-            VersionOp::Version { accepts, .. } => *accepts,
-            VersionOp::ChangeRequest { based_on, .. } => Some(*based_on),
-            VersionOp::Decline { declines } => Some(*declines),
-        }
+    pub fn blobs(&self) -> Vec<BlobHash> {
+        self.bundle().map(BlobHash::from).into_iter().collect()
     }
 }
 
@@ -142,8 +176,14 @@ pub enum VersionRejection {
     NotTheAuthor,
     #[error("the tool's author publishes versions, and does not ask for changes")]
     AuthorAsks,
-    #[error("it is not made on a version of the tool that this device has")]
-    NotBasedOnAVersion,
+    #[error("it does not come from a version of the tool that this device has")]
+    NotFromMain,
+    #[error("it carries versions that do not lead to the one it names")]
+    CarriesOthers,
+    #[error("a version its author publishes comes from the one before it")]
+    LeavesMain,
+    #[error("a tool begins with one version, made from no other")]
+    NotABeginning,
     #[error("it answers something that is not a waiting change request")]
     AnswersNothing,
     #[error("a tool's first version has the rules its genesis names, and these are others")]

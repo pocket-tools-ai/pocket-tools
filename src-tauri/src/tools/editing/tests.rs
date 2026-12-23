@@ -35,6 +35,14 @@ async fn ask_for(device: &Device, tool_id: NetworkId, files: TestTool) -> OpHash
     requests_of(device, tool_id).await.mine.unwrap().hash
 }
 
+/// How many versions the newest one was made from.
+async fn parents_of_the_newest(device: &Device, tool_id: NetworkId) -> usize {
+    let node = device.tools.open(tool_id).await.unwrap();
+    let newest = node.versions().list_versions().unwrap().pop().unwrap();
+    device.tools.close(tool_id).await;
+    newest.parents.len()
+}
+
 async fn requests_of(device: &Device, tool_id: NetworkId) -> ToolChangeRequests {
     device.tools.tool_change_requests(tool_id).await.unwrap()
 }
@@ -170,6 +178,8 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     assert!(matches!(not_the_author, Err(ToolsError::Refused(_))));
     accept(&marta, compra, change_request).await;
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
+    // Nothing was published since: it is the very version Joan made.
+    assert_eq!(parents_of_the_newest(&marta, compra).await, 1);
     until("accepting closes it", async || {
         requests_of(&marta, compra)
             .await
@@ -264,6 +274,8 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
     let accepted = marta.tools.get(compra).await.unwrap();
     assert_eq!(accepted.rules_hash(), new_rules);
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
+    // It was made from Marta's and from Joan's.
+    assert_eq!(parents_of_the_newest(&marta, compra).await, 2);
     marta.close().await;
     joan.close().await;
 }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use tool::{
     Author, GenesisNonce, Op, OpHash, RulesHash, Tool, TopicId, WrittenOp, testing::TestTool,
 };
-use tool_store::{ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp};
+use tool_store::{ReceivedOp, ReceivedVersionOp, ToolStore, Version, VersionOp};
 
 /// Whoever goes by this name in a test.
 pub fn author(name: &str) -> Author {
@@ -44,6 +44,15 @@ fn authored_by(author: Author, files: TestTool) -> Tool {
         .unwrap()
 }
 
+/// The version `tool` begins with.
+pub fn first_version(tool: &Tool) -> Version {
+    Version {
+        bundle: tool.bundle().hash(),
+        rules: tool.rules_hash(),
+        parents: Vec::new(),
+    }
+}
+
 /// Publishes the version these fixtures' operations are written under, as
 /// the author's device does when the tool is created.
 pub fn released(store: ToolStore) -> ToolStore {
@@ -53,11 +62,7 @@ pub fn released(store: ToolStore) -> ToolStore {
         author: tool.genesis().author,
         seq: 0,
         timestamp: 0,
-        op: VersionOp::Version {
-            bundle: tool.bundle().hash(),
-            rules: tool.rules_hash(),
-            accepts: None,
-        },
+        op: VersionOp::Version(first_version(tool).into()),
     };
     store.receive_version(&version).unwrap();
     store
@@ -157,4 +162,20 @@ pub fn whole_logs(store: &ToolStore, topic: &TopicId) -> Vec<Log> {
                 .collect(),
         })
         .collect()
+}
+
+/// A permutation of its own for each seed, the same every run.
+pub fn shuffled(count: usize, seed: u64) -> Vec<usize> {
+    let mut state = seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1;
+    let mut next = move || {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        state
+    };
+    let mut order: Vec<usize> = (0..count).collect();
+    for last in (1..count).rev() {
+        order.swap(last, (next() % (last as u64 + 1)) as usize);
+    }
+    order
 }
