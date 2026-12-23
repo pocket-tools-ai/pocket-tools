@@ -12,6 +12,7 @@ import { messageOf } from '../errors';
 import { fetchGateway, gatewaySession } from '../gateway';
 import { m } from '../paraglide/messages.js';
 import { mutate } from '../queries/client';
+import { shownPath, uiPath } from '../tool-files';
 
 /** How many times the model may answer within one request. */
 export const MAX_TURNS = 40;
@@ -97,7 +98,9 @@ export function attemptTools(editorId: string) {
 			inputSchema: {
 				type: 'object',
 				properties: {
-					path: pathProperty('Path inside the tool, such as index.html'),
+					path: pathProperty(
+						`Path inside the tool, such as ${uiPath('index.html')}`,
+					),
 				},
 				required: ['path'],
 			},
@@ -214,7 +217,7 @@ function siteOf(url: string): string {
 /** What a tool the model asked for is doing, for the person: a line short
  * enough to stand in for the answer while it is on its way. */
 export function stepOf(name: string, input: Record<string, unknown>): string {
-	const path = String(input.path ?? '');
+	const path = shownPath(String(input.path ?? ''));
 	switch (name) {
 		case 'list_files':
 			return m.editor_step_listing();

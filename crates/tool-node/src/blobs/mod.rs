@@ -33,7 +33,7 @@ use iroh_blobs::{
         fs::{FsStore, options::Options},
     },
 };
-use tool::{BlobHash, BundleHash, NetworkId, ToolBundle};
+use tool::{BlobHash, BundleHash, MANIFEST_PATH, Manifest, NetworkId, ToolBundle, ui_path};
 
 use crate::ToolNodeError;
 
@@ -259,8 +259,24 @@ impl Blobs {
         ToolBundle::new(files).map(Some).map_err(io::Error::other)
     }
 
-    /// One file of the bundle, without reading the rest.
-    pub async fn bundle_file(&self, bundle: BundleHash, path: &str) -> Option<Vec<u8>> {
+    /// One of the files the tool's page is made of, by its path there,
+    /// without reading the rest of the bundle.
+    pub async fn ui_file(&self, bundle: BundleHash, path: &str) -> Option<Vec<u8>> {
+        self.bundle_file(bundle, &ui_path(path)).await
+    }
+
+    /// The bundle's manifest, without reading the rest.
+    pub async fn manifest(&self, bundle: BundleHash) -> Option<Manifest> {
+        serde_json::from_slice(&self.bundle_file(bundle, MANIFEST_PATH).await?).ok()
+    }
+
+    /// The icon the bundle's manifest names, without reading the rest.
+    pub async fn icon(&self, bundle: BundleHash) -> Option<Vec<u8>> {
+        let manifest = self.manifest(bundle).await?;
+        self.bundle_file(bundle, &manifest.icon).await
+    }
+
+    async fn bundle_file(&self, bundle: BundleHash, path: &str) -> Option<Vec<u8>> {
         let collection = self.bundle_files(bundle).await?;
         let (_, hash) = collection.iter().find(|(name, _)| name == path)?;
         self.read(&blob_hash(*hash)).await

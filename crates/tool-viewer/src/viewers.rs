@@ -289,8 +289,8 @@ impl Viewers {
         let node = slot.lock().await.as_ref()?.node.clone();
         match asked {
             Asked::ToolApi => None,
-            Asked::File(path) => node.tool().files().get(*path).map(|bytes| Found {
-                bytes: bytes.clone(),
+            Asked::File(path) => node.tool().ui_file(path).map(|bytes| Found {
+                bytes: bytes.to_vec(),
                 mime: None,
             }),
             Asked::Blob(hash) => {

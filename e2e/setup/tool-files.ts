@@ -27,9 +27,14 @@ function replace(tool: string, file: string, old: string, replacement: string) {
 	write(tool, file, content.replace(old, replacement));
 }
 
+// Where each of a tool's files is, as crates/tool/src/bundle/layout.rs has it.
+export const ui = (file: string) => `ui/${file}`;
+const rules = (file: string) => `rules/topics/${file}`;
+const notification = (file: string) => `notifications/${file}`;
+
 function rename(tool: string, name: string) {
 	replace(tool, 'manifest.json', 'Compra', name);
-	replace(tool, 'index.html', 'Compra', name);
+	replace(tool, ui('index.html'), 'Compra', name);
 }
 
 const VIEWABLE_PAGE = `<!doctype html>
@@ -106,7 +111,7 @@ const CHANGES = {
 		// Not JavaScript: the parenthesis never closes.
 		write(
 			tool,
-			'topics/items/ops/add-item/validate.js',
+			rules('items/ops/add-item/validate.js'),
 			'export function validate(op {\n\treturn true;\n}\n',
 		);
 	},
@@ -116,7 +121,7 @@ const CHANGES = {
 		// bread and on a page of its own for anything else.
 		write(
 			tool,
-			'topics/items/ops/add-item/notify.js',
+			notification('items/add-item.js'),
 			"export function notify(op) {\n\tconst route = op.payload.text === 'pa' ? undefined : '/llista';\n\treturn { title: 'Compra', body: op.payload.text, route };\n}\n",
 		);
 	},
@@ -125,13 +130,13 @@ const CHANGES = {
 		// Beside the shopping list's tile in the launcher's screenshots.
 		replace(tool, 'icon.svg', '#3a6', '#7a3');
 		renameSync(
-			path.join(tool, 'topics/items'),
-			path.join(tool, 'topics/lists'),
+			path.join(tool, rules('items')),
+			path.join(tool, rules('lists')),
 		);
-		write(tool, 'topics/lists/topic.json', '{ "private": true }\n');
+		write(tool, rules('lists/topic.json'), '{ "private": true }\n');
 		write(
 			tool,
-			'topics/lists/ephemeral/typing/schema.json',
+			rules('lists/ephemeral/typing/schema.json'),
 			JSON.stringify({
 				type: 'object',
 				required: ['text'],
@@ -142,8 +147,8 @@ const CHANGES = {
 	// A list that draws its items and has a screen for each, to be shown
 	// from its link on the web.
 	'viewable-list': tool => {
-		write(tool, 'index.html', VIEWABLE_PAGE);
-		write(tool, 'app.js', VIEWABLE_SCRIPT);
+		write(tool, ui('index.html'), VIEWABLE_PAGE);
+		write(tool, ui('app.js'), VIEWABLE_SCRIPT);
 	},
 } satisfies Record<string, (tool: string) => void>;
 

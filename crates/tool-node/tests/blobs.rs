@@ -1,9 +1,11 @@
 mod fixtures;
 
 use std::{collections::HashSet, time::Duration};
+use tool::testing::TestTool;
 
 use fixtures::{open_list, open_list_through, until_writable};
 use futures::TryStreamExt;
+use iroh_blobs::format::collection::Collection;
 use serde_json::json;
 use tool::BlobHash;
 use tool_node::{
@@ -271,9 +273,9 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     // the list names. Asked as a list, though, a blob would bring along
     // whatever it names, so nothing is served that way.
     let bundle = BlobHash::from(*node.tool().bundle().hash().as_bytes());
-    let manifest = BlobHash::of(&node.tool().files()["manifest.json"]);
+    let icon = BlobHash::of(node.tool().icon().as_str().as_bytes());
     assert!(size_from(&node, &in_the_network, bundle).await.is_ok());
-    assert!(size_from(&node, &in_the_network, manifest).await.is_ok());
+    assert!(size_from(&node, &in_the_network, icon).await.is_ok());
     assert!(
         whole_bundle_from(&node, &in_the_network, bundle)
             .await
@@ -288,10 +290,9 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
 
 /// The list, written anew with another look.
 fn restyled_list(previous: &tool::Tool) -> tool::Tool {
-    let mut files = previous.files().clone();
-    files.insert("style.css".to_string(), b"h1 { color: teal }".to_vec());
-    tool::ToolBundle::new(files)
-        .unwrap()
+    TestTool::from(previous.bundle())
+        .ui("style.css", "h1 { color: teal }")
+        .bundle()
         .as_version_after(previous)
         .compile()
         .unwrap()
@@ -344,7 +345,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
             .unwrap()
     })
     .await;
-    assert_eq!(bundle.files()["style.css"], b"h1 { color: teal }");
+    assert_eq!(bundle.ui_file("style.css").unwrap(), b"h1 { color: teal }");
 
     let mut fetched = Vec::new();
     while let Ok(hash) = arrived.try_recv() {
@@ -361,6 +362,41 @@ async fn a_new_version_brings_only_the_files_that_changed() {
     assert_eq!(fetched, changed);
     marta.close().await;
     joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_version_that_lists_a_file_twice_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let martas = Credentials::generate();
+    let marta = open_list(dir.path(), &martas, &martas).await;
+    let next = restyled_list(marta.tool());
+    let blobs = marta.blobs().device();
+    let (bundle, _kept) = blobs.put_bundle(next.bundle()).await.unwrap();
+    let listed = blobs.bundle_files(bundle).await.unwrap();
+
+    // Two styles under one name: reading every file gives the last, which
+    // is what is checked, and asking for one file gives the first.
+    let other = blobs.put(b"h1 { color: red }".to_vec()).await.unwrap();
+    let mut twice = Collection::default();
+    twice.push("ui/style.css".to_string(), other.hash());
+    for (name, hash) in listed {
+        twice.push(name, hash);
+    }
+    let twice = twice.store(blobs.store()).await.unwrap();
+    let twice = tool::BundleHash::from(*twice.hash().as_bytes());
+
+    marta
+        .versions()
+        .publish_version(twice, next.rules_hash(), None)
+        .await
+        .unwrap();
+    let running = marta.tool().bundle().hash();
+    let update = marta.versions().update(running).await.unwrap();
+    assert!(matches!(
+        update,
+        tool_node::Update::Refused(tool_node::Unsound::NotAsTheAppListsIt)
+    ));
+    marta.close().await;
 }
 
 /// The blob, as whoever in the tool's network who asks the node for it gets
@@ -518,10 +554,10 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     let alpn = alpn_in(node.tool().network_id().as_bytes());
     let first = node.tool().clone();
     let first_list = BlobHash::from(*first.bundle().hash().as_bytes());
-    let manifest = BlobHash::of(&first.files()["manifest.json"]);
+    let icon = BlobHash::of(first.icon().as_str().as_bytes());
     until("the first version's bundle is kept", async || {
         let kept = kept_for_the_tool(&node).await;
-        (kept.contains(&first_list) && kept.contains(&manifest)).then_some(())
+        (kept.contains(&first_list) && kept.contains(&icon)).then_some(())
     })
     .await;
     assert!(size_from(&node, &alpn, first_list).await.is_ok());
@@ -547,7 +583,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     })
     .await;
     let kept = kept_for_the_tool(&node).await;
-    assert!(kept.contains(&style) && kept.contains(&manifest));
+    assert!(kept.contains(&style) && kept.contains(&icon));
     assert!(size_from(&node, &alpn, next_list).await.is_ok());
     assert!(size_from(&node, &alpn, style).await.is_ok());
     assert!(size_from(&node, &alpn, first_list).await.is_err());

@@ -3,7 +3,8 @@
 What an eina de butxaca is, its files and rules and the tool API are in the
 guide: the one the app's tool editor gave you, or outside the app
 https://einesdebutxaca.cat/agents.md. This file says how this kind of tool
-is built.
+is built. The page's files (`index.html`, `app.js`, `style.css`, `lib/`) are
+in `ui/`, and the rules in `rules/topics/`.
 
 Lists, trackers and everyday tools with a top navbar, built for a phone
 screen first.
@@ -125,7 +126,7 @@ What to keep to, or the screen stops following the data:
 Patterns this template shows, to reuse:
 
 - **Only the author may change something**: the rule looks the item up and
-  compares authors (`topics/items/ops/edit-item/validate.js`). Put such
+  compares authors (`rules/topics/items/ops/edit-item/validate.js`). Put such
   checks in the rules, never only in `app.js`: anyone can write to a public
   topic, and only the rules hold for everyone. A rule sees an operation as
   `{ author, type, payload, blobs, rules }`: its `hash` and `timestamp` come

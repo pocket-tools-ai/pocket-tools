@@ -222,7 +222,7 @@ export type Changed =
  *  A shared tool, checked: waiting for the person to agree to install it, or
  *  installed before.
  */
-export type Checked = { kind: "pending"; pendingId: string; name: string; icon: number[]; iconType: string; 
+export type Checked = { kind: "pending"; pendingId: string; name: string; icon: number[]; 
 /**  Where in the tool the link points, to show it there. */
 route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };
 

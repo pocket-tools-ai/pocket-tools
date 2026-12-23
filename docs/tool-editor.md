@@ -74,10 +74,12 @@ So the app knows, before the coding model has done anything, whether the
 tool is about to change.
 
 A third call never reaches the coding model: **`name_tool(name)`** writes
-`name` in the draft's `manifest.json` at once; it is the only way to rename a
-tool in the editor, which shows no name. A name given while a change runs is
-written once the change is over. Since a name changes without the coding
-model, a tool that shows its own name reads it from `manifest.json`.
+`name` in the draft's `manifest.json` at once. The coding model writes it
+there too, when a request asks for a name and with a new tool's first
+change. Either way, an icon that is still the first letter of the name
+follows it. A name given while a change runs stays, whatever the change calls it. A page can't
+read the manifest, so a tool that shows its own name asks the app for it
+(`toolName()`).
 
 While a change runs the microphone is not listened to. **Stop** is the only
 way to interrupt it, and it throws away whatever the change had done so far:
@@ -194,8 +196,9 @@ tool API, the frame). Each template says the rest in its `AGENTS.md`, which
 stays in the tool for whoever changes it next, and the coding model is told
 to read it first and keep it true.
 
-The app serves a tool nothing but the tool API (`__api.js`) and its blobs.
-A tool carries the libraries it uses in its own `lib/`, Framework7
+The app serves a tool nothing but the files in its `ui/`, the tool API
+(`__api.js`) and its blobs.
+A tool carries the libraries it uses in its own `ui/lib/`, Framework7
 included: the `app` template's copy weighs about 1.5 MB. So a tool keeps
 looking as it was made whatever Framework7 the app moves to. The one thing
 the app passes is the look chosen in it, in the frame's address as

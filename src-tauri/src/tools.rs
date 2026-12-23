@@ -11,7 +11,7 @@ use std::{
 };
 
 use serde::Serialize;
-use tool::{Author, BlobHash, BundleError, MANIFEST_PATH, Manifest, NetworkId, Tool, ToolError};
+use tool::{Author, BlobHash, BundleError, Manifest, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
@@ -230,7 +230,7 @@ impl Tools {
         for record in self.recorded() {
             installed.push(InstalledTool {
                 id: record.network_id,
-                manifest: self.manifest(&record).await,
+                manifest: self.blobs.manifest(record.bundle_hash).await,
                 bundle: record.bundle_hash,
             });
         }
@@ -263,7 +263,7 @@ impl Tools {
         };
         Ok(ToolInfo {
             id: tool_id,
-            manifest: self.manifest(&record).await,
+            manifest: self.blobs.manifest(record.bundle_hash).await,
             is_author,
         })
     }
@@ -298,14 +298,6 @@ impl Tools {
                 }
             }
         }
-    }
-
-    async fn manifest(&self, record: &ToolRecord) -> Option<Manifest> {
-        let written = self
-            .blobs
-            .bundle_file(record.bundle_hash, MANIFEST_PATH)
-            .await?;
-        serde_json::from_slice(&written).ok()
     }
 
     pub(crate) fn recorded(&self) -> Vec<ToolRecord> {
@@ -358,11 +350,18 @@ impl Tools {
         shown.await.ok()?.ok()?
     }
 
-    /// One file of the bundle the tool runs, straight from its bundle:
-    /// showing a tool needs its files, not its rules compiled.
+    /// The tool's icon, straight from the bundle it runs.
+    pub async fn tool_icon(&self, tool_id: NetworkId) -> Option<Vec<u8>> {
+        let record = self.record(tool_id).ok()?;
+        self.blobs.icon(record.bundle_hash).await
+    }
+
+    /// One of the files the tool's page is made of, by its path there,
+    /// straight from the bundle it runs: showing a tool needs its files, not
+    /// its rules compiled.
     pub async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>> {
         let record = self.record(tool_id).ok()?;
-        self.blobs.bundle_file(record.bundle_hash, path).await
+        self.blobs.ui_file(record.bundle_hash, path).await
     }
 }
 
@@ -370,13 +369,6 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
-}
-
-const MAX_NAME_CHARS: usize = 80;
-
-pub(crate) fn kept_name(typed: &str) -> Option<String> {
-    let name: String = typed.trim().chars().take(MAX_NAME_CHARS).collect();
-    (!name.is_empty()).then_some(name)
 }
 
 pub(crate) async fn off_the_runtime<T: Send + 'static>(
@@ -393,7 +385,7 @@ pub(crate) mod test_device;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::test_device::{Device, MemRelay, bundle, record, shopping_list, told};
+    use crate::tools::test_device::{Device, MemRelay, record, shopping_list, told};
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_installed_tools_are_listed_with_their_names_and_icons() {
@@ -402,7 +394,7 @@ mod tests {
         let mut changes = Box::pin(marta.tools.changes());
         assert_eq!(marta.tools.installed_tools().await, Vec::new());
 
-        let compra = marta.create(shopping_list("Compra")).await;
+        let compra = marta.create(shopping_list()).await;
 
         let manifest = Some(Manifest {
             name: "Compra".to_string(),
@@ -436,13 +428,12 @@ mod tests {
     async fn what_a_change_did_is_what_differs_before_and_after_it() {
         let relay = MemRelay::default();
         let marta = Device::new(&relay).await;
-        let compra = marta.create(shopping_list("Compra")).await;
-        let mercat = marta.create(shopping_list("Mercat")).await;
+        let compra = marta.create(shopping_list()).await;
+        let mercat = marta.create(shopping_list()).await;
 
         let before = marta.tools.snapshot();
-        let mut renamed = shopping_list("Compra");
-        renamed.insert("index.html".to_string(), b"<h1>Compra</h1>".to_vec());
-        marta.tools.edit(compra, bundle(renamed)).await.unwrap();
+        let renamed = shopping_list().ui("index.html", "<h1>Compra</h1>");
+        marta.tools.edit(compra, renamed.bundle()).await.unwrap();
         let changed = marta.tools.snapshot().changed_since(&before);
         for expected in [
             Changed::InstalledTools,
@@ -468,15 +459,15 @@ mod tests {
 
     #[test]
     fn a_broken_tool_is_refused_with_what_is_wrong() {
-        let mut files = shopping_list("Compra");
-        files.insert(
-            "topics/items/ops/add-item/validate.js".to_string(),
-            b"export function validate(op { return true; }".to_vec(),
+        let files = shopping_list().validate(
+            "items",
+            "add-item",
+            "export function validate(op { return true; }",
         );
-        let refused = bundle(files).compile();
+        let refused = files.bundle().compile();
         assert!(
             matches!(&refused, Err(ToolError(problems))
-                if problems[0].file == "topics/items/ops/add-item/validate.js"),
+                if problems[0].file == "rules/topics/items/ops/add-item/validate.js"),
             "{refused:?}"
         );
     }

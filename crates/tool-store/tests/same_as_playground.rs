@@ -5,11 +5,11 @@
 
 mod fixtures;
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 use fixtures::{author, op_hash, released, the_tools_author, whole_logs};
 use serde_json::{Value, json};
-use tool::{GenesisNonce, Op, OpHash, Playground, Tool, ToolBundle, WrittenOp};
+use tool::{GenesisNonce, Op, OpHash, Playground, Tool, WrittenOp, testing::TestTool};
 use tool_store::{Database, ReceivedOp, ToolStore};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
@@ -18,39 +18,31 @@ const SCHEMA: &str = r#"{ "type": "object" }"#;
 /// twice is thanked by naming the last they wrote: one rule reads with
 /// `ctx.get`, the other with `ctx.getLog`.
 fn list_with_thanks() -> Arc<Tool> {
-    let files = [
-        (
-            "manifest.json",
-            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-        ),
-        ("icon.svg", "<svg/>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
-        ("topics/items/ops/add-item/schema.json", SCHEMA),
-        (
-            "topics/items/ops/add-item/validate.js",
+    let tool = TestTool::new()
+        .public_topic("items")
+        .op(
+            "items",
+            "add-item",
+            SCHEMA,
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
-        ),
-        ("topics/items/ops/remove-item/schema.json", SCHEMA),
-        (
-            "topics/items/ops/remove-item/validate.js",
+        )
+        .op(
+            "items",
+            "remove-item",
+            SCHEMA,
             "export function validate(op, ctx) {
                 return ctx.get(op.payload.item).type === 'add-item';
             }",
-        ),
-        ("topics/items/ops/thank/schema.json", SCHEMA),
-        (
-            "topics/items/ops/thank/validate.js",
+        )
+        .op(
+            "items",
+            "thank",
+            SCHEMA,
             "export function validate(op, ctx) {
                 return ctx.getLog(op.payload.last, 2).length === 2;
             }",
-        ),
-    ];
-    let files: BTreeMap<String, Vec<u8>> = files
-        .into_iter()
-        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-        .collect();
-    let tool = ToolBundle::new(files)
-        .unwrap()
+        )
+        .bundle()
         .made_by(the_tools_author(), GenesisNonce::from([0; 16]))
         .compile()
         .unwrap();

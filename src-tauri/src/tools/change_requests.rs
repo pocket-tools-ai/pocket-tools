@@ -35,8 +35,8 @@ const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
 pub(super) struct Heard {
     pub(super) versions: Vec<Version>,
     requests: Vec<ChangeRequest>,
-    /// Which files a request touches shows once its bundle is on this
-    /// device.
+    /// Which files a request touches shows once the list of its bundle's
+    /// files is on this device.
     arrived: HashSet<BundleHash>,
 }
 
@@ -135,7 +135,7 @@ impl Tools {
         let tool_id = node.tool().network_id();
         let mut arrived = HashSet::new();
         for request in &requests {
-            if self.blobs.has(request.bundle).await {
+            if self.blobs.bundle_files(request.bundle).await.is_some() {
                 arrived.insert(request.bundle);
             }
         }

@@ -7,7 +7,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use futures::{Stream, StreamExt};
 use serde_json::{Value, json};
-use tool::{Author, NetworkId, OpHash, ToolBundle};
+use tool::{Author, NetworkId, OpHash, ToolBundle, testing::TestTool};
 
 use super::Tools;
 use crate::{
@@ -33,33 +33,23 @@ pub async fn told(changes: &mut (impl Stream<Item = Vec<Changed>> + Unpin), expe
 
 /// The files of a small shopping list: `add-item` needs some text, and
 /// `remove-item` must name an item that exists.
-pub fn shopping_list(name: &str) -> BTreeMap<String, Vec<u8>> {
-    let manifest = format!(r#"{{ "name": "{name}", "icon": "icon.svg" }}"#);
-    [
-        ("manifest.json", manifest.as_str()),
-        ("icon.svg", "<svg/>"),
-        ("index.html", "<h1>Hola</h1>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "topics/items/ops/add-item/schema.json",
+pub fn shopping_list() -> TestTool {
+    TestTool::new()
+        .name("Compra")
+        .ui("index.html", "<h1>Hola</h1>")
+        .public_topic("items")
+        .op(
+            "items",
+            "add-item",
             r#"{ "type": "object", "required": ["text"] }"#,
-        ),
-        (
-            "topics/items/ops/add-item/validate.js",
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
-        ),
-        (
-            "topics/items/ops/remove-item/schema.json",
+        )
+        .op(
+            "items",
+            "remove-item",
             r#"{ "type": "object", "required": ["item"] }"#,
-        ),
-        (
-            "topics/items/ops/remove-item/validate.js",
             "export function validate(op, ctx) { const item = ctx.get(op.payload.item); return item.type === 'add-item'; }",
-        ),
-    ]
-    .into_iter()
-    .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-    .collect()
+        )
 }
 
 pub use tool_node::testing::MemRelay;
@@ -110,14 +100,10 @@ impl Device {
         tool_node::author(&self.files.credentials().unwrap().verifying_key())
     }
 
-    /// Makes a tool from files that are nobody's: it is this device's.
-    pub async fn create(&self, files: BTreeMap<String, Vec<u8>>) -> NetworkId {
-        let checked = self
-            .tools
-            .check(ToolBundle::new(files).unwrap())
-            .await
-            .unwrap()
-            .unwrap();
+    /// Makes a tool called Compra from files that are nobody's: it is this
+    /// device's.
+    pub async fn create(&self, files: TestTool) -> NetworkId {
+        let checked = self.tools.check(files.bundle()).await.unwrap().unwrap();
         self.tools.install(checked).await.unwrap()
     }
 
@@ -239,30 +225,26 @@ pub fn bundle(files: BTreeMap<String, Vec<u8>>) -> ToolBundle {
 }
 
 /// What a coding agent would hand back after "make the title say Llista".
-pub fn restyled(name: &str) -> BTreeMap<String, Vec<u8>> {
-    let mut files = shopping_list(name);
-    files.insert("index.html".to_string(), b"<h1>Llista</h1>".to_vec());
-    files
+pub fn restyled() -> TestTool {
+    shopping_list().ui("index.html", "<h1>Llista</h1>")
 }
 
 /// What a coding agent would hand back after "items need a quantity".
-pub fn with_quantities(name: &str) -> BTreeMap<String, Vec<u8>> {
-    let mut files = shopping_list(name);
-    files.insert(
-        "topics/items/ops/add-item/schema.json".to_string(),
-        br#"{ "type": "object", "required": ["text", "quantity"] }"#.to_vec(),
-    );
-    files.insert(
-        "topics/items/ops/add-item/validate.js".to_string(),
-        b"export function validate(op) { return op.payload.text.trim().length > 0 && op.payload.quantity > 0; }"
-            .to_vec(),
-    );
-    files
+pub fn with_quantities() -> TestTool {
+    shopping_list()
+        .op(
+            "items",
+            "add-item",
+            r#"{ "type": "object", "required": ["text", "quantity"] }"#,
+            b"export function validate(op) { return op.payload.text.trim().length > 0 && op.payload.quantity > 0; }",
+        )
 }
 
-pub async fn file_of(device: &Device, tool_id: NetworkId, path: &str) -> String {
+/// What the tool's page says, as the device runs it.
+pub async fn page_of(device: &Device, tool_id: NetworkId) -> String {
     let tool = device.tools.get(tool_id).await.unwrap();
-    String::from_utf8(tool.files()[path].clone()).unwrap()
+    let page = tool.ui_file("index.html").unwrap();
+    String::from_utf8(page.to_vec()).unwrap()
 }
 
 /// Opens and closes the tool, as someone using it would, until it opens on

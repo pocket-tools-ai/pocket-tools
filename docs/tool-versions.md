@@ -41,15 +41,54 @@ byte for byte from then on.
   another tool in a network of its own. Nobody can pass a bundle off as a
   version of someone else's tool.
 
+## Where its files are
+
+A tool's files go in these places, and nowhere else:
+
+```
+manifest.json                            its name and its icon
+icon.svg                                 the icon the manifest names, always an SVG
+genesis.json                             the tool's genesis, never changes
+AGENTS.md                                how it is built, for whoever changes it
+scenarios.json                           what its rules are meant to accept and refuse
+ui/...                                   the page: all its frame can load
+rules/topics/<type>/...                  what judges operations, the same for everyone
+notifications/<type>/<op>.js             how an operation shows as a notification
+mcp/                                     what other tools may ask it: nothing yet
+history/<rules hash>/topics/<type>/...   each earlier set of rules
+```
+
+- **They are one flat list**: the bundle is an iroh-blobs collection of
+  every file by its path, whose hash is what a link carries. Folders only
+  say what each file is for.
+- **The rules hash** is worked out from the files under `rules/`, and nothing
+  else counts in it: changing how the tool looks or notifies, or saying more
+  in its scenarios, changes no rules.
+- **A page reads only what is in `ui/`**, never the manifest, the rules, the
+  scenarios or the history. It asks the app what the tool is called
+  (`toolName()`), and the launcher gets the icon from a folder of its own
+  (`<tool id>.icon/`).
+- The manifest says no hashes of the tool's parts: the bundle's own list
+  has every file's already, and could not be contradicted.
+- A file anywhere else keeps the tool from compiling. `mcp/` has no use yet,
+  so a file there does too.
+- In the code, only `ToolBundle` and what compiles it
+  (`crates/tool/src/bundle/`) know where each file is. A compiled `Tool`
+  answers with what the files mean, already checked: `tool.name()`,
+  `tool.icon()`, `tool.genesis()`, `tool.ui_file("index.html")`, its topic types with
+  their schemas and scripts. Tests make theirs with
+  `tool::testing::TestTool`, which says what a tool has, not where it goes.
+
 ## Versions
 
 Every tool's network has one topic the tool doesn't declare, `$versions`
 (no topic type of a tool can have that name). Its rules are the app's own, the
 same for every tool:
 
-- The author writes `version`: `{ "bundle": <hash of the bundle>, "rules": <hash of the files under topics/ but notify.js> }`,
+- The author writes `version`:
+  `{ "bundle": <hash of the bundle>, "rules": <hash of its rules> }`,
   naming the bundle as its one blob (see [Blobs](blobs.md)): the bundle travels
-  with the version.
+  with the version. A version whose bundle has other rules is refused.
 - Anyone else writes `change-request` (see [Change requests](#change-requests)).
 
 The author's device writes the first one when the tool is made. **The first
@@ -59,12 +98,12 @@ refuses any other, with whatever comes after it.
 ## Operations
 
 Every operation says which rules it was written under: its envelope carries
-`rules`, the hash of the rules files of the bundle its author's device ran.
+`rules`, the hash of the rules of the bundle its author's device ran.
 
 A device judges a received operation in this order:
 
 1. **Find its rules.** The author must have published a version with those
-   rules, and this device's bundle must carry them: as today's `topics/`, or
+   rules, and this device's bundle must carry them: as today's `rules/`, or
    as an earlier set in `history/<rules hash>/topics/`.
    - No version with them has arrived, or they aren't in this device's
      bundle (the operation is newer than the bundle): it waits.
@@ -80,15 +119,14 @@ A device judges a received operation in this order:
    `add-member`, `remove-member`, `promote`, `demote`) is refused, written
    here or received: those changes are p2panda's spaces' alone, and reach
    a tool as who is in the space, never as its operations. A tool may still
-   have a `notify.js` for them.
+   notify of them.
 
 Every reason an operation is refused is listed in one place, under "When
 an operation is refused" in the tool editor's instructions
 (`crates/tool-editor/src/instructions.md`).
 
-A `notify.js` is not part of the rules: it doesn't count in their hash,
-isn't kept under `history/`, and today's shows whatever was written,
-under any rules.
+A notification is not part of the rules: today's shows whatever was written,
+under any rules. It must be for an operation type today's rules have.
 
 So new rules are never applied to what was written before them, and a device
 that hasn't got the newest version keeps writing operations everybody accepts.
@@ -108,13 +146,9 @@ may drop all its topics more than once.
 
 ## Earlier rules travel in the bundle
 
-```
-manifest.json                        name and icon, free to change
-genesis.json                          the tool's genesis, never changes
-index.html
-topics/<type>/...                    today's rules
-history/<rules hash>/topics/<type>/...   each earlier set of rules
-```
+The bundle carries each earlier set of rules in `history/<rules hash>/`. They
+are the same files a device already has from the version that brought them, so
+they neither travel nor take room again.
 
 - The app fills `history/` when the author publishes a version; nobody
   writing a tool's code ever touches it.
@@ -168,8 +202,9 @@ versions it has. If the newest isn't the bundle the device runs:
    version arrived, like any blob an operation names: only the files that
    changed travel, since the others keep their hash. If it hasn't arrived yet,
    the device stays on what it has and looks again the next time.
-2. Check it: same genesis, its rules are the ones the version states, and it carries every set of rules there has been before
-   it.
+2. Check it: it lists its files as the app does, same genesis, its rules are
+   the ones the version states, and it carries every set of rules there has
+   been before it.
 3. Swap it in, and start the tool's network on it.
 
 A version that arrives while the tool is open is taken the next time it is
@@ -194,7 +229,7 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 They live in `$versions`, next to the versions:
 
 - `change-request`, from anyone but the author:
-  `{ "bundle": <hash of the edited bundle>, "rules": <hash of its rules files>, "basedOn": <hash of the version it was made on> }`,
+  `{ "bundle": <hash of the edited bundle>, "rules": <hash of its rules>, "basedOn": <hash of the version it was made on> }`,
   naming the edited bundle as its one blob. It must build on the version it
   names. The bundle travels with the request: the author's device fetches it
   as the request arrives, from whoever asked or from the relay.
@@ -280,6 +315,7 @@ newest version, and the request. It merges them file by file, leaving out
   request.
 - A file the request and the newest version both changed, differently, is a
   **conflict**. So is one that one side deleted and the other changed.
+
 
 A request made on the newest version has nothing to merge: the draft is its
 bundle.

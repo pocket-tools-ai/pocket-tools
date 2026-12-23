@@ -409,15 +409,15 @@ mod tests {
     use tokio::sync::oneshot;
     use tool::NetworkId;
 
-    use crate::tools::test_device::{Device, MemRelay, bundle, shopping_list};
+    use crate::tools::test_device::{Device, MemRelay, shopping_list};
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_app_works_on_a_tools_network_open_or_closed() {
         let relay = MemRelay::default();
         let device = Device::new(&relay).await;
         // Same files, two tools: each is its own, with its own data.
-        let compra = device.create(shopping_list("Compra")).await;
-        let mercat = device.create(shopping_list("Compra")).await;
+        let compra = device.create(shopping_list()).await;
+        let mercat = device.create(shopping_list()).await;
         let first = device.tools.open(compra).await.unwrap();
         let second = device.tools.open(mercat).await.unwrap();
         assert!(!Arc::ptr_eq(&first, &second));
@@ -470,11 +470,10 @@ mod tests {
     async fn a_tool_opens_on_its_new_version_once_the_work_on_the_old_one_is_done() {
         let relay = MemRelay::default();
         let device = Device::new(&relay).await;
-        let compra = device.create(shopping_list("Compra")).await;
+        let compra = device.create(shopping_list()).await;
         let end = working_on(&device, compra).await;
-        let mut renamed = shopping_list("Compra");
-        renamed.insert("index.html".to_string(), b"<h1>Mercat</h1>".to_vec());
-        device.tools.edit(compra, bundle(renamed)).await.unwrap();
+        let renamed = shopping_list().ui("index.html", "<h1>Mercat</h1>");
+        device.tools.edit(compra, renamed.bundle()).await.unwrap();
 
         let tools = device.tools.clone();
         let opening = tokio::spawn(async move { tools.open(compra).await.unwrap() });
@@ -482,7 +481,10 @@ mod tests {
         assert!(!opening.is_finished());
         end.send(()).unwrap();
         let node = opening.await.unwrap();
-        assert_eq!(node.tool().files()["index.html"], b"<h1>Mercat</h1>");
+        assert_eq!(
+            node.tool().ui_file("index.html").unwrap(),
+            b"<h1>Mercat</h1>"
+        );
         device.close().await;
     }
 
@@ -490,7 +492,7 @@ mod tests {
     async fn a_tool_is_removed_once_the_work_on_it_is_done() {
         let relay = MemRelay::default();
         let device = Device::new(&relay).await;
-        let compra = device.create(shopping_list("Compra")).await;
+        let compra = device.create(shopping_list()).await;
         let end = working_on(&device, compra).await;
 
         let tools = device.tools.clone();

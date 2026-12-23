@@ -6,7 +6,7 @@ use crate::{ToolNodeError, take_in::publish_and_take_in};
 
 impl VersionsTopic {
     /// Publishes a version of the tool, as its author: this bundle, whose
-    /// rules files have this hash, taking in the change request `accepts`
+    /// rules have this hash, taking in the change request `accepts`
     /// if it does. The bundle must be on this device: the version names it,
     /// and it travels with it. Resolves with the hash of the operation that
     /// says so.
@@ -26,7 +26,7 @@ impl VersionsTopic {
     }
 
     /// Asks the tool's author for a change: the whole edited bundle, whose
-    /// rules files have this hash, made on the version `based_on`. The bundle
+    /// rules have this hash, made on the version `based_on`. The bundle
     /// must be on this device, and travels with the request. Resolves with
     /// the request's hash.
     pub async fn request_change(

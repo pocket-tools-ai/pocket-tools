@@ -9,7 +9,7 @@ use crate::{
     TopicType,
     bundle::{
         layout::{
-            self, EPHEMERAL_DIR, NOTIFY_FILE, OpTypeFiles, SCHEMA_FILE, TOPIC_CONFIG_FILE,
+            self, EPHEMERAL_DIR, OpTypeFiles, RULES_DIR, SCHEMA_FILE, TOPIC_CONFIG_FILE,
             TOPICS_DIR, TopicTypeFiles, VALIDATE_FILE,
         },
         lineage,
@@ -23,10 +23,17 @@ use crate::{
 pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let files = bundle.files();
     let mut problems = Vec::new();
-    let (manifest, topic_types_files) = layout::sort(&files, &mut problems);
-    let topic_types = topic_types(topic_types_files, "", &mut problems);
+    let manifest = layout::manifest(files, &mut problems);
+    let icon = manifest.as_ref().and_then(|manifest| {
+        problems.extend(layout::misplaced(files, manifest));
+        layout::icon(files, manifest, &mut problems)
+    });
+    let rules_files = layout::rules_files(files);
+    let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
+    let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
+    add_notifications(files, &rules_files, &mut topic_types, &mut problems);
     let mut history = BTreeMap::new();
-    for (hash, earlier_files) in lineage::history(&files, &mut problems) {
+    for (hash, earlier_files) in lineage::history(files, &mut problems) {
         let prefix = format!("{}{hash}/", layout::HISTORY_DIR);
         // Named by what they hold, so nobody can slip other rules into the
         // past.
@@ -47,14 +54,14 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
                 .is_some_and(|now| now.private != was.private);
             if changed {
                 problems.push(Problem::new(
-                    format!("{TOPICS_DIR}{name}/{TOPIC_CONFIG_FILE}"),
+                    format!("{RULES_DIR}{TOPICS_DIR}{name}/{TOPIC_CONFIG_FILE}"),
                     ProblemKind::PrivacyChanged(if was.private { "private" } else { "public" }),
                 ));
             }
         }
     }
-    let rules_hash = layout::rules_hash(&files);
-    let genesis = lineage::genesis(&files, &mut problems);
+    let rules_hash = layout::rules_hash(&rules_files);
+    let genesis = lineage::genesis(files, &mut problems);
     // Each set of rules has one place in the tool's past, which is how an
     // operation's rules say when it was written. Rules with no files have
     // none to keep under `history/`, and may come back: nothing is ever
@@ -77,15 +84,18 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
             ProblemKind::GenesisRulesMissing,
         ));
     }
-    let (Some(manifest), Some(genesis), true) = (manifest, genesis, problems.is_empty()) else {
+    let (Some(genesis), Some(manifest), Some(icon), true) =
+        (genesis, manifest, icon, problems.is_empty())
+    else {
         return Err(ToolError(problems));
     };
     Ok(Tool {
-        manifest,
         topic_types,
         history,
         rules_hash,
         genesis,
+        manifest,
+        icon,
         bundle,
     })
 }
@@ -120,13 +130,10 @@ fn topic_type(
         return None;
     };
     let mut op_types = BTreeMap::new();
-    let mut group_notify = BTreeMap::new();
     for (op_name, op_files) in topic_files.op_types {
         let folder = format!("{prefix}{TOPICS_DIR}{name}/ops/{op_name}");
-        if let Some(group_op) = GroupOp::named(op_name.as_str()) {
-            if let Some(notify) = group_notify_script(&folder, config.private, op_files, problems) {
-                group_notify.insert(group_op, notify);
-            }
+        if GroupOp::named(op_name.as_str()).is_some() {
+            problems.push(Problem::new(folder, ProblemKind::GroupOpRedefined));
         } else if let Some(op_type) = op_type(&folder, op_files, problems) {
             op_types.insert(op_name, op_type);
         }
@@ -143,7 +150,7 @@ fn topic_type(
     Some(TopicType {
         private: config.private,
         op_types,
-        group_notify,
+        group_notify: BTreeMap::new(),
         ephemeral_schemas,
     })
 }
@@ -160,44 +167,46 @@ fn op_type(folder: &str, op_files: OpTypeFiles, problems: &mut Vec<Problem>) -> 
         format!("{folder}/{VALIDATE_FILE}"),
         problems,
     );
-    let (schema, validate) = (schema?, validate?);
-    let notify = match op_files.notify_source {
-        Some(source) => Some(compiled_notify(source, folder, problems)?),
-        None => None,
-    };
     Some(OpType {
-        schema,
-        validate,
-        notify,
+        schema: schema?,
+        validate: validate?,
+        notify: None,
+        folder: folder.to_string(),
     })
 }
 
-fn group_notify_script(
-    folder: &str,
-    topic_is_private: bool,
-    op_files: OpTypeFiles,
+/// Puts each of the tool's notifications with the operation type it shows,
+/// which today's rules must have.
+fn add_notifications(
+    files: &BTreeMap<String, Vec<u8>>,
+    rules_files: &BTreeMap<String, Vec<u8>>,
+    topic_types: &mut BTreeMap<Name, TopicType>,
     problems: &mut Vec<Problem>,
-) -> Option<Script> {
-    let mut wrong = |kind| {
-        problems.push(Problem::new(folder, kind));
-        None
-    };
-    if !topic_is_private {
-        return wrong(ProblemKind::GroupOpInPublicTopic);
+) {
+    for file in layout::notifications(files, problems) {
+        let script = compiled_script(file.source, "notify", file.path.clone(), problems);
+        let topic_type = topic_types.get_mut(&file.topic_type);
+        if let Some(group_op) = GroupOp::named(file.op_type.as_str())
+            && let Some(topic_type) = topic_type
+        {
+            if !topic_type.private {
+                problems.push(Problem::new(file.path, ProblemKind::GroupOpInPublicTopic));
+            } else if let Some(script) = script {
+                topic_type.group_notify.insert(group_op, script);
+            }
+            continue;
+        }
+        let op_type = topic_type.and_then(|found| found.op_types.get_mut(&file.op_type));
+        if let Some(op_type) = op_type {
+            op_type.notify = script;
+            continue;
+        }
+        // One whose own files are wrong has been told of already.
+        let folder = format!("{TOPICS_DIR}{}/ops/{}/", file.topic_type, file.op_type);
+        if !rules_files.keys().any(|path| path.starts_with(&folder)) {
+            problems.push(Problem::new(file.path, ProblemKind::NotifiesNothing));
+        }
     }
-    if op_files.schema.is_some() || op_files.validate_source.is_some() {
-        return wrong(ProblemKind::GroupOpRedefined);
-    }
-    compiled_notify(op_files.notify_source?, folder, problems)
-}
-
-fn compiled_notify(source: String, folder: &str, problems: &mut Vec<Problem>) -> Option<Script> {
-    compiled_script(
-        source,
-        "notify",
-        format!("{folder}/{NOTIFY_FILE}"),
-        problems,
-    )
 }
 
 fn compiled_schema(json: Value, file: String, problems: &mut Vec<Problem>) -> Option<Schema> {

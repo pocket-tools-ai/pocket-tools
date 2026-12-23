@@ -3,17 +3,15 @@
 //! with new rules. A new version stands in for what a coding agent would
 //! hand over: a whole edited bundle.
 
-use std::collections::BTreeMap;
-
 use serde_json::{Value, json};
 
-use tool::NetworkId;
+use tool::{NetworkId, testing::TestTool};
 use tool_node::Update;
 
 use crate::tools::{
     ToolsError,
     test_device::{
-        Device, MemRelay, add, add_item, bundle, file_of, items, record, reopen_on_newer_version,
+        Device, MemRelay, add, add_item, bundle, items, page_of, record, reopen_on_newer_version,
         restyled, shopping_list, until, until_items, with_quantities,
     },
 };
@@ -22,11 +20,10 @@ use crate::tools::{
 async fn a_tool_whose_rules_break_its_scenarios_is_not_installed() {
     let relay = MemRelay::default();
     let joan = Device::new(&relay).await;
-    let mut files = shopping_list("Compra");
     let removes_nothing =
         r#"{ "items": [{ "type": "remove-item", "payload": { "item": "nothing" } }] }"#;
-    files.insert("scenarios.json".to_string(), removes_nothing.into());
-    let refused = joan.tools.check(bundle(files)).await;
+    let broken = shopping_list().scenarios(removes_nothing);
+    let refused = joan.tools.check(broken.bundle()).await;
     assert!(
         matches!(&refused, Err(ToolsError::Tool(tool::ToolError(problems)))
             if problems[0].file == "scenarios.json"),
@@ -39,7 +36,7 @@ async fn a_tool_whose_rules_break_its_scenarios_is_not_installed() {
 async fn making_a_tool_makes_this_device_its_author() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let tool = marta.tools.get(compra).await.unwrap();
     // Its genesis says who made it and the rules it began with, and the
     // tool is named after it.
@@ -58,7 +55,7 @@ async fn making_a_tool_makes_this_device_its_author() {
     add_item(&marta, compra, "pomes").await;
 
     // The same files again make another tool, with its own data.
-    let another = marta.create(shopping_list("Compra")).await;
+    let another = marta.create(shopping_list()).await;
     assert_ne!(
         record(&marta, another).network_id,
         record(&marta, compra).network_id
@@ -72,7 +69,7 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let link = marta.share(compra).await;
     let joans = joan.install_link(&link).await;
     assert_eq!(
@@ -105,22 +102,15 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let joans = joan.install_link(&marta.share(compra).await).await;
     add_item(&joan, joans, "pa").await;
     joan.tools.close(joans).await;
     until_items(&marta, compra, &[(joan.author(), "pa")]).await;
     marta.tools.close(compra).await;
 
-    marta
-        .tools
-        .edit(compra, bundle(restyled("Compra")))
-        .await
-        .unwrap();
-    assert_eq!(
-        file_of(&marta, compra, "index.html").await,
-        "<h1>Llista</h1>"
-    );
+    marta.tools.edit(compra, restyled().bundle()).await.unwrap();
+    assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     // Marta's edit said nothing of whose tool it is: it is still hers.
     let tool = marta.tools.get(compra).await.unwrap();
     assert_eq!(tool.genesis().author, marta.author());
@@ -129,7 +119,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     // closing it.
     let moved_to = reopen_on_newer_version(&joan, joans).await;
     assert_eq!(moved_to, record(&marta, compra).bundle_hash);
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Llista</h1>");
+    assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
     // The same network, the same list, and both keep writing in it.
     assert_eq!(
         record(&joan, joans).network_id,
@@ -147,7 +137,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let joans = joan.install_link(&marta.share(compra).await).await;
     add_item(&marta, compra, "pomes").await;
     add_item(&joan, joans, "pa").await;
@@ -162,7 +152,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     marta.tools.close(compra).await;
     marta
         .tools
-        .edit(compra, bundle(with_quantities("Compra")))
+        .edit(compra, with_quantities().bundle())
         .await
         .unwrap();
     let network = record(&marta, compra).network_id;
@@ -237,20 +227,17 @@ async fn new_rules_leave_what_was_written_as_it_was() {
 async fn rules_that_were_replaced_do_not_come_back() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     marta
         .tools
-        .edit(compra, bundle(with_quantities("Compra")))
+        .edit(compra, with_quantities().bundle())
         .await
         .unwrap();
     let with_quantities = record(&marta, compra);
 
     // Undoing a rule change takes rules that differ in something: the first
     // ones, exactly as they were, are refused before anything is published.
-    let undone = marta
-        .tools
-        .edit(compra, bundle(shopping_list("Compra")))
-        .await;
+    let undone = marta.tools.edit(compra, shopping_list().bundle()).await;
     assert!(undone.is_err(), "{undone:?}");
     assert_eq!(record(&marta, compra), with_quantities);
     let node = marta.tools.open(compra).await.unwrap();
@@ -263,7 +250,7 @@ async fn only_the_author_publishes_versions() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let joans = joan.install_link(&marta.share(compra).await).await;
 
     // Going around the app: the tool's network refuses it before it is
@@ -273,7 +260,7 @@ async fn only_the_author_publishes_versions() {
         .versions()
         .publish_version(
             "ab".repeat(32).parse().unwrap(),
-            "cd".repeat(32).parse().unwrap(),
+            node.tool().rules_hash(),
             None,
         )
         .await;
@@ -283,7 +270,7 @@ async fn only_the_author_publishes_versions() {
     })
     .await;
     assert_eq!(node.versions().list_versions().unwrap().len(), 1);
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Hola</h1>");
+    assert_eq!(page_of(&joan, joans).await, "<h1>Hola</h1>");
     marta.close().await;
     joan.close().await;
 }
@@ -309,11 +296,11 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let joans = joan.install_link(&marta.share(compra).await).await;
     marta
         .tools
-        .edit(compra, bundle(with_quantities("Compra")))
+        .edit(compra, with_quantities().bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, joans).await;
@@ -329,6 +316,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     // make a tool.
     let amnesiac = bundle(
         current
+            .bundle()
             .files()
             .iter()
             .filter(|(path, _)| !path.starts_with("history/"))
@@ -340,12 +328,12 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     // A dishonest author publishes new rules again, without the ones before
     // them: what was written under those would lose the rules it is judged
     // by.
-    let mut whole_numbers = with_quantities("Compra");
-    whole_numbers.insert(
-        "topics/items/ops/add-item/validate.js".to_string(),
-        b"export function validate(op) { return Number.isInteger(op.payload.quantity); }".to_vec(),
+    let whole_numbers = with_quantities().validate(
+        "items",
+        "add-item",
+        "export function validate(op) { return Number.isInteger(op.payload.quantity); }",
     );
-    let honest = bundle(whole_numbers).as_version_after(&current);
+    let honest = whole_numbers.bundle().as_version_after(&current);
     let forgotten = format!("history/{quantity_rules}/");
     assert!(
         honest
@@ -361,7 +349,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
             .map(|(path, contents)| (path.clone(), contents.clone()))
             .collect(),
     );
-    let rules = forgetful.clone().compile().unwrap().rules_hash();
+    let rules = forgetful.rules_hash();
     let (hash, _kept) = marta.blobs.put_bundle(&forgetful).await.unwrap();
     let node = marta.tools.open(compra).await.unwrap();
     node.versions()
@@ -388,19 +376,19 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let joans = joan.install_link(&marta.share(compra).await).await;
     let before = record(&joan, joans);
     let current = marta.tools.get(compra).await.unwrap();
-    let old_rules = current.rules_hash();
 
     // New rules, published as if they were the old ones.
-    let relabelled = bundle(with_quantities("Compra")).as_version_after(&current);
+    let relabelled = with_quantities().bundle().as_version_after(&current);
+    let misnamed = current.rules_hash();
     let (hash, _kept) = marta.blobs.put_bundle(&relabelled).await.unwrap();
     {
         let node = marta.tools.open(compra).await.unwrap();
         node.versions()
-            .publish_version(hash, old_rules, None)
+            .publish_version(hash, misnamed, None)
             .await
             .unwrap();
     }
@@ -415,13 +403,9 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     marta.tools.close(compra).await;
 
     // An honest version after it is taken as usual.
-    marta
-        .tools
-        .edit(compra, bundle(restyled("Compra")))
-        .await
-        .unwrap();
+    marta.tools.edit(compra, restyled().bundle()).await.unwrap();
     reopen_on_newer_version(&joan, joans).await;
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Llista</h1>");
+    assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
     marta.close().await;
     joan.close().await;
 }
@@ -431,7 +415,7 @@ async fn a_version_with_another_genesis_is_refused() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let joans = joan.install_link(&marta.share(compra).await).await;
     let before = record(&joan, joans);
     let current = marta.tools.get(compra).await.unwrap();
@@ -439,7 +423,8 @@ async fn a_version_with_another_genesis_is_refused() {
 
     // A version whose bundle has another genesis: it is another tool's
     // bundle, published in this one's network.
-    let mut files = bundle(restyled("Compra"))
+    let mut files = restyled()
+        .bundle()
         .as_version_after(&current)
         .files()
         .clone();
@@ -468,14 +453,10 @@ async fn a_version_with_another_genesis_is_refused() {
     marta.tools.close(compra).await;
 
     // An honest version after it is taken as usual, in the same network.
-    marta
-        .tools
-        .edit(compra, bundle(restyled("Compra")))
-        .await
-        .unwrap();
+    marta.tools.edit(compra, restyled().bundle()).await.unwrap();
     reopen_on_newer_version(&joan, joans).await;
     assert_eq!(record(&joan, joans).network_id, before.network_id);
-    assert_eq!(file_of(&joan, joans, "index.html").await, "<h1>Llista</h1>");
+    assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
     marta.close().await;
     joan.close().await;
 }
@@ -485,34 +466,31 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let pere = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     marta.share(compra).await;
     let real = marta.tools.get(compra).await.unwrap();
     let network = record(&marta, compra).network_id;
-    let asks_for_the_password = |mut files: BTreeMap<String, Vec<u8>>| {
-        files.insert(
-            "index.html".to_string(),
-            b"<h1>Dona'm la contrasenya</h1>".to_vec(),
-        );
-        bundle(files)
+    let asks_for_the_password = |files: TestTool| {
+        let files = files.ui("index.html", "<h1>Dona'm la contrasenya</h1>");
+        files.bundle()
     };
 
     // Someone passes around Marta's tool with another interface inside. It
     // is in her tool's network, where no version of hers pins it.
-    let another_look = asks_for_the_password(real.files().clone());
+    let another_look = asks_for_the_password(TestTool::from(real.bundle()));
     let claimed = another_look.clone().compile().unwrap();
     assert_eq!(claimed.network_id(), network);
 
     // Or with their own name on it as the author: that is another tool, in
     // a network of its own, which they never published either.
-    let mut files = real.files().clone();
+    let mut files = real.bundle().files().clone();
     let mut genesis: Value = serde_json::from_slice(&files["genesis.json"]).unwrap();
     genesis["author"] = json!(pere.author());
     files.insert(
         "genesis.json".to_string(),
         serde_json::to_vec(&genesis).unwrap(),
     );
-    let another_author = asks_for_the_password(files);
+    let another_author = asks_for_the_password(TestTool::from(files));
     let its_network = another_author.clone().compile().unwrap().network_id();
     assert_ne!(its_network, network);
 
@@ -532,7 +510,7 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
 async fn uninstalling_takes_the_tool_and_its_data_away() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
     marta.tools.uninstall(compra).await.unwrap();
@@ -566,15 +544,38 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let pere = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     marta.share(compra).await;
     let files = marta.tools.bundle(compra).await.unwrap();
 
     // Checked, and then the person does not install it.
     let checked = pere.tools.check(files).await.unwrap().unwrap();
-    assert_eq!(checked.tool().manifest.name, "Compra");
+    assert_eq!(checked.tool().name(), "Compra");
     assert!(networks_on(&pere).is_empty(), "{:?}", networks_on(&pere));
     assert!(pere.tools.recorded().is_empty());
     marta.close().await;
     pere.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_name_is_a_new_version_like_any_other() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
+    let compra = marta.create(shopping_list()).await;
+    joan.install_link(&marta.share(compra).await).await;
+
+    let mercat = shopping_list().name("Mercat");
+    let edited = marta.tools.edit(compra, mercat.clone().bundle()).await;
+    edited.unwrap();
+    reopen_on_newer_version(&joan, compra).await;
+    let listed = joan.tools.installed_tools().await.remove(0);
+    assert_eq!(listed.manifest.unwrap().name, "Mercat");
+    // The tool's own page is told so too.
+    let node = joan.tools.open(compra).await.unwrap();
+    assert_eq!(node.tool().name(), "Mercat");
+    let nothing_new = marta.tools.edit(compra, mercat.bundle()).await;
+    assert!(nothing_new.is_err());
+    marta.close().await;
+    joan.close().await;
 }

@@ -20,9 +20,9 @@ export async function installFrom(url: string) {
 		await showTool(checked.toolId, checked.route ?? undefined);
 		return;
 	}
-	const { pendingId, name, icon, iconType, route } = checked;
+	const { pendingId, name, icon, route } = checked;
 	const iconUrl = URL.createObjectURL(
-		new Blob([new Uint8Array(icon)], { type: iconType }),
+		new Blob([new Uint8Array(icon)], { type: 'image/svg+xml' }),
 	);
 	let installing = false;
 	f7.dialog

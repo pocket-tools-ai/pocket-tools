@@ -6,12 +6,13 @@
 
 mod fixtures;
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 use fixtures::whole_logs;
 use serde_json::json;
 use tool::{
-    Author, BundleHash, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp,
+    Author, BundleHash, GenesisNonce, Op, OpHash, RulesHash, Tool, TopicId, WrittenOp,
+    testing::TestTool,
 };
 use tool_store::{
     Database, OwnPreviousOp, ReceivedOp, ReceivedVersionOp, Rejection, RequestState, StoreError,
@@ -45,32 +46,17 @@ fn edited_bundle() -> BundleHash {
     BundleHash::of(b"an edited bundle")
 }
 
-fn list_files(validate: &str, title: &str) -> BTreeMap<String, Vec<u8>> {
-    [
-        (
-            "manifest.json",
-            r#"{ "name": "Llista", "icon": "icon.svg" }"#,
-        ),
-        ("icon.svg", "<svg/>"),
-        ("index.html", title),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "topics/items/ops/add-item/schema.json",
-            r#"{ "type": "object", "required": ["text"] }"#,
-        ),
-        ("topics/items/ops/add-item/validate.js", validate),
-        (
-            "topics/items/ops/remove-item/schema.json",
+fn list(validate: &str, title: &str) -> TestTool {
+    TestTool::new()
+        .ui("index.html", title)
+        .public_topic("items")
+        .op("items", "add-item", r#"{ "type": "object", "required": ["text"] }"#, validate)
+        .op(
+            "items",
+            "remove-item",
             r#"{ "type": "object", "required": ["item"] }"#,
-        ),
-        (
-            "topics/items/ops/remove-item/validate.js",
             "export function validate(op, ctx) { return ctx.get(op.payload.item).type === 'add-item'; }",
-        ),
-    ]
-    .into_iter()
-    .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-    .collect()
+        )
 }
 
 const ANY_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
@@ -79,8 +65,8 @@ const SHORT_TEXT: &str = "export function validate(op) { return op.payload.text.
 /// The list as its author first made it: any text goes.
 fn first() -> Arc<Tool> {
     Arc::new(
-        ToolBundle::new(list_files(ANY_TEXT, "<h1>Hola</h1>"))
-            .unwrap()
+        list(ANY_TEXT, "<h1>Hola</h1>")
+            .bundle()
             .made_by(author(AUTHOR), GenesisNonce::from([0; 16]))
             .compile()
             .unwrap(),
@@ -89,8 +75,8 @@ fn first() -> Arc<Tool> {
 
 fn after(previous: &Tool, validate: &str, title: &str) -> Arc<Tool> {
     Arc::new(
-        ToolBundle::new(list_files(validate, title))
-            .unwrap()
+        list(validate, title)
+            .bundle()
             .as_version_after(previous)
             .compile()
             .unwrap(),
@@ -491,14 +477,14 @@ fn rules_that_were_replaced_do_not_come_back() {
     // The first rules again, as they were: each set of rules has one place
     // in the tool's past, which is how an operation's rules say when it was
     // written. Not even a bundle can be made of it.
-    let came_back = ToolBundle::new(list_files(ANY_TEXT, "<h1>Hola</h1>"))
-        .unwrap()
+    let came_back = list(ANY_TEXT, "<h1>Hola</h1>")
+        .bundle()
         .as_version_after(&stricter())
         .compile();
     assert!(came_back.is_err());
     let again = VersionOp::Version {
         bundle: edited_bundle(),
-        rules: rules(&first()),
+        rules: first().rules_hash(),
         accepts: None,
     };
     store
@@ -536,7 +522,7 @@ fn rules_that_were_replaced_do_not_come_back() {
 fn change_request(hash: &str, by: &str, seq: u64, based_on: &str) -> ReceivedVersionOp {
     let request = VersionOp::ChangeRequest {
         bundle: edited_bundle(),
-        rules: rules(&first()),
+        rules: first().rules_hash(),
         based_on: op_hash(based_on),
     };
     ReceivedVersionOp {
@@ -745,16 +731,10 @@ fn a_topic_type_the_rules_dropped_can_not_be_opened() {
     items(&store);
     drop(store);
 
-    let mut renamed = list_files(ANY_TEXT, "<h1>Hola</h1>");
-    for path in list_files(ANY_TEXT, "").keys() {
-        if let Some(rest) = path.strip_prefix("topics/items/") {
-            let contents = renamed.remove(path).unwrap();
-            renamed.insert(format!("topics/things/{rest}"), contents);
-        }
-    }
     let things = Arc::new(
-        ToolBundle::new(renamed)
-            .unwrap()
+        TestTool::new()
+            .public_topic("things")
+            .bundle()
             .as_version_after(&first())
             .compile()
             .unwrap(),

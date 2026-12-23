@@ -21,12 +21,12 @@ use tool::{
     api::{Access, Member},
 };
 use tool_editor::{
-    Answered, Attempt, AttemptError, Conflict, Draft, DraftError, INSTRUCTIONS, Request, StandIn,
-    StandInError, blank,
+    Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request, StandIn, StandInError,
+    blank,
 };
 use tool_store::{Call, Database};
 
-use crate::tools::{EditOutcome, RequestBundles, Tools, ToolsError, kept_name, off_the_runtime};
+use crate::tools::{EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -40,8 +40,6 @@ pub enum EditorsError {
     Refused(String),
     #[error(transparent)]
     Attempt(#[from] AttemptError),
-    #[error(transparent)]
-    Draft(#[from] DraftError),
     #[error(transparent)]
     StandIn(#[from] StandInError),
     #[error(transparent)]
@@ -181,7 +179,7 @@ struct Attempting {
     attempt: tokio::sync::Mutex<Attempt>,
     dropped: CancellationToken,
     /// What the draft was called meanwhile, which outlasts what the attempt
-    /// does to the manifest.
+    /// calls it.
     renamed: Mutex<Option<String>>,
     rendered: tokio::sync::Mutex<Rendered>,
 }
@@ -249,7 +247,7 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 fn tool_name(asked: &str) -> Result<String, EditorsError> {
-    kept_name(asked).ok_or_else(|| EditorsError::Refused("a tool needs a name".to_string()))
+    tool::tool_name(asked).ok_or_else(|| EditorsError::Refused("a tool needs a name".to_string()))
 }
 
 async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
@@ -356,6 +354,7 @@ impl Editors {
                 let RequestBundles { base, requested } = &tried.bundles;
                 let merged = tool_editor::merge(base, running.bundle(), requested);
                 draft = draft.with_files(&merged.files);
+                backend.call_it(&draft.name());
                 // Until its conflicts are resolved it may not compile: it then
                 // runs on the version's rules.
                 if let Ok(next) = compiled(draft.next_version()).await {
@@ -386,16 +385,18 @@ impl Editors {
     }
 
     /// Calls the draft `name`, at once, also while a request runs: what the
-    /// request does to the manifest does not undo it. Gives the name as it
-    /// was kept.
-    pub fn rename(&self, editor_id: &str, name: &str) -> Result<String, EditorsError> {
+    /// request calls it does not undo it. Gives the name as it was kept.
+    pub async fn rename(&self, editor_id: &str, name: &str) -> Result<String, EditorsError> {
         let name = tool_name(name)?;
         let session = self.session(editor_id)?;
-        let mut draft = locked(&session.draft);
-        Arc::make_mut(&mut draft).rename(&name)?;
-        if let Some(attempting) = locked(&session.attempting).as_ref() {
-            *locked(&attempting.renamed) = Some(name.clone());
+        {
+            let mut draft = locked(&session.draft);
+            Arc::make_mut(&mut draft).rename(&name);
+            if let Some(attempting) = locked(&session.attempting).as_ref() {
+                *locked(&attempting.renamed) = Some(name.clone());
+            }
         }
+        session.backend.lock().await.call_it(&name);
         Ok(name)
     }
 
@@ -404,14 +405,15 @@ impl Editors {
     pub fn draft_file(&self, editor_id: &str, path: &str) -> Option<Vec<u8>> {
         let session = self.session(editor_id).ok()?;
         let draft = locked(&session.draft).clone();
-        draft.files().files().get(path).cloned()
+        draft.files().ui_file(path).cloned()
     }
 
-    /// One file of the attempt that runs, as a check renders it.
+    /// One of the files of the page of the attempt that runs, as a check
+    /// renders it.
     pub async fn rendered_file(&self, editor_id: &str, path: &str) -> Option<Vec<u8>> {
         let attempting = self.session(editor_id).ok()?.attempting().ok()?;
         let attempt = attempting.attempt.lock().await;
-        attempt.files().files().get(path).cloned()
+        attempt.files().ui_file(path).cloned()
     }
 
     pub fn edited_tool(&self, editor_id: &str) -> Option<NetworkId> {
@@ -494,10 +496,8 @@ impl Editors {
                 EditorsError::Refused("the coding agent is still at work on it".to_string())
             })?;
             let draft = Arc::make_mut(&mut draft);
-            let changed = attempt.commit(draft);
-            if let Some(name) = locked(&attempting.renamed).take() {
-                draft.rename(&name)?;
-            }
+            let renamed = locked(&attempting.renamed).take();
+            let changed = attempt.commit(draft, renamed.as_deref());
             changed.then(|| draft.next_version())
         };
         let changed = next.is_some();

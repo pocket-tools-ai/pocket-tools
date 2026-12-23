@@ -3,15 +3,9 @@
 
 use std::sync::Arc;
 
-use tool::{MANIFEST_PATH, Manifest, Tool, ToolBundle, is_kept_by_the_app};
+use tool::{Tool, ToolBundle, is_kept_by_the_app};
 
-use crate::templates::{self, letter_icon, manifest_file};
-
-#[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
-pub enum DraftError {
-    #[error("the tool's manifest can't be read: {0}")]
-    UnreadableManifest(String),
-}
+use crate::templates::{self, called};
 
 fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
@@ -141,36 +135,19 @@ impl Draft {
         changed
     }
 
-    fn manifest(&self) -> Result<Manifest, DraftError> {
-        let unreadable = |why: String| DraftError::UnreadableManifest(why);
-        let written = self.files.files().get(MANIFEST_PATH);
-        let written =
-            written.ok_or_else(|| unreadable(format!("{MANIFEST_PATH} does not exist")))?;
-        serde_json::from_slice(written).map_err(|why| unreadable(why.to_string()))
-    }
-
-    /// While a change leaves the manifest unreadable, the name the tool had
-    /// when the editor opened on it.
+    /// While what is brought together from two versions leaves its manifest
+    /// unreadable, the one it had when the editor opened on it.
     pub fn name(&self) -> String {
-        self.manifest()
-            .map(|manifest| manifest.name)
-            .unwrap_or_else(|_| self.began.tool().manifest.name.clone())
+        let manifest = self.files.manifest();
+        manifest.map_or_else(
+            || self.began.tool().name().to_string(),
+            |manifest| manifest.name,
+        )
     }
 
-    /// At once: no model is asked. An icon that is still the first letter of
-    /// the old name becomes the first letter of the new one.
-    pub fn rename(&mut self, name: &str) -> Result<(), DraftError> {
-        let mut manifest = self.manifest()?;
-        let mut files = self.files.files().clone();
-        if files.get(&manifest.icon).map(Vec::as_slice)
-            == Some(letter_icon(&manifest.name).as_bytes())
-        {
-            files.insert(manifest.icon.clone(), letter_icon(name).into_bytes());
-        }
-        manifest.name = name.to_string();
-        files.insert(MANIFEST_PATH.to_string(), manifest_file(&manifest));
-        self.files = ToolBundle::new(files).expect("every path came from a bundle");
+    /// At once: no model is asked.
+    pub fn rename(&mut self, name: &str) {
+        self.files = called(self.files.clone(), name);
         self.placeholder_name = false;
-        Ok(())
     }
 }

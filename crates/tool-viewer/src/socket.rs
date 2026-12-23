@@ -80,7 +80,7 @@ async fn bridge(socket: WebSocket, state: AppState, bundle: BundleHash) {
     let ready = json!({
         "kind": "ready",
         "tool": node.tool().network_id(),
-        "name": node.tool().manifest.name,
+        "name": node.tool().name(),
     });
     if to_page
         .send(Message::text(ready.to_string()))

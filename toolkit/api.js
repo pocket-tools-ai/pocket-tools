@@ -143,6 +143,10 @@ function toBase64(bytes) {
  */
 export const me = () => call('me');
 
+/** What the tool is called now, for wherever it shows its own name: its
+ * author can change it at any time, without changing its files. */
+export const toolName = () => call('toolName');
+
 /**
  * A URL the tool can show a blob with, for example as an `<img>` source:
  * one it stored, or one an operation names, once it is on this device. One
@@ -260,7 +264,7 @@ export function topicLogs(topicId, onLogs) {
  * Sends a short-lived message to everyone who has the tool open on the topic
  * right now, such as a move while both play, or "typing…". It is never
  * stored and does not reach anyone later: what must last is an operation.
- * `messageType` needs `topics/<topicType>/ephemeral/<messageType>/schema.json`,
+ * `messageType` needs `rules/topics/<topicType>/ephemeral/<messageType>/schema.json`,
  * and the payload must fit it. In a private topic, only members who may write
  * can send. Rejects if it is refused, or weighs more than 4 KB as JSON.
  */

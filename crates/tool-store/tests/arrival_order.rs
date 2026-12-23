@@ -5,11 +5,11 @@
 
 mod fixtures;
 
-use std::collections::BTreeMap;
-
 use fixtures::{author, op_hash, the_tools_author, whole_logs};
 use serde_json::{Value, json};
-use tool::{BlobHash, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp};
+use tool::{
+    BlobHash, GenesisNonce, Op, OpHash, RulesHash, Tool, TopicId, WrittenOp, testing::TestTool,
+};
 use tool_store::{Database, ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
@@ -23,36 +23,24 @@ const STEP: &str = "export function validate(op, ctx) {
 const THANK: &str =
     "export function validate(op, ctx) { return ctx.getLog(op.payload.last, 2).length === 2; }";
 
-fn files(add_item: &str) -> BTreeMap<String, Vec<u8>> {
-    [
-        (
-            "manifest.json",
-            r#"{ "name": "Ordre", "icon": "icon.svg" }"#,
-        ),
-        ("icon.svg", "<svg/>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
-        ("topics/items/ops/add-item/schema.json", SCHEMA),
-        ("topics/items/ops/add-item/validate.js", add_item),
-        ("topics/items/ops/step/schema.json", SCHEMA),
-        ("topics/items/ops/step/validate.js", STEP),
-        ("topics/items/ops/thank/schema.json", SCHEMA),
-        ("topics/items/ops/thank/validate.js", THANK),
-    ]
-    .into_iter()
-    .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-    .collect()
+fn list(add_item: &str) -> TestTool {
+    TestTool::new()
+        .public_topic("items")
+        .op("items", "add-item", SCHEMA, add_item)
+        .op("items", "step", SCHEMA, STEP)
+        .op("items", "thank", SCHEMA, THANK)
 }
 
 /// A tool that began taking any text, and its next version, which takes
 /// only short ones.
 fn versions() -> (Tool, Tool) {
-    let first = ToolBundle::new(files(ANY_TEXT))
-        .unwrap()
+    let first = list(ANY_TEXT)
+        .bundle()
         .made_by(the_tools_author(), GenesisNonce::from([0; 16]))
         .compile()
         .unwrap();
-    let stricter = ToolBundle::new(files(SHORT_TEXT))
-        .unwrap()
+    let stricter = list(SHORT_TEXT)
+        .bundle()
         .as_version_after(&first)
         .compile()
         .unwrap();

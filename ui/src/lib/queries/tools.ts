@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/svelte-query';
 
 import { type InstalledTool, commands } from '../bindings';
 import { m } from '../paraglide/messages.js';
-import { toolFileUrl } from '../tool-files';
+import { toolIconUrl } from '../tool-files';
 import { keys } from './keys';
 
 export interface Tool {
@@ -14,7 +14,7 @@ export interface Tool {
 
 function shown({ id, manifest }: Pick<InstalledTool, 'id' | 'manifest'>): Tool {
 	if (!manifest) return { id, name: m.tool_broken() };
-	return { id, name: manifest.name, iconUrl: toolFileUrl(id, manifest.icon) };
+	return { id, name: manifest.name, iconUrl: toolIconUrl(id, manifest.icon) };
 }
 
 export const toolQueries = {

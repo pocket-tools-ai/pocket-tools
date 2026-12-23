@@ -2,32 +2,22 @@
 //! earlier rules its bundle carries: what was written under them is still
 //! judged by them.
 
-use std::collections::BTreeMap;
-
 use serde_json::json;
 use tool::{
     Author, Genesis, GenesisNonce, HISTORY_DIR, NetworkId, NoContext, ProblemKind, RulesHash, Tool,
-    ToolBundle, ToolError, WrittenOp,
+    ToolBundle, ToolError, WrittenOp, testing::TestTool,
 };
 
-fn list_files(validate: &str) -> BTreeMap<String, Vec<u8>> {
-    [
-        (
-            "manifest.json",
-            r#"{ "name": "Llista", "icon": "icon.svg" }"#,
-        ),
-        ("icon.svg", "<svg/>"),
-        ("index.html", "<h1>Hola</h1>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "topics/items/ops/add-item/schema.json",
+fn list(validate: &str) -> TestTool {
+    TestTool::new()
+        .ui("index.html", "<h1>Hola</h1>")
+        .public_topic("items")
+        .op(
+            "items",
+            "add-item",
             r#"{ "type": "object", "required": ["text"] }"#,
-        ),
-        ("topics/items/ops/add-item/validate.js", validate),
-    ]
-    .into_iter()
-    .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-    .collect()
+            validate,
+        )
 }
 
 const ANY_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
@@ -42,16 +32,12 @@ fn nonce() -> GenesisNonce {
 }
 
 /// The bundle a tool begins as.
-fn authored(files: BTreeMap<String, Vec<u8>>) -> Tool {
+fn authored(files: TestTool) -> Tool {
     made_by(author(), nonce(), files)
 }
 
-fn made_by(author: Author, nonce: GenesisNonce, files: BTreeMap<String, Vec<u8>>) -> Tool {
-    ToolBundle::new(files)
-        .unwrap()
-        .made_by(author, nonce)
-        .compile()
-        .unwrap()
+fn made_by(author: Author, nonce: GenesisNonce, files: TestTool) -> Tool {
+    files.bundle().made_by(author, nonce).compile().unwrap()
 }
 
 fn add_item(text: &str, rules: RulesHash) -> WrittenOp {
@@ -66,66 +52,57 @@ fn add_item(text: &str, rules: RulesHash) -> WrittenOp {
 
 #[test]
 fn a_tool_is_named_after_its_genesis() {
-    let first = authored(list_files(ANY_TEXT));
+    let first = authored(list(ANY_TEXT));
     let genesis = Genesis {
         author: author(),
         nonce: nonce(),
         rules: first.rules_hash(),
     };
     assert_eq!(first.genesis(), &genesis);
-    // The manifest is left as it was: it is free to change.
-    assert_eq!(
-        first.files()["manifest.json"],
-        list_files(ANY_TEXT)["manifest.json"]
-    );
     assert_eq!(first.network_id(), genesis.network_id());
     // However its file is spelled.
-    let mut respelled = first.files().clone();
+    let mut respelled = first.bundle().files().clone();
     respelled.insert(
         "genesis.json".to_string(),
         serde_json::to_vec(&genesis).unwrap(),
     );
-    assert_ne!(respelled["genesis.json"], first.files()["genesis.json"]);
+    assert_ne!(
+        respelled["genesis.json"],
+        first.bundle().files()["genesis.json"]
+    );
     let respelled = ToolBundle::new(respelled).unwrap().compile().unwrap();
     assert_eq!(respelled.network_id(), first.network_id());
     assert_ne!(
         first.network_id(),
-        NetworkId::of(&first.files()["genesis.json"])
+        NetworkId::of(&first.bundle().files()["genesis.json"])
     );
 
     // Every later version carries the genesis as it was written, so it is in
     // the tool's network whatever else its files say.
-    let mut renamed = list_files(SHORT_TEXT);
-    renamed.insert(
-        "manifest.json".to_string(),
-        br#"{ "name": "Compra", "icon": "icon.svg" }"#.to_vec(),
-    );
-    let stricter = ToolBundle::new(renamed)
-        .unwrap()
+    let stricter = list(SHORT_TEXT)
+        .bundle()
         .as_version_after(&first)
         .compile()
         .unwrap();
     assert_eq!(
-        stricter.files()["genesis.json"],
-        first.files()["genesis.json"]
+        stricter.bundle().files()["genesis.json"],
+        first.bundle().files()["genesis.json"]
     );
     assert_eq!(stricter.genesis(), &genesis);
-    assert_eq!(stricter.manifest.name, "Compra");
     assert_eq!(first.network_id(), stricter.network_id());
     assert_eq!(first.versions_topic_id(), stricter.versions_topic_id());
     assert_ne!(first.rules_hash(), stricter.rules_hash());
 
     // Another author, another nonce or other rules to begin with make
     // another tool, in a network of its own.
-    let someone_elses = made_by(Author::from([0xef; 32]), nonce(), list_files(ANY_TEXT));
-    let other_nonce = made_by(author(), GenesisNonce::from([0; 16]), list_files(ANY_TEXT));
-    let other_rules = made_by(author(), nonce(), list_files(SHORT_TEXT));
+    let someone_elses = made_by(Author::from([0xef; 32]), nonce(), list(ANY_TEXT));
+    let other_nonce = made_by(author(), GenesisNonce::from([0; 16]), list(ANY_TEXT));
+    let other_rules = made_by(author(), nonce(), list(SHORT_TEXT));
     for other in [&someone_elses, &other_nonce, &other_rules] {
         assert_ne!(other.network_id(), first.network_id());
     }
     // The same genesis with another look is the same tool.
-    let mut restyled = list_files(ANY_TEXT);
-    restyled.insert("index.html".to_string(), b"<h1>Llista</h1>".to_vec());
+    let restyled = list(ANY_TEXT).ui("index.html", "<h1>Llista</h1>");
     assert_eq!(
         made_by(author(), nonce(), restyled).network_id(),
         first.network_id()
@@ -134,7 +111,7 @@ fn a_tool_is_named_after_its_genesis() {
 
 #[test]
 fn files_without_a_genesis_are_not_a_tool() {
-    let nobodys = ToolBundle::new(list_files(ANY_TEXT)).unwrap().compile();
+    let nobodys = list(ANY_TEXT).bundle().compile();
     let Err(ToolError(problems)) = nobodys else {
         panic!("files nobody made a tool of compiled");
     };
@@ -149,16 +126,16 @@ fn files_without_a_genesis_are_not_a_tool() {
 
 #[test]
 fn a_genesis_is_whole_and_holds_for_the_bundle() {
-    let first = authored(list_files(ANY_TEXT));
+    let first = authored(list(ANY_TEXT));
     let rules = first.rules_hash().to_string();
     let (author, nonce) = (author(), nonce());
-    let refused = |genesis: String, files: BTreeMap<String, Vec<u8>>| {
-        let mut files = files;
-        files.insert("genesis.json".to_string(), genesis.clone().into_bytes());
-        match ToolBundle::new(files).unwrap().compile() {
-            Err(ToolError(problems)) => problems[0].kind.clone(),
-            Ok(_) => panic!("{genesis} should not make a tool"),
-        }
+    let refused = |genesis: String, tool: TestTool| match tool
+        .file("genesis.json", &genesis)
+        .bundle()
+        .compile()
+    {
+        Err(ToolError(problems)) => problems[0].kind.clone(),
+        Ok(_) => panic!("{genesis} should not make a tool"),
     };
     for genesis in [
         // Too short, not lowercase, a part missing, a part too many.
@@ -170,7 +147,7 @@ fn a_genesis_is_whole_and_holds_for_the_bundle() {
         format!(r#"{{ "author": "{author}", "nonce": "{nonce}", "rules": "{nonce}" }}"#),
     ] {
         assert_eq!(
-            refused(genesis, list_files(ANY_TEXT)),
+            refused(genesis, list(ANY_TEXT)),
             ProblemKind::InvalidGenesis
         );
     }
@@ -181,7 +158,7 @@ fn a_genesis_is_whole_and_holds_for_the_bundle() {
         ),
     ] {
         assert!(matches!(
-            refused(genesis, list_files(ANY_TEXT)),
+            refused(genesis, list(ANY_TEXT)),
             ProblemKind::InvalidJson(_)
         ));
     }
@@ -189,16 +166,16 @@ fn a_genesis_is_whole_and_holds_for_the_bundle() {
     // today's, or among the earlier ones it carries.
     let sound = format!(r#"{{ "author": "{author}", "nonce": "{nonce}", "rules": "{rules}" }}"#);
     assert_eq!(
-        refused(sound, list_files(SHORT_TEXT)),
+        refused(sound, list(SHORT_TEXT)),
         ProblemKind::GenesisRulesMissing
     );
 }
 
 #[test]
 fn a_clone_is_a_tool_of_its_own() {
-    let first = authored(list_files(ANY_TEXT));
-    let stricter = ToolBundle::new(list_files(SHORT_TEXT))
-        .unwrap()
+    let first = authored(list(ANY_TEXT));
+    let stricter = list(SHORT_TEXT)
+        .bundle()
         .as_version_after(&first)
         .compile()
         .unwrap();
@@ -217,6 +194,7 @@ fn a_clone_is_a_tool_of_its_own() {
     assert_eq!(genesis.rules, stricter.rules_hash());
     assert!(
         !clone
+            .bundle()
             .files()
             .keys()
             .any(|path| path.starts_with(HISTORY_DIR))
@@ -226,14 +204,13 @@ fn a_clone_is_a_tool_of_its_own() {
 
 #[test]
 fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
-    let first = authored(list_files(ANY_TEXT));
+    let first = authored(list(ANY_TEXT));
     let first_rules = first.rules_hash();
 
     // A new look: same rules, nothing to keep.
-    let mut restyled = list_files(ANY_TEXT);
-    restyled.insert("index.html".to_string(), b"<h1>Llista</h1>".to_vec());
-    let second = ToolBundle::new(restyled)
-        .unwrap()
+    let restyled = list(ANY_TEXT).ui("index.html", "<h1>Llista</h1>");
+    let second = restyled
+        .bundle()
         .as_version_after(&first)
         .compile()
         .unwrap();
@@ -241,21 +218,22 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
     assert_eq!(second.rules_hash(), first.rules_hash());
     assert!(
         !second
+            .bundle()
             .files()
             .keys()
             .any(|path| path.starts_with(HISTORY_DIR))
     );
 
     // New rules: the ones before are kept, under their hash.
-    let third = ToolBundle::new(list_files(SHORT_TEXT))
-        .unwrap()
+    let third = list(SHORT_TEXT)
+        .bundle()
         .as_version_after(&second)
         .compile()
         .unwrap();
     assert_eq!(third.genesis(), first.genesis());
     assert!(third.rules(&first.rules_hash()).is_some());
     assert!(first.rules(&third.rules_hash()).is_none());
-    assert!(third.files().contains_key(&format!(
+    assert!(third.bundle().files().contains_key(&format!(
         "history/{first_rules}/topics/items/ops/add-item/validate.js"
     )));
 
@@ -280,10 +258,7 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
 
     // Back to the first rules, as they were: each set of rules has one
     // place in the tool's past, so they can't be today's again.
-    let came_back = ToolBundle::new(list_files(ANY_TEXT))
-        .unwrap()
-        .as_version_after(&third)
-        .compile();
+    let came_back = list(ANY_TEXT).bundle().as_version_after(&third).compile();
     assert!(
         matches!(&came_back, Err(ToolError(problems)) if problems[0].kind == ProblemKind::RulesCameBack),
         "{came_back:?}"
@@ -292,38 +267,31 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
 
 #[test]
 fn the_past_is_not_an_edits_to_write() {
-    let first = authored(list_files(ANY_TEXT));
-    let mut edited = list_files(SHORT_TEXT);
+    let first = authored(list(ANY_TEXT));
     // An edit that brings its own past, and someone else's name on it.
-    edited.insert(
-        format!("history/{}/topics/items/topic.json", "11".repeat(32)),
-        br#"{ "private": true }"#.to_vec(),
-    );
-    edited.insert(
-        "genesis.json".to_string(),
-        format!(
-            r#"{{ "author": "{}", "nonce": "{}", "rules": "{}" }}"#,
-            "ef".repeat(32),
-            "00".repeat(16),
-            "11".repeat(32)
+    let edited = list(SHORT_TEXT)
+        .file(
+            &format!("history/{}/topics/items/topic.json", "11".repeat(32)),
+            r#"{ "private": true }"#,
         )
-        .into_bytes(),
-    );
-    let next = ToolBundle::new(edited)
-        .unwrap()
-        .as_version_after(&first)
-        .compile()
-        .unwrap();
+        .file(
+            "genesis.json",
+            format!(
+                r#"{{ "author": "{}", "nonce": "{}", "rules": "{}" }}"#,
+                "ef".repeat(32),
+                "00".repeat(16),
+                "11".repeat(32)
+            ),
+        );
+    let next = edited.bundle().as_version_after(&first).compile().unwrap();
     assert_eq!(next.genesis(), first.genesis());
     assert!(next.rules(&first.rules_hash()).is_some());
 }
 
 #[test]
 fn earlier_rules_must_hash_to_their_folders_name() {
-    let first = authored(list_files(ANY_TEXT));
-    let next = ToolBundle::new(list_files(SHORT_TEXT))
-        .unwrap()
-        .as_version_after(&first);
+    let first = authored(list(ANY_TEXT));
+    let next = list(SHORT_TEXT).bundle().as_version_after(&first);
     let mut files = next.files().clone();
     let first_rules = first.rules_hash().to_string();
     files.insert(
@@ -347,16 +315,9 @@ fn earlier_rules_must_hash_to_their_folders_name() {
 
 #[test]
 fn a_topic_type_stays_public_or_private() {
-    let first = authored(list_files(ANY_TEXT));
-    let mut made_private = list_files(SHORT_TEXT);
-    made_private.insert(
-        "topics/items/topic.json".to_string(),
-        br#"{ "private": true }"#.to_vec(),
-    );
-    let refused = ToolBundle::new(made_private)
-        .unwrap()
-        .as_version_after(&first)
-        .compile();
+    let first = authored(list(ANY_TEXT));
+    let made_private = TestTool::new().private_topic("items");
+    let refused = made_private.bundle().as_version_after(&first).compile();
     assert!(
         matches!(&refused, Err(ToolError(problems)) if problems[0].kind == ProblemKind::PrivacyChanged("public")),
         "{refused:?}"
@@ -364,16 +325,9 @@ fn a_topic_type_stays_public_or_private() {
     // A type the new rules drop names no topics any more, as if it never
     // was; what was written in them is still judged by the rules it was
     // written under.
-    let mut renamed = list_files(ANY_TEXT);
-    for path in list_files(ANY_TEXT)
-        .keys()
-        .filter(|path| path.starts_with("topics/items/"))
-    {
-        let contents = renamed.remove(path).unwrap();
-        renamed.insert(path.replace("topics/items/", "topics/things/"), contents);
-    }
-    let next = ToolBundle::new(renamed)
-        .unwrap()
+    let next = TestTool::new()
+        .public_topic("things")
+        .bundle()
         .as_version_after(&first)
         .compile()
         .unwrap();
@@ -390,26 +344,15 @@ fn a_topic_type_stays_public_or_private() {
 
 #[test]
 fn a_tool_that_began_with_no_topics_can_get_one() {
-    let without_topics: BTreeMap<String, Vec<u8>> = list_files(ANY_TEXT)
-        .into_iter()
-        .filter(|(path, _)| !path.starts_with("topics/"))
-        .collect();
-    let page = authored(without_topics.clone());
+    let page = authored(TestTool::new().ui("index.html", "<h1>Hola</h1>"));
     assert!(page.topic_types.is_empty());
 
     // Its look can still change.
-    let mut restyled = without_topics;
-    restyled.insert("index.html".to_string(), b"<h1>Llista</h1>".to_vec());
-    let restyled = ToolBundle::new(restyled)
-        .unwrap()
-        .as_version_after(&page)
-        .compile()
-        .unwrap();
+    let restyled = TestTool::new().ui("index.html", "<h1>Llista</h1>");
+    let restyled = restyled.bundle().as_version_after(&page).compile().unwrap();
     assert_eq!(restyled.genesis(), page.genesis());
 
-    let with_a_topic = ToolBundle::new(list_files(ANY_TEXT))
-        .unwrap()
-        .as_version_after(&page);
+    let with_a_topic = list(ANY_TEXT).bundle().as_version_after(&page);
     assert!(
         with_a_topic
             .files()
@@ -428,14 +371,14 @@ fn a_tool_that_began_with_no_topics_can_get_one() {
 
     // Nothing is written under no topics, so it may go back to none, and
     // on to other topics after that.
-    let none_again = ToolBundle::new(restyled.files().clone())
+    let none_again = ToolBundle::new(restyled.bundle().files().clone())
         .unwrap()
         .as_version_after(&with_a_topic)
         .compile()
         .unwrap();
     assert!(none_again.topic_types.is_empty());
-    let other_topics = ToolBundle::new(list_files(SHORT_TEXT))
-        .unwrap()
+    let other_topics = list(SHORT_TEXT)
+        .bundle()
         .as_version_after(&none_again)
         .compile()
         .unwrap();
@@ -443,8 +386,8 @@ fn a_tool_that_began_with_no_topics_can_get_one() {
         assert!(other_topics.rules(&earlier).is_some());
     }
     // The topics it had still can't come back.
-    let Err(ToolError(problems)) = ToolBundle::new(list_files(ANY_TEXT))
-        .unwrap()
+    let Err(ToolError(problems)) = list(ANY_TEXT)
+        .bundle()
         .as_version_after(&other_topics)
         .compile()
     else {
@@ -455,15 +398,13 @@ fn a_tool_that_began_with_no_topics_can_get_one() {
 
 #[test]
 fn every_tool_carries_the_rules_of_no_topics() {
-    let list = authored(list_files(ANY_TEXT));
+    let list = authored(list(ANY_TEXT));
     assert!(
         list.rules(&RulesHash::of_no_files())
             .is_some_and(|none| none.is_empty())
     );
-    let mut nothing = list_files(ANY_TEXT);
-    nothing.retain(|path, _| !path.starts_with("topics/"));
-    let topicless = ToolBundle::new(nothing)
-        .unwrap()
+    let topicless = TestTool::new()
+        .bundle()
         .as_version_after(&list)
         .compile()
         .unwrap();

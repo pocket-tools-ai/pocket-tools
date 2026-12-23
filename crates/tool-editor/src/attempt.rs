@@ -11,7 +11,7 @@ use crate::{
     draft::{Began, Draft},
     merge::Conflict,
     render::PageShown,
-    templates::{self, Template},
+    templates::{self, Template, called},
     text::{self, OwnPath, TextError},
 };
 
@@ -62,6 +62,8 @@ pub enum AttemptError {
 pub struct Attempt {
     mode: Mode,
     files: ToolBundle,
+    /// What the draft was called when the request began.
+    was_called: String,
     /// Nothing changed since the check last passed, or since the request
     /// began.
     checked: bool,
@@ -154,14 +156,11 @@ fn started_from_template(
     if !templates::is_blank(blank) {
         return Err(AttemptError::NoLongerBlank);
     }
-    let mut files = template.files();
-    for naming in templates::NAMING {
-        match blank.files().get(naming) {
-            Some(kept) => files.insert(naming.to_string(), kept.clone()),
-            None => files.remove(naming),
-        };
-    }
-    Ok(ToolBundle::new(files).expect("a template's paths are plain"))
+    let named = blank.manifest().expect("a blank tool has its manifest");
+    let icon = blank.icon().expect("a blank tool has its icon");
+    let icon = String::from_utf8_lossy(icon).into_owned();
+    let files = ToolBundle::new(template.files()).expect("a template's paths are plain");
+    Ok(files.with_name(&named.name).with_icon(icon))
 }
 
 impl Attempt {
@@ -172,6 +171,7 @@ impl Attempt {
         let attempt = Attempt {
             mode: request.mode(),
             files: draft.files().clone(),
+            was_called: draft.name(),
             checked: true,
             began: draft.began.clone(),
         };
@@ -271,10 +271,21 @@ impl Attempt {
         Ok((!self.checked).then(|| format!("{CHECK_FAILS}\n{told}")))
     }
 
-    /// The request finished: its files become the draft's. Says whether the
-    /// draft is other than before.
-    pub fn commit(&self, draft: &mut Draft) -> bool {
-        draft.becomes(self.files.clone())
+    /// The request finished: its files become the draft's, called `renamed`
+    /// if the person called the draft that meanwhile, whatever the request
+    /// calls it. Says whether the draft is other than before.
+    pub fn commit(&self, draft: &mut Draft, renamed: Option<&str>) -> bool {
+        let named = self.files.manifest().map(|manifest| manifest.name);
+        let mut files = self.files.clone();
+        // A name the model gave is only a file it wrote: the letter follows
+        // it here.
+        if let Some(name) = named.filter(|name| *name != self.was_called) {
+            files = called(files.with_name(&self.was_called), &name);
+        }
+        if let Some(name) = renamed {
+            files = called(files, name);
+        }
+        draft.becomes(files)
     }
 }
 

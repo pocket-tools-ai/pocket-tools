@@ -2,8 +2,7 @@
 //! they have, and the clone is a tool of their own from then on.
 
 use crate::tools::test_device::{
-    Device, MemRelay, add_item, bundle, file_of, items, record, restyled, shopping_list,
-    until_items,
+    Device, MemRelay, add_item, items, page_of, record, restyled, shopping_list, until_items,
 };
 
 #[tokio::test(flavor = "multi_thread")]
@@ -12,7 +11,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let pere = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let joans = joan.install_link(&marta.share(compra).await).await;
     add_item(&marta, compra, "pomes").await;
     add_item(&joan, joans, "pa").await;
@@ -29,11 +28,11 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
         .unwrap();
     assert_ne!(clone, joans);
     let cloned = joan.tools.get(clone).await.unwrap();
-    assert_eq!(cloned.manifest.name, "La meva compra");
     assert_eq!(
-        file_of(&joan, clone, "index.html").await,
-        file_of(&joan, joans, "index.html").await
+        joan.tools.get(clone).await.unwrap().name(),
+        "La meva compra"
     );
+    assert_eq!(page_of(&joan, clone).await, page_of(&joan, joans).await);
     // It is Joan's, in a network of its own.
     assert_eq!(cloned.genesis().author, joans_key);
     let its_record = record(&joan, clone);
@@ -51,12 +50,9 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     // publishes versions of it and shares it.
     add_item(&joan, clone, "sal").await;
     joan.tools.close(clone).await;
-    joan.tools
-        .edit(clone, bundle(restyled("La meva compra")))
-        .await
-        .unwrap();
+    joan.tools.edit(clone, restyled().bundle()).await.unwrap();
     let peres = pere.install_link(&joan.share(clone).await).await;
-    assert_eq!(file_of(&pere, peres, "index.html").await, "<h1>Llista</h1>");
+    assert_eq!(page_of(&pere, peres).await, "<h1>Llista</h1>");
     until_items(&pere, peres, &[(joans_key, "sal")]).await;
 
     // An empty name is no name.

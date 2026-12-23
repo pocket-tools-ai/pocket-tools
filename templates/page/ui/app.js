@@ -1,8 +1,8 @@
-import { offerApp, readOnly } from './__api.js';
+import { offerApp, readOnly, toolName } from './__api.js';
 
-const manifest = await (await fetch('manifest.json')).json();
-document.title = manifest.name;
-document.getElementById('title').textContent = manifest.name;
+const name = await toolName();
+document.title = name;
+document.getElementById('title').textContent = name;
 // Opened from its link on the web, where only looking is possible: the
 // bar along the bottom says so, and tapping it offers the app.
 const readOnlyBar = document.getElementById('read-only');

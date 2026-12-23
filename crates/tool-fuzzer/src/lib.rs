@@ -29,7 +29,7 @@ pub struct Finding {
     /// Named as `Kind` and `tool::ProblemKind` name it.
     pub kind: String,
     /// A file inside the tool, or the folder of an operation type such as
-    /// `topics/polls/ops/vote`.
+    /// `rules/topics/polls/ops/vote`.
     pub at: String,
     pub message: String,
 }
@@ -128,7 +128,7 @@ pub fn run(tool: &Tool, seed: u32) -> Findings {
                 .or_default()
                 .push(Rules {
                     op_type: op_type.as_str(),
-                    folder: format!("topics/{topic_type}/ops/{op_type}"),
+                    folder: declared.folder.clone(),
                     schema: &declared.schema,
                     too_large: too_large(declared.schema.json()),
                 });

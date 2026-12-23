@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use include_dir::{Dir, DirEntry, include_dir};
-use tool::{MANIFEST_PATH, Manifest, ToolBundle};
+use tool::ToolBundle;
 
 static TEMPLATES: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../templates");
 
@@ -35,14 +35,10 @@ impl Template {
     }
 }
 
-/// What a tool is before anything was asked of it: a name, an icon with its
-/// first letter, and a page that shows the name. The first change request
+/// What a tool is before anything was asked of it: a name, an icon with the first
+/// letter, and a page that shows the name. The first change request
 /// starts it from one of the others.
 const BLANK: &str = "blank";
-const ICON: &str = "icon.svg";
-/// The files that say what the tool is called, which starting from a
-/// template keeps.
-pub(crate) const NAMING: [&str; 2] = [MANIFEST_PATH, ICON];
 /// Where the blank template's icon has the first letter of the tool's name.
 const LETTER: &str = "{letter}";
 
@@ -86,38 +82,42 @@ pub(crate) fn letter_icon(name: &str) -> String {
         .take(1)
         .flat_map(char::to_uppercase)
         .collect();
-    let blank = files_in(BLANK).expect("the app carries the blank template");
-    String::from_utf8_lossy(&blank[ICON]).replace(LETTER, &escaped(&letter))
+    let blank = blank_as_carried();
+    let icon = blank.icon().expect("the blank template has an icon");
+    String::from_utf8_lossy(icon).replace(LETTER, &escaped(&letter))
 }
 
-pub(crate) fn manifest_file(manifest: &Manifest) -> Vec<u8> {
-    let written = serde_json::to_string_pretty(manifest).expect("a manifest is plain JSON");
-    format!("{written}\n").into_bytes()
+fn blank_as_carried() -> ToolBundle {
+    let files = files_in(BLANK).expect("the app carries the blank template");
+    ToolBundle::new(files).expect("its paths are plain")
 }
 
 /// The files a new tool called `name` begins with.
 pub fn blank(name: &str) -> ToolBundle {
-    let mut files = files_in(BLANK).expect("the app carries the blank template");
-    let manifest = Manifest {
-        name: name.to_string(),
-        icon: ICON.to_string(),
-    };
-    files.insert(MANIFEST_PATH.to_string(), manifest_file(&manifest));
-    files.insert(ICON.to_string(), letter_icon(name).into_bytes());
-    ToolBundle::new(files).expect("its paths are plain")
+    blank_as_carried()
+        .with_name(name)
+        .with_icon(letter_icon(name))
 }
 
 /// Whether nothing was made of the tool yet, whatever it was named since.
 pub(crate) fn is_blank(files: &ToolBundle) -> bool {
-    let made = |files: &ToolBundle| -> Vec<(String, Vec<u8>)> {
+    // Its name and its icon, the first letter of it, are whatever it is called.
+    let unnamed = |files: ToolBundle| files.with_name("").with_icon(String::new());
+    unnamed(files.clone()) == unnamed(blank_as_carried())
+}
+
+/// The files with the tool called `name`. An icon that is the first letter of
+/// what it was called becomes the first letter of this.
+pub(crate) fn called(files: ToolBundle, name: &str) -> ToolBundle {
+    let was = files.manifest().map(|was| letter_icon(&was.name));
+    let has_its_letter =
+        was.is_some_and(|was| files.icon().map(Vec::as_slice) == Some(was.as_bytes()));
+    let files = files.with_name(name);
+    if has_its_letter {
+        files.with_icon(letter_icon(name))
+    } else {
         files
-            .files()
-            .iter()
-            .filter(|(path, _)| !NAMING.contains(&path.as_str()))
-            .map(|(path, contents)| (path.clone(), contents.clone()))
-            .collect()
-    };
-    made(files) == made(&blank(""))
+    }
 }
 
 #[cfg(test)]

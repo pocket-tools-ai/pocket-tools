@@ -19,7 +19,7 @@ use p2panda_core::Body;
 use reqwest::StatusCode;
 use serde_json::json;
 use supabase_relay::{BlobRefusal, Supabase, SupabaseError};
-use tool::{Author, BlobHash, GenesisNonce, NetworkId, Tool, ToolBundle, TopicId};
+use tool::{Author, BlobHash, GenesisNonce, NetworkId, Tool, TopicId, testing::TestTool};
 use tool_node::{
     Blobs, Credentials, ToolNode, ToolNodeConfig,
     testing::{ops_in, until},
@@ -435,33 +435,19 @@ async fn a_push_longer_than_one_request_is_kept_whole() {
 }
 
 fn list_tool_of(author: Author) -> Arc<Tool> {
-    let files = [
-        (
-            "manifest.json",
-            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-        ),
-        ("icon.svg", "<svg/>"),
-        ("topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "topics/items/ops/add-item/schema.json",
+    let tool = TestTool::new()
+        .public_topic("items")
+        .op(
+            "items",
+            "add-item",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
-        ),
-        (
-            "topics/items/ops/add-item/validate.js",
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
-        ),
-    ];
-    let files = files
-        .into_iter()
-        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-        .collect();
-    Arc::new(
-        ToolBundle::new(files)
-            .unwrap()
+        )
+        .bundle()
             .made_by(author, GenesisNonce::from([0; 16]))
             .compile()
-            .unwrap(),
-    )
+            .unwrap();
+    Arc::new(tool)
 }
 
 /// The list `author` made, on the device with these credentials, kept in

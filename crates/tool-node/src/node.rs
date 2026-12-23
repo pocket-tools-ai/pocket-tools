@@ -239,10 +239,10 @@ impl ToolNode {
         self.store.topics.subscribed()
     }
 
-    /// What the tool's `notify.js` makes of the operation `hash` in
+    /// What the tool's notification makes of the operation `hash` in
     /// `topic_id`, once it is valid here: the topic is followed meanwhile,
     /// so the relay brings it. None for one this device wrote, one in a topic
-    /// it isn't subscribed to, and one `notify.js` passes over or fails on.
+    /// it isn't subscribed to, and one the notification passes over or fails on.
     /// Never resolves while the operation doesn't arrive: the caller sets
     /// how long to wait.
     pub async fn notification_once_valid(
@@ -269,7 +269,7 @@ impl ToolNode {
                 return Ok(match self.store.notification(topic_id, &op, &me)? {
                     Ok(notification) => notification,
                     Err(failed) => {
-                        log::warn!("{} {failed}", self.tool().manifest.name);
+                        log::warn!("{} {failed}", self.tool().name());
                         None
                     }
                 });
@@ -361,7 +361,7 @@ impl ToolNode {
     }
 
     /// What the tool shows as notifications of the operations a log just
-    /// got past the first `known`, as its `notify.js` says, each with the
+    /// got past the first `known`, as its notifications say, each with the
     /// operation's hash, under which it is recorded as shown: none of this
     /// device's own.
     pub fn notifications(
@@ -384,7 +384,7 @@ impl ToolNode {
                     shown.extend(notification.map(|notification| (logged.op.hash, notification)))
                 }
                 // The tool's to fix: the operation stands, unannounced.
-                Err(failed) => log::warn!("{} {failed}", self.tool().manifest.name),
+                Err(failed) => log::warn!("{} {failed}", self.tool().name()),
             }
         }
         Ok(shown)

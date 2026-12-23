@@ -30,7 +30,8 @@ async fn find(
     asked: &Asked<'_>,
 ) -> Option<ShownBlob> {
     match (asked, folder) {
-        (Asked::ToolApi, _) => None,
+        (Asked::ToolApi, _) | (Asked::Blob(_), Folder::Icon(_)) => None,
+        (Asked::File(_), Folder::Icon(tool_id)) => tools.tool_icon(*tool_id).await.map(file),
         (Asked::Blob(hash), Folder::Tool(tool_id)) => tools.tool_blob(*tool_id, hash).await,
         (
             Asked::Blob(hash),
@@ -85,7 +86,7 @@ mod tests {
 
     async fn with_tool() -> (Device, NetworkId) {
         let device = Device::new(&MemRelay::default()).await;
-        let compra = device.create(shopping_list("Compra")).await;
+        let compra = device.create(shopping_list()).await;
         (device, compra)
     }
 
@@ -94,13 +95,21 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    async fn serves_a_tools_own_files() {
+    async fn serves_the_files_of_a_tools_page_and_no_others() {
         let (device, compra) = with_tool().await;
         let response = respond(&device, &format!("/{compra}/index.html")).await;
         assert_eq!(response.status(), StatusCode::OK);
         assert_eq!(response.body().as_slice(), b"<h1>Hola</h1>");
-        let nested = respond(&device, &format!("/{compra}/topics/items/topic.json")).await;
-        assert_eq!(nested.status(), StatusCode::OK);
+        // Its page's alone: what else is in its bundle is not the page's to
+        // read.
+        for path in ["rules/topics/items/topic.json", "genesis.json", "icon.svg"] {
+            let elsewhere = respond(&device, &format!("/{compra}/{path}")).await;
+            assert_eq!(elsewhere.status(), StatusCode::NOT_FOUND);
+        }
+        // The launcher shows its icon, from a folder that has nothing else.
+        let icon = respond(&device, &format!("/{compra}.icon/icon.svg")).await;
+        assert_eq!(icon.body().as_slice(), b"<svg/>");
+        assert_eq!(icon.headers()["content-type"], "image/svg+xml");
         device.close().await;
     }
 

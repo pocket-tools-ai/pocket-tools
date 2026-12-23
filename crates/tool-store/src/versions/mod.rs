@@ -1,6 +1,6 @@
 //! A tool's versions: what its author publishes in the topic every tool has
 //! for them. Each pins a bundle by its hash and states the hash of that
-//! bundle's rules files. Every other operation names the rules it was
+//! bundle's rules. Every other operation names the rules it was
 //! written under, and is validated by them once a version has them.
 //!
 //! Anyone else who has the tool can ask for a change there: a change request

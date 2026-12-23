@@ -1,4 +1,4 @@
-//! What a tool's `notify.js` makes of an operation someone else wrote, shown
+//! What a tool's notification makes of an operation someone else wrote, shown
 //! by the system, unless the person is looking at the very place in the tool
 //! it would open: elsewhere in the tool, it still shows. A phone also shows
 //! them for pushes (`push`). Tapping one opens the tool at the route it
@@ -18,8 +18,8 @@ use crate::{links, tools::Tools};
 pub use asking_where::{AskingWhere, WhereInToolAsked};
 pub use notified_operations::NotifiedOperations;
 
-/// Shows what `notify.js` made of the operation `hash`, unless a push's
-/// handler showed it already.
+/// Shows what the tool's notification made of the operation `hash`, unless a
+/// push's handler showed it already.
 pub async fn show(app: &AppHandle, tool_id: NetworkId, hash: &OpHash, notification: Notification) {
     if !first_to_show(&app.state::<NotifiedOperations>(), hash).await
         || on_screen(app, tool_id, notification.route.as_deref()).await

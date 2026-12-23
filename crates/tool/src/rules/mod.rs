@@ -5,7 +5,9 @@ use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
 use sandbox::Script;
 
-use crate::{Genesis, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, TopicId};
+use crate::{
+    Genesis, Icon, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, TopicId,
+};
 
 // Group changes come from p2panda's own group rules, so a tool can react to
 // them (notify) but cannot define what they look like or when they are
@@ -107,18 +109,21 @@ pub struct OpType {
     pub schema: Schema,
     pub validate: Script,
     pub notify: Option<Script>,
+    /// Where its rules are among the tool's files, to say where a problem is.
+    pub folder: String,
 }
 
-/// What a tool's files mean, read once: its manifest, the rules of its topics
+/// What a tool's files mean, read once: the rules of its topics
 /// and the files its interface is made of.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tool {
-    pub manifest: Manifest,
     pub topic_types: BTreeMap<Name, TopicType>,
     // What was written under earlier rules is still judged by them.
     pub(crate) history: BTreeMap<RulesHash, BTreeMap<Name, TopicType>>,
     pub(crate) rules_hash: RulesHash,
     pub(crate) genesis: Genesis,
+    pub(crate) manifest: Manifest,
+    pub(crate) icon: Icon,
     pub(crate) bundle: ToolBundle,
 }
 
@@ -256,8 +261,18 @@ impl Tool {
             })
     }
 
-    pub fn files(&self) -> &BTreeMap<String, Vec<u8>> {
-        self.bundle.files()
+    pub fn name(&self) -> &str {
+        &self.manifest.name
+    }
+
+    pub fn icon(&self) -> &Icon {
+        &self.icon
+    }
+
+    /// One of the files its page is made of, by its path there, such as
+    /// `index.html`: all its frame can load.
+    pub fn ui_file(&self, path: &str) -> Option<&[u8]> {
+        self.bundle.ui_file(path).map(Vec::as_slice)
     }
 
     /// The network the tool's data lives in: named after its genesis, the
@@ -266,6 +281,8 @@ impl Tool {
         self.genesis.network_id()
     }
 
+    /// Its files as written, to keep them, share them or write the next
+    /// version from them. What they mean is asked of the tool.
     pub fn bundle(&self) -> &ToolBundle {
         &self.bundle
     }

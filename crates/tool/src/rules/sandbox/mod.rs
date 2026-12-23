@@ -18,7 +18,7 @@ pub struct Limits {
 
 /// Every peer must reach the same verdict on the same operation, so these are
 /// part of the protocol: changing them splits old and new app versions.
-/// `notify.js` runs within the same.
+/// A notification runs within the same.
 pub(crate) const VALIDATE_LIMITS: Limits = Limits {
     steps: 2_000,
     memory_bytes: 32 * 1024 * 1024,
@@ -101,7 +101,7 @@ impl TopicContext for NoContext {
     }
 }
 
-/// A `validate.js` or `notify.js`, parsed once into bytecode that every call
+/// A `validate.js` or a notification, parsed once into bytecode that every call
 /// runs in a fresh, limited runtime.
 #[derive(Clone)]
 pub struct Script {

@@ -2,45 +2,18 @@
 //! opens her tool, live, with what she writes arriving as she writes it, and
 //! nothing written from here.
 
-use std::{collections::BTreeMap, net::SocketAddr, sync::Arc, time::Duration};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::net::TcpStream;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
-use tool::{BundleHash, GenesisNonce, Tool, ToolBundle, TopicId};
+use tool::{BundleHash, GenesisNonce, Tool, TopicId, testing::TestTool};
 use tool_node::{
     Blobs, Credentials, ToolNode, ToolNodeConfig,
     testing::{MemRelay, until},
 };
 use tool_viewer::{Config, Limits, NEEDS_THE_APP, Viewers, router};
-
-const FILES: [(&str, &str); 9] = [
-    (
-        "manifest.json",
-        r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-    ),
-    ("icon.svg", "<svg/>"),
-    ("index.html", "<h1>Compra</h1>"),
-    ("topics/items/topic.json", r#"{ "private": false }"#),
-    (
-        "topics/items/ops/add-item/schema.json",
-        r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
-    ),
-    (
-        "topics/items/ops/add-item/validate.js",
-        "export function validate(op) { return op.payload.text.trim().length > 0; }",
-    ),
-    ("topics/secrets/topic.json", r#"{ "private": true }"#),
-    (
-        "topics/secrets/ops/add-item/schema.json",
-        r#"{ "type": "object" }"#,
-    ),
-    (
-        "topics/secrets/ops/add-item/validate.js",
-        "export function validate() { return true; }",
-    ),
-];
 
 /// Marta's shopping list, on her device.
 struct Martas {
@@ -51,13 +24,25 @@ struct Martas {
 }
 
 fn list_of(credentials: &Credentials) -> Arc<Tool> {
-    let files: BTreeMap<String, Vec<u8>> = FILES
-        .into_iter()
-        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-        .collect();
     let author = tool_node::author(&credentials.verifying_key());
-    let tool = ToolBundle::new(files)
-        .unwrap()
+    let tool = TestTool::new()
+        .name("Compra")
+        .ui("index.html", "<h1>Compra</h1>")
+        .public_topic("items")
+        .op(
+            "items",
+            "add-item",
+            r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
+            "export function validate(op) { return op.payload.text.trim().length > 0; }",
+        )
+        .private_topic("secrets")
+        .op(
+            "secrets",
+            "add-item",
+            r#"{ "type": "object" }"#,
+            "export function validate() { return true; }",
+        )
+        .bundle()
         .made_by(author, GenesisNonce::from([7; 16]))
         .compile()
         .unwrap();

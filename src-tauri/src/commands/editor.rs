@@ -75,7 +75,7 @@ pub async fn rename_draft(
     editor_id: String,
     name: String,
 ) -> Result<Mutated<String>, CommandError> {
-    let renaming = async { editors.rename(&editor_id, &name) };
+    let renaming = async { editors.rename(&editor_id, &name).await };
     editing(&tools, &editors, &editor_id, renaming).await
 }
 

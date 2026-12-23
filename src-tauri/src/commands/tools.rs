@@ -75,8 +75,7 @@ pub async fn show_tool_window(
     #[cfg(desktop)]
     {
         let tool = tools.get(tool_id).await?;
-        let title = &tool.manifest.name;
-        crate::tool_windows::show(&app, tool_id, title, route.as_deref()).await?;
+        crate::tool_windows::show(&app, tool_id, tool.name(), route.as_deref()).await?;
         Ok(true)
     }
     #[cfg(mobile)]
@@ -99,7 +98,6 @@ pub enum Checked {
         pending_id: String,
         name: String,
         icon: Vec<u8>,
-        icon_type: &'static str,
         /// Where in the tool the link points, to show it there.
         route: Option<String>,
     },
@@ -134,16 +132,12 @@ pub async fn check_tool(
         Err(tool_id) => return Ok(Checked::AlreadyInstalled { tool_id, route }),
     };
     let tool = checked.tool();
-    let name = tool.manifest.name.clone();
-    let icon = tool.files()[&tool.manifest.icon].clone();
-    let icon_type = mime_guess::from_path(&tool.manifest.icon)
-        .first_raw()
-        .unwrap_or("image/svg+xml");
+    let name = tool.name().to_string();
+    let icon = tool.icon().as_str().into();
     Ok(Checked::Pending {
         pending_id: pending.keep(checked),
         name,
         icon,
-        icon_type,
         route,
     })
 }
