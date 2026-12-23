@@ -90,7 +90,9 @@ describe('a change someone asks the author for, from editing to everyone having 
 	async function suggest(edit: (app: App) => Promise<void>) {
 		await openEditorAtHome(joan, () => toolAction(joan, 'edit'));
 		await edit(joan);
-		await finishEditing(joan, 'editor-done', 'Proposa el canvi');
+		// Asked who it is for, the second button is the author; a new name can
+		// only be for everyone, and is asked about with a yes or no.
+		await finishEditing(joan, 'editor-done');
 		await joan.page('launcher-page');
 	}
 
