@@ -11,6 +11,11 @@
 //! stranger's, so the author's own side says what changed. It stays open
 //! until `main` has its version, or the author declines it.
 //!
+//! The author's log is enough to follow `main`: it names only versions that
+//! are in it, so taking someone's version in copies it there. It is the same
+//! version, whoever publishes it. Otherwise whoever lacked that person's log
+//! could read nothing the author published from then on.
+//!
 //! The rules of this topic are the app's own, the same for every tool and
 //! every version of it: only the author moves `main` and declines requests,
 //! and only others ask for changes.
@@ -21,16 +26,12 @@ pub mod store;
 use serde::{Deserialize, Serialize};
 use tool::{Author, OpHash, VersionHash};
 
-pub use graph::{Version, VersionGraph};
+pub use graph::{BranchHistory, MAX_PARENTS, Version, VersionGraph};
 pub use store::{VersionsStore, WantedBundle};
 
-/// A version, which anyone publishes in the versions topic.
 pub const VERSION_OP_TYPE: &str = "version";
-/// What the tool's author publishes there to move `main` to a version.
 pub const SET_BRANCH_HEAD_OP_TYPE: &str = "set-branch-head";
-/// What anyone else publishes there to have `main` take a version in.
 pub const CHANGE_REQUEST_OP_TYPE: &str = "change-request";
-/// What the author publishes there to turn a change request down.
 pub const DECLINE_OP_TYPE: &str = "decline";
 
 /// A change someone asks the tool's author for.
@@ -41,11 +42,9 @@ pub struct ChangeRequest {
     /// Who asks.
     pub author: Author,
     pub timestamp: u64,
-    /// What it asks `main` to take in.
     pub version: Version,
-    /// The last version it had in common with `main` before `main` took it
-    /// in, if it did: what it changes is what it changes from this one.
-    pub base: Version,
+    /// What it changes is what differs from this one.
+    pub merge_base: Version,
     /// As this device has seen the author's answers.
     pub state: RequestState,
 }
@@ -60,11 +59,9 @@ pub enum RequestState {
     Declined,
 }
 
-/// A line of versions that moves on: its head is the last.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Branch {
-    /// The tool's, which only its author moves.
     Main,
 }
 
@@ -72,17 +69,16 @@ pub enum Branch {
 /// there says, which is how it travels.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VersionOp {
-    /// Nobody runs it for being here: it is there to be named.
+    /// Nobody runs it until something else names it.
     Version(Version),
-    /// The tool's author moves `main` to a version that comes from the one
-    /// it was at.
+    /// Only from the tool's author, to a descendant of the head before.
     SetBranchHead {
         branch: Branch,
         version: VersionHash,
     },
-    /// Anyone else asks `main` to take a version in.
+    /// From anyone else, for the author to merge into `main`.
     ChangeRequest { version: VersionHash },
-    /// The author turns a change request down.
+    /// Only from the tool's author.
     Decline { change_request: OpHash },
 }
 
@@ -107,10 +103,12 @@ impl VersionOp {
         }
     }
 
-    /// The versions it names, which it waits for.
-    pub fn names(&self) -> &[VersionHash] {
+    /// At most `MAX_PARENTS`, however many it has: one with more is refused.
+    pub fn referenced_versions(&self) -> &[VersionHash] {
         match self {
-            VersionOp::Version(version) => &version.parents,
+            VersionOp::Version(version) => {
+                &version.parents[..version.parents.len().min(MAX_PARENTS)]
+            }
             VersionOp::SetBranchHead { version, .. } | VersionOp::ChangeRequest { version } => {
                 std::slice::from_ref(version)
             }
@@ -129,12 +127,16 @@ pub enum VersionRejection {
     AuthorAsks,
     #[error("it names a version that this device doesn't have")]
     UnknownVersion,
+    #[error("a version comes from one other or puts two together")]
+    TooManyParents,
     #[error("a version its author publishes comes from the one before it")]
-    LeavesMain,
-    #[error("only the tool's author begins it, with a version made from no other")]
-    NotABeginning,
+    NotADescendantOfMain,
+    #[error("only the tool's author publishes a version made from no other")]
+    RootNotByTheAuthor,
+    #[error("the first version of a tool is made from no other")]
+    FirstVersionHasParents,
     #[error("it does not come from any version the tool's author published")]
-    NotFromMain,
+    NotADescendantOfTheFirstVersion,
     #[error("it answers something that is not a waiting change request")]
     AnswersNothing,
     #[error("a tool's first version has the rules its genesis names, and these are others")]

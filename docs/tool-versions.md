@@ -107,9 +107,9 @@ change-request    { "version": <hash of a version> }
 decline           { "change_request": <hash of a change request> }
 ```
 
-A version is known by the hash of those three, the same whoever published
-it. The first one has no parents, and one that puts others together has
-several.
+A version is known by the hash of those three, not by that of the operation
+that carries it: it is the same whoever published it. The first one has no
+parents, and one that puts others together has two, never more.
 
 ```
 1 ── 2 ───────── 3     main
@@ -118,6 +118,10 @@ several.
 
 - **An operation waits for the versions it names**, whoever's log they come
   in. So a version is only judged once all it comes from is here.
+- **The author's log is enough to follow `main`.** It names only versions that
+  are in it: when 3 takes C in, the author's device first copies A, B and C
+  there. Anything else is refused. Otherwise whoever lacked the log C came
+  in could read nothing the author published from then on.
 - **`main` never leaves a version behind**: each one it moves to comes from
   the one it was at. Any other is refused.
 - Only the author publishes a version with no parents. The tool begins with
@@ -282,8 +286,8 @@ They live in `$versions`, next to the versions:
 - **A request is accepted once `main` has its version.** Nothing else says
   so. Otherwise it is open until a decline declines it.
 - So accepting one also accepts any other it comes from.
-- The author publishes versions and declines and doesn't ask; nobody else
-  publishes versions or declines.
+- The author moves `main` and declines, and doesn't ask. Nobody else does
+  either of those.
 
 A request's version is made from the one the device runs. If that version hasn't
 arrived from the author yet, the edit is refused straight away, and the
@@ -306,7 +310,7 @@ into one live list per tool, which the launcher subscribes to:
   how many there are, and so does the **Manage** entry of its menu, which
   opens the tool's **manage page**. Under **Suggested changes** it lists
   one item per open request, newest first, each with what the app can tell from it for
-  sure: when it was sent, which files it touches, and whether it changes
+  sure: when it was sent, which files it changes, and whether it changes
   the rules or was made on an older version. The list
   is live: a request that arrives shows up, and one that is answered goes.
 - **For anyone else, their own newest request** and whether it is waiting,
@@ -329,8 +333,8 @@ can't be opened.
 - The author can keep changing it, by typing or talking, as with any edit.
 - **Accept** publishes the draft as the tool's newest version. As it was
   asked, with nothing published since, `main` moves to the very version it
-  asks for. Otherwise it moves to one made from both, the newest and the
-  one asked for. Everyone who has the tool moves to it the next time they open it, the
+  asks for. If the author changed it, it moves to one made from that. If
+  others were published since, to one made from both. Everyone who has the tool moves to it the next time they open it, the
   person who asked included.
 - **Decline** publishes a `decline` naming the request, and the person who
   asked sees it declined.

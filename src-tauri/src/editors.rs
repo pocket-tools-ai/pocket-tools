@@ -363,8 +363,11 @@ impl Editors {
         let mut draft = Draft::of(running.clone());
         let edits = match change_request {
             Some(tried) => {
-                let RequestBundles { base, requested } = &tried.bundles;
-                let merged = tool_editor::merge(base, running.bundle(), requested);
+                let RequestBundles {
+                    merge_base,
+                    requested,
+                } = &tried.bundles;
+                let merged = tool_editor::merge(merge_base, running.bundle(), requested);
                 draft = draft.with_files(&merged.files);
                 // Until its conflicts are resolved it may not compile: it then
                 // runs on the version's rules.
@@ -458,8 +461,14 @@ impl Editors {
             (Asked::Change { request }, _) => Request::Change(request),
             (Asked::Question { question }, _) => Request::Question(question),
             (Asked::Description, Edits::Request { tried, .. }) => {
-                let RequestBundles { base, requested } = &tried.bundles;
-                Request::Describe { base, requested }
+                let RequestBundles {
+                    merge_base,
+                    requested,
+                } = &tried.bundles;
+                Request::Describe {
+                    base: merge_base,
+                    requested,
+                }
             }
             (Asked::Resolution, Edits::Request { conflicts, .. }) => {
                 resolved = std::mem::take(&mut *locked(conflicts));

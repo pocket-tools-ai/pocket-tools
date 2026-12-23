@@ -7,10 +7,8 @@ pub use tool_relay::testing::MemRelay;
 
 use crate::{Blobs, ToolNode};
 
-/// A device's blobs that lets go at once of what nothing keeps, as others do
-/// in time.
-pub async fn forgetful_blobs(dir: &Path) -> Blobs {
-    Blobs::freeing_every(dir, Duration::from_millis(200))
+pub async fn open_blobs_with_fast_gc(dir: &Path) -> Blobs {
+    Blobs::open_with_gc_interval(dir, Duration::from_millis(200))
         .await
         .unwrap()
 }

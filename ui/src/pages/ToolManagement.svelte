@@ -104,8 +104,9 @@
 	function about(request: ChangeRequestInfo) {
 		const facts = [];
 		if (request.changesRules) facts.push(m.change_request_changes_rules());
-		if (request.outdated) facts.push(m.change_request_outdated());
-		if (request.touches) facts.push(request.touches.map(shownPath).join(', '));
+		if (request.isBehindMain) facts.push(m.change_request_behind_main());
+		if (request.changedFiles)
+			facts.push(request.changedFiles.map(shownPath).join(', '));
 		return facts.join(' · ');
 	}
 </script>
@@ -158,7 +159,7 @@
 							after={sent(request)}
 							text={about(request)}
 							data-testid="change-request"
-							data-outdated={request.outdated}
+							data-behind-main={request.isBehindMain}
 							onClick={() => tryOut(request)}
 						/>
 					{/each}

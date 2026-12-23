@@ -227,11 +227,11 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
         let waiting = requests.waiting;
         waiting
             .into_iter()
-            .find(|request| request.touches.is_some())
+            .find(|request| request.changed_files.is_some())
     })
     .await;
     assert_eq!(
-        asked.touches.as_deref(),
+        asked.changed_files.as_deref(),
         Some(&["ui/index.html".to_string(), "ui/style.css".to_string()][..])
     );
     marta.close().await;

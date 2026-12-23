@@ -209,7 +209,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 			await martaOpensChangeRequests();
 			const requests = await marta.browser.$$('[data-testid="change-request"]');
 			assert.equal(requests.length, 1);
-			// What it touches, once it is here, never what whoever asked says of it.
+			// The files it changes, once they are here, never what whoever asked says of it.
 			await marta.browser.waitUntil(
 				async () => /index\.html/.test(await requests[0].getText()),
 				{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the change never arrived' },
@@ -274,7 +274,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 
 			await martaOpensChangeRequests();
 			const request = marta.$('change-request');
-			assert.equal(await request.getAttribute('data-outdated'), 'true');
+			assert.equal(await request.getAttribute('data-behind-main'), 'true');
 			await openEditorAtHome(marta, () => tapRequest(marta));
 			await untilIdle(marta);
 			// The draft is the request on the newest version: her name stays, as

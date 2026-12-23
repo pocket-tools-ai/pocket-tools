@@ -44,7 +44,6 @@ fn authored_by(author: Author, files: TestTool) -> Tool {
         .unwrap()
 }
 
-/// The version `tool` begins with.
 pub fn first_version(tool: &Tool) -> Version {
     Version {
         bundle: tool.bundle().hash(),
@@ -53,10 +52,13 @@ pub fn first_version(tool: &Tool) -> Version {
     }
 }
 
-/// The two operations with which the author publishes `version` as the tool's
-/// `nth`, called `version-<their place in the author's log>`.
-pub fn publishing(nth: u64, author: Author, version: Version) -> [ReceivedVersionOp; 2] {
-    let head = VersionOp::SetBranchHead {
+/// Called `version-<their place in the author's log>`.
+pub fn publish_version_ops(
+    version_index: u64,
+    author: Author,
+    version: Version,
+) -> [ReceivedVersionOp; 2] {
+    let set_head = VersionOp::SetBranchHead {
         branch: Branch::Main,
         version: version.hash(),
     };
@@ -68,8 +70,8 @@ pub fn publishing(nth: u64, author: Author, version: Version) -> [ReceivedVersio
         op,
     };
     [
-        op(2 * nth, VersionOp::Version(version)),
-        op(2 * nth + 1, head),
+        op(2 * version_index, VersionOp::Version(version)),
+        op(2 * version_index + 1, set_head),
     ]
 }
 
@@ -77,7 +79,7 @@ pub fn publishing(nth: u64, author: Author, version: Version) -> [ReceivedVersio
 /// the author's device does when the tool is created.
 pub fn released(store: ToolStore) -> ToolStore {
     let tool = store.tool();
-    for op in publishing(0, tool.genesis().author, first_version(tool)) {
+    for op in publish_version_ops(0, tool.genesis().author, first_version(tool)) {
         store.receive_version(&op).unwrap();
     }
     store

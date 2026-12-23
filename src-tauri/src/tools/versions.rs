@@ -158,17 +158,17 @@ impl Tools {
         &self,
         running: &Arc<Tool>,
         next: &Arc<Tool>,
-        accepting: Option<OpHash>,
+        accepted_request: Option<OpHash>,
     ) -> Result<BundleHash, ToolsError> {
         // Kept until the version names it.
         let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
         let rules = next.rules_hash();
         self.with_node(running.clone(), async |node| {
             let versions = node.versions();
-            match accepting {
-                Some(request) => {
+            match accepted_request {
+                Some(change_request) => {
                     versions
-                        .accept_change_request(request, bundle_hash, rules)
+                        .accept_change_request(change_request, bundle_hash, rules)
                         .await?
                 }
                 None => versions.publish_version(bundle_hash, rules).await?,
@@ -199,7 +199,7 @@ impl Tools {
 
     /// Publishes `next`, built on the version this device runs as `running`
     /// and recorded as `record`, as the tool's newest version, as its author,
-    /// and moves to it; gives the hash of its bundle. `accepting` names the
+    /// and moves to it; gives the hash of its bundle. `accepted_request` names the
     /// change request it takes in, if it does. Whoever calls holds the
     /// tool's changes.
     pub(super) async fn publish_next(
@@ -207,9 +207,9 @@ impl Tools {
         record: ToolRecord,
         running: &Arc<Tool>,
         next: Arc<Tool>,
-        accepting: Option<OpHash>,
+        accepted_request: Option<OpHash>,
     ) -> Result<BundleHash, ToolsError> {
-        let bundle_hash = self.publish(running, &next, accepting).await?;
+        let bundle_hash = self.publish(running, &next, accepted_request).await?;
         self.move_to(record, next, bundle_hash).await?;
         Ok(bundle_hash)
     }

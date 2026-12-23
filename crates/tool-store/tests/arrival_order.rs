@@ -6,7 +6,7 @@
 mod fixtures;
 
 use fixtures::{
-    author, first_version, op_hash, publishing, shuffled, the_tools_author, whole_logs,
+    author, first_version, op_hash, publish_version_ops, shuffled, the_tools_author, whole_logs,
 };
 use serde_json::{Value, json};
 use tool::{
@@ -114,8 +114,8 @@ fn arrivals(first: &Tool, stricter: &Tool) -> Vec<Arrival> {
         parents: vec![one.hash()],
         ..first_version(stricter)
     };
-    for (nth, version) in [(0, one), (1, two)] {
-        let ops = publishing(nth, the_tools_author(), version);
+    for (version_index, version) in [(0, one), (1, two)] {
+        let ops = publish_version_ops(version_index, the_tools_author(), version);
         arrivals.extend(ops.map(Arrival::Version));
     }
     for waiter in 0..6 {

@@ -3,14 +3,14 @@ mod fixtures;
 use std::{collections::HashSet, time::Duration};
 use tool::testing::TestTool;
 
-use fixtures::{open_list, open_list_through, until_writable, use_blobs};
+use fixtures::{open_list, open_list_through, set_device_blobs, until_writable};
 use futures::TryStreamExt;
 use iroh_blobs::format::collection::Collection;
 use serde_json::json;
 use tool::BlobHash;
 use tool_node::{
     Access, Credentials, ToolNode,
-    testing::{MemRelay, forgetful_blobs, ops_in, until},
+    testing::{MemRelay, open_blobs_with_fast_gc, ops_in, until},
 };
 
 /// Not a real picture: its bytes are what matter.
@@ -371,8 +371,8 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
     let martas_dir = tempfile::tempdir().unwrap();
     let joans_dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
-    let blobs = forgetful_blobs(&martas_dir.path().join("blobs")).await;
-    use_blobs(martas_dir.path(), &blobs);
+    let blobs = open_blobs_with_fast_gc(&martas_dir.path().join("blobs")).await;
+    set_device_blobs(martas_dir.path(), &blobs);
     let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
     let first = marta.tool().clone();
     let first_bundle = first.bundle().hash();
@@ -419,7 +419,7 @@ async fn a_change_request_brings_the_version_it_was_made_from() {
     })
     .await;
     let requests = marta.versions().list_change_requests().unwrap();
-    assert_eq!(requests[0].base.bundle, first_bundle);
+    assert_eq!(requests[0].merge_base.bundle, first_bundle);
 
     // Once answered, only what was asked for stays.
     let declining = marta.versions().decline_change_request(requests[0].hash);

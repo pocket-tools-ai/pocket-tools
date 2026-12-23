@@ -66,12 +66,11 @@ pub async fn blobs_in(dir: &std::path::Path) -> tool_node::Blobs {
         return open.clone();
     }
     let blobs = tool_node::Blobs::open(&dir.join("blobs")).await.unwrap();
-    use_blobs(dir, &blobs);
+    set_device_blobs(dir, &blobs);
     blobs
 }
 
-/// Has the device in `dir` use these blobs from the start.
-pub fn use_blobs(dir: &std::path::Path, blobs: &tool_node::Blobs) {
+pub fn set_device_blobs(dir: &std::path::Path, blobs: &tool_node::Blobs) {
     let mut open = OPEN.lock().unwrap();
     open.insert(dir.to_path_buf(), blobs.clone());
 }

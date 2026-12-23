@@ -93,11 +93,10 @@ pub struct Blobs {
 
 impl Blobs {
     pub async fn open(dir: &Path) -> io::Result<Self> {
-        Self::freeing_every(dir, GC_INTERVAL).await
+        Self::open_with_gc_interval(dir, GC_INTERVAL).await
     }
 
-    /// Opened so that what nothing keeps goes after `interval`.
-    pub(crate) async fn freeing_every(dir: &Path, interval: Duration) -> io::Result<Self> {
+    pub(crate) async fn open_with_gc_interval(dir: &Path, interval: Duration) -> io::Result<Self> {
         std::fs::create_dir_all(dir)?;
         let mut options = Options::new(dir);
         options.gc = Some(GcConfig {

@@ -7,20 +7,20 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 use tool::{BundleHash, RulesHash, VersionHash};
 
+pub const MAX_PARENTS: usize = 2;
+
 /// The tool at one point: its files, and the versions it was made from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Version {
     pub bundle: BundleHash,
     /// As whoever made it says: checked against the bundle before it runs.
     pub rules: RulesHash,
-    /// None for the version a tool begins with, and several for one that
-    /// puts others together.
     pub parents: Vec<VersionHash>,
 }
 
 impl Version {
-    /// What it is known by: the same version has the same hash whoever made
-    /// it and wherever it is kept.
+    /// The same whoever publishes it, unlike the hash of the operation that
+    /// carries it.
     pub fn hash(&self) -> VersionHash {
         // Every part has the same length, so no two versions write the same.
         let mut bytes = Vec::with_capacity(32 * (2 + self.parents.len()));
@@ -33,7 +33,6 @@ impl Version {
     }
 }
 
-/// Versions, and how they come from each other.
 #[derive(Clone, Debug, Default)]
 pub struct VersionGraph(HashMap<VersionHash, Version>);
 
@@ -42,61 +41,153 @@ impl VersionGraph {
         self.0.get(hash)
     }
 
-    /// The version itself and every one it comes from.
-    pub fn history(&self, of: VersionHash) -> HashSet<VersionHash> {
-        let mut history = HashSet::new();
-        let mut to_visit = vec![of];
+    pub fn self_and_ancestors(&self, version: VersionHash) -> HashSet<VersionHash> {
+        let mut visited = HashSet::new();
+        let mut to_visit = vec![version];
         while let Some(hash) = to_visit.pop() {
             if let Some(version) = self.get(&hash)
-                && history.insert(hash)
+                && visited.insert(hash)
             {
                 to_visit.extend(&version.parents);
             }
         }
-        history
+        visited
     }
 
-    /// The last version two of them have in common, which is what each side
-    /// changed from.
-    pub fn last_in_common(&self, one: VersionHash, other: VersionHash) -> Option<&Version> {
-        let others = self.history(other);
-        self.last_among(one, |hash| others.contains(hash))
+    pub fn last_common_ancestor(&self, one: VersionHash, other: VersionHash) -> Option<&Version> {
+        let ancestors_of_other = self.self_and_ancestors(other);
+        self.nearest_ancestor_where(one, |hash| ancestors_of_other.contains(hash))
     }
 
-    /// The last version in the history of `of` that is one of `those`, which
-    /// must have all that each of them comes from: one that no other of them
-    /// there comes from. Two sides that took each other in crosswise may
-    /// leave several: every device then takes the same one. It looks no
-    /// further back than it has to.
-    pub fn last_among(
+    /// If a version matches, so must every ancestor of it: the search stops at
+    /// the first that does. Branches merged into each other crosswise can
+    /// leave several, equally near: every device then picks the same one.
+    pub fn nearest_ancestor_where(
         &self,
-        of: VersionHash,
-        those: impl Fn(&VersionHash) -> bool,
+        version: VersionHash,
+        matches: impl Fn(&VersionHash) -> bool,
     ) -> Option<&Version> {
-        let (mut seen, mut last) = (HashSet::new(), Vec::new());
-        let mut to_visit = vec![of];
+        let mut visited = HashSet::new();
+        let mut candidates = Vec::new();
+        let mut to_visit = vec![version];
         while let Some(hash) = to_visit.pop() {
-            if !seen.insert(hash) {
+            if !visited.insert(hash) {
                 continue;
             }
-            if those(&hash) {
-                last.push(hash);
+            if matches(&hash) {
+                candidates.push(hash);
             } else if let Some(version) = self.get(&hash) {
                 to_visit.extend(&version.parents);
             }
         }
-        if last.len() > 1 {
-            let histories: Vec<_> = last
-                .iter()
-                .map(|&hash| (hash, self.history(hash)))
-                .collect();
-            last.retain(|hash| {
-                !histories
-                    .iter()
-                    .any(|(other, history)| other != hash && history.contains(hash))
-            });
+        self.without_ancestors_of_each_other(candidates)
+            .into_iter()
+            .max()
+            .and_then(|hash| self.get(&hash))
+    }
+
+    fn without_ancestors_of_each_other(&self, versions: Vec<VersionHash>) -> Vec<VersionHash> {
+        if versions.len() < 2 {
+            return versions;
         }
-        last.into_iter().max().and_then(|hash| self.get(&hash))
+        let ancestors_of_each: Vec<HashSet<VersionHash>> = versions
+            .iter()
+            .map(|version| {
+                let mut ancestors = self.self_and_ancestors(*version);
+                ancestors.remove(version);
+                ancestors
+            })
+            .collect();
+        let is_ancestor_of_another = |version: &VersionHash| {
+            ancestors_of_each
+                .iter()
+                .any(|ancestors| ancestors.contains(version))
+        };
+        versions
+            .into_iter()
+            .filter(|version| !is_ancestor_of_another(version))
+            .collect()
+    }
+
+    /// The version and its ancestors, but for those `already_present`, which
+    /// must come with all of their own.
+    pub fn missing_history_oldest_first(
+        &self,
+        version: VersionHash,
+        already_present: impl Fn(&VersionHash) -> bool,
+    ) -> Vec<Version> {
+        enum Step {
+            VisitParents(VersionHash),
+            AddAfterParents(VersionHash),
+        }
+        let mut visited = HashSet::new();
+        let mut oldest_first = Vec::new();
+        let mut steps = vec![Step::VisitParents(version)];
+        while let Some(step) = steps.pop() {
+            match step {
+                Step::VisitParents(hash) => {
+                    if already_present(&hash) || !visited.insert(hash) {
+                        continue;
+                    }
+                    steps.push(Step::AddAfterParents(hash));
+                    let parents = self.get(&hash).map(|version| &version.parents);
+                    let parents = parents.into_iter().flatten();
+                    steps.extend(parents.map(|parent| Step::VisitParents(*parent)));
+                }
+                Step::AddAfterParents(hash) => oldest_first.extend(self.get(&hash).cloned()),
+            }
+        }
+        oldest_first
+    }
+}
+
+pub struct BranchHistory<'a> {
+    graph: &'a VersionGraph,
+    /// For each version in the branch, which of its heads brought it in.
+    head_index_by_version: HashMap<VersionHash, usize>,
+}
+
+impl<'a> BranchHistory<'a> {
+    pub fn new(graph: &'a VersionGraph, heads_oldest_first: &[Version]) -> Self {
+        let mut head_index_by_version = HashMap::new();
+        for (head_index, head) in heads_oldest_first.iter().enumerate() {
+            let brought_in = graph.missing_history_oldest_first(head.hash(), |version| {
+                head_index_by_version.contains_key(version)
+            });
+            for version in brought_in {
+                head_index_by_version.insert(version.hash(), head_index);
+            }
+        }
+        BranchHistory {
+            graph,
+            head_index_by_version,
+        }
+    }
+
+    pub fn contains(&self, version: &VersionHash) -> bool {
+        self.head_index_by_version.contains_key(version)
+    }
+
+    /// The answer never changes, whatever the branch merges later.
+    pub fn first_head_is_ancestor_of(&self, version: VersionHash) -> bool {
+        let is_first_head = |hash: &VersionHash| self.head_index_by_version.get(hash) == Some(&0);
+        let nearest = self.graph.nearest_ancestor_where(version, is_first_head);
+        nearest.is_some_and(|first_head| first_head.hash() != version)
+    }
+
+    /// For a version already merged, the one from before it was.
+    pub fn merge_base(&self, version: VersionHash) -> Option<&'a Version> {
+        let merged_in_head = self.head_index_by_version.get(&version);
+        let in_branch_before_merge = |hash: &VersionHash| {
+            let head_index = self.head_index_by_version.get(hash);
+            match (head_index, merged_in_head) {
+                (Some(head_index), Some(merged_in_head)) => head_index < merged_in_head,
+                (Some(_), None) => true,
+                (None, _) => false,
+            }
+        };
+        self.graph
+            .nearest_ancestor_where(version, in_branch_before_merge)
     }
 }
 
@@ -152,10 +243,10 @@ mod tests {
             .collect();
         let common = |x: &Version, y: &Version| {
             assert_eq!(
-                graph.last_in_common(x.hash(), y.hash()),
-                graph.last_in_common(y.hash(), x.hash())
+                graph.last_common_ancestor(x.hash(), y.hash()),
+                graph.last_common_ancestor(y.hash(), x.hash())
             );
-            graph.last_in_common(x.hash(), y.hash()).cloned()
+            graph.last_common_ancestor(x.hash(), y.hash()).cloned()
         };
 
         assert_eq!(common(&b, &two), Some(one.clone()));
@@ -173,11 +264,26 @@ mod tests {
             .into_iter()
             .cloned()
             .collect();
-        let with_two = graph.last_in_common(caught_up.hash(), two.hash());
+        let with_two = graph.last_common_ancestor(caught_up.hash(), two.hash());
         assert_eq!(with_two, Some(&two));
 
-        let history = graph.history(three.hash());
-        assert_eq!(history.len(), 5);
-        assert!(history.contains(&a.hash()) && !history.contains(&c.hash()));
+        let main = BranchHistory::new(&graph, &[one.clone(), two.clone(), three.clone()]);
+        // Before the branch took it in, and what goes on from it since.
+        assert_eq!(main.merge_base(b.hash()), Some(&one));
+        assert!(main.contains(&a.hash()) && !main.contains(&caught_up.hash()));
+        assert!(
+            main.first_head_is_ancestor_of(two.hash())
+                && !main.first_head_is_ancestor_of(one.hash())
+        );
+
+        let missing = graph.missing_history_oldest_first(three.hash(), |hash| *hash == one.hash());
+        assert_eq!(missing.len(), 4);
+        assert_eq!(missing.last(), Some(&three));
+        let place = |version: &Version| missing.iter().position(|one| one == version);
+        assert!(place(&a) < place(&b));
+
+        let ancestors = graph.self_and_ancestors(three.hash());
+        assert_eq!(ancestors.len(), 5);
+        assert!(ancestors.contains(&a.hash()) && !ancestors.contains(&c.hash()));
     }
 }
