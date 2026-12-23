@@ -74,7 +74,7 @@ async fn a_change_edits_the_draft_once_it_finishes() {
     // Until it finishes, the draft is as it was.
     assert_eq!(file(&draft, "ui/index.html"), "<h1>Hola</h1>");
 
-    assert!(attempt.commit(&mut draft, None));
+    assert!(attempt.commit(&mut draft, None).unwrap());
 
     assert_eq!(file(&draft, "ui/index.html"), "<h1>Llista</h1>");
     assert!(draft.is_changed());
@@ -162,7 +162,7 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
     let report = report(&attempt.check(nothing_wrong()).await.unwrap());
 
     assert_eq!(report["valid"], true, "{report}");
-    attempt.commit(&mut draft, None);
+    attempt.commit(&mut draft, None).unwrap();
     // The draft holds the tool's own files; its past is the app's to add.
     let next = draft.files().clone().as_version_after(&running);
     let next = next.compile().unwrap();
@@ -190,7 +190,7 @@ async fn a_question_reads_and_cannot_change() {
     );
     assert_eq!(attempt.read_file("ui/index.html").unwrap(), "<h1>Hola</h1>");
 
-    assert!(!attempt.commit(&mut draft, None));
+    assert!(!attempt.commit(&mut draft, None).unwrap());
     assert!(!draft.is_changed());
 }
 
@@ -215,7 +215,7 @@ async fn what_the_app_keeps_is_out_of_reach() {
         );
     }
 
-    assert!(!attempt.commit(&mut draft, None));
+    assert!(!attempt.commit(&mut draft, None).unwrap());
     assert!(!draft.files().files().contains_key("genesis.json"));
 }
 
@@ -250,7 +250,7 @@ fn renaming_changes_only_the_manifest() {
     let mut draft = Draft::of(shopping_list());
     let icon = file(&draft, "icon.svg");
 
-    draft.rename("Llista de la compra");
+    draft.rename("Llista de la compra").unwrap();
 
     assert_eq!(draft.name(), "Llista de la compra");
     assert!(draft.is_changed());
@@ -263,8 +263,8 @@ fn a_letter_follows_the_name_whoever_gives_it() {
     let mut draft = blank_tool();
     let (mut attempt, _) = change(&draft, "una llista");
     attempt.start_from_template(Template::App).unwrap();
-    draft.rename("Compra");
-    assert!(attempt.commit(&mut draft, Some("Compra")));
+    draft.rename("Compra").unwrap();
+    assert!(attempt.commit(&mut draft, Some("Compra")).unwrap());
     assert_eq!(draft.name(), "Compra");
     assert!(file(&draft, "icon.svg").contains(">C</text>"));
 
@@ -273,7 +273,7 @@ fn a_letter_follows_the_name_whoever_gives_it() {
     attempt
         .edit_file("manifest.json", "Compra", "Mercat")
         .unwrap();
-    assert!(attempt.commit(&mut draft, None));
+    assert!(attempt.commit(&mut draft, None).unwrap());
     assert_eq!(draft.name(), "Mercat");
     assert!(file(&draft, "icon.svg").contains(">M</text>"));
 
@@ -282,15 +282,24 @@ fn a_letter_follows_the_name_whoever_gives_it() {
     attempt
         .edit_file("manifest.json", "Mercat", "Compra")
         .unwrap();
-    draft.rename("Llista");
-    attempt.commit(&mut draft, Some("Llista"));
+    draft.rename("Llista").unwrap();
+    attempt.commit(&mut draft, Some("Llista")).unwrap();
+    assert_eq!(draft.name(), "Llista");
+    assert!(file(&draft, "icon.svg").contains(">L</text>"));
+
+    // Also if that is the name it had before.
+    let (mut attempt, _) = change(&draft, "digue-li Compra");
+    attempt
+        .edit_file("manifest.json", "Llista", "Compra")
+        .unwrap();
+    attempt.commit(&mut draft, Some("Llista")).unwrap();
     assert_eq!(draft.name(), "Llista");
     assert!(file(&draft, "icon.svg").contains(">L</text>"));
 
     // A request that changes nothing takes nothing back.
     let (attempt, _) = change(&draft, "res");
-    draft.rename("Sopar");
-    assert!(!attempt.commit(&mut draft, Some("Sopar")));
+    draft.rename("Sopar").unwrap();
+    assert!(!attempt.commit(&mut draft, Some("Sopar")).unwrap());
     assert!(file(&draft, "icon.svg").contains(">S</text>"));
 }
 
@@ -298,7 +307,7 @@ fn a_letter_follows_the_name_whoever_gives_it() {
 fn a_blank_tools_letter_follows_its_name() {
     let mut draft = blank_tool();
 
-    draft.rename("compra");
+    draft.rename("compra").unwrap();
 
     assert!(file(&draft, "icon.svg").contains(">C</text>"));
 }
@@ -310,7 +319,7 @@ async fn the_first_change_names_a_tool_whose_name_holds_its_place() {
     let (mut attempt, opening) = change(&draft, "una llista");
     assert!(opening.contains("working name"));
     retitle(&mut attempt);
-    attempt.commit(&mut draft, None);
+    attempt.commit(&mut draft, None).unwrap();
 
     let (_, opening) = change(&draft, "deixa-ho així");
     assert!(!opening.contains("working name"));
@@ -320,7 +329,7 @@ async fn the_first_change_names_a_tool_whose_name_holds_its_place() {
 fn a_tool_renamed_first_is_not_named_again() {
     let mut draft = Draft::of(shopping_list()).with_placeholder_name();
 
-    draft.rename("Compres");
+    draft.rename("Compres").unwrap();
 
     let (_, opening) = change(&draft, "una llista");
     assert!(!opening.contains("working name"));
@@ -329,14 +338,14 @@ fn a_tool_renamed_first_is_not_named_again() {
 #[tokio::test]
 async fn a_blank_tool_starts_from_a_template_and_keeps_its_name() {
     let mut draft = blank_tool();
-    draft.rename("Compra");
+    draft.rename("Compra").unwrap();
     let (mut attempt, opening) = change(&draft, "una llista");
     assert!(opening.contains("start_from_template"));
 
     let answered = attempt.start_from_template(Template::App).unwrap();
 
     assert!(answered.contains("- AGENTS.md ("));
-    assert!(attempt.commit(&mut draft, None));
+    assert!(attempt.commit(&mut draft, None).unwrap());
     assert_eq!(draft.name(), "Compra");
     assert!(file(&draft, "icon.svg").contains(">C</text>"));
     let template = Template::App.files();

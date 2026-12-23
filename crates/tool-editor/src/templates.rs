@@ -7,6 +7,8 @@ use std::collections::BTreeMap;
 use include_dir::{Dir, DirEntry, include_dir};
 use tool::ToolBundle;
 
+use crate::naming::{Naming, renamed};
+
 static TEMPLATES: Dir = include_dir!("$CARGO_MANIFEST_DIR/../../templates");
 
 /// What a tool can be started as. The coding agent's `start_from_template`
@@ -41,6 +43,7 @@ impl Template {
 const BLANK: &str = "blank";
 /// Where the blank template's icon has the first letter of the tool's name.
 const LETTER: &str = "{letter}";
+const BLANK_ICON: &str = "icon.svg";
 
 fn gather(dir: &Dir, root: &std::path::Path, files: &mut BTreeMap<String, Vec<u8>>) {
     for entry in dir.entries() {
@@ -82,42 +85,26 @@ pub(crate) fn letter_icon(name: &str) -> String {
         .take(1)
         .flat_map(char::to_uppercase)
         .collect();
-    let blank = blank_as_carried();
-    let icon = blank.icon().expect("the blank template has an icon");
+    let icon = &carried_blank()[BLANK_ICON];
     String::from_utf8_lossy(icon).replace(LETTER, &escaped(&letter))
 }
 
-fn blank_as_carried() -> ToolBundle {
-    let files = files_in(BLANK).expect("the app carries the blank template");
-    ToolBundle::new(files).expect("its paths are plain")
+fn carried_blank() -> BTreeMap<String, Vec<u8>> {
+    files_in(BLANK).expect("the app carries the blank template")
 }
 
 /// The files a new tool called `name` begins with.
 pub fn blank(name: &str) -> ToolBundle {
-    blank_as_carried()
-        .with_name(name)
-        .with_icon(letter_icon(name))
+    let mut files = carried_blank();
+    files.insert(BLANK_ICON.to_string(), letter_icon("").into_bytes());
+    let unnamed = ToolBundle::new(files).expect("its paths are plain");
+    renamed(&unnamed, "", name).expect("the blank template has a manifest")
 }
 
 /// Whether nothing was made of the tool yet, whatever it was named since.
 pub(crate) fn is_blank(files: &ToolBundle) -> bool {
-    // Its name and its icon, the first letter of it, are whatever it is called.
-    let unnamed = |files: ToolBundle| files.with_name("").with_icon(String::new());
-    unnamed(files.clone()) == unnamed(blank_as_carried())
-}
-
-/// The files with the tool called `name`. An icon that is the first letter of
-/// what it was called becomes the first letter of this.
-pub(crate) fn called(files: ToolBundle, name: &str) -> ToolBundle {
-    let was = files.manifest().map(|was| letter_icon(&was.name));
-    let has_its_letter =
-        was.is_some_and(|was| files.icon().map(Vec::as_slice) == Some(was.as_bytes()));
-    let files = files.with_name(name);
-    if has_its_letter {
-        files.with_icon(letter_icon(name))
-    } else {
-        files
-    }
+    let made = |files: &ToolBundle| Naming::of(files).map(|files| files.rest);
+    made(files).is_ok_and(|rest| Ok(rest) == made(&blank("")))
 }
 
 #[cfg(test)]

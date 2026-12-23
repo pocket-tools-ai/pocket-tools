@@ -83,7 +83,7 @@ there too, when a request asks for a name and with a new tool's first
 change. Either way, an icon that is still the first letter of the name
 follows it. A name given while a change runs stays, whatever the change calls it. A page can't
 read the manifest, so a tool that shows its own name asks the app for it
-(`toolName()`).
+(`manifest()`).
 
 While a change runs the microphone is not listened to. **Stop** is the only
 way to interrupt it, and it throws away whatever the change had done so far:

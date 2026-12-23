@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use tool::{NetworkId, tool_name};
+use tool::{NetworkId, ToolError, tool_name};
 
 use super::{Tools, ToolsError, off_the_runtime};
 
@@ -21,7 +21,9 @@ impl Tools {
             .ok_or_else(|| ToolsError::Refused("a clone needs a name".to_string()))?;
         let _changing = self.changing.lock().await;
         let original = self.get(tool_id).await?;
-        let clone = self.made_here(original.bundle().clone().with_name(&name))?;
+        let renamed = tool_editor::renamed(original.bundle(), original.name(), &name)
+            .map_err(|problem| ToolError(vec![problem]))?;
+        let clone = self.made_here(renamed)?;
         let clone = Arc::new(off_the_runtime(move || Ok(clone.compile()?)).await?);
         self.begin(clone).await
     }

@@ -61,3 +61,14 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     joan.close().await;
     pere.close().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clone_of_a_tool_with_a_letter_has_the_letter_of_its_own_name() {
+    let marta = Device::new(&MemRelay::default()).await;
+    let blank = marta.tools.made_here(tool_editor::blank("Compra")).unwrap();
+    let compra = marta.tools.install_made_here(blank).await.unwrap();
+    let mercat = marta.tools.clone_tool(compra, "Mercat").await.unwrap();
+    let mercat = marta.tools.get(mercat).await.unwrap();
+    assert!(mercat.icon().as_str().contains(">M</text>"));
+    marta.close().await;
+}

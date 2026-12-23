@@ -4,14 +4,15 @@
 
 use std::collections::BTreeSet;
 
-use tool::{ToolBundle, is_a_rule, is_kept_by_the_app};
+use tool::{Problem, ToolBundle, is_a_rule, is_kept_by_the_app};
 
 use crate::{
     check::check,
     draft::{Began, Draft},
     merge::Conflict,
+    naming::{Naming, renamed},
     render::PageShown,
-    templates::{self, Template, called},
+    templates::{self, Template},
     text::{self, OwnPath, TextError},
 };
 
@@ -63,6 +64,8 @@ pub enum AttemptError {
     Text(#[from] TextError),
     #[error("this is a question: nothing can change while it is answered")]
     AQuestion,
+    #[error(transparent)]
+    Manifest(#[from] Problem),
     #[error("the tool is no longer blank: change it as it is, file by file")]
     NoLongerBlank,
     #[error("that would make the tool {0} bytes; it may weigh {MAX_DRAFT_BYTES}")]
@@ -211,11 +214,11 @@ fn started_from_template(
     if !templates::is_blank(blank) {
         return Err(AttemptError::NoLongerBlank);
     }
-    let named = blank.manifest().expect("a blank tool has its manifest");
-    let icon = blank.icon().expect("a blank tool has its icon");
-    let icon = String::from_utf8_lossy(icon).into_owned();
-    let files = ToolBundle::new(template.files()).expect("a template's paths are plain");
-    Ok(files.with_name(&named.name).with_icon(icon))
+    // All of the template but what it is called, which is what the tool is.
+    let template = ToolBundle::new(template.files()).expect("a template's paths are plain");
+    let mut files = Naming::of(&template)?.rest;
+    files.extend(Naming::of(blank)?.naming);
+    Ok(ToolBundle::new(files).expect("every path came from a bundle"))
 }
 
 impl Attempt {
@@ -327,21 +330,25 @@ impl Attempt {
         Ok((!self.checked).then(|| format!("{CHECK_FAILS}\n{told}")))
     }
 
-    /// The request finished: its files become the draft's, called `renamed`
-    /// if the person called the draft that meanwhile, whatever the request
-    /// calls it. Says whether the draft is other than before.
-    pub fn commit(&self, draft: &mut Draft, renamed: Option<&str>) -> bool {
-        let named = self.files.manifest().map(|manifest| manifest.name);
-        let mut files = self.files.clone();
-        // A name the model gave is only a file it wrote: the letter follows
-        // it here.
-        if let Some(name) = named.filter(|name| *name != self.was_called) {
-            files = called(files.with_name(&self.was_called), &name);
-        }
-        if let Some(name) = renamed {
-            files = called(files, name);
-        }
-        draft.becomes(files)
+    /// The request finished: its files become the draft's, called
+    /// `called_meanwhile` if the person gave the draft another name while it
+    /// ran, whatever the request calls it. Says whether the draft is other
+    /// than before.
+    pub fn commit(
+        &self,
+        draft: &mut Draft,
+        called_meanwhile: Option<&str>,
+    ) -> Result<bool, Problem> {
+        // The model names a tool by writing its manifest alone: the letter of
+        // the icon follows here.
+        let named = self.files.manifest()?.name;
+        let name = called_meanwhile.unwrap_or(&named);
+        let files = if named == self.was_called && name == named {
+            self.files.clone()
+        } else {
+            renamed(&self.files, &self.was_called, name)?
+        };
+        Ok(draft.becomes(files))
     }
 }
 

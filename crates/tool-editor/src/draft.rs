@@ -3,9 +3,9 @@
 
 use std::sync::Arc;
 
-use tool::{Tool, ToolBundle, is_kept_by_the_app};
+use tool::{Problem, Tool, ToolBundle, is_kept_by_the_app};
 
-use crate::templates::{self, called};
+use crate::{naming::renamed, templates};
 
 fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
@@ -146,14 +146,15 @@ impl Draft {
     pub fn name(&self) -> String {
         let manifest = self.files.manifest();
         manifest.map_or_else(
-            || self.began.tool().name().to_string(),
+            |_| self.began.tool().name().to_string(),
             |manifest| manifest.name,
         )
     }
 
     /// At once: no model is asked.
-    pub fn rename(&mut self, name: &str) {
-        self.files = called(self.files.clone(), name);
+    pub fn rename(&mut self, name: &str) -> Result<(), Problem> {
+        self.files = renamed(&self.files, &self.name(), name)?;
         self.placeholder_name = false;
+        Ok(())
     }
 }
