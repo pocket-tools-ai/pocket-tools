@@ -65,8 +65,8 @@ history/<rules hash>/topics/<type>/...   each earlier set of rules
   else counts in it: changing how the tool looks or notifies, or saying more
   in its scenarios, changes no rules.
 - **A page reads only what is in `ui/`**, never the manifest, the rules, the
-  scenarios or the history. It asks the app what the tool is called
-  (`toolName()`), and the launcher gets the icon from a folder of its own
+  scenarios or the history. It asks the app for the manifest
+  (`manifest()`), and the launcher gets the icon from a folder of its own
   (`<tool id>.icon/`).
 - The manifest says no hashes of the tool's parts: the bundle's own list
   has every file's already, and could not be contradicted.

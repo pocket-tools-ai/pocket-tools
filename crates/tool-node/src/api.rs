@@ -88,7 +88,7 @@ impl ToolNode {
         };
         Ok(match call {
             HostCall::Me {} => json!(self.author()),
-            HostCall::ToolName {} => json!(self.tool().name()),
+            HostCall::Manifest {} => json!(self.tool().manifest()),
             HostCall::Topic { topic_type, key } => json!(self.topic(&topic_type, &key).await?.id()),
             HostCall::StoreBlob {
                 bytes,

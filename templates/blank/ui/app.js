@@ -1,5 +1,5 @@
-import { toolName } from './__api.js';
+import { manifest } from './__api.js';
 
-const name = await toolName();
+const { name } = await manifest();
 document.title = name;
 document.getElementById('title').textContent = name;
