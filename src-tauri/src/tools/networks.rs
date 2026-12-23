@@ -32,7 +32,8 @@ pub struct ToolEvent {
 
 pub enum ToolSaid {
     Event(NodeEvent),
-    /// For an operation someone else wrote, as the tool's view shows it. Recorded as shown only by whoever shows it: a push's handler, with
+    /// For an operation someone else wrote, as the tool's view shows it.
+    /// Recorded as shown only by whoever shows it: a push's handler, with
     /// no app to show what a tool's network says, is not beaten to it.
     Notification {
         hash: OpHash,

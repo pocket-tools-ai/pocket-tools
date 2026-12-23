@@ -4,6 +4,7 @@ use std::{collections::HashSet, time::Duration};
 
 use fixtures::{open_list, open_list_through, until_writable};
 use futures::TryStreamExt;
+use iroh_blobs::format::collection::Collection;
 use serde_json::json;
 use tool::BlobHash;
 use tool_node::{
@@ -399,6 +400,44 @@ async fn the_bundle_a_tool_runs_is_kept_with_every_part_and_no_other() {
     ];
     running.sort();
     assert_eq!(kept, running);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_version_that_lists_a_file_twice_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let martas = Credentials::generate();
+    let marta = open_list(dir.path(), &martas, &martas).await;
+    let next = restyled_list(marta.tool());
+    let blobs = marta.blobs().device();
+    let (bundle, _kept) = blobs.put_bundle(next.bundle()).await.unwrap();
+    let hash = iroh_blobs::Hash::from_bytes(*bundle.as_bytes());
+    let root = Collection::load(hash, blobs.store()).await.unwrap();
+
+    // Two views under one name: reading every file gives the last, which is
+    // the one the version states, and asking for one file gives the first.
+    let page = blobs.put(b"another page".to_vec()).await.unwrap();
+    let other_view: Collection = [("ui/index.html", page.hash())].into_iter().collect();
+    let other_view = other_view.store(blobs.store()).await.unwrap();
+    let mut twice = Collection::default();
+    twice.push("view".to_string(), other_view.hash());
+    for (name, hash) in root {
+        twice.push(name, hash);
+    }
+    let twice = twice.store(blobs.store()).await.unwrap();
+    let twice = tool::BundleHash::from(*twice.hash().as_bytes());
+
+    marta
+        .versions()
+        .publish_version(twice, next.parts(), None)
+        .await
+        .unwrap();
+    let running = marta.tool().bundle().hash();
+    let update = marta.versions().update(running).await.unwrap();
+    assert!(matches!(
+        update,
+        tool_node::Update::Refused(tool_node::Unsound::NotAsTheAppListsIt)
+    ));
+    marta.close().await;
 }
 
 /// The blob, as whoever in the tool's network who asks the node for it gets

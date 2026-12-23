@@ -193,7 +193,7 @@ versions it has. If the newest isn't the bundle the device runs:
    version arrived, like any blob an operation names: only the files that
    changed travel, since the others keep their hash. If it hasn't arrived yet,
    the device stays on what it has and looks again the next time.
-2. Check it: same genesis, its parts are the ones the version states, and it carries every set of rules there has been before
+2. Check it: it lists its files as the app does, same genesis, its parts are the ones the version states, and it carries every set of rules there has been before
    it.
 3. Swap it in, and start the tool's network on it.
 

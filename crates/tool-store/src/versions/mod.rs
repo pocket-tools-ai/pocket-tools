@@ -1,7 +1,8 @@
 //! A tool's versions: what its author publishes in the topic every tool has
 //! for them. Each pins a bundle by its hash and states the hash of each of
-//! its parts: the rules, the view and the mcp. Every other operation names the rules it was
-//! written under, and is validated by them once a version has them.
+//! its parts: the rules, the view and the mcp. Every other operation names
+//! the rules it was written under, and is validated by them once a version
+//! has them.
 //!
 //! Anyone else who has the tool can ask for a change there: a change request
 //! names the whole edited bundle and the version it was made on. It says

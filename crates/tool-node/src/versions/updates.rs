@@ -38,6 +38,8 @@ pub enum Unsound {
     NotATool(Vec<Problem>),
     #[error("its bundle is another tool's")]
     AnotherTools,
+    #[error("its bundle does not list its files as the app does")]
+    NotAsTheAppListsIt,
     #[error("its parts are not the ones it names")]
     NotThePartsItNames,
     #[error("it does not carry the rules of the versions before it")]
@@ -54,6 +56,11 @@ fn sound(
 ) -> Result<(), Unsound> {
     if tool.genesis() != current.genesis() {
         return Err(Unsound::AnotherTools);
+    }
+    // A list that names a file twice would have the checks look at one and
+    // the person be shown the other.
+    if tool.bundle().hash() != newest.bundle {
+        return Err(Unsound::NotAsTheAppListsIt);
     }
     if tool.parts() != newest.parts {
         return Err(Unsound::NotThePartsItNames);

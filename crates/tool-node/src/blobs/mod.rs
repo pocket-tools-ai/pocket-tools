@@ -74,8 +74,8 @@ pub(crate) fn blob_hash(hash: Hash) -> BlobHash {
 }
 
 /// A named tag is what keeps a blob: one per tool for each blob it needs,
-/// and one for each collection of the bundle it runs. What nothing keeps, the garbage
-/// collector frees.
+/// and one for each collection of the bundle it runs. What nothing keeps,
+/// the garbage collector frees.
 fn tool_prefix(network: NetworkId) -> String {
     format!("tool/{network}/")
 }
@@ -185,13 +185,17 @@ impl Blobs {
     }
 
     /// Keeps the bundle the tool runs, whatever names it, instead of the one
-    /// it ran.
+    /// it ran. Refused unless its list is on this device: without it, its
+    /// parts would go unkept.
     pub async fn keep_running(&self, network: NetworkId, bundle: BundleHash) -> io::Result<()> {
         let prefix = running_prefix(network);
         // A tag keeps a collection and the files it names, but not what a
         // collection it names does.
+        let parts = self.collections_in(bundle).await.ok_or_else(|| {
+            io::Error::new(io::ErrorKind::NotFound, "the bundle is not on this device")
+        })?;
         let mut running = HashSet::from([iroh_hash(bundle)]);
-        running.extend(self.collections_in(bundle).await.into_values());
+        running.extend(parts);
         for collection in &running {
             let name = format!("{prefix}{collection}");
             self.tag(name, HashAndFormat::hash_seq(*collection)).await?;
@@ -280,12 +284,10 @@ impl Blobs {
 
     /// The collections the bundle names, once its own list is on this
     /// device.
-    async fn collections_in(&self, bundle: BundleHash) -> BTreeMap<String, Hash> {
-        let root = self.collection(iroh_hash(bundle)).await;
-        root.unwrap_or_default()
-            .into_iter()
-            .filter(|(name, _)| is_a_collection(name))
-            .collect()
+    async fn collections_in(&self, bundle: BundleHash) -> Option<Vec<Hash>> {
+        let root = self.collection(iroh_hash(bundle)).await?;
+        let collections = root.into_iter().filter(|(name, _)| is_a_collection(name));
+        Some(collections.map(|(_, hash)| hash).collect())
     }
 
     /// Every file of the bundle by its path, with its hash, once the lists
@@ -336,7 +338,7 @@ impl Blobs {
     /// list itself, it can't know yet.
     pub(crate) async fn bundle_blobs(&self, bundle: BundleHash) -> Vec<Hash> {
         let mut blobs = self.with_what_it_lists(iroh_hash(bundle)).await;
-        for collection in self.collections_in(bundle).await.into_values() {
+        for collection in self.collections_in(bundle).await.unwrap_or_default() {
             blobs.extend(self.with_what_it_lists(collection).await);
         }
         blobs

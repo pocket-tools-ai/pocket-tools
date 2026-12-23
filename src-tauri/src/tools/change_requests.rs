@@ -35,8 +35,8 @@ const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
 pub(super) struct Heard {
     pub(super) versions: Vec<Version>,
     requests: Vec<ChangeRequest>,
-    /// Which files a request touches shows once its bundle is on this
-    /// device.
+    /// Which files a request touches shows once the lists of its bundle's
+    /// files are on this device.
     arrived: HashSet<BundleHash>,
 }
 
@@ -132,7 +132,7 @@ impl Tools {
         let tool_id = node.tool().network_id();
         let mut arrived = HashSet::new();
         for request in &requests {
-            if self.blobs.has(request.bundle).await {
+            if self.blobs.bundle_files(request.bundle).await.is_some() {
                 arrived.insert(request.bundle);
             }
         }
@@ -231,6 +231,8 @@ impl Tools {
             let as_asked = requested.clone();
             off_the_runtime(move || Ok(as_asked.compile()?)).await?
         };
+        // What is tried is what was compiled, so how its bundle lists its files
+        // doesn't matter: accepting it lists them anew.
         if checked.parts() != request.parts {
             return Err(ToolsError::Refused(
                 "this change is not what it says: its parts are not the ones it names".to_string(),
