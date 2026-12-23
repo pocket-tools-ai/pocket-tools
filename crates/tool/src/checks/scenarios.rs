@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use crate::{
     Author, OpHash, OpTypeLookup, Playground, Problem, ProblemKind, Tool, WrittenOp,
-    bundle::paths::SCENARIOS_PATH,
+    bundle::layout::SCENARIOS_PATH,
 };
 use serde::Deserialize;
 use serde_json::{Map, Value};

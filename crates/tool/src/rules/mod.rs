@@ -5,7 +5,7 @@ use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
 use sandbox::Script;
 
-use crate::{Genesis, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, TopicId};
+use crate::{Genesis, Icon, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, TopicId, Ui};
 
 // Group changes come from p2panda's own group rules, so a tool can react to
 // them (notify) but cannot define what they look like or when they are
@@ -107,6 +107,8 @@ pub struct OpType {
     pub schema: Schema,
     pub validate: Script,
     pub notify: Option<Script>,
+    /// Where its rules are among the tool's files, to say where a problem is.
+    pub folder: String,
 }
 
 /// What a tool's files mean, read once: the rules of its topics
@@ -118,6 +120,7 @@ pub struct Tool {
     pub(crate) history: BTreeMap<RulesHash, BTreeMap<Name, TopicType>>,
     pub(crate) rules_hash: RulesHash,
     pub(crate) genesis: Genesis,
+    pub(crate) icon: Icon,
     pub(crate) bundle: ToolBundle,
 }
 
@@ -255,14 +258,9 @@ impl Tool {
             })
     }
 
-    pub fn files(&self) -> &BTreeMap<String, Vec<u8>> {
-        self.bundle.files()
-    }
-
-    /// An SVG, which every tool has.
-    pub fn icon(&self) -> &[u8] {
-        let icon = self.bundle.icon();
-        icon.expect("a tool compiles only with its icon")
+    /// What people see of the tool.
+    pub fn ui(&self) -> Ui<'_> {
+        Ui::of(self)
     }
 
     /// The network the tool's data lives in: named after its genesis, the
@@ -271,6 +269,8 @@ impl Tool {
         self.genesis.network_id()
     }
 
+    /// Its files as written, to keep them, share them or write the next
+    /// version from them. What they mean is asked of the tool.
     pub fn bundle(&self) -> &ToolBundle {
         &self.bundle
     }

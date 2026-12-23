@@ -1,0 +1,124 @@
+//! Tools for tests, made by saying what they have rather than where each
+//! file goes.
+
+use std::collections::BTreeMap;
+
+use crate::{Tool, ToolBundle, bundle::layout};
+
+/// The files of a tool, as they are when nobody made it yet.
+#[derive(Clone, Debug)]
+pub struct TestTool {
+    files: BTreeMap<String, Vec<u8>>,
+}
+
+impl Default for TestTool {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// To change files a test already has.
+impl From<&ToolBundle> for TestTool {
+    fn from(bundle: &ToolBundle) -> Self {
+        TestTool {
+            files: bundle.files().clone(),
+        }
+    }
+}
+
+impl From<BTreeMap<String, Vec<u8>>> for TestTool {
+    fn from(files: BTreeMap<String, Vec<u8>>) -> Self {
+        TestTool { files }
+    }
+}
+
+impl TestTool {
+    /// Only an icon: the least a tool can be.
+    pub fn new() -> Self {
+        TestTool {
+            files: BTreeMap::new(),
+        }
+        .ui("icon.svg", "<svg/>")
+    }
+
+    /// A file anywhere, for a test about where files go.
+    pub fn file(mut self, path: &str, contents: impl AsRef<[u8]>) -> Self {
+        self.files
+            .insert(path.to_string(), contents.as_ref().to_vec());
+        self
+    }
+
+    pub fn without(mut self, path: &str) -> Self {
+        let removed = self.files.remove(path);
+        assert!(removed.is_some(), "there is no {path} to leave out");
+        self
+    }
+
+    /// One of the files of its page.
+    pub fn ui(self, path: &str, contents: impl AsRef<[u8]>) -> Self {
+        self.file(&layout::ui_path(path), contents)
+    }
+
+    pub fn public_topic(self, topic_type: &str) -> Self {
+        self.topic(topic_type, false)
+    }
+
+    pub fn private_topic(self, topic_type: &str) -> Self {
+        self.topic(topic_type, true)
+    }
+
+    pub fn topic(self, topic_type: &str, private: bool) -> Self {
+        let config = format!(r#"{{ "private": {private} }}"#);
+        self.file(&format!("rules/topics/{topic_type}/topic.json"), config)
+    }
+
+    pub fn op(
+        self,
+        topic_type: &str,
+        op_type: &str,
+        schema: impl AsRef<[u8]>,
+        validate: impl AsRef<[u8]>,
+    ) -> Self {
+        self.schema(topic_type, op_type, schema)
+            .validate(topic_type, op_type, validate)
+    }
+
+    pub fn schema(self, topic_type: &str, op_type: &str, schema: impl AsRef<[u8]>) -> Self {
+        let path = format!("rules/topics/{topic_type}/ops/{op_type}/schema.json");
+        self.file(&path, schema)
+    }
+
+    pub fn validate(self, topic_type: &str, op_type: &str, source: impl AsRef<[u8]>) -> Self {
+        let path = format!("rules/topics/{topic_type}/ops/{op_type}/validate.js");
+        self.file(&path, source)
+    }
+
+    /// A kind of short-lived message.
+    pub fn ephemeral(self, topic_type: &str, message: &str, schema: impl AsRef<[u8]>) -> Self {
+        let path = format!("rules/topics/{topic_type}/ephemeral/{message}/schema.json");
+        self.file(&path, schema)
+    }
+
+    /// What shows an operation as a notification.
+    pub fn notify(self, topic_type: &str, op_type: &str, source: impl AsRef<[u8]>) -> Self {
+        self.file(&format!("notifications/{topic_type}/{op_type}.js"), source)
+    }
+
+    pub fn scenarios(self, steps: impl AsRef<[u8]>) -> Self {
+        self.file(layout::SCENARIOS_PATH, steps)
+    }
+
+    pub fn files(self) -> BTreeMap<String, Vec<u8>> {
+        self.files
+    }
+
+    pub fn bundle(self) -> ToolBundle {
+        ToolBundle::new(self.files).expect("a test's paths are inside the tool")
+    }
+
+    /// Compiled, made by someone made up: the same tool each time.
+    pub fn compile(self) -> Tool {
+        let made = self.bundle().made_by_stand_in("the author");
+        made.compile().expect("a test's tool works")
+    }
+}

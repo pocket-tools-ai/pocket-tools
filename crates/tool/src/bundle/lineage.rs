@@ -73,11 +73,11 @@ impl ToolBundle {
         self.files.retain(|path, _| !path.starts_with(HISTORY_DIR));
         self.files.insert(
             layout::GENESIS_PATH.to_string(),
-            previous.files()[layout::GENESIS_PATH].clone(),
+            previous.bundle().files()[layout::GENESIS_PATH].clone(),
         );
         let rules = self.rules_hash();
         let previous_rules = previous.rules_hash();
-        for (path, contents) in previous.files() {
+        for (path, contents) in previous.bundle().files() {
             if path.starts_with(HISTORY_DIR) {
                 self.files.insert(path.clone(), contents.clone());
             } else if let Some(inside) = path.strip_prefix(RULES_DIR)

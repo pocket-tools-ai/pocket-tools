@@ -1,7 +1,6 @@
 mod io;
 pub(crate) mod layout;
 pub(crate) mod lineage;
-pub(crate) mod paths;
 
 use std::collections::BTreeMap;
 
@@ -46,24 +45,24 @@ impl ToolBundle {
     /// One of the files the tool's page is made of, by its path there: all
     /// its frame can load.
     pub fn ui_file(&self, path: &str) -> Option<&Vec<u8>> {
-        self.files.get(&paths::ui_path(path))
+        self.files.get(&layout::ui_path(path))
     }
 
-    /// An SVG: what the launcher shows the tool with.
+    /// The icon as it is written: a compiled tool has it read.
     pub fn icon(&self) -> Option<&Vec<u8>> {
-        self.files.get(paths::ICON_PATH)
+        self.files.get(layout::ICON_PATH)
     }
 
     /// The same files with this icon.
     pub fn with_icon(mut self, svg: String) -> Self {
         self.files
-            .insert(paths::ICON_PATH.to_string(), svg.into_bytes());
+            .insert(layout::ICON_PATH.to_string(), svg.into_bytes());
         self
     }
 
     /// What the tool means its rules to accept and refuse, if it says.
     pub fn scenarios(&self) -> Option<&Vec<u8>> {
-        self.files.get(paths::SCENARIOS_PATH)
+        self.files.get(layout::SCENARIOS_PATH)
     }
 
     /// The tool these files make, once its schemas and scripts compile;

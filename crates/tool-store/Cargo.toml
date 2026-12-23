@@ -15,6 +15,7 @@ tokio = { version = "1", features = ["sync"] }
 tool = { workspace = true }
 
 [dev-dependencies]
+tool = { workspace = true, features = ["testing"] }
 futures = "0.3"
 tempfile = "3.27.0"
 tokio = { version = "1", features = ["macros", "rt", "time"] }

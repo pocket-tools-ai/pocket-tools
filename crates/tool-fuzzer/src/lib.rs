@@ -8,7 +8,6 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tool::{
     Author, MissingOp, OpHash, Playground, Rejection, SandboxError, Schema, Tool, WrittenOp,
-    op_type_path,
 };
 
 const MAX_EXAMPLE_CHARS: usize = 200;
@@ -129,7 +128,7 @@ pub fn run(tool: &Tool, seed: u32) -> Findings {
                 .or_default()
                 .push(Rules {
                     op_type: op_type.as_str(),
-                    folder: op_type_path(topic_type.as_str(), op_type.as_str()),
+                    folder: declared.folder.clone(),
                     schema: &declared.schema,
                     too_large: too_large(declared.schema.json()),
                 });

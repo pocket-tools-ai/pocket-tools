@@ -1,7 +1,7 @@
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tool::{Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId, rules, ui};
+use tool::{Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId, testing::TestTool};
 use tool_editor::{Draft, StandIn, blank};
 use tool_node::NodeEvent;
 use tool_store::{Call, Database, StoreEvent, ToolStore};
@@ -28,33 +28,23 @@ fn call(stand_in: &mut StandIn, method: &str, args: &[Value]) -> Result<Value, S
 }
 
 fn files(validate: &str) -> ToolBundle {
-    let files = [
-        (ui!("icon.svg"), "<svg/>"),
-        (rules!("items/topic.json"), r#"{ "private": false }"#),
-        (
-            rules!("items/ops/add-item/schema.json"),
+    TestTool::new()
+        .public_topic("items")
+        .op(
+            "items",
+            "add-item",
             r#"{ "type": "object", "properties": { "text": { "type": "string" } }, "required": ["text"] }"#,
-        ),
-        (rules!("items/ops/add-item/validate.js"), validate),
-        (
-            rules!("items/ephemeral/typing/schema.json"),
-            r#"{ "type": "object", "required": ["who"] }"#,
-        ),
-        (rules!("secrets/topic.json"), r#"{ "private": true }"#),
-        (
-            rules!("secrets/ops/add-secret/schema.json"),
+            validate,
+        )
+        .ephemeral("items", "typing", r#"{ "type": "object", "required": ["who"] }"#)
+        .private_topic("secrets")
+        .op(
+            "secrets",
+            "add-secret",
             r#"{ "type": "object" }"#,
-        ),
-        (
-            rules!("secrets/ops/add-secret/validate.js"),
             "export function validate() { return true; }",
-        ),
-    ];
-    let files: BTreeMap<String, Vec<u8>> = files
-        .into_iter()
-        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-        .collect();
-    ToolBundle::new(files).unwrap()
+        )
+        .bundle()
 }
 
 const SOME_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
@@ -239,9 +229,8 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
     add(&mut stand_in, &items, "pomes").unwrap();
 
     // A change of the look alone clears nothing.
-    let mut restyled = files(SOME_TEXT).files().clone();
-    restyled.insert(ui!("icon.svg").to_string(), b"<svg></svg>".to_vec());
-    change_draft(&mut stand_in, &draft, ToolBundle::new(restyled).unwrap());
+    let restyled = TestTool::from(&files(SOME_TEXT)).ui("icon.svg", "<svg></svg>");
+    change_draft(&mut stand_in, &draft, restyled.bundle());
     assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
 
     // The draft now wants longer names, as the version after the running
@@ -280,6 +269,7 @@ fn a_new_tool_is_the_one_its_first_version_would_begin() {
     assert_eq!(stricter.genesis().rules, stricter.rules_hash());
     assert!(
         !stricter
+            .bundle()
             .files()
             .keys()
             .any(|path| path.starts_with(HISTORY_DIR))
@@ -425,10 +415,9 @@ fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
     let tool = blank.made_by_stand_in("me").compile().unwrap();
 
     // The page asks what it is called.
-    let index = String::from_utf8(tool.files()[ui!("index.html")].clone()).unwrap();
+    let index = std::str::from_utf8(tool.ui().file("index.html").unwrap()).unwrap();
     assert!(!index.contains("compra"));
-    let icon = String::from_utf8(tool.files()[ui!("icon.svg")].clone()).unwrap();
-    assert!(icon.contains(">L</text>"));
+    assert!(tool.ui().icon().as_str().contains(">L</text>"));
 }
 
 #[test]

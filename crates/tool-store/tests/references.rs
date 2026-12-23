@@ -1,12 +1,12 @@
 mod fixtures;
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 use fixtures::{author, op_hash, released, the_tools_author, whole_logs};
 use serde_json::{Value, json};
 use tool::{
-    BlobHash, GenesisNonce, InvalidReference, MissingOp, Op, OpHash, Tool, ToolBundle, TopicId,
-    WrittenOp, rules, ui,
+    BlobHash, GenesisNonce, InvalidReference, MissingOp, Op, OpHash, Tool, TopicId, WrittenOp,
+    testing::TestTool,
 };
 use tool_store::{Database, ReceivedOp, Rejection, StoreError, ToolStore};
 
@@ -16,17 +16,18 @@ const SCHEMA: &str = r#"{ "type": "object" }"#;
 /// `after`, back to an item, as the moves of a game do; `thank` reads its
 /// author's last two items.
 fn chain_tool() -> Arc<Tool> {
-    let files = [
-        (ui!("icon.svg"), "<svg/>"),
-        (rules!("items/topic.json"), r#"{ "private": false }"#),
-        (rules!("items/ops/add-item/schema.json"), SCHEMA),
-        (
-            rules!("items/ops/add-item/validate.js"),
+    let tool = TestTool::new()
+        .public_topic("items")
+        .op(
+            "items",
+            "add-item",
+            SCHEMA,
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
-        ),
-        (rules!("items/ops/step/schema.json"), SCHEMA),
-        (
-            rules!("items/ops/step/validate.js"),
+        )
+        .op(
+            "items",
+            "step",
+            SCHEMA,
             "export function validate(op, ctx) {
                 let step = ctx.get(op.payload.after);
                 while (step.type === 'step') {
@@ -34,21 +35,16 @@ fn chain_tool() -> Arc<Tool> {
                 }
                 return step.type === 'add-item';
             }",
-        ),
-        (rules!("items/ops/thank/schema.json"), SCHEMA),
-        (
-            rules!("items/ops/thank/validate.js"),
+        )
+        .op(
+            "items",
+            "thank",
+            SCHEMA,
             "export function validate(op, ctx) {
                 return ctx.getLog(op.payload.last, 2).length === 2;
             }",
-        ),
-    ];
-    let files: BTreeMap<String, Vec<u8>> = files
-        .into_iter()
-        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-        .collect();
-    let tool = ToolBundle::new(files)
-        .unwrap()
+        )
+        .bundle()
         .made_by(the_tools_author(), GenesisNonce::from([0; 16]))
         .compile()
         .unwrap();

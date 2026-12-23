@@ -3,8 +3,17 @@ use std::{collections::BTreeMap, sync::LazyLock};
 use serde::Deserialize;
 use serde_json::Value;
 
-use super::paths::{AGENTS_PATH, ICON_PATH, NOTIFICATIONS_DIR, SCENARIOS_PATH, UI_DIR};
-use crate::{Name, Problem, ProblemKind, RulesHash};
+use crate::{Icon, Name, Problem, ProblemKind, RulesHash};
+
+/// The files the tool's page is made of: what its frame can load.
+const UI_DIR: &str = "ui/";
+pub(crate) const ICON_PATH: &str = "ui/icon.svg";
+const NOTIFICATIONS_DIR: &str = "notifications/";
+/// How the tool is built, for whoever changes it next.
+const AGENTS_PATH: &str = "AGENTS.md";
+// Not among the rules, though it is about them: a tool that says more of
+// what it means still has the same ones.
+pub(crate) const SCENARIOS_PATH: &str = "scenarios.json";
 
 /// What judges operations, the same for everyone who has the tool.
 pub(crate) const RULES_DIR: &str = "rules/";
@@ -14,6 +23,12 @@ pub const GENESIS_PATH: &str = "genesis.json";
 pub(crate) const TOPICS_DIR: &str = "topics/";
 /// Earlier rules of the tool, each in `history/<hash of its files>/topics/…`.
 pub const HISTORY_DIR: &str = "history/";
+
+/// Where one of the files of the tool's page is among all of its files, for
+/// whoever reads them before they are compiled.
+pub fn ui_path(path: &str) -> String {
+    format!("{UI_DIR}{path}")
+}
 
 /// Whatever a version's files say here, the app puts its own in.
 pub fn is_kept_by_the_app(path: &str) -> bool {
@@ -45,9 +60,13 @@ pub(crate) struct TopicTypeFiles {
 }
 
 /// Every tool has an icon.
-pub(crate) fn missing_icon(files: &BTreeMap<String, Vec<u8>>) -> Option<Problem> {
-    let missing = !files.contains_key(ICON_PATH);
-    missing.then(|| Problem::new(ICON_PATH, ProblemKind::MissingIcon))
+pub(crate) fn icon(files: &BTreeMap<String, Vec<u8>>, problems: &mut Vec<Problem>) -> Option<Icon> {
+    let icon = match files.get(ICON_PATH) {
+        Some(svg) => Icon::read(svg),
+        None => Err(ProblemKind::MissingIcon),
+    };
+    icon.map_err(|kind| problems.push(Problem::new(ICON_PATH, kind)))
+        .ok()
 }
 
 /// Whether a tool has a place for the file. What is under `rules/topics/`,

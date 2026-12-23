@@ -11,7 +11,7 @@ use std::{
 };
 
 use serde::Serialize;
-use tool::{Author, BlobHash, BundleError, NetworkId, Tool, ToolError, ui_path};
+use tool::{Author, BlobHash, BundleError, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
@@ -352,9 +352,7 @@ impl Tools {
     /// its rules compiled.
     pub async fn tool_file(&self, tool_id: NetworkId, path: &str) -> Option<Vec<u8>> {
         let record = self.record(tool_id).ok()?;
-        self.blobs
-            .bundle_file(record.bundle_hash, &ui_path(path))
-            .await
+        self.blobs.ui_file(record.bundle_hash, path).await
     }
 }
 
@@ -378,8 +376,7 @@ pub(crate) mod test_device;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::test_device::{Device, MemRelay, bundle, record, shopping_list, told};
-    use tool::{rules, ui};
+    use crate::tools::test_device::{Device, MemRelay, record, shopping_list, told};
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_installed_tools_are_listed_with_their_names_and_icons() {
@@ -423,11 +420,10 @@ mod tests {
         let mercat = marta.create(shopping_list()).await;
 
         let before = marta.tools.snapshot();
-        let mut renamed = shopping_list();
-        renamed.insert(ui!("index.html").to_string(), b"<h1>Compra</h1>".to_vec());
+        let renamed = shopping_list().ui("index.html", "<h1>Compra</h1>");
         marta
             .tools
-            .edit(compra, "Compra".to_string(), bundle(renamed))
+            .edit(compra, "Compra".to_string(), renamed.bundle())
             .await
             .unwrap();
         let changed = marta.tools.snapshot().changed_since(&before);
@@ -455,15 +451,15 @@ mod tests {
 
     #[test]
     fn a_broken_tool_is_refused_with_what_is_wrong() {
-        let mut files = shopping_list();
-        files.insert(
-            rules!("items/ops/add-item/validate.js").to_string(),
-            b"export function validate(op { return true; }".to_vec(),
+        let files = shopping_list().validate(
+            "items",
+            "add-item",
+            "export function validate(op { return true; }",
         );
-        let refused = bundle(files).compile();
+        let refused = files.bundle().compile();
         assert!(
             matches!(&refused, Err(ToolError(problems))
-                if problems[0].file == rules!("items/ops/add-item/validate.js")),
+                if problems[0].file == "rules/topics/items/ops/add-item/validate.js"),
             "{refused:?}"
         );
     }

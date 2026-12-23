@@ -139,7 +139,7 @@ pub async fn check_tool(
         Ok(checked) => checked,
         Err(tool_id) => return Ok(Checked::AlreadyInstalled { tool_id, route }),
     };
-    let icon = checked.tool().icon().to_vec();
+    let icon = checked.tool().ui().icon().as_str().into();
     let (name, is_nobodys) = match &checked {
         CheckedTool::MadeHere(_) => (file_name, true),
         CheckedTool::Published { name, .. } => (name.clone(), false),

@@ -6,12 +6,14 @@ mod compile;
 mod ids;
 mod operations;
 mod rules;
+#[cfg(any(test, feature = "testing"))]
+pub mod testing;
+mod ui;
 
 pub use bundle::{
     BundleError, ToolBundle,
-    layout::{GENESIS_PATH, HISTORY_DIR, is_kept_by_the_app, is_plain_relative_path},
+    layout::{GENESIS_PATH, HISTORY_DIR, is_kept_by_the_app, is_plain_relative_path, ui_path},
     lineage::Genesis,
-    paths::{op_type_path, ui_path},
 };
 pub use called::tool_name;
 pub use checks::playground::Playground;
@@ -29,3 +31,4 @@ pub use rules::{
     sandbox::{InvalidReference, MissingOp, NoContext, SandboxError, TopicContext, Unanswered},
     schema::{Schema, SchemaMismatch},
 };
+pub use ui::{Icon, Ui};

@@ -419,9 +419,9 @@ mod tests {
     use std::{sync::Arc, time::Duration};
 
     use tokio::sync::oneshot;
-    use tool::{NetworkId, ui};
+    use tool::NetworkId;
 
-    use crate::tools::test_device::{Device, MemRelay, bundle, shopping_list};
+    use crate::tools::test_device::{Device, MemRelay, shopping_list};
 
     #[tokio::test(flavor = "multi_thread")]
     async fn the_app_works_on_a_tools_network_open_or_closed() {
@@ -484,11 +484,10 @@ mod tests {
         let device = Device::new(&relay).await;
         let compra = device.create(shopping_list()).await;
         let end = working_on(&device, compra).await;
-        let mut renamed = shopping_list();
-        renamed.insert(ui!("index.html").to_string(), b"<h1>Mercat</h1>".to_vec());
+        let renamed = shopping_list().ui("index.html", "<h1>Mercat</h1>");
         device
             .tools
-            .edit(compra, "Compra".to_string(), bundle(renamed))
+            .edit(compra, "Compra".to_string(), renamed.bundle())
             .await
             .unwrap();
 
@@ -498,7 +497,10 @@ mod tests {
         assert!(!opening.is_finished());
         end.send(()).unwrap();
         let node = opening.await.unwrap();
-        assert_eq!(node.tool().files()[ui!("index.html")], b"<h1>Mercat</h1>");
+        assert_eq!(
+            node.tool().ui().file("index.html").unwrap(),
+            b"<h1>Mercat</h1>"
+        );
         device.close().await;
     }
 
