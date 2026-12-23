@@ -409,20 +409,23 @@ async fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
     assert_eq!(unreleased.every_author().unwrap(), [the_tools_author()]);
 
     let tool = released(unreleased);
-    let change_request = ReceivedVersionOp {
-        hash: op_hash("request-1"),
-        author: author("pau"),
-        seq: 0,
-        timestamp: 1,
-        op: VersionOp::ChangeRequest(
-            Version {
-                parents: vec![first_version(tool.tool()).hash()],
-                ..first_version(tool.tool())
-            }
-            .into(),
-        ),
+    let version = Version {
+        parents: vec![first_version(tool.tool()).hash()],
+        ..first_version(tool.tool())
     };
-    tool.receive_version(&change_request).unwrap();
+    let request = VersionOp::ChangeRequest {
+        version: version.hash(),
+    };
+    for (seq, op) in [(0, VersionOp::Version(version)), (1, request)] {
+        let received = ReceivedVersionOp {
+            hash: op_hash(&format!("request-{seq}")),
+            author: author("pau"),
+            seq,
+            timestamp: 1,
+            op,
+        };
+        tool.receive_version(&received).unwrap();
+    }
     let topic = tool.topics.topic("items", "").unwrap().id();
     let adds = |by: &str, text: &str| {
         let op = published(by, 0, "add-item", json!({ "text": text }));

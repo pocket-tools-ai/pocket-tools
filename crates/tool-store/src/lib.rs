@@ -30,9 +30,9 @@ pub use status::Status;
 pub use stored_blobs::{MAX_BLOB_BYTES, StoredBlob, StoredBlobs};
 pub use topics::{Topic, Topics, subscribed_ids_in};
 pub use versions::{
-    CHANGE_REQUEST_OP_TYPE, Carried, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp,
-    RequestState, VERSION_OP_TYPE, Version, VersionGraph, VersionOp, VersionRejection,
-    VersionsStore, WantedBundle,
+    Branch, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp,
+    RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE, Version, VersionGraph, VersionOp,
+    VersionRejection, VersionsStore, WantedBundle,
 };
 
 use std::sync::Arc;
@@ -108,16 +108,16 @@ impl ToolStore {
     pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
         let (told, operations) = self.database.in_one_transaction(|connection| {
             let versions = versions::store::receive(connection, self.tool.genesis(), received)?;
-            let newly_published: Vec<RulesHash> = versions
+            let told = versions::store::told(connection, self.tool.genesis(), versions)?;
+            let newly_published: Vec<RulesHash> = told
                 .iter()
-                .filter_map(|became_valid| match &became_valid.op {
-                    VersionOp::Version(carried) => Some(carried.head().rules),
+                .filter_map(|event| match event {
+                    StoreEvent::VersionPublished(version) => Some(version.rules),
                     _ => None,
                 })
                 .collect();
             let operations = ByTheToolsRules::new(&self.tool, connection)?
                 .validate_held_naming(connection, &newly_published)?;
-            let told = versions::store::told(connection, self.tool.genesis(), versions)?;
             Ok((told, operations))
         })?;
         self.tell(told);

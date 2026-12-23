@@ -5,12 +5,14 @@
 
 mod fixtures;
 
-use fixtures::{author, first_version, op_hash, shuffled, the_tools_author, whole_logs};
+use fixtures::{
+    author, first_version, op_hash, publishing, shuffled, the_tools_author, whole_logs,
+};
 use serde_json::{Value, json};
 use tool::{
     BlobHash, GenesisNonce, Op, OpHash, RulesHash, Tool, TopicId, WrittenOp, testing::TestTool,
 };
-use tool_store::{Database, ReceivedOp, ReceivedVersionOp, ToolStore, Version, VersionOp};
+use tool_store::{Database, ReceivedOp, ReceivedVersionOp, ToolStore, Version};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
 const ANY_TEXT: &str = "export function validate(op) { return op.payload.text.trim().length > 0; }";
@@ -52,16 +54,6 @@ enum Arrival {
     Op(ReceivedOp),
 }
 
-fn version(seq: u64, version: Version) -> Arrival {
-    Arrival::Version(ReceivedVersionOp {
-        hash: op_hash(&format!("version-{seq}")),
-        author: the_tools_author(),
-        seq,
-        timestamp: seq,
-        op: VersionOp::Version(version.into()),
-    })
-}
-
 /// What `by` wrote at `seq` under `rules`, called `{by}-{seq}`, naming a
 /// blob of that name, which a store stops naming once it refuses it.
 fn written(by: &str, seq: u64, rules: RulesHash, op_type: &str, payload: Value) -> Arrival {
@@ -91,14 +83,6 @@ fn arrivals(first: &Tool, stricter: &Tool) -> Vec<Arrival> {
         written(by, seq, rules, "step", json!({ "after": op_hash(after) }))
     };
     let mut arrivals = vec![
-        version(0, first_version(first)),
-        version(
-            1,
-            Version {
-                parents: vec![first_version(first).hash()],
-                ..first_version(stricter)
-            },
-        ),
         adds("marta", 0, old, "pomes"),
         adds("marta", 1, old, "  "),
         adds("marta", 2, old, "pa"),
@@ -125,6 +109,15 @@ fn arrivals(first: &Tool, stricter: &Tool) -> Vec<Arrival> {
             json!({ "last": op_hash("marta-0") }),
         ),
     ];
+    let one = first_version(first);
+    let two = Version {
+        parents: vec![one.hash()],
+        ..first_version(stricter)
+    };
+    for (nth, version) in [(0, one), (1, two)] {
+        let ops = publishing(nth, the_tools_author(), version);
+        arrivals.extend(ops.map(Arrival::Version));
+    }
     for waiter in 0..6 {
         arrivals.push(steps(&format!("waiter{waiter}"), 0, old, "marta-0"));
     }

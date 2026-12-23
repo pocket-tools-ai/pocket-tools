@@ -73,7 +73,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
     .unwrap();
     if publish {
         node.versions()
-            .publish_version(bundle, rules, None)
+            .publish_version(bundle, rules)
             .await
             .unwrap();
     }

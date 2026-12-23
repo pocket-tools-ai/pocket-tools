@@ -1,95 +1,102 @@
 use tool::{BundleHash, OpHash, RulesHash, VersionHash};
-use tool_store::{
-    Carried, ChangeRequest, Rejection, StoreError, Version, VersionOp, VersionRejection,
-};
+use tool_store::{Branch, Rejection, StoreError, Version, VersionOp, VersionRejection};
 
 use super::VersionsTopic;
 use crate::{ToolNodeError, take_in::publish_and_take_in};
 
 impl VersionsTopic {
-    /// Publishes a version of the tool, as its author: this bundle, whose
-    /// rules have this hash, made from the newest one and, if it takes a
-    /// change request in, from the version that one asks for. The bundle
-    /// must be on this device: the version names it, and it travels with
-    /// it. Resolves with the version's hash.
+    /// Makes this bundle, whose rules have this hash, the tool's newest
+    /// version, as its author. The bundle must be on this device, and
+    /// travels with it.
     pub async fn publish_version(
         &self,
         bundle: BundleHash,
         rules: RulesHash,
-        takes_in: Option<OpHash>,
     ) -> Result<VersionHash, ToolNodeError> {
-        self.has_bundle(bundle).await?;
-        let carried = match takes_in {
-            Some(request) => self.taking_in(request, bundle, rules)?,
-            None => Carried::from(Version {
-                bundle,
-                rules,
-                parents: self.newest()?.into_iter().collect(),
-            }),
-        };
-        let version = carried.head().hash();
-        self.publish(VersionOp::Version(carried)).await?;
-        Ok(version)
+        let version = self.create_version(bundle, rules, self.main()?).await?;
+        self.set_main(version).await
     }
 
-    /// Asks the tool's author for a change: the whole edited bundle, whose
-    /// rules have this hash, made from the version `made_from`. The bundle
-    /// must be on this device, and travels with the request. Resolves with
-    /// the request's hash.
-    pub async fn request_change(
+    /// Asks the tool's author for a change: this bundle, whose rules have
+    /// this hash, made from the version `parent`. The bundle must be on this
+    /// device, and travels with the request. Resolves with the request's
+    /// hash.
+    pub async fn create_change_request(
         &self,
         bundle: BundleHash,
         rules: RulesHash,
-        made_from: VersionHash,
+        parent: VersionHash,
     ) -> Result<OpHash, ToolNodeError> {
-        self.has_bundle(bundle).await?;
-        let version = Version {
-            bundle,
-            rules,
-            parents: vec![made_from],
-        };
-        self.publish(VersionOp::ChangeRequest(version.into())).await
+        let version = self.create_version(bundle, rules, Some(parent)).await?;
+        self.publish(VersionOp::ChangeRequest { version }).await
     }
 
-    fn newest(&self) -> Result<Option<VersionHash>, StoreError> {
-        Ok(self.list_versions()?.last().map(Version::hash))
-    }
-
-    /// What brings `main` to this bundle with the request in it. If nothing
-    /// was published since what it was made from, and the bundle is as it
-    /// asked, that is the very version it asks for. Otherwise it is one made
-    /// from both.
-    fn taking_in(
+    /// Takes a change request in, as the tool's author, with this bundle as
+    /// the tool's newest version. If that is what it asks for and nothing
+    /// was published since, it is the very version it asks for. Otherwise it
+    /// is one made from both.
+    pub async fn accept_change_request(
         &self,
-        request: OpHash,
+        change_request: OpHash,
         bundle: BundleHash,
         rules: RulesHash,
-    ) -> Result<Carried, ToolNodeError> {
-        let requests = self.list_change_requests()?;
-        let ChangeRequest { carried, base, .. } = requests
+    ) -> Result<VersionHash, ToolNodeError> {
+        let request = self
+            .list_change_requests()?
             .into_iter()
-            .find(|asked| asked.hash == request)
+            .find(|request| request.hash == change_request)
             .ok_or_else(|| {
                 StoreError::Rejected(Rejection::from(VersionRejection::AnswersNothing))
             })?;
-        let newest = self.newest()?;
-        let asked = carried.head();
-        if newest == Some(base.hash()) && (asked.bundle, asked.rules) == (bundle, rules) {
-            return Ok(carried);
+        let (main, asked) = (self.main()?, request.version);
+        let as_asked = (asked.bundle, asked.rules) == (bundle, rules);
+        if as_asked && main == Some(request.base.hash()) {
+            self.has_bundle(bundle).await?;
+            return self.set_main(asked.hash()).await;
         }
-        let parents = newest.into_iter().chain([asked.hash()]).collect();
-        let version = Version {
-            bundle,
-            rules,
-            parents,
-        };
-        Ok(Carried::new(carried.into(), version))
+        let parents = main.into_iter().chain([asked.hash()]);
+        let version = self.create_version(bundle, rules, parents).await?;
+        self.set_main(version).await
     }
 
     /// Turns down a change request, as the tool's author. Resolves with the
     /// decline's hash.
-    pub async fn decline_change_request(&self, request: OpHash) -> Result<OpHash, ToolNodeError> {
-        self.publish(VersionOp::Decline { declines: request }).await
+    pub async fn decline_change_request(
+        &self,
+        change_request: OpHash,
+    ) -> Result<OpHash, ToolNodeError> {
+        self.publish(VersionOp::Decline { change_request }).await
+    }
+
+    /// The version the head of `main` is at.
+    fn main(&self) -> Result<Option<VersionHash>, StoreError> {
+        Ok(self.list_versions()?.last().map(Version::hash))
+    }
+
+    async fn set_main(&self, version: VersionHash) -> Result<VersionHash, ToolNodeError> {
+        let head = VersionOp::SetBranchHead {
+            branch: Branch::Main,
+            version,
+        };
+        self.publish(head).await?;
+        Ok(version)
+    }
+
+    async fn create_version(
+        &self,
+        bundle: BundleHash,
+        rules: RulesHash,
+        parents: impl IntoIterator<Item = VersionHash>,
+    ) -> Result<VersionHash, ToolNodeError> {
+        self.has_bundle(bundle).await?;
+        let version = Version {
+            bundle,
+            rules,
+            parents: parents.into_iter().collect(),
+        };
+        let hash = version.hash();
+        self.publish(VersionOp::Version(version)).await?;
+        Ok(hash)
     }
 
     async fn publish(&self, version_op: VersionOp) -> Result<OpHash, ToolNodeError> {

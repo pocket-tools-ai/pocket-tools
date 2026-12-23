@@ -42,10 +42,6 @@ impl VersionGraph {
         self.0.get(hash)
     }
 
-    pub fn contains(&self, hash: &VersionHash) -> bool {
-        self.0.contains_key(hash)
-    }
-
     /// The version itself and every one it comes from.
     pub fn history(&self, of: VersionHash) -> HashSet<VersionHash> {
         let mut history = HashSet::new();
@@ -84,21 +80,14 @@ impl VersionGraph {
     }
 }
 
-impl Extend<Version> for VersionGraph {
-    fn extend<T: IntoIterator<Item = Version>>(&mut self, versions: T) {
-        self.0.extend(
-            versions
-                .into_iter()
-                .map(|version| (version.hash(), version)),
-        );
-    }
-}
-
 impl FromIterator<Version> for VersionGraph {
     fn from_iter<T: IntoIterator<Item = Version>>(versions: T) -> Self {
-        let mut graph = VersionGraph::default();
-        graph.extend(versions);
-        graph
+        VersionGraph(
+            versions
+                .into_iter()
+                .map(|version| (version.hash(), version))
+                .collect(),
+        )
     }
 }
 

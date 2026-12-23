@@ -105,6 +105,7 @@
 		const facts = [];
 		if (request.changesRules) facts.push(m.change_request_changes_rules());
 		if (request.outdated) facts.push(m.change_request_outdated());
+		if (request.takesInOthers) facts.push(m.change_request_takes_in_others());
 		if (request.touches) facts.push(request.touches.map(shownPath).join(', '));
 		return facts.join(' · ');
 	}

@@ -68,6 +68,9 @@ pub struct ChangeRequestInfo {
     pub changes_rules: bool,
     /// The author has published others since it was made.
     pub outdated: bool,
+    /// It comes from what someone else asks for too: accepting it closes
+    /// that one.
+    pub takes_in_others: bool,
     /// The files it adds, changes or removes from the version it was made
     /// on, once its bundle is on this device. What it says it changes, it
     /// doesn't say: the author's coding agent tells them, from its files.
@@ -84,13 +87,14 @@ pub struct VersionInfo {
 
 impl Tools {
     async fn info(&self, request: &ChangeRequest, versions: &[Version]) -> ChangeRequestInfo {
-        let (base, asked) = (&request.base, request.version());
+        let (base, asked) = (&request.base, &request.version);
         ChangeRequestInfo {
             hash: request.hash,
             timestamp: request.timestamp,
             state: request.state,
             changes_rules: base.rules != asked.rules,
             outdated: versions.last().is_some_and(|newest| newest != base),
+            takes_in_others: request.takes_in_others,
             touches: self.touched(base.bundle, asked.bundle).await,
         }
     }
@@ -126,7 +130,7 @@ impl Tools {
         let tool_id = node.tool().network_id();
         let mut arrived = HashSet::new();
         for request in &requests {
-            let bundle = request.version().bundle;
+            let bundle = request.version.bundle;
             if self.blobs.bundle_files(bundle).await.is_some() {
                 arrived.insert(bundle);
             }
@@ -221,13 +225,13 @@ impl Tools {
         let current = self.get(tool_id).await?;
         let request = self.waiting_request(&current, change_request).await?;
         let requested = self
-            .bundle_arrived(&current, request.version().bundle)
+            .bundle_arrived(&current, request.version.bundle)
             .await?;
         let checked = {
             let as_asked = requested.clone();
             off_the_runtime(move || Ok(as_asked.compile()?)).await?
         };
-        if checked.rules_hash() != request.version().rules {
+        if checked.rules_hash() != request.version.rules {
             return Err(ToolsError::Refused(
                 "this change is not what it says: its rules are not the ones it names".to_string(),
             ));

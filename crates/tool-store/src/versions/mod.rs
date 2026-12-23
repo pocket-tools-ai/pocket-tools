@@ -1,17 +1,15 @@
-//! A tool's versions: what its author publishes in the topic every tool has
-//! for them. They are a graph (see `graph`), and `main` is the author's
-//! branch of it: each version the author publishes is its new head. Every
-//! other operation of the tool names the rules it was written under, and is
-//! validated by them once a version of `main` has them.
+//! A tool's versions, in the topic every tool has for them, as Git keeps
+//! commits (see `graph`): each version is an operation of its own, and the
+//! others name one by its hash. The author's branch is `main`, and each
+//! version its head has been at is one the author published. Every other
+//! operation of the tool names the rules it was written under, and is
+//! validated by them once `main` has had them.
 //!
-//! Anyone else who has the tool can ask for a change there: a change request
-//! is a version of theirs, for the author to take in. It says nothing of
-//! what changed in words: those would be a stranger's, so the author's own
-//! side says what changed. It stays open until it is part of `main`, or the
-//! author declines it.
-//!
-//! An operation carries every version it leads to that `main` hasn't got, so
-//! the author's log alone tells the whole of `main`, whoever made it.
+//! Anyone else who has the tool can ask for a change there: they publish a
+//! version of theirs, with those it comes from, and a change request that
+//! names it. It says nothing of what changed in words: those would be a
+//! stranger's, so the author's own side says what changed. It stays open
+//! until `main` has its version, or the author declines it.
 //!
 //! The rules of this topic are the app's own, the same for every tool and
 //! every version of it: only the author moves `main` and declines requests,
@@ -21,14 +19,16 @@ pub mod graph;
 pub mod store;
 
 use serde::{Deserialize, Serialize};
-use tool::{Author, BlobHash, BundleHash, OpHash};
+use tool::{Author, OpHash, VersionHash};
 
 pub use graph::{Version, VersionGraph};
 pub use store::{VersionsStore, WantedBundle};
 
-/// What the tool's author publishes in the versions topic.
+/// A version, which anyone publishes in the versions topic.
 pub const VERSION_OP_TYPE: &str = "version";
-/// What anyone else publishes there.
+/// What the tool's author publishes there to move `main` to a version.
+pub const SET_BRANCH_HEAD_OP_TYPE: &str = "set-branch-head";
+/// What anyone else publishes there to have `main` take a version in.
 pub const CHANGE_REQUEST_OP_TYPE: &str = "change-request";
 /// What the author publishes there to turn a change request down.
 pub const DECLINE_OP_TYPE: &str = "decline";
@@ -41,20 +41,16 @@ pub struct ChangeRequest {
     /// Who asks.
     pub author: Author,
     pub timestamp: u64,
-    /// What it asks `main` to take in, with the versions that lead to it.
-    pub carried: Carried,
+    /// What it asks `main` to take in.
+    pub version: Version,
     /// The last version it had in common with `main` before `main` took it
     /// in, if it did: what it changes is what it changes from this one.
     pub base: Version,
+    /// It comes from what someone else asks for too, which accepting it
+    /// would close.
+    pub takes_in_others: bool,
     /// As this device has seen the author's answers.
     pub state: RequestState,
-}
-
-impl ChangeRequest {
-    /// The version it asks for.
-    pub fn version(&self) -> &Version {
-        self.carried.head()
-    }
 }
 
 /// Where a change request stands.
@@ -67,67 +63,30 @@ pub enum RequestState {
     Declined,
 }
 
-/// A version, and before it those that lead to it from `main`: never empty.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(try_from = "Vec<Version>", into = "Vec<Version>")]
-pub struct Carried {
-    before: Vec<Version>,
-    head: Version,
-}
-
-impl Carried {
-    pub fn new(before: Vec<Version>, head: Version) -> Self {
-        Carried { before, head }
-    }
-
-    /// The version all the others lead to.
-    pub fn head(&self) -> &Version {
-        &self.head
-    }
-
-    pub fn iter(&self) -> impl Iterator<Item = &Version> {
-        self.before.iter().chain([&self.head])
-    }
-}
-
-impl From<Version> for Carried {
-    fn from(head: Version) -> Self {
-        Carried::new(Vec::new(), head)
-    }
-}
-
-#[derive(thiserror::Error, Debug)]
-#[error("it carries no version")]
-pub struct CarriesNothing;
-
-impl TryFrom<Vec<Version>> for Carried {
-    type Error = CarriesNothing;
-
-    fn try_from(mut versions: Vec<Version>) -> Result<Self, CarriesNothing> {
-        let head = versions.pop().ok_or(CarriesNothing)?;
-        Ok(Carried::new(versions, head))
-    }
-}
-
-impl From<Carried> for Vec<Version> {
-    fn from(carried: Carried) -> Self {
-        let mut versions = carried.before;
-        versions.push(carried.head);
-        versions
-    }
+/// A line of versions that moves on: its head is the last.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Branch {
+    /// The tool's, which only its author moves.
+    Main,
 }
 
 /// What is published in the versions topic: the whole of what an operation
 /// there says, which is how it travels.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VersionOp {
+    /// Nobody runs it for being here: it is there to be named.
+    Version(Version),
     /// The tool's author moves `main` to a version that comes from the one
     /// it was at.
-    Version(Carried),
-    /// Anyone else asks `main` to take in a version of theirs.
-    ChangeRequest(Carried),
+    SetBranchHead {
+        branch: Branch,
+        version: VersionHash,
+    },
+    /// Anyone else asks `main` to take a version in.
+    ChangeRequest { version: VersionHash },
     /// The author turns a change request down.
-    Decline { declines: OpHash },
+    Decline { change_request: OpHash },
 }
 
 /// An operation of the versions topic as it arrives, signed.
@@ -145,26 +104,21 @@ impl VersionOp {
     pub fn op_type(&self) -> &'static str {
         match self {
             VersionOp::Version(_) => VERSION_OP_TYPE,
-            VersionOp::ChangeRequest(_) => CHANGE_REQUEST_OP_TYPE,
+            VersionOp::SetBranchHead { .. } => SET_BRANCH_HEAD_OP_TYPE,
+            VersionOp::ChangeRequest { .. } => CHANGE_REQUEST_OP_TYPE,
             VersionOp::Decline { .. } => DECLINE_OP_TYPE,
         }
     }
 
-    pub fn carried(&self) -> Option<&Carried> {
+    /// The versions it names, which it waits for.
+    pub fn names(&self) -> &[VersionHash] {
         match self {
-            VersionOp::Version(carried) | VersionOp::ChangeRequest(carried) => Some(carried),
-            VersionOp::Decline { .. } => None,
+            VersionOp::Version(version) => &version.parents,
+            VersionOp::SetBranchHead { version, .. } | VersionOp::ChangeRequest { version } => {
+                std::slice::from_ref(version)
+            }
+            VersionOp::Decline { .. } => &[],
         }
-    }
-
-    /// The bundle of the version it leads to, which travels with it as its
-    /// one blob. Those of the versions before it stay where they were made.
-    pub fn bundle(&self) -> Option<BundleHash> {
-        self.carried().map(|carried| carried.head().bundle)
-    }
-
-    pub fn blobs(&self) -> Vec<BlobHash> {
-        self.bundle().map(BlobHash::from).into_iter().collect()
     }
 }
 
@@ -176,10 +130,8 @@ pub enum VersionRejection {
     NotTheAuthor,
     #[error("the tool's author publishes versions, and does not ask for changes")]
     AuthorAsks,
-    #[error("it does not come from a version of the tool that this device has")]
-    NotFromMain,
-    #[error("it carries versions that do not lead to the one it names")]
-    CarriesOthers,
+    #[error("it names a version that this device doesn't have")]
+    UnknownVersion,
     #[error("a version its author publishes comes from the one before it")]
     LeavesMain,
     #[error("a tool begins with one version, made from no other")]

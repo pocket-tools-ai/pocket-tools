@@ -45,7 +45,8 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     // did not leave before both the operation and the picture it names were
     // there.
     marta.close_once_delivered(Duration::from_secs(60)).await;
-    assert_eq!(relay.held_by(&marta.author()), 2);
+    // The tool's version, `main` moving to it, and the item.
+    assert_eq!(relay.held_by(&marta.author()), 3);
     assert!(relay.holds_blob(&picture_hash));
 
     let joan = open_list_through(
@@ -334,7 +335,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
         .unwrap();
     marta
         .versions()
-        .publish_version(next_bundle, next.rules_hash(), None)
+        .publish_version(next_bundle, next.rules_hash())
         .await
         .unwrap();
     let bundle = until("Joan has the new version's bundle", async || {
@@ -387,7 +388,7 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
 
     marta
         .versions()
-        .publish_version(twice, next.rules_hash(), None)
+        .publish_version(twice, next.rules_hash())
         .await
         .unwrap();
     let running = marta.tool().bundle().hash();
@@ -570,7 +571,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
         .await
         .unwrap();
     node.versions()
-        .publish_version(next_bundle, next.rules_hash(), None)
+        .publish_version(next_bundle, next.rules_hash())
         .await
         .unwrap();
     let next_list = BlobHash::from(*next_bundle.as_bytes());

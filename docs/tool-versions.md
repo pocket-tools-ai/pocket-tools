@@ -85,44 +85,53 @@ Every tool's network has one topic the tool doesn't declare, `$versions`
 (no topic type of a tool can have that name). Its rules are the app's own, the
 same for every tool:
 
-- The author writes `version`, which says what the newest version is and
-  names its bundle as its one blob (see [Blobs](blobs.md)): the bundle travels
-  with it. A version whose bundle has other rules is refused.
-- Anyone else writes `change-request` (see [Change requests](#change-requests)).
+- Anyone writes `version`, which is nothing by itself: it is there for
+  the others to name.
+- The author writes `set-branch-head`, which moves the tool's branch, `main`,
+  to a version. That is publishing it: each version `main` has been at is one
+  the author published, and the last is the tool's newest. Its bundle
+  travels to everyone who has the tool (see [Blobs](blobs.md)). One whose
+  bundle has other rules than it says is refused.
+- Anyone else writes `change-request`, and the author `decline` (see
+  [Change requests](#change-requests)).
 
 ### They are a graph
 
-A version says what it is and what it was made from, as a commit does in Git:
+Versions are kept as Git keeps commits. Each says what it is and what it was
+made from, and the rest only name one:
 
 ```
-{ "bundle": <hash of its bundle>, "rules": <hash of its rules>, "parents": [<hash of a version>, …] }
+version           { "bundle": <hash>, "rules": <hash>, "parents": [<hash of a version>, …] }
+set-branch-head   { "branch": "main", "version": <hash of a version> }
+change-request    { "version": <hash of a version> }
+decline           { "change_request": <hash of a change request> }
 ```
 
-It is known by the hash of those three, the same whoever made it. The first
-one has no parents, and one that puts others together has several. The
-author's branch is `main`: each version the author publishes is its new head.
+A version is known by the hash of those three, the same whoever published
+it. The first one has no parents, and one that puts others together has
+several.
 
 ```
 1 ── 2 ───────── 3     main
  └─ A ── B ── C ─┘     someone else's, taken in by 3
 ```
 
-- **`main` never leaves a version behind**: each one the author publishes
-  comes from the one before it. Any other is refused.
-- **An operation carries every version it leads to that `main` hasn't got**,
-  the newest last: the one that publishes 3 carries A, B, C and 3. So the
-  author's log alone tells the whole of `main`, whether or not the change
-  request it took in ever arrives.
-- They are carried as what is written above, a few bytes each. **Only the
-  newest one's bundle travels.** A device serves only what the tool's network
-  needs from it, so the files of A and B stay where they were made, even
-  for whoever knows their hash.
+- **An operation waits for the versions it names**, whoever's log they come
+  in. So a version is only judged once all it comes from is here.
+- **`main` never leaves a version behind**: each one it moves to comes from
+  the one it was at. Any other is refused.
+- Only the author begins the tool, with one version. Every other has parents,
+  so all of them come from that one.
+- **Only the bundles somebody needs travel**: those of the newest version and
+  of the change requests. The files of A and B stay where they were made: a
+  device serves only what the tool's network needs from it, even to whoever
+  knows their hash.
 - **What two versions have in common** is the last one both come from: for C
   and 2, it is 1. What C changes is what differs between C and 1.
 - In the code, `crates/tool-store/src/versions/graph.rs` has the graph, with
   nothing of the network or the app in it.
 
-The author's device writes the first one when the tool is made. **The first
+The author's device publishes the first one when the tool is made. **The first
 version must have the rules the genesis names**; every device checks it and
 refuses any other, with whatever comes after it.
 
@@ -259,21 +268,20 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 
 They live in `$versions`, next to the versions:
 
-- `change-request`, from anyone but the author: a version of theirs for
-  `main` to take in, with those that lead to it. It names that version's
-  bundle as its one blob, and must come from a version of `main`: until that
-  one arrives, the request waits. The bundle travels with it: the author's
-  device fetches it as the request arrives, from whoever asked or from the
-  relay.
+- `change-request`, from anyone but the author, names the version they ask
+  `main` to take in. They publish that one first, with those it comes from
+  that nobody has published yet. Its bundle travels to the author, and so
+  does the one of the version it was made from: the author may have let it
+  go, and whoever asks has it.
   **It says nothing of what it changes in words**: those would be a
   stranger's, and could say one thing while the files do another. The
   author's own coding agent tells them what it does, from its files (see
   [Looking at one](#looking-at-one)).
-- `decline`, from the author: `{ "declines": <hash of a change request> }`,
-  naming no blob. It must build on the request it names, and that must be
-  open.
+- `decline`, from the author, names a change request, which must be open.
 - **A request is accepted once `main` has its version.** Nothing else says
   so. Otherwise it is open until a decline declines it.
+- So accepting one also accepts any other it comes from. If that is someone
+  else's, the author is told so before they accept it.
 - The author publishes versions and declines and doesn't ask; nobody else
   publishes versions or declines.
 
@@ -336,9 +344,9 @@ Accepting must not undo them. So **the draft is always the request brought
 onto the newest version**, never the request's bundle as it came, and every
 request can be accepted, whatever changed since, rules included.
 
-The author's device has all it takes: it keeps the bundle of every version it
-published, so it has the last version the request and `main` have in common
-(its *base*), the newest version, and the request. It merges them file by file, leaving out
+The author's device has all it takes: the last version the request and
+`main` have in common (its *base*), which comes with the request, the newest
+version, and the request. It merges them file by file, leaving out
 `genesis.json` and `history/`, which are the app's:
 
 - A file the request didn't change stays as it is in the newest version.

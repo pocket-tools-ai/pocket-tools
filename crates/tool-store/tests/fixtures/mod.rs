@@ -6,7 +6,7 @@ use std::sync::Arc;
 use tool::{
     Author, GenesisNonce, Op, OpHash, RulesHash, Tool, TopicId, WrittenOp, testing::TestTool,
 };
-use tool_store::{ReceivedOp, ReceivedVersionOp, ToolStore, Version, VersionOp};
+use tool_store::{Branch, ReceivedOp, ReceivedVersionOp, ToolStore, Version, VersionOp};
 
 /// Whoever goes by this name in a test.
 pub fn author(name: &str) -> Author {
@@ -53,18 +53,33 @@ pub fn first_version(tool: &Tool) -> Version {
     }
 }
 
+/// The two operations with which the author publishes `version` as the tool's
+/// `nth`, called `version-<their place in the author's log>`.
+pub fn publishing(nth: u64, author: Author, version: Version) -> [ReceivedVersionOp; 2] {
+    let head = VersionOp::SetBranchHead {
+        branch: Branch::Main,
+        version: version.hash(),
+    };
+    let op = |seq: u64, op| ReceivedVersionOp {
+        hash: op_hash(&format!("version-{seq}")),
+        author,
+        seq,
+        timestamp: seq,
+        op,
+    };
+    [
+        op(2 * nth, VersionOp::Version(version)),
+        op(2 * nth + 1, head),
+    ]
+}
+
 /// Publishes the version these fixtures' operations are written under, as
 /// the author's device does when the tool is created.
 pub fn released(store: ToolStore) -> ToolStore {
     let tool = store.tool();
-    let version = ReceivedVersionOp {
-        hash: op_hash("version-1"),
-        author: tool.genesis().author,
-        seq: 0,
-        timestamp: 0,
-        op: VersionOp::Version(first_version(tool).into()),
-    };
-    store.receive_version(&version).unwrap();
+    for op in publishing(0, tool.genesis().author, first_version(tool)) {
+        store.receive_version(&op).unwrap();
+    }
     store
 }
 
