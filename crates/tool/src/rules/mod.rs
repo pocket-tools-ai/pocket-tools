@@ -5,7 +5,9 @@ use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
 use sandbox::Script;
 
-use crate::{Genesis, Icon, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, TopicId, Ui};
+use crate::{
+    Genesis, Icon, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, TopicId,
+};
 
 // Group changes come from p2panda's own group rules, so a tool can react to
 // them (notify) but cannot define what they look like or when they are
@@ -120,6 +122,7 @@ pub struct Tool {
     pub(crate) history: BTreeMap<RulesHash, BTreeMap<Name, TopicType>>,
     pub(crate) rules_hash: RulesHash,
     pub(crate) genesis: Genesis,
+    pub(crate) manifest: Manifest,
     pub(crate) icon: Icon,
     pub(crate) bundle: ToolBundle,
 }
@@ -258,9 +261,18 @@ impl Tool {
             })
     }
 
-    /// What people see of the tool.
-    pub fn ui(&self) -> Ui<'_> {
-        Ui::of(self)
+    pub fn name(&self) -> &str {
+        &self.manifest.name
+    }
+
+    pub fn icon(&self) -> &Icon {
+        &self.icon
+    }
+
+    /// One of the files its page is made of, by its path there, such as
+    /// `index.html`: all its frame can load.
+    pub fn ui_file(&self, path: &str) -> Option<&[u8]> {
+        self.bundle.ui_file(path).map(Vec::as_slice)
     }
 
     /// The network the tool's data lives in: named after its genesis, the

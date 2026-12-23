@@ -215,7 +215,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 				{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the change never arrived' },
 			);
 			const item = await requests[0].getText();
-			assert.match(item, /Compra de la setmana/);
+			assert.match(item, /manifest\.json/);
 			assert.doesNotMatch(item, /Ara saluda en català/);
 		},
 	);

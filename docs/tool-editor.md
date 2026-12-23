@@ -73,12 +73,13 @@ voice model reaches the coding model through exactly two typed calls:
 So the app knows, before the coding model has done anything, whether the
 tool is about to change.
 
-A third call never reaches the coding model: **`name_tool(name)`** gives the
-draft another name at once. The coding model has a `name_tool` of its own, for
-a request that asks for a name and for a new tool's first change. A name given
-while a change runs stays, whatever the change calls it. The name is in none
-of the draft's files, so a tool that shows its own asks the app for it
-(`toolName()`), and the draft shows anew when it changes.
+A third call never reaches the coding model: **`name_tool(name)`** writes
+`name` in the draft's `manifest.json` at once. The coding model writes it
+there too, when a request asks for a name and with a new tool's first
+change. Either way, an icon that is still the first letter of the name
+follows it. A name given while a change runs stays, whatever the change calls it. A page can't
+read the manifest, so a tool that shows its own name asks the app for it
+(`toolName()`).
 
 While a change runs the microphone is not listened to. **Stop** is the only
 way to interrupt it, and it throws away whatever the change had done so far:

@@ -456,7 +456,7 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     // It is Marta's, begins with the rules it was given, and has no data.
     let tool = marta.tools.get(tool_id).await.unwrap();
     assert_eq!(tool.genesis().author, marta.author());
-    assert_eq!(marta.tools.name(tool_id).unwrap(), "Compra");
+    assert_eq!(tool.name(), "Compra");
     assert_eq!(tool.genesis().rules, tool.rules_hash());
     assert!(
         !tool
@@ -574,7 +574,8 @@ async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
     let Some(Finished::Created { tool_id }) = outcome else {
         panic!("the renamed draft should have become a tool: {outcome:?}");
     };
-    assert_eq!(marta.tools.name(tool_id).unwrap(), "Compra");
+    let tool = marta.tools.get(tool_id).await.unwrap();
+    assert_eq!(tool.name(), "Compra");
     marta.close().await;
 }
 

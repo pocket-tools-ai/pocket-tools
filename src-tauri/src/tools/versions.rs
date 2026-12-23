@@ -12,7 +12,6 @@ use std::{sync::Arc, time::Duration};
 
 use tool::{
     BundleHash, GENESIS_PATH, GenesisNonce, NetworkId, OpHash, Tool, ToolBundle, ToolError,
-    tool_name,
 };
 use tool_store::MAX_BLOB_BYTES;
 
@@ -28,14 +27,14 @@ pub enum CheckedTool {
     /// Its files named no author, so this device made a tool of them:
     /// installing it publishes its first version.
     MadeHere(Tool),
-    /// Someone's, in a version its author published, called `name`.
-    Published { tool: Tool, name: String },
+    /// Someone's, in a version its author published.
+    Published(Tool),
 }
 
 impl CheckedTool {
     pub fn tool(&self) -> &Tool {
         match self {
-            CheckedTool::MadeHere(tool) | CheckedTool::Published { tool, .. } => tool,
+            CheckedTool::MadeHere(tool) | CheckedTool::Published(tool) => tool,
         }
     }
 }
@@ -86,8 +85,6 @@ impl Tools {
         // tool that was only looked at stays on the device.
         let passing = tool_node::ToolNodeConfig {
             tool: tool.clone(),
-            // Its author's versions, which it waits for, say.
-            name: String::new(),
             credentials: self.files.credentials()?,
             blobs: self.blobs.clone(),
             relays: self.relays.clone(),
@@ -95,71 +92,51 @@ impl Tools {
             dir: self.files.passing_network_dir()?,
         };
         let published = tool_node::published_by_its_author(passing, VERSIONS_TIMEOUT).await?;
-        let Some(name) = published else {
+        if !published {
             return Err(ToolsError::Refused(
                 "this tool could not be checked: its author's versions have not arrived, or this is not one of them"
                     .to_string(),
             ));
-        };
-        let tool = Arc::unwrap_or_clone(tool);
-        Ok(Ok(CheckedTool::Published { tool, name }))
+        }
+        Ok(Ok(CheckedTool::Published(Arc::unwrap_or_clone(tool))))
     }
 
-    /// Installs a checked tool; gives its id. One made here is called
-    /// `name`; anyone else's, what its author calls it.
-    pub async fn install(
-        &self,
-        checked: CheckedTool,
-        name: Option<&str>,
-    ) -> Result<NetworkId, ToolsError> {
+    /// Installs a checked tool; gives its id.
+    pub async fn install(&self, checked: CheckedTool) -> Result<NetworkId, ToolsError> {
         let _changing = self.changing.lock().await;
         match checked {
-            CheckedTool::MadeHere(made) => {
-                let name = name
-                    .and_then(tool_name)
-                    .ok_or_else(|| ToolsError::Refused("a tool needs a name".to_string()))?;
-                self.begin(Arc::new(made), name).await
-            }
-            CheckedTool::Published { tool, name } => {
+            CheckedTool::MadeHere(made) => self.begin(Arc::new(made)).await,
+            CheckedTool::Published(tool) => {
                 let network = tool.network_id();
                 if self.installed(network).is_some() {
                     return Ok(network);
                 }
                 let bundle_hash = self.blobs.put_bundle(tool.bundle()).await?.0;
-                self.keep(Arc::new(tool), name, bundle_hash).await
+                self.keep(Arc::new(tool), bundle_hash).await
             }
         }
     }
 
-    /// Installs a tool this device made in its editor, called `name`, from the
-    /// files of its first version, which must keep the scenarios they come
-    /// with; gives its id.
-    pub async fn install_made_here(
-        &self,
-        name: String,
-        first: ToolBundle,
-    ) -> Result<NetworkId, ToolsError> {
+    /// Installs a tool this device made in its editor, from the files of
+    /// its first version, which must keep the scenarios they come with;
+    /// gives its id.
+    pub async fn install_made_here(&self, first: ToolBundle) -> Result<NetworkId, ToolsError> {
         let made = keeping_its_scenarios(first).await?;
         let _changing = self.changing.lock().await;
-        self.begin(Arc::new(made), name).await
+        self.begin(Arc::new(made)).await
     }
 
     /// Publishes the first version of a tool this device made, and installs
     /// it; gives its id. Whoever calls holds the tool's changes.
-    pub(super) async fn begin(
-        &self,
-        made: Arc<Tool>,
-        name: String,
-    ) -> Result<NetworkId, ToolsError> {
-        let bundle_hash = self.publish(&made, &made, name.clone(), None).await?;
-        self.keep(made, name, bundle_hash).await
+    pub(super) async fn begin(&self, made: Arc<Tool>) -> Result<NetworkId, ToolsError> {
+        let bundle_hash = self.publish(&made, &made, None).await?;
+        self.keep(made, bundle_hash).await
     }
 
     /// Keeps the bundle the tool runs and writes its record; gives its id.
     async fn keep(
         &self,
         tool: Arc<Tool>,
-        name: String,
         bundle_hash: BundleHash,
     ) -> Result<NetworkId, ToolsError> {
         let network_id = tool.network_id();
@@ -167,22 +144,20 @@ impl Tools {
         locked(&self.compiled).insert(network_id, tool);
         self.save_record(ToolRecord {
             network_id,
-            name,
             bundle_hash,
         })
         .await?;
         Ok(network_id)
     }
 
-    /// Publishes `next`, called `name`, as the newest version of the tool this
-    /// device runs as `running`, in its network, saying which change request
-    /// it takes in if it does; gives the hash of its bundle, which the version
-    /// names and so takes to everyone who has the tool.
+    /// Publishes `next` as the newest version of the tool this device runs
+    /// as `running`, in its network, saying which change request it takes
+    /// in if it does; gives the hash of its bundle, which the version names
+    /// and so takes to everyone who has the tool.
     async fn publish(
         &self,
         running: &Arc<Tool>,
         next: &Arc<Tool>,
-        name: String,
         accepts: Option<OpHash>,
     ) -> Result<BundleHash, ToolsError> {
         // Kept until the version names it.
@@ -190,7 +165,7 @@ impl Tools {
         let rules = next.rules_hash();
         self.with_node(running.clone(), async |node| {
             node.versions()
-                .publish_version(name, bundle_hash, rules, accepts)
+                .publish_version(bundle_hash, rules, accepts)
                 .await?;
             // Heard at once, so that what it changed is told before this
             // resolves.
@@ -216,28 +191,24 @@ impl Tools {
         Ok(bundle)
     }
 
-    /// Publishes `next`, called `name`, built on the version this device runs
-    /// as `running` and recorded as `record`, as the tool's newest version, as
-    /// its author, and moves to it; gives the hash of its bundle. `accepts`
-    /// names the change request it comes from, if it does. Whoever calls holds
-    /// the tool's changes.
+    /// Publishes `next`, built on the version this device runs as `running`
+    /// and recorded as `record`, as the tool's newest version, as its author,
+    /// and moves to it; gives the hash of its bundle. `accepts` names the
+    /// change request it comes from, if it does. Whoever calls holds the
+    /// tool's changes.
     pub(super) async fn publish_next(
         &self,
         record: ToolRecord,
         running: &Arc<Tool>,
         next: Arc<Tool>,
-        name: String,
         accepts: Option<OpHash>,
     ) -> Result<BundleHash, ToolsError> {
-        let published = self.publish(running, &next, name.clone(), accepts);
-        let bundle_hash = published.await?;
-        self.move_to(ToolRecord { name, ..record }, next, bundle_hash)
-            .await?;
+        let bundle_hash = self.publish(running, &next, accepts).await?;
+        self.move_to(record, next, bundle_hash).await?;
         Ok(bundle_hash)
     }
 
-    /// Makes the tool run another bundle, called as `record` now says, which
-    /// this device has, and keeps
+    /// Makes the tool run another bundle, which this device has, and keeps
     /// it instead of the one it ran. Whoever calls holds the tool's changes.
     pub(super) async fn move_to(
         &self,
@@ -258,14 +229,13 @@ impl Tools {
     }
 }
 
-/// These files, called `name`, as the version after `current`, the tool
-/// recorded as `record`, compiled. Refused if nothing changes, or a file is
+/// These files as the version after `current`, the tool that runs the bundle
+/// `running`, compiled. Refused if it is that bundle again, or a file is
 /// larger than a blob may be.
 pub(super) async fn next_version(
     files: ToolBundle,
-    name: &str,
     current: &Tool,
-    record: &ToolRecord,
+    running: BundleHash,
 ) -> Result<Arc<Tool>, ToolsError> {
     let next = files.as_version_after(current);
     if let Some((path, _)) = next
@@ -277,7 +247,7 @@ pub(super) async fn next_version(
             "{path} is larger than {MAX_BLOB_BYTES} bytes"
         )));
     }
-    if next.hash() == record.bundle_hash && name == record.name {
+    if next.hash() == running {
         return Err(ToolsError::Refused("nothing changed".to_string()));
     }
     Ok(Arc::new(

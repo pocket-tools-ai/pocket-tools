@@ -7,6 +7,7 @@
 	"tool_share": "Share",
 	"tool_share_title": "Share {name}",
 	"tool_share_explanation": "Scan this code with another phone, or copy the link and send it to anyone you like, so they can add this tool to their pocket.",
+	"tool_broken": "A tool that no longer works",
 	"tool_sharing": "Sharing the tool…",
 	"tool_share_failed": "The tool could not be shared",
 	"tool_save_file": "Export",
@@ -125,8 +126,5 @@
 	"account_no_gateway": "This build makes no tools by talking.",
 	"account_failed": "Your account could not be read ({why}).",
 	"account_try_again": "Try again",
-	"plan_see_account": "Your account",
-	"install_name": "The tool's name",
-	"change_request_renames": "It would be called “{name}”",
-	"editor_step_naming": "Calling it “{name}”…"
+	"plan_see_account": "Your account"
 }

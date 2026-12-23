@@ -234,8 +234,7 @@ impl Viewers {
         let synced_before = self.network_dir(network).exists();
         let node = self.open_node(Arc::new(tool), bundle).await?;
         let patience = self.0.limits.versions_patience;
-        let published = node.published_by_its_author(bundle, patience).await;
-        if published.is_none() {
+        if !node.published_by_its_author(bundle, patience).await {
             node.close().await;
             // Anyone can hand the relay a bundle: one nobody published is
             // kept no longer than it took to find out. What was synced of the
@@ -246,7 +245,7 @@ impl Viewers {
             return Err(ViewError::NotPublished);
         }
         let node = match node.versions().update(bundle).await? {
-            Update::Ready { tool, bundle, .. } => {
+            Update::Ready { tool, bundle } => {
                 node.close().await;
                 locked(&self.0.bundles).insert(bundle, network);
                 self.open_node(tool, bundle).await?
@@ -274,8 +273,6 @@ impl Viewers {
         blobs.keep_running(network, bundle).await?;
         Ok(ToolNode::open(ToolNodeConfig {
             tool,
-            // Nobody sees it before its author's versions arrive.
-            name: String::new(),
             credentials: self.0.credentials.clone(),
             blobs: blobs.clone(),
             relays: Some(self.0.relays.clone()),
@@ -292,7 +289,7 @@ impl Viewers {
         let node = slot.lock().await.as_ref()?.node.clone();
         match asked {
             Asked::ToolApi => None,
-            Asked::File(path) => node.tool().ui().file(path).map(|bytes| Found {
+            Asked::File(path) => node.tool().ui_file(path).map(|bytes| Found {
                 bytes: bytes.to_vec(),
                 mime: None,
             }),

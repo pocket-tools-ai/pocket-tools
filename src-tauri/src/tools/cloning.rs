@@ -21,9 +21,9 @@ impl Tools {
             .ok_or_else(|| ToolsError::Refused("a clone needs a name".to_string()))?;
         let _changing = self.changing.lock().await;
         let original = self.get(tool_id).await?;
-        let clone = self.made_here(original.bundle().clone())?;
+        let clone = self.made_here(original.bundle().clone().with_name(&name))?;
         let clone = Arc::new(off_the_runtime(move || Ok(clone.compile()?)).await?);
-        self.begin(clone, name).await
+        self.begin(clone).await
     }
 }
 

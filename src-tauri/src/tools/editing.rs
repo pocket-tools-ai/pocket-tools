@@ -29,23 +29,21 @@ pub struct DataCopy {
 }
 
 impl Tools {
-    /// Edits the tool with these files, called `name`. The author's edit is
-    /// published as its newest version. Anyone else's goes to the author as a
-    /// change request, which says nothing of what changed: the author's own
-    /// side tells them. This device stays on the version it runs.
+    /// Edits the tool with these files. The author's edit is published as
+    /// its newest version. Anyone else's goes to the author as a change
+    /// request, which says nothing of what changed: the author's own side
+    /// tells them. This device stays on the version it runs.
     pub async fn edit(
         &self,
         tool_id: NetworkId,
-        name: String,
         files: ToolBundle,
     ) -> Result<EditOutcome, ToolsError> {
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
         let current = self.get(tool_id).await?;
-        let next = next_version(files, &name, &current, &record).await?;
+        let next = next_version(files, &current, record.bundle_hash).await?;
         if self.is_author(&current)? {
-            self.publish_next(record, &current, next, name, None)
-                .await?;
+            self.publish_next(record, &current, next, None).await?;
             return Ok(EditOutcome::Published);
         }
         let running = record.bundle_hash;
@@ -65,7 +63,7 @@ impl Tools {
                 // Kept until the request names it, which takes it to the author.
                 let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
                 node.versions()
-                    .request_change(name, bundle_hash, rules, based_on.hash)
+                    .request_change(bundle_hash, rules, based_on.hash)
                     .await?;
                 self.hear_versions(node).await?;
                 Ok::<_, ToolsError>(())

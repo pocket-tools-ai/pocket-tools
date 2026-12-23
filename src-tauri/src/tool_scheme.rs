@@ -30,7 +30,8 @@ async fn find(
     asked: &Asked<'_>,
 ) -> Option<ShownBlob> {
     match (asked, folder) {
-        (Asked::ToolApi, _) => None,
+        (Asked::ToolApi, _) | (Asked::Blob(_), Folder::Icon(_)) => None,
+        (Asked::File(_), Folder::Icon(tool_id)) => tools.tool_icon(*tool_id).await.map(file),
         (Asked::Blob(hash), Folder::Tool(tool_id)) => tools.tool_blob(*tool_id, hash).await,
         (
             Asked::Blob(hash),
@@ -101,10 +102,14 @@ mod tests {
         assert_eq!(response.body().as_slice(), b"<h1>Hola</h1>");
         // Its page's alone: what else is in its bundle is not the page's to
         // read.
-        for path in ["rules/topics/items/topic.json", "genesis.json"] {
+        for path in ["rules/topics/items/topic.json", "genesis.json", "icon.svg"] {
             let elsewhere = respond(&device, &format!("/{compra}/{path}")).await;
             assert_eq!(elsewhere.status(), StatusCode::NOT_FOUND);
         }
+        // The launcher shows its icon, from a folder that has nothing else.
+        let icon = respond(&device, &format!("/{compra}.icon/icon.svg")).await;
+        assert_eq!(icon.body().as_slice(), b"<svg/>");
+        assert_eq!(icon.headers()["content-type"], "image/svg+xml");
         device.close().await;
     }
 

@@ -54,7 +54,6 @@ pub fn released(store: ToolStore) -> ToolStore {
         seq: 0,
         timestamp: 0,
         op: VersionOp::Version {
-            name: "Compra".to_string(),
             bundle: tool.bundle().hash(),
             rules: tool.rules_hash(),
             accepts: None,

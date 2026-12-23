@@ -9,7 +9,7 @@ use tool::{NetworkId, testing::TestTool};
 use tool_node::Update;
 
 use crate::tools::{
-    CheckedTool, ToolsError,
+    ToolsError,
     test_device::{
         Device, MemRelay, add, add_item, bundle, items, page_of, record, reopen_on_newer_version,
         restyled, shopping_list, until, until_items, with_quantities,
@@ -109,11 +109,7 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     until_items(&marta, compra, &[(joan.author(), "pa")]).await;
     marta.tools.close(compra).await;
 
-    marta
-        .tools
-        .edit(compra, "Compra".to_string(), restyled().bundle())
-        .await
-        .unwrap();
+    marta.tools.edit(compra, restyled().bundle()).await.unwrap();
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     // Marta's edit said nothing of whose tool it is: it is still hers.
     let tool = marta.tools.get(compra).await.unwrap();
@@ -156,7 +152,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     marta.tools.close(compra).await;
     marta
         .tools
-        .edit(compra, "Compra".to_string(), with_quantities().bundle())
+        .edit(compra, with_quantities().bundle())
         .await
         .unwrap();
     let network = record(&marta, compra).network_id;
@@ -234,17 +230,14 @@ async fn rules_that_were_replaced_do_not_come_back() {
     let compra = marta.create(shopping_list()).await;
     marta
         .tools
-        .edit(compra, "Compra".to_string(), with_quantities().bundle())
+        .edit(compra, with_quantities().bundle())
         .await
         .unwrap();
     let with_quantities = record(&marta, compra);
 
     // Undoing a rule change takes rules that differ in something: the first
     // ones, exactly as they were, are refused before anything is published.
-    let undone = marta
-        .tools
-        .edit(compra, "Compra".to_string(), shopping_list().bundle())
-        .await;
+    let undone = marta.tools.edit(compra, shopping_list().bundle()).await;
     assert!(undone.is_err(), "{undone:?}");
     assert_eq!(record(&marta, compra), with_quantities);
     let node = marta.tools.open(compra).await.unwrap();
@@ -266,7 +259,6 @@ async fn only_the_author_publishes_versions() {
     let forged = node
         .versions()
         .publish_version(
-            "Compra".to_string(),
             "ab".repeat(32).parse().unwrap(),
             node.tool().rules_hash(),
             None,
@@ -308,7 +300,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let joans = joan.install_link(&marta.share(compra).await).await;
     marta
         .tools
-        .edit(compra, "Compra".to_string(), with_quantities().bundle())
+        .edit(compra, with_quantities().bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, joans).await;
@@ -361,7 +353,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let (hash, _kept) = marta.blobs.put_bundle(&forgetful).await.unwrap();
     let node = marta.tools.open(compra).await.unwrap();
     node.versions()
-        .publish_version("Compra".to_string(), hash, rules, None)
+        .publish_version(hash, rules, None)
         .await
         .unwrap();
 
@@ -396,7 +388,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     {
         let node = marta.tools.open(compra).await.unwrap();
         node.versions()
-            .publish_version("Compra".to_string(), hash, misnamed, None)
+            .publish_version(hash, misnamed, None)
             .await
             .unwrap();
     }
@@ -411,11 +403,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     marta.tools.close(compra).await;
 
     // An honest version after it is taken as usual.
-    marta
-        .tools
-        .edit(compra, "Compra".to_string(), restyled().bundle())
-        .await
-        .unwrap();
+    marta.tools.edit(compra, restyled().bundle()).await.unwrap();
     reopen_on_newer_version(&joan, joans).await;
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
     marta.close().await;
@@ -450,7 +438,7 @@ async fn a_version_with_another_genesis_is_refused() {
     {
         let node = marta.tools.open(compra).await.unwrap();
         node.versions()
-            .publish_version("Compra".to_string(), hash, rules, None)
+            .publish_version(hash, rules, None)
             .await
             .unwrap();
     }
@@ -465,11 +453,7 @@ async fn a_version_with_another_genesis_is_refused() {
     marta.tools.close(compra).await;
 
     // An honest version after it is taken as usual, in the same network.
-    marta
-        .tools
-        .edit(compra, "Compra".to_string(), restyled().bundle())
-        .await
-        .unwrap();
+    marta.tools.edit(compra, restyled().bundle()).await.unwrap();
     reopen_on_newer_version(&joan, joans).await;
     assert_eq!(record(&joan, joans).network_id, before.network_id);
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
@@ -566,7 +550,7 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
 
     // Checked, and then the person does not install it.
     let checked = pere.tools.check(files).await.unwrap().unwrap();
-    assert!(matches!(&checked, CheckedTool::Published { name, .. } if name == "Compra"));
+    assert_eq!(checked.tool().name(), "Compra");
     assert!(networks_on(&pere).is_empty(), "{:?}", networks_on(&pere));
     assert!(pere.tools.recorded().is_empty());
     marta.close().await;
@@ -574,38 +558,24 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_new_name_reaches_everyone_and_changes_no_file() {
+async fn a_new_name_is_a_new_version_like_any_other() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
     joan.install_link(&marta.share(compra).await).await;
-    let bundle_hash = record(&joan, compra).bundle_hash;
 
-    marta
-        .tools
-        .edit(compra, "Mercat".to_string(), shopping_list().bundle())
-        .await
-        .unwrap();
-    assert_eq!(record(&marta, compra).name, "Mercat");
-    let versions = marta.tools.tool_versions(compra).unwrap();
-    let running: Vec<bool> = versions.iter().map(|version| version.running).collect();
-    assert_eq!(running, [true, false]);
-
-    until("the new name reaches Joan", async || {
-        joan.tools.open(compra).await.unwrap();
-        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-        joan.tools.close(compra).await;
-        (record(&joan, compra).name == "Mercat").then_some(())
-    })
-    .await;
-    assert_eq!(record(&joan, compra).bundle_hash, bundle_hash);
+    let mercat = shopping_list().name("Mercat");
+    let edited = marta.tools.edit(compra, mercat.clone().bundle()).await;
+    edited.unwrap();
+    reopen_on_newer_version(&joan, compra).await;
+    let listed = joan.tools.installed_tools().await.remove(0);
+    assert_eq!(listed.manifest.unwrap().name, "Mercat");
     // The tool's own page is told so too.
     let node = joan.tools.open(compra).await.unwrap();
-    assert_eq!(node.name(), "Mercat");
-    let nothing_new = shopping_list().bundle();
-    let refused = marta.tools.edit(compra, "Mercat".to_string(), nothing_new);
-    assert!(refused.await.is_err());
+    assert_eq!(node.tool().name(), "Mercat");
+    let nothing_new = marta.tools.edit(compra, mercat.bundle()).await;
+    assert!(nothing_new.is_err());
     marta.close().await;
     joan.close().await;
 }

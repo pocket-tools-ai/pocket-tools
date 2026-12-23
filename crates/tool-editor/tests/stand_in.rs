@@ -55,8 +55,8 @@ const LONG_TEXT: &str = "export function validate(op) { return op.payload.text.l
 fn made_just_now(files: ToolBundle) -> (StandIn, Draft) {
     let made = Arc::new(files.made_by_stand_in("me").compile().unwrap());
     let empty = Database::open_in_memory().unwrap();
-    let stand_in = StandIn::new(me(), made.clone(), "Compra", empty).unwrap();
-    (stand_in, Draft::of_a_new_tool(made, "Compra"))
+    let stand_in = StandIn::new(me(), made.clone(), empty).unwrap();
+    (stand_in, Draft::of_a_new_tool(made))
 }
 
 fn new_tool(validate: &str) -> (StandIn, Draft) {
@@ -132,8 +132,8 @@ fn real_list() -> (Arc<Tool>, ToolStore, TopicId) {
 
 fn on_a_copy_of(running: &Arc<Tool>, real: &ToolStore) -> (StandIn, Draft) {
     let copied = real.copy_in_memory().unwrap();
-    let stand_in = StandIn::new(me(), running.clone(), "Compra", copied).unwrap();
-    (stand_in, Draft::of(running.clone(), "Compra"))
+    let stand_in = StandIn::new(me(), running.clone(), copied).unwrap();
+    (stand_in, Draft::of(running.clone()))
 }
 
 #[test]
@@ -229,7 +229,7 @@ fn new_rules_clear_what_was_written_here_but_never_the_copy() {
     add(&mut stand_in, &items, "pomes").unwrap();
 
     // A change of the look alone clears nothing.
-    let restyled = TestTool::from(&files(SOME_TEXT)).ui("icon.svg", "<svg></svg>");
+    let restyled = TestTool::from(&files(SOME_TEXT)).icon("<svg></svg>");
     change_draft(&mut stand_in, &draft, restyled.bundle());
     assert_eq!(texts(&mut stand_in, &items), ["llet", "pomes"]);
 
@@ -415,9 +415,9 @@ fn the_blank_files_make_a_tool_once_someone_makes_one_of_them() {
     let tool = blank.made_by_stand_in("me").compile().unwrap();
 
     // The page asks what it is called.
-    let index = std::str::from_utf8(tool.ui().file("index.html").unwrap()).unwrap();
+    let index = std::str::from_utf8(tool.ui_file("index.html").unwrap()).unwrap();
     assert!(!index.contains("compra"));
-    assert!(tool.ui().icon().as_str().contains(">L</text>"));
+    assert!(tool.icon().as_str().contains(">L</text>"));
 }
 
 #[test]

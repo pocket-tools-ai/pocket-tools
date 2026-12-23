@@ -4,7 +4,7 @@ use tool::{ProblemKind, ToolError, testing::TestTool};
 fn a_bundle_is_named_by_its_files_and_nothing_else() {
     let bundle = TestTool::new().bundle();
     assert_eq!(bundle.hash(), TestTool::new().bundle().hash());
-    let edited = TestTool::new().ui("icon.svg", "<svg></svg>").bundle();
+    let edited = TestTool::new().icon("<svg></svg>").bundle();
     assert_ne!(edited.hash(), bundle.hash());
     // Its files as a zip are another thing, with another hash.
     assert_ne!(

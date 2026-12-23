@@ -116,7 +116,6 @@ fn in_versions(hash: &str, by: &str, seq: u64, op: VersionOp) -> ReceivedVersion
 
 fn version_of(tool: &Tool) -> VersionOp {
     VersionOp::Version {
-        name: "Compra".to_string(),
         bundle: tool.bundle().hash(),
         rules: tool.rules_hash(),
         accepts: None,
@@ -130,7 +129,6 @@ fn version(hash: &str, by: &str, seq: u64, tool: &Tool) -> ReceivedVersionOp {
 /// A version of `tool` that takes in the change request called `request`.
 fn accepting(hash: &str, seq: u64, tool: &Tool, request: &str) -> ReceivedVersionOp {
     let accepting = VersionOp::Version {
-        name: "Compra".to_string(),
         bundle: tool.bundle().hash(),
         rules: tool.rules_hash(),
         accepts: Some(op_hash(request)),
@@ -206,7 +204,6 @@ fn only_the_author_publishes_versions() {
 fn a_tools_versions_begin_with_the_rules_its_genesis_names() {
     let with_rules = |hash: &str, seq: u64, rules: &Tool| {
         let version = VersionOp::Version {
-            name: "Compra".to_string(),
             bundle: first().bundle().hash(),
             rules: rules.rules_hash(),
             accepts: None,
@@ -486,7 +483,6 @@ fn rules_that_were_replaced_do_not_come_back() {
         .compile();
     assert!(came_back.is_err());
     let again = VersionOp::Version {
-        name: "Compra".to_string(),
         bundle: edited_bundle(),
         rules: first().rules_hash(),
         accepts: None,
@@ -506,7 +502,6 @@ fn rules_that_were_replaced_do_not_come_back() {
     ));
     // The rules it has now, with another look, are no change of rules.
     let restyled = VersionOp::Version {
-        name: "Compra".to_string(),
         bundle: edited_bundle(),
         rules: stricter().rules_hash(),
         accepts: None,
@@ -526,7 +521,6 @@ fn rules_that_were_replaced_do_not_come_back() {
 /// The change `by` asks for, made on the version called `based_on`.
 fn change_request(hash: &str, by: &str, seq: u64, based_on: &str) -> ReceivedVersionOp {
     let request = VersionOp::ChangeRequest {
-        name: "Compra".to_string(),
         bundle: edited_bundle(),
         rules: first().rules_hash(),
         based_on: op_hash(based_on),
@@ -573,7 +567,6 @@ fn anyone_but_the_author_asks_for_changes() {
 
     // Before anything is signed, too.
     let on = |based_on: &str| VersionOp::ChangeRequest {
-        name: "Compra".to_string(),
         bundle: edited_bundle(),
         rules: first().rules_hash(),
         based_on: op_hash(based_on),

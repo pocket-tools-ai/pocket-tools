@@ -172,7 +172,7 @@
 				}}
 			>
 				<span class="icon">
-					<img src={tool.iconUrl} alt="" />
+					{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
 					<WaitingBadge toolId={tool.id} />
 				</span>
 				<span class="name">{tool.name}</span>

@@ -32,6 +32,11 @@ export const ui = (file: string) => `ui/${file}`;
 const rules = (file: string) => `rules/topics/${file}`;
 const notification = (file: string) => `notifications/${file}`;
 
+function rename(tool: string, name: string) {
+	replace(tool, 'manifest.json', 'Compra', name);
+	replace(tool, ui('index.html'), 'Compra', name);
+}
+
 const VIEWABLE_PAGE = `<!doctype html>
 <html>
 	<head>
@@ -102,6 +107,7 @@ draw();
 const CHANGES = {
 	'shopping-list': () => {},
 	'broken-list': tool => {
+		rename(tool, 'Trencada');
 		// Not JavaScript: the parenthesis never closes.
 		write(
 			tool,
@@ -110,6 +116,7 @@ const CHANGES = {
 		);
 	},
 	'notifying-list': tool => {
+		rename(tool, 'Compra avisadora');
 		// Tells everyone else what was added, opening at the tool's start for
 		// bread and on a page of its own for anything else.
 		write(
@@ -119,8 +126,9 @@ const CHANGES = {
 		);
 	},
 	'secret-lists': tool => {
+		rename(tool, 'Llistes secretes');
 		// Beside the shopping list's tile in the launcher's screenshots.
-		replace(tool, ui('icon.svg'), '#3a6', '#7a3');
+		replace(tool, 'icon.svg', '#3a6', '#7a3');
 		renameSync(
 			path.join(tool, rules('items')),
 			path.join(tool, rules('lists')),
@@ -146,36 +154,26 @@ const CHANGES = {
 
 export type FixtureTool = keyof typeof CHANGES;
 
-/** What each is installed as: a tool nobody made yet is called as its file
- * is, unless whoever installs it types another name. */
-const NAMES: Record<FixtureTool, string> = {
-	'shopping-list': 'Compra',
-	'broken-list': 'Trencada',
-	'notifying-list': 'Compra avisadora',
-	'secret-lists': 'Llistes secretes',
-	'viewable-list': 'Compra',
-};
-
-/** Zips `folder` into `<dir>/<of>/<name>.tool`, as an agent publishes a
- * tool, and returns the file's path. */
-function zipped(folder: string, dir: string, of: string, name: string): string {
-	mkdirSync(path.join(dir, of), { recursive: true });
-	const file = path.join(dir, of, `${name}.tool`);
+function zipped(folder: string, file: string): string {
 	execFileSync('zip', ['-q', '-X', '-r', file, '.'], { cwd: folder });
 	return file;
 }
 
-/** The fixture tool as a `.tool` file somewhere in `dir`. */
+/** Zips the fixture tool into `<dir>/<name>.tool`, as an agent publishes a
+ * tool, and returns the file's path. */
 export function toolFile(name: FixtureTool, dir: string): string {
 	const tool = path.join(dir, `${name}-files`);
 	// A copy left by an earlier call would keep what this one renames.
 	rmSync(tool, { recursive: true, force: true });
 	cpSync(SHOPPING_LIST, tool, { recursive: true });
 	CHANGES[name](tool);
-	return zipped(tool, dir, name, NAMES[name]);
+	return zipped(tool, path.join(dir, `${name}.tool`));
 }
 
-/** A template as it is, as a `.tool` file somewhere in `dir`. */
+/** A template as it is, zipped into `<dir>/template-<name>.tool`. */
 export function templateFile(name: string, dir: string): string {
-	return zipped(path.join(TEMPLATES, name), dir, 'templates', name);
+	return zipped(
+		path.join(TEMPLATES, name),
+		path.join(dir, `template-${name}.tool`),
+	);
 }

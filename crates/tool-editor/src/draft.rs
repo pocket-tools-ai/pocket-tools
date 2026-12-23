@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use tool::{Tool, ToolBundle, is_kept_by_the_app};
 
-use crate::templates::{self, letter_icon};
+use crate::templates::{self, called};
 
 fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
@@ -51,9 +51,6 @@ impl Began {
 #[derive(Clone)]
 pub struct Draft {
     pub(crate) began: Began,
-    /// What the tool was called when the editor opened on it.
-    was_called: String,
-    name: String,
     // Never one the app keeps: the app puts those in when the draft becomes
     // a version.
     files: ToolBundle,
@@ -62,32 +59,28 @@ pub struct Draft {
 }
 
 impl Draft {
-    /// `running` is the version of the tool this device runs, called `name`.
-    pub fn of(running: Arc<Tool>, name: &str) -> Self {
-        Self::since(Began::Published(running), name)
+    /// `running` is the version of the tool this device runs.
+    pub fn of(running: Arc<Tool>) -> Self {
+        Self::since(Began::Published(running))
     }
 
     /// `made` is a tool this device made and has not published: the draft
     /// is of its first version.
-    pub fn of_a_new_tool(made: Arc<Tool>, name: &str) -> Self {
-        Self::since(Began::Unpublished(made), name)
+    pub fn of_a_new_tool(made: Arc<Tool>) -> Self {
+        Self::since(Began::Unpublished(made))
     }
 
-    fn since(began: Began, name: &str) -> Self {
+    fn since(began: Began) -> Self {
         Draft {
-            was_called: name.to_string(),
-            name: name.to_string(),
             files: own_files(began.tool().bundle()),
             began,
             placeholder_name: false,
         }
     }
 
-    /// Starts from these files and this name rather than the version's: the
-    /// draft is a change request on it, and it is changed as long as it
-    /// differs.
-    pub fn with(mut self, name: &str, files: &ToolBundle) -> Self {
-        self.name = name.to_string();
+    /// Starts from these files rather than the version's: the draft is a
+    /// change request on it, and it is changed as long as it differs.
+    pub fn with_files(mut self, files: &ToolBundle) -> Self {
         self.files = own_files(files);
         self
     }
@@ -118,7 +111,7 @@ impl Draft {
 
     /// Also false when changes undid each other.
     pub fn is_changed(&self) -> bool {
-        self.name != self.was_called || self.files != own_files(self.began.tool().bundle())
+        self.files != own_files(self.began.tool().bundle())
     }
 
     /// A tool made from nothing that nothing was made of yet, whatever it
@@ -133,31 +126,28 @@ impl Draft {
 
     /// What a request that finished left of the draft. Says whether it is
     /// other than before.
-    pub(crate) fn becomes(&mut self, name: Option<&str>, files: ToolBundle) -> bool {
-        let mut changed = files != self.files;
+    pub(crate) fn becomes(&mut self, files: ToolBundle) -> bool {
+        let changed = files != self.files;
         if changed {
             self.files = files;
             self.placeholder_name = false;
         }
-        if let Some(name) = name.filter(|name| *name != self.name) {
-            self.rename(name);
-            changed = true;
-        }
         changed
     }
 
-    pub fn name(&self) -> &str {
-        &self.name
+    /// While what is brought together from two versions leaves its manifest
+    /// unreadable, the one it had when the editor opened on it.
+    pub fn name(&self) -> String {
+        let manifest = self.files.manifest();
+        manifest.map_or_else(
+            || self.began.tool().name().to_string(),
+            |manifest| manifest.name,
+        )
     }
 
-    /// At once: no model is asked. An icon that is still the first letter of
-    /// the old name becomes the first letter of the new one.
+    /// At once: no model is asked.
     pub fn rename(&mut self, name: &str) {
-        let letter = letter_icon(&self.name);
-        if self.files.icon().map(Vec::as_slice) == Some(letter.as_bytes()) {
-            self.files = self.files.clone().with_icon(letter_icon(name));
-        }
-        self.name = name.to_string();
+        self.files = called(self.files.clone(), name);
         self.placeholder_name = false;
     }
 }

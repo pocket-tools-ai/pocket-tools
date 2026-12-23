@@ -23,13 +23,8 @@ use crate::{NodeEvent, ToolNode, ToolNodeConfig, ToolNodeError};
 pub enum Update {
     /// It runs it.
     UpToDate,
-    /// Arrived and checked: the tool it makes, what it is called, and its
-    /// bundle.
-    Ready {
-        tool: Arc<Tool>,
-        name: String,
-        bundle: BundleHash,
-    },
+    /// Arrived and checked: the tool it makes, and its bundle.
+    Ready { tool: Arc<Tool>, bundle: BundleHash },
     /// Its bundle has not arrived yet: not the author's doing.
     Later,
     /// Not a version this device can move to: it stays on the one it has,
@@ -115,30 +110,24 @@ impl VersionsTopic {
         }
         Ok(Update::Ready {
             tool: Arc::new(tool),
-            name: newest.name.clone(),
             bundle: newest.bundle,
         })
     }
 }
 
 impl ToolNode {
-    /// What the author the tool's genesis names called it in the newest
-    /// version that is exactly this bundle; nothing if they published none.
-    /// Waits for the author's versions to arrive, up to `patience`.
-    pub async fn published_by_its_author(
-        &self,
-        bundle: BundleHash,
-        patience: Duration,
-    ) -> Option<String> {
+    /// Whether the author the tool's genesis names has published exactly
+    /// this bundle: waits for the author's versions to arrive, up to
+    /// `patience`.
+    pub async fn published_by_its_author(&self, bundle: BundleHash, patience: Duration) -> bool {
         // Listening before the first read, so a version that arrives in
         // between is not missed.
         let mut events = self.events();
         let arrived = async {
             loop {
-                let versions = self.versions().list_versions().unwrap_or_default();
-                let mut newest_first = versions.into_iter().rev();
-                if let Some(version) = newest_first.find(|version| version.bundle == bundle) {
-                    return Some(version.name);
+                let versions = self.versions().list_versions();
+                if versions.is_ok_and(|versions| versions.iter().any(|v| v.bundle == bundle)) {
+                    return true;
                 }
                 loop {
                     match events.recv().await {
@@ -147,23 +136,25 @@ impl ToolNode {
                         Ok(NodeEvent::Store(StoreEvent::VersionPublished(_)))
                         | Err(RecvError::Lagged(_)) => break,
                         Ok(_) => {}
-                        Err(RecvError::Closed) => return None,
+                        Err(RecvError::Closed) => return false,
                     }
                 }
             }
         };
-        tokio::time::timeout(patience, arrived).await.ok().flatten()
+        tokio::time::timeout(patience, arrived)
+            .await
+            .unwrap_or(false)
     }
 }
 
-/// What the author the tool's genesis names called this bundle, if they
-/// published exactly it, for someone who does not have the tool yet: joins its
-/// network in `passing.dir` for as long as it takes the author's versions to
-/// arrive, up to `patience`, and leaves nothing behind.
+/// Whether the author the tool's genesis names has published exactly this
+/// bundle, for someone who does not have the tool yet: joins its network in
+/// `passing.dir` for as long as it takes the author's versions to arrive, up
+/// to `patience`, and leaves nothing behind.
 pub async fn published_by_its_author(
     passing: ToolNodeConfig,
     patience: Duration,
-) -> Result<Option<String>, ToolNodeError> {
+) -> Result<bool, ToolNodeError> {
     let bundle = passing.tool.bundle().hash();
     let network = passing.tool.network_id();
     let (blobs, dir) = (passing.blobs.clone(), passing.dir.clone());

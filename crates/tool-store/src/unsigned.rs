@@ -68,8 +68,6 @@ impl ToolStore {
     fn publish_unsigned_version(&self, rules: RulesHash) -> Result<(), StoreError> {
         let author = self.tool().genesis().author;
         let version = VersionOp::Version {
-            // Whoever stands in for a tool's host says what it is called.
-            name: "unsigned".to_string(),
             bundle: self.tool().bundle().hash(),
             rules,
             accepts: None,

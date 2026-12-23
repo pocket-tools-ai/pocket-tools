@@ -22,8 +22,12 @@ use crate::{
 /// whoever checks a draft, not for every device that runs the tool.
 pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let files = bundle.files();
-    let mut problems: Vec<Problem> = layout::misplaced(files).collect();
-    let icon = layout::icon(files, &mut problems);
+    let mut problems = Vec::new();
+    let manifest = layout::manifest(files, &mut problems);
+    let icon = manifest.as_ref().and_then(|manifest| {
+        problems.extend(layout::misplaced(files, manifest));
+        layout::icon(files, manifest, &mut problems)
+    });
     let rules_files = layout::rules_files(files);
     let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
     let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
@@ -80,7 +84,9 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
             ProblemKind::GenesisRulesMissing,
         ));
     }
-    let (Some(genesis), Some(icon), true) = (genesis, icon, problems.is_empty()) else {
+    let (Some(genesis), Some(manifest), Some(icon), true) =
+        (genesis, manifest, icon, problems.is_empty())
+    else {
         return Err(ToolError(problems));
     };
     Ok(Tool {
@@ -88,6 +94,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
         history,
         rules_hash,
         genesis,
+        manifest,
         icon,
         bundle,
     })

@@ -53,7 +53,7 @@ describe("a tool's notifications, on the desktop of whoever didn't write", () =>
 		assert.equal(
 			shown?.summary,
 			'Compra',
-			"titled as the tool's view says",
+			"titled as the tool's notification says",
 		);
 	});
 
