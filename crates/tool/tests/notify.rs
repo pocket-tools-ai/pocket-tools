@@ -1,25 +1,21 @@
 use serde_json::json;
 use tool::{
-    Author, LargeIcon, NoContext, NotifyError, Op, OpHash, Tool, ToolBundle, WrittenOp,
-    notification, rules, ui,
+    Author, LargeIcon, NoContext, NotifyError, Op, OpHash, Tool, WrittenOp, testing::TestTool,
 };
 
 /// A list of words that tells of each word someone else adds.
-fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
-    let topic_config = format!(r#"{{ "private": {private} }}"#);
-    let base = [
-        (ui!("icon.svg"), "<svg/>"),
-        (rules!("words/topic.json"), topic_config.as_str()),
-        (
-            rules!("words/ops/add-word/schema.json"),
+fn word_list(private: bool) -> TestTool {
+    TestTool::new()
+        .topic("words", private)
+        .op(
+            "words",
+            "add-word",
             r#"{ "type": "object", "required": ["word"] }"#,
-        ),
-        (
-            rules!("words/ops/add-word/validate.js"),
             "export function validate(op) { return op.payload.word.trim().length > 0; }",
-        ),
-        (
-            notification!("words/add-word.js"),
+        )
+        .notify(
+            "words",
+            "add-word",
             "export function notify(op, ctx) {
                 if (op.author === ctx.me) return null;
                 if (op.payload.word === 'trencat') return { heading: 'no body or title' };
@@ -29,26 +25,13 @@ fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
                     largeIcon: { letterTile: { text: 'P', backgroundColor: '#fff', textColor: '#000' } },
                 };
             }",
-        ),
-        (
-            rules!("words/ops/mark-learned/schema.json"),
+        )
+        .op(
+            "words",
+            "mark-learned",
             r#"{ "type": "object", "required": ["word"] }"#,
-        ),
-        (
-            rules!("words/ops/mark-learned/validate.js"),
             "export function validate(op, ctx) { return ctx.get(op.payload.word).type === 'add-word'; }",
-        ),
-    ];
-    let files = base
-        .iter()
-        .chain(extra_files)
-        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-        .collect();
-    ToolBundle::new(files)
-        .unwrap()
-        .made_by_stand_in("the author")
-        .compile()
-        .unwrap()
+        )
 }
 
 /// An operation Marta signed under `tool`'s rules.
@@ -68,11 +51,13 @@ fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
 
 #[test]
 fn sees_what_the_signature_gave_the_operation() {
-    let signed = [(
-        notification!("words/mark-learned.js"),
-        "export function notify(op) { return { title: op.hash, body: String(op.timestamp) }; }",
-    )];
-    let tool = word_list(false, &signed);
+    let tool = word_list(false)
+        .notify(
+            "words",
+            "mark-learned",
+            "export function notify(op) { return { title: op.hash, body: String(op.timestamp) }; }",
+        )
+        .compile();
     let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
     let shown = tool
         .notify("words", &learned, &NoContext, &guillem())
@@ -84,46 +69,43 @@ fn sees_what_the_signature_gave_the_operation() {
 
 #[test]
 fn notifications_are_not_rules() {
-    let tool = word_list(false, &[]);
-    let quieter = word_list(
-        false,
-        &[(
-            notification!("words/add-word.js"),
+    let tool = word_list(false).compile();
+    let quieter = word_list(false)
+        .notify(
+            "words",
+            "add-word",
             "export function notify() { return null; }",
-        )],
-    );
-    let louder = word_list(
-        false,
-        &[(
-            notification!("words/mark-learned.js"),
+        )
+        .compile();
+    let louder = word_list(false)
+        .notify(
+            "words",
+            "mark-learned",
             "export function notify() { return { title: 'Paraules', body: 'Apresa' }; }",
-        )],
-    );
+        )
+        .compile();
     assert_eq!(quieter.rules_hash(), tool.rules_hash());
     assert_eq!(louder.rules_hash(), tool.rules_hash());
 
     // What was written under earlier rules is shown by today's notification.
-    let later = ToolBundle::new(
-        tool.files()
-            .iter()
-            .filter(|(path, _)| !path.starts_with("genesis.json"))
-            .map(|(path, contents)| (path.clone(), contents.clone()))
-            .chain([(
-                notification!("words/add-word.js").to_string(),
-                b"export function notify() { return { title: 'Ara', body: 'nou' }; }".to_vec(),
-            )])
-            .chain([(
-                rules!("words/ops/add-word/validate.js").to_string(),
-                b"export function validate(op) { return op.payload.word.length < 9; }".to_vec(),
-            )])
-            .collect(),
-    )
-    .unwrap()
-    .as_version_after(&tool)
-    .compile()
-    .unwrap();
+    let later = word_list(false)
+        .notify(
+            "words",
+            "add-word",
+            "export function notify() { return { title: 'Ara', body: 'nou' }; }",
+        )
+        .validate(
+            "words",
+            "add-word",
+            "export function validate(op) { return op.payload.word.length < 9; }",
+        )
+        .bundle()
+        .as_version_after(&tool)
+        .compile()
+        .unwrap();
     assert!(
         later
+            .bundle()
             .files()
             .keys()
             .all(|path| !(path.starts_with("history/") && path.contains("notif")))
@@ -146,7 +128,7 @@ fn guillem() -> Author {
 
 #[test]
 fn shows_what_the_tool_returns() {
-    let tool = word_list(false, &[]);
+    let tool = word_list(false).compile();
     let word = op(&tool, "add-word", json!({ "word": "poma" }));
     let notification = tool
         .notify("words", &word, &NoContext, &guillem())
@@ -162,7 +144,7 @@ fn shows_what_the_tool_returns() {
 
 #[test]
 fn can_stay_silent_for_your_own_ops() {
-    let tool = word_list(false, &[]);
+    let tool = word_list(false).compile();
     let word = op(&tool, "add-word", json!({ "word": "poma" }));
     let shown = tool.notify("words", &word, &NoContext, &marta());
     assert_eq!(shown, Ok(None));
@@ -170,7 +152,7 @@ fn can_stay_silent_for_your_own_ops() {
 
 #[test]
 fn an_op_type_without_notify_shows_nothing() {
-    let tool = word_list(false, &[]);
+    let tool = word_list(false).compile();
     let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
     let shown = tool.notify("words", &learned, &NoContext, &guillem());
     assert_eq!(shown, Ok(None));
@@ -178,7 +160,7 @@ fn an_op_type_without_notify_shows_nothing() {
 
 #[test]
 fn a_malformed_notification_is_an_error() {
-    let tool = word_list(false, &[]);
+    let tool = word_list(false).compile();
     let word = op(&tool, "add-word", json!({ "word": "trencat" }));
     let shown = tool.notify("words", &word, &NoContext, &guillem());
     assert!(matches!(shown, Err(NotifyError::NotANotification(_))));
@@ -186,11 +168,13 @@ fn a_malformed_notification_is_an_error() {
 
 #[test]
 fn a_tool_can_notify_group_ops() {
-    let joined = [(
-        notification!("words/add-member.js"),
-        "export function notify() { return { title: 'Paraules', body: 'Algú ha entrat' }; }",
-    )];
-    let tool = word_list(true, &joined);
+    let tool = word_list(true)
+        .notify(
+            "words",
+            "add-member",
+            "export function notify() { return { title: 'Paraules', body: 'Algú ha entrat' }; }",
+        )
+        .compile();
     let notification = tool
         .notify(
             "words",
@@ -209,7 +193,9 @@ fn an_icon_names_a_blob_by_its_hash() {
         let notify = format!(
             "export function notify() {{ return {{ title: 'Paraules', body: 'poma', largeIcon: {{ blob: {blob} }} }}; }}"
         );
-        let tool = word_list(false, &[(notification!("words/mark-learned.js"), &notify)]);
+        let tool = word_list(false)
+            .notify("words", "mark-learned", &notify)
+            .compile();
         let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
         tool.notify("words", &learned, &NoContext, &guillem())
     };

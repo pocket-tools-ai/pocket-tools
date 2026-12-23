@@ -82,6 +82,7 @@ webdriver = ["dep:tauri-plugin-wdio-webdriver"]
 e2e-tests = ["webdriver"]
 
 [dev-dependencies]
+tool = { workspace = true, features = ["testing"] }
 specta-typescript = { workspace = true }
 tauri-specta = { workspace = true, features = ["typescript"] }
 tool-node = { workspace = true, features = ["testing"] }

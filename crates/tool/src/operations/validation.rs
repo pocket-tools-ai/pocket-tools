@@ -78,42 +78,25 @@ mod tests {
 
     use crate::{
         Author, GroupOp, InvalidReference, MissingOp, NoContext, OpHash, Rejection, RulesHash,
-        Tool, TopicContext, Unanswered, UnknownOpType, WrittenOp, notification, rules, ui,
+        Tool, TopicContext, Unanswered, UnknownOpType, WrittenOp, testing::TestTool,
     };
 
     /// A list of words, where `mark-learned` refers to an `add-word`.
-    fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
-        let topic_config = format!(r#"{{ "private": {private} }}"#);
-        let base = [
-            (ui!("icon.svg"), "<svg/>"),
-            (rules!("words/topic.json"), topic_config.as_str()),
-            (
-                rules!("words/ops/add-word/schema.json"),
+    fn word_list(private: bool) -> TestTool {
+        TestTool::new()
+            .topic("words", private)
+            .op(
+                "words",
+                "add-word",
                 r#"{ "type": "object", "required": ["word"], "properties": { "word": { "type": "string" } }, "additionalProperties": false }"#,
-            ),
-            (
-                rules!("words/ops/add-word/validate.js"),
                 "export function validate(op) { return op.payload.word.trim().length > 0; }",
-            ),
-            (
-                rules!("words/ops/mark-learned/schema.json"),
+            )
+            .op(
+                "words",
+                "mark-learned",
                 r#"{ "type": "object", "required": ["word"] }"#,
-            ),
-            (
-                rules!("words/ops/mark-learned/validate.js"),
                 "export function validate(op, ctx) { return ctx.get(op.payload.word).type === 'add-word'; }",
-            ),
-        ];
-        let files = base
-            .iter()
-            .chain(extra_files)
-            .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-            .collect();
-        crate::ToolBundle::new(files)
-            .unwrap()
-            .made_by_stand_in("the author")
-            .compile()
-            .unwrap()
+            )
     }
 
     fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> WrittenOp {
@@ -153,7 +136,7 @@ mod tests {
 
     #[test]
     fn the_payload_must_fit_the_schema() {
-        let tool = word_list(false, &[]);
+        let tool = word_list(false).compile();
         let fits = op(&tool, "add-word", json!({ "word": "poma" }));
         assert_eq!(tool.validate("words", &fits, &NoContext), Ok(Ok(())));
         for payload in [
@@ -170,7 +153,7 @@ mod tests {
 
     #[test]
     fn unknown_topic_and_op_types_are_rejected() {
-        let tool = word_list(false, &[]);
+        let tool = word_list(false).compile();
         assert_eq!(
             tool.validate("songs", &op(&tool, "add-word", json!({})), &NoContext),
             Ok(Err(Rejection::UnknownOpType(UnknownOpType::TopicType(
@@ -189,7 +172,7 @@ mod tests {
 
     #[test]
     fn validate_must_return_true() {
-        let tool = word_list(false, &[]);
+        let tool = word_list(false).compile();
         let blank = op(&tool, "add-word", json!({ "word": "  " }));
         assert_eq!(
             tool.validate("words", &blank, &NoContext),
@@ -199,7 +182,7 @@ mod tests {
 
     #[test]
     fn validate_sees_what_its_context_answers_and_nothing_else() {
-        let tool = word_list(false, &[]);
+        let tool = word_list(false).compile();
         let known = op(
             &tool,
             "mark-learned",
@@ -237,32 +220,30 @@ mod tests {
 
     #[test]
     fn validate_sees_no_hash_or_timestamp_of_any_operation() {
-        let peeking = [
-            (
-                rules!("words/ops/peek/schema.json"),
+        let tool = word_list(false)
+            .op(
+                "words",
+                "peek",
                 r#"{ "type": "object", "required": ["word"] }"#,
-            ),
-            (
-                rules!("words/ops/peek/validate.js"),
                 "export function validate(op, ctx) {
                     const seen = [op, ctx.get(op.payload.word), ...ctx.getLog(op.payload.word, 1)];
                     return seen.every(each => each.author !== undefined
                         && each.hash === undefined && each.timestamp === undefined);
                 }",
-            ),
-        ];
-        let tool = word_list(false, &peeking);
+            )
+            .compile();
         let peek = op(&tool, "peek", json!({ "word": OpHash::of(b"word-hash") }));
         assert_eq!(tool.validate("words", &peek, &PastWithOneWord), Ok(Ok(())));
     }
 
     #[test]
     fn no_operation_is_a_group_change() {
-        let notified = [(
-            notification!("words/add-member.js"),
+        let notified = word_list(true).notify(
+            "words",
+            "add-member",
             "export function notify() { return null; }",
-        )];
-        for tool in [word_list(true, &[]), word_list(true, &notified)] {
+        );
+        for tool in [word_list(true).compile(), notified.compile()] {
             let forged = op(&tool, "add-member", json!({ "anything": 1 }));
             assert_eq!(
                 tool.validate("words", &forged, &NoContext),
@@ -270,7 +251,7 @@ mod tests {
             );
         }
 
-        let public = word_list(false, &[]);
+        let public = word_list(false).compile();
         assert!(matches!(
             public.validate("words", &op(&public, "add-member", json!({})), &NoContext),
             Ok(Err(Rejection::UnknownOpType(_)))

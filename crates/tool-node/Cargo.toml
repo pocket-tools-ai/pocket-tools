@@ -33,6 +33,7 @@ tool = { workspace = true }
 testing = ["tool-relay/testing"]
 
 [dev-dependencies]
+tool = { workspace = true, features = ["testing"] }
 tool-node = { path = ".", features = ["testing"] }
 async-trait = "0.1"
 bytes = "1"

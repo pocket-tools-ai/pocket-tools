@@ -11,5 +11,8 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 tool = { workspace = true }
 
+[dev-dependencies]
+tool = { workspace = true, features = ["testing"] }
+
 [lints]
 workspace = true

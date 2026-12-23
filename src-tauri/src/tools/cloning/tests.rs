@@ -2,10 +2,8 @@
 //! they have, and the clone is a tool of their own from then on.
 
 use crate::tools::test_device::{
-    Device, MemRelay, add_item, bundle, file_of, items, record, restyled, shopping_list,
-    until_items,
+    Device, MemRelay, add_item, items, page_of, record, restyled, shopping_list, until_items,
 };
-use tool::ui;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
@@ -31,10 +29,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     assert_ne!(clone, joans);
     let cloned = joan.tools.get(clone).await.unwrap();
     assert_eq!(record(&joan, clone).name, "La meva compra");
-    assert_eq!(
-        file_of(&joan, clone, ui!("index.html")).await,
-        file_of(&joan, joans, ui!("index.html")).await
-    );
+    assert_eq!(page_of(&joan, clone).await, page_of(&joan, joans).await);
     // It is Joan's, in a network of its own.
     assert_eq!(cloned.genesis().author, joans_key);
     let its_record = record(&joan, clone);
@@ -53,14 +48,11 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     add_item(&joan, clone, "sal").await;
     joan.tools.close(clone).await;
     joan.tools
-        .edit(clone, "Compra".to_string(), bundle(restyled()))
+        .edit(clone, "Compra".to_string(), restyled().bundle())
         .await
         .unwrap();
     let peres = pere.install_link(&joan.share(clone).await).await;
-    assert_eq!(
-        file_of(&pere, peres, ui!("index.html")).await,
-        "<h1>Llista</h1>"
-    );
+    assert_eq!(page_of(&pere, peres).await, "<h1>Llista</h1>");
     until_items(&pere, peres, &[(joans_key, "sal")]).await;
 
     // An empty name is no name.

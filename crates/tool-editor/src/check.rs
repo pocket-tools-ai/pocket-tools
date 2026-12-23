@@ -4,7 +4,7 @@
 //! like, and what is on the screen, are for the model to know.
 
 use serde::Serialize;
-use tool::{ToolBundle, ui};
+use tool::{ToolBundle, ui_path};
 use tool_fuzzer::{
     Finding,
     report::{self, Report},
@@ -78,7 +78,7 @@ fn fold(mut report: Report, page: PageShown) -> CheckReport {
         PageShown::DidNotFinishWithin(within_seconds) => {
             report.problems.push(Finding::new(
                 "did-not-finish",
-                ui!("index.html"),
+                ui_path("index.html"),
                 format!(
                     "the page did not finish loading within {within_seconds} seconds, so nothing on its screen was checked: look for a loop that never ends or a call it waits on that never answers"
                 ),
@@ -91,7 +91,7 @@ fn fold(mut report: Report, page: PageShown) -> CheckReport {
         PageShown::NothingShowedIt(why) => {
             report.notes.push(Finding::new(
                 "not-rendered",
-                ui!("index.html"),
+                ui_path("index.html"),
                 format!("the tool could not be shown, so nothing on its screen was checked: {why}"),
             ));
             return CheckReport {
@@ -107,7 +107,7 @@ fn fold(mut report: Report, page: PageShown) -> CheckReport {
     if errors > MAX_PAGE_ERRORS {
         report.problems.push(Finding::new(
             "more-page-errors",
-            ui!("index.html"),
+            ui_path("index.html"),
             format!("and {} more errors on the page", errors - MAX_PAGE_ERRORS),
         ));
     }
@@ -184,7 +184,7 @@ mod tests {
 
     #[test]
     fn a_page_without_errors_leaves_a_failing_check_failing() {
-        let failing = Report::refusing(Finding::new("compile", ui!("app.js"), "nope"));
+        let failing = Report::refusing(Finding::new("compile", ui_path("app.js"), "nope"));
 
         let checked = fold(
             failing.clone(),

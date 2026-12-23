@@ -2,9 +2,7 @@
 //! theirs runs at once and stays on their device, and follows the author's
 //! versions as far as it can.
 
-use std::collections::BTreeMap;
-
-use tool::{NetworkId, ui};
+use tool::NetworkId;
 
 use super::OwnState;
 use crate::{
@@ -12,22 +10,16 @@ use crate::{
     tools::{
         ToolsError,
         test_device::{
-            Device, MemRelay, add, add_item, bundle, file_of, record, reopen_on_newer_version,
-            restyled, shopping_list, until_items, with_quantities,
+            Device, MemRelay, add, add_item, page_of, record, reopen_on_newer_version, restyled,
+            shopping_list, until_items, with_quantities,
         },
     },
 };
 
-const PAGE: &str = ui!("index.html");
-
-/// The files with one more, or another in its place.
-fn with(
-    mut files: BTreeMap<String, Vec<u8>>,
-    path: &str,
-    contents: &str,
-) -> BTreeMap<String, Vec<u8>> {
-    files.insert(path.to_string(), contents.as_bytes().to_vec());
-    files
+async fn style_of(device: &Device, tool_id: NetworkId) -> String {
+    let tool = device.tools.get(tool_id).await.unwrap();
+    let style = tool.ui().file("style.css").unwrap();
+    String::from_utf8(style.to_vec()).unwrap()
 }
 
 fn official(device: &Device, tool_id: NetworkId) -> tool::BundleHash {
@@ -48,7 +40,7 @@ async fn joans_own() -> (Device, Device, NetworkId) {
     joan.tools
         .keep_own(
             compra,
-            bundle(restyled()),
+            restyled().bundle(),
             official(&joan, compra),
             vec!["Que digui Llista".to_string()],
         )
@@ -61,7 +53,7 @@ async fn joans_own() -> (Device, Device, NetworkId) {
 async fn ones_own_runs_at_once_on_the_same_data_and_nobody_else_gets_it() {
     let (marta, joan, compra) = joans_own().await;
     assert_eq!(state(&joan, compra).await, Some(OwnState::Used));
-    assert_eq!(file_of(&joan, compra, PAGE).await, "<h1>Llista</h1>");
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
     // What its frame loads, and what tells the interface to load it anew.
     let served = joan.tools.tool_file(compra, "index.html").await.unwrap();
     assert_eq!(served, b"<h1>Llista</h1>");
@@ -82,7 +74,7 @@ async fn ones_own_runs_at_once_on_the_same_data_and_nobody_else_gets_it() {
     assert_eq!(joan.tools.share(compra).await.unwrap(), martas);
     let file = tool::ToolBundle::from_zip(&joan.tools.zip(compra).await.unwrap(), 1 << 20).unwrap();
     assert_eq!(file.hash(), martas);
-    assert_eq!(file_of(&marta, compra, PAGE).await, "<h1>Hola</h1>");
+    assert_eq!(page_of(&marta, compra).await, "<h1>Hola</h1>");
     let requests = marta.tools.tool_change_requests(compra).await.unwrap();
     assert!(requests.waiting.is_empty());
     marta.close().await;
@@ -95,7 +87,7 @@ async fn going_back_to_the_authors_lets_go_of_ones_own() {
     let before = joan.tools.snapshot();
     joan.tools.use_official(compra).await.unwrap();
     assert_eq!(state(&joan, compra).await, None);
-    assert_eq!(file_of(&joan, compra, PAGE).await, "<h1>Hola</h1>");
+    assert_eq!(page_of(&joan, compra).await, "<h1>Hola</h1>");
     assert_eq!(
         joan.tools.snapshot().changed_since(&before),
         vec![Changed::InstalledTools, Changed::Tool { tool_id: compra }]
@@ -104,7 +96,7 @@ async fn going_back_to_the_authors_lets_go_of_ones_own() {
     // Editing it back to what the author has is going back too.
     for files in [restyled(), shopping_list()] {
         joan.tools
-            .keep_own(compra, bundle(files), official(&joan, compra), Vec::new())
+            .keep_own(compra, files.bundle(), official(&joan, compra), Vec::new())
             .await
             .unwrap();
     }
@@ -116,28 +108,27 @@ async fn going_back_to_the_authors_lets_go_of_ones_own() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ones_own_follows_the_authors_changes_to_other_files() {
     let (marta, joan, compra) = joans_own().await;
-    let style = ui!("style.css");
-    let green = with(shopping_list(), style, "h1 { color: green }");
+    let green = shopping_list().ui("style.css", "h1 { color: green }");
     marta
         .tools
-        .edit(compra, "Compra".to_string(), bundle(green.clone()))
+        .edit(compra, "Compra".to_string(), green.clone().bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, compra).await;
     assert_eq!(state(&joan, compra).await, Some(OwnState::Used));
-    assert_eq!(file_of(&joan, compra, PAGE).await, "<h1>Llista</h1>");
-    assert_eq!(file_of(&joan, compra, style).await, "h1 { color: green }");
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
+    assert_eq!(style_of(&joan, compra).await, "h1 { color: green }");
 
     // Once the author has the same, it is no longer Joan's own.
-    let same = with(green, PAGE, "<h1>Llista</h1>");
+    let same = green.ui("index.html", "<h1>Llista</h1>");
     marta
         .tools
-        .edit(compra, "Compra".to_string(), bundle(same))
+        .edit(compra, "Compra".to_string(), same.bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, compra).await;
     assert_eq!(state(&joan, compra).await, None);
-    assert_eq!(file_of(&joan, compra, PAGE).await, "<h1>Llista</h1>");
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
     marta.close().await;
     joan.close().await;
 }
@@ -145,36 +136,33 @@ async fn ones_own_follows_the_authors_changes_to_other_files() {
 #[tokio::test(flavor = "multi_thread")]
 async fn ones_own_goes_on_as_it_was_where_the_author_changed_the_same() {
     let (marta, joan, compra) = joans_own().await;
-    let greeting = with(shopping_list(), PAGE, "<h1>Bon dia</h1>");
+    let greeting = shopping_list().ui("index.html", "<h1>Bon dia</h1>");
     marta
         .tools
-        .edit(compra, "Compra".to_string(), bundle(greeting))
+        .edit(compra, "Compra".to_string(), greeting.bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, compra).await;
     assert_eq!(state(&joan, compra).await, Some(OwnState::ToCombine));
-    assert_eq!(file_of(&joan, compra, PAGE).await, "<h1>Llista</h1>");
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
 
     let combining = joan.tools.to_combine(compra).await.unwrap().unwrap();
     assert_eq!(combining.asked, ["Que digui Llista"]);
     let conflict = &combining.merged.conflicts[0];
-    assert_eq!(conflict.path, PAGE);
+    assert_eq!(conflict.path, "ui/index.html");
     let side = |side: &Option<Vec<u8>>| String::from_utf8(side.clone().unwrap()).unwrap();
     assert_eq!(side(&conflict.base), "<h1>Hola</h1>");
     assert_eq!(side(&conflict.newest), "<h1>Bon dia</h1>");
     assert_eq!(side(&conflict.request), "<h1>Llista</h1>");
 
-    let both = with(shopping_list(), PAGE, "<h1>Bon dia, llista</h1>");
+    let both = shopping_list().ui("index.html", "<h1>Bon dia, llista</h1>");
     joan.tools
-        .keep_own(compra, bundle(both), official(&joan, compra), Vec::new())
+        .keep_own(compra, both.bundle(), official(&joan, compra), Vec::new())
         .await
         .unwrap();
     assert_eq!(state(&joan, compra).await, Some(OwnState::Used));
     assert!(joan.tools.to_combine(compra).await.unwrap().is_none());
-    assert_eq!(
-        file_of(&joan, compra, PAGE).await,
-        "<h1>Bon dia, llista</h1>"
-    );
+    assert_eq!(page_of(&joan, compra).await, "<h1>Bon dia, llista</h1>");
     marta.close().await;
     joan.close().await;
 }
@@ -183,24 +171,23 @@ async fn ones_own_goes_on_as_it_was_where_the_author_changed_the_same() {
 async fn a_version_that_came_while_ones_own_was_made_is_not_undone() {
     let (marta, joan, compra) = joans_own().await;
     let made_from = official(&joan, compra);
-    let style = ui!("style.css");
-    let green = with(shopping_list(), style, "h1 { color: green }");
+    let green = shopping_list().ui("style.css", "h1 { color: green }");
     marta
         .tools
-        .edit(compra, "Compra".to_string(), bundle(green))
+        .edit(compra, "Compra".to_string(), green.bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, compra).await;
 
     // From before it came: without what it brought.
-    let mine = with(shopping_list(), PAGE, "<h1>Mercat</h1>");
+    let mine = shopping_list().ui("index.html", "<h1>Mercat</h1>");
     joan.tools
-        .keep_own(compra, bundle(mine), made_from, Vec::new())
+        .keep_own(compra, mine.bundle(), made_from, Vec::new())
         .await
         .unwrap();
     assert_eq!(state(&joan, compra).await, Some(OwnState::Used));
-    assert_eq!(file_of(&joan, compra, PAGE).await, "<h1>Mercat</h1>");
-    assert_eq!(file_of(&joan, compra, style).await, "h1 { color: green }");
+    assert_eq!(page_of(&joan, compra).await, "<h1>Mercat</h1>");
+    assert_eq!(style_of(&joan, compra).await, "h1 { color: green }");
     marta.close().await;
     joan.close().await;
 }
@@ -210,12 +197,12 @@ async fn ones_own_made_for_other_rules_waits_while_the_authors_runs() {
     let (marta, joan, compra) = joans_own().await;
     marta
         .tools
-        .edit(compra, "Compra".to_string(), bundle(with_quantities()))
+        .edit(compra, "Compra".to_string(), with_quantities().bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, compra).await;
     assert_eq!(state(&joan, compra).await, Some(OwnState::ToAdapt));
-    assert_eq!(file_of(&joan, compra, PAGE).await, "<h1>Hola</h1>");
+    assert_eq!(page_of(&joan, compra).await, "<h1>Hola</h1>");
     // Under the new rules, as everyone.
     let payload = serde_json::json!({ "text": "pa", "quantity": 2 });
     add(&joan, compra, payload).await.unwrap();
@@ -223,17 +210,17 @@ async fn ones_own_made_for_other_rules_waits_while_the_authors_runs() {
 
     // It is all still there for whoever adapts it, also after a version
     // more.
-    let more = with(with_quantities(), "AGENTS.md", "Notes");
+    let more = with_quantities().file("AGENTS.md", "Notes");
     marta
         .tools
-        .edit(compra, "Compra".to_string(), bundle(more))
+        .edit(compra, "Compra".to_string(), more.bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, compra).await;
     let combining = joan.tools.to_combine(compra).await.unwrap().unwrap();
     assert!(combining.merged.conflicts.is_empty());
     let files = combining.merged.files;
-    assert_eq!(files.files()[PAGE], b"<h1>Llista</h1>");
+    assert_eq!(files.ui_file("index.html").unwrap(), b"<h1>Llista</h1>");
     assert_eq!(files.files()["AGENTS.md"], b"Notes");
 
     joan.tools
@@ -241,7 +228,7 @@ async fn ones_own_made_for_other_rules_waits_while_the_authors_runs() {
         .await
         .unwrap();
     assert_eq!(state(&joan, compra).await, Some(OwnState::Used));
-    assert_eq!(file_of(&joan, compra, PAGE).await, "<h1>Llista</h1>");
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
     marta.close().await;
     joan.close().await;
 }
@@ -253,18 +240,18 @@ async fn the_rules_and_the_authors_own_tool_are_nobodys_alone() {
         .tools
         .keep_own(
             compra,
-            bundle(with_quantities()),
+            with_quantities().bundle(),
             official(&joan, compra),
             Vec::new(),
         )
         .await;
     assert!(matches!(refused, Err(ToolsError::Refused(_))));
-    assert_eq!(file_of(&joan, compra, PAGE).await, "<h1>Llista</h1>");
+    assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
     let refused = marta
         .tools
         .keep_own(
             compra,
-            bundle(restyled()),
+            restyled().bundle(),
             official(&marta, compra),
             Vec::new(),
         )

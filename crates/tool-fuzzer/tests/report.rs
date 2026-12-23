@@ -1,12 +1,10 @@
 //! The one report an agent reads: what stops a tool from being installed,
 //! and what made-up operations show about its rules.
 
-use std::collections::BTreeMap;
-
-use tool::{ToolBundle, rules, ui};
+use tool::testing::TestTool;
 use tool_fuzzer::report::{Report, check};
 
-const REFUSES_NOTHING: &str = rules!("items/ops/check-item/validate.js");
+const REFUSES_NOTHING: &str = "rules/topics/items/ops/check-item/validate.js";
 
 /// A shared list where `check-item` refers to an `add-item`. `check_item` is
 /// the rule that says so.
@@ -16,38 +14,26 @@ fn report_on(check_item: &str) -> Report {
 
 /// The same, with its `scenarios.json` if it has one.
 fn report_with(check_item: &str, scenarios: Option<&str>) -> Report {
-    let mut files = BTreeMap::from([
-        (ui!("icon.svg"), "<svg/>"),
-        (rules!("items/topic.json"), r#"{ "private": false }"#),
-        (
-            rules!("items/ops/add-item/schema.json"),
+    let mut tool = TestTool::new()
+        .public_topic("items")
+        .op(
+            "items",
+            "add-item",
             r#"{ "type": "object", "required": ["text"], "additionalProperties": false,
                 "properties": { "text": { "type": "string", "minLength": 1, "maxLength": 200 } } }"#,
-        ),
-        (
-            rules!("items/ops/add-item/validate.js"),
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
-        ),
-        (
-            rules!("items/ops/check-item/schema.json"),
+        )
+        .schema(
+            "items",
+            "check-item",
             r#"{ "type": "object", "required": ["item"], "additionalProperties": false,
                 "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128 } } }"#,
-        ),
-        (REFUSES_NOTHING, check_item),
-    ]);
+        )
+        .validate("items", "check-item", check_item);
     if let Some(scenarios) = scenarios {
-        files.insert("scenarios.json", scenarios);
+        tool = tool.scenarios(scenarios);
     }
-    let files = files
-        .into_iter()
-        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-        .collect();
-    check(
-        ToolBundle::new(files)
-            .unwrap()
-            .made_by_stand_in("the author"),
-        1,
-    )
+    check(tool.bundle().made_by_stand_in("the author"), 1)
 }
 
 fn kinds(findings: &[tool_fuzzer::Finding]) -> Vec<&str> {
@@ -85,7 +71,7 @@ fn what_made_up_operations_show_is_in_the_report() {
 
     assert!(!report.valid());
     assert_eq!(kinds(&report.problems), ["ran-out-of-steps"]);
-    assert_eq!(report.problems[0].at, rules!("items/ops/check-item"));
+    assert_eq!(report.problems[0].at, "rules/topics/items/ops/check-item");
 }
 
 #[test]

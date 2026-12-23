@@ -1,11 +1,10 @@
 // Each test file uses a different part of these.
 #![allow(dead_code)]
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::sync::Arc;
 
 use tool::{
-    Author, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp,
-    notification, rules, ui,
+    Author, GenesisNonce, Op, OpHash, RulesHash, Tool, TopicId, WrittenOp, testing::TestTool,
 };
 use tool_store::{ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp};
 
@@ -37,9 +36,9 @@ pub fn list_rules() -> RulesHash {
     *RULES
 }
 
-fn authored_by(author: Author, files: BTreeMap<String, Vec<u8>>) -> Tool {
-    ToolBundle::new(files)
-        .unwrap()
+fn authored_by(author: Author, files: TestTool) -> Tool {
+    files
+        .bundle()
         .made_by(author, GenesisNonce::from([0; 16]))
         .compile()
         .unwrap()
@@ -80,46 +79,39 @@ pub fn list_tool(style: &str) -> Arc<Tool> {
 
 /// The same list, made by `author`.
 pub fn list_tool_of(author: Author, style: &str) -> Arc<Tool> {
-    let files = [
-        (ui!("icon.svg"), "<svg/>"),
-        (ui!("style.css"), style),
-        (rules!("items/topic.json"), r#"{ "private": false }"#),
-        (
-            rules!("items/ops/add-item/schema.json"),
+    let files = TestTool::new()
+        .ui("style.css", style)
+        .public_topic("items")
+        .op(
+            "items",
+            "add-item",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
-        ),
-        (
-            rules!("items/ops/add-item/validate.js"),
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
-        ),
-        (
-            rules!("items/ops/remove-item/schema.json"),
+        )
+        .op(
+            "items",
+            "remove-item",
             r#"{ "type": "object", "required": ["item"] }"#,
-        ),
-        (rules!("items/ops/remove-item/validate.js"), VALIDATE_REMOVE),
-        (notification!("items/remove-item.js"), NOTIFY_REMOVE),
-        (
-            rules!("items/ephemeral/typing/schema.json"),
+            VALIDATE_REMOVE,
+        )
+        .notify("items", "remove-item", NOTIFY_REMOVE)
+        .ephemeral(
+            "items",
+            "typing",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
-        ),
-        (rules!("secrets/topic.json"), r#"{ "private": true }"#),
-        (
-            rules!("secrets/ephemeral/typing/schema.json"),
+        )
+        .private_topic("secrets")
+        .ephemeral(
+            "secrets",
+            "typing",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
-        ),
-        (
-            rules!("secrets/ops/add-item/schema.json"),
+        )
+        .op(
+            "secrets",
+            "add-item",
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
-        ),
-        (
-            rules!("secrets/ops/add-item/validate.js"),
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
-        ),
-    ];
-    let files: BTreeMap<String, Vec<u8>> = files
-        .into_iter()
-        .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
-        .collect();
+        );
     Arc::new(authored_by(author, files))
 }
 

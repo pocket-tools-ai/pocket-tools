@@ -33,7 +33,7 @@ use iroh_blobs::{
         fs::{FsStore, options::Options},
     },
 };
-use tool::{BlobHash, BundleHash, NetworkId, ToolBundle};
+use tool::{BlobHash, BundleHash, NetworkId, ToolBundle, ui_path};
 
 use crate::ToolNodeError;
 
@@ -271,10 +271,12 @@ impl Blobs {
         ToolBundle::new(files).map(Some).map_err(io::Error::other)
     }
 
-    /// One file of the bundle, without reading the rest.
-    pub async fn bundle_file(&self, bundle: BundleHash, path: &str) -> Option<Vec<u8>> {
+    /// One of the files the tool's page is made of, by its path there,
+    /// without reading the rest of the bundle.
+    pub async fn ui_file(&self, bundle: BundleHash, path: &str) -> Option<Vec<u8>> {
+        let path = ui_path(path);
         let collection = self.bundle_files(bundle).await?;
-        let (_, hash) = collection.iter().find(|(name, _)| name == path)?;
+        let (_, hash) = collection.iter().find(|(name, _)| *name == path)?;
         self.read(&blob_hash(*hash)).await
     }
 

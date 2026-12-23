@@ -23,7 +23,7 @@ use crate::{
 pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let files = bundle.files();
     let mut problems: Vec<Problem> = layout::misplaced(files).collect();
-    problems.extend(layout::missing_icon(files));
+    let icon = layout::icon(files, &mut problems);
     let rules_files = layout::rules_files(files);
     let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
     let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
@@ -80,7 +80,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
             ProblemKind::GenesisRulesMissing,
         ));
     }
-    let (Some(genesis), true) = (genesis, problems.is_empty()) else {
+    let (Some(genesis), Some(icon), true) = (genesis, icon, problems.is_empty()) else {
         return Err(ToolError(problems));
     };
     Ok(Tool {
@@ -88,6 +88,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
         history,
         rules_hash,
         genesis,
+        icon,
         bundle,
     })
 }
@@ -163,6 +164,7 @@ fn op_type(folder: &str, op_files: OpTypeFiles, problems: &mut Vec<Problem>) -> 
         schema: schema?,
         validate: validate?,
         notify: None,
+        folder: folder.to_string(),
     })
 }
 

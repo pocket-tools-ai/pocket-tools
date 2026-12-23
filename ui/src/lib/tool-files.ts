@@ -1,6 +1,6 @@
 import { convertFileSrc } from '@tauri-apps/api/core';
 
-// Where a tool's page is among its files, as crates/tool/src/bundle/paths.rs
+// Where a tool's page is among its files, as crates/tool/src/bundle/layout.rs
 // has it.
 const PAGE = 'ui/';
 

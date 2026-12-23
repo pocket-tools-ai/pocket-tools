@@ -16,6 +16,13 @@ thiserror = { workspace = true }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 
 
+[features]
+# Tools for tests to run, made in a few lines.
+testing = []
+
+[dev-dependencies]
+tool = { path = ".", features = ["testing"] }
+
 [lints]
 workspace = true
 

@@ -69,9 +69,12 @@ history/<rules hash>/topics/<type>/...   each earlier set of rules
   the history.
 - A file anywhere else keeps the tool from compiling. `mcp/` has no use yet,
   so a file there does too.
-- In the code, only `crates/tool/src/bundle/paths.rs` says where each file
-  is: everything else names one through it (`ui!("index.html")`,
-  `rules!("items/topic.json")`, `notification!("items/add-item.js")`).
+- In the code, only `ToolBundle` and what compiles it
+  (`crates/tool/src/bundle/`) know where each file is. A compiled `Tool`
+  answers with what the files mean, already checked: `tool.genesis()`,
+  `tool.ui().icon()`, `tool.ui().file("index.html")`, its topic types with
+  their schemas and scripts. Tests make theirs with
+  `tool::testing::TestTool`, which says what a tool has, not where it goes.
 
 ## Versions
 

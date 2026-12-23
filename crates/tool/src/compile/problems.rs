@@ -36,6 +36,8 @@ pub enum ProblemKind {
     NotifiesNothing,
     #[error("is missing: every tool has an icon")]
     MissingIcon,
+    #[error("is not an SVG")]
+    NotAnSvg,
     #[error("not a valid JSON Schema: {0}")]
     InvalidSchema(String),
     #[error("not valid JavaScript: {0}")]

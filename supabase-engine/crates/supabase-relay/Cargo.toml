@@ -22,6 +22,7 @@ tool = { workspace = true }
 tool-relay = { workspace = true }
 
 [dev-dependencies]
+tool = { workspace = true, features = ["testing"] }
 iroh-blobs = { workspace = true }
 tool-node = { workspace = true, features = ["testing"] }
 tool-relay = { workspace = true, features = ["testing"] }

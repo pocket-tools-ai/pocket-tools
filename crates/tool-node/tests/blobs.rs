@@ -1,7 +1,7 @@
 mod fixtures;
 
 use std::{collections::HashSet, time::Duration};
-use tool::ui;
+use tool::testing::TestTool;
 
 use fixtures::{open_list, open_list_through, until_writable};
 use futures::TryStreamExt;
@@ -273,7 +273,7 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     // the list names. Asked as a list, though, a blob would bring along
     // whatever it names, so nothing is served that way.
     let bundle = BlobHash::from(*node.tool().bundle().hash().as_bytes());
-    let icon = BlobHash::of(&node.tool().files()[ui!("icon.svg")]);
+    let icon = BlobHash::of(node.tool().ui().icon().as_str().as_bytes());
     assert!(size_from(&node, &in_the_network, bundle).await.is_ok());
     assert!(size_from(&node, &in_the_network, icon).await.is_ok());
     assert!(
@@ -290,10 +290,9 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
 
 /// The list, written anew with another look.
 fn restyled_list(previous: &tool::Tool) -> tool::Tool {
-    let mut files = previous.files().clone();
-    files.insert(ui!("style.css").to_string(), b"h1 { color: teal }".to_vec());
-    tool::ToolBundle::new(files)
-        .unwrap()
+    TestTool::from(previous.bundle())
+        .ui("style.css", "h1 { color: teal }")
+        .bundle()
         .as_version_after(previous)
         .compile()
         .unwrap()
@@ -346,7 +345,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
             .unwrap()
     })
     .await;
-    assert_eq!(bundle.files()[ui!("style.css")], b"h1 { color: teal }");
+    assert_eq!(bundle.ui_file("style.css").unwrap(), b"h1 { color: teal }");
 
     let mut fetched = Vec::new();
     while let Ok(hash) = arrived.try_recv() {
@@ -406,7 +405,7 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
     // is what is checked, and asking for one file gives the first.
     let other = blobs.put(b"h1 { color: red }".to_vec()).await.unwrap();
     let mut twice = Collection::default();
-    twice.push(ui!("style.css").to_string(), other.hash());
+    twice.push("ui/style.css".to_string(), other.hash());
     for (name, hash) in listed {
         twice.push(name, hash);
     }
@@ -582,7 +581,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     let alpn = alpn_in(node.tool().network_id().as_bytes());
     let first = node.tool().clone();
     let first_list = BlobHash::from(*first.bundle().hash().as_bytes());
-    let icon = BlobHash::of(&first.files()[ui!("icon.svg")]);
+    let icon = BlobHash::of(first.ui().icon().as_str().as_bytes());
     until("the first version's bundle is kept", async || {
         let kept = kept_for_the_tool(&node).await;
         (kept.contains(&first_list) && kept.contains(&icon)).then_some(())

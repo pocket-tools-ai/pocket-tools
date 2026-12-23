@@ -27,7 +27,7 @@ function replace(tool: string, file: string, old: string, replacement: string) {
 	write(tool, file, content.replace(old, replacement));
 }
 
-// Where each of a tool's files is, as crates/tool/src/bundle/paths.rs has it.
+// Where each of a tool's files is, as crates/tool/src/bundle/layout.rs has it.
 export const ui = (file: string) => `ui/${file}`;
 const rules = (file: string) => `rules/topics/${file}`;
 const notification = (file: string) => `notifications/${file}`;
