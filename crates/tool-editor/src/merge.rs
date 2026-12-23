@@ -79,38 +79,38 @@ mod tests {
     #[test]
     fn what_each_side_changed_alone_is_kept() {
         let base = bundle(&[
-            ("view/ui/manifest.json", "Compra"),
-            ("view/ui/index.html", "Hola"),
-            ("view/ui/old.js", "x"),
+            ("manifest.json", "Compra"),
+            ("index.html", "Hola"),
+            ("old.js", "x"),
         ]);
         // Since then the tool was renamed.
         let newest = bundle(&[
-            ("view/ui/manifest.json", "Compra i sopar"),
-            ("view/ui/index.html", "Hola"),
-            ("view/ui/old.js", "x"),
+            ("manifest.json", "Compra i sopar"),
+            ("index.html", "Hola"),
+            ("old.js", "x"),
         ]);
         // The request changed the page, added a file and dropped another.
         let request = bundle(&[
-            ("view/ui/manifest.json", "Compra"),
-            ("view/ui/index.html", "Bon dia"),
-            ("view/ui/new.js", "y"),
+            ("manifest.json", "Compra"),
+            ("index.html", "Bon dia"),
+            ("new.js", "y"),
         ]);
         let merged = merge(&base, &newest, &request);
         assert!(merged.conflicts.is_empty());
         assert_eq!(
             merged.files,
             bundle(&[
-                ("view/ui/manifest.json", "Compra i sopar"),
-                ("view/ui/index.html", "Bon dia"),
-                ("view/ui/new.js", "y")
+                ("manifest.json", "Compra i sopar"),
+                ("index.html", "Bon dia"),
+                ("new.js", "y")
             ])
         );
     }
 
     #[test]
     fn a_request_on_the_newest_version_is_itself() {
-        let base = bundle(&[("view/ui/index.html", "Hola")]);
-        let request = bundle(&[("view/ui/index.html", "Bon dia")]);
+        let base = bundle(&[("index.html", "Hola")]);
+        let request = bundle(&[("index.html", "Bon dia")]);
         let merged = merge(&base, &base, &request);
         assert_eq!(merged.files, request);
         assert!(merged.conflicts.is_empty());
@@ -118,17 +118,17 @@ mod tests {
 
     #[test]
     fn a_file_both_changed_differently_conflicts_and_stays_as_it_is_now() {
-        let base = bundle(&[("view/ui/index.html", "Hola"), ("view/ui/app.js", "a")]);
-        let newest = bundle(&[("view/ui/index.html", "Hola!"), ("view/ui/app.js", "b")]);
+        let base = bundle(&[("index.html", "Hola"), ("app.js", "a")]);
+        let newest = bundle(&[("index.html", "Hola!"), ("app.js", "b")]);
         // The same change on both sides is no conflict; a deletion against a
         // change is one.
-        let request = bundle(&[("view/ui/index.html", "Hola!")]);
+        let request = bundle(&[("index.html", "Hola!")]);
         let merged = merge(&base, &newest, &request);
         assert_eq!(merged.files, newest);
         assert_eq!(
             merged.conflicts,
             vec![Conflict {
-                path: "view/ui/app.js".to_string(),
+                path: "app.js".to_string(),
                 base: Some(b"a".to_vec()),
                 newest: Some(b"b".to_vec()),
                 request: None,
@@ -138,14 +138,14 @@ mod tests {
 
     #[test]
     fn the_apps_own_files_are_left_out() {
-        let base = bundle(&[("view/ui/index.html", "Hola"), ("genesis.json", "g")]);
+        let base = bundle(&[("index.html", "Hola"), ("genesis.json", "g")]);
         let newest = bundle(&[
-            ("view/ui/index.html", "Hola"),
+            ("index.html", "Hola"),
             ("genesis.json", "g"),
             ("history/r/topics/a", "1"),
         ]);
-        let request = bundle(&[("view/ui/index.html", "Hola"), ("genesis.json", "other")]);
+        let request = bundle(&[("index.html", "Hola"), ("genesis.json", "other")]);
         let merged = merge(&base, &newest, &request);
-        assert_eq!(merged.files, bundle(&[("view/ui/index.html", "Hola")]));
+        assert_eq!(merged.files, bundle(&[("index.html", "Hola")]));
     }
 }

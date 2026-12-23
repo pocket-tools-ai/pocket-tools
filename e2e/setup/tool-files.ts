@@ -27,10 +27,10 @@ function replace(tool: string, file: string, old: string, replacement: string) {
 	write(tool, file, content.replace(old, replacement));
 }
 
-function rename(tool: string, name: string) {
-	replace(tool, 'view/ui/manifest.json', 'Compra', name);
-	replace(tool, 'view/ui/index.html', 'Compra', name);
-}
+// Where each of a tool's files is, as crates/tool/src/bundle/paths.rs has it.
+export const ui = (file: string) => `ui/${file}`;
+const rules = (file: string) => `rules/topics/${file}`;
+const notification = (file: string) => `notifications/${file}`;
 
 const VIEWABLE_PAGE = `<!doctype html>
 <html>
@@ -102,36 +102,33 @@ draw();
 const CHANGES = {
 	'shopping-list': () => {},
 	'broken-list': tool => {
-		rename(tool, 'Trencada');
 		// Not JavaScript: the parenthesis never closes.
 		write(
 			tool,
-			'rules/topics/items/ops/add-item/validate.js',
+			rules('items/ops/add-item/validate.js'),
 			'export function validate(op {\n\treturn true;\n}\n',
 		);
 	},
 	'notifying-list': tool => {
-		rename(tool, 'Compra avisadora');
 		// Tells everyone else what was added, opening at the tool's start for
 		// bread and on a page of its own for anything else.
 		write(
 			tool,
-			'view/notifications/items/add-item.js',
+			notification('items/add-item.js'),
 			"export function notify(op) {\n\tconst route = op.payload.text === 'pa' ? undefined : '/llista';\n\treturn { title: 'Compra', body: op.payload.text, route };\n}\n",
 		);
 	},
 	'secret-lists': tool => {
-		rename(tool, 'Llistes secretes');
 		// Beside the shopping list's tile in the launcher's screenshots.
-		replace(tool, 'view/ui/icon.svg', '#3a6', '#7a3');
+		replace(tool, ui('icon.svg'), '#3a6', '#7a3');
 		renameSync(
-			path.join(tool, 'rules/topics/items'),
-			path.join(tool, 'rules/topics/lists'),
+			path.join(tool, rules('items')),
+			path.join(tool, rules('lists')),
 		);
-		write(tool, 'rules/topics/lists/topic.json', '{ "private": true }\n');
+		write(tool, rules('lists/topic.json'), '{ "private": true }\n');
 		write(
 			tool,
-			'rules/topics/lists/ephemeral/typing/schema.json',
+			rules('lists/ephemeral/typing/schema.json'),
 			JSON.stringify({
 				type: 'object',
 				required: ['text'],
@@ -142,33 +139,43 @@ const CHANGES = {
 	// A list that draws its items and has a screen for each, to be shown
 	// from its link on the web.
 	'viewable-list': tool => {
-		write(tool, 'view/ui/index.html', VIEWABLE_PAGE);
-		write(tool, 'view/ui/app.js', VIEWABLE_SCRIPT);
+		write(tool, ui('index.html'), VIEWABLE_PAGE);
+		write(tool, ui('app.js'), VIEWABLE_SCRIPT);
 	},
 } satisfies Record<string, (tool: string) => void>;
 
 export type FixtureTool = keyof typeof CHANGES;
 
-function zipped(folder: string, file: string): string {
+/** What each is installed as: a tool nobody made yet is called as its file
+ * is, unless whoever installs it types another name. */
+const NAMES: Record<FixtureTool, string> = {
+	'shopping-list': 'Compra',
+	'broken-list': 'Trencada',
+	'notifying-list': 'Compra avisadora',
+	'secret-lists': 'Llistes secretes',
+	'viewable-list': 'Compra',
+};
+
+/** Zips `folder` into `<dir>/<of>/<name>.tool`, as an agent publishes a
+ * tool, and returns the file's path. */
+function zipped(folder: string, dir: string, of: string, name: string): string {
+	mkdirSync(path.join(dir, of), { recursive: true });
+	const file = path.join(dir, of, `${name}.tool`);
 	execFileSync('zip', ['-q', '-X', '-r', file, '.'], { cwd: folder });
 	return file;
 }
 
-/** Zips the fixture tool into `<dir>/<name>.tool`, as an agent publishes a
- * tool, and returns the file's path. */
+/** The fixture tool as a `.tool` file somewhere in `dir`. */
 export function toolFile(name: FixtureTool, dir: string): string {
 	const tool = path.join(dir, `${name}-files`);
 	// A copy left by an earlier call would keep what this one renames.
 	rmSync(tool, { recursive: true, force: true });
 	cpSync(SHOPPING_LIST, tool, { recursive: true });
 	CHANGES[name](tool);
-	return zipped(tool, path.join(dir, `${name}.tool`));
+	return zipped(tool, dir, name, NAMES[name]);
 }
 
-/** A template as it is, zipped into `<dir>/template-<name>.tool`. */
+/** A template as it is, as a `.tool` file somewhere in `dir`. */
 export function templateFile(name: string, dir: string): string {
-	return zipped(
-		path.join(TEMPLATES, name),
-		path.join(dir, `template-${name}.tool`),
-	);
+	return zipped(path.join(TEMPLATES, name), dir, 'templates', name);
 }

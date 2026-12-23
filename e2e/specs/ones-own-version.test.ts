@@ -19,7 +19,7 @@ import {
 	toolText,
 } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
-import { toolFile } from '../setup/tool-files.ts';
+import { toolFile, ui } from '../setup/tool-files.ts';
 
 describe("someone else's tool with changes of one's own", () => {
 	const devices = temporaryDevices();
@@ -27,7 +27,7 @@ describe("someone else's tool with changes of one's own", () => {
 	let marta: App;
 	let joan: App;
 
-	const page = 'view/ui/index.html';
+	const page = ui('index.html');
 	standInGateway(asked => {
 		// Joan's agent brings his change onto the version Marta made since.
 		if (asked.includes('the person has this tool with changes of their own'))

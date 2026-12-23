@@ -3,8 +3,8 @@ name: Rust
 on:
   push:
     branches: [main, develop]
+  # Whatever it is into: one can stand on another.
   pull_request:
-    branches: [main, develop]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

@@ -34,6 +34,7 @@ pub fn typed() -> Builder<Wry> {
             commands::editor::attempt_list_files,
             commands::editor::attempt_read_file,
             commands::editor::attempt_start_from_template,
+            commands::editor::attempt_name_tool,
             commands::editor::attempt_write_file,
             commands::editor::attempt_edit_file,
             commands::editor::attempt_delete_file,

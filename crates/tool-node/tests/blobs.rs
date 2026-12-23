@@ -1,6 +1,7 @@
 mod fixtures;
 
 use std::{collections::HashSet, time::Duration};
+use tool::ui;
 
 use fixtures::{open_list, open_list_through, until_writable};
 use futures::TryStreamExt;
@@ -272,9 +273,9 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     // the list names. Asked as a list, though, a blob would bring along
     // whatever it names, so nothing is served that way.
     let bundle = BlobHash::from(*node.tool().bundle().hash().as_bytes());
-    let manifest = BlobHash::of(&node.tool().files()["view/ui/manifest.json"]);
+    let icon = BlobHash::of(&node.tool().files()[ui!("icon.svg")]);
     assert!(size_from(&node, &in_the_network, bundle).await.is_ok());
-    assert!(size_from(&node, &in_the_network, manifest).await.is_ok());
+    assert!(size_from(&node, &in_the_network, icon).await.is_ok());
     assert!(
         whole_bundle_from(&node, &in_the_network, bundle)
             .await
@@ -290,10 +291,7 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
 /// The list, written anew with another look.
 fn restyled_list(previous: &tool::Tool) -> tool::Tool {
     let mut files = previous.files().clone();
-    files.insert(
-        "view/ui/style.css".to_string(),
-        b"h1 { color: teal }".to_vec(),
-    );
+    files.insert(ui!("style.css").to_string(), b"h1 { color: teal }".to_vec());
     tool::ToolBundle::new(files)
         .unwrap()
         .as_version_after(previous)
@@ -337,7 +335,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
         .unwrap();
     marta
         .versions()
-        .publish_version(next_bundle, next.parts(), None)
+        .publish_version("Compra".to_string(), next_bundle, next.rules_hash(), None)
         .await
         .unwrap();
     let bundle = until("Joan has the new version's bundle", async || {
@@ -348,18 +346,17 @@ async fn a_new_version_brings_only_the_files_that_changed() {
             .unwrap()
     })
     .await;
-    assert_eq!(bundle.files()["view/ui/style.css"], b"h1 { color: teal }");
+    assert_eq!(bundle.files()[ui!("style.css")], b"h1 { color: teal }");
 
     let mut fetched = Vec::new();
     while let Ok(hash) = arrived.try_recv() {
         fetched.push(hash);
     }
     fetched.sort();
-    // The bundle's list, the view's and the one file that changed: their
-    // names, the other parts and every other file, Joan had already.
+    // The bundle's list and the one file that changed: its names, and every
+    // other file, Joan had already.
     let mut changed = vec![
         tool::BlobHash::from(*next_bundle.as_bytes()),
-        tool::BlobHash::from(*next.parts().view.as_bytes()),
         tool::BlobHash::of(b"h1 { color: teal }"),
     ];
     changed.sort();
@@ -369,61 +366,30 @@ async fn a_new_version_brings_only_the_files_that_changed() {
 }
 
 #[tokio::test]
-async fn the_bundle_a_tool_runs_is_kept_with_every_part_and_no_other() {
+async fn every_bundle_a_tool_runs_from_is_kept_and_no_other() {
     let dir = tempfile::tempdir().unwrap();
     let blobs = tool_node::Blobs::open(dir.path()).await.unwrap();
     let first = fixtures::list_tool_of(tool::Author::stand_in("marta"), "");
-    let next = restyled_list(&first);
     let network = first.network_id();
-    for tool in [&*first, &next] {
-        let (bundle, _kept) = blobs.put_bundle(tool.bundle()).await.unwrap();
-        blobs.keep_running(network, &[bundle]).await.unwrap();
-    }
-
-    let tags = blobs.store().tags().list().await.unwrap();
-    let tags: Vec<_> = tags.try_collect().await.unwrap();
-    let mut kept: Vec<[u8; 32]> = tags
-        .into_iter()
-        .map(|tag| {
+    let (official, _kept) = blobs.put_bundle(first.bundle()).await.unwrap();
+    let own = restyled_list(&first);
+    let (own, _own_kept) = blobs.put_bundle(own.bundle()).await.unwrap();
+    let kept = async || {
+        let tags = blobs.store().tags().list().await.unwrap();
+        let tags: Vec<_> = tags.try_collect().await.unwrap();
+        let hashes = tags.into_iter().map(|tag| {
             // As a list, so that the files it names are kept too.
             assert_eq!(tag.format, iroh_blobs::BlobFormat::HashSeq);
             *tag.hash.as_bytes()
-        })
-        .collect();
-    kept.sort();
-    let parts = next.parts();
-    let mut running = [
-        *next.bundle().hash().as_bytes(),
-        *parts.rules.as_bytes(),
-        *parts.view.as_bytes(),
-        *parts.mcp.as_bytes(),
-    ];
-    running.sort();
-    assert_eq!(kept, running);
-}
-
-#[tokio::test]
-async fn a_bundle_with_another_view_is_the_one_its_files_would_make() {
-    let dir = tempfile::tempdir().unwrap();
-    let blobs = tool_node::Blobs::open(dir.path()).await.unwrap();
-    let official = fixtures::list_tool_of(tool::Author::stand_in("marta"), "");
-    let own = restyled_list(&official);
-    let (bundle, _kept) = blobs.put_bundle(official.bundle()).await.unwrap();
-    assert_eq!(blobs.bundle_parts(bundle).await, Some(official.parts()));
-    let (made, _made_kept) = {
-        // The view alone is on the device, as after the rest was let go.
-        let _own = blobs.put_bundle(own.bundle()).await.unwrap();
-        let view = Some(own.parts().view);
-        let made = blobs.bundle_with(bundle, view, None).await.unwrap();
-        made.unwrap()
+        });
+        hashes.collect::<HashSet<[u8; 32]>>()
     };
-    assert_eq!(made, own.bundle().hash());
-    let read = blobs.read_bundle(made).await.unwrap();
-    assert_eq!(read.as_ref(), Some(own.bundle()));
-    // Back with the author's own parts, it is the author's again.
-    let parts = official.parts();
-    let back = blobs.bundle_with(made, Some(parts.view), Some(parts.mcp));
-    assert_eq!(back.await.unwrap().unwrap().0, bundle);
+
+    blobs.keep_running(network, &[official, own]).await.unwrap();
+    let both = HashSet::from([*official.as_bytes(), *own.as_bytes()]);
+    assert_eq!(kept().await, both);
+    blobs.keep_running(network, &[official]).await.unwrap();
+    assert_eq!(kept().await, HashSet::from([*official.as_bytes()]));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -434,17 +400,14 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
     let next = restyled_list(marta.tool());
     let blobs = marta.blobs().device();
     let (bundle, _kept) = blobs.put_bundle(next.bundle()).await.unwrap();
-    let hash = iroh_blobs::Hash::from_bytes(*bundle.as_bytes());
-    let root = Collection::load(hash, blobs.store()).await.unwrap();
+    let listed = blobs.bundle_files(bundle).await.unwrap();
 
-    // Two views under one name: reading every file gives the last, which is
-    // the one the version states, and asking for one file gives the first.
-    let page = blobs.put(b"another page".to_vec()).await.unwrap();
-    let other_view: Collection = [("ui/index.html", page.hash())].into_iter().collect();
-    let other_view = other_view.store(blobs.store()).await.unwrap();
+    // Two styles under one name: reading every file gives the last, which
+    // is what is checked, and asking for one file gives the first.
+    let other = blobs.put(b"h1 { color: red }".to_vec()).await.unwrap();
     let mut twice = Collection::default();
-    twice.push("view".to_string(), other_view.hash());
-    for (name, hash) in root {
+    twice.push(ui!("style.css").to_string(), other.hash());
+    for (name, hash) in listed {
         twice.push(name, hash);
     }
     let twice = twice.store(blobs.store()).await.unwrap();
@@ -452,7 +415,7 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
 
     marta
         .versions()
-        .publish_version(twice, next.parts(), None)
+        .publish_version("Compra".to_string(), twice, next.rules_hash(), None)
         .await
         .unwrap();
     let running = marta.tool().bundle().hash();
@@ -619,10 +582,10 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     let alpn = alpn_in(node.tool().network_id().as_bytes());
     let first = node.tool().clone();
     let first_list = BlobHash::from(*first.bundle().hash().as_bytes());
-    let manifest = BlobHash::of(&first.files()["view/ui/manifest.json"]);
+    let icon = BlobHash::of(&first.files()[ui!("icon.svg")]);
     until("the first version's bundle is kept", async || {
         let kept = kept_for_the_tool(&node).await;
-        (kept.contains(&first_list) && kept.contains(&manifest)).then_some(())
+        (kept.contains(&first_list) && kept.contains(&icon)).then_some(())
     })
     .await;
     assert!(size_from(&node, &alpn, first_list).await.is_ok());
@@ -635,7 +598,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
         .await
         .unwrap();
     node.versions()
-        .publish_version(next_bundle, next.parts(), None)
+        .publish_version("Compra".to_string(), next_bundle, next.rules_hash(), None)
         .await
         .unwrap();
     let next_list = BlobHash::from(*next_bundle.as_bytes());
@@ -648,7 +611,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     })
     .await;
     let kept = kept_for_the_tool(&node).await;
-    assert!(kept.contains(&style) && kept.contains(&manifest));
+    assert!(kept.contains(&style) && kept.contains(&icon));
     assert!(size_from(&node, &alpn, next_list).await.is_ok());
     assert!(size_from(&node, &alpn, style).await.is_ok());
     assert!(size_from(&node, &alpn, first_list).await.is_err());

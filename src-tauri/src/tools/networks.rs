@@ -17,6 +17,7 @@ use tool_node::{NodeEvent, ToolNode, ToolNodeConfig, Update};
 use tool_store::StoreEvent;
 
 use super::{Tools, ToolsError, locked};
+use crate::app_node::{PersonalOp, ToolRecord};
 
 /// How long a closed tool's node may keep running to hand what this device
 /// published to the relay.
@@ -32,7 +33,7 @@ pub struct ToolEvent {
 
 pub enum ToolSaid {
     Event(NodeEvent),
-    /// For an operation someone else wrote, as the tool's view shows it.
+    /// For an operation someone else wrote, as the tool's notification shows it.
     /// Recorded as shown only by whoever shows it: a push's handler, with
     /// no app to show what a tool's network says, is not beaten to it.
     Notification {
@@ -135,15 +136,25 @@ impl Tools {
         let record = self.record(tool_id)?;
         let tool = self.get(tool_id).await?;
         let (node, _) = self.hold(&tool, Holder::Person).await?;
-        let (newer, bundle) = match node.versions().update(record.bundle_hash).await? {
-            Update::Ready { tool, bundle } => (tool, bundle),
+        let (newer, name, bundle) = match node.versions().update(record.bundle_hash).await? {
+            Update::Ready { tool, name, bundle } => (tool, name, bundle),
             Update::Refused(reason) => {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
                 return Ok(node);
             }
-            Update::UpToDate | Update::Later => return Ok(node),
+            Update::UpToDate => {
+                // The author may have only called it something else.
+                let name = node.name();
+                if name != record.name {
+                    let renamed = PersonalOp::ToolInstalled(ToolRecord { name, ..record });
+                    self.node.publish(renamed).await?;
+                }
+                return Ok(node);
+            }
+            Update::Later => return Ok(node),
         };
-        self.move_to(record, newer, bundle).await?;
+        self.move_to(ToolRecord { name, ..record }, newer, bundle)
+            .await?;
         // Its network starts again, on the newer version.
         let tool = self.get(tool_id).await?;
         let (node, _) = self.hold(&tool, Holder::Person).await?;
@@ -210,8 +221,10 @@ impl Tools {
                     }
                     let dir = self.files.network_dir(network)?;
                     let credentials = self.files.credentials()?;
+                    let known = self.installed(network).map(|record| record.name);
                     let opening = ToolNode::open(ToolNodeConfig {
                         tool: tool.clone(),
+                        name: known.unwrap_or_default(),
                         credentials,
                         blobs: self.blobs.clone(),
                         relays: self.relays.clone(),
@@ -408,7 +421,7 @@ mod tests {
     use std::{sync::Arc, time::Duration};
 
     use tokio::sync::oneshot;
-    use tool::NetworkId;
+    use tool::{NetworkId, ui};
 
     use crate::tools::test_device::{Device, MemRelay, bundle, shopping_list};
 
@@ -417,8 +430,8 @@ mod tests {
         let relay = MemRelay::default();
         let device = Device::new(&relay).await;
         // Same files, two tools: each is its own, with its own data.
-        let compra = device.create(shopping_list("Compra")).await;
-        let mercat = device.create(shopping_list("Compra")).await;
+        let compra = device.create(shopping_list()).await;
+        let mercat = device.create(shopping_list()).await;
         let first = device.tools.open(compra).await.unwrap();
         let second = device.tools.open(mercat).await.unwrap();
         assert!(!Arc::ptr_eq(&first, &second));
@@ -471,14 +484,15 @@ mod tests {
     async fn a_tool_opens_on_its_new_version_once_the_work_on_the_old_one_is_done() {
         let relay = MemRelay::default();
         let device = Device::new(&relay).await;
-        let compra = device.create(shopping_list("Compra")).await;
+        let compra = device.create(shopping_list()).await;
         let end = working_on(&device, compra).await;
-        let mut renamed = shopping_list("Compra");
-        renamed.insert(
-            "view/ui/index.html".to_string(),
-            b"<h1>Mercat</h1>".to_vec(),
-        );
-        device.tools.edit(compra, bundle(renamed)).await.unwrap();
+        let mut renamed = shopping_list();
+        renamed.insert(ui!("index.html").to_string(), b"<h1>Mercat</h1>".to_vec());
+        device
+            .tools
+            .edit(compra, "Compra".to_string(), bundle(renamed))
+            .await
+            .unwrap();
 
         let tools = device.tools.clone();
         let opening = tokio::spawn(async move { tools.open(compra).await.unwrap() });
@@ -486,10 +500,7 @@ mod tests {
         assert!(!opening.is_finished());
         end.send(()).unwrap();
         let node = opening.await.unwrap();
-        assert_eq!(
-            node.tool().files()["view/ui/index.html"],
-            b"<h1>Mercat</h1>"
-        );
+        assert_eq!(node.tool().files()[ui!("index.html")], b"<h1>Mercat</h1>");
         device.close().await;
     }
 
@@ -497,7 +508,7 @@ mod tests {
     async fn a_tool_is_removed_once_the_work_on_it_is_done() {
         let relay = MemRelay::default();
         let device = Device::new(&relay).await;
-        let compra = device.create(shopping_list("Compra")).await;
+        let compra = device.create(shopping_list()).await;
         let end = working_on(&device, compra).await;
 
         let tools = device.tools.clone();
@@ -506,7 +517,7 @@ mod tests {
         assert!(!removing.is_finished());
         end.send(()).unwrap();
         removing.await.unwrap();
-        assert!(device.tools.installed_tools().await.is_empty());
+        assert!(device.tools.installed_tools().is_empty());
         device.close().await;
     }
 }

@@ -1,20 +1,17 @@
 import { queryOptions } from '@tanstack/svelte-query';
 
 import { type InstalledTool, commands } from '../bindings';
-import { m } from '../paraglide/messages.js';
 import { toolFileUrl } from '../tool-files';
 import { keys } from './keys';
 
 export interface Tool {
 	id: string;
 	name: string;
-	/** Missing when its files no longer make a tool. */
-	iconUrl?: string;
+	iconUrl: string;
 }
 
-function shown({ id, manifest }: Pick<InstalledTool, 'id' | 'manifest'>): Tool {
-	if (!manifest) return { id, name: m.tool_broken() };
-	return { id, name: manifest.name, iconUrl: toolFileUrl(id, manifest.icon) };
+function shown({ id, name }: Pick<InstalledTool, 'id' | 'name'>): Tool {
+	return { id, name, iconUrl: toolFileUrl(id, 'icon.svg') };
 }
 
 export const toolQueries = {

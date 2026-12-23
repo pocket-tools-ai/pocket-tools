@@ -9,7 +9,9 @@ use std::collections::BTreeMap;
 
 use fixtures::{author, op_hash, the_tools_author, whole_logs};
 use serde_json::{Value, json};
-use tool::{BlobHash, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp};
+use tool::{
+    BlobHash, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp, rules, ui,
+};
 use tool_store::{Database, ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
@@ -25,18 +27,14 @@ const THANK: &str =
 
 fn files(add_item: &str) -> BTreeMap<String, Vec<u8>> {
     [
-        (
-            "view/ui/manifest.json",
-            r#"{ "name": "Ordre", "icon": "icon.svg" }"#,
-        ),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
-        ("rules/topics/items/ops/add-item/schema.json", SCHEMA),
-        ("rules/topics/items/ops/add-item/validate.js", add_item),
-        ("rules/topics/items/ops/step/schema.json", SCHEMA),
-        ("rules/topics/items/ops/step/validate.js", STEP),
-        ("rules/topics/items/ops/thank/schema.json", SCHEMA),
-        ("rules/topics/items/ops/thank/validate.js", THANK),
+        (ui!("icon.svg"), "<svg/>"),
+        (rules!("items/topic.json"), r#"{ "private": false }"#),
+        (rules!("items/ops/add-item/schema.json"), SCHEMA),
+        (rules!("items/ops/add-item/validate.js"), add_item),
+        (rules!("items/ops/step/schema.json"), SCHEMA),
+        (rules!("items/ops/step/validate.js"), STEP),
+        (rules!("items/ops/thank/schema.json"), SCHEMA),
+        (rules!("items/ops/thank/validate.js"), THANK),
     ]
     .into_iter()
     .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
@@ -71,8 +69,9 @@ fn version(seq: u64, tool: &Tool) -> Arrival {
         seq,
         timestamp: seq,
         op: VersionOp::Version {
+            name: "Compra".to_string(),
             bundle: tool.bundle().hash(),
-            parts: tool.parts(),
+            rules: tool.rules_hash(),
             accepts: None,
         },
     })

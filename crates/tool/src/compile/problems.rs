@@ -34,8 +34,8 @@ pub enum ProblemKind {
     GroupOpInPublicTopic,
     #[error("shows an operation type that the rules do not have")]
     NotifiesNothing,
-    #[error("names the icon {0}, which is not among the page's files")]
-    MissingIcon(String),
+    #[error("is missing: every tool has an icon")]
+    MissingIcon,
     #[error("not a valid JSON Schema: {0}")]
     InvalidSchema(String),
     #[error("not valid JavaScript: {0}")]

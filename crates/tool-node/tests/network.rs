@@ -492,6 +492,7 @@ async fn a_node_homes_on_the_iroh_relay_it_is_given() {
     let tool = fixtures::list_tool_of(fixtures::key_of(&credentials), "");
     let blobs = fixtures::blobs_in(dir.path()).await;
     let node = ToolNode::open(tool_node::ToolNodeConfig {
+        name: "Compra".to_string(),
         tool,
         credentials,
         blobs,

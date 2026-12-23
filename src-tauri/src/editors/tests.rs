@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tool::HISTORY_DIR;
+use tool::{HISTORY_DIR, rules, ui};
 use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
 
 use super::{Asked, Committed, EditorMode, Editors, EditorsError, Finished, OfDraft, Reach};
@@ -55,7 +55,7 @@ fn nothing_wrong() -> PageShown {
 }
 
 async fn retitle(attempt: &mut Attempt) -> Result<(), AttemptError> {
-    attempt.edit_file("view/ui/index.html", "Hola", "Llista")
+    attempt.edit_file(ui!("index.html"), "Hola", "Llista")
 }
 
 /// One of the draft's page's files, by its path there.
@@ -130,7 +130,7 @@ async fn write_shown(
 async fn the_draft_reads_what_the_tool_had_and_what_each_call_added() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
     let editors = Editors::default();
@@ -161,7 +161,7 @@ async fn the_draft_reads_what_the_tool_had_and_what_each_call_added() {
 async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let editors = Editors::default();
     let opened = editors.open(&marta.tools, compra).await.unwrap();
     assert_eq!(
@@ -182,7 +182,7 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
     // The editor shows the draft; the tool itself is as it was.
     assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Llista</h1>");
     assert_eq!(
-        file_of(&marta, compra, "view/ui/index.html").await,
+        file_of(&marta, compra, ui!("index.html")).await,
         "<h1>Hola</h1>"
     );
 
@@ -193,7 +193,7 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
 
     assert_eq!(outcome, Some(Finished::Published));
     assert_eq!(
-        file_of(&marta, compra, "view/ui/index.html").await,
+        file_of(&marta, compra, ui!("index.html")).await,
         "<h1>Llista</h1>"
     );
     // Its genesis is the one it had: it is the same tool.
@@ -211,7 +211,7 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let joans = joan.install_link(&marta.share(compra).await).await;
     marta.tools.close(compra).await;
     // Marta's version has to reach Joan for a change to be made on it.
@@ -229,7 +229,7 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     editors.change(&editor, retitle).await;
     editors
         .change(&editor, async |attempt| {
-            attempt.write_file("view/ui/style.css", "h1 { color: green }")
+            attempt.write_file(ui!("style.css"), "h1 { color: green }")
         })
         .await;
     let outcome = editors
@@ -240,7 +240,7 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     // It waits for Marta, even though it only changes the look.
     assert_eq!(outcome, Some(Finished::Requested));
     assert_eq!(
-        file_of(&joan, joans, "view/ui/index.html").await,
+        file_of(&joan, joans, ui!("index.html")).await,
         "<h1>Hola</h1>"
     );
     marta.tools.open(compra).await.unwrap();
@@ -254,12 +254,7 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     .await;
     assert_eq!(
         asked.touches.as_deref(),
-        Some(
-            &[
-                "view/ui/index.html".to_string(),
-                "view/ui/style.css".to_string()
-            ][..]
-        )
+        Some(&[ui!("index.html").to_string(), ui!("style.css").to_string()][..])
     );
     marta.close().await;
     joan.close().await;
@@ -267,31 +262,43 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn someone_elses_draft_is_ones_own_and_later_brought_onto_the_authors_version() {
-    let page = "view/ui/index.html";
+    let page = ui!("index.html");
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     joan.install_link(&marta.share(compra).await).await;
     let editors = Editors::default();
     let editor = editors.open(&joan.tools, compra).await.unwrap().editor_id;
     editors.change(&editor, retitle).await;
-    assert!(!editors.draft(&editor).unwrap().changes_rules);
+    assert!(!editors.draft(&editor).unwrap().is_for_everyone);
     let kept = editors.finish(&joan.tools, &editor, Reach::Me).await;
     assert_eq!(kept.unwrap(), Some(Finished::Kept));
     assert_eq!(file_of(&joan, compra, page).await, "<h1>Llista</h1>");
     // Editing it again starts from what is Joan's.
     let opened = editors.open(&joan.tools, compra).await.unwrap();
     assert_eq!(opened.mode, EditorMode::Suggesting);
+    // What it is called is the same for everyone.
+    let renamed = editors.rename(&opened.editor_id, "Mercat").await;
+    assert_eq!(renamed.unwrap(), "Mercat");
+    assert!(editors.draft(&opened.editor_id).unwrap().is_for_everyone);
+    let kept = editors
+        .finish(&joan.tools, &opened.editor_id, Reach::Me)
+        .await;
+    assert!(matches!(kept, Err(EditorsError::Refused(_))));
     assert_eq!(
         draft(&editors, &opened.editor_id, "index.html"),
         "<h1>Llista</h1>"
     );
     editors.discard(&opened.editor_id);
 
-    let mut greeting = shopping_list("Compra");
+    let mut greeting = shopping_list();
     greeting.insert(page.to_string(), b"<h1>Bon dia</h1>".to_vec());
-    marta.tools.edit(compra, bundle(greeting)).await.unwrap();
+    marta
+        .tools
+        .edit(compra, "Compra".to_string(), bundle(greeting))
+        .await
+        .unwrap();
     reopen_on_newer_version(&joan, compra).await;
     let opened = editors.open(&joan.tools, compra).await.unwrap();
     assert_eq!(opened.mode, EditorMode::Combining);
@@ -335,7 +342,7 @@ async fn someone_elses_draft_is_ones_own_and_later_brought_onto_the_authors_vers
 async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let editors = Arc::new(Editors::default());
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let request = "un títol més clar".to_string();
@@ -372,7 +379,7 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
         .begin(&editor, Asked::Question { question })
         .unwrap();
     let read = editors.attempt(&editor, async |attempt| {
-        attempt.read_file("view/ui/index.html")
+        attempt.read_file(ui!("index.html"))
     });
     assert_eq!(read.await.unwrap(), "<h1>Hola</h1>");
     assert!(!editors.commit(&editor).await.unwrap().changed);
@@ -382,7 +389,7 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
         .unwrap();
     assert_eq!(outcome, None);
     assert_eq!(
-        file_of(&marta, compra, "view/ui/index.html").await,
+        file_of(&marta, compra, ui!("index.html")).await,
         "<h1>Hola</h1>"
     );
     marta.close().await;
@@ -392,7 +399,7 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
 async fn a_request_begun_takes_the_place_of_one_that_did_not_finish() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let editors = Editors::default();
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let request = "un títol més clar".to_string();
@@ -409,7 +416,7 @@ async fn a_request_begun_takes_the_place_of_one_that_did_not_finish() {
             .starts_with("Question: què diu el títol?")
     );
     let read = editors.attempt(&editor, async |attempt| {
-        attempt.read_file("view/ui/index.html")
+        attempt.read_file(ui!("index.html"))
     });
     assert_eq!(read.await.unwrap(), "<h1>Hola</h1>");
     marta.close().await;
@@ -419,14 +426,14 @@ async fn a_request_begun_takes_the_place_of_one_that_did_not_finish() {
 async fn a_draft_renamed_while_a_change_runs_keeps_its_name() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let editors = Editors::default();
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     let request = "un títol més clar".to_string();
     editors.begin(&editor, Asked::Change { request }).unwrap();
     editors.attempt(&editor, retitle).await.unwrap();
 
-    assert_eq!(editors.rename(&editor, "Mercat").unwrap(), "Mercat");
+    assert_eq!(editors.rename(&editor, "Mercat").await.unwrap(), "Mercat");
     assert_eq!(editors.draft(&editor).unwrap().name, "Mercat");
     editors.commit(&editor).await.unwrap();
 
@@ -440,7 +447,7 @@ async fn a_draft_renamed_while_a_change_runs_keeps_its_name() {
 async fn a_discarded_draft_is_gone() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let editors = Editors::default();
     let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
     editors.change(&editor, retitle).await;
@@ -464,7 +471,7 @@ async fn a_discarded_draft_is_gone() {
     let gone = editors.finish(&marta.tools, &editor, Reach::Everyone).await;
     assert!(matches!(gone, Err(EditorsError::NotEditing)));
     assert_eq!(
-        file_of(&marta, compra, "view/ui/index.html").await,
+        file_of(&marta, compra, ui!("index.html")).await,
         "<h1>Hola</h1>"
     );
     marta.close().await;
@@ -474,7 +481,7 @@ async fn a_discarded_draft_is_gone() {
 async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
     let editors = Editors::default();
@@ -495,7 +502,7 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
     editors
         .change(&editor, async |attempt| {
             attempt.write_file(
-                "rules/topics/items/ops/add-item/validate.js",
+                rules!("items/ops/add-item/validate.js"),
                 "export function validate(op) { return op.payload.text.trim().length > 1; }",
             )
         })
@@ -532,13 +539,14 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
         (EditorMode::Creating, "Compra")
     );
     let editor = opened.editor_id;
-    assert!(draft(&editors, &editor, "manifest.json").contains("\"Compra\""));
+    let called = editors.call(&editor, OfDraft::Shown, "toolName", &[]).await;
+    assert_eq!(called.unwrap(), "Compra");
     assert!(marta.tools.recorded().is_empty());
 
     // The first request gives it rules, which the draft runs on at once.
     editors
         .change(&editor, async |attempt| {
-            let topic = "rules/topics/items";
+            let topic = rules!("items");
             attempt.write_file(&format!("{topic}/topic.json"), r#"{ "private": false }"#)?;
             attempt.write_file(
                 &format!("{topic}/ops/add-item/schema.json"),
@@ -568,7 +576,7 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     let genesis = file_of(&marta, tool_id, "genesis.json").await;
     assert!(genesis.contains(&marta.author().to_string()));
     let tool = marta.tools.get(tool_id).await.unwrap();
-    assert_eq!(tool.manifest.name, "Compra");
+    assert_eq!(marta.tools.name(tool_id).unwrap(), "Compra");
     assert_eq!(tool.genesis().rules, tool.rules_hash());
     assert!(
         !tool
@@ -603,7 +611,7 @@ async fn the_draft_says_whether_it_changed_and_whether_anything_was_made_of_it()
     editors.drop_attempt(&editor);
 
     // Named, nothing is made of it yet.
-    editors.rename(&editor, "Compra").unwrap();
+    editors.rename(&editor, "Compra").await.unwrap();
     let named = editors.draft(&editor).unwrap();
     assert_eq!(
         (named.name.as_str(), named.changed, named.blank),
@@ -655,7 +663,7 @@ async fn a_tool_made_and_discarded_was_only_ever_in_its_editor() {
         .await
         .unwrap()
         .editor_id;
-    editors.rename(&editor, "Compra").unwrap();
+    editors.rename(&editor, "Compra").await.unwrap();
 
     editors.discard(&editor);
 
@@ -678,10 +686,11 @@ async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
         .unwrap()
         .editor_id;
 
-    assert!(editors.rename(&editor, " ").is_err());
-    let kept = editors.rename(&editor, " Compra ").unwrap();
+    assert!(editors.rename(&editor, " ").await.is_err());
+    let kept = editors.rename(&editor, " Compra ").await.unwrap();
     assert_eq!(kept, "Compra");
-    assert!(draft(&editors, &editor, "manifest.json").contains("\"Compra\""));
+    let called = editors.call(&editor, OfDraft::Shown, "toolName", &[]).await;
+    assert_eq!(called.unwrap(), "Compra");
     let outcome = editors
         .finish(&marta.tools, &editor, Reach::Everyone)
         .await
@@ -690,8 +699,7 @@ async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
     let Some(Finished::Created { tool_id }) = outcome else {
         panic!("the renamed draft should have become a tool: {outcome:?}");
     };
-    let tool = marta.tools.get(tool_id).await.unwrap();
-    assert_eq!(tool.manifest.name, "Compra");
+    assert_eq!(marta.tools.name(tool_id).unwrap(), "Compra");
     marta.close().await;
 }
 
@@ -700,7 +708,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let joans = joan.install_link(&marta.share(compra).await).await;
     marta.tools.close(compra).await;
     let node = joan.tools.open(joans).await.unwrap();
@@ -728,7 +736,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     ));
     editors
         .change(&martas_editor, async |attempt| {
-            attempt.edit_file("view/ui/index.html", "Hola", "Mercat")
+            attempt.edit_file(ui!("index.html"), "Hola", "Mercat")
         })
         .await;
     editors
@@ -756,12 +764,12 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Mercat</h1>");
     assert_eq!(
         editors.draft(&editor).unwrap().conflicts,
-        ["view/ui/index.html"]
+        [ui!("index.html")]
     );
 
     // The coding agent says what it does from its files.
     let described = editors.begin(&editor, Asked::Description).unwrap();
-    assert!(described.opening.contains("## view/ui/index.html"));
+    assert!(described.opening.contains("## ui/index.html"));
     assert!(described.opening.contains("<h1>Llista</h1>"));
     assert!(!editors.commit(&editor).await.unwrap().changed);
 
@@ -771,7 +779,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     assert!(editors.draft(&editor).unwrap().conflicts.is_empty());
     editors
         .attempt(&editor, async |attempt| {
-            attempt.edit_file("view/ui/index.html", "Mercat", "Llista del Mercat")
+            attempt.edit_file(ui!("index.html"), "Mercat", "Llista del Mercat")
         })
         .await
         .unwrap();
@@ -787,7 +795,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
         .unwrap();
     assert_eq!(outcome, Some(Finished::Accepted));
     assert_eq!(
-        file_of(&marta, compra, "view/ui/index.html").await,
+        file_of(&marta, compra, ui!("index.html")).await,
         "<h1>Llista del Mercat</h1>"
     );
     until("accepting closes it", async || {
@@ -803,7 +811,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
 async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
     let editors = Editors::default();
@@ -842,7 +850,7 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
 
     // Files changed since are rendered on a copy of their own.
     let renamed =
-        async |attempt: &mut Attempt| attempt.edit_file("view/ui/index.html", "Llista", "Mercat");
+        async |attempt: &mut Attempt| attempt.edit_file(ui!("index.html"), "Llista", "Mercat");
     editors.attempt(&editor, renamed).await.unwrap();
     let rendered = items_in(&editors, &editor, OfDraft::Rendered, topic).await;
     assert_eq!(rendered, ["pomes"]);

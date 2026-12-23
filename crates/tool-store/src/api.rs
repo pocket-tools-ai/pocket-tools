@@ -125,6 +125,8 @@ calls! {
         /// The person using the tool: the author of what they write, and
         /// their member id in private topics.
         "me" => Me(),
+        /// What the tool is called now.
+        "toolName" => ToolName(),
         /// Subscribes to the topic of this type and key, the same one on
         /// every device; gives its id.
         "topic" => Topic(topic_type: String, key: String),

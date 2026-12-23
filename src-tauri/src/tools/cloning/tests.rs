@@ -5,6 +5,7 @@ use crate::tools::test_device::{
     Device, MemRelay, add_item, bundle, file_of, items, record, restyled, shopping_list,
     until_items,
 };
+use tool::ui;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
@@ -12,7 +13,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let pere = Device::new(&relay).await;
-    let compra = marta.create(shopping_list("Compra")).await;
+    let compra = marta.create(shopping_list()).await;
     let joans = joan.install_link(&marta.share(compra).await).await;
     add_item(&marta, compra, "pomes").await;
     add_item(&joan, joans, "pa").await;
@@ -29,10 +30,10 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
         .unwrap();
     assert_ne!(clone, joans);
     let cloned = joan.tools.get(clone).await.unwrap();
-    assert_eq!(cloned.manifest.name, "La meva compra");
+    assert_eq!(record(&joan, clone).name, "La meva compra");
     assert_eq!(
-        file_of(&joan, clone, "view/ui/index.html").await,
-        file_of(&joan, joans, "view/ui/index.html").await
+        file_of(&joan, clone, ui!("index.html")).await,
+        file_of(&joan, joans, ui!("index.html")).await
     );
     // It is Joan's, in a network of its own.
     assert_eq!(cloned.genesis().author, joans_key);
@@ -52,12 +53,12 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     add_item(&joan, clone, "sal").await;
     joan.tools.close(clone).await;
     joan.tools
-        .edit(clone, bundle(restyled("La meva compra")))
+        .edit(clone, "Compra".to_string(), bundle(restyled()))
         .await
         .unwrap();
     let peres = pere.install_link(&joan.share(clone).await).await;
     assert_eq!(
-        file_of(&pere, peres, "view/ui/index.html").await,
+        file_of(&pere, peres, ui!("index.html")).await,
         "<h1>Llista</h1>"
     );
     until_items(&pere, peres, &[(joans_key, "sal")]).await;

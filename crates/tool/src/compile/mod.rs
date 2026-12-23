@@ -13,7 +13,6 @@ use crate::{
             TOPICS_DIR, TopicTypeFiles, VALIDATE_FILE,
         },
         lineage,
-        parts::rules_hash,
     },
     rules::sandbox::Script,
 };
@@ -24,7 +23,7 @@ use crate::{
 pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let files = bundle.files();
     let mut problems: Vec<Problem> = layout::misplaced(files).collect();
-    let manifest = layout::manifest(files, &mut problems);
+    problems.extend(layout::missing_icon(files));
     let rules_files = layout::rules_files(files);
     let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
     let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
@@ -34,7 +33,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
         let prefix = format!("{}{hash}/", layout::HISTORY_DIR);
         // Named by what they hold, so nobody can slip other rules into the
         // past.
-        if rules_hash(&earlier_files) != hash {
+        if layout::rules_hash(&earlier_files) != hash {
             problems.push(Problem::new(
                 prefix.trim_end_matches('/'),
                 ProblemKind::HistoryMismatch,
@@ -57,8 +56,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
             }
         }
     }
-    let parts = bundle.parts();
-    let rules_hash = parts.rules;
+    let rules_hash = layout::rules_hash(&rules_files);
     let genesis = lineage::genesis(files, &mut problems);
     // Each set of rules has one place in the tool's past, which is how an
     // operation's rules say when it was written. Rules with no files have
@@ -82,14 +80,13 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
             ProblemKind::GenesisRulesMissing,
         ));
     }
-    let (Some(manifest), Some(genesis), true) = (manifest, genesis, problems.is_empty()) else {
+    let (Some(genesis), true) = (genesis, problems.is_empty()) else {
         return Err(ToolError(problems));
     };
     Ok(Tool {
-        manifest,
         topic_types,
         history,
-        parts,
+        rules_hash,
         genesis,
         bundle,
     })
@@ -169,7 +166,7 @@ fn op_type(folder: &str, op_files: OpTypeFiles, problems: &mut Vec<Problem>) -> 
     })
 }
 
-/// Puts each of the view's notifications with the operation type it shows,
+/// Puts each of the tool's notifications with the operation type it shows,
 /// which today's rules must have.
 fn add_notifications(
     files: &BTreeMap<String, Vec<u8>>,

@@ -1,13 +1,13 @@
 mod io;
 pub(crate) mod layout;
 pub(crate) mod lineage;
-pub(crate) mod parts;
+pub(crate) mod paths;
 
 use std::collections::BTreeMap;
 
-use serde::{Deserialize, Serialize};
+use iroh_blobs::format::collection::Collection;
 
-use crate::{Tool, ToolError, compile};
+use crate::{BundleHash, RulesHash, Tool, ToolError, compile};
 
 /// A tool's files as written: what is shared as a zip and kept in a folder.
 /// `compile()` reads what they mean.
@@ -16,19 +16,10 @@ pub struct ToolBundle {
     files: BTreeMap<String, Vec<u8>>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct Manifest {
-    pub name: String,
-    pub icon: String,
-}
-
 #[derive(thiserror::Error, Debug)]
 pub enum BundleError {
     #[error("{0} is not a path inside the tool")]
     OutsideTheTool(String),
-    #[error("{0} is the name of one of a tool's folders, and here it is a file")]
-    NamedAsAFolder(String),
     #[error("the zip unpacks to more than {0} bytes")]
     TooLarge(u64),
     #[error("the zip is not readable: {0}")]
@@ -45,9 +36,6 @@ impl ToolBundle {
         {
             return Err(BundleError::OutsideTheTool(outside.clone()));
         }
-        if let Some(named) = files.keys().find(|path| parts::is_a_collection(path)) {
-            return Err(BundleError::NamedAsAFolder(named.clone()));
-        }
         Ok(ToolBundle { files })
     }
 
@@ -58,12 +46,49 @@ impl ToolBundle {
     /// One of the files the tool's page is made of, by its path there: all
     /// its frame can load.
     pub fn ui_file(&self, path: &str) -> Option<&Vec<u8>> {
-        self.files.get(&format!("{}{path}", layout::UI_DIR))
+        self.files.get(&paths::ui_path(path))
+    }
+
+    /// An SVG: what the launcher shows the tool with.
+    pub fn icon(&self) -> Option<&Vec<u8>> {
+        self.files.get(paths::ICON_PATH)
+    }
+
+    /// The same files with this icon.
+    pub fn with_icon(mut self, svg: String) -> Self {
+        self.files
+            .insert(paths::ICON_PATH.to_string(), svg.into_bytes());
+        self
+    }
+
+    /// What the tool means its rules to accept and refuse, if it says.
+    pub fn scenarios(&self) -> Option<&Vec<u8>> {
+        self.files.get(paths::SCENARIOS_PATH)
     }
 
     /// The tool these files make, once its schemas and scripts compile;
     /// otherwise every problem found.
     pub fn compile(self) -> Result<Tool, ToolError> {
         compile::compile(self)
+    }
+
+    /// Names these files: the hash of the iroh-blobs collection they make,
+    /// each file a blob, as a device's blob store keeps them.
+    pub fn hash(&self) -> BundleHash {
+        let collection: Collection = self
+            .files
+            .iter()
+            .map(|(path, contents)| (path.clone(), iroh_blobs::Hash::new(contents)))
+            .collect();
+        let root = collection
+            .to_blobs()
+            .last()
+            .expect("a collection always has its root");
+        BundleHash::from(*iroh_blobs::Hash::new(&root).as_bytes())
+    }
+
+    /// Names its rules alone: the same however else the tool changes.
+    pub fn rules_hash(&self) -> RulesHash {
+        layout::rules_hash(&layout::rules_files(&self.files))
     }
 }

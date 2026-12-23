@@ -61,15 +61,16 @@ export class Finishing {
 	 * more: none of them can be taken back from here. */
 	async finish() {
 		const { mode } = this.draft;
-		const { changed, name, changesRules } = await this.draft.now();
+		const { changed, name, isForEveryone } = await this.draft.now();
 		const combines = mode === 'combining';
 		// Combined into just what the author has, it is still to be said so.
 		if (!changed && !combines && mode !== 'tryingRequest')
 			return this.handIn(name);
-		// Rules are everyone's: a change of them can only be suggested.
-		if (mode === 'suggesting' && !changesRules) return this.askForWhom(name);
+		// The rules and the name are everyone's: a change of them can only be
+		// suggested.
+		if (mode === 'suggesting' && !isForEveryone) return this.askForWhom(name);
 		if (combines) {
-			const [question, reach]: [string, Reach] = changesRules
+			const [question, reach]: [string, Reach] = isForEveryone
 				? [m.editor_suggest_confirm(), 'everyone']
 				: [m.editor_keep_confirm(), 'me'];
 			f7.dialog.confirm(question, escapeHtml(name), () =>

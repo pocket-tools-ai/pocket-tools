@@ -3,15 +3,9 @@
 
 use std::sync::Arc;
 
-use tool::{MANIFEST_PATH, Manifest, Tool, ToolBundle, UI_DIR, is_kept_by_the_app};
+use tool::{Tool, ToolBundle, is_kept_by_the_app};
 
-use crate::templates::{self, letter_icon, manifest_file};
-
-#[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
-pub enum DraftError {
-    #[error("the tool's manifest can't be read: {0}")]
-    UnreadableManifest(String),
-}
+use crate::templates::{self, letter_icon};
 
 fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
@@ -57,6 +51,9 @@ impl Began {
 #[derive(Clone)]
 pub struct Draft {
     pub(crate) began: Began,
+    /// What the tool was called when the editor opened on it.
+    was_called: String,
+    name: String,
     // Never one the app keeps: the app puts those in when the draft becomes
     // a version.
     files: ToolBundle,
@@ -65,28 +62,32 @@ pub struct Draft {
 }
 
 impl Draft {
-    /// `running` is the version of the tool this device runs.
-    pub fn of(running: Arc<Tool>) -> Self {
-        Self::since(Began::Published(running))
+    /// `running` is the version of the tool this device runs, called `name`.
+    pub fn of(running: Arc<Tool>, name: &str) -> Self {
+        Self::since(Began::Published(running), name)
     }
 
     /// `made` is a tool this device made and has not published: the draft
     /// is of its first version.
-    pub fn of_a_new_tool(made: Arc<Tool>) -> Self {
-        Self::since(Began::Unpublished(made))
+    pub fn of_a_new_tool(made: Arc<Tool>, name: &str) -> Self {
+        Self::since(Began::Unpublished(made), name)
     }
 
-    fn since(began: Began) -> Self {
+    fn since(began: Began, name: &str) -> Self {
         Draft {
+            was_called: name.to_string(),
+            name: name.to_string(),
             files: own_files(began.tool().bundle()),
             began,
             placeholder_name: false,
         }
     }
 
-    /// Starts from these files rather than the version's: the draft is a
-    /// change request on it, and it is changed as long as it differs.
-    pub fn with_files(mut self, files: &ToolBundle) -> Self {
+    /// Starts from these files and this name rather than the version's: the
+    /// draft is a change request on it, and it is changed as long as it
+    /// differs.
+    pub fn with(mut self, name: &str, files: &ToolBundle) -> Self {
+        self.name = name.to_string();
         self.files = own_files(files);
         self
     }
@@ -117,13 +118,13 @@ impl Draft {
 
     /// Also false when changes undid each other.
     pub fn is_changed(&self) -> bool {
-        self.files != own_files(self.began.tool().bundle())
+        self.name != self.was_called || self.files != own_files(self.began.tool().bundle())
     }
 
-    /// Rules are the same for everyone who has the tool: only its author
-    /// can change them.
-    pub fn changes_rules(&self) -> bool {
-        self.files.parts().rules != self.began.tool().rules_hash()
+    /// Whether it changes what is the same for everyone who has the tool, and
+    /// so its author's alone to change: its rules and its name.
+    pub fn is_for_everyone(&self) -> bool {
+        self.name != self.was_called || self.files.rules_hash() != self.began.tool().rules_hash()
     }
 
     /// A tool made from nothing that nothing was made of yet, whatever it
@@ -138,44 +139,31 @@ impl Draft {
 
     /// What a request that finished left of the draft. Says whether it is
     /// other than before.
-    pub(crate) fn becomes(&mut self, files: ToolBundle) -> bool {
-        let changed = files != self.files;
+    pub(crate) fn becomes(&mut self, name: Option<&str>, files: ToolBundle) -> bool {
+        let mut changed = files != self.files;
         if changed {
             self.files = files;
             self.placeholder_name = false;
         }
+        if let Some(name) = name.filter(|name| *name != self.name) {
+            self.rename(name);
+            changed = true;
+        }
         changed
     }
 
-    fn manifest(&self) -> Result<Manifest, DraftError> {
-        let unreadable = |why: String| DraftError::UnreadableManifest(why);
-        let written = self.files.files().get(MANIFEST_PATH);
-        let written =
-            written.ok_or_else(|| unreadable(format!("{MANIFEST_PATH} does not exist")))?;
-        serde_json::from_slice(written).map_err(|why| unreadable(why.to_string()))
-    }
-
-    /// While a change leaves the manifest unreadable, the name the tool had
-    /// when the editor opened on it.
-    pub fn name(&self) -> String {
-        self.manifest()
-            .map(|manifest| manifest.name)
-            .unwrap_or_else(|_| self.began.tool().manifest.name.clone())
+    pub fn name(&self) -> &str {
+        &self.name
     }
 
     /// At once: no model is asked. An icon that is still the first letter of
     /// the old name becomes the first letter of the new one.
-    pub fn rename(&mut self, name: &str) -> Result<(), DraftError> {
-        let mut manifest = self.manifest()?;
-        let mut files = self.files.files().clone();
-        let icon = format!("{UI_DIR}{}", manifest.icon);
-        if files.get(&icon).map(Vec::as_slice) == Some(letter_icon(&manifest.name).as_bytes()) {
-            files.insert(icon, letter_icon(name).into_bytes());
+    pub fn rename(&mut self, name: &str) {
+        let letter = letter_icon(&self.name);
+        if self.files.icon().map(Vec::as_slice) == Some(letter.as_bytes()) {
+            self.files = self.files.clone().with_icon(letter_icon(name));
         }
-        manifest.name = name.to_string();
-        files.insert(MANIFEST_PATH.to_string(), manifest_file(&manifest));
-        self.files = ToolBundle::new(files).expect("every path came from a bundle");
+        self.name = name.to_string();
         self.placeholder_name = false;
-        Ok(())
     }
 }

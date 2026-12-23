@@ -7,23 +7,19 @@ use std::collections::BTreeMap;
 use serde_json::json;
 use tool::{
     Author, Genesis, GenesisNonce, HISTORY_DIR, NetworkId, NoContext, ProblemKind, RulesHash, Tool,
-    ToolBundle, ToolError, WrittenOp,
+    ToolBundle, ToolError, WrittenOp, rules, ui,
 };
 
 fn list_files(validate: &str) -> BTreeMap<String, Vec<u8>> {
     [
+        (ui!("icon.svg"), "<svg/>"),
+        (ui!("index.html"), "<h1>Hola</h1>"),
+        (rules!("items/topic.json"), r#"{ "private": false }"#),
         (
-            "view/ui/manifest.json",
-            r#"{ "name": "Llista", "icon": "icon.svg" }"#,
-        ),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("view/ui/index.html", "<h1>Hola</h1>"),
-        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "rules/topics/items/ops/add-item/schema.json",
+            rules!("items/ops/add-item/schema.json"),
             r#"{ "type": "object", "required": ["text"] }"#,
         ),
-        ("rules/topics/items/ops/add-item/validate.js", validate),
+        (rules!("items/ops/add-item/validate.js"), validate),
     ]
     .into_iter()
     .map(|(path, contents)| (path.to_string(), contents.as_bytes().to_vec()))
@@ -73,11 +69,6 @@ fn a_tool_is_named_after_its_genesis() {
         rules: first.rules_hash(),
     };
     assert_eq!(first.genesis(), &genesis);
-    // The manifest is left as it was: it is free to change.
-    assert_eq!(
-        first.files()["view/ui/manifest.json"],
-        list_files(ANY_TEXT)["view/ui/manifest.json"]
-    );
     assert_eq!(first.network_id(), genesis.network_id());
     // However its file is spelled.
     let mut respelled = first.files().clone();
@@ -95,12 +86,7 @@ fn a_tool_is_named_after_its_genesis() {
 
     // Every later version carries the genesis as it was written, so it is in
     // the tool's network whatever else its files say.
-    let mut renamed = list_files(SHORT_TEXT);
-    renamed.insert(
-        "view/ui/manifest.json".to_string(),
-        br#"{ "name": "Compra", "icon": "icon.svg" }"#.to_vec(),
-    );
-    let stricter = ToolBundle::new(renamed)
+    let stricter = ToolBundle::new(list_files(SHORT_TEXT))
         .unwrap()
         .as_version_after(&first)
         .compile()
@@ -110,7 +96,6 @@ fn a_tool_is_named_after_its_genesis() {
         first.files()["genesis.json"]
     );
     assert_eq!(stricter.genesis(), &genesis);
-    assert_eq!(stricter.manifest.name, "Compra");
     assert_eq!(first.network_id(), stricter.network_id());
     assert_eq!(first.versions_topic_id(), stricter.versions_topic_id());
     assert_ne!(first.rules_hash(), stricter.rules_hash());
@@ -125,10 +110,7 @@ fn a_tool_is_named_after_its_genesis() {
     }
     // The same genesis with another look is the same tool.
     let mut restyled = list_files(ANY_TEXT);
-    restyled.insert(
-        "view/ui/index.html".to_string(),
-        b"<h1>Llista</h1>".to_vec(),
-    );
+    restyled.insert(ui!("index.html").to_string(), b"<h1>Llista</h1>".to_vec());
     assert_eq!(
         made_by(author(), nonce(), restyled).network_id(),
         first.network_id()
@@ -234,10 +216,7 @@ fn the_next_version_keeps_the_genesis_and_the_rules_before_it() {
 
     // A new look: same rules, nothing to keep.
     let mut restyled = list_files(ANY_TEXT);
-    restyled.insert(
-        "view/ui/index.html".to_string(),
-        b"<h1>Llista</h1>".to_vec(),
-    );
+    restyled.insert(ui!("index.html").to_string(), b"<h1>Llista</h1>".to_vec());
     let second = ToolBundle::new(restyled)
         .unwrap()
         .as_version_after(&first)
@@ -356,7 +335,7 @@ fn a_topic_type_stays_public_or_private() {
     let first = authored(list_files(ANY_TEXT));
     let mut made_private = list_files(SHORT_TEXT);
     made_private.insert(
-        "rules/topics/items/topic.json".to_string(),
+        rules!("items/topic.json").to_string(),
         br#"{ "private": true }"#.to_vec(),
     );
     let refused = ToolBundle::new(made_private)
@@ -373,13 +352,10 @@ fn a_topic_type_stays_public_or_private() {
     let mut renamed = list_files(ANY_TEXT);
     for path in list_files(ANY_TEXT)
         .keys()
-        .filter(|path| path.starts_with("rules/topics/items/"))
+        .filter(|path| path.starts_with(rules!("items/")))
     {
         let contents = renamed.remove(path).unwrap();
-        renamed.insert(
-            path.replace("rules/topics/items/", "rules/topics/things/"),
-            contents,
-        );
+        renamed.insert(path.replace(rules!("items/"), rules!("things/")), contents);
     }
     let next = ToolBundle::new(renamed)
         .unwrap()
@@ -401,17 +377,14 @@ fn a_topic_type_stays_public_or_private() {
 fn a_tool_that_began_with_no_topics_can_get_one() {
     let without_topics: BTreeMap<String, Vec<u8>> = list_files(ANY_TEXT)
         .into_iter()
-        .filter(|(path, _)| !path.starts_with("rules/topics/"))
+        .filter(|(path, _)| !path.starts_with(rules!("")))
         .collect();
     let page = authored(without_topics.clone());
     assert!(page.topic_types.is_empty());
 
     // Its look can still change.
     let mut restyled = without_topics;
-    restyled.insert(
-        "view/ui/index.html".to_string(),
-        b"<h1>Llista</h1>".to_vec(),
-    );
+    restyled.insert(ui!("index.html").to_string(), b"<h1>Llista</h1>".to_vec());
     let restyled = ToolBundle::new(restyled)
         .unwrap()
         .as_version_after(&page)
@@ -473,7 +446,7 @@ fn every_tool_carries_the_rules_of_no_topics() {
             .is_some_and(|none| none.is_empty())
     );
     let mut nothing = list_files(ANY_TEXT);
-    nothing.retain(|path, _| !path.starts_with("rules/topics/"));
+    nothing.retain(|path, _| !path.starts_with(rules!("")));
     let topicless = ToolBundle::new(nothing)
         .unwrap()
         .as_version_after(&list)

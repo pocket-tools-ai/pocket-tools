@@ -110,7 +110,7 @@ impl ToolStore {
             let newly_published: Vec<RulesHash> = versions
                 .iter()
                 .filter_map(|became_valid| match became_valid.op {
-                    VersionOp::Version { parts, .. } => Some(parts.rules),
+                    VersionOp::Version { rules, .. } => Some(rules),
                     _ => None,
                 })
                 .collect();

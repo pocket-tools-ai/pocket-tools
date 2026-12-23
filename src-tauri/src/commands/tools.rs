@@ -9,7 +9,7 @@ use crate::{
     links, opened_files,
     pending_installs::PendingInstalls,
     sharing::Sharing,
-    tools::{ToolChangeRequests, ToolInfo, Tools, VersionInfo},
+    tools::{CheckedTool, ToolChangeRequests, ToolInfo, Tools, VersionInfo},
 };
 
 #[tauri::command]
@@ -74,9 +74,8 @@ pub async fn show_tool_window(
 ) -> Result<bool, CommandError> {
     #[cfg(desktop)]
     {
-        let tool = tools.get(tool_id).await?;
-        let title = &tool.manifest.name;
-        crate::tool_windows::show(&app, tool_id, title, route.as_deref()).await?;
+        let title = tools.name(tool_id)?;
+        crate::tool_windows::show(&app, tool_id, &title, route.as_deref()).await?;
         Ok(true)
     }
     #[cfg(mobile)]
@@ -97,9 +96,12 @@ pub async fn show_tool_window(
 pub enum Checked {
     Pending {
         pending_id: String,
+        /// What its author calls it. Nobody's yet, it is called whatever the
+        /// person says as they install it: this is what its file is called,
+        /// or nothing where the system doesn't say.
         name: String,
+        is_nobodys: bool,
         icon: Vec<u8>,
-        icon_type: &'static str,
         /// Where in the tool the link points, to show it there.
         route: Option<String>,
     },
@@ -122,8 +124,12 @@ pub async fn check_tool(
     sharing: State<'_, Sharing>,
     url: String,
 ) -> Result<Checked, CommandError> {
+    let mut file_name = String::new();
     let (bundle, route) = match opened_files::tool_file_at(&url) {
-        Some(file) => (opened_files::read(&app, file)?, None),
+        Some(file) => {
+            file_name = opened_files::name_of(&file).unwrap_or_default();
+            (opened_files::read(&app, file)?, None)
+        }
         None => {
             let link = links::link_in(&url)?;
             (sharing.fetch(link.bundle).await?, link.route)
@@ -133,32 +139,33 @@ pub async fn check_tool(
         Ok(checked) => checked,
         Err(tool_id) => return Ok(Checked::AlreadyInstalled { tool_id, route }),
     };
-    let tool = checked.tool();
-    let name = tool.manifest.name.clone();
-    let icon = tool.icon().to_vec();
-    let icon_type = mime_guess::from_path(&tool.manifest.icon)
-        .first_raw()
-        .unwrap_or("image/svg+xml");
+    let icon = checked.tool().icon().to_vec();
+    let (name, is_nobodys) = match &checked {
+        CheckedTool::MadeHere(_) => (file_name, true),
+        CheckedTool::Published { name, .. } => (name.clone(), false),
+    };
     Ok(Checked::Pending {
         pending_id: pending.keep(checked),
         name,
+        is_nobodys,
         icon,
-        icon_type,
         route,
     })
 }
 
+/// Installs a tool that was checked, called `name` if it was nobody's.
 #[tauri::command]
 #[specta::specta]
 pub async fn install(
     tools: State<'_, Tools>,
     pending: State<'_, PendingInstalls>,
     pending_id: String,
+    name: Option<String>,
 ) -> Result<Mutated<NetworkId>, CommandError> {
     let tool = pending
         .take(&pending_id)
         .ok_or("that install is no longer pending")?;
-    changing_tools(&tools, tools.install(tool)).await
+    changing_tools(&tools, tools.install(tool, name.as_deref())).await
 }
 
 #[tauri::command]

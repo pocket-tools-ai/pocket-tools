@@ -60,6 +60,13 @@ pub fn tool_file_at(url_or_path: &str) -> Option<Url> {
     is_tool_file(&url).then_some(url)
 }
 
+/// What the file is called, without its extension. Android's addresses don't
+/// say.
+pub fn name_of(url: &Url) -> Option<String> {
+    let path = url.to_file_path().ok()?;
+    Some(path.file_stem()?.to_string_lossy().into_owned())
+}
+
 /// Reads the tool file, through the fs plugin, which also reads Android's
 /// `content://` addresses: a `.tool` is a zip of the tool's files, only a
 /// way to carry them outside the app.

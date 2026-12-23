@@ -415,8 +415,9 @@ async fn everyone_who_wrote_in_the_tool_is_one_of_its_authors() {
         seq: 0,
         timestamp: 1,
         op: VersionOp::ChangeRequest {
+            name: "Compra".to_string(),
             bundle: tool.tool().bundle().hash(),
-            parts: tool.tool().parts(),
+            rules: tool.tool().rules_hash(),
             based_on: op_hash("version-1"),
         },
     };

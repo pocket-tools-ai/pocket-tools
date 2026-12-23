@@ -1,23 +1,25 @@
 use serde_json::json;
-use tool::{Author, LargeIcon, NoContext, NotifyError, Op, OpHash, Tool, ToolBundle, WrittenOp};
+use tool::{
+    Author, LargeIcon, NoContext, NotifyError, Op, OpHash, Tool, ToolBundle, WrittenOp,
+    notification, rules, ui,
+};
 
 /// A list of words that tells of each word someone else adds.
 fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
     let topic_config = format!(r#"{{ "private": {private} }}"#);
     let base = [
-        ("view/ui/manifest.json", r#"{ "name": "Paraules", "icon": "icon.svg" }"#),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("rules/topics/words/topic.json", topic_config.as_str()),
+        (ui!("icon.svg"), "<svg/>"),
+        (rules!("words/topic.json"), topic_config.as_str()),
         (
-            "rules/topics/words/ops/add-word/schema.json",
+            rules!("words/ops/add-word/schema.json"),
             r#"{ "type": "object", "required": ["word"] }"#,
         ),
         (
-            "rules/topics/words/ops/add-word/validate.js",
+            rules!("words/ops/add-word/validate.js"),
             "export function validate(op) { return op.payload.word.trim().length > 0; }",
         ),
         (
-            "view/notifications/words/add-word.js",
+            notification!("words/add-word.js"),
             "export function notify(op, ctx) {
                 if (op.author === ctx.me) return null;
                 if (op.payload.word === 'trencat') return { heading: 'no body or title' };
@@ -29,11 +31,11 @@ fn word_list(private: bool, extra_files: &[(&str, &str)]) -> Tool {
             }",
         ),
         (
-            "rules/topics/words/ops/mark-learned/schema.json",
+            rules!("words/ops/mark-learned/schema.json"),
             r#"{ "type": "object", "required": ["word"] }"#,
         ),
         (
-            "rules/topics/words/ops/mark-learned/validate.js",
+            rules!("words/ops/mark-learned/validate.js"),
             "export function validate(op, ctx) { return ctx.get(op.payload.word).type === 'add-word'; }",
         ),
     ];
@@ -67,7 +69,7 @@ fn op(tool: &Tool, op_type: &str, payload: serde_json::Value) -> Op {
 #[test]
 fn sees_what_the_signature_gave_the_operation() {
     let signed = [(
-        "view/notifications/words/mark-learned.js",
+        notification!("words/mark-learned.js"),
         "export function notify(op) { return { title: op.hash, body: String(op.timestamp) }; }",
     )];
     let tool = word_list(false, &signed);
@@ -86,14 +88,14 @@ fn notifications_are_not_rules() {
     let quieter = word_list(
         false,
         &[(
-            "view/notifications/words/add-word.js",
+            notification!("words/add-word.js"),
             "export function notify() { return null; }",
         )],
     );
     let louder = word_list(
         false,
         &[(
-            "view/notifications/words/mark-learned.js",
+            notification!("words/mark-learned.js"),
             "export function notify() { return { title: 'Paraules', body: 'Apresa' }; }",
         )],
     );
@@ -107,11 +109,11 @@ fn notifications_are_not_rules() {
             .filter(|(path, _)| !path.starts_with("genesis.json"))
             .map(|(path, contents)| (path.clone(), contents.clone()))
             .chain([(
-                "view/notifications/words/add-word.js".to_string(),
+                notification!("words/add-word.js").to_string(),
                 b"export function notify() { return { title: 'Ara', body: 'nou' }; }".to_vec(),
             )])
             .chain([(
-                "rules/topics/words/ops/add-word/validate.js".to_string(),
+                rules!("words/ops/add-word/validate.js").to_string(),
                 b"export function validate(op) { return op.payload.word.length < 9; }".to_vec(),
             )])
             .collect(),
@@ -185,7 +187,7 @@ fn a_malformed_notification_is_an_error() {
 #[test]
 fn a_tool_can_notify_group_ops() {
     let joined = [(
-        "view/notifications/words/add-member.js",
+        notification!("words/add-member.js"),
         "export function notify() { return { title: 'Paraules', body: 'Algú ha entrat' }; }",
     )];
     let tool = word_list(true, &joined);
@@ -207,10 +209,7 @@ fn an_icon_names_a_blob_by_its_hash() {
         let notify = format!(
             "export function notify() {{ return {{ title: 'Paraules', body: 'poma', largeIcon: {{ blob: {blob} }} }}; }}"
         );
-        let tool = word_list(
-            false,
-            &[("view/notifications/words/mark-learned.js", &notify)],
-        );
+        let tool = word_list(false, &[(notification!("words/mark-learned.js"), &notify)]);
         let learned = op(&tool, "mark-learned", json!({ "word": "x" }));
         tool.notify("words", &learned, &NoContext, &guillem())
     };

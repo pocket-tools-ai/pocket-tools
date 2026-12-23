@@ -12,7 +12,7 @@ import { messageOf } from '../errors';
 import { fetchGateway, gatewaySession } from '../gateway';
 import { m } from '../paraglide/messages.js';
 import { mutate } from '../queries/client';
-import { shownPath } from '../tool-files';
+import { shownPath, uiPath } from '../tool-files';
 
 /** How many times the model may answer within one request. */
 export const MAX_TURNS = 40;
@@ -101,7 +101,7 @@ export function attemptTools(editorId: string) {
 				type: 'object',
 				properties: {
 					path: pathProperty(
-						'Path inside the tool, such as view/ui/index.html',
+						`Path inside the tool, such as ${uiPath('index.html')}`,
 					),
 				},
 				required: ['path'],
@@ -118,7 +118,7 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'start_from_template',
 			description:
-				"Only for a tool that is still blank: makes it a copy of a template, a small whole tool of that kind to change into what was asked, and answers its files. It keeps the tool's name and icon. `app`: lists, trackers and everyday tools, made of Framework7 so they look native on the phone; what most tools start as. `game`: something playful drawn on a canvas, with a lobby and turns. `page`: plain HTML and CSS with no libraries, for a simple page that shares little or no data. Each has a view/AGENTS.md that says how it is built: read it before changing anything.",
+				"Only for a tool that is still blank: makes it a copy of a template, a small whole tool of that kind to change into what was asked, and answers its files. It keeps the tool's name and icon. `app`: lists, trackers and everyday tools, made of Framework7 so they look native on the phone; what most tools start as. `game`: something playful drawn on a canvas, with a lobby and turns. `page`: plain HTML and CSS with no libraries, for a simple page that shares little or no data. Each has a AGENTS.md that says how it is built: read it before changing anything.",
 			inputSchema: {
 				type: 'object',
 				properties: { template: { type: 'string', enum: TEMPLATES } },
@@ -127,6 +127,20 @@ export function attemptTools(editorId: string) {
 		}).server(input => {
 			const { template } = given<{ template: Template }>(input);
 			return told(commands.attemptStartFromTemplate(editorId, template));
+		}),
+		toolDefinition({
+			name: 'name_tool',
+			description:
+				'Calls the tool something else, one to three words. Its name is in none of its files.',
+			inputSchema: {
+				type: 'object',
+				properties: { name: { type: 'string', description: 'Its new name' } },
+				required: ['name'],
+			},
+		}).server(async input => {
+			const { name } = given<{ name: string }>(input);
+			await told(commands.attemptNameTool(editorId, name));
+			return 'done';
 		}),
 		toolDefinition({
 			name: 'write_file',
@@ -227,6 +241,8 @@ export function stepOf(name: string, input: Record<string, unknown>): string {
 			return m.editor_step_reading({ path });
 		case 'start_from_template':
 			return m.editor_step_starting();
+		case 'name_tool':
+			return m.editor_step_naming({ name: String(input.name ?? '') });
 		case 'write_file':
 			return m.editor_step_writing({ path });
 		case 'edit_file':

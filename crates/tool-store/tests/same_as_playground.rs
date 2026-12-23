@@ -9,7 +9,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use fixtures::{author, op_hash, released, the_tools_author, whole_logs};
 use serde_json::{Value, json};
-use tool::{GenesisNonce, Op, OpHash, Playground, Tool, ToolBundle, WrittenOp};
+use tool::{GenesisNonce, Op, OpHash, Playground, Tool, ToolBundle, WrittenOp, rules, ui};
 use tool_store::{Database, ReceivedOp, ToolStore};
 
 const SCHEMA: &str = r#"{ "type": "object" }"#;
@@ -19,27 +19,23 @@ const SCHEMA: &str = r#"{ "type": "object" }"#;
 /// `ctx.get`, the other with `ctx.getLog`.
 fn list_with_thanks() -> Arc<Tool> {
     let files = [
+        (ui!("icon.svg"), "<svg/>"),
+        (rules!("items/topic.json"), r#"{ "private": false }"#),
+        (rules!("items/ops/add-item/schema.json"), SCHEMA),
         (
-            "view/ui/manifest.json",
-            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-        ),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
-        ("rules/topics/items/ops/add-item/schema.json", SCHEMA),
-        (
-            "rules/topics/items/ops/add-item/validate.js",
+            rules!("items/ops/add-item/validate.js"),
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
-        ("rules/topics/items/ops/remove-item/schema.json", SCHEMA),
+        (rules!("items/ops/remove-item/schema.json"), SCHEMA),
         (
-            "rules/topics/items/ops/remove-item/validate.js",
+            rules!("items/ops/remove-item/validate.js"),
             "export function validate(op, ctx) {
                 return ctx.get(op.payload.item).type === 'add-item';
             }",
         ),
-        ("rules/topics/items/ops/thank/schema.json", SCHEMA),
+        (rules!("items/ops/thank/schema.json"), SCHEMA),
         (
-            "rules/topics/items/ops/thank/validate.js",
+            rules!("items/ops/thank/validate.js"),
             "export function validate(op, ctx) {
                 return ctx.getLog(op.payload.last, 2).length === 2;
             }",

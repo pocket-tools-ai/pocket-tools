@@ -8,36 +8,32 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio::net::TcpStream;
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, connect_async, tungstenite::Message};
-use tool::{BundleHash, GenesisNonce, Tool, ToolBundle, TopicId};
+use tool::{BundleHash, GenesisNonce, Tool, ToolBundle, TopicId, rules, ui};
 use tool_node::{
     Blobs, Credentials, ToolNode, ToolNodeConfig,
     testing::{MemRelay, until},
 };
 use tool_viewer::{Config, Limits, NEEDS_THE_APP, Viewers, router};
 
-const FILES: [(&str, &str); 9] = [
+const FILES: [(&str, &str); 8] = [
+    (ui!("icon.svg"), "<svg/>"),
+    (ui!("index.html"), "<h1>Compra</h1>"),
+    (rules!("items/topic.json"), r#"{ "private": false }"#),
     (
-        "view/ui/manifest.json",
-        r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-    ),
-    ("view/ui/icon.svg", "<svg/>"),
-    ("view/ui/index.html", "<h1>Compra</h1>"),
-    ("rules/topics/items/topic.json", r#"{ "private": false }"#),
-    (
-        "rules/topics/items/ops/add-item/schema.json",
+        rules!("items/ops/add-item/schema.json"),
         r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
     ),
     (
-        "rules/topics/items/ops/add-item/validate.js",
+        rules!("items/ops/add-item/validate.js"),
         "export function validate(op) { return op.payload.text.trim().length > 0; }",
     ),
-    ("rules/topics/secrets/topic.json", r#"{ "private": true }"#),
+    (rules!("secrets/topic.json"), r#"{ "private": true }"#),
     (
-        "rules/topics/secrets/ops/add-item/schema.json",
+        rules!("secrets/ops/add-item/schema.json"),
         r#"{ "type": "object" }"#,
     ),
     (
-        "rules/topics/secrets/ops/add-item/validate.js",
+        rules!("secrets/ops/add-item/validate.js"),
         "export function validate() { return true; }",
     ),
 ];
@@ -77,9 +73,10 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
         .keep_running(tool.network_id(), &[bundle])
         .await
         .unwrap();
-    let parts = tool.parts();
+    let rules = tool.rules_hash();
     std::fs::create_dir_all(dir.path().join("network")).unwrap();
     let node = ToolNode::open(ToolNodeConfig {
+        name: "Compra".to_string(),
         tool,
         credentials,
         blobs,
@@ -91,7 +88,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
     .unwrap();
     if publish {
         node.versions()
-            .publish_version(bundle, parts, None)
+            .publish_version("Compra".to_string(), bundle, rules, None)
             .await
             .unwrap();
     }

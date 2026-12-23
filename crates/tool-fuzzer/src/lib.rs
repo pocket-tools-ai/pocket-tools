@@ -7,8 +7,8 @@ use rand_chacha::ChaCha8Rng;
 use serde::Serialize;
 use serde_json::{Value, json};
 use tool::{
-    Author, MissingOp, OpHash, Playground, RULES_DIR, Rejection, SandboxError, Schema, Tool,
-    WrittenOp,
+    Author, MissingOp, OpHash, Playground, Rejection, SandboxError, Schema, Tool, WrittenOp,
+    op_type_path,
 };
 
 const MAX_EXAMPLE_CHARS: usize = 200;
@@ -129,7 +129,7 @@ pub fn run(tool: &Tool, seed: u32) -> Findings {
                 .or_default()
                 .push(Rules {
                     op_type: op_type.as_str(),
-                    folder: format!("{RULES_DIR}topics/{topic_type}/ops/{op_type}"),
+                    folder: op_type_path(topic_type.as_str(), op_type.as_str()),
                     schema: &declared.schema,
                     too_large: too_large(declared.schema.json()),
                 });

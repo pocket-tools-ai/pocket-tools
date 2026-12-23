@@ -20,7 +20,7 @@ import {
 	toolText,
 } from '../setup/gestures.ts';
 import { SYNC_TIMEOUT } from '../setup/relay.ts';
-import { toolFile } from '../setup/tool-files.ts';
+import { toolFile, ui } from '../setup/tool-files.ts';
 
 /** What the stand-in coding agent tells the author a change request does. */
 const DESCRIBED = "Canvia el nom de l'eina i la salutació.";
@@ -39,7 +39,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		if (asked.includes('Saluda en català'))
 			return {
 				edit: {
-					path: 'view/ui/index.html',
+					path: ui('index.html'),
 					old: '<p>A shopping list',
 					new: '<p>Una llista de la compra',
 				},
@@ -48,7 +48,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 		if (asked.includes('Afegeix un peu'))
 			return {
 				edit: {
-					path: 'view/ui/index.html',
+					path: ui('index.html'),
 					old: '</body>',
 					new: '<footer>Fet a casa</footer></body>',
 				},
@@ -159,7 +159,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 				{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the change never arrived' },
 			);
 			const item = await requests[0].getText();
-			assert.match(item, /manifest\.json/);
+			assert.match(item, /Compra de la setmana/);
 			assert.doesNotMatch(item, /Ara saluda en català/);
 		},
 	);

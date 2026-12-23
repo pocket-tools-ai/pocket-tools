@@ -3,7 +3,10 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use tool::{Author, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp};
+use tool::{
+    Author, GenesisNonce, Op, OpHash, RulesHash, Tool, ToolBundle, TopicId, WrittenOp,
+    notification, rules, ui,
+};
 use tool_store::{ReceivedOp, ReceivedVersionOp, ToolStore, VersionOp};
 
 /// Whoever goes by this name in a test.
@@ -52,8 +55,9 @@ pub fn released(store: ToolStore) -> ToolStore {
         seq: 0,
         timestamp: 0,
         op: VersionOp::Version {
+            name: "Compra".to_string(),
             bundle: tool.bundle().hash(),
-            parts: tool.parts(),
+            rules: tool.rules_hash(),
             accepts: None,
         },
     };
@@ -77,45 +81,38 @@ pub fn list_tool(style: &str) -> Arc<Tool> {
 /// The same list, made by `author`.
 pub fn list_tool_of(author: Author, style: &str) -> Arc<Tool> {
     let files = [
+        (ui!("icon.svg"), "<svg/>"),
+        (ui!("style.css"), style),
+        (rules!("items/topic.json"), r#"{ "private": false }"#),
         (
-            "view/ui/manifest.json",
-            r#"{ "name": "Compra", "icon": "icon.svg" }"#,
-        ),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("view/ui/style.css", style),
-        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
-        (
-            "rules/topics/items/ops/add-item/schema.json",
+            rules!("items/ops/add-item/schema.json"),
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         ),
         (
-            "rules/topics/items/ops/add-item/validate.js",
+            rules!("items/ops/add-item/validate.js"),
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
         (
-            "rules/topics/items/ops/remove-item/schema.json",
+            rules!("items/ops/remove-item/schema.json"),
             r#"{ "type": "object", "required": ["item"] }"#,
         ),
+        (rules!("items/ops/remove-item/validate.js"), VALIDATE_REMOVE),
+        (notification!("items/remove-item.js"), NOTIFY_REMOVE),
         (
-            "rules/topics/items/ops/remove-item/validate.js",
-            VALIDATE_REMOVE,
-        ),
-        ("view/notifications/items/remove-item.js", NOTIFY_REMOVE),
-        (
-            "rules/topics/items/ephemeral/typing/schema.json",
+            rules!("items/ephemeral/typing/schema.json"),
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         ),
-        ("rules/topics/secrets/topic.json", r#"{ "private": true }"#),
+        (rules!("secrets/topic.json"), r#"{ "private": true }"#),
         (
-            "rules/topics/secrets/ephemeral/typing/schema.json",
+            rules!("secrets/ephemeral/typing/schema.json"),
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         ),
         (
-            "rules/topics/secrets/ops/add-item/schema.json",
+            rules!("secrets/ops/add-item/schema.json"),
             r#"{ "type": "object", "required": ["text"], "properties": { "text": { "type": "string" } } }"#,
         ),
         (
-            "rules/topics/secrets/ops/add-item/validate.js",
+            rules!("secrets/ops/add-item/validate.js"),
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
     ];

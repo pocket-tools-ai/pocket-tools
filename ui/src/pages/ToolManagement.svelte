@@ -106,6 +106,8 @@
 
 	function about(request: ChangeRequestInfo) {
 		const facts = [];
+		if (request.renamesTo)
+			facts.push(m.change_request_renames({ name: request.renamesTo }));
 		if (request.changesRules) facts.push(m.change_request_changes_rules());
 		if (request.outdated) facts.push(m.change_request_outdated());
 		if (request.touches) facts.push(request.touches.map(shownPath).join(', '));
@@ -118,7 +120,7 @@
 
 	{#if tool}
 		<div class="header">
-			{#if tool.iconUrl}<img src={tool.iconUrl} alt="" />{/if}
+			<img src={tool.iconUrl} alt="" />
 			<div>
 				<h1>{tool.name}</h1>
 				<p>

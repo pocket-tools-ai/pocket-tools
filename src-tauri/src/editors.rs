@@ -24,14 +24,12 @@ use tool::{
     api::{Access, Member},
 };
 use tool_editor::{
-    Answered, Attempt, AttemptError, Conflict, Draft, DraftError, INSTRUCTIONS, Request, StandIn,
-    StandInError, blank,
+    Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request, StandIn, StandInError,
+    blank,
 };
 use tool_store::{Call, Database};
 
-use crate::tools::{
-    EditOutcome, RequestBundles, ToCombine, Tools, ToolsError, kept_name, off_the_runtime,
-};
+use crate::tools::{EditOutcome, RequestBundles, ToCombine, Tools, ToolsError, off_the_runtime};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -45,8 +43,6 @@ pub enum EditorsError {
     Refused(String),
     #[error(transparent)]
     Attempt(#[from] AttemptError),
-    #[error(transparent)]
-    Draft(#[from] DraftError),
     #[error(transparent)]
     StandIn(#[from] StandInError),
     #[error(transparent)]
@@ -89,9 +85,9 @@ pub struct ShownDraft {
     pub blank: bool,
     /// Its files, which the draft is shown anew from each time they change.
     pub files: BundleHash,
-    /// It has other rules than the tool, which are everyone's: it can't be
-    /// the person's own.
-    pub changes_rules: bool,
+    /// It has other rules than the tool, or another name, which are
+    /// everyone's: it can't be the person's own.
+    pub is_for_everyone: bool,
     /// The files a change request being tried, or the person's own, and the
     /// newest version both changed, still for the coding agent to bring over.
     pub conflicts: Vec<String>,
@@ -211,8 +207,8 @@ impl Edits {
 }
 
 /// The copy of the stand-in backend a render of an attempt runs on, and the
-/// files it was made for.
-type Rendered = Option<(BundleHash, StandIn)>;
+/// files and the name it was made for.
+type Rendered = Option<(BundleHash, String, StandIn)>;
 
 /// The attempt at the request that runs, and what drops it: a tool still
 /// at work on it then stops.
@@ -221,7 +217,7 @@ struct Attempting {
     attempt: tokio::sync::Mutex<Attempt>,
     dropped: CancellationToken,
     /// What the draft was called meanwhile, which outlasts what the attempt
-    /// does to the manifest.
+    /// calls it.
     renamed: Mutex<Option<String>>,
     rendered: tokio::sync::Mutex<Rendered>,
 }
@@ -260,14 +256,20 @@ impl Session {
         &self,
         attempting: &'a Attempting,
     ) -> Result<tokio::sync::MutexGuard<'a, Rendered>, EditorsError> {
-        let files = attempting.attempt.lock().await.files().clone();
+        let (files, name) = {
+            let attempt = attempting.attempt.lock().await;
+            (attempt.files().clone(), attempt.name().map(str::to_string))
+        };
+        let name = name.unwrap_or_else(|| locked(&self.draft).name().to_string());
         let hash = files.hash();
         let mut rendered = attempting.rendered.lock().await;
-        if rendered.as_ref().map(|(made_for, _)| *made_for) != Some(hash) {
+        let made_for = rendered.as_ref().map(|(files, name, _)| (files, name));
+        if made_for != Some((&hash, &name)) {
             let mut copy = self.backend.lock().await.copy()?;
             let next = locked(&self.draft).next_version_of(files);
             copy.use_tool(compiled(next).await?)?;
-            *rendered = Some((hash, copy));
+            copy.call_it(&name);
+            *rendered = Some((hash, name, copy));
         }
         Ok(rendered)
     }
@@ -292,7 +294,7 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 fn tool_name(asked: &str) -> Result<String, EditorsError> {
-    kept_name(asked).ok_or_else(|| EditorsError::Refused("a tool needs a name".to_string()))
+    tool::tool_name(asked).ok_or_else(|| EditorsError::Refused("a tool needs a name".to_string()))
 }
 
 async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
@@ -340,11 +342,11 @@ impl Editors {
             _ => Vec::new(),
         };
         Ok(ShownDraft {
-            name: draft.name(),
+            name: draft.name().to_string(),
             changed: draft.is_changed(),
             blank: draft.is_blank(),
             files: draft.files().hash(),
-            changes_rules: draft.changes_rules(),
+            is_for_everyone: draft.is_for_everyone(),
             conflicts,
         })
     }
@@ -386,11 +388,12 @@ impl Editors {
         tool_id: NetworkId,
         change_request: Option<TriedRequest>,
     ) -> Result<OpenedEditor, EditorsError> {
+        let name = tools.name(tool_id)?;
         let based_on = tools.official(tool_id)?;
         let running = tools.get(tool_id).await?;
         let me = tools.me()?;
         let data = tools.data(tool_id).await?;
-        let mut backend = StandIn::new(me, running.clone(), data.store)?;
+        let mut backend = StandIn::new(me, running.clone(), &name, data.store)?;
         for (topic_id, mut members) in data.members {
             // A private topic whose members are not at hand: in the editor
             // the person may still try everything in it.
@@ -402,12 +405,22 @@ impl Editors {
             }
             backend.set_members(topic_id, members);
         }
-        let mut draft = Draft::of(running.clone());
+        let mut draft = Draft::of(running.clone(), &name);
         let edits = match change_request {
             Some(tried) => {
-                let RequestBundles { base, requested } = &tried.bundles;
+                let RequestBundles {
+                    base,
+                    requested,
+                    base_name,
+                    requested_name,
+                } = &tried.bundles;
                 let merged = tool_editor::merge(base, running.bundle(), requested);
-                draft = draft.with_files(&merged.files);
+                // Called as they ask, unless the author has called it
+                // something else since.
+                let renamed = requested_name != base_name && *base_name == name;
+                let name = if renamed { requested_name } else { &name };
+                draft = draft.with(name, &merged.files);
+                backend.call_it(name);
                 // Until its conflicts are resolved it may not compile: it then
                 // runs on the version's rules.
                 if let Ok(next) = compiled(draft.next_version()).await {
@@ -422,7 +435,8 @@ impl Editors {
             None if tools.is_author(&running)? => Edits::Own(tool_id),
             None => match tools.to_combine(tool_id).await? {
                 Some(combined) => {
-                    draft = Draft::of(combined.official.clone()).with_files(&combined.merged.files);
+                    draft = Draft::of(combined.official.clone(), &name)
+                        .with(&name, &combined.merged.files);
                     if let Ok(next) = compiled(draft.next_version()).await {
                         backend.use_tool(next)?;
                     }
@@ -442,25 +456,29 @@ impl Editors {
     /// `name`, with no data. Nothing of it leaves the editor until the
     /// person is done, which publishes its first version.
     pub async fn create(&self, tools: &Tools, name: &str) -> Result<OpenedEditor, EditorsError> {
-        let made = compiled(tools.made_here(blank(&tool_name(name)?))?).await?;
+        let name = tool_name(name)?;
+        let made = compiled(tools.made_here(blank(&name))?).await?;
         let no_data = Database::open_in_memory().map_err(StandInError::from)?;
-        let backend = StandIn::new(tools.me()?, made.clone(), no_data)?;
+        let backend = StandIn::new(tools.me()?, made.clone(), &name, no_data)?;
         // A tool made from nothing begins with a name for the time being.
-        let draft = Draft::of_a_new_tool(made).with_placeholder_name();
+        let draft = Draft::of_a_new_tool(made, &name).with_placeholder_name();
         Ok(self.start(Edits::New, draft, backend))
     }
 
     /// Calls the draft `name`, at once, also while a request runs: what the
-    /// request does to the manifest does not undo it. Gives the name as it
+    /// request calls it does not undo it. Gives the name as it
     /// was kept.
-    pub fn rename(&self, editor_id: &str, name: &str) -> Result<String, EditorsError> {
+    pub async fn rename(&self, editor_id: &str, name: &str) -> Result<String, EditorsError> {
         let name = tool_name(name)?;
         let session = self.session(editor_id)?;
-        let mut draft = locked(&session.draft);
-        Arc::make_mut(&mut draft).rename(&name)?;
-        if let Some(attempting) = locked(&session.attempting).as_ref() {
-            *locked(&attempting.renamed) = Some(name.clone());
+        {
+            let mut draft = locked(&session.draft);
+            Arc::make_mut(&mut draft).rename(&name);
+            if let Some(attempting) = locked(&session.attempting).as_ref() {
+                *locked(&attempting.renamed) = Some(name.clone());
+            }
         }
+        session.backend.lock().await.call_it(&name);
         Ok(name)
     }
 
@@ -507,8 +525,13 @@ impl Editors {
             (Asked::Change { request }, _) => Request::Change(request),
             (Asked::Question { question }, _) => Request::Question(question),
             (Asked::Description, Edits::Request { tried, .. }) => {
-                let RequestBundles { base, requested } = &tried.bundles;
-                Request::Describe { base, requested }
+                let asks = &tried.bundles;
+                let renamed = (asks.base_name.as_str(), asks.requested_name.as_str());
+                Request::Describe {
+                    base: &asks.base,
+                    requested: &asks.requested,
+                    renamed: Some(renamed).filter(|(was, asks)| was != asks),
+                }
             }
             (Asked::Resolution, Edits::Request { conflicts, .. }) => {
                 resolved = std::mem::take(&mut *locked(conflicts));
@@ -574,7 +597,7 @@ impl Editors {
             let draft = Arc::make_mut(&mut draft);
             let changed = attempt.commit(draft);
             if let Some(name) = locked(&attempting.renamed).take() {
-                draft.rename(&name)?;
+                draft.rename(&name);
             }
             match (&attempting.asked, &session.edits) {
                 (Asked::Change { request }, _) if changed => {
@@ -591,7 +614,10 @@ impl Editors {
         if let Some(next) = next {
             // It passed the check as the tool's next version, so it compiles.
             let next = compiled(next).await?;
-            session.backend.lock().await.use_tool(next)?;
+            let name = locked(&session.draft).name().to_string();
+            let mut backend = session.backend.lock().await;
+            backend.use_tool(next)?;
+            backend.call_it(&name);
         }
         Ok(Committed { changed })
     }
@@ -652,11 +678,12 @@ impl Editors {
     ) -> Result<Option<Finished>, EditorsError> {
         let session = self.session(editor_id)?;
         let draft = locked(&session.draft).clone();
+        let name = draft.name().to_string();
         let finished = match &session.edits {
             Edits::Request { tool_id, tried, .. } => {
                 let files = draft.files().clone();
                 tools
-                    .accept_change_request(*tool_id, tried.hash, files)
+                    .accept_change_request(*tool_id, tried.hash, name, files)
                     .await?;
                 Some(Finished::Accepted)
             }
@@ -676,19 +703,19 @@ impl Editors {
             // Nothing to hand in, also when changes undid each other.
             _ if !draft.is_changed() => None,
             Edits::New => Some(Finished::Created {
-                tool_id: tools.install_made_here(draft.next_version()).await?,
+                tool_id: tools.install_made_here(name, draft.next_version()).await?,
             }),
             Edits::Someone { tool_id, based_on } if reach == Reach::Me => {
                 self.keep(tools, &session, *tool_id, *based_on).await?
             }
             Edits::Own(tool_id)
             | Edits::Someone { tool_id, .. }
-            | Edits::Combine { tool_id, .. } => {
-                Some(match tools.edit(*tool_id, draft.files().clone()).await? {
+            | Edits::Combine { tool_id, .. } => Some(
+                match tools.edit(*tool_id, name, draft.files().clone()).await? {
                     EditOutcome::Published => Finished::Published,
                     EditOutcome::Requested => Finished::Requested,
-                })
-            }
+                },
+            ),
         };
         self.discard(editor_id);
         Ok(finished)
@@ -701,8 +728,15 @@ impl Editors {
         tool_id: NetworkId,
         based_on: BundleHash,
     ) -> Result<Option<Finished>, EditorsError> {
+        let draft = locked(&session.draft).clone();
+        if draft.is_for_everyone() {
+            return Err(EditorsError::Refused(
+                "the rules and the name are the same for everyone: a change of them can only be suggested to the tool's author"
+                    .to_string(),
+            ));
+        }
         let asked = locked(&session.asked).clone();
-        let files = locked(&session.draft).files().clone();
+        let files = draft.files().clone();
         tools.keep_own(tool_id, files, based_on, asked).await?;
         Ok(Some(Finished::Kept))
     }
@@ -721,7 +755,7 @@ impl Editors {
             OfDraft::Rendered => {
                 let attempting = session.attempting()?;
                 let mut rendered = session.rendered(&attempting).await?;
-                let (_, copy) = rendered.as_mut().expect("it was just made");
+                let (_, _, copy) = rendered.as_mut().expect("it was just made");
                 copy.answer(call)?
             }
         };

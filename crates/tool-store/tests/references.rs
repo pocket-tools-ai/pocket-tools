@@ -6,7 +6,7 @@ use fixtures::{author, op_hash, released, the_tools_author, whole_logs};
 use serde_json::{Value, json};
 use tool::{
     BlobHash, GenesisNonce, InvalidReference, MissingOp, Op, OpHash, Tool, ToolBundle, TopicId,
-    WrittenOp,
+    WrittenOp, rules, ui,
 };
 use tool_store::{Database, ReceivedOp, Rejection, StoreError, ToolStore};
 
@@ -17,20 +17,16 @@ const SCHEMA: &str = r#"{ "type": "object" }"#;
 /// author's last two items.
 fn chain_tool() -> Arc<Tool> {
     let files = [
+        (ui!("icon.svg"), "<svg/>"),
+        (rules!("items/topic.json"), r#"{ "private": false }"#),
+        (rules!("items/ops/add-item/schema.json"), SCHEMA),
         (
-            "view/ui/manifest.json",
-            r#"{ "name": "Cadena", "icon": "icon.svg" }"#,
-        ),
-        ("view/ui/icon.svg", "<svg/>"),
-        ("rules/topics/items/topic.json", r#"{ "private": false }"#),
-        ("rules/topics/items/ops/add-item/schema.json", SCHEMA),
-        (
-            "rules/topics/items/ops/add-item/validate.js",
+            rules!("items/ops/add-item/validate.js"),
             "export function validate(op) { return op.payload.text.trim().length > 0; }",
         ),
-        ("rules/topics/items/ops/step/schema.json", SCHEMA),
+        (rules!("items/ops/step/schema.json"), SCHEMA),
         (
-            "rules/topics/items/ops/step/validate.js",
+            rules!("items/ops/step/validate.js"),
             "export function validate(op, ctx) {
                 let step = ctx.get(op.payload.after);
                 while (step.type === 'step') {
@@ -39,9 +35,9 @@ fn chain_tool() -> Arc<Tool> {
                 return step.type === 'add-item';
             }",
         ),
-        ("rules/topics/items/ops/thank/schema.json", SCHEMA),
+        (rules!("items/ops/thank/schema.json"), SCHEMA),
         (
-            "rules/topics/items/ops/thank/validate.js",
+            rules!("items/ops/thank/validate.js"),
             "export function validate(op, ctx) {
                 return ctx.getLog(op.payload.last, 2).length === 2;
             }",

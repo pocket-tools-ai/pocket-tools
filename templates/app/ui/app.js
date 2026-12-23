@@ -1,8 +1,8 @@
-import { createOperation, me, offerApp, readOnly, showingRoute, topic } from './__api.js';
+import { createOperation, me, offerApp, readOnly, showingRoute, topic, toolName } from './__api.js';
 import { topicStores } from './lib/logs.js';
 
-const manifest = await (await fetch('manifest.json')).json();
-document.title = manifest.name;
+const name = await toolName();
+document.title = name;
 
 const myId = await me();
 const itemsTopic = await topic('items');
@@ -150,7 +150,7 @@ async function List(props, context) {
 			<div class="navbar">
 				<div class="navbar-bg"></div>
 				<div class="navbar-inner">
-					<div class="title">${manifest.name}</div>
+					<div class="title">${name}</div>
 					<div class="right">
 						<a href="/item/new/" class="link icon-only ios-only" aria-label="Afegeix">
 							<i class="icon f7-icons">plus</i>

@@ -6,7 +6,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use tool::{Author, BlobHash, Op, OpHash, RulesHash, ToolParts, TopicId};
+use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
 
 use crate::{ReceivedOp, ReceivedVersionOp, StoreError, ToolStore, VersionOp, operations::queries};
 
@@ -68,11 +68,10 @@ impl ToolStore {
     fn publish_unsigned_version(&self, rules: RulesHash) -> Result<(), StoreError> {
         let author = self.tool().genesis().author;
         let version = VersionOp::Version {
+            // Whoever stands in for a tool's host says what it is called.
+            name: "unsigned".to_string(),
             bundle: self.tool().bundle().hash(),
-            parts: ToolParts {
-                rules,
-                ..self.tool().parts()
-            },
+            rules,
             accepts: None,
         };
         self.versions.validate_draft(&author, &version)?;
