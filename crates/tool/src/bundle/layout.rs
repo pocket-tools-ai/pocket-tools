@@ -3,12 +3,12 @@ use std::{collections::BTreeMap, sync::LazyLock};
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::{Icon, Name, Problem, ProblemKind, RulesHash};
+use crate::{Icon, Manifest, Name, Problem, ProblemKind, RulesHash, tool_name};
 
 /// The files the tool's page is made of: what its frame can load.
 const UI_DIR: &str = "ui/";
-pub(crate) const ICON_PATH: &str = "ui/icon.svg";
 const NOTIFICATIONS_DIR: &str = "notifications/";
+pub const MANIFEST_PATH: &str = "manifest.json";
 /// How the tool is built, for whoever changes it next.
 const AGENTS_PATH: &str = "AGENTS.md";
 // Not among the rules, though it is about them: a tool that says more of
@@ -64,20 +64,45 @@ pub(crate) struct TopicTypeFiles {
     pub(crate) ephemeral_schemas: BTreeMap<Name, Value>,
 }
 
-/// Every tool has an icon.
-pub(crate) fn icon(files: &BTreeMap<String, Vec<u8>>, problems: &mut Vec<Problem>) -> Option<Icon> {
-    let icon = match files.get(ICON_PATH) {
-        Some(svg) => Icon::read(svg),
-        None => Err(ProblemKind::MissingIcon),
+/// The manifest, if it can be read and calls the tool something.
+pub(crate) fn manifest(
+    files: &BTreeMap<String, Vec<u8>>,
+    problems: &mut Vec<Problem>,
+) -> Option<Manifest> {
+    let read = parse_json::<Manifest>(files, MANIFEST_PATH);
+    let named = read.and_then(|manifest| {
+        let is_a_name = tool_name(&manifest.name).as_ref() == Some(&manifest.name);
+        is_a_name.then_some(manifest).ok_or(ProblemKind::NotAName)
+    });
+    named
+        .map_err(|kind| problems.push(Problem::new(MANIFEST_PATH, kind)))
+        .ok()
+}
+
+/// The icon the manifest names, which is beside it: it is the tool's, not
+/// its page's.
+pub(crate) fn icon(
+    files: &BTreeMap<String, Vec<u8>>,
+    manifest: &Manifest,
+    problems: &mut Vec<Problem>,
+) -> Option<Icon> {
+    let named = &manifest.icon;
+    let Some(svg) = files.get(named).filter(|_| !named.contains('/')) else {
+        let missing = ProblemKind::MissingIcon(named.clone());
+        problems.push(Problem::new(MANIFEST_PATH, missing));
+        return None;
     };
-    icon.map_err(|kind| problems.push(Problem::new(ICON_PATH, kind)))
+    Icon::read(svg)
+        .map_err(|kind| problems.push(Problem::new(named, kind)))
         .ok()
 }
 
 /// Whether a tool has a place for the file. What is under `rules/topics/`,
 /// `notifications/` and `history/` is looked at apart, file by file.
-fn has_a_place(path: &str) -> bool {
+fn has_a_place(path: &str, manifest: &Manifest) -> bool {
     path == GENESIS_PATH
+        || path == MANIFEST_PATH
+        || path == manifest.icon
         || path == AGENTS_PATH
         || path == SCENARIOS_PATH
         || [UI_DIR, NOTIFICATIONS_DIR, HISTORY_DIR]
@@ -88,10 +113,13 @@ fn has_a_place(path: &str) -> bool {
             .is_some_and(|inside| inside.starts_with(TOPICS_DIR))
 }
 
-pub(crate) fn misplaced(files: &BTreeMap<String, Vec<u8>>) -> impl Iterator<Item = Problem> {
+pub(crate) fn misplaced(
+    files: &BTreeMap<String, Vec<u8>>,
+    manifest: &Manifest,
+) -> impl Iterator<Item = Problem> {
     files
         .keys()
-        .filter(|path| !has_a_place(path))
+        .filter(move |path| !has_a_place(path, manifest))
         .map(|path| Problem::new(path, ProblemKind::UnexpectedFile))
 }
 

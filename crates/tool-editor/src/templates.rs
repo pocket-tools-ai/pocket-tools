@@ -35,8 +35,8 @@ impl Template {
     }
 }
 
-/// What a tool is before anything was asked of it: an icon with the first
-/// letter of its name, and a page that shows the name. The first change request
+/// What a tool is before anything was asked of it: a name, an icon with the first
+/// letter, and a page that shows the name. The first change request
 /// starts it from one of the others.
 const BLANK: &str = "blank";
 /// Where the blank template's icon has the first letter of the tool's name.
@@ -94,13 +94,30 @@ fn blank_as_carried() -> ToolBundle {
 
 /// The files a new tool called `name` begins with.
 pub fn blank(name: &str) -> ToolBundle {
-    blank_as_carried().with_icon(letter_icon(name))
+    blank_as_carried()
+        .with_name(name)
+        .with_icon(letter_icon(name))
 }
 
 /// Whether nothing was made of the tool yet, whatever it was named since.
 pub(crate) fn is_blank(files: &ToolBundle) -> bool {
-    // Its icon has the first letter of whatever it is called.
-    files.clone().with_icon(String::new()) == blank_as_carried().with_icon(String::new())
+    // Its name and its icon, the first letter of it, are whatever it is called.
+    let unnamed = |files: ToolBundle| files.with_name("").with_icon(String::new());
+    unnamed(files.clone()) == unnamed(blank_as_carried())
+}
+
+/// The files with the tool called `name`. An icon that is the first letter of
+/// what it was called becomes the first letter of this.
+pub(crate) fn called(files: ToolBundle, name: &str) -> ToolBundle {
+    let was = files.manifest().map(|was| letter_icon(&was.name));
+    let has_its_letter =
+        was.is_some_and(|was| files.icon().map(Vec::as_slice) == Some(was.as_bytes()));
+    let files = files.with_name(name);
+    if has_its_letter {
+        files.with_icon(letter_icon(name))
+    } else {
+        files
+    }
 }
 
 #[cfg(test)]

@@ -33,12 +33,13 @@ impl From<BTreeMap<String, Vec<u8>>> for TestTool {
 }
 
 impl TestTool {
-    /// Only an icon: the least a tool can be.
+    /// Only a manifest and an icon: the least a tool can be.
     pub fn new() -> Self {
         TestTool {
             files: BTreeMap::new(),
         }
-        .ui("icon.svg", "<svg/>")
+        .name("Eina")
+        .icon("<svg/>")
     }
 
     /// A file anywhere, for a test about where files go.
@@ -52,6 +53,15 @@ impl TestTool {
         let removed = self.files.remove(path);
         assert!(removed.is_some(), "there is no {path} to leave out");
         self
+    }
+
+    pub fn name(self, name: &str) -> Self {
+        let manifest = format!(r#"{{ "name": "{name}", "icon": "icon.svg" }}"#);
+        self.file(layout::MANIFEST_PATH, manifest)
+    }
+
+    pub fn icon(self, svg: impl AsRef<[u8]>) -> Self {
+        self.file("icon.svg", svg)
     }
 
     /// One of the files of its page.

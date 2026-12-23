@@ -47,7 +47,7 @@ fn reads_topic_types_and_op_types() {
     assert!(!words.private);
     let add_word = &words.op_types["add-word"];
     assert!(add_word.notify.is_some());
-    assert!(tool.ui().icon().as_str().starts_with("<svg"));
+    assert!(tool.icon().as_str().starts_with("<svg"));
 }
 
 #[test]
@@ -137,7 +137,7 @@ fn an_oversized_zip_is_refused() {
 
 #[test]
 fn every_problem_is_named_at_once_with_where_it_is() {
-    let files = word_list().without("ui/icon.svg");
+    let files = word_list().without("icon.svg");
     let files = files.without("rules/topics/words/ops/add-word/validate.js");
     let files = files.file("rules/topics/words/stray.txt", "hola");
     let mut found: Vec<(String, ProblemKind)> = problems(read(files))
@@ -149,6 +149,10 @@ fn every_problem_is_named_at_once_with_where_it_is() {
         found,
         [
             (
+                "manifest.json".to_string(),
+                ProblemKind::MissingIcon("icon.svg".to_string())
+            ),
+            (
                 "rules/topics/words/ops/add-word".to_string(),
                 ProblemKind::IncompleteOpType
             ),
@@ -156,7 +160,6 @@ fn every_problem_is_named_at_once_with_where_it_is() {
                 "rules/topics/words/stray.txt".to_string(),
                 ProblemKind::UnexpectedFile
             ),
-            ("ui/icon.svg".to_string(), ProblemKind::MissingIcon),
         ]
     );
 }
@@ -222,24 +225,48 @@ fn paths_cannot_leave_the_tool() {
 
 #[test]
 fn the_icon_must_be_among_the_files() {
-    let files = word_list().without("ui/icon.svg");
-    assert!(kinds(read(files)).contains(&ProblemKind::MissingIcon));
+    let files = word_list().without("icon.svg");
+    assert!(kinds(read(files)).contains(&ProblemKind::MissingIcon("icon.svg".to_string())));
+}
+
+#[test]
+fn the_icon_is_beside_the_manifest_and_not_the_pages() {
+    let manifest = r#"{ "name": "Paraules", "icon": "ui/icon.svg" }"#;
+    let inside = word_list()
+        .without("icon.svg")
+        .ui("icon.svg", "<svg/>")
+        .file("manifest.json", manifest);
+    let missing = ProblemKind::MissingIcon("ui/icon.svg".to_string());
+    assert_eq!(kinds(read(inside)), [missing]);
+    assert!(read(word_list()).unwrap().ui_file("icon.svg").is_none());
+}
+
+#[test]
+fn a_tool_is_called_something_that_can_be_read() {
+    assert_eq!(
+        read(word_list().name("Paraules")).unwrap().name(),
+        "Paraules"
+    );
+    for name in ["", " Paraules", "Para\u{200b}ules"] {
+        let refused = read(word_list().name(name));
+        assert_eq!(kinds(refused), [ProblemKind::NotAName], "{name:?}");
+    }
 }
 
 #[test]
 fn the_icon_is_an_svg() {
-    let picture = word_list().ui("icon.svg", b"\x89PNG\r\n");
+    let picture = word_list().icon(b"\x89PNG\r\n");
     assert_eq!(kinds(read(picture)), [ProblemKind::NotUtf8]);
-    let page = word_list().ui("icon.svg", "<h1>Hola</h1>");
+    let page = word_list().icon("<h1>Hola</h1>");
     assert_eq!(kinds(read(page)), [ProblemKind::NotAnSvg]);
 }
 
 #[test]
 fn a_tool_says_what_its_page_is_made_of_and_nothing_else() {
     let tool = read(word_list()).unwrap();
-    assert!(tool.ui().file("index.html").is_some());
-    assert!(tool.ui().file("nope.js").is_none());
-    assert!(tool.ui().file("genesis.json").is_none());
+    assert!(tool.ui_file("index.html").is_some());
+    assert!(tool.ui_file("nope.js").is_none());
+    assert!(tool.ui_file("genesis.json").is_none());
 }
 
 #[test]

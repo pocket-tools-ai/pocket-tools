@@ -28,7 +28,10 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
         .unwrap();
     assert_ne!(clone, joans);
     let cloned = joan.tools.get(clone).await.unwrap();
-    assert_eq!(record(&joan, clone).name, "La meva compra");
+    assert_eq!(
+        joan.tools.get(clone).await.unwrap().name(),
+        "La meva compra"
+    );
     assert_eq!(page_of(&joan, clone).await, page_of(&joan, joans).await);
     // It is Joan's, in a network of its own.
     assert_eq!(cloned.genesis().author, joans_key);
@@ -47,10 +50,7 @@ async fn a_clone_is_a_tool_of_ones_own_that_starts_empty() {
     // publishes versions of it and shares it.
     add_item(&joan, clone, "sal").await;
     joan.tools.close(clone).await;
-    joan.tools
-        .edit(clone, "Compra".to_string(), restyled().bundle())
-        .await
-        .unwrap();
+    joan.tools.edit(clone, restyled().bundle()).await.unwrap();
     let peres = pere.install_link(&joan.share(clone).await).await;
     assert_eq!(page_of(&pere, peres).await, "<h1>Llista</h1>");
     until_items(&pere, peres, &[(joans_key, "sal")]).await;

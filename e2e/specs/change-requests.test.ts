@@ -90,9 +90,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 	async function suggest(edit: (app: App) => Promise<void>) {
 		await openEditorAtHome(joan, () => toolAction(joan, 'edit'));
 		await edit(joan);
-		// Asked who it is for, the second button is the author; a new name can
-		// only be for everyone, and is asked about with a yes or no.
-		await finishEditing(joan, 'editor-done');
+		await finishEditing(joan, 'editor-done', 'Proposa el canvi');
 		await joan.page('launcher-page');
 	}
 
@@ -161,7 +159,7 @@ describe('a change someone asks the author for, from editing to everyone having 
 				{ timeout: SYNC_TIMEOUT, timeoutMsg: 'the change never arrived' },
 			);
 			const item = await requests[0].getText();
-			assert.match(item, /Compra de la setmana/);
+			assert.match(item, /manifest\.json/);
 			assert.doesNotMatch(item, /Ara saluda en català/);
 		},
 	);

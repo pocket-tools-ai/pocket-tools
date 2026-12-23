@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
-use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool, tool_name};
+use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool};
 
 use super::{
     CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp, RequestState,
@@ -24,7 +24,6 @@ CREATE TABLE IF NOT EXISTS version_ops (
     status TEXT NOT NULL,
     -- version | change-request | decline
     kind TEXT NOT NULL,
-    name TEXT,
     bundle TEXT,
     rules TEXT,
     -- The change request a version accepts or a decline turns down, or the
@@ -54,27 +53,24 @@ struct Stored {
 
 impl ReceivedVersionOp {
     fn version(&self) -> Option<Version> {
-        match &self.op {
+        match self.op {
             VersionOp::Version {
-                name,
                 bundle,
                 rules,
                 accepts,
             } => Some(Version {
                 hash: self.hash,
-                name: name.clone(),
-                bundle: *bundle,
-                rules: *rules,
-                accepts: *accepts,
+                bundle,
+                rules,
+                accepts,
             }),
             _ => None,
         }
     }
 
     fn change_request(&self, state: RequestState) -> Option<ChangeRequest> {
-        match &self.op {
+        match self.op {
             VersionOp::ChangeRequest {
-                name,
                 bundle,
                 rules,
                 based_on,
@@ -82,10 +78,9 @@ impl ReceivedVersionOp {
                 hash: self.hash,
                 author: self.author,
                 timestamp: self.timestamp,
-                name: name.clone(),
-                bundle: *bundle,
-                rules: *rules,
-                based_on: *based_on,
+                bundle,
+                rules,
+                based_on,
                 state,
             }),
             _ => None,
@@ -93,7 +88,7 @@ impl ReceivedVersionOp {
     }
 }
 
-const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, bundle, rules, refers_to, name";
+const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, bundle, rules, refers_to";
 
 #[derive(thiserror::Error, Debug)]
 #[error("a row of the versions topic is not as this database writes them")]
@@ -103,13 +98,11 @@ fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
     let kind: String = row.get(5)?;
     let op = match (kind.as_str(), hex_column_if_written(row, 8)?) {
         (VERSION_OP_TYPE, accepts) => VersionOp::Version {
-            name: row.get(9)?,
             bundle: hex_column(row, 6)?,
             rules: hex_column(row, 7)?,
             accepts,
         },
         (CHANGE_REQUEST_OP_TYPE, Some(based_on)) => VersionOp::ChangeRequest {
-            name: row.get(9)?,
             bundle: hex_column(row, 6)?,
             rules: hex_column(row, 7)?,
             based_on,
@@ -256,11 +249,6 @@ fn validate(
     op: &VersionOp,
 ) -> rusqlite::Result<Result<(), VersionRejection>> {
     let by_the_author = *author == genesis.author;
-    if let Some(name) = op.name()
-        && tool_name(name).as_deref() != Some(name)
-    {
-        return Ok(Err(VersionRejection::NotAName));
-    }
     match op {
         VersionOp::ChangeRequest { based_on, .. } => {
             if by_the_author {
@@ -394,13 +382,15 @@ pub(crate) fn receive(
     let op = &received.op;
     let (bundle, rules) = match op {
         VersionOp::Version { bundle, rules, .. }
-        | VersionOp::ChangeRequest { bundle, rules, .. } => (Some(bundle), Some(rules)),
+        | VersionOp::ChangeRequest { bundle, rules, .. } => {
+            (Some(bundle.to_string()), Some(rules.to_string()))
+        }
         VersionOp::Decline { .. } => (None, None),
     };
     let inserted = connection.execute(
         "INSERT OR IGNORE INTO version_ops
-         (hash, author, seq, timestamp, status, kind, bundle, rules, refers_to, name)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+         (hash, author, seq, timestamp, status, kind, bundle, rules, refers_to)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             received.hash.to_string(),
             received.author.to_string(),
@@ -408,10 +398,9 @@ pub(crate) fn receive(
             received.timestamp,
             Status::Received,
             op.op_type(),
-            bundle.map(|bundle| bundle.to_string()),
-            rules.map(|rules| rules.to_string()),
+            bundle,
+            rules,
             op.refers_to().map(|referred| referred.to_string()),
-            op.name(),
         ],
     )?;
     if inserted == 0 {
@@ -450,12 +439,6 @@ impl VersionsStore {
             &self.database.lock().connection,
             self.tool.genesis(),
         )?)
-    }
-
-    /// What the author's newest version has the tool called. Nothing until
-    /// one has arrived.
-    pub fn name(&self) -> Result<Option<String>, StoreError> {
-        Ok(self.published()?.pop().map(|newest| newest.name))
     }
 
     /// Every change request, each as the author answered it, oldest first.

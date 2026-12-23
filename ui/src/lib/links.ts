@@ -20,45 +20,39 @@ export async function installFrom(url: string) {
 		await showTool(checked.toolId, checked.route ?? undefined);
 		return;
 	}
-	const { pendingId, isNobodys, icon, route } = checked;
-	const name = checked.name || m.editor_new_tool_name();
+	const { pendingId, name, icon, route } = checked;
 	const iconUrl = URL.createObjectURL(
 		new Blob([new Uint8Array(icon)], { type: 'image/svg+xml' }),
 	);
-	// Nobody's yet, it is this person's to name.
-	const named = isNobodys
-		? `<input type="text" class="dialog-input" maxlength="80" aria-label="${escapeHtml(m.install_name())}" value="${escapeHtml(name)}" />`
-		: `<strong>${escapeHtml(name)}</strong>`;
 	let installing = false;
-	const dialog = f7.dialog.create({
-		title: m.install_title(),
-		cssClass: 'install-dialog',
-		content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" />${named}</div>`,
-		buttons: [
-			{ text: m.cancel() },
-			{
-				text: m.install_accept(),
-				strong: true,
-				onClick: () => {
-					installing = true;
-					const typed = dialog.$el.find('input').val();
-					const called = isNobodys ? String(typed).trim() || name : null;
-					mutate(commands.install(pendingId, called))
-						.then(toolId => showTool(toolId, route ?? undefined))
-						.catch(failed);
+	f7.dialog
+		.create({
+			title: m.install_title(),
+			cssClass: 'install-dialog',
+			content: `<div class="install-dialog-tool"><img src="${iconUrl}" alt="" /><strong>${escapeHtml(name)}</strong></div>`,
+			buttons: [
+				{ text: m.cancel() },
+				{
+					text: m.install_accept(),
+					strong: true,
+					onClick: () => {
+						installing = true;
+						mutate(commands.install(pendingId))
+							.then(toolId => showTool(toolId, route ?? undefined))
+							.catch(failed);
+					},
+				},
+			],
+			// Cancel, back, or anything else that closes it: what was
+			// fetched for it goes, unless it is being installed.
+			on: {
+				closed: () => {
+					URL.revokeObjectURL(iconUrl);
+					if (!installing) commands.cancelInstall(pendingId);
 				},
 			},
-		],
-		// Cancel, back, or anything else that closes it: what was
-		// fetched for it goes, unless it is being installed.
-		on: {
-			closed: () => {
-				URL.revokeObjectURL(iconUrl);
-				if (!installing) commands.cancelInstall(pendingId);
-			},
-		},
-	});
-	dialog.open();
+		})
+		.open();
 }
 
 function failed(error: unknown) {

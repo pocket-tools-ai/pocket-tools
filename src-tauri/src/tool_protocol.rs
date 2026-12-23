@@ -1,5 +1,5 @@
 //! Where this app serves a tool's files: `tool://localhost/<folder>/<file
-//! path>`, a folder for each tool and for each tool editor's draft and
+//! path>`, a folder for each tool's page, one for its icon, and one for each tool editor's draft and
 //! render. How a folder's files are served is `tool_frame`'s, the same
 //! wherever a tool is shown.
 
@@ -14,6 +14,9 @@ use tool_node::ShownBlob;
 
 pub const SCHEME: &str = "tool";
 
+/// After the id of a tool: the icon its manifest names, which is not its
+/// page's to load.
+const ICON_SUFFIX: &str = ".icon";
 /// After the id of a tool editor, where a tool's id would be: the files of
 /// its draft.
 const DRAFT_SUFFIX: &str = ".draft";
@@ -44,6 +47,7 @@ const DRIVER_SCRIPTS: &str = "";
 
 pub enum Folder<'a> {
     Tool(NetworkId),
+    Icon(NetworkId),
     DraftOfEditor(&'a str),
     RenderOfEditor(&'a str),
 }
@@ -52,6 +56,7 @@ impl fmt::Display for Folder<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Folder::Tool(tool_id) => write!(f, "{tool_id}"),
+            Folder::Icon(tool_id) => write!(f, "{tool_id}{ICON_SUFFIX}"),
             Folder::DraftOfEditor(editor_id) => write!(f, "{editor_id}{DRAFT_SUFFIX}"),
             Folder::RenderOfEditor(editor_id) => write!(f, "{editor_id}{RENDER_SUFFIX}"),
         }
@@ -64,6 +69,8 @@ pub fn parse(uri_path: &str) -> Option<(Folder<'_>, Asked<'_>)> {
         Folder::RenderOfEditor(editor_id_in(editor_id)?)
     } else if let Some(editor_id) = folder.strip_suffix(DRAFT_SUFFIX) {
         Folder::DraftOfEditor(editor_id_in(editor_id)?)
+    } else if let Some(tool_id) = folder.strip_suffix(ICON_SUFFIX) {
+        Folder::Icon(tool_id.parse().ok()?)
     } else {
         Folder::Tool(folder.parse().ok()?)
     };

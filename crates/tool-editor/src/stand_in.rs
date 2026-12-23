@@ -84,17 +84,12 @@ pub struct Answered {
 }
 
 impl StandIn {
-    /// For `tool` as this device runs it, or as it made it, called `name`, on
-    /// `copied`, a copy of the data it has. `me` is the id of the person editing.
-    pub fn new(
-        me: Author,
-        tool: Arc<Tool>,
-        name: &str,
-        copied: Database,
-    ) -> Result<Self, StandInError> {
+    /// For `tool` as this device runs it, or as it made it, on `copied`, a copy
+    /// of the data it has. `me` is the id of the person editing.
+    pub fn new(me: Author, tool: Arc<Tool>, copied: Database) -> Result<Self, StandInError> {
         Ok(StandIn {
             me,
-            name: name.to_string(),
+            name: tool.name().to_string(),
             store: store_over(tool, copied.copy_in_memory()?)?,
             copied,
             blobs: HashMap::new(),
@@ -103,7 +98,7 @@ impl StandIn {
         })
     }
 
-    /// What the draft is called now.
+    /// Calls the draft `name`, also while it makes no tool to run on.
     pub fn call_it(&mut self, name: &str) {
         self.name = name.to_string();
     }
@@ -135,6 +130,7 @@ impl StandIn {
             }
         }
         self.store = store;
+        self.name = tool.name().to_string();
         Ok(())
     }
 

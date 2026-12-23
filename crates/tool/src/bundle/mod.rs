@@ -5,6 +5,7 @@ pub(crate) mod lineage;
 use std::collections::BTreeMap;
 
 use iroh_blobs::format::collection::Collection;
+use serde::{Deserialize, Serialize};
 
 use crate::{BundleHash, RulesHash, Tool, ToolError, compile};
 
@@ -13,6 +14,13 @@ use crate::{BundleHash, RulesHash, Tool, ToolError, compile};
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToolBundle {
     files: BTreeMap<String, Vec<u8>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Manifest {
+    pub name: String,
+    pub icon: String,
 }
 
 #[derive(thiserror::Error, Debug)]
@@ -48,15 +56,43 @@ impl ToolBundle {
         self.files.get(&layout::ui_path(path))
     }
 
-    /// The icon as it is written: a compiled tool has it read.
-    pub fn icon(&self) -> Option<&Vec<u8>> {
-        self.files.get(layout::ICON_PATH)
+    /// The manifest as it is written, if it can be read: a compiled tool has
+    /// it checked.
+    pub fn manifest(&self) -> Option<Manifest> {
+        serde_json::from_slice(self.files.get(layout::MANIFEST_PATH)?).ok()
     }
 
-    /// The same files with this icon.
+    /// The same files, called `name`; as they are if their manifest can't be
+    /// read.
+    pub fn with_name(mut self, name: &str) -> Self {
+        if let Some(manifest) = self.manifest() {
+            let named = Manifest {
+                name: name.to_string(),
+                ..manifest
+            };
+            let written = serde_json::to_string_pretty(&named).expect("it is plain JSON");
+            self.files.insert(
+                layout::MANIFEST_PATH.to_string(),
+                format!(
+                    "{written}
+"
+                )
+                .into_bytes(),
+            );
+        }
+        self
+    }
+
+    /// The icon as it is written.
+    pub fn icon(&self) -> Option<&Vec<u8>> {
+        self.files.get(&self.manifest()?.icon)
+    }
+
+    /// The same files with this icon, if their manifest names one.
     pub fn with_icon(mut self, svg: String) -> Self {
-        self.files
-            .insert(layout::ICON_PATH.to_string(), svg.into_bytes());
+        if let Some(manifest) = self.manifest() {
+            self.files.insert(manifest.icon, svg.into_bytes());
+        }
         self
     }
 

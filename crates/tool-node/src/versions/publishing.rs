@@ -5,21 +5,19 @@ use super::VersionsTopic;
 use crate::{ToolNodeError, take_in::publish_and_take_in};
 
 impl VersionsTopic {
-    /// Publishes a version of the tool, as its author: called `name`, this
-    /// bundle, whose rules have this hash, taking in the change request
-    /// `accepts` if it does. The bundle must be on this device: the version
-    /// names it, and it travels with it. Resolves with the hash of the
-    /// operation that says so.
+    /// Publishes a version of the tool, as its author: this bundle, whose
+    /// rules have this hash, taking in the change request `accepts`
+    /// if it does. The bundle must be on this device: the version names it,
+    /// and it travels with it. Resolves with the hash of the operation that
+    /// says so.
     pub async fn publish_version(
         &self,
-        name: String,
         bundle: BundleHash,
         rules: RulesHash,
         accepts: Option<OpHash>,
     ) -> Result<OpHash, ToolNodeError> {
         self.has_bundle(bundle).await?;
         self.publish(VersionOp::Version {
-            name,
             bundle,
             rules,
             accepts,
@@ -27,20 +25,18 @@ impl VersionsTopic {
         .await
     }
 
-    /// Asks the tool's author for a change: the tool called `name`, and the
-    /// whole edited bundle, whose rules have this hash, made on the version
-    /// `based_on`. The bundle must be on this device, and travels with the
-    /// request. Resolves with the request's hash.
+    /// Asks the tool's author for a change: the whole edited bundle, whose
+    /// rules have this hash, made on the version `based_on`. The bundle
+    /// must be on this device, and travels with the request. Resolves with
+    /// the request's hash.
     pub async fn request_change(
         &self,
-        name: String,
         bundle: BundleHash,
         rules: RulesHash,
         based_on: OpHash,
     ) -> Result<OpHash, ToolNodeError> {
         self.has_bundle(bundle).await?;
         self.publish(VersionOp::ChangeRequest {
-            name,
             bundle,
             rules,
             based_on,

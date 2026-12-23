@@ -266,9 +266,20 @@ async fn someone_elses_draft_is_ones_own_and_later_brought_onto_the_authors_vers
     // Editing it again starts from what is Joan's.
     let opened = editors.open(&joan.tools, compra).await.unwrap();
     assert_eq!(opened.mode, EditorMode::Suggesting);
-    // What it is called is the same for everyone.
-    let renamed = editors.rename(&opened.editor_id, "Mercat").await;
-    assert_eq!(renamed.unwrap(), "Mercat");
+    // What it is called can be Joan's alone too, but not its rules.
+    editors
+        .rename(&opened.editor_id, "La meva compra")
+        .await
+        .unwrap();
+    assert!(!editors.draft(&opened.editor_id).unwrap().is_for_everyone);
+    editors
+        .change(&opened.editor_id, async |attempt| {
+            attempt.write_file(
+                "rules/topics/items/ops/add-item/validate.js",
+                "export function validate(op) { return op.payload.text.length > 1; }",
+            )
+        })
+        .await;
     assert!(editors.draft(&opened.editor_id).unwrap().is_for_everyone);
     let kept = editors
         .finish(&joan.tools, &opened.editor_id, Reach::Me)
@@ -281,11 +292,7 @@ async fn someone_elses_draft_is_ones_own_and_later_brought_onto_the_authors_vers
     editors.discard(&opened.editor_id);
 
     let greeting = shopping_list().ui("index.html", "<h1>Bon dia</h1>");
-    marta
-        .tools
-        .edit(compra, "Compra".to_string(), greeting.bundle())
-        .await
-        .unwrap();
+    marta.tools.edit(compra, greeting.bundle()).await.unwrap();
     reopen_on_newer_version(&joan, compra).await;
     let opened = editors.open(&joan.tools, compra).await.unwrap();
     assert_eq!(opened.mode, EditorMode::Combining);
@@ -549,7 +556,7 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     // It is Marta's, begins with the rules it was given, and has no data.
     let tool = marta.tools.get(tool_id).await.unwrap();
     assert_eq!(tool.genesis().author, marta.author());
-    assert_eq!(marta.tools.name(tool_id).unwrap(), "Compra");
+    assert_eq!(tool.name(), "Compra");
     assert_eq!(tool.genesis().rules, tool.rules_hash());
     assert!(
         !tool
@@ -673,7 +680,8 @@ async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
     let Some(Finished::Created { tool_id }) = outcome else {
         panic!("the renamed draft should have become a tool: {outcome:?}");
     };
-    assert_eq!(marta.tools.name(tool_id).unwrap(), "Compra");
+    let tool = marta.tools.get(tool_id).await.unwrap();
+    assert_eq!(tool.name(), "Compra");
     marta.close().await;
 }
 

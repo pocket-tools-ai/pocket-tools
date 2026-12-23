@@ -66,7 +66,7 @@ export class Finishing {
 		// Combined into just what the author has, it is still to be said so.
 		if (!changed && !combines && mode !== 'tryingRequest')
 			return this.handIn(name);
-		// The rules and the name are everyone's: a change of them can only be
+		// The rules are everyone's: a change of them can only be
 		// suggested.
 		if (mode === 'suggesting' && !isForEveryone) return this.askForWhom(name);
 		if (combines) {

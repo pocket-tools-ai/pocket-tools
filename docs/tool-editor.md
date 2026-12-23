@@ -51,7 +51,7 @@ what matters, so it takes the screen.
   or "Acceptat". For someone else's tool it asks who the changes are for:
   **"Només per a mi"**, and they are the person's own at once ("Desat només
   per a tu"), or **"Proposa el canvi"**, and its author gets them. A change
-  of the rules or the name can only be proposed (see
+  of the rules can only be proposed (see
   [One's own version](tool-versions.md#ones-own-version)). **Quit** asks first only if something changed. A tool's
   name is given by voice ("call it Compra").
 - **Opening the editor** starts a live talk, the same for a new tool as
@@ -77,12 +77,13 @@ voice model reaches the coding model through exactly two typed calls:
 So the app knows, before the coding model has done anything, whether the
 tool is about to change.
 
-A third call never reaches the coding model: **`name_tool(name)`** gives the
-draft another name at once. The coding model has a `name_tool` of its own, for
-a request that asks for a name and for a new tool's first change. A name given
-while a change runs stays, whatever the change calls it. The name is in none
-of the draft's files, so a tool that shows its own asks the app for it
-(`toolName()`), and the draft shows anew when it changes.
+A third call never reaches the coding model: **`name_tool(name)`** writes
+`name` in the draft's `manifest.json` at once. The coding model writes it
+there too, when a request asks for a name and with a new tool's first
+change. Either way, an icon that is still the first letter of the name
+follows it. A name given while a change runs stays, whatever the change calls it. A page can't
+read the manifest, so a tool that shows its own name asks the app for it
+(`toolName()`).
 
 While a change runs the microphone is not listened to. **Stop** is the only
 way to interrupt it, and it throws away whatever the change had done so far:

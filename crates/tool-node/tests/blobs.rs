@@ -273,7 +273,7 @@ async fn only_the_network_gets_blobs_and_only_those_the_tool_needs() {
     // the list names. Asked as a list, though, a blob would bring along
     // whatever it names, so nothing is served that way.
     let bundle = BlobHash::from(*node.tool().bundle().hash().as_bytes());
-    let icon = BlobHash::of(node.tool().ui().icon().as_str().as_bytes());
+    let icon = BlobHash::of(node.tool().icon().as_str().as_bytes());
     assert!(size_from(&node, &in_the_network, bundle).await.is_ok());
     assert!(size_from(&node, &in_the_network, icon).await.is_ok());
     assert!(
@@ -334,7 +334,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
         .unwrap();
     marta
         .versions()
-        .publish_version("Compra".to_string(), next_bundle, next.rules_hash(), None)
+        .publish_version(next_bundle, next.rules_hash(), None)
         .await
         .unwrap();
     let bundle = until("Joan has the new version's bundle", async || {
@@ -414,7 +414,7 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
 
     marta
         .versions()
-        .publish_version("Compra".to_string(), twice, next.rules_hash(), None)
+        .publish_version(twice, next.rules_hash(), None)
         .await
         .unwrap();
     let running = marta.tool().bundle().hash();
@@ -581,7 +581,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
     let alpn = alpn_in(node.tool().network_id().as_bytes());
     let first = node.tool().clone();
     let first_list = BlobHash::from(*first.bundle().hash().as_bytes());
-    let icon = BlobHash::of(first.ui().icon().as_str().as_bytes());
+    let icon = BlobHash::of(first.icon().as_str().as_bytes());
     until("the first version's bundle is kept", async || {
         let kept = kept_for_the_tool(&node).await;
         (kept.contains(&first_list) && kept.contains(&icon)).then_some(())
@@ -597,7 +597,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
         .await
         .unwrap();
     node.versions()
-        .publish_version("Compra".to_string(), next_bundle, next.rules_hash(), None)
+        .publish_version(next_bundle, next.rules_hash(), None)
         .await
         .unwrap();
     let next_list = BlobHash::from(*next_bundle.as_bytes());

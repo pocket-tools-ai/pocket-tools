@@ -34,8 +34,12 @@ pub enum ProblemKind {
     GroupOpInPublicTopic,
     #[error("shows an operation type that the rules do not have")]
     NotifiesNothing,
-    #[error("is missing: every tool has an icon")]
-    MissingIcon,
+    #[error(
+        "calls the tool something that is not a name: it takes one line of 80 characters or fewer"
+    )]
+    NotAName,
+    #[error("names the icon {0}, which is not a file beside it")]
+    MissingIcon(String),
     #[error("is not an SVG")]
     NotAnSvg,
     #[error("not a valid JSON Schema: {0}")]

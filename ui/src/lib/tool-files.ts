@@ -23,6 +23,11 @@ export function toolFileUrl(folder: string, path: string) {
 	return `${toolsRoot()}${folder}/${path}`;
 }
 
+/** The icon a tool's manifest names, which its page can't load. */
+export function toolIconUrl(toolId: string, icon: string) {
+	return toolFileUrl(`${toolId}.icon`, icon);
+}
+
 function toolsRoot() {
 	// End-to-end builds serve tools from the app's own origin, only because
 	// WebKitGTK's driver can't enter a frame of another origin.

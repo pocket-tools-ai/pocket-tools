@@ -137,7 +137,7 @@ impl ToolStore {
         }
     }
 
-    /// What the tool's `notify.js` makes of a valid operation of one of its
+    /// What the tool's notification makes of a valid operation of one of its
     /// own topics, for `me`: it reads what the operation's rules could.
     pub fn notification(
         &self,

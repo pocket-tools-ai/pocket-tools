@@ -18,7 +18,7 @@ use crate::{
 
 async fn style_of(device: &Device, tool_id: NetworkId) -> String {
     let tool = device.tools.get(tool_id).await.unwrap();
-    let style = tool.ui().file("style.css").unwrap();
+    let style = tool.ui_file("style.css").unwrap();
     String::from_utf8(style.to_vec()).unwrap()
 }
 
@@ -57,7 +57,7 @@ async fn ones_own_runs_at_once_on_the_same_data_and_nobody_else_gets_it() {
     // What its frame loads, and what tells the interface to load it anew.
     let served = joan.tools.tool_file(compra, "index.html").await.unwrap();
     assert_eq!(served, b"<h1>Llista</h1>");
-    let listed = joan.tools.installed_tools().remove(0);
+    let listed = joan.tools.installed_tools().await.remove(0);
     let node = joan.tools.open(compra).await.unwrap();
     assert_eq!(listed.bundle, node.tool().bundle().hash());
 
@@ -77,6 +77,23 @@ async fn ones_own_runs_at_once_on_the_same_data_and_nobody_else_gets_it() {
     assert_eq!(page_of(&marta, compra).await, "<h1>Hola</h1>");
     let requests = marta.tools.tool_change_requests(compra).await.unwrap();
     assert!(requests.waiting.is_empty());
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_can_be_called_something_else_by_one_person() {
+    let (marta, joan, compra) = joans_own().await;
+    let mine = restyled().name("La meva llista").icon("<svg>L</svg>");
+    joan.tools
+        .keep_own(compra, mine.bundle(), official(&joan, compra), Vec::new())
+        .await
+        .unwrap();
+    let listed = joan.tools.installed_tools().await.remove(0);
+    assert_eq!(listed.manifest.unwrap().name, "La meva llista");
+    assert_eq!(joan.tools.tool_icon(compra).await.unwrap(), b"<svg>L</svg>");
+    let listed = marta.tools.installed_tools().await.remove(0);
+    assert_eq!(listed.manifest.unwrap().name, "Compra");
     marta.close().await;
     joan.close().await;
 }
@@ -111,7 +128,7 @@ async fn ones_own_follows_the_authors_changes_to_other_files() {
     let green = shopping_list().ui("style.css", "h1 { color: green }");
     marta
         .tools
-        .edit(compra, "Compra".to_string(), green.clone().bundle())
+        .edit(compra, green.clone().bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, compra).await;
@@ -121,11 +138,7 @@ async fn ones_own_follows_the_authors_changes_to_other_files() {
 
     // Once the author has the same, it is no longer Joan's own.
     let same = green.ui("index.html", "<h1>Llista</h1>");
-    marta
-        .tools
-        .edit(compra, "Compra".to_string(), same.bundle())
-        .await
-        .unwrap();
+    marta.tools.edit(compra, same.bundle()).await.unwrap();
     reopen_on_newer_version(&joan, compra).await;
     assert_eq!(state(&joan, compra).await, None);
     assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
@@ -137,11 +150,7 @@ async fn ones_own_follows_the_authors_changes_to_other_files() {
 async fn ones_own_goes_on_as_it_was_where_the_author_changed_the_same() {
     let (marta, joan, compra) = joans_own().await;
     let greeting = shopping_list().ui("index.html", "<h1>Bon dia</h1>");
-    marta
-        .tools
-        .edit(compra, "Compra".to_string(), greeting.bundle())
-        .await
-        .unwrap();
+    marta.tools.edit(compra, greeting.bundle()).await.unwrap();
     reopen_on_newer_version(&joan, compra).await;
     assert_eq!(state(&joan, compra).await, Some(OwnState::ToCombine));
     assert_eq!(page_of(&joan, compra).await, "<h1>Llista</h1>");
@@ -172,11 +181,7 @@ async fn a_version_that_came_while_ones_own_was_made_is_not_undone() {
     let (marta, joan, compra) = joans_own().await;
     let made_from = official(&joan, compra);
     let green = shopping_list().ui("style.css", "h1 { color: green }");
-    marta
-        .tools
-        .edit(compra, "Compra".to_string(), green.bundle())
-        .await
-        .unwrap();
+    marta.tools.edit(compra, green.bundle()).await.unwrap();
     reopen_on_newer_version(&joan, compra).await;
 
     // From before it came: without what it brought.
@@ -197,7 +202,7 @@ async fn ones_own_made_for_other_rules_waits_while_the_authors_runs() {
     let (marta, joan, compra) = joans_own().await;
     marta
         .tools
-        .edit(compra, "Compra".to_string(), with_quantities().bundle())
+        .edit(compra, with_quantities().bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, compra).await;
@@ -211,11 +216,7 @@ async fn ones_own_made_for_other_rules_waits_while_the_authors_runs() {
     // It is all still there for whoever adapts it, also after a version
     // more.
     let more = with_quantities().file("AGENTS.md", "Notes");
-    marta
-        .tools
-        .edit(compra, "Compra".to_string(), more.bundle())
-        .await
-        .unwrap();
+    marta.tools.edit(compra, more.bundle()).await.unwrap();
     reopen_on_newer_version(&joan, compra).await;
     let combining = joan.tools.to_combine(compra).await.unwrap().unwrap();
     assert!(combining.merged.conflicts.is_empty());

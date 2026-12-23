@@ -35,6 +35,7 @@ pub async fn told(changes: &mut (impl Stream<Item = Vec<Changed>> + Unpin), expe
 /// `remove-item` must name an item that exists.
 pub fn shopping_list() -> TestTool {
     TestTool::new()
+        .name("Compra")
         .ui("index.html", "<h1>Hola</h1>")
         .public_topic("items")
         .op(
@@ -103,7 +104,7 @@ impl Device {
     /// device's.
     pub async fn create(&self, files: TestTool) -> NetworkId {
         let checked = self.tools.check(files.bundle()).await.unwrap().unwrap();
-        self.tools.install(checked, Some("Compra")).await.unwrap()
+        self.tools.install(checked).await.unwrap()
     }
 
     /// Installs the tool a link names.
@@ -114,7 +115,7 @@ impl Device {
             .await
             .unwrap();
         let checked = self.tools.check(bundle).await.unwrap().unwrap();
-        self.tools.install(checked, Some("Compra")).await.unwrap()
+        self.tools.install(checked).await.unwrap()
     }
 
     /// The link that shares the tool as this device runs it.
@@ -242,7 +243,7 @@ pub fn with_quantities() -> TestTool {
 /// What the tool's page says, as the device runs it.
 pub async fn page_of(device: &Device, tool_id: NetworkId) -> String {
     let tool = device.tools.get(tool_id).await.unwrap();
-    let page = tool.ui().file("index.html").unwrap();
+    let page = tool.ui_file("index.html").unwrap();
     String::from_utf8(page.to_vec()).unwrap()
 }
 

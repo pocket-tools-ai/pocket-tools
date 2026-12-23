@@ -467,7 +467,6 @@ async fn open_list(
         .await
         .unwrap();
     let node = ToolNode::open(ToolNodeConfig {
-        name: "Compra".to_string(),
         tool,
         credentials: credentials.clone(),
         blobs: blobs.clone(),
@@ -479,7 +478,7 @@ async fn open_list(
     .unwrap();
     if node.author() == author {
         node.versions()
-            .publish_version("Compra".to_string(), bundle, rules, None)
+            .publish_version(bundle, rules, None)
             .await
             .unwrap();
     }

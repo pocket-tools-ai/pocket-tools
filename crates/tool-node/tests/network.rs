@@ -472,7 +472,7 @@ async fn a_pushed_operation_is_brought_and_notified_with_its_topic_closed() {
     .await
     .expect("the operation arrived in time")
     .unwrap()
-    .expect("notify.js tells of a removal");
+    .expect("the notification tells of a removal");
     assert_eq!(notification.body, "Fora: pomes");
     // Nobody is told of their own.
     let own = marta.notification_once_valid(&items.id(), &removed).await;
@@ -492,7 +492,6 @@ async fn a_node_homes_on_the_iroh_relay_it_is_given() {
     let tool = fixtures::list_tool_of(fixtures::key_of(&credentials), "");
     let blobs = fixtures::blobs_in(dir.path()).await;
     let node = ToolNode::open(tool_node::ToolNodeConfig {
-        name: "Compra".to_string(),
         tool,
         credentials,
         blobs,

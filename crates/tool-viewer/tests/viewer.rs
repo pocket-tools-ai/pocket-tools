@@ -26,6 +26,7 @@ struct Martas {
 fn list_of(credentials: &Credentials) -> Arc<Tool> {
     let author = tool_node::author(&credentials.verifying_key());
     let tool = TestTool::new()
+        .name("Compra")
         .ui("index.html", "<h1>Compra</h1>")
         .public_topic("items")
         .op(
@@ -64,7 +65,6 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
     let rules = tool.rules_hash();
     std::fs::create_dir_all(dir.path().join("network")).unwrap();
     let node = ToolNode::open(ToolNodeConfig {
-        name: "Compra".to_string(),
         tool,
         credentials,
         blobs,
@@ -76,7 +76,7 @@ async fn marta_shares(relay: &MemRelay, publish: bool) -> Martas {
     .unwrap();
     if publish {
         node.versions()
-            .publish_version("Compra".to_string(), bundle, rules, None)
+            .publish_version(bundle, rules, None)
             .await
             .unwrap();
     }

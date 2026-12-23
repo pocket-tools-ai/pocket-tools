@@ -30,9 +30,6 @@ const NETWORK_DATABASE: &str = "network.db";
 
 pub struct ToolNodeConfig {
     pub tool: Arc<Tool>,
-    /// What this device knows it is called, until its author's versions
-    /// arrive.
-    pub name: String,
     pub credentials: Credentials,
     /// Every tool on the device shares them.
     pub blobs: Blobs,
@@ -48,7 +45,6 @@ pub struct ToolNodeConfig {
 /// step with the relay. Everything it receives, from peers or the relay, goes
 /// through the tool's rules before anyone sees it.
 pub struct ToolNode {
-    name: String,
     p2panda: Arc<p2panda::Node>,
     credentials: Credentials,
     pub(crate) store: ToolStore,
@@ -131,7 +127,6 @@ impl ToolNode {
     pub async fn open(config: ToolNodeConfig) -> Result<Self, ToolNodeError> {
         let ToolNodeConfig {
             tool,
-            name,
             credentials,
             blobs,
             relays,
@@ -186,7 +181,6 @@ impl ToolNode {
         let dialing_authors =
             iroh_relay.map(|url| dial_authors(p2panda.clone(), url, me, store.clone()));
         let node = ToolNode {
-            name,
             p2panda,
             credentials,
             store,
@@ -232,13 +226,6 @@ impl ToolNode {
         self.store.tool()
     }
 
-    /// What its author's newest version has it called, or, until one
-    /// arrives, what this device knew it as.
-    pub fn name(&self) -> String {
-        let newest = self.store.versions.name();
-        newest.ok().flatten().unwrap_or_else(|| self.name.clone())
-    }
-
     pub fn versions(&self) -> &VersionsTopic {
         &self.versions
     }
@@ -252,10 +239,10 @@ impl ToolNode {
         self.store.topics.subscribed()
     }
 
-    /// What the tool's `notify.js` makes of the operation `hash` in
+    /// What the tool's notification makes of the operation `hash` in
     /// `topic_id`, once it is valid here: the topic is followed meanwhile,
     /// so the relay brings it. None for one this device wrote, one in a topic
-    /// it isn't subscribed to, and one `notify.js` passes over or fails on.
+    /// it isn't subscribed to, and one the notification passes over or fails on.
     /// Never resolves while the operation doesn't arrive: the caller sets
     /// how long to wait.
     pub async fn notification_once_valid(
@@ -282,7 +269,7 @@ impl ToolNode {
                 return Ok(match self.store.notification(topic_id, &op, &me)? {
                     Ok(notification) => notification,
                     Err(failed) => {
-                        log::warn!("{} {failed}", self.name());
+                        log::warn!("{} {failed}", self.tool().name());
                         None
                     }
                 });
@@ -374,7 +361,7 @@ impl ToolNode {
     }
 
     /// What the tool shows as notifications of the operations a log just
-    /// got past the first `known`, as its `notify.js` says, each with the
+    /// got past the first `known`, as its notifications say, each with the
     /// operation's hash, under which it is recorded as shown: none of this
     /// device's own.
     pub fn notifications(
@@ -397,7 +384,7 @@ impl ToolNode {
                     shown.extend(notification.map(|notification| (logged.op.hash, notification)))
                 }
                 // The tool's to fix: the operation stands, unannounced.
-                Err(failed) => log::warn!("{} {failed}", self.name()),
+                Err(failed) => log::warn!("{} {failed}", self.tool().name()),
             }
         }
         Ok(shown)

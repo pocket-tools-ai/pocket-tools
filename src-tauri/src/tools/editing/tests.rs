@@ -30,11 +30,7 @@ async fn ask_for(device: &Device, tool_id: NetworkId, files: TestTool) -> OpHash
     })
     .await;
     device.tools.close(tool_id).await;
-    let outcome = device
-        .tools
-        .edit(tool_id, "Compra".to_string(), files.bundle())
-        .await
-        .unwrap();
+    let outcome = device.tools.edit(tool_id, files.bundle()).await.unwrap();
     assert_eq!(outcome, EditOutcome::Requested);
     requests_of(device, tool_id).await.mine.unwrap().hash
 }
@@ -94,7 +90,7 @@ async fn accept(author: &Device, tool_id: NetworkId, change_request: OpHash) {
     assert!(draft.conflicts.is_empty(), "{:?}", draft.conflicts);
     author
         .tools
-        .accept_change_request(tool_id, change_request, "Compra".to_string(), draft.files)
+        .accept_change_request(tool_id, change_request, draft.files)
         .await
         .unwrap();
 }
@@ -169,12 +165,7 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     // Only the author accepts it; then it is the tool's newest version.
     let not_the_author = pere
         .tools
-        .accept_change_request(
-            peres,
-            change_request,
-            "Compra".to_string(),
-            restyled().bundle(),
-        )
+        .accept_change_request(peres, change_request, restyled().bundle())
         .await;
     assert!(matches!(not_the_author, Err(ToolsError::Refused(_))));
     accept(&marta, compra, change_request).await;
@@ -255,7 +246,7 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
     // Marta changes the rules meanwhile.
     marta
         .tools
-        .edit(compra, "Compra".to_string(), with_quantities().bundle())
+        .edit(compra, with_quantities().bundle())
         .await
         .unwrap();
     let new_rules = marta.tools.get(compra).await.unwrap().rules_hash();
@@ -290,7 +281,7 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
     let another_look = shopping_list().ui("index.html", "<h1>Mercat</h1>");
     marta
         .tools
-        .edit(compra, "Compra".to_string(), another_look.bundle())
+        .edit(compra, another_look.bundle())
         .await
         .unwrap();
     until_requests(
@@ -353,12 +344,7 @@ async fn a_declined_request_is_closed_for_everyone() {
     .await;
     let accepting = marta
         .tools
-        .accept_change_request(
-            compra,
-            change_request,
-            "Compra".to_string(),
-            restyled().bundle(),
-        )
+        .accept_change_request(compra, change_request, restyled().bundle())
         .await;
     assert!(matches!(accepting, Err(ToolsError::Refused(_))));
 
@@ -381,11 +367,7 @@ async fn the_authors_edit_of_an_open_tool_applies_at_once() {
     let compra = marta.create(shopping_list()).await;
     add_item(&marta, compra, "pomes").await;
 
-    let published = marta
-        .tools
-        .edit(compra, "Compra".to_string(), restyled().bundle())
-        .await
-        .unwrap();
+    let published = marta.tools.edit(compra, restyled().bundle()).await.unwrap();
     assert_eq!(published, EditOutcome::Published);
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     add_item(&marta, compra, "pa").await;

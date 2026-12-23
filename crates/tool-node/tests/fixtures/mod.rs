@@ -35,7 +35,6 @@ pub async fn open_list_through(
         .await
         .unwrap();
     let node = tool_node::ToolNode::open(tool_node::ToolNodeConfig {
-        name: "Compra".to_string(),
         tool,
         credentials: credentials.clone(),
         blobs,
@@ -47,7 +46,7 @@ pub async fn open_list_through(
     .unwrap();
     if node.author() == author && node.versions().list_versions().unwrap().is_empty() {
         node.versions()
-            .publish_version("Compra".to_string(), bundle, rules, None)
+            .publish_version(bundle, rules, None)
             .await
             .unwrap();
     }

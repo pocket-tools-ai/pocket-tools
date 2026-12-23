@@ -33,8 +33,7 @@ export const commands = {
 	 *  system opened with the app or that were dropped on it.
 	 */
 	checkTool: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<Checked>("check_tool", { url }, options),
-	/**  Installs a tool that was checked, called `name` if it was nobody's. */
-	install: (pendingId: string, name: string | null, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("install", { pendingId, name }, options),
+	install: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("install", { pendingId }, options),
 	cancelInstall: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_install", { pendingId }, options),
 	/**
 	 *  Makes sure the relay holds the tool and gives its link, which opens it
@@ -99,11 +98,6 @@ export const commands = {
 	attemptReadFile: (editorId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_file", { editorId, path }, options),
 	/**  Makes a blank tool a copy of a template. Resolves with its files. */
 	attemptStartFromTemplate: (editorId: string, template: Template, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_start_from_template", { editorId, template }, options),
-	/**
-	 *  Calls the tool something else once the request finishes. Resolves with
-	 *  the name as it was kept.
-	 */
-	attemptNameTool: (editorId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_name_tool", { editorId, name }, options),
 	attemptWriteFile: (editorId: string, path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_write_file", { editorId, path, contents }, options),
 	/**  Replaces the one place `old` is in the file with `replacement`. */
 	attemptEditFile: (editorId: string, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, path, old, replacement }, options),
@@ -220,11 +214,6 @@ export type ChangeRequestInfo = {
 	hash: string,
 	timestamp: number,
 	state: RequestState,
-	/**
-	 *  What it would have the tool called, if not as in the version it was
-	 *  made on.
-	 */
-	renamesTo: string | null,
 	/**  It changes the rules of the version it was made on. */
 	changesRules: boolean,
 	/**  Made on an older version than the newest. */
@@ -245,13 +234,7 @@ export type Changed =
  *  A shared tool, checked: waiting for the person to agree to install it, or
  *  installed before.
  */
-export type Checked = { kind: "pending"; pendingId: string; 
-/**
- *  What its author calls it. Nobody's yet, it is called whatever the
- *  person says as they install it: this is what its file is called,
- *  or nothing where the system doesn't say.
- */
-name: string; isNobodys: boolean; icon: number[]; 
+export type Checked = { kind: "pending"; pendingId: string; name: string; icon: number[]; 
 /**  Where in the tool the link points, to show it there. */
 route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };
 
@@ -329,7 +312,11 @@ export type GoogleClient = {
 
 export type InstalledTool = {
 	id: string,
-	name: string,
+	/**
+	 *  None when its files no longer make a tool: it is still listed, so
+	 *  that it can be deleted.
+	 */
+	manifest: Manifest | null,
 	/**
 	 *  What it runs, until it moves to another version or this person
 	 *  changes their own.
@@ -341,6 +328,11 @@ export type LoggedOp = {
 	logId: string,
 	position: number,
 } & Op;
+
+export type Manifest = {
+	name: string,
+	icon: string,
+};
 
 export type Member = {
 	member: string,
@@ -457,8 +449,8 @@ export type ShownDraft = {
 	/**  Its files, which the draft is shown anew from each time they change. */
 	files: string,
 	/**
-	 *  It has other rules than the tool, or another name, which are
-	 *  everyone's: it can't be the person's own.
+	 *  It has other rules than the tool, which are everyone's: it can't be
+	 *  the person's own.
 	 */
 	isForEveryone: boolean,
 	/**
@@ -493,7 +485,8 @@ export type ToolClosed = string;
 
 export type ToolInfo = {
 	id: string,
-	name: string,
+	/**  None when its files no longer make a tool. */
+	manifest: Manifest | null,
 	/**
 	 *  This device made the tool: it answers change requests, and asks for
 	 *  none.

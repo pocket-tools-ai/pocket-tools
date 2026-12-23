@@ -59,7 +59,6 @@ fn version(seq: u64, tool: &Tool) -> Arrival {
         seq,
         timestamp: seq,
         op: VersionOp::Version {
-            name: "Compra".to_string(),
             bundle: tool.bundle().hash(),
             rules: tool.rules_hash(),
             accepts: None,

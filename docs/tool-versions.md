@@ -33,8 +33,7 @@ byte for byte from then on.
   hold them, as today's or under `history/`. Rules with no topic type have
   no files to keep there, so every tool carries them: one that began with
   no topics, or dropped them all for a while, can still get topics later.
-- What the tool is called is not here, nor in any other of its files: each
-  version says it (see [Versions](#versions)).
+- `manifest.json` is free to change: name and icon belong to each version.
 - Files without a genesis are not a tool, only files: they do not compile.
   Whoever makes a tool of them writes its genesis first: the editor when a
   tool is created in it, the app when a tool file that has none is opened,
@@ -48,11 +47,12 @@ byte for byte from then on.
 A tool's files go in these places, and nowhere else:
 
 ```
+manifest.json                            its name and its icon
+icon.svg                                 the icon the manifest names, always an SVG
 genesis.json                             the tool's genesis, never changes
 AGENTS.md                                how it is built, for whoever changes it
 scenarios.json                           what its rules are meant to accept and refuse
 ui/...                                   the page: all its frame can load
-ui/icon.svg                              its icon, always this file and always an SVG
 rules/topics/<type>/...                  what judges operations, the same for everyone
 notifications/<type>/<op>.js             how an operation shows as a notification
 mcp/                                     what other tools may ask it: nothing yet
@@ -65,14 +65,18 @@ history/<rules hash>/topics/<type>/...   each earlier set of rules
 - **The rules hash** is worked out from the files under `rules/`, and nothing
   else counts in it: changing how the tool looks or notifies, or saying more
   in its scenarios, changes no rules.
-- **A page reads only what is in `ui/`**, never the rules, the scenarios or
-  the history.
+- **A page reads only what is in `ui/`**, never the manifest, the rules, the
+  scenarios or the history. It asks the app what the tool is called
+  (`toolName()`), and the launcher gets the icon from a folder of its own
+  (`<tool id>.icon/`).
+- The manifest says no hashes of the tool's parts: the bundle's own list
+  has every file's already, and could not be contradicted.
 - A file anywhere else keeps the tool from compiling. `mcp/` has no use yet,
   so a file there does too.
 - In the code, only `ToolBundle` and what compiles it
   (`crates/tool/src/bundle/`) know where each file is. A compiled `Tool`
-  answers with what the files mean, already checked: `tool.genesis()`,
-  `tool.ui().icon()`, `tool.ui().file("index.html")`, its topic types with
+  answers with what the files mean, already checked: `tool.name()`,
+  `tool.icon()`, `tool.genesis()`, `tool.ui_file("index.html")`, its topic types with
   their schemas and scripts. Tests make theirs with
   `tool::testing::TestTool`, which says what a tool has, not where it goes.
 
@@ -83,14 +87,9 @@ Every tool's network has one topic the tool doesn't declare, `$versions`
 same for every tool:
 
 - The author writes `version`:
-  `{ "name": <what the tool is called>, "bundle": <hash of the bundle>, "rules": <hash of its rules> }`,
+  `{ "bundle": <hash of the bundle>, "rules": <hash of its rules> }`,
   naming the bundle as its one blob (see [Blobs](blobs.md)): the bundle travels
   with the version. A version whose bundle has other rules is refused.
-- **The name is the version's and in no file**, so it is the same for everyone
-  who has the tool. Giving it another is publishing a version with the same
-  bundle: nothing travels but the name. The tool's page asks the app what it
-  is called (`toolName()`), and the personal space keeps it for the
-  launcher.
 - Anyone else writes `change-request` (see [Change requests](#change-requests)).
 
 The author's device writes the first one when the tool is made. **The first
@@ -190,8 +189,7 @@ that names it.
 Looking at a tool and not installing it leaves nothing behind.
 
 A tool file without a genesis is nobody's: before it is checked, this device
-makes a tool of it, with itself as the author and a new nonce. It is called
-what the person types as they install it, which starts as the file's name. Installing it
+makes a tool of it, with itself as the author and a new nonce. Installing it
 publishes its first version; if the person does not, the tool is dropped,
 and nothing of it was ever anywhere. While the person decides, either kind
 waits under a number that means nothing else.
@@ -227,7 +225,7 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
   everyone**: it goes to the author as a change request, and changes nothing
   on anybody's device, theirs included, until the author accepts it. It is
   then a version like any other.
-- **A change of the rules or the name can only be for everyone.** Whoever has
+- **A change of the rules can only be for everyone.** Whoever has
   other rules is not on the same data any more.
 - The app puts the tool's genesis and `history/` into every edit, whatever the
   edited files said.
@@ -235,9 +233,9 @@ Long-press a tool in the launcher → **Edit** opens it in the tool editor.
 ### One's own version
 
 Anyone who has a tool they didn't make can have a version of it that is
-theirs alone. Its rules and its name are always the author's, so they go on
-writing and reading the same data as everyone else, in a tool everyone calls
-the same.
+theirs alone. Its rules are always the author's, so they go on writing and
+reading the same data as everyone else. All else can be theirs, what it is
+called and its icon too.
 
 **What a tool runs is then not a version its author published.** The device
 keeps the two apart:
@@ -294,7 +292,7 @@ change is everyone's.
 They live in `$versions`, next to the versions:
 
 - `change-request`, from anyone but the author:
-  `{ "name": <what it would have the tool called>, "bundle": <hash of the edited bundle>, "rules": <hash of its rules>, "basedOn": <hash of the version it was made on> }`,
+  `{ "bundle": <hash of the edited bundle>, "rules": <hash of its rules>, "basedOn": <hash of the version it was made on> }`,
   naming the edited bundle as its one blob. It must build on the version it
   names. The bundle travels with the request: the author's device fetches it
   as the request arrives, from whoever asked or from the relay.
@@ -333,7 +331,7 @@ into one live list per tool, which the launcher subscribes to:
   how many there are, and so does the **Manage** entry of its menu, which
   opens the tool's **manage page**. Under **Suggested changes** it lists
   one item per open request, newest first, each with what the app can tell from it for
-  sure: when it was sent, what it would call the tool, which files it touches, and whether it changes
+  sure: when it was sent, which files it touches, and whether it changes
   the rules or was made on an older version. The list
   is live: a request that arrives shows up, and one that is answered goes.
 - **For anyone else, their own newest request** and whether it is waiting,
@@ -381,7 +379,6 @@ newest version, and the request. It merges them file by file, leaving out
 - A file the request and the newest version both changed, differently, is a
   **conflict**. So is one that one side deleted and the other changed.
 
-It has the name they ask for, unless the author gave the tool another since.
 
 A request made on the newest version has nothing to merge: the draft is its
 bundle.
