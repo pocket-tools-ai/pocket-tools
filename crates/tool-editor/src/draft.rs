@@ -3,11 +3,15 @@
 
 use std::sync::Arc;
 
-use tool::{Problem, Tool, ToolBundle, is_kept_by_the_app};
+use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
 
-use crate::{naming::renamed, templates};
+use crate::{
+    changed_tools::{ChangedTool, ChangedTools},
+    naming::renamed,
+    templates,
+};
 
-fn own_files(files: &ToolBundle) -> ToolBundle {
+pub(crate) fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
         .files()
         .iter()
@@ -54,6 +58,9 @@ pub struct Draft {
     // Never one the app keeps: the app puts those in when the draft becomes
     // a version.
     files: ToolBundle,
+    /// The person's other tools that change with this one, for it to call
+    /// their functions.
+    pub(crate) changed_tools: ChangedTools,
     /// Until it is renamed or changed, the first change names it too.
     placeholder_name: bool,
 }
@@ -74,6 +81,7 @@ impl Draft {
         Draft {
             files: own_files(began.tool().bundle()),
             began,
+            changed_tools: ChangedTools::default(),
             placeholder_name: false,
         }
     }
@@ -95,6 +103,19 @@ impl Draft {
 
     pub fn files(&self) -> &ToolBundle {
         &self.files
+    }
+
+    pub fn tool_id(&self) -> NetworkId {
+        self.began.tool().network_id()
+    }
+
+    pub fn changed_tools(&self) -> impl Iterator<Item = &ChangedTool> {
+        self.changed_tools.values()
+    }
+
+    /// Its change is saved: it is no longer one of this draft's.
+    pub fn remove_changed_tool(&mut self, tool_id: &NetworkId) {
+        self.changed_tools.remove(tool_id);
     }
 
     /// The draft as the version the tool would have next, with what the
@@ -126,7 +147,8 @@ impl Draft {
 
     /// What a request that finished left of the draft. Says whether it is
     /// other than before.
-    pub(crate) fn becomes(&mut self, files: ToolBundle) -> bool {
+    pub(crate) fn becomes(&mut self, files: ToolBundle, changed_tools: ChangedTools) -> bool {
+        self.changed_tools = changed_tools;
         let changed = files != self.files;
         if changed {
             self.files = files;

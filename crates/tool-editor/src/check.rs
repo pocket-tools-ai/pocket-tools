@@ -3,16 +3,24 @@
 //! found folded in. The page's errors are problems; what its layout looks
 //! like, and what is on the screen, are for the model to know.
 
+use std::sync::Arc;
+
 use serde::Serialize;
-use tool::{ToolBundle, ui_path};
+use serde_json::Value;
+use tool::{
+    Tool, ToolBundle,
+    functions::{FunctionDefinition, ToolFunction},
+    ui_path,
+};
 use tool_fuzzer::{
-    Finding,
+    Finding, example_of,
     report::{self, Report},
 };
 
 use crate::{
-    draft::Began,
+    changed_tools::{ChangedTools, OtherTool, with_changes},
     render::{PageFinding, PageShown},
+    stand_in::{StandIn, StandInError},
 };
 
 /// The made-up operations are the same on every check, so a problem does not
@@ -39,12 +47,29 @@ impl CheckReport {
     }
 }
 
-/// Checks `files` as the version the tool that `began` would have next,
-/// with what the interface found when it rendered them as they are now,
-/// mid-change.
-pub(crate) async fn check(files: &ToolBundle, began: &Began, page: PageShown) -> CheckReport {
-    let next = began.next_version(files.clone());
-    let checked = tokio::task::spawn_blocking(move || report::check(next, CHECK_SEED)).await;
+/// Checks `next`, the version the tool would have after `before`, and the
+/// others that change with it, with what the interface found when it
+/// rendered the tool as it is now, mid-change.
+pub(crate) async fn check(
+    before: Arc<Tool>,
+    next: ToolBundle,
+    other_tools: &[OtherTool],
+    changed_tools: &ChangedTools,
+    page: PageShown,
+) -> CheckReport {
+    let (other_tools, changed_tools) = (other_tools.to_vec(), changed_tools.clone());
+    let checked = tokio::task::spawn_blocking(move || {
+        let mut report = report_on(&before, next.clone());
+        report
+            .problems
+            .extend(problems_of_changed_tools(&changed_tools));
+        let other_tools = with_changes(&other_tools, &changed_tools);
+        report
+            .notes
+            .extend(external_functions_no_tool_has(next, &other_tools));
+        report
+    })
+    .await;
     let report = checked.unwrap_or_else(|error| {
         Report::refusing(Finding::new(
             "check-crashed",
@@ -53,6 +78,83 @@ pub(crate) async fn check(files: &ToolBundle, began: &Began, page: PageShown) ->
         ))
     });
     fold(report, page)
+}
+
+fn report_on(before: &Arc<Tool>, next: ToolBundle) -> Report {
+    let mut report = report::check(next.clone(), CHECK_SEED);
+    if let Ok(tool) = next.compile() {
+        run_functions(before, &Arc::new(tool), &mut report);
+    }
+    report
+}
+
+/// Calls each function once, with an example of what it takes, on what the
+/// tool's scenarios write. One that is new, or that worked `before`, must
+/// work. Any other may be right to refuse a made-up input: that is a note.
+fn run_functions(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut Report) {
+    for (name, function) in tool.functions() {
+        let Some(input) = example_of(&function.definition.input) else {
+            continue;
+        };
+        let Err(why) = run_function(tool, function, &input) else {
+            continue;
+        };
+        let failure = Finding::new(
+            "function-fails",
+            format!("functions/{name}/index.js"),
+            cut(&format!("called with {input}: {why}"), MAX_FINDING_CHARS),
+        );
+        let had = before.function(&function.definition.hash);
+        if had.is_none_or(|had| run_function(before, had, &input).is_ok()) {
+            report.problems.push(failure);
+        } else {
+            report.notes.push(failure);
+        }
+    }
+}
+
+fn run_function(
+    tool: &Arc<Tool>,
+    function: &ToolFunction,
+    input: &Value,
+) -> Result<Value, StandInError> {
+    StandIn::on_scenarios(tool.clone())?.try_function(function, input)
+}
+
+fn problems_of_changed_tools(changed_tools: &ChangedTools) -> Vec<Finding> {
+    let mut problems = Vec::new();
+    for (tool_id, changed) in changed_tools {
+        let report = report_on(&changed.before().tool, changed.next_version());
+        for problem in report.problems {
+            problems.push(Finding {
+                at: format!("{} of the tool {tool_id}", problem.at),
+                ..problem
+            });
+        }
+    }
+    problems
+}
+
+/// Two definitions a word apart are two functions, and nothing else says so.
+fn external_functions_no_tool_has(next: ToolBundle, other_tools: &[OtherTool]) -> Vec<Finding> {
+    let Ok(tool) = next.compile() else {
+        return Vec::new();
+    };
+    let some_tool_has = |definition: &FunctionDefinition| {
+        let mut other_tools = other_tools.iter();
+        other_tools.any(|other| other.tool.function(&definition.hash).is_some())
+    };
+    let external_functions = tool.external_functions().iter();
+    external_functions
+        .filter(|(_, definition)| !some_tool_has(definition))
+        .map(|(name, _)| {
+            Finding::new(
+                "no-tool-has-it",
+                format!("external-functions/{name}.json"),
+                "none of the person's tools has this function: one that does has the same definition, word for word, in its functions/",
+            )
+        })
+        .collect()
 }
 
 fn cut(text: &str, max_chars: usize) -> String {

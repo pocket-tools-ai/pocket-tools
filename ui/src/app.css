@@ -14,6 +14,21 @@ body,
 	--f7-dialog-width: min(400px, calc(100vw - 32px));
 }
 
+.bridged-call-dialog {
+	--f7-dialog-width: min(340px, calc(100vw - 32px));
+}
+
+/* However many tools there are, the buttons stay on the screen. */
+.bridged-call-dialog .dialog-inner {
+	max-height: calc(100vh - 200px);
+	overflow-y: auto;
+	padding-block-end: 12px;
+}
+
+.bridged-call-dialog .list {
+	margin: 12px calc(-1 * var(--f7-list-item-padding-horizontal));
+}
+
 /* The code draws its own white ground, so it stays dark on light in the dark
  * theme too: some scanners cannot read a code inverted. */
 .copyable-qr {

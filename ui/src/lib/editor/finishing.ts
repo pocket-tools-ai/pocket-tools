@@ -2,10 +2,16 @@
 // dropped. Either leaves the editor.
 import { f7 } from 'framework7-svelte';
 
-import { type EditorMode, type Finished, commands } from '../bindings';
+import {
+	type ChangedToolInfo,
+	type EditorMode,
+	type Finished,
+	commands,
+} from '../bindings';
 import { orTellWhy, toast } from '../dialogs';
 import { escapeHtml } from '../html';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { mutate } from '../queries/client';
 import { showEditor } from '../show-editor';
 import type { Draft } from './draft';
@@ -32,6 +38,22 @@ const HANDING_IN: Record<
 	},
 };
 
+/** What the person is told of the other tools that change with this one. */
+function aboutChangedTools(changedTools: ChangedToolInfo[]): string[] {
+	const names = (tools: ChangedToolInfo[]) =>
+		escapeHtml(
+			new Intl.ListFormat(getLocale()).format(tools.map(({ name }) => name)),
+		);
+	const mine = changedTools.filter(({ isMine }) => isMine);
+	const theirs = changedTools.filter(({ isMine }) => !isMine);
+	return [
+		...(mine.length ? [m.editor_also_changes({ names: names(mine) })] : []),
+		...(theirs.length
+			? [m.editor_also_suggests({ names: names(theirs) })]
+			: []),
+	];
+}
+
 export class Finishing {
 	/** The draft is being handed in or declined: leaving does not drop it,
 	 * what hands it in does. */
@@ -52,9 +74,16 @@ export class Finishing {
 	 * more: none of them can be taken back from here. */
 	async finish() {
 		const { mode } = this.draft;
-		const { changed, name } = await this.draft.now();
-		if (!changed && mode !== 'tryingRequest') return this.handIn(name);
-		f7.dialog.confirm(HANDING_IN[mode].confirm(), escapeHtml(name), () =>
+		const { changed, name, changedTools } = await this.draft.now();
+		const isHandedIn = changed || mode === 'tryingRequest';
+		if (!isHandedIn && changedTools.length === 0) return this.handIn(name);
+		const asked = [
+			isHandedIn
+				? HANDING_IN[mode].confirm()
+				: m.editor_save_other_tools_confirm(),
+			...aboutChangedTools(changedTools),
+		];
+		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), () =>
 			this.handIn(name),
 		);
 	}
@@ -63,8 +92,8 @@ export class Finishing {
 	 * declined. */
 	async quit() {
 		if (this.draft.mode === 'tryingRequest') return this.decline();
-		const { changed, name } = await this.draft.now();
-		if (!changed) return this.leaveEditor();
+		const { changed, name, changedTools } = await this.draft.now();
+		if (!changed && changedTools.length === 0) return this.leaveEditor();
 		f7.dialog.confirm(m.editor_discard_confirm(), escapeHtml(name), () =>
 			this.leaveEditor(),
 		);

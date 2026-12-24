@@ -6,6 +6,7 @@ import {
 	agreeToInstall,
 	inTool,
 	leaveTool,
+	manageTool,
 	overTool,
 	untilToolShown,
 } from '../setup/gestures.ts';
@@ -42,9 +43,7 @@ describe('a tool that calls another', () => {
 		await overTool(marta, async () => {
 			await marta.$('bridged-call-allow').waitForClickable();
 			await marta.$('bridged-call-allow').click();
-			await marta.browser
-				.$('.sheet-modal.modal-in')
-				.waitForExist({ reverse: true });
+			await marta.browser.$('.dialog.modal-in').waitForExist({ reverse: true });
 		});
 	}
 
@@ -71,6 +70,36 @@ describe('a tool that calls another', () => {
 	step('asks no more', async () => {
 		await tap('#add');
 		await untilAnswered('Fet');
+		await tap('#read');
+		await untilAnswered('pa, pa');
+	});
+
+	const listSwitch = () =>
+		marta.browser.$('[data-testid="bridged-call-target"] .toggle');
+
+	async function touchListSwitch() {
+		await listSwitch().click();
+		await marta.browser.waitUntil(
+			async () =>
+				!(await listSwitch().getAttribute('class'))?.includes('disabled'),
+			{ timeoutMsg: 'the permission was never saved' },
+		);
+	}
+
+	step('no longer reads it once the person takes that back', async () => {
+		await manageTool(marta, 'Receptes');
+		await marta.page('tool-manage-page');
+		await marta.browser
+			.$('[data-testid="tool-manage-bridged-call"] .item-link')
+			.click();
+		await marta.page('bridged-call-page');
+		await touchListSwitch();
+		await tap('#read');
+		await untilAnswered('');
+	});
+
+	step('reads it again once they let it', async () => {
+		await touchListSwitch();
 		await tap('#read');
 		await untilAnswered('pa, pa');
 	});

@@ -251,13 +251,34 @@ Its tools:
 
 | Tool | Does | For questions too |
 | --- | --- | --- |
+| `list_tools` | the person's other tools, and the functions each has and calls | yes |
 | `list_files` | every file of the draft with its size | yes |
 | `read_file` | one file's text | yes |
 | `write_file` | writes a whole file, new or not | |
 | `edit_file` | replaces the one place some text appears in a file | |
 | `delete_file` | removes a file | |
+| `try_function` | runs the code of a `functions/<name>/` on what the tool's scenarios write | |
 | `check` | everything a draft must pass: it compiles, its scenarios hold, made-up operations against its rules, and its page rendered on a phone-sized screen | |
 
+- **The file tools reach the person's other tools too**, for one to call
+  another's functions ([bridged-calls.md](bridged-calls.md)): they read all of each, and
+  only add functions, with what goes with them in its `scenarios.json` and its
+  `AGENTS.md`. The app refuses any change that takes something away of what it
+  had (`only_adds`): others may count on it. What changed is part of the
+  attempt and then of the draft, and `check` covers it. **Save** hands in the
+  other tools first: a new version of the person's own, a change request for
+  someone else's, which the dialog says.
+- **It offers, unasked, to have one tool call another**, and never does it
+  without a yes: when it makes a tool, or has one keep something new, it looks
+  at the others once and ends with one offer if one clearly fits.
+- **No tool gives the model the person's data**, of this tool or of another.
+  `try_function` runs on what the tool's `scenarios.json` writes, and what a draft
+  calls on other tools gets made-up answers
+  ([In the tool editor](bridged-calls.md#in-the-tool-editor)).
+- **`check` calls each function once**, with the first of the `examples` in its
+  input schema or a made-up value, on what the scenarios write. One that
+  fails is a problem if it is new or worked before the change, and a note if
+  it already failed.
 - **`check` runs on the phone**, on the draft as the version it would become
   (`tool_fuzzer::report`): the rules compiling and the scenarios holding,
   as the app checks before installing a tool; and the fuzzer, which tries

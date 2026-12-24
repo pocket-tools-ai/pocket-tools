@@ -165,10 +165,7 @@ async fn choose(
 ) {
     let decision = match (call_targets, chosen.first()) {
         (CallTargets::One, Some(&target)) => PermissionsDecision::Prefer { target },
-        _ => PermissionsDecision::Grant {
-            targets: chosen,
-            preferred: None,
-        },
+        _ => PermissionsDecision::Grant { targets: chosen },
     };
     decide(tools, permissions, decision).await;
 }
@@ -282,14 +279,12 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
     assert_eq!(permissions.preferred, Some(viatge));
     let without_compra = PermissionsDecision::Grant {
         targets: vec![viatge],
-        preferred: Some(viatge),
     };
     decide(&device.tools, permissions, without_compra).await;
     let all = page.call_all_named("items", &json!({})).await.unwrap();
     assert_eq!(all.as_array().unwrap().len(), 1);
     let both = PermissionsDecision::Grant {
         targets: vec![compra, viatge],
-        preferred: Some(viatge),
     };
     decide(&device.tools, permissions, both).await;
 

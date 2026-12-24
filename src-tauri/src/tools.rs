@@ -205,6 +205,18 @@ impl Tools {
         Ok(tool)
     }
 
+    /// The person's tools but `tool_id`, and but those whose files no longer
+    /// make a tool.
+    pub(crate) async fn tools_other_than(&self, tool_id: NetworkId) -> Vec<Arc<Tool>> {
+        let mut other_tools = Vec::new();
+        for record in self.recorded() {
+            if record.network_id != tool_id {
+                other_tools.extend(self.get(record.network_id).await.ok());
+            }
+        }
+        other_tools
+    }
+
     /// Removes the tool from this device, with its data and every blob it
     /// kept, but for those something else keeps.
     pub async fn uninstall(&self, tool_id: NetworkId) -> Result<(), ToolsError> {

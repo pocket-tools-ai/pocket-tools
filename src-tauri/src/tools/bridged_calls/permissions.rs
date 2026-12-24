@@ -49,10 +49,7 @@ pub enum CallTargets {
 )]
 pub enum PermissionsDecision {
     /// These are granted and the others denied.
-    Grant {
-        targets: Vec<NetworkId>,
-        preferred: Option<NetworkId>,
-    },
+    Grant { targets: Vec<NetworkId> },
     /// This one answers when only one should. It takes no permission from
     /// those that have it.
     Prefer { target: NetworkId },
@@ -116,21 +113,15 @@ impl Tools {
     ) -> BridgedCallPermissions {
         let caller_id = caller.network_id();
         let decided = self.decided_permissions(caller_id, definition.hash);
-        let mut targets = Vec::new();
-        for record in self.recorded() {
-            let tool_id = record.network_id;
-            if tool_id == caller_id {
-                continue;
-            }
-            // One whose files no longer make a tool has no functions.
-            let tool = self.get(tool_id).await;
-            if tool.is_ok_and(|tool| tool.function(&definition.hash).is_some()) {
-                targets.push(Target {
-                    tool_id,
-                    permission: decided.permissions.get(&tool_id).copied(),
-                });
-            }
-        }
+        let other_tools = self.tools_other_than(caller_id).await;
+        let targets: Vec<Target> = other_tools
+            .iter()
+            .filter(|tool| tool.function(&definition.hash).is_some())
+            .map(|tool| Target {
+                tool_id: tool.network_id(),
+                permission: decided.permissions.get(&tool.network_id()).copied(),
+            })
+            .collect();
         BridgedCallPermissions {
             caller: caller_id,
             caller_name: caller.name().to_string(),
@@ -181,14 +172,14 @@ impl Tools {
                 let denied: Vec<_> = others.filter(is_undecided).collect();
                 (vec![target], denied, Some(target))
             }
-            PermissionsDecision::Grant { targets, preferred } => {
+            PermissionsDecision::Grant { targets } => {
                 let mut denied = shown;
                 if targets.is_empty() {
                     // Also those gone, or they would be asked about again.
                     denied.extend(decided.granted());
                 }
                 denied.retain(|denied| !targets.contains(denied));
-                (targets, denied, preferred)
+                (targets, denied, None)
             }
         };
         let call = |target| BridgedCall {

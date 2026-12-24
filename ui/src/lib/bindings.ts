@@ -88,15 +88,26 @@ export const commands = {
 	 *  the coding model is sent first.
 	 */
 	attemptBegin: (editorId: string, asked: Asked, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Begun>>("attempt_begin", { editorId, asked }, options),
+	/**
+	 *  The person's other tools, and the functions each has and calls. In the
+	 *  commands after it, `other_tool` is one of them by its id, or nothing for
+	 *  the tool being edited.
+	 */
+	attemptListTools: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_tools", { editorId }, options),
 	/**  Every file of the tool, with its size. */
-	attemptListFiles: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_files", { editorId }, options),
-	attemptReadFile: (editorId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_file", { editorId, path }, options),
+	attemptListFiles: (editorId: string, otherTool: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_files", { editorId, otherTool }, options),
+	attemptReadFile: (editorId: string, otherTool: string | null, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_file", { editorId, otherTool, path }, options),
 	/**  Makes a blank tool a copy of a template. Resolves with its files. */
 	attemptStartFromTemplate: (editorId: string, template: Template, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_start_from_template", { editorId, template }, options),
-	attemptWriteFile: (editorId: string, path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_write_file", { editorId, path, contents }, options),
+	attemptWriteFile: (editorId: string, otherTool: string | null, path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_write_file", { editorId, otherTool, path, contents }, options),
 	/**  Replaces the one place `old` is in the file with `replacement`. */
-	attemptEditFile: (editorId: string, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, path, old, replacement }, options),
-	attemptDeleteFile: (editorId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_delete_file", { editorId, path }, options),
+	attemptEditFile: (editorId: string, otherTool: string | null, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, otherTool, path, old, replacement }, options),
+	attemptDeleteFile: (editorId: string, otherTool: string | null, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_delete_file", { editorId, otherTool, path }, options),
+	/**
+	 *  Runs the code of `functions/<function_name>/` on made-up data. Resolves with
+	 *  its output, for the coding model.
+	 */
+	attemptTryFunction: (editorId: string, otherTool: string | null, functionName: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_try_function", { editorId, otherTool, functionName, input }, options),
 	/**
 	 *  Runs every check a tool must pass on the attempt, with `page`, what the
 	 *  interface found when it rendered the attempt's files. Resolves with the
@@ -253,6 +264,12 @@ export type ChangeRequestInfo = {
 export type Changed = 
 /**  Which tools there are, or what one is called or looks like. */
 { kind: "installedTools" } | { kind: "tool"; toolId: string } | { kind: "toolVersions"; toolId: string } | { kind: "toolChangeRequests"; toolId: string } | { kind: "draft"; editorId: string };
+
+export type ChangedToolInfo = {
+	name: string,
+	/**  Someone else's gets a change request. */
+	isMine: boolean,
+};
 
 /**
  *  A shared tool, checked: waiting for the person to agree to install it, or
@@ -426,7 +443,7 @@ export type Permission = "granted" | "denied";
 /**  What the person decides of the targets they are shown. */
 export type PermissionsDecision = 
 /**  These are granted and the others denied. */
-{ kind: "grant"; targets: string[]; preferred: string | null } | 
+{ kind: "grant"; targets: string[] } | 
 /**
  *  This one answers when only one should. It takes no permission from
  *  those that have it.
@@ -469,6 +486,11 @@ export type ShownDraft = {
 	 *  changed, still for the coding agent to bring over.
 	 */
 	conflicts: string[],
+	/**
+	 *  The person's other tools that change with this one, for it to call
+	 *  their functions.
+	 */
+	changedTools: ChangedToolInfo[],
 };
 
 export type Target = {

@@ -9,7 +9,12 @@
 //! here: who is in each private topic is a list, a key bundle is any text,
 //! short-lived messages go nowhere, and blobs stay in memory.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    sync::Arc,
+    time::{Duration, Instant},
+};
 
 use serde_json::{Value, json};
 use tool::{
@@ -18,7 +23,7 @@ use tool::{
         Access, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member, NodeCall,
         NotStoredForPrivateTopic,
     },
-    functions::CallError,
+    functions::{CallError, OtherToolsError, ToolFunction},
 };
 use tool_node::NodeEvent;
 use tool_store::{
@@ -26,6 +31,9 @@ use tool_store::{
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
+
+/// How long the code of a function being tried may run.
+const TRIED_FUNCTION_LIMIT: Duration = Duration::from_secs(30);
 
 #[derive(thiserror::Error, Debug)]
 pub enum StandInError {
@@ -238,6 +246,32 @@ impl StandIn {
             .chain(members_of.map(NodeEvent::MembersChanged))
             .collect();
         Ok(Answered { value, events })
+    }
+
+    /// Runs the code of `function` on what is here, and gives its output.
+    pub fn try_function(
+        self,
+        function: &ToolFunction,
+        input: &Value,
+    ) -> Result<Value, StandInError> {
+        let stand_in = RefCell::new(self);
+        let node = |call: NodeCall| {
+            let answered = stand_in.borrow_mut().answer_now(call);
+            answered.map_err(|error| error.to_string())
+        };
+        let other_tools = |call: CallToOtherTools| {
+            let made_up = stand_in.borrow().call_made_up_tool(&call);
+            made_up.map_err(OtherToolsError::Failed)
+        };
+        let deadline = Instant::now() + TRIED_FUNCTION_LIMIT;
+        let executed = function
+            .execute(input, &node, &other_tools, deadline)
+            .map_err(|error| StandInError::Refused(error.to_string()))?;
+        for operation in executed.operations_to_create {
+            let create_operation = NodeCall::Host(operation.into());
+            stand_in.borrow_mut().answer_now(create_operation)?;
+        }
+        Ok(executed.output)
     }
 
     fn answer_now(&mut self, call: NodeCall) -> Result<Value, StandInError> {

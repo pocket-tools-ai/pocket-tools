@@ -22,8 +22,8 @@ use tool::{
     api::{Access, Member},
 };
 use tool_editor::{
-    Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request, StandIn, StandInError,
-    blank,
+    Answered, Attempt, AttemptError, ChangedTool, Conflict, Draft, INSTRUCTIONS, OtherTool,
+    Request, StandIn, StandInError, blank,
 };
 use tool_store::Database;
 
@@ -84,6 +84,17 @@ pub struct ShownDraft {
     /// The files a change request being tried and the newest version both
     /// changed, still for the coding agent to bring over.
     pub conflicts: Vec<String>,
+    /// The person's other tools that change with this one, for it to call
+    /// their functions.
+    pub changed_tools: Vec<ChangedToolInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedToolInfo {
+    pub name: String,
+    /// Someone else's gets a change request.
+    pub is_mine: bool,
 }
 
 /// What became of a draft when the person was done.
@@ -100,6 +111,15 @@ pub enum Finished {
     Requested,
     /// A change request the author tried: it is the tool's newest version.
     Accepted,
+}
+
+impl From<EditOutcome> for Finished {
+    fn from(outcome: EditOutcome) -> Self {
+        match outcome {
+            EditOutcome::Published => Finished::Published,
+            EditOutcome::Requested => Finished::Requested,
+        }
+    }
 }
 
 /// What the interface asks the coding agent.
@@ -211,6 +231,11 @@ impl Session {
         Some(dropped)
     }
 
+    /// The tool that is edited, also before it is one of this device's.
+    fn tool_id(&self) -> NetworkId {
+        locked(&self.draft).tool_id()
+    }
+
     /// Has the draft on show run on what the draft is now.
     async fn run_draft(&self) -> Result<(), EditorsError> {
         // The backend is held from before the draft is read, so whoever is
@@ -302,12 +327,20 @@ impl Editors {
                 .collect(),
             _ => Vec::new(),
         };
+        let changed_tools: Vec<_> = draft
+            .changed_tools()
+            .map(|changed| ChangedToolInfo {
+                name: changed.before().tool.name().to_string(),
+                is_mine: changed.before().is_mine,
+            })
+            .collect();
         Ok(ShownDraft {
             name: draft.name(),
             changed: draft.is_changed(),
             blank: draft.is_blank(),
             files: draft.files().hash(),
             conflicts,
+            changed_tools,
         })
     }
 
@@ -453,9 +486,19 @@ impl Editors {
 
     /// Begins what is asked of the coding agent, on a copy of the draft's
     /// files, in place of anything asked before that did not finish.
-    pub fn begin(&self, editor_id: &str, asked: Asked) -> Result<Begun, EditorsError> {
+    pub async fn begin(
+        &self,
+        tools: &Tools,
+        editor_id: &str,
+        asked: Asked,
+    ) -> Result<Begun, EditorsError> {
         let session = self.session(editor_id)?;
         session.drop_attempt();
+        let mut other_tools = Vec::new();
+        for tool in tools.tools_other_than(session.tool_id()).await {
+            let is_mine = tools.is_author(&tool)?;
+            other_tools.push(OtherTool { tool, is_mine });
+        }
         let draft = locked(&session.draft).clone();
         let resolved;
         let request = match (&asked, &session.edits) {
@@ -477,7 +520,7 @@ impl Editors {
             }
             (Asked::Description | Asked::Resolution, _) => return Err(not_trying_a_request()),
         };
-        let (attempt, opening) = Attempt::begin(&draft, request);
+        let (attempt, opening) = Attempt::begin(&draft, other_tools, request);
         let attempting = Attempting {
             attempt: tokio::sync::Mutex::new(attempt),
             dropped: CancellationToken::new(),
@@ -584,6 +627,8 @@ impl Editors {
         editor_id: &str,
     ) -> Result<Option<Finished>, EditorsError> {
         let session = self.session(editor_id)?;
+        // They go first: once the tool calls their functions, they have them.
+        let saved = self.save_changed_tools(tools, &session).await?;
         let draft = locked(&session.draft).clone();
         let finished = match &session.edits {
             Edits::Request { tool_id, tried, .. } => {
@@ -593,20 +638,81 @@ impl Editors {
                     .await?;
                 Some(Finished::Accepted)
             }
-            // Nothing to hand in, also when changes undid each other.
-            _ if !draft.is_changed() => None,
+            // Only others changed, or nothing did, also when changes undid
+            // each other.
+            _ if !draft.is_changed() => {
+                let one_is_the_persons = saved.contains(&EditOutcome::Published);
+                let outcome = if one_is_the_persons {
+                    Finished::Published
+                } else {
+                    Finished::Requested
+                };
+                (!saved.is_empty()).then_some(outcome)
+            }
             Edits::New => Some(Finished::Created {
                 tool_id: tools.install_made_here(draft.next_version()).await?,
             }),
             Edits::Own(tool_id) | Edits::Someone(tool_id) => {
-                Some(match tools.edit(*tool_id, draft.files().clone()).await? {
-                    EditOutcome::Published => Finished::Published,
-                    EditOutcome::Requested => Finished::Requested,
-                })
+                Some(tools.edit(*tool_id, draft.files().clone()).await?.into())
             }
         };
         self.discard(editor_id);
         Ok(finished)
+    }
+
+    /// Saves the other tools that change with the draft: one of the person's
+    /// gets a new version, someone else's a change request. Each is then out
+    /// of the draft, so that trying again after a failure does not save it
+    /// twice.
+    async fn save_changed_tools(
+        &self,
+        tools: &Tools,
+        session: &Session,
+    ) -> Result<Vec<EditOutcome>, EditorsError> {
+        let changed_tools: Vec<ChangedTool> =
+            locked(&session.draft).changed_tools().cloned().collect();
+        let mut outcomes = Vec::new();
+        for changed in changed_tools {
+            let tool_id = changed.before().tool.network_id();
+            let now = match tools.get(tool_id).await {
+                Ok(tool) => tool,
+                // Deleted since.
+                Err(ToolsError::UnknownTool(_)) => continue,
+                Err(error) => return Err(error.into()),
+            };
+            let merged = changed.merge_into(&now);
+            if !merged.conflicts.is_empty() {
+                let name = now.name();
+                let why = format!("{name} has changed since: ask for it again");
+                return Err(EditorsError::Refused(why));
+            }
+            outcomes.push(tools.edit(tool_id, merged.files).await?);
+            Arc::make_mut(&mut locked(&session.draft)).remove_changed_tool(&tool_id);
+        }
+        Ok(outcomes)
+    }
+
+    /// Runs the code of `functions/<function_name>/` as the attempt has it, in
+    /// the tool being edited or in `other_tool`, and gives its output. The
+    /// coding model reads it, so it runs on what the tool's scenarios write.
+    pub async fn try_function(
+        &self,
+        editor_id: &str,
+        other_tool: Option<NetworkId>,
+        function_name: &str,
+        input: Value,
+    ) -> Result<Value, EditorsError> {
+        let attempting = self.session(editor_id)?.attempting()?;
+        let next = attempting.attempt.lock().await.next_version(other_tool)?;
+        let tool = compiled(next).await?;
+        let Some(function) = tool.functions().get(function_name).cloned() else {
+            return Err(AttemptError::NoSuchFunction(function_name.to_string()).into());
+        };
+        let trying = off_the_runtime(move || {
+            Ok(StandIn::on_scenarios(tool)
+                .and_then(|stand_in| stand_in.try_function(&function, &input)))
+        });
+        Ok(trying.await??)
     }
 
     /// What the draft gets for calling other tools, which are never the
