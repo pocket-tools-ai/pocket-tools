@@ -151,9 +151,17 @@ export const commands = {
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),
 	/**
 	 *  A call through the tool API: a method's name and its arguments, as the
-	 *  tool made it.
+	 *  tool made it. The last two are what the person said of calls to other
+	 *  tools, which the interface keeps while the tool is open.
 	 */
-	toolCall: (target: Target, method: string, args: Value[], options?: InvokeOptions) => __TAURI_INVOKE<Value>("tool_call", { target, method, args }, options),
+	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], confirmedTarget: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, confirmedTarget }, options),
+	/**
+	 *  For each external function of the tool of which the person has decided
+	 *  something.
+	 */
+	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
+	/**  Keeps what the person decided of the targets they were shown. */
+	setBridgedCallPermissions: (caller: string, functionHash: string, shown: string[], decision: PermissionsDecision, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, functionHash, shown, decision }, options),
 	/**
 	 *  Answers `WhereInToolAsked` from the page of the tool on screen, with
 	 *  where in the tool it is.
@@ -198,6 +206,39 @@ export type Begun = {
 	opening: string,
 };
 
+/**
+ *  Who can answer a function that `caller` calls, and what the person has
+ *  decided of each.
+ */
+export type BridgedCallPermissions = {
+	caller: string,
+	callerName: string,
+	functionHash: string,
+	title: string,
+	readOnly: boolean,
+	/**  Whether it may change or delete what is there, not only add to it. */
+	destructive: boolean,
+	targets: Target[],
+	/**
+	 *  The one that answers when only one should. It may be one that can't
+	 *  any more.
+	 */
+	preferred: string | null,
+};
+
+/**
+ *  Where a call comes from: those of an open tool, of the draft on show in a
+ *  tool editor, or of the page a tool editor's check renders.
+ */
+export type CallOrigin = ({ tool: string }) & { editor?: never; render?: never } | ({ editor: string }) & { render?: never; tool?: never } | ({ render: string }) & { editor?: never; tool?: never };
+
+/**  How many of the targets granted a call goes to. */
+export type CallTargets = 
+/**  `callOne`: the preferred. */
+"one" | 
+/**  `callAll`. */
+"all";
+
 export type ChangeRequestInfo = {
 	hash: string,
 	timestamp: number,
@@ -236,6 +277,18 @@ export type Committed = {
 	changed: boolean,
 };
 
+/**  What only the person can decide, before the call can be made. */
+export type DecisionNeeded = 
+/**
+ *  Which tools may answer: kept with `set_bridged_call_permissions`, or
+ *  an `UndecidedCall` from then on.
+ */
+{ kind: "permissions"; permissions: BridgedCallPermissions; callTargets: CallTargets; 
+/**  Those it would go to as things are. */
+targetsToCall: string[] } | 
+/**  Whether `target` may do this now: if so, it is the `confirmed_target`. */
+{ kind: "confirmation"; title: string; target: string; targetName: string };
+
 /**  Whose draft an editor's is, which decides what being done makes of it. */
 export type EditorMode = 
 /**  A tool that begins here, from nothing. */
@@ -252,7 +305,7 @@ export type EditorMode =
  *  A draft in the tool editor receives none: nobody else is there.
  */
 export type EphemeralEvent = {
-	target: Target,
+	origin: CallOrigin,
 	message: EphemeralMessage,
 };
 
@@ -314,7 +367,7 @@ export type Member = {
  *  change.
  */
 export type MembersChangedEvent = {
-	target: Target,
+	origin: CallOrigin,
 	topicId: string,
 };
 
@@ -329,7 +382,7 @@ export type NewOperations = {
 
 /**  What the UI hears when a log of a tool on show has new operations. */
 export type NewOperationsEvent = {
-	target: Target,
+	origin: CallOrigin,
 } & NewOperations;
 
 export type Op = {
@@ -367,6 +420,18 @@ export type PageFinding = {
  *  it is not.
  */
 export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: never; nothingShowedIt?: never } | ({ didNotFinishWithin: number }) & { nothingShowedIt?: never; rendered?: never } | ({ nothingShowedIt: string }) & { didNotFinishWithin?: never; rendered?: never };
+
+export type Permission = "granted" | "denied";
+
+/**  What the person decides of the targets they are shown. */
+export type PermissionsDecision = 
+/**  These are granted and the others denied. */
+{ kind: "grant"; targets: string[]; preferred: string | null } | 
+/**
+ *  This one answers when only one should. It takes no permission from
+ *  those that have it.
+ */
+{ kind: "prefer"; target: string };
 
 /**  What the page showed once it had loaded and settled. */
 export type RenderReport = {
@@ -406,17 +471,22 @@ export type ShownDraft = {
 	conflicts: string[],
 };
 
-/**
- *  Whose calls these are: those of an open tool, of the draft on show in a
- *  tool editor, or of the page a tool editor's check renders.
- */
-export type Target = ({ tool: string }) & { editor?: never; render?: never } | ({ editor: string }) & { render?: never; tool?: never } | ({ render: string }) & { editor?: never; tool?: never };
+export type Target = {
+	toolId: string,
+	/**  None until the person decides. */
+	permission: Permission | null,
+};
 
 /**
  *  What a tool can be started as. The coding agent's `start_from_template`
  *  says what each suits.
  */
 export type Template = "app" | "game" | "page";
+
+/**  What a call through the tool API comes to. */
+export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never } | 
+/**  Nothing was done: once the person decides, the call is made again. */
+({ decisionNeeded: DecisionNeeded }) & { value?: never };
 
 /**  A tool's change requests, as this device is concerned with them. */
 export type ToolChangeRequests = {
@@ -444,6 +514,16 @@ export type TopicLog = {
 	logId: string,
 	author: string,
 	length: number,
+};
+
+/**
+ *  A call whose permissions the person was asked for, and left for later: it
+ *  goes to those it can as things are.
+ */
+export type UndecidedCall = {
+	caller: string,
+	functionHash: string,
+	callTargets: CallTargets,
 };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };

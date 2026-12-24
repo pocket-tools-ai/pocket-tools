@@ -1,4 +1,6 @@
-use tool::{Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic};
+use tool::{
+    Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic, functions::CallError,
+};
 use tool_store::{EphemeralRefusal, MAX_BLOB_BYTES, StoreError};
 
 pub type Cause = Box<dyn std::error::Error + Send + Sync>;
@@ -31,6 +33,8 @@ pub enum ToolNodeError {
     NotAKeyBundle,
     #[error("{0} is nobody's key")]
     NobodysKey(Author),
+    #[error("this device may only read in this private topic")]
+    MayNotWrite,
     #[error(
         "the short-lived message was not sent: only members who may write in a private topic can send in it"
     )]
@@ -50,6 +54,8 @@ pub enum ToolNodeError {
     BlobTooLarge,
     #[error("the tool's blobs could not be kept or fetched: it is not an encrypted blob")]
     NotAnEncryptedBlob,
+    #[error(transparent)]
+    Call(#[from] CallError),
     #[error(transparent)]
     Node(#[from] StoreError),
 }

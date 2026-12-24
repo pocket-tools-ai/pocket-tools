@@ -135,6 +135,24 @@ function toBase64(bytes) {
 }
 
 /**
+ * Calls the function that `external-functions/<name>.json` defines on one of
+ * the person's other tools, and resolves with what it returns. The app
+ * asks the person which may answer the first time, over the tool, so this can
+ * take as long as they do. What answers is what that tool has on this device
+ * now: call again for what changes. Rejects if the tool that answers fails,
+ * and if none does: no tool can, or the person lets none.
+ */
+export const callOne = (name, input = {}) => call('callOne', name, input);
+
+/**
+ * Calls it on every one of the person's other tools that can answer and that
+ * they let, and resolves with `{ tool: { id, name }, output }[]`, with `error`
+ * in place of `output` for one that failed, and empty if none answers. Only
+ * for what reads: what writes is called with `callOne`.
+ */
+export const callAll = (name, input = {}) => call('callAll', name, input);
+
+/**
  * Resolves with the id of the person using the tool: the `author` of the
  * operations they write, and their `member` id in private topics. The app
  * keeps no names or photos; a tool that shows them keeps its own. `null`

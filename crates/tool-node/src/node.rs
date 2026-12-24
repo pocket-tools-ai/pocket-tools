@@ -429,6 +429,12 @@ impl ToolNode {
     /// `limit`, closes anyway and the rest goes next time. Without a relay,
     /// closes at once.
     pub async fn close_once_delivered(&self, limit: Duration) {
+        self.deliver(limit).await;
+        self.close().await;
+    }
+
+    /// Resolves once there is nothing left to deliver, or after `limit`.
+    pub async fn deliver(&self, limit: Duration) {
         if let Some(relay) = &self.relay {
             let me = self.credentials.verifying_key();
             let deadline = tokio::time::Instant::now() + limit;
@@ -443,6 +449,5 @@ impl ToolNode {
                 }
             }
         }
-        self.close().await;
     }
 }

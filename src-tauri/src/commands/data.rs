@@ -1,6 +1,6 @@
 //! What a tool on show asks for through the tool API, answered from the
 //! tool's network or, for a tool editor's draft, from the editor's stand-in
-//! backend. Which calls there are is `tool_store::api`'s to say.
+//! backend. Which calls there are is `tool::api`'s to say.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -8,21 +8,24 @@ use tauri::{AppHandle, State};
 use tauri_specta::Event;
 
 use super::CommandError;
-use tool::{NetworkId, api::NewOperations};
+use tool::{
+    NetworkId,
+    api::{ApiCall, NewOperations},
+};
 use tool_editor::Answered;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
-use tool_store::{Call, StoreEvent};
+use tool_store::StoreEvent;
 
 use crate::{
     editors::{Editors, OfDraft},
-    tools::Tools,
+    tools::{BridgedCallError, CallingTool, DecisionNeeded, Tools, UndecidedCall},
 };
 
-/// Whose calls these are: those of an open tool, of the draft on show in a
+/// Where a call comes from: those of an open tool, of the draft on show in a
 /// tool editor, or of the page a tool editor's check renders.
 #[derive(Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub enum Target {
+pub enum CallOrigin {
     Tool(NetworkId),
     Editor(String),
     Render(String),
@@ -48,31 +51,70 @@ pub async fn close_tool(tools: State<'_, Tools>, tool_id: NetworkId) -> Result<(
     Ok(())
 }
 
+/// What a call through the tool API comes to.
+#[derive(Clone, Debug, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ToolCallAnswer {
+    Value(Value),
+    /// Nothing was done: once the person decides, the call is made again.
+    DecisionNeeded(Box<DecisionNeeded>),
+}
+
 /// A call through the tool API: a method's name and its arguments, as the
-/// tool made it.
+/// tool made it. The last two are what the person said of calls to other
+/// tools, which the interface keeps while the tool is open.
 #[tauri::command]
 #[specta::specta]
+#[expect(clippy::too_many_arguments, reason = "the interface names each")]
 pub async fn tool_call(
     app: AppHandle,
     tools: State<'_, Tools>,
     editors: State<'_, Editors>,
-    target: Target,
+    origin: CallOrigin,
     method: String,
     args: Vec<Value>,
-) -> Result<Value, CommandError> {
-    let call = Call::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
-    let (editor_id, stand_in) = match &target {
-        Target::Tool(tool_id) => return Ok(tools.node(*tool_id).await?.answer(call).await?),
-        Target::Editor(editor_id) => (editor_id, OfDraft::Shown),
-        Target::Render(editor_id) => (editor_id, OfDraft::Rendered),
+    left_undecided: Vec<UndecidedCall>,
+    confirmed_target: Option<NetworkId>,
+) -> Result<ToolCallAnswer, CommandError> {
+    let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
+    let (editor_id, stand_in) = match &origin {
+        CallOrigin::Tool(tool_id) => {
+            // Only one that is open calls.
+            let node = tools.node(*tool_id).await?;
+            let call = match call {
+                ApiCall::ToNode(call) => {
+                    return Ok(ToolCallAnswer::Value(node.answer(call).await?));
+                }
+                ApiCall::ToOtherTools(call) => call,
+            };
+            let tool = tools.get(*tool_id).await?;
+            let calling_tool =
+                CallingTool::from_page(&tools, tool, left_undecided, confirmed_target);
+            return match calling_tool.call(call).await {
+                Ok(value) => Ok(ToolCallAnswer::Value(value)),
+                Err(BridgedCallError::Failed(why)) => Err(why.as_str().into()),
+                Err(BridgedCallError::DecisionNeeded(needed)) => {
+                    Ok(ToolCallAnswer::DecisionNeeded(needed))
+                }
+            };
+        }
+        CallOrigin::Editor(editor_id) => (editor_id, OfDraft::Shown),
+        CallOrigin::Render(editor_id) => (editor_id, OfDraft::Rendered),
+    };
+    let call = match call {
+        ApiCall::ToNode(call) => call,
+        ApiCall::ToOtherTools(call) => {
+            let made_up = editors.call_made_up_tool(editor_id, stand_in, &call);
+            return Ok(ToolCallAnswer::Value(made_up.await?));
+        }
     };
     // Nobody else is in an editor's stand-in backend: what a tool's network
     // tells as it arrives is told here when the draft itself changes it.
     let Answered { value, events } = editors.answer(editor_id, stand_in, call).await?;
     for event in events {
-        emit_heard(&app, &target, event);
+        emit_heard(&app, &origin, event);
     }
-    Ok(value)
+    Ok(ToolCallAnswer::Value(value))
 }
 
 /// What the UI hears when a log of a tool on show has new operations.
@@ -80,7 +122,7 @@ pub async fn tool_call(
 #[serde(rename_all = "camelCase")]
 #[tauri_specta(event_name = "new-operations")]
 pub struct NewOperationsEvent {
-    target: Target,
+    origin: CallOrigin,
     #[serde(flatten)]
     new: NewOperations,
 }
@@ -91,7 +133,7 @@ pub struct NewOperationsEvent {
 #[serde(rename_all = "camelCase")]
 #[tauri_specta(event_name = "members-changed")]
 pub struct MembersChangedEvent {
-    target: Target,
+    origin: CallOrigin,
     topic_id: TopicId,
 }
 
@@ -101,18 +143,18 @@ pub struct MembersChangedEvent {
 #[serde(rename_all = "camelCase")]
 #[tauri_specta(event_name = "ephemeral-message")]
 pub struct EphemeralEvent {
-    target: Target,
+    origin: CallOrigin,
     message: EphemeralMessage,
 }
 
 /// Tells the UI what the network of an open tool, or an editor's stand-in
 /// backend, says, if a tool on show hears of it.
-pub fn emit_heard(app: &AppHandle, target: &Target, event: NodeEvent) {
-    let target = target.clone();
+pub fn emit_heard(app: &AppHandle, origin: &CallOrigin, event: NodeEvent) {
+    let origin = origin.clone();
     let _ = match event {
-        NodeEvent::Store(StoreEvent::LogGrew(new)) => NewOperationsEvent { target, new }.emit(app),
-        NodeEvent::MembersChanged(topic_id) => MembersChangedEvent { target, topic_id }.emit(app),
-        NodeEvent::EphemeralHeard(message) => EphemeralEvent { target, message }.emit(app),
+        NodeEvent::Store(StoreEvent::LogGrew(new)) => NewOperationsEvent { origin, new }.emit(app),
+        NodeEvent::MembersChanged(topic_id) => MembersChangedEvent { origin, topic_id }.emit(app),
+        NodeEvent::EphemeralHeard(message) => EphemeralEvent { origin, message }.emit(app),
         // A tool hears of an operation once it is valid, and of its
         // versions never: the UI reads the change requests as a live list.
         NodeEvent::Store(

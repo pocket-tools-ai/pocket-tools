@@ -4,14 +4,16 @@
 
 use std::{
     collections::HashMap,
+    io,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use tokio::{
     sync::{broadcast::error::RecvError, watch},
     task::JoinHandle,
 };
+use tokio_util::sync::CancellationToken;
 use tool::{NetworkId, Notification, OpHash, Tool};
 use tool_node::{NodeEvent, ToolNode, ToolNodeConfig, Update};
 use tool_store::StoreEvent;
@@ -52,7 +54,14 @@ struct Network {
     on_screen: bool,
     /// Handing what it published to the relay before closing: its databases
     /// are in use until it has.
-    leaving: Option<JoinHandle<()>>,
+    leaving: Option<Leaving>,
+}
+
+struct Leaving {
+    closing: JoinHandle<()>,
+    /// Someone waits for its databases: what is left to hand over goes the
+    /// next time.
+    wanted_again: CancellationToken,
 }
 
 struct OpenNetwork {
@@ -161,6 +170,25 @@ impl Tools {
         Ok(work(&node).await)
     }
 
+    /// As `with_node`, or nothing if the network is not open by `deadline`.
+    pub(super) async fn with_node_by<T>(
+        &self,
+        deadline: Instant,
+        tool: Arc<Tool>,
+        work: impl AsyncFnOnce(&ToolNode) -> T,
+    ) -> Result<Option<T>, ToolsError> {
+        // On its own: given up halfway, it would leave the network's
+        // databases in use with nobody knowing.
+        let tools = self.clone();
+        let opening = tokio::spawn(async move { tools.hold(&tool, Holder::Work).await });
+        let Ok(opened) = tokio::time::timeout_at(deadline.into(), opening).await else {
+            return Ok(None);
+        };
+        let (node, _working) =
+            opened.map_err(|error| ToolsError::Io(io::Error::other(error)))??;
+        Ok(Some(work(&node).await))
+    }
+
     /// The node of `tool`'s network, opened if it was not, and held open by
     /// `holder`: work holds it until what this gives for it is dropped. One
     /// open on other files closes first, once the work on it is done.
@@ -205,7 +233,8 @@ impl Tools {
                 }
                 None => {
                     if let Some(leaving) = it.leaving.take() {
-                        let _ = leaving.await;
+                        leaving.wanted_again.cancel();
+                        let _ = leaving.closing.await;
                     }
                     let dir = self.files.network_dir(network)?;
                     let credentials = self.files.credentials()?;
@@ -265,7 +294,7 @@ impl Tools {
             self.let_go(&mut it);
         }
         if let Some(leaving) = it.leaving.take() {
-            let _ = leaving.await;
+            let _ = leaving.closing.await;
         }
     }
 
@@ -279,7 +308,7 @@ impl Tools {
             if it.open.as_ref().is_some_and(OpenNetwork::unused_by_work) {
                 self.let_go(&mut it);
             }
-            leaving.extend(it.leaving.take());
+            leaving.extend(it.leaving.take().map(|leaving| leaving.closing));
         }
         let all_left = futures::future::join_all(leaving);
         if tokio::time::timeout(EXIT_LIMIT, all_left).await.is_err() {
@@ -303,17 +332,25 @@ impl Tools {
         };
         let has_relay = self.relays.is_some();
         let nodes_closed = self.nodes_closed.clone();
-        network.leaving = Some(tokio::spawn(async move {
+        let wanted_again = CancellationToken::new();
+        let hurried = wanted_again.clone();
+        let closing = tokio::spawn(async move {
             // Without a relay, there is nobody to deliver to.
             if has_relay {
-                open.node.close_once_delivered(DELIVERY_LIMIT).await;
-            } else {
-                open.node.close().await;
+                tokio::select! {
+                    () = open.node.deliver(DELIVERY_LIMIT) => {}
+                    () = hurried.cancelled() => {}
+                }
             }
+            open.node.close().await;
             // Only now: until it closes, it may still hear of change requests.
             open.listening.abort();
             nodes_closed.send_replace(());
-        }));
+        });
+        network.leaving = Some(Leaving {
+            closing,
+            wanted_again,
+        });
     }
 
     /// Everything `node` says, from the one stream it has, until the task

@@ -21,6 +21,8 @@ env:
   # Incremental builds don't carry over between runs; they only make the
   # cache bigger.
   CARGO_INCREMENTAL: "0"
+  # Nobody debugs here, and with it the build does not fit on the disk.
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   e2e:

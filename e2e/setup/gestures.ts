@@ -69,17 +69,28 @@ export async function openTool(app: App) {
 	await untilToolShown(app);
 }
 
-/** Does `use` inside the tool itself, as a person touching its screen, and
- * goes back to driving the launcher's window. */
-export async function inTool<T>(app: App, use: () => Promise<T>): Promise<T> {
+/** Does `use` in the tool's window, over the tool, and goes back to driving
+ * the launcher's. */
+export async function overTool<T>(app: App, use: () => Promise<T>): Promise<T> {
 	await app.browser.switchToWindow((await toolWindow(app))!);
-	await app.browser.switchFrame(app.$('tool-frame'));
 	try {
 		return await use();
 	} finally {
-		await app.browser.switchFrame(null);
 		await app.browser.switchToWindow(LAUNCHER_WINDOW);
 	}
+}
+
+/** Does `use` inside the tool itself, as a person touching its screen, and
+ * goes back to driving the launcher's window. */
+export async function inTool<T>(app: App, use: () => Promise<T>): Promise<T> {
+	return overTool(app, async () => {
+		await app.browser.switchFrame(app.$('tool-frame'));
+		try {
+			return await use();
+		} finally {
+			await app.browser.switchFrame(null);
+		}
+	});
 }
 
 /** Says yes when the app asks whether to install a shared tool. Someone's

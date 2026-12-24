@@ -16,6 +16,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
+use tool::api::{CallToOtherTools, NodeCall};
 use tool::{
     BundleHash, NetworkId, OpHash, Problem, Tool, ToolBundle,
     api::{Access, Member},
@@ -24,7 +25,7 @@ use tool_editor::{
     Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request, StandIn, StandInError,
     blank,
 };
-use tool_store::{Call, Database};
+use tool_store::Database;
 
 use crate::tools::{EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
 
@@ -608,13 +609,34 @@ impl Editors {
         Ok(finished)
     }
 
+    /// What the draft gets for calling other tools, which are never the
+    /// person's.
+    pub async fn call_made_up_tool(
+        &self,
+        editor_id: &str,
+        stand_in: OfDraft,
+        call: &CallToOtherTools,
+    ) -> Result<Value, EditorsError> {
+        let session = self.session(editor_id)?;
+        let answered = match stand_in {
+            OfDraft::Shown => session.backend.lock().await.call_made_up_tool(call),
+            OfDraft::Rendered => {
+                let attempting = session.attempting()?;
+                let rendered = session.rendered(&attempting).await?;
+                let (_, stand_in) = rendered.as_ref().expect("it was just made");
+                stand_in.call_made_up_tool(call)
+            }
+        };
+        answered.map_err(EditorsError::Refused)
+    }
+
     /// Answers a call through the tool API, from the editor's stand-in
     /// backend: the draft on show's, or the copy a render runs on.
     pub async fn answer(
         &self,
         editor_id: &str,
         stand_in: OfDraft,
-        call: Call,
+        call: NodeCall,
     ) -> Result<Answered, EditorsError> {
         let session = self.session(editor_id)?;
         let answered = match stand_in {

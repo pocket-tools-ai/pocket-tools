@@ -19,7 +19,12 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import { type ChangeRequestInfo, commands } from '../lib/bindings';
+	import { grantedOf, managePermissions } from '../lib/BridgedCallSheet.svelte';
+	import {
+		type ChangeRequestInfo,
+		type BridgedCallPermissions,
+		commands,
+	} from '../lib/bindings';
 	import { withPreloader } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
 	import { showEditor } from '../lib/show-editor';
@@ -44,6 +49,10 @@
 	const toolId = $derived(f7route.params.toolId);
 	const toolAbout = createQuery(() => toolQueries.about(toolId));
 	const changeRequests = createQuery(() => toolQueries.changeRequests(toolId));
+	const installed = createQuery(() => toolQueries.installed());
+	const callPermissions = createQuery(() =>
+		toolQueries.bridgedCallPermissions(toolId),
+	);
 	const tool = $derived(toolAbout.data);
 	const requests = $derived(changeRequests.data);
 
@@ -82,6 +91,13 @@
 				]
 			: [],
 	);
+
+	function namesOfGranted(permissions: BridgedCallPermissions) {
+		const names = grantedOf(permissions).map(
+			id => installed.data?.find(it => it.id === id)?.name,
+		);
+		return names.join(', ') || m.bridged_calls_nobody();
+	}
 
 	/** Opens the request in the tool editor, on the newest version. */
 	async function tryOut(request: ChangeRequestInfo) {
@@ -184,6 +200,22 @@
 					{/snippet}
 				</ListItem>
 			</List>
+		{/if}
+
+		{#if callPermissions.data?.length}
+			<BlockTitle>{m.bridged_calls_title()}</BlockTitle>
+			<List mediaList insetIos strongIos dividersIos>
+				{#each callPermissions.data as permissions (permissions.functionHash)}
+					<ListItem
+						link="#"
+						title={permissions.title}
+						text={namesOfGranted(permissions)}
+						data-testid="tool-manage-bridged-call"
+						onClick={() => managePermissions(permissions)}
+					/>
+				{/each}
+			</List>
+			<BlockFooter>{m.bridged_calls_hint()}</BlockFooter>
 		{/if}
 
 		<!-- Handlers go in as onClick: an onclick would also land on the list

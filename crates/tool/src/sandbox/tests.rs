@@ -9,6 +9,7 @@ use crate::{Author, OpHash, RulesHash, WrittenOp};
 const LIMITS: Limits = Limits {
     steps: 100,
     memory_bytes: 16 * 1024 * 1024,
+    deadline: None,
 };
 
 fn call(source: &str, function: &str, args: Value) -> Result<Value, SandboxError> {
@@ -180,6 +181,7 @@ fn hoarding_memory_runs_out_of_memory() {
     let limits = Limits {
         steps: 1_000_000,
         memory_bytes: 4 * 1024 * 1024,
+        deadline: None,
     };
     assert_eq!(
         call_with(source, "validate", json!({}), &NoContext, limits),
@@ -220,6 +222,7 @@ fn the_memory_budget_gives_the_same_verdict_every_run() {
                 let limits = Limits {
                     steps: 1_000_000,
                     memory_bytes: 100_000 + step * 50_000,
+                    deadline: None,
                 };
                 call_with(source, "validate", json!({}), &NoContext, limits).is_ok()
             })

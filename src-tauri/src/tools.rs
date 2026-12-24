@@ -1,3 +1,4 @@
+mod bridged_calls;
 mod change_requests;
 mod cloning;
 mod editing;
@@ -11,16 +12,20 @@ use std::{
 };
 
 use serde::Serialize;
-use tool::{Author, BlobHash, BundleError, Manifest, NetworkId, Tool, ToolError};
+use tool::{Author, BlobHash, BundleError, FunctionHash, Manifest, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
+pub use bridged_calls::{
+    BridgedCallError, BridgedCallPermissions, CallingTool, DecisionNeeded, PermissionsDecision,
+    UndecidedCall,
+};
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;
 pub use networks::{ToolEvent, ToolSaid};
 pub use versions::CheckedTool;
 
 use crate::{
-    app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
+    app_node::{AppNode, AppNodeError, DecidedPermissions, PersonalOp, ToolRecord},
     changed::Changed,
     filesystem::FileSystem,
     sharing::SharingError,
@@ -106,6 +111,7 @@ pub struct ToolInfo {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     records: Vec<ToolRecord>,
+    decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
     heard: HashMap<NetworkId, Heard>,
 }
 
@@ -132,6 +138,13 @@ impl Snapshot {
             let tool_id = tool_id.network_id;
             if record(self, tool_id) != record(before, tool_id) {
                 tell(Changed::Tool { tool_id });
+            }
+        }
+        let (now, then) = (&self.decided_permissions, &before.decided_permissions);
+        for call in now.keys().chain(then.keys()) {
+            if now.get(call) != then.get(call) {
+                let (caller, _) = *call;
+                tell(Changed::Tool { tool_id: caller });
             }
         }
         for &tool_id in self.heard.keys().chain(before.heard.keys()) {
@@ -271,6 +284,7 @@ impl Tools {
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             records: self.recorded(),
+            decided_permissions: self.node.personal().borrow().decided_permissions.clone(),
             heard: self.versions_heard.borrow().clone(),
         }
     }

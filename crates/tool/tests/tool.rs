@@ -315,3 +315,81 @@ fn a_notification_is_for_an_operation_type_the_rules_have() {
         }]
     );
 }
+
+mod functions {
+    use serde_json::json;
+    use tool::{
+        Problem, ProblemKind, ToolError,
+        testing::{TestTool, definition},
+    };
+
+    const SCRIPT: &str = "export function call() { return {}; }";
+
+    fn problems(tool: TestTool) -> Vec<Problem> {
+        let Err(ToolError(problems)) = tool.bundle().made_by_stand_in("the author").compile()
+        else {
+            panic!("it compiles");
+        };
+        problems
+    }
+
+    #[test]
+    fn a_tool_calls_the_function_another_has() {
+        let planned_meals = definition("planned-meals", json!({ "readOnlyHint": true }));
+        let meals = TestTool::new()
+            .function("planned-meals", &planned_meals, SCRIPT)
+            .compile();
+        let list = TestTool::new()
+            .external_function("meals", &planned_meals)
+            .compile();
+
+        let external_function = &list.external_functions()["meals"];
+        let function = meals.function(&external_function.hash).unwrap();
+        assert_eq!(function.definition, *external_function);
+        assert_eq!(list.function(&external_function.hash), None);
+    }
+
+    #[test]
+    fn a_function_has_its_code() {
+        let ask = definition("ask", json!({}));
+        let without_code = TestTool::new()
+            .function("ask", &ask, SCRIPT)
+            .without("functions/ask/index.js");
+        let found = problems(without_code);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].file, "functions/ask");
+        assert_eq!(found[0].kind, ProblemKind::IncompleteFunction);
+    }
+
+    #[test]
+    fn what_is_wrong_with_a_definition_is_told_once_where_it_is() {
+        let mut ask = definition("ask", json!({}));
+        ask["title"] = json!("");
+        let found = problems(TestTool::new().function("ask", &ask, SCRIPT));
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(found[0].file, "functions/ask/definition.json");
+        let found = problems(
+            TestTool::new()
+                .file("functions/ask/definition.json", "{")
+                .file("functions/ask/index.js", SCRIPT),
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        let found = problems(TestTool::new().external_function("ask", &ask));
+        assert_eq!(found[0].file, "external-functions/ask.json");
+    }
+
+    #[test]
+    fn a_tool_has_each_function_once() {
+        let ask = definition("ask", json!({}));
+        let twice =
+            TestTool::new()
+                .function("ask", &ask, SCRIPT)
+                .function("ask-again", &ask, SCRIPT);
+        let found = problems(twice);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert_eq!(
+            found[0].kind,
+            ProblemKind::FunctionRepeated("functions/ask".to_string())
+        );
+    }
+}

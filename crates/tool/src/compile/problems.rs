@@ -44,6 +44,14 @@ pub enum ProblemKind {
     NotAnSvg,
     #[error("not a valid JSON Schema: {0}")]
     InvalidSchema(String),
+    #[error("needs a title the person can read: one line of 80 characters or fewer")]
+    NotATitle,
+    #[error("has an {0} that is not of an object: its \"type\" must be \"object\"")]
+    NotAnObjectSchema(String),
+    #[error("needs both a definition.json and an index.js")]
+    IncompleteFunction,
+    #[error("has the same definition as {0}")]
+    FunctionRepeated(String),
     #[error("not valid JavaScript: {0}")]
     InvalidScript(String),
     #[error("does not export a function called {0}")]

@@ -1,6 +1,7 @@
 //! What the shell can ask of the app. Tools never reach these: they only talk
 //! to the shell, through the tool API.
 
+pub mod bridged_calls;
 pub mod data;
 pub mod editor;
 mod error;

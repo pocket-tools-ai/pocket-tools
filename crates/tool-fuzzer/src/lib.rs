@@ -267,16 +267,34 @@ fn fuzz_topic(
     note_unexercised(topic_type, rules, &tallies, findings);
 }
 
+/// A made-up value that fits: the first of the schema's own `examples` that
+/// does, or any.
+pub fn example_of(schema: &Schema) -> Option<Value> {
+    let examples = schema.json()["examples"].as_array().into_iter().flatten();
+    let mut fitting = examples.filter(|example| schema.check(example).is_ok());
+    if let Some(example) = fitting.next() {
+        return Some(example.clone());
+    }
+    if too_large(schema.json()) {
+        return None;
+    }
+    fitting_value(schema, &mut ChaCha8Rng::seed_from_u64(0))
+}
+
 fn fitting_payload(rules: &Rules, rng: &mut ChaCha8Rng) -> Option<Value> {
     if rules.too_large {
         return None;
     }
+    fitting_value(rules.schema, rng)
+}
+
+fn fitting_value(schema: &Schema, rng: &mut ChaCha8Rng) -> Option<Value> {
     for _ in 0..8 {
         // An error is the schema itself: one that requires itself forever, or
         // bounds no value fits. Trying again would not change it.
-        let payload = noson::generate(rules.schema.json(), rng).ok()?;
-        if rules.schema.check(&payload).is_ok() {
-            return Some(payload);
+        let value = noson::generate(schema.json(), rng).ok()?;
+        if schema.check(&value).is_ok() {
+            return Some(value);
         }
     }
     None

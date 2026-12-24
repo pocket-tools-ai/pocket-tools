@@ -102,6 +102,65 @@ document.getElementById('add').addEventListener('click', () => {
 draw();
 `;
 
+const definition = (
+	name: string,
+	title: string,
+	annotations: Record<string, boolean>,
+) =>
+	JSON.stringify({
+		name,
+		title,
+		description: title,
+		inputSchema: { type: 'object' },
+		outputSchema: { type: 'object' },
+		annotations,
+	});
+const LISTED_ITEMS = definition('listed-items', 'Què hi ha a la llista', {
+	readOnlyHint: true,
+});
+const NEW_ITEM = definition('new-item', 'Afegir a la llista', {
+	destructiveHint: false,
+});
+
+const LIST_ITEMS_SCRIPT = `export function call(input, ctx) {
+	const topic = ctx.topic('items');
+	const ops = ctx
+		.allLogsForTopic(topic)
+		.flatMap(log => ctx.getLog(topic, log.logId, 0, log.length));
+	return { items: ops.map(op => op.payload.text) };
+}
+`;
+
+const ADD_ITEM_SCRIPT = `export function call({ text }, ctx) {
+	ctx.createOperation(ctx.topic('items'), 'add-item', { text });
+	return {};
+}
+`;
+
+const ASKING_PAGE = `<!doctype html>
+<meta charset="utf-8" />
+<title>Receptes</title>
+<button id="add" type="button">Afegeix pa a la llista</button>
+<button id="read" type="button">Què hi ha a la llista?</button>
+<p id="answered"></p>
+<script type="module" src="app.js"></script>
+`;
+
+const ASKING_SCRIPT = `import { callAll, callOne } from './__api.js';
+
+function show(asking) {
+	asking
+		.catch(error => error.message)
+		.then(said => (document.getElementById('answered').textContent = said));
+}
+document.getElementById('add').addEventListener('click', () => {
+	show(callOne('new-item', { text: 'pa' }).then(() => 'Fet'));
+});
+document.getElementById('read').addEventListener('click', () => {
+	show(callAll('listed-items').then(results => results.flatMap(({ output }) => output.items).join(', ')));
+});
+`;
+
 /** What each fixture tool changes in a copy of the shopping list's files,
  * the only fixture tool kept whole. */
 const CHANGES = {
@@ -149,6 +208,20 @@ const CHANGES = {
 	'viewable-list': tool => {
 		write(tool, ui('index.html'), VIEWABLE_PAGE);
 		write(tool, ui('app.js'), VIEWABLE_SCRIPT);
+	},
+	// A list other tools can read and add to, and one that asks it to.
+	'answering-list': tool => {
+		write(tool, 'functions/listed-items/definition.json', LISTED_ITEMS);
+		write(tool, 'functions/listed-items/index.js', LIST_ITEMS_SCRIPT);
+		write(tool, 'functions/new-item/definition.json', NEW_ITEM);
+		write(tool, 'functions/new-item/index.js', ADD_ITEM_SCRIPT);
+	},
+	'asking-recipes': tool => {
+		rename(tool, 'Receptes');
+		write(tool, 'external-functions/listed-items.json', LISTED_ITEMS);
+		write(tool, 'external-functions/new-item.json', NEW_ITEM);
+		write(tool, ui('index.html'), ASKING_PAGE);
+		write(tool, ui('app.js'), ASKING_SCRIPT);
 	},
 } satisfies Record<string, (tool: string) => void>;
 

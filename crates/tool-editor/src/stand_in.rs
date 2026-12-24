@@ -13,13 +13,16 @@ use std::{collections::HashMap, sync::Arc};
 
 use serde_json::{Value, json};
 use tool::{
-    Author, BlobHash, Op, OpHash, Tool, TopicId,
-    api::{Access, Member, NotStoredForPrivateTopic},
+    Author, BlobHash, NetworkId, Op, OpHash, Tool, TopicId,
+    api::{
+        Access, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member, NodeCall,
+        NotStoredForPrivateTopic,
+    },
+    functions::CallError,
 };
 use tool_node::NodeEvent;
 use tool_store::{
-    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, ReceivedOp, StoreError, ToolStore,
-    Topic,
+    Database, EphemeralRefusal, MAX_BLOB_BYTES, ReceivedOp, StoreError, ToolStore, Topic,
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
@@ -157,6 +160,11 @@ impl StandIn {
         Ok(stand_in)
     }
 
+    /// The draft as it runs here.
+    pub fn tool(&self) -> &Arc<Tool> {
+        self.store.tool()
+    }
+
     /// A blob the tool stored in the editor, and what it said it is.
     pub fn blob(&self, hash: &BlobHash) -> Option<(Vec<u8>, String)> {
         let blob = self.blobs.get(hash)?;
@@ -191,11 +199,35 @@ impl StandIn {
         Ok(self.members.entry(*topic_id).or_default())
     }
 
+    /// What the draft gets for calling other tools, as one made-up tool answers:
+    /// none of the person's data in the others comes into an editor, where
+    /// the coding model could get to see it.
+    pub fn call_made_up_tool(&self, call: &CallToOtherTools) -> Result<Value, String> {
+        let definition = self.tool().external_function_called(call)?;
+        let (CallToOtherTools::CallOne { input, .. } | CallToOtherTools::CallAll { input, .. }) =
+            call;
+        definition
+            .input
+            .check(input)
+            .map_err(|mismatch| CallError::Input(mismatch).to_string())?;
+        let output = tool_fuzzer::example_of(&definition.output)
+            .ok_or("its outputSchema allows nothing that can be made up: give it examples")?;
+        if let CallToOtherTools::CallOne { .. } = call {
+            return Ok(output);
+        }
+        let tool = CalledTool {
+            id: NetworkId::of(b"made-up tool"),
+            name: "Exemple".to_string(),
+        };
+        let result = Ok(output);
+        Ok(json!([CalledToolResult { tool, result }]))
+    }
+
     /// Answers a call the draft makes through the tool API.
-    pub fn answer(&mut self, call: Call) -> Result<Answered, StandInError> {
+    pub fn answer(&mut self, call: NodeCall) -> Result<Answered, StandInError> {
         let mut heard = self.store.events();
         let members_of = match &call {
-            Call::Host(
+            NodeCall::Host(
                 HostCall::AddMember { topic_id, .. } | HostCall::RemoveMember { topic_id, .. },
             ) => Some(*topic_id),
             _ => None,
@@ -208,10 +240,10 @@ impl StandIn {
         Ok(Answered { value, events })
     }
 
-    fn answer_now(&mut self, call: Call) -> Result<Value, StandInError> {
+    fn answer_now(&mut self, call: NodeCall) -> Result<Value, StandInError> {
         let call = match call {
-            Call::Store(call) => return Ok(self.store.answer(call)?),
-            Call::Host(call) => call,
+            NodeCall::Store(call) => return Ok(self.store.answer_store_call(call)?),
+            NodeCall::Host(call) => call,
         };
         Ok(match call {
             HostCall::Me {} => json!(self.me),

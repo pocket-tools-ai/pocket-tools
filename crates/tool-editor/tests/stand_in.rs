@@ -1,10 +1,14 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tool::{Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId, testing::TestTool};
+use tool::api::{ApiCall, NodeCall};
+use tool::{
+    Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId,
+    testing::{TestTool, definition},
+};
 use tool_editor::{Draft, StandIn, blank};
 use tool_node::NodeEvent;
-use tool_store::{Call, Database, StoreEvent, ToolStore};
+use tool_store::{Database, StoreEvent, ToolStore};
 
 /// The person editing.
 fn me() -> Author {
@@ -18,10 +22,17 @@ fn anna() -> Author {
 const THEIR_SPACE: &str = "00000000000000000000000000000000000000000000000000000000000000a2";
 const NOWHERE: &str = "00000000000000000000000000000000000000000000000000000000000000a3";
 
+fn node_call(method: &str, args: &[Value]) -> Result<NodeCall, String> {
+    match ApiCall::parse(method, args)? {
+        ApiCall::ToNode(call) => Ok(call),
+        ApiCall::ToOtherTools(_) => panic!("{method} is not for the node"),
+    }
+}
+
 /// A call the draft on show makes, as its page does: a method's name and its
 /// arguments.
 fn call(stand_in: &mut StandIn, method: &str, args: &[Value]) -> Result<Value, String> {
-    let answered = stand_in.answer(Call::parse(method, args)?);
+    let answered = stand_in.answer(node_call(method, args)?);
     answered
         .map(|answered| answered.value)
         .map_err(|refusal| refusal.to_string())
@@ -307,7 +318,7 @@ fn each_call_tells_what_it_changed_as_a_tools_node_would() {
     let items = items_topic(&mut stand_in);
     let space = call(&mut stand_in, "createSpace", &[json!("secrets")]).unwrap();
     let mut changes = |method: &str, args: &[Value]| {
-        let call = Call::parse(method, args).unwrap();
+        let call = node_call(method, args).unwrap();
         stand_in.answer(call).unwrap().events
     };
 
@@ -463,4 +474,34 @@ fn a_private_topic_only_names_blobs_stored_for_it() {
     add_secret(&mut stand_in, &for_secrets).unwrap();
     let shown = stand_in.blob(&for_secrets.as_str().unwrap().parse().unwrap());
     assert_eq!(shown, Some((b"foto".to_vec(), "image/png".to_string())));
+}
+
+#[test]
+fn other_tools_answer_with_made_up_data_that_fits() {
+    let mut meals = definition("meals", json!({ "readOnlyHint": true }));
+    meals["inputSchema"] = json!({ "type": "object", "required": ["from"] });
+    let mut with_examples = definition("prices", json!({ "readOnlyHint": true }));
+    with_examples["outputSchema"]["examples"] = json!([{ "pa": 2 }]);
+    let files = TestTool::new()
+        .external_function("meals", &meals)
+        .external_function("prices", &with_examples)
+        .bundle();
+    let (stand_in, _) = made_just_now(files);
+    let answer = |method: &str, args: &[Value]| match ApiCall::parse(method, args) {
+        Ok(ApiCall::ToOtherTools(call)) => stand_in.call_made_up_tool(&call),
+        other => panic!("{method} is not for other tools: {other:?}"),
+    };
+
+    let one = answer("callOne", &[json!("meals"), json!({ "from": 1 })]).unwrap();
+    assert!(one.is_object(), "{one}");
+    let all = answer("callAll", &[json!("prices"), json!({})]).unwrap();
+    assert_eq!(all[0]["output"], json!({ "pa": 2 }));
+
+    let misshapen = answer("callOne", &[json!("meals"), json!({})]).unwrap_err();
+    assert!(misshapen.contains("input schema"), "{misshapen}");
+    let unknown = answer("callOne", &[json!("weather"), json!({})]).unwrap_err();
+    assert!(
+        unknown.contains("external-functions/weather.json"),
+        "{unknown}"
+    );
 }

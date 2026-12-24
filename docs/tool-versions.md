@@ -54,7 +54,8 @@ scenarios.json                           what its rules are meant to accept and 
 ui/...                                   the page: all its frame can load
 rules/topics/<type>/...                  what judges operations, the same for everyone
 notifications/<type>/<op>.js             how an operation shows as a notification
-mcp/                                     what other tools may ask it: nothing yet
+functions/<name>/                        what other tools can call
+external-functions/<name>.json           what it calls of other tools
 history/<rules hash>/topics/<type>/...   each earlier set of rules
 ```
 
@@ -70,8 +71,8 @@ history/<rules hash>/topics/<type>/...   each earlier set of rules
   (`<tool id>.icon/`).
 - The manifest says no hashes of the tool's parts: the bundle's own list
   has every file's already, and could not be contradicted.
-- A file anywhere else keeps the tool from compiling. `mcp/` has no use yet,
-  so a file there does too.
+- A file anywhere else keeps the tool from compiling.
+- How tools call each other is in [bridged-calls.md](bridged-calls.md).
 - In the code, only `ToolBundle` and what compiles it
   (`crates/tool/src/bundle/`) know where each file is. A compiled `Tool`
   answers with what the files mean, already checked: `tool.name()`,

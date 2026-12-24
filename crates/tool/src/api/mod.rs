@@ -1,9 +1,18 @@
-//! What a tool is answered through the tool API, as it reads it. The calls
-//! themselves are `tool_store::api`'s to say.
+//! The tool API: what a tool can call, and what it is answered, as it reads
+//! it.
+
+mod calls;
+
+pub use calls::{
+    ApiCall, Base64, CallToOtherTools, CreateOperationOptions, HostCall, NodeCall,
+    StoreBlobOptions, StoreCall,
+};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Author, BlobHash, LogId, Op, TopicId};
+use serde_json::Value;
+
+use crate::{Author, BlobHash, LogId, NetworkId, Op, TopicId};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -82,3 +91,55 @@ pub struct Member {
     "the blob {0} was not stored for this private topic: store it with storeBlob(bytes, mime, {{ topic }})"
 )]
 pub struct NotStoredForPrivateTopic(pub BlobHash);
+
+/// What `callAll` gives for each tool: `{ tool, output }` or
+/// `{ tool, error }`.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct CalledToolResult {
+    pub tool: CalledTool,
+    #[serde(flatten, with = "OutputOrError")]
+    pub result: Result<Value, String>,
+}
+
+/// What the caller is told of a tool it called.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct CalledTool {
+    pub id: NetworkId,
+    pub name: String,
+}
+
+/// A `Result` as JavaScript reads it.
+#[derive(Serialize)]
+#[serde(remote = "Result<Value, String>")]
+enum OutputOrError {
+    #[serde(rename = "output")]
+    Ok(Value),
+    #[serde(rename = "error")]
+    Err(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_result_has_an_output_or_an_error() {
+        let id = NetworkId::of(b"a list");
+        let as_json = |result| {
+            let name = "Compra".to_string();
+            let tool = CalledTool { id, name };
+            json!(CalledToolResult { tool, result })
+        };
+        let tool = json!({ "id": id, "name": "Compra" });
+        assert_eq!(
+            as_json(Ok(json!(["pa"]))),
+            json!({ "tool": tool, "output": ["pa"] })
+        );
+        assert_eq!(
+            as_json(Err("too slow".to_string())),
+            json!({ "tool": tool, "error": "too slow" })
+        );
+    }
+}

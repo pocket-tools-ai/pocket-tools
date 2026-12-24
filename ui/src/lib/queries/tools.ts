@@ -46,4 +46,11 @@ export const toolQueries = {
 			queryKey: keys.toolChangeRequests(toolId),
 			queryFn: () => commands.toolChangeRequests(toolId),
 		}),
+	bridgedCallPermissions: (toolId: string) =>
+		queryOptions({
+			queryKey: keys.bridgedCallPermissions(toolId),
+			queryFn: () => commands.getBridgedCallPermissions(toolId),
+			// Which tools can answer changes with any of them.
+			staleTime: 0,
+		}),
 };

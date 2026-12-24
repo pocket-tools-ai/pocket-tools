@@ -1,12 +1,11 @@
-pub(crate) mod sandbox;
-pub(crate) mod schema;
-
 use std::{borrow::Borrow, collections::BTreeMap, fmt};
 
-use sandbox::Script;
-
 use crate::{
-    Genesis, Icon, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle, TopicId,
+    FunctionHash, Genesis, Icon, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle,
+    TopicId,
+    api::CallToOtherTools,
+    functions::{FunctionDefinition, ToolFunction},
+    sandbox::Script,
 };
 
 // Group changes come from p2panda's own group rules, so a tool can react to
@@ -125,6 +124,8 @@ pub struct Tool {
     pub(crate) manifest: Manifest,
     pub(crate) icon: Icon,
     pub(crate) bundle: ToolBundle,
+    pub(crate) functions: BTreeMap<Name, ToolFunction>,
+    pub(crate) external_functions: BTreeMap<Name, FunctionDefinition>,
 }
 
 pub enum OpTypeLookup<'a> {
@@ -271,6 +272,40 @@ impl Tool {
 
     pub fn icon(&self) -> &Icon {
         &self.icon
+    }
+
+    /// What the person's other tools can call, by the name of its
+    /// folder in `functions/`.
+    pub fn functions(&self) -> &BTreeMap<Name, ToolFunction> {
+        &self.functions
+    }
+
+    pub fn function(&self, definition: &FunctionHash) -> Option<&ToolFunction> {
+        self.functions
+            .values()
+            .find(|function| function.definition.hash == *definition)
+    }
+
+    /// What it calls on the person's other tools, by the name its code calls
+    /// it by.
+    pub fn external_functions(&self) -> &BTreeMap<Name, FunctionDefinition> {
+        &self.external_functions
+    }
+
+    /// The external function that `call` calls; otherwise why it can't.
+    pub fn external_function_called(
+        &self,
+        call: &CallToOtherTools,
+    ) -> Result<&FunctionDefinition, String> {
+        let (CallToOtherTools::CallOne { name, .. } | CallToOtherTools::CallAll { name, .. }) =
+            call;
+        let Some(definition) = self.external_functions.get(name.as_str()) else {
+            return Err(format!("there is no external-functions/{name}.json"));
+        };
+        if matches!(call, CallToOtherTools::CallAll { .. }) && !definition.is_read_only() {
+            return Err("what writes is called on one tool, with callOne".into());
+        }
+        Ok(definition)
     }
 
     /// One of the files its page is made of, by its path there, such as

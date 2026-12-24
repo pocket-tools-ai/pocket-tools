@@ -1,18 +1,19 @@
 //! A tool's calls answered from its network, and from its store.
 
 use serde_json::{Value, json};
+use tool::api::{HostCall, NodeCall};
 use tool::{BlobHash, TopicId};
-use tool_store::{Call, Database, HostCall, StoreError, StoredBlob};
+use tool_store::{Database, StoreError, StoredBlob};
 
 use crate::{ShownBlob, SpaceTopic, ToolNode, ToolNodeError, ToolTopic};
 
 /// A tool names a topic by its id alone, private or not.
-enum Named {
+pub(crate) enum Named {
     Space(SpaceTopic),
     Topic(ToolTopic),
 }
 
-fn named(node: &ToolNode, topic_id: &TopicId) -> Result<Named, ToolNodeError> {
+pub(crate) fn named(node: &ToolNode, topic_id: &TopicId) -> Result<Named, ToolNodeError> {
     if let Some(space) = node.spaces.get(topic_id) {
         return Ok(Named::Space(space));
     }
@@ -81,10 +82,10 @@ impl ToolNode {
     }
 
     /// Answers a call the tool makes through the tool API.
-    pub async fn answer(&self, call: Call) -> Result<Value, ToolNodeError> {
+    pub async fn answer(&self, call: NodeCall) -> Result<Value, ToolNodeError> {
         let call = match call {
-            Call::Store(call) => return Ok(self.store.answer(call)?),
-            Call::Host(call) => call,
+            NodeCall::Store(call) => return Ok(self.store.answer_store_call(call)?),
+            NodeCall::Host(call) => call,
         };
         Ok(match call {
             HostCall::Me {} => json!(self.author()),

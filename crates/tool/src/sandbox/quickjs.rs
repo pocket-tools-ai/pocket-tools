@@ -1,18 +1,21 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    time::Instant,
 };
 
 use rquickjs::{
     Coerced, Context, Ctx, Error, Exception, Function, Module, Object, Runtime, WriteOptions,
     allocator::{Allocator, RustAllocator},
     context::intrinsic,
-    prelude::Opt,
+    prelude::{Opt, Rest},
 };
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::{InvalidReference, Limits, MAX_LOG_OPS, SandboxError, TopicContext, Unanswered};
+use super::{
+    AnswerMethod, InvalidReference, Limits, MAX_LOG_OPS, SandboxError, TopicContext, Unanswered,
+};
 use crate::OpHash;
 
 type CompileIntrinsics = (
@@ -125,6 +128,12 @@ pub(super) fn compile(source: &str) -> Result<Vec<u8>, SandboxError> {
     })
 }
 
+#[derive(Clone, Copy)]
+enum RanOutOf {
+    Steps,
+    Time,
+}
+
 /// Runs `body` in a fresh runtime held to `limits`, telling the limits
 /// running out apart from what the module threw.
 fn in_fresh_runtime<T>(
@@ -138,9 +147,9 @@ fn in_fresh_runtime<T>(
     let context = Context::custom::<CallIntrinsics>(&runtime)
         .map_err(|error| SandboxError::Threw(error.to_string()))?;
 
-    let ran_out_of_steps = Rc::new(Cell::new(false));
+    let ran_out_of = Rc::new(Cell::new(None));
     runtime.set_interrupt_handler(Some(Box::new({
-        let ran_out_of_steps = ran_out_of_steps.clone();
+        let ran_out_of = ran_out_of.clone();
         let stopped = stopped.clone();
         let mut steps_left = limits.steps;
         move || {
@@ -150,7 +159,14 @@ fn in_fresh_runtime<T>(
                 return true;
             }
             if steps_left == 0 {
-                ran_out_of_steps.set(true);
+                ran_out_of.set(Some(RanOutOf::Steps));
+                return true;
+            }
+            if limits
+                .deadline
+                .is_some_and(|deadline| deadline <= Instant::now())
+            {
+                ran_out_of.set(Some(RanOutOf::Time));
                 return true;
             }
             steps_left -= 1;
@@ -160,8 +176,10 @@ fn in_fresh_runtime<T>(
 
     context.with(|ctx| {
         body(&ctx).map_err(|error| {
-            if ran_out_of_steps.get() {
-                return SandboxError::OutOfSteps;
+            match ran_out_of.get() {
+                Some(RanOutOf::Steps) => return SandboxError::OutOfSteps,
+                Some(RanOutOf::Time) => return SandboxError::OutOfTime,
+                None => {}
             }
             if is_out_of_memory(&ctx, &error) {
                 return SandboxError::OutOfMemory;
@@ -184,16 +202,68 @@ pub(super) fn call(
     let context: &'static dyn TopicContext = unsafe { std::mem::transmute(context) };
     let stopped = Stopped::default();
     let returned = in_fresh_runtime(limits, &stopped, |ctx| {
-        run(ctx, bytecode, function, args, ctx_values, context, &stopped)
+        run(ctx, bytecode, function, args, |ctx| {
+            ctx_object(ctx, ctx_values, context, &stopped)
+        })
     });
     // Whatever the rule did after that lookup, it decided nothing.
     if let Some(unanswered) = stopped.take() {
         return Err(unanswered);
     }
-    Ok(returned.and_then(|returned| match returned {
-        Returned::Json(json) => Ok(json),
-        Returned::Promise => Err(SandboxError::Async(function.to_string())),
-    }))
+    Ok(returned.and_then(|returned| returned.json(function)))
+}
+
+pub(super) fn call_with_methods(
+    bytecode: &[u8],
+    function: &str,
+    args: &Value,
+    methods: &[&'static str],
+    answer: &AnswerMethod,
+    limits: Limits,
+) -> Result<Value, SandboxError> {
+    // SAFETY: as in `call`.
+    let answer: &'static AnswerMethod<'static> = unsafe { std::mem::transmute(answer) };
+    let returned = in_fresh_runtime(limits, &Stopped::default(), |ctx| {
+        run(ctx, bytecode, function, args, |ctx| {
+            let called = Object::new(ctx.clone())?;
+            for &method in methods {
+                called.set(method, passed_on(ctx, method, answer)?)?;
+            }
+            Ok(called)
+        })
+    })?;
+    returned.json(function)
+}
+
+/// A function that hands its arguments to `answer`, as JSON, and gives what
+/// it answers.
+fn passed_on<'js>(
+    ctx: &Ctx<'js>,
+    method: &'static str,
+    answer: &'static AnswerMethod<'static>,
+) -> rquickjs::Result<Function<'js>> {
+    Function::new(
+        ctx.clone(),
+        move |ctx: Ctx<'js>, given: Rest<rquickjs::Value<'js>>| {
+            let args = given
+                .0
+                .into_iter()
+                .map(|arg| json_of(&ctx, arg))
+                .collect::<rquickjs::Result<Vec<Value>>>()?;
+            match answer(method, args) {
+                Ok(answered) => ctx.json_parse(answered.to_string()),
+                Err(refusal) => Err(Exception::throw_message(&ctx, &refusal)),
+            }
+        },
+    )
+}
+
+/// `null` for what JSON has no way to say.
+fn json_of<'js>(ctx: &Ctx<'js>, value: rquickjs::Value<'js>) -> rquickjs::Result<Value> {
+    let Some(json) = ctx.json_stringify(value)? else {
+        return Ok(Value::Null);
+    };
+    serde_json::from_str(&json.to_string()?).map_err(|_| Error::Unknown)
 }
 
 /// Whether the module loads and exports `function`, without calling it.
@@ -241,31 +311,33 @@ fn run<'js>(
     bytecode: &[u8],
     function: &str,
     args: &Value,
-    ctx_values: &Map<String, Value>,
-    host: &'static dyn TopicContext,
-    stopped: &Stopped,
+    // Made once the module is evaluated: when each is made counts in what a
+    // rule may use, which must be the same on every device.
+    ctx_argument: impl FnOnce(&Ctx<'js>) -> rquickjs::Result<Object<'js>>,
 ) -> rquickjs::Result<Returned> {
     let module = evaluate(ctx, bytecode)?;
     let function: Function = module.get(function)?;
     let args = ctx.json_parse(args.to_string())?;
-    let lookups = ctx_object(ctx, ctx_values, host, stopped)?;
-    let returned: rquickjs::Value = function.call((args, lookups))?;
+    let returned: rquickjs::Value = function.call((args, ctx_argument(ctx)?))?;
     if is_thenable(&returned)? {
         return Ok(Returned::Promise);
     }
-
-    let Some(json) = ctx.json_stringify(returned)? else {
-        return Ok(Returned::Json(Value::Null));
-    };
-    serde_json::from_str(&json.to_string()?)
-        .map(Returned::Json)
-        .map_err(|_| Error::Unknown)
+    json_of(ctx, returned).map(Returned::Json)
 }
 
 enum Returned {
     Json(Value),
     // What it resolves to would only be known once the rule had stopped.
     Promise,
+}
+
+impl Returned {
+    fn json(self, function: &str) -> Result<Value, SandboxError> {
+        match self {
+            Returned::Json(json) => Ok(json),
+            Returned::Promise => Err(SandboxError::Async(function.to_string())),
+        }
+    }
 }
 
 fn is_thenable(returned: &rquickjs::Value<'_>) -> rquickjs::Result<bool> {

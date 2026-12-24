@@ -1,0 +1,170 @@
+# Bridged calls
+
+One of the person's tools can call another: Shopping list reads what Meals
+has planned this week, Recipes adds what is missing to Shopping list. Inside
+a tool it is just a call. For the app, which has all the tools, it is a
+**bridged call**: it finds who can answer, asks the person which may, and
+carries the call across.
+
+## The domain
+
+- A **function** is something of a tool that other tools can call: a folder in
+  its `functions/`, with its definition and its code.
+- The **definition** of a function is written as an MCP tool: its name, title
+  and description, the schemas of what goes in and what comes out, and
+  whether it reads, adds or changes.
+- An **external function** is one that a tool calls and others have. The tool
+  carries only its definition, in `external-functions/`.
+- A **bridged call** has a **caller**, a function and a **target**.
+- The person **grants** or **denies** each one its permission, and prefers a
+  target for when only one should answer.
+
+They are much like Supabase's Edge Functions, but they run on the phone, with
+no network. `functions/` is only for what other tools can call: code of the
+tool's own goes in `ui/`. A *tool* is always a whole Eines de Butxaca tool.
+What MCP calls a tool is a function here.
+
+```
+functions/planned-meals/definition.json   what it takes and what it gives
+functions/planned-meals/index.js          export function call(input, ctx) { return output; }
+external-functions/planned-meals.json     the same definition, in the tool that calls it
+```
+
+A caller finds its targets by the hash of the definition, taken from its JSON
+whatever its spacing and the order of its keys, so changing a word of it makes
+another function. Neither tool names the other. The names of the folder and
+of the file are each tool's own: they are what its code calls it by.
+
+## Calling
+
+A tool's page and the code in its `functions/` call the same way:
+
+```js
+await callOne('planned-meals', { from, to });   // what the function returns
+await callAll('planned-meals', { from, to });   // [{ tool: { id, name }, output }], and { tool, error } for one that failed
+```
+
+In `functions/` it is `ctx.callOne` and `ctx.callAll`, without `await`: that code
+is synchronous, as rules are.
+
+`callOne` is like calling any function: it gives what the function returns, or
+fails. It doesn't tell the caller which tool it was, which the person chose.
+
+A call ends in an answer or an error. If no tool answers, because none can or
+the person lets none, `callOne` fails and `callAll` gives an empty list. What
+the person was asked on the way is no business of the caller's.
+
+What goes in must fit the input schema and what comes out the output schema.
+A function that is not in `external-functions/` can't be called.
+
+## The code of a function
+
+`index.js` runs in the sandbox the rules run in: no network, no clock, nothing
+kept between calls. All it has is `ctx`: this tool's own data, with the names
+the page knows (`me`, `topic`, `listTopics`, `allLogsForTopic`, `getLog`,
+`getLogByTimestamp`), and `callOne` and `callAll`.
+
+The target need not be open. Its network is opened for a moment, and it
+answers from what this device has.
+
+## Functions that write
+
+`annotations` says what a function does, as in MCP, and the app holds the
+code to it:
+
+| `annotations` | What it does | Asks the person |
+| --- | --- | --- |
+| `"readOnlyHint": true` | Reads. Its `ctx` has no way to write | Once |
+| `"destructiveHint": false` | Adds | Once |
+| neither | Changes or deletes | Once, and again every time it runs |
+
+- `ctx.createOperation(topicId, type, payload)` publishes nothing yet. Once
+  the code returns, the app checks all it created against the tool's rules
+  and that this device may write in each topic, and publishes all or none.
+- They are the person's, signed with their key, as if they had written them
+  in that tool.
+- Only a page calls one, with `callOne`. The code in `functions/` can't: a call that
+  only reads never ends up writing somewhere else.
+
+## What the person decides
+
+Kept in their personal space, as operations:
+
+| Operation | Says |
+| --- | --- |
+| `GrantBridgedCallPermission` | This caller may have this target answer this function |
+| `DenyBridgedCallPermission` | It may not |
+| `SetPreferredBridgedCallTarget` | Of those granted, this target answers when only one should |
+
+Each has the caller, the function and the target, and the last one wins. A
+target with neither permission is not decided yet.
+
+One dialog asks for all of it, in the middle of a call, when there is
+something to decide:
+
+- a tool that can answer has no permission yet, granted or denied. All of
+  them the first time; later a new one, marked as such, and not ticked;
+- all of those granted are gone;
+- with `callOne`, several are granted and none is preferred, or the preferred
+  one can't answer any more. No other takes its place unasked.
+
+Closing the dialog decides nothing: the call goes only to those that can
+answer as things are, and it is not asked again until the tool is opened
+again. The decisions can be changed from the manage page of the caller, one
+by one, and which is preferred too.
+
+The dialog says that whoever has the caller could get to see what it reads:
+once data is inside a tool, nothing keeps its code from writing it where
+others see it. It says so for a function that writes too, which can also give
+something back.
+
+## How a call waits for the person
+
+It doesn't: nothing in the app waits. A call that needs the person to decide
+something does nothing, and answers what is needed (`DecisionNeeded`): the
+permissions, or a yes to a change. The interface asks them, and **makes the
+call again**, until it answers. To the page it is one call that takes a while.
+
+- **Permissions** are kept in the personal space, and the next call finds them
+  there. Those left undecided go with the calls that follow
+  (`left_undecided`), for as long as the tool is open.
+- **A yes** goes with that call only (`confirmed_target`).
+
+Making it again is safe because the code of a function changes nothing until
+it returns: what it creates is published only then. A decision needed by a
+call inside another stops all of it, even if the code catches what `callOne`
+throws.
+
+One call asks at a time: what the person says to one may settle the next.
+
+## In the tool editor
+
+A draft never calls the person's other tools. What they hold is theirs, and
+the coding model sees what a draft shows. So the editor's stand-in backend
+answers as one made-up tool would, with an output that fits the definition:
+the first of the `examples` in its output schema, or anything that fits. The
+person is asked nothing, and nothing is written.
+
+## Limits
+
+- A tool that is already answering is not called again further down the same
+  call, and calls go five deep at most.
+- A target has 30 seconds to answer, with what it calls on others and the time
+  its network takes to open. Publishing what it wrote is never cut short.
+- On the web, where a tool is only looked at, no tool answers.
+
+## Where the code is
+
+| Where | Its part |
+| --- | --- |
+| `crates/tool`, `api` | Every call a tool can make: `NodeCall`, for its own node, and `CallToOtherTools` |
+| `crates/tool`, `functions` | Functions, the hash of their definition, and executing a call: what its code may call, that what goes in and out fits, and holding back the operations it creates |
+| `crates/tool-node`, `execute_call` | Executing it on a tool's data, and publishing what it wrote |
+| `crates/tool-editor`, `stand_in` | The made-up answers a draft gets |
+| `src-tauri`, `tools/bridged_calls` | Carrying a call from one tool to another, and calls inside calls |
+| `src-tauri`, `tools/bridged_calls/permissions` | Which tools can answer, and which may |
+| `ui/src/lib/tool-api.ts` | Asking the person, and making the call again |
+
+`definition.json` is read with the `Tool` of `rmcp`, MCP's own library for Rust. The
+rest of that library is for talking to servers, which there are none of here.
+The hash is that of the JSON in its canonical form (RFC 8785).

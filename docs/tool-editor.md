@@ -113,11 +113,11 @@ tool's node writes and receives. Only what a store does not hold is made up
 beside it: who is in each private topic, key bundles, and the bytes of
 blobs.
 
-The tool API is written out once, in `tool_store::api`: the calls a tool
+The tool API is written out once, in `tool::api`: the calls a tool
 can make, by name, and what each takes, in order. A call is read from its
-name and arguments there (`Call::parse`), which is also where a malformed
+name and arguments there (`ApiCall::parse`), which is also where a malformed
 one is refused. The calls the store answers alone (`StoreCall`: the topics
-and their logs) are answered there too, the same for a tool's node and for
+and their logs) are answered by `ToolStore`, the same for a tool's node and for
 the stand-in backend. The rest (`HostCall`) take someone to write as and a
 network or its stand-in: `ToolNode::answer` and `StandIn::answer` each
 answer them. The app has one command for it, `tool_call`, aimed at a tool

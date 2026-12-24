@@ -130,8 +130,8 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             while let Some(tools::ToolEvent { tool_id, said }) = tool_events.recv().await {
                 match said {
                     tools::ToolSaid::Event(event) => {
-                        let target = commands::data::Target::Tool(tool_id);
-                        commands::data::emit_heard(&shown_in, &target, event)
+                        let origin = commands::data::CallOrigin::Tool(tool_id);
+                        commands::data::emit_heard(&shown_in, &origin, event)
                     }
                     tools::ToolSaid::Notification { hash, notification } => {
                         notifications::show(&shown_in, tool_id, &hash, notification).await
