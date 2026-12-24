@@ -148,6 +148,7 @@
 	"bridged_calls_hint": "El que aquesta eina demana a les altres. Toca'n una per canviar qui li respon.",
 	"editor_step_other_tools": "Mirant les altres eines…",
 	"editor_step_trying": "Provant-ho amb dades d'exemple…",
-	"editor_also_changes": "Perquè funcioni, també canvia {names}, per a tothom qui la té.",
-	"editor_also_suggests": "Perquè funcioni, també envia un canvi a qui ha fet {names}. No funcionarà fins que l'accepti."
+	"editor_also_changes": "Perquè funcioni, hi haurà canvis a {names}, per a tothom qui ho fa servir.",
+	"editor_also_suggests": "Perquè funcioni, també s'enviaran canvis als autors de {names}. No funcionarà del tot fins que els acceptin.",
+	"editor_save_other_tools_confirm": "Vols desar aquests canvis?"
 }

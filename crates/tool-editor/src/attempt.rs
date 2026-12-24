@@ -4,7 +4,7 @@
 
 use std::collections::BTreeSet;
 
-use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
+use tool::{NetworkId, Problem, ToolBundle, is_kept_by_the_app};
 
 use crate::{
     changed_tools::{ChangedTool, ChangedTools, OtherTool, still_to_make, with_changes},
@@ -12,6 +12,7 @@ use crate::{
     draft::{Began, Draft, own_files},
     merge::Conflict,
     naming::{Naming, renamed},
+    only_adds::{NotAnAddition, check_only_adds},
     render::PageShown,
     templates::{self, Template},
     text::{self, OwnPath, TextError},
@@ -63,14 +64,8 @@ pub enum AttemptError {
     TooHeavy(usize),
     #[error("{0} is not one of the person's other tools: list_tools says which there are")]
     NoSuchTool(NetworkId),
-    #[error(
-        "in another tool only new functions/<name>/ folders, scenarios.json and AGENTS.md can be written, not {0}"
-    )]
-    NotWhileEditingAnother(String),
-    #[error(
-        "that tool already has functions/{0}, and others may call it as it is: add another function beside it"
-    )]
-    AlreadyHasFunction(String),
+    #[error(transparent)]
+    NotAnAddition(#[from] NotAnAddition),
     #[error("there is no functions/{0} that works: check says what is wrong with it")]
     NoSuchFunction(String),
 }
@@ -106,26 +101,6 @@ fn shown(contents: Option<&Vec<u8>>) -> String {
     } else {
         format!("```\n{text}\n```")
     }
-}
-
-/// Refuses what can't be changed of `tool` while another is edited. It can
-/// be given functions it did not have, and what goes with them: how it says
-/// it is built, and what its rules are meant to accept. For the rest, it has
-/// an editor of its own.
-fn check_can_change_from_another(tool: &Tool, path: &str) -> Result<(), AttemptError> {
-    if path == "AGENTS.md" || path == "scenarios.json" {
-        return Ok(());
-    }
-    let in_functions = path.strip_prefix("functions/");
-    let Some((name, _)) = in_functions.and_then(|inside| inside.split_once('/')) else {
-        return Err(AttemptError::NotWhileEditingAnother(path.to_string()));
-    };
-    let folder = format!("functions/{name}/");
-    let mut had = tool.bundle().files().keys();
-    if had.any(|had| had.starts_with(&folder)) {
-        return Err(AttemptError::AlreadyHasFunction(name.to_string()));
-    }
-    Ok(())
 }
 
 /// Every file the model may see, one per line.
@@ -368,11 +343,12 @@ impl Attempt {
         change: impl FnOnce(&ToolBundle, &OwnPath) -> Result<ToolBundle, TextError>,
     ) -> Result<(), AttemptError> {
         self.refuse_in_a_question()?;
-        if let Some(tool_id) = other_tool {
-            check_can_change_from_another(&self.other_tool(tool_id)?.tool, path)?;
-        }
         let changed = change(self.files_of(other_tool)?, &OwnPath::parse(path)?)?;
         let changed = own_files(&changed);
+        if let Some(tool_id) = other_tool {
+            let before = self.other_tool(tool_id)?.tool.bundle();
+            check_only_adds(before, &changed, path)?;
+        }
         let bytes: usize = changed.files().values().map(Vec::len).sum();
         if bytes > MAX_DRAFT_BYTES {
             return Err(AttemptError::TooHeavy(bytes));

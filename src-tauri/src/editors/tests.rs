@@ -834,10 +834,7 @@ async fn another_tool_gets_the_function_that_the_edited_one_calls() {
         );
         // The rest of another tool is not for here.
         let elsewhere = attempt.edit_file(Some(compra), "ui/index.html", "Hola", "Adéu");
-        assert!(matches!(
-            elsewhere,
-            Err(AttemptError::NotWhileEditingAnother(_))
-        ));
+        assert!(matches!(elsewhere, Err(AttemptError::NotAnAddition(_))));
         call_the_list(attempt, compra).await
     });
     working.await.unwrap();
@@ -979,7 +976,7 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
     assert!(begun.opening.contains("\"Compra\" for this one is gone"));
     let again = editors.attempt(&editor, async |attempt| {
         let refused = call_the_list(attempt, compra).await;
-        assert!(matches!(refused, Err(AttemptError::AlreadyHasFunction(_))));
+        assert!(matches!(refused, Err(AttemptError::NotAnAddition(_))));
         call_the_list_as(attempt, compra, "items-of-the-list").await?;
         attempt.failing_check(nothing_wrong()).await
     });

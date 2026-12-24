@@ -502,6 +502,28 @@ mod other_tools {
         assert!(message.contains("2026-05-04"), "{message}");
     }
 
+    #[tokio::test]
+    async fn a_function_that_worked_and_fails_now_fails_the_check() {
+        let index = "functions/items/index.js";
+        let having = |script: &str| {
+            let items = definition("items", json!({}));
+            let tool = TestTool::new().name("Compra");
+            Draft::of(Arc::new(tool.function("items", &items, script).compile()))
+        };
+        let fails = "export function call() { return nothing.here; }";
+
+        let (mut attempt, _) = change(&having(SCRIPT), "canvia-la");
+        attempt.write_file(None, index, fails).unwrap();
+        let checked = report(&attempt.check(nothing_wrong()).await.unwrap());
+        assert_eq!(checked["problems"][0]["kind"], "function-fails");
+
+        // It did already: that is not this change's to fix.
+        let (mut attempt, _) = change(&having(fails), "canvia una altra cosa");
+        let checked = report(&attempt.check(nothing_wrong()).await.unwrap());
+        assert_eq!(checked["valid"], true);
+        assert_eq!(checked["notes"][0]["kind"], "function-fails");
+    }
+
     #[test]
     fn the_definition_the_instructions_show_works() {
         let shown = tool_editor::INSTRUCTIONS.split("```json").nth(1).unwrap();

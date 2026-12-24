@@ -336,7 +336,7 @@ impl Editors {
             .collect();
         Ok(ShownDraft {
             name: draft.name(),
-            changed: draft.is_changed() || !changed_tools.is_empty(),
+            changed: draft.is_changed(),
             blank: draft.is_blank(),
             files: draft.files().hash(),
             conflicts,

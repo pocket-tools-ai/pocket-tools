@@ -1,9 +1,15 @@
 import { type App, UI_TIMEOUT } from './app.ts';
 
 export async function openToolMenu(app: App) {
+	await openMenuOf(app, app.$('tool-tile'));
+}
+
+async function openMenuOf(
+	app: App,
+	tile: WebdriverIO.Element | ReturnType<App['$']>,
+) {
 	// The WebDriver server's right click sends no contextmenu event, which is
 	// what a right click opens the menu with.
-	const tile = await app.$('tool-tile');
 	await app.browser.execute(
 		tile =>
 			tile.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true })),
@@ -22,6 +28,16 @@ export const toolMenuItem = (app: App, action: ToolAction) =>
 export async function toolAction(app: App, action: ToolAction) {
 	await openToolMenu(app);
 	await toolMenuItem(app, action).click();
+}
+
+/** Opens the manage page of the tool of that name, of several. */
+export async function manageTool(app: App, name: string) {
+	for await (const tile of app.browser.$$('[data-testid="tool-tile"]')) {
+		if (!(await tile.getText()).includes(name)) continue;
+		await openMenuOf(app, tile);
+		return toolMenuItem(app, 'manage').click();
+	}
+	throw new Error(`there is no tool called ${name}`);
 }
 
 /** Taps the arrow at the top of the page, as a person does: the app keeps

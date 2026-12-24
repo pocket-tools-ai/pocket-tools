@@ -6,7 +6,12 @@
 use std::sync::Arc;
 
 use serde::Serialize;
-use tool::{Tool, ToolBundle, functions::FunctionDefinition, ui_path};
+use serde_json::Value;
+use tool::{
+    Tool, ToolBundle,
+    functions::{FunctionDefinition, ToolFunction},
+    ui_path,
+};
 use tool_fuzzer::{
     Finding, example_of,
     report::{self, Report},
@@ -15,7 +20,7 @@ use tool_fuzzer::{
 use crate::{
     changed_tools::{ChangedTools, OtherTool, with_changes},
     render::{PageFinding, PageShown},
-    stand_in::StandIn,
+    stand_in::{StandIn, StandInError},
 };
 
 /// The made-up operations are the same on every check, so a problem does not
@@ -75,7 +80,7 @@ pub(crate) async fn check(
     fold(report, page)
 }
 
-fn report_on(before: &Tool, next: ToolBundle) -> Report {
+fn report_on(before: &Arc<Tool>, next: ToolBundle) -> Report {
     let mut report = report::check(next.clone(), CHECK_SEED);
     if let Ok(tool) = next.compile() {
         run_functions(before, &Arc::new(tool), &mut report);
@@ -84,18 +89,14 @@ fn report_on(before: &Tool, next: ToolBundle) -> Report {
 }
 
 /// Calls each function once, with an example of what it takes, on what the
-/// tool's scenarios write. One the tool had already may be right to refuse a
-/// made-up input, and its definition should stay as it is: that is a note.
-fn run_functions(before: &Tool, tool: &Arc<Tool>, report: &mut Report) {
+/// tool's scenarios write. One that is new, or that worked `before`, must
+/// work. Any other may be right to refuse a made-up input: that is a note.
+fn run_functions(before: &Arc<Tool>, tool: &Arc<Tool>, report: &mut Report) {
     for (name, function) in tool.functions() {
         let Some(input) = example_of(&function.definition.input) else {
             continue;
         };
-        // Why the scenarios can't be played is in the report already.
-        let Ok(stand_in) = StandIn::on_scenarios(tool.clone()) else {
-            return;
-        };
-        let Err(why) = stand_in.try_function(function, &input) else {
+        let Err(why) = run_function(tool, function, &input) else {
             continue;
         };
         let failure = Finding::new(
@@ -103,12 +104,21 @@ fn run_functions(before: &Tool, tool: &Arc<Tool>, report: &mut Report) {
             format!("functions/{name}/index.js"),
             cut(&format!("called with {input}: {why}"), MAX_FINDING_CHARS),
         );
-        if before.function(&function.definition.hash).is_some() {
-            report.notes.push(failure);
-        } else {
+        let had = before.function(&function.definition.hash);
+        if had.is_none_or(|had| run_function(before, had, &input).is_ok()) {
             report.problems.push(failure);
+        } else {
+            report.notes.push(failure);
         }
     }
+}
+
+fn run_function(
+    tool: &Arc<Tool>,
+    function: &ToolFunction,
+    input: &Value,
+) -> Result<Value, StandInError> {
+    StandIn::on_scenarios(tool.clone())?.try_function(function, input)
 }
 
 fn problems_of_changed_tools(changed_tools: &ChangedTools) -> Vec<Finding> {

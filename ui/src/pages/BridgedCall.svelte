@@ -48,6 +48,9 @@
 	let granted = $derived(savedAsGranted.map(({ toolId }) => toolId));
 	let preferred = $derived(permissions?.preferred ?? null);
 	let saving = $state(false);
+	/** A switch keeps where it was moved to: they are drawn again when that
+	 * was not saved, so that none says what is not so. */
+	let timesNotSaved = $state(0);
 
 	const grantedTargets = $derived(
 		targets.filter(({ toolId }) => granted.includes(toolId)),
@@ -55,19 +58,20 @@
 
 	async function save(shown: string[], decision: PermissionsDecision) {
 		saving = true;
-		await orTellWhy(m.bridged_call_save_failed(), () =>
-			mutate(
+		const saved = await orTellWhy(m.bridged_call_save_failed(), async () => {
+			await mutate(
 				commands.setBridgedCallPermissions(
 					toolId,
 					functionHash,
 					shown,
 					decision,
 				),
-			),
-		);
-		// As it is now, saved or not.
+			);
+			return true;
+		});
 		granted = savedAsGranted.map(({ toolId }) => toolId);
 		preferred = permissions?.preferred ?? null;
+		if (!saved) timesNotSaved += 1;
 		saving = false;
 	}
 
@@ -97,50 +101,52 @@
 	<Navbar title={permissions?.title} backLink />
 
 	{#if permissions}
-		<BlockTitle>{m.bridged_call_targets()}</BlockTitle>
-		<List insetIos strongIos dividersIos>
-			{#each targets as { tool, toolId } (toolId)}
-				<ListItem title={tool?.name} data-testid="bridged-call-target">
-					{#snippet media()}
-						{#if tool?.iconUrl}<img
-								class="icon"
-								src={tool.iconUrl}
-								alt=""
-							/>{/if}
-					{/snippet}
-					{#snippet after()}
-						<Toggle
-							checked={granted.includes(toolId)}
-							disabled={saving}
-							onToggleChange={isGranted => setGranted(toolId, isGranted)}
-						/>
-					{/snippet}
-				</ListItem>
-			{/each}
-		</List>
-		<BlockFooter>
-			<BridgedCallHint
-				{permissions}
-				targetNames={grantedTargets.map(({ tool }) => tool?.name ?? '')}
-			/>
-		</BlockFooter>
-
-		{#if grantedTargets.length > 1}
-			<BlockTitle>{m.bridged_call_preferred()}</BlockTitle>
+		{#key timesNotSaved}
+			<BlockTitle>{m.bridged_call_targets()}</BlockTitle>
 			<List insetIos strongIos dividersIos>
-				{#each grantedTargets as { tool, toolId } (toolId)}
-					<ListItem
-						radio
-						name="preferred"
-						title={tool?.name}
-						checked={preferred === toolId}
-						disabled={saving}
-						onChange={() => prefer(toolId)}
-						data-testid="bridged-call-preferred"
-					/>
+				{#each targets as { tool, toolId } (toolId)}
+					<ListItem title={tool?.name} data-testid="bridged-call-target">
+						{#snippet media()}
+							{#if tool?.iconUrl}<img
+									class="icon"
+									src={tool.iconUrl}
+									alt=""
+								/>{/if}
+						{/snippet}
+						{#snippet after()}
+							<Toggle
+								checked={granted.includes(toolId)}
+								disabled={saving}
+								onToggleChange={isGranted => setGranted(toolId, isGranted)}
+							/>
+						{/snippet}
+					</ListItem>
 				{/each}
 			</List>
-		{/if}
+			<BlockFooter>
+				<BridgedCallHint
+					{permissions}
+					targetNames={grantedTargets.map(({ tool }) => tool?.name ?? '')}
+				/>
+			</BlockFooter>
+
+			{#if grantedTargets.length > 1}
+				<BlockTitle>{m.bridged_call_preferred()}</BlockTitle>
+				<List insetIos strongIos dividersIos>
+					{#each grantedTargets as { tool, toolId } (toolId)}
+						<ListItem
+							radio
+							name="preferred"
+							title={tool?.name}
+							checked={preferred === toolId}
+							disabled={saving}
+							onChange={() => prefer(toolId)}
+							data-testid="bridged-call-preferred"
+						/>
+					{/each}
+				</List>
+			{/if}
+		{/key}
 	{/if}
 </Page>
 
