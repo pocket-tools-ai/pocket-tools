@@ -51,6 +51,7 @@
 
 	import { escapeHtml } from './html';
 	import { m } from './paraglide/messages.js';
+	import { getLocale } from './paraglide/runtime.js';
 	import { toolQueries } from './queries/tools';
 
 	const installed = createQuery(() => toolQueries.installed());
@@ -84,6 +85,12 @@
 		answerers = undefined;
 		opened = true;
 	});
+
+	const chosenNames = $derived(
+		new Intl.ListFormat(getLocale()).format(
+			chosen.map(toolId => toolOf(toolId)?.name ?? ''),
+		),
+	);
 
 	function toggle(toolId: string) {
 		if (chosen.includes(toolId)) chosen = chosen.filter(id => id !== toolId);
@@ -173,9 +180,14 @@
 			{/each}
 		</List>
 		<BlockFooter>
-			{choice.effect === 'reads'
-				? m.connection_reads_hint({ asking: choice.askingName })
-				: m.connection_writes_hint()}
+			{#if choice.effect !== 'reads'}
+				{m.connection_writes_hint()}
+			{:else if chosen.length > 0}
+				{m.connection_reads_hint({
+					asking: choice.askingName,
+					answering: chosenNames,
+				})}
+			{/if}
 			{#if choice.effect === 'changes'}{m.connection_changes_hint()}{/if}
 		</BlockFooter>
 		<Block>

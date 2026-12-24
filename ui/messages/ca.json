@@ -130,7 +130,7 @@
 	"connection_reads": "{asking} vol llegir això d'altres eines teves. Quines li poden respondre?",
 	"connection_adds": "{asking} vol afegir coses en una altra eina teva. En quina?",
 	"connection_changes": "{asking} vol canviar o esborrar coses d'una altra eina teva. De quina?",
-	"connection_reads_hint": "Si altres persones tenen {asking}, l'eina els podria ensenyar el que llegeixi.",
+	"connection_reads_hint": "Compartiràs les dades de {answering} amb {asking}. Tothom que tingui {asking} les podria arribar a veure.",
 	"connection_writes_hint": "Ho farà en nom teu, i ho veurà tothom qui tingui l'eina que triïs.",
 	"connection_changes_hint": "T'ho preguntarà cada vegada.",
 	"connection_new": "Nova",
