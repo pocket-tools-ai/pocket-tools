@@ -299,12 +299,13 @@ Its tools:
   it, and posts what it found to the interface. The check that ends a
   request renders only when the attempt changed since the check last
   passed.
-- The rendered page's calls through the tool API reach a copy of the
-  editor's stand-in backend, made on the rules of the attempt's files, and
-  made again when they change: the draft on show still runs on the last
-  finished change, whose rules a change may be replacing. The copy has what
-  was written in the editor so far, and what the page writes as it loads
-  stays in it.
+- **The rendered page never has the person's data.** The coding model reads
+  what is on the screen and what the errors say, so the page runs on a
+  stand-in backend of its own (`StandIn::on_scenarios`), which starts with
+  what the draft's `scenarios.json` writes, in the topic everyone shares of
+  each type, and nothing else. It is made on the rules of the attempt's
+  files and made again when they change: the draft on show still runs on
+  the last finished change, whose rules a change may be replacing.
 - **Only a draft is checked so.** The fuzzer is the author's check on
   rules while they are written. A device plays a tool's scenarios once,
   before installing it; updating or opening it only compiles it, and it

@@ -668,11 +668,13 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     joan.close().await;
 }
 
+const MADE_UP: &str = r#"{ "items": [{ "type": "add-item", "payload": { "text": "exemple" } }] }"#;
+
 #[tokio::test(flavor = "multi_thread")]
-async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() {
+async fn a_render_never_has_the_persons_data() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list()).await;
+    let compra = marta.create(shopping_list().scenarios(MADE_UP)).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
     let editors = Editors::default();
@@ -706,14 +708,14 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
         .await
         .unwrap();
     let rendered = items_in(&editors, &editor, OfDraft::Rendered, topic).await;
-    assert_eq!(rendered, ["llet", "pomes"]);
+    assert_eq!(rendered, ["exemple", "llet"]);
     assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
 
-    // Files changed since are rendered on a copy of their own.
+    // Files changed since are rendered on data of their own.
     let renamed =
         async |attempt: &mut Attempt| attempt.edit_file("ui/index.html", "Llista", "Mercat");
     editors.attempt(&editor, renamed).await.unwrap();
     let rendered = items_in(&editors, &editor, OfDraft::Rendered, topic).await;
-    assert_eq!(rendered, ["pomes"]);
+    assert_eq!(rendered, ["exemple"]);
     marta.close().await;
 }
