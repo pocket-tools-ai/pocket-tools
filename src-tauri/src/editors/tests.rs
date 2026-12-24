@@ -957,7 +957,7 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
     marta.tools.edit(compra, function.bundle()).await.unwrap();
     let refused = editors.finish(&marta.tools, &editor).await;
     assert!(
-        matches!(refused, Err(EditorsError::Refused(_))),
+        matches!(refused, Err(EditorsError::ToolChangedSince(_))),
         "{refused:?}"
     );
 
@@ -991,5 +991,28 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
             .definition
             .is_read_only()
     );
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_draft_keeps_what_its_tool_got_since() {
+    let marta = Device::new(&MemRelay::default()).await;
+    let compra = marta.create(shopping_list()).await;
+    let editors = Editors::default();
+    let editor = editors.open(&marta.tools, compra).await.unwrap().editor_id;
+    editors.change(&marta.tools, &editor, retitle).await;
+
+    // Another tool's editor gave it a function, and its title changed too.
+    let items = definition("items", json!({ "readOnlyHint": true }));
+    let since = shopping_list()
+        .function("items", &items, LISTS_ITEMS)
+        .ui("index.html", "<h1>Mercat</h1>");
+    marta.tools.edit(compra, since.bundle()).await.unwrap();
+
+    let finished = editors.finish(&marta.tools, &editor).await.unwrap();
+    assert_eq!(finished, Some(Finished::Published));
+    let list = marta.tools.get(compra).await.unwrap();
+    assert_eq!(list.functions().len(), 1);
+    assert_eq!(list.ui_file("index.html").unwrap(), b"<h1>Llista</h1>");
     marta.close().await;
 }

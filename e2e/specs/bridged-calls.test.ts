@@ -1,9 +1,11 @@
+import assert from 'node:assert/strict';
 import { describe } from 'node:test';
 
 import type { App } from '../setup/app.ts';
 import { temporaryDevices } from '../setup/devices.ts';
 import {
 	agreeToInstall,
+	dialog,
 	inTool,
 	leaveTool,
 	manageTool,
@@ -102,5 +104,15 @@ describe('a tool that calls another', () => {
 		await touchListSwitch();
 		await tap('#read');
 		await untilAnswered('pa, pa');
+	});
+
+	step('says it still may when taking that back is not saved', async () => {
+		await marta.browser.execute(() =>
+			window.toolApiForTests.failToSavePermissions(),
+		);
+		await listSwitch().click();
+		await dialog(marta).waitForDisplayed();
+		await dialog(marta).$('.dialog-button').click();
+		assert.equal(await listSwitch().$('input').isSelected(), true);
 	});
 });

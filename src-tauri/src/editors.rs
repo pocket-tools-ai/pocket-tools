@@ -39,6 +39,9 @@ pub enum EditorsError {
     Stopped,
     #[error("{0}")]
     Refused(String),
+    /// Another tool that changes with the draft, by its name.
+    #[error("{0} has changed since: ask for it again")]
+    ToolChangedSince(String),
     #[error(transparent)]
     Attempt(#[from] AttemptError),
     #[error(transparent)]
@@ -653,7 +656,8 @@ impl Editors {
                 tool_id: tools.install_made_here(draft.next_version()).await?,
             }),
             Edits::Own(tool_id) | Edits::Someone(tool_id) => {
-                Some(tools.edit(*tool_id, draft.files().clone()).await?.into())
+                let files = draft.files_on(&*tools.get(*tool_id).await?);
+                Some(tools.edit(*tool_id, files).await?.into())
             }
         };
         self.discard(editor_id);
@@ -682,9 +686,7 @@ impl Editors {
             };
             let merged = changed.merge_into(&now);
             if !merged.conflicts.is_empty() {
-                let name = now.name();
-                let why = format!("{name} has changed since: ask for it again");
-                return Err(EditorsError::Refused(why));
+                return Err(EditorsError::ToolChangedSince(now.name().to_string()));
             }
             outcomes.push(tools.edit(tool_id, merged.files).await?);
             Arc::make_mut(&mut locked(&session.draft)).remove_changed_tool(&tool_id);

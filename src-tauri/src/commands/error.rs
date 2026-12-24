@@ -16,6 +16,9 @@ pub enum CommandError {
     Refused(String),
     /// Something on this device or on the way to another did not work.
     Failed(String),
+    /// The message is the name of another tool that would change with the
+    /// draft, and that itself changed since: the person can ask for it again.
+    ToolChangedSince(String),
 }
 
 fn told(kind: fn(String) -> CommandError, error: impl Display) -> CommandError {
@@ -47,6 +50,7 @@ impl From<EditorsError> for CommandError {
     fn from(error: EditorsError) -> Self {
         match error {
             EditorsError::Tools(error) => error.into(),
+            EditorsError::ToolChangedSince(name) => told(CommandError::ToolChangedSince, name),
             error => told(CommandError::Refused, error),
         }
     }

@@ -18,6 +18,29 @@ export async function orTellWhy<T>(
 	}
 }
 
+interface OpenDialog {
+	on(event: 'closed', handler: () => void): unknown;
+	close(): unknown;
+}
+
+/** Calls `leave` once: when the dialog closes, which Android's back button
+ * does with no answer, or when what this returns is called, which also takes
+ * away one that still waits for another dialog to close. */
+export function onceLeft(dialog: OpenDialog, leave: () => void): () => void {
+	let hasLeft = false;
+	const leaveOnce = () => {
+		if (!hasLeft) leave();
+		hasLeft = true;
+	};
+	dialog.on('closed', leaveOnce);
+	return () => {
+		// Once closed there is nothing left of it.
+		if (hasLeft) return;
+		dialog.close();
+		leaveOnce();
+	};
+}
+
 /** As `orTellWhy`, saying `text` over everything while `work` runs: for
  * what takes long enough to be waited for. */
 export async function withPreloader<T>(

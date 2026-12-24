@@ -287,7 +287,12 @@ export type CommandError =
 /**  What was asked can't be done, as it is now. */
 { kind: "refused"; message: string } | 
 /**  Something on this device or on the way to another did not work. */
-{ kind: "failed"; message: string };
+{ kind: "failed"; message: string } | 
+/**
+ *  The message is the name of another tool that would change with the
+ *  draft, and that itself changed since: the person can ask for it again.
+ */
+{ kind: "toolChangedSince"; message: string };
 
 export type Committed = {
 	/**  Whether the draft is other than before. */

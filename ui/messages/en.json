@@ -150,5 +150,6 @@
 	"editor_step_trying": "Trying it on example data…",
 	"editor_also_changes": "For it to work, {names} will change too, for everyone who uses it.",
 	"editor_also_suggests": "For it to work, changes will also be sent to the authors of {names}. It won't fully work until they accept them.",
-	"editor_save_other_tools_confirm": "Save these changes?"
+	"editor_save_other_tools_confirm": "Save these changes?",
+	"editor_tool_changed_since": "“{name}” has changed in the meantime. Ask for the change again, then save."
 }
