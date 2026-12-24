@@ -2,21 +2,30 @@
 //! notification comes in: only the tool knows, and it tells only the page
 //! that frames it.
 
-use std::time::Duration;
+use std::{
+    collections::HashMap,
+    sync::{
+        Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
+    time::Duration,
+};
 
 use serde::Serialize;
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{AppHandle, EventTarget, WebviewWindow};
+use tauri_specta::Event;
+use tokio::sync::oneshot;
 use tool::NetworkId;
-
-use crate::pending_questions::PendingQuestions;
 
 /// Only a page of the tool the person can see answers: past this, nobody
 /// is looking at the tool, and the notification shows.
 const ANSWERED_WITHIN: Duration = Duration::from_millis(500);
 
-/// Answered with the route on screen.
 #[derive(Default)]
-pub struct AskingWhere(pub PendingQuestions<String>);
+pub struct AskingWhere {
+    last_asked: AtomicU32,
+    waiting: Mutex<HashMap<u32, oneshot::Sender<String>>>,
+}
 
 /// The window is asked where in `tool_id` the person is, and answers with
 /// `here_in_tool` and the same `asked`.
@@ -36,11 +45,30 @@ impl AskingWhere {
         window: &WebviewWindow,
         tool_id: NetworkId,
     ) -> Option<String> {
-        let AskingWhere(asking) = self;
-        let asked = asking.ask(app, window.label(), |asked| WhereInToolAsked {
-            asked,
-            tool_id,
-        });
-        tokio::time::timeout(ANSWERED_WITHIN, asked).await.ok()?
+        let asked = self.last_asked.fetch_add(1, Ordering::Relaxed);
+        let (answer, answered) = oneshot::channel();
+        self.waiting_now().insert(asked, answer);
+        let target = EventTarget::webview_window(window.label());
+        let route = match (WhereInToolAsked { asked, tool_id }).emit_to(app, target) {
+            Ok(()) => tokio::time::timeout(ANSWERED_WITHIN, answered)
+                .await
+                .ok()
+                .and_then(Result::ok),
+            Err(_) => None,
+        };
+        self.waiting_now().remove(&asked);
+        route
+    }
+
+    pub fn answer(&self, asked: u32, route: String) {
+        if let Some(answer) = self.waiting_now().remove(&asked) {
+            let _ = answer.send(route);
+        }
+    }
+
+    fn waiting_now(&self) -> std::sync::MutexGuard<'_, HashMap<u32, oneshot::Sender<String>>> {
+        self.waiting
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 }

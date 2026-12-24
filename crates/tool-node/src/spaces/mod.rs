@@ -313,6 +313,15 @@ impl SpaceTopic {
         publish_and_take_in(&spaces.store, &id, &envelope, take_in_envelope, publishing).await
     }
 
+    /// Whether what this device publishes here would be accepted.
+    pub(crate) fn check_may_write(&self) -> Result<(), ToolNodeError> {
+        self.open.space.joined()?;
+        if !self.open.space.may_write(&self.spaces.me) {
+            return Err(ToolNodeError::MayNotWrite);
+        }
+        Ok(())
+    }
+
     /// Sends a short-lived message to whoever has the tool open on the
     /// topic: only members who may write in it can.
     pub async fn send_ephemeral(

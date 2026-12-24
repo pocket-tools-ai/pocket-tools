@@ -1,6 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    time::Instant,
 };
 
 use rquickjs::{
@@ -127,6 +128,12 @@ pub(super) fn compile(source: &str) -> Result<Vec<u8>, SandboxError> {
     })
 }
 
+#[derive(Clone, Copy)]
+enum RanOutOf {
+    Steps,
+    Time,
+}
+
 /// Runs `body` in a fresh runtime held to `limits`, telling the limits
 /// running out apart from what the module threw.
 fn in_fresh_runtime<T>(
@@ -140,9 +147,9 @@ fn in_fresh_runtime<T>(
     let context = Context::custom::<CallIntrinsics>(&runtime)
         .map_err(|error| SandboxError::Threw(error.to_string()))?;
 
-    let ran_out_of_steps = Rc::new(Cell::new(false));
+    let ran_out_of = Rc::new(Cell::new(None));
     runtime.set_interrupt_handler(Some(Box::new({
-        let ran_out_of_steps = ran_out_of_steps.clone();
+        let ran_out_of = ran_out_of.clone();
         let stopped = stopped.clone();
         let mut steps_left = limits.steps;
         move || {
@@ -152,7 +159,14 @@ fn in_fresh_runtime<T>(
                 return true;
             }
             if steps_left == 0 {
-                ran_out_of_steps.set(true);
+                ran_out_of.set(Some(RanOutOf::Steps));
+                return true;
+            }
+            if limits
+                .deadline
+                .is_some_and(|deadline| deadline <= Instant::now())
+            {
+                ran_out_of.set(Some(RanOutOf::Time));
                 return true;
             }
             steps_left -= 1;
@@ -162,8 +176,10 @@ fn in_fresh_runtime<T>(
 
     context.with(|ctx| {
         body(&ctx).map_err(|error| {
-            if ran_out_of_steps.get() {
-                return SandboxError::OutOfSteps;
+            match ran_out_of.get() {
+                Some(RanOutOf::Steps) => return SandboxError::OutOfSteps,
+                Some(RanOutOf::Time) => return SandboxError::OutOfTime,
+                None => {}
             }
             if is_out_of_memory(&ctx, &error) {
                 return SandboxError::OutOfMemory;

@@ -7,20 +7,8 @@ use tool::{FunctionHash, NetworkId};
 use super::{CommandError, changing_tools};
 use crate::{
     changed::Mutated,
-    paused_bridged_calls::PausedBridgedCalls,
-    tools::{BridgedCallPermissions, PermissionsDecision, ResumedWith, Tools},
+    tools::{BridgedCallPermissions, PermissionsDecision, Tools},
 };
-
-/// Ends the pause that `BridgedCallPaused` told of.
-#[tauri::command]
-#[specta::specta]
-pub fn resume_bridged_call(
-    paused: State<'_, PausedBridgedCalls>,
-    pause_id: u32,
-    resumed_with: ResumedWith,
-) {
-    paused.resume(pause_id, resumed_with);
-}
 
 /// For each external function of the tool of which the person has decided
 /// something.

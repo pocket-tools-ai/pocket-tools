@@ -10,9 +10,7 @@ mod logging;
 mod notifications;
 mod opened;
 mod opened_files;
-mod paused_bridged_calls;
 mod pending_installs;
-mod pending_questions;
 mod sharing;
 mod tool_protocol;
 mod tool_scheme;
@@ -114,7 +112,6 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     );
     app.manage(pending_installs::PendingInstalls::default());
     app.manage(notifications::AskingWhere::default());
-    app.manage(paused_bridged_calls::PausedBridgedCalls::default());
     #[cfg(target_os = "linux")]
     app.manage(voice_sound::VoiceSound::default());
     #[cfg(desktop)]
@@ -212,7 +209,6 @@ pub fn run() {
     let invoke_handler = bindings::invoke_handler(&bindings);
     builder
         .manage(waiting)
-        .on_window_event(paused_bridged_calls::on_window_event)
         .plugin(tauri_plugin_fs::init())
         // The tool editor's coding agent calls the agent gateway from the
         // launcher's window, past what a webview may fetch.

@@ -1,0 +1,116 @@
+// A tool's call to others that the person has to decide something of: it is
+// made again once they have, and they are asked no more than needed.
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+
+import { type DecisionNeeded, commands } from '../src/lib/bindings.ts';
+import { type Person, ToolApi } from '../src/lib/tool-api.ts';
+
+const needsPermissions = (caller = 'recipes'): DecisionNeeded => ({
+	kind: 'permissions',
+	permissions: {
+		caller,
+		callerName: 'Receptes',
+		functionHash: 'items',
+		title: 'Què hi ha',
+		readOnly: true,
+		destructive: false,
+		targets: [{ toolId: 'list', permission: null }],
+		preferred: null,
+	},
+	callTargets: 'all',
+	targetsToCall: [],
+});
+const needsConfirmation: DecisionNeeded = {
+	kind: 'confirmation',
+	title: 'Buidar',
+	target: 'list',
+	targetName: 'Compra',
+};
+
+type ToolCall = typeof commands.toolCall;
+let made: { leftUndecided: number; confirmedTarget: string | null }[];
+let granted: boolean;
+let asked: number;
+
+function app(answer: (...call: Parameters<ToolCall>) => DecisionNeeded | null) {
+	commands.toolCall = async (...call) => {
+		const [, , , leftUndecided, confirmedTarget] = call;
+		made.push({ leftUndecided: leftUndecided.length, confirmedTarget });
+		const decisionNeeded = answer(...call);
+		return decisionNeeded ? { decisionNeeded } : { value: 'answered' };
+	};
+}
+
+function person(says: boolean): Person {
+	return {
+		async decidePermissions() {
+			asked += 1;
+			granted = says;
+			return says;
+		},
+		async confirmChange() {
+			asked += 1;
+			return says;
+		},
+	};
+}
+
+beforeEach(() => {
+	made = [];
+	granted = false;
+	asked = 0;
+});
+
+test('a call is made again once the person decides', async () => {
+	app(() => (granted ? null : needsPermissions()));
+	const api = new ToolApi({ tool: 'recipes' }, person(true));
+	assert.equal(await api.call('callAll', ['items', {}]), 'answered');
+	assert.equal(asked, 1);
+});
+
+test('two calls at once ask once', async () => {
+	app(() => (granted ? null : needsPermissions()));
+	const api = new ToolApi({ tool: 'recipes' }, person(true));
+	const calls = [api.call('callAll', []), api.call('callAll', [])];
+	assert.deepEqual(await Promise.all(calls), ['answered', 'answered']);
+	assert.equal(asked, 1);
+});
+
+test('what is left undecided is not asked again', async () => {
+	app((_origin, _method, _args, leftUndecided) =>
+		leftUndecided.length > 0 ? null : needsPermissions(),
+	);
+	const api = new ToolApi({ tool: 'recipes' }, person(false));
+	await api.call('callAll', []);
+	await api.call('callAll', []);
+	assert.equal(asked, 1);
+});
+
+test('a change is confirmed for one call only', async () => {
+	app((_origin, _method, _args, _left, confirmedTarget) =>
+		confirmedTarget === 'list' ? null : needsConfirmation,
+	);
+	const api = new ToolApi({ tool: 'recipes' }, person(true));
+	await api.call('callOne', []);
+	await api.call('callOne', []);
+	assert.equal(asked, 2);
+	assert.equal(made[0].confirmedTarget, null);
+});
+
+test('a refused change is not made', async () => {
+	app(() => needsConfirmation);
+	const api = new ToolApi({ tool: 'recipes' }, person(false));
+	await assert.rejects(api.call('callOne', []), /did not allow/);
+	assert.ok(made.every(call => call.confirmedTarget === null));
+});
+
+test('a tool that is left, or that nobody looks at, asks nothing', async () => {
+	app(() => needsPermissions());
+	const left = new ToolApi({ tool: 'recipes' }, person(true));
+	left.leave();
+	await assert.rejects(left.call('callAll', []), /nobody is here/);
+	const unseen = new ToolApi({ tool: 'recipes' });
+	await assert.rejects(unseen.call('callAll', []), /nobody is here/);
+	assert.equal(asked, 0);
+});

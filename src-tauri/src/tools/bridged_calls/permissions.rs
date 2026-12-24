@@ -31,7 +31,7 @@ pub struct BridgedCallPermissions {
 }
 
 /// How many of the targets granted a call goes to.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum CallTargets {
     /// `callOne`: the preferred.

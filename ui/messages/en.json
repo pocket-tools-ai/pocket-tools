@@ -132,6 +132,8 @@
 	"bridged_call_changes": "{caller} wants to change or delete things in another of your tools. Which one?",
 	"bridged_call_reads_hint": "You will share the data of {target} with {caller}. Everyone who has {caller} could get to see it.",
 	"bridged_call_writes_hint": "It will do it as you, and everyone who has the tool you choose will see it.",
+	"bridged_call_writes_shares_hint": "{caller} could also get data of {target}, and everyone who has {caller} could get to see it.",
+	"bridged_call_save_failed": "The permissions could not be saved",
 	"bridged_call_changes_hint": "It will ask you every time.",
 	"bridged_call_new": "New",
 	"bridged_call_allow": "Allow",

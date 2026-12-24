@@ -4,8 +4,9 @@
 
 use std::{
     collections::HashMap,
+    io,
     sync::{Arc, Mutex},
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 use tokio::{
@@ -167,6 +168,25 @@ impl Tools {
     ) -> Result<T, ToolsError> {
         let (node, _working) = self.hold(&tool, Holder::Work).await?;
         Ok(work(&node).await)
+    }
+
+    /// As `with_node`, or nothing if the network is not open by `deadline`.
+    pub(super) async fn with_node_by<T>(
+        &self,
+        deadline: Instant,
+        tool: Arc<Tool>,
+        work: impl AsyncFnOnce(&ToolNode) -> T,
+    ) -> Result<Option<T>, ToolsError> {
+        // On its own: given up halfway, it would leave the network's
+        // databases in use with nobody knowing.
+        let tools = self.clone();
+        let opening = tokio::spawn(async move { tools.hold(&tool, Holder::Work).await });
+        let Ok(opened) = tokio::time::timeout_at(deadline.into(), opening).await else {
+            return Ok(None);
+        };
+        let (node, _working) =
+            opened.map_err(|error| ToolsError::Io(io::Error::other(error)))??;
+        Ok(Some(work(&node).await))
     }
 
     /// The node of `tool`'s network, opened if it was not, and held open by

@@ -2,7 +2,7 @@ mod quickjs;
 #[cfg(test)]
 mod tests;
 
-use std::{fmt, sync::Arc};
+use std::{fmt, sync::Arc, time::Instant};
 
 use serde_json::{Map, Value};
 
@@ -14,6 +14,8 @@ pub struct Limits {
     /// QuickJS makes one every ten thousand loop turns or function calls.
     pub steps: u64,
     pub memory_bytes: usize,
+    /// Never for a rule, whose verdict can't depend on the clock.
+    pub deadline: Option<Instant>,
 }
 
 /// Every peer must reach the same verdict on the same operation, so these are
@@ -22,6 +24,7 @@ pub struct Limits {
 pub(crate) const VALIDATE_LIMITS: Limits = Limits {
     steps: 2_000,
     memory_bytes: 32 * 1024 * 1024,
+    deadline: None,
 };
 
 // Part of the protocol, as the limits are: a rule that asks `ctx.getLog`
@@ -33,6 +36,7 @@ pub const MAX_LOG_OPS: u32 = 1_000;
 const EXPORT_CHECK_LIMITS: Limits = Limits {
     steps: 100,
     memory_bytes: 16 * 1024 * 1024,
+    deadline: None,
 };
 
 #[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
@@ -41,6 +45,8 @@ pub enum SandboxError {
     InvalidSource(String),
     #[error("ran out of steps")]
     OutOfSteps,
+    #[error("took too long")]
+    OutOfTime,
     #[error("ran out of memory")]
     OutOfMemory,
     #[error("threw: {0}")]

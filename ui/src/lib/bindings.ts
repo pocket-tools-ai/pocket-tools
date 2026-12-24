@@ -151,11 +151,10 @@ export const commands = {
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),
 	/**
 	 *  A call through the tool API: a method's name and its arguments, as the
-	 *  tool made it.
+	 *  tool made it. The last two are what the person said of calls to other
+	 *  tools, which the interface keeps while the tool is open.
 	 */
-	toolCall: (origin: CallOrigin, method: string, args: Value[], options?: InvokeOptions) => __TAURI_INVOKE<Value>("tool_call", { origin, method, args }, options),
-	/**  Ends the pause that `BridgedCallPaused` told of. */
-	resumeBridgedCall: (pauseId: number, resumedWith: ResumedWith, options?: InvokeOptions) => __TAURI_INVOKE<void>("resume_bridged_call", { pauseId, resumedWith }, options),
+	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], confirmedTarget: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, confirmedTarget }, options),
 	/**
 	 *  For each external function of the tool of which the person has decided
 	 *  something.
@@ -173,7 +172,6 @@ export const commands = {
 /** Events */
 export const events = {
 	appOpened: makeEvent<AppOpened, AppOpened>("app-opened"),
-	bridgedCallPaused: makeEvent<BridgedCallPaused, BridgedCallPaused>("bridged-call-paused"),
 	changed: makeEvent<Changed, Changed>("changed"),
 	ephemeralMessage: makeEvent<EphemeralEvent, EphemeralEvent>("ephemeral-message"),
 	membersChanged: makeEvent<MembersChangedEvent, MembersChangedEvent>("members-changed"),
@@ -206,12 +204,6 @@ export type Asked = { kind: "change"; request: string } | { kind: "question"; qu
 export type Begun = {
 	instructions: string,
 	opening: string,
-};
-
-/**  The interface ends the pause with `resume_bridged_call`. */
-export type BridgedCallPaused = {
-	pauseId: number,
-	pausedFor: PausedFor,
 };
 
 /**
@@ -284,6 +276,18 @@ export type Committed = {
 	/**  Whether the draft is other than before. */
 	changed: boolean,
 };
+
+/**  What only the person can decide, before the call can be made. */
+export type DecisionNeeded = 
+/**
+ *  Which tools may answer: kept with `set_bridged_call_permissions`, or
+ *  an `UndecidedCall` from then on.
+ */
+{ kind: "permissions"; permissions: BridgedCallPermissions; callTargets: CallTargets; 
+/**  Those it would go to as things are. */
+targetsToCall: string[] } | 
+/**  Whether `target` may do this now: if so, it is the `confirmed_target`. */
+{ kind: "confirmation"; title: string; target: string; targetName: string };
 
 /**  Whose draft an editor's is, which decides what being done makes of it. */
 export type EditorMode = 
@@ -417,18 +421,6 @@ export type PageFinding = {
  */
 export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: never; nothingShowedIt?: never } | ({ didNotFinishWithin: number }) & { nothingShowedIt?: never; rendered?: never } | ({ nothingShowedIt: string }) & { didNotFinishWithin?: never; rendered?: never };
 
-/**  Why a call waits for the person, in the middle of it. */
-export type PausedFor = 
-/**
- *  Which tools may answer: kept with `set_bridged_call_permissions`
- *  before the call resumes.
- */
-{ kind: "decidePermissions"; permissions: BridgedCallPermissions; callTargets: CallTargets; 
-/**  Those it would go to as things are. */
-targetsToCall: string[] } | 
-/**  Whether `target` may do this now. */
-{ kind: "confirmChange"; title: string; target: string };
-
 export type Permission = "granted" | "denied";
 
 /**  What the person decides of the targets they are shown. */
@@ -461,11 +453,6 @@ export type RenderReport = {
 /**  Where a change request stands. */
 export type RequestState = "waiting" | "accepted" | "declined";
 
-/**  What a paused call goes on with. */
-export type ResumedWith = "permissionsDecided" | "changeConfirmed" | "changeRefused" | 
-/**  They closed it, or left. */
-"nothingDecided";
-
 export type ShownDraft = {
 	name: string,
 	/**  Other than what the editor opened on, also when only renamed. */
@@ -496,6 +483,11 @@ export type Target = {
  */
 export type Template = "app" | "game" | "page";
 
+/**  What a call through the tool API comes to. */
+export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never } | 
+/**  Nothing was done: once the person decides, the call is made again. */
+({ decisionNeeded: DecisionNeeded }) & { value?: never };
+
 /**  A tool's change requests, as this device is concerned with them. */
 export type ToolChangeRequests = {
 	/**  For the author: the requests waiting for an answer, newest first. */
@@ -522,6 +514,16 @@ export type TopicLog = {
 	logId: string,
 	author: string,
 	length: number,
+};
+
+/**
+ *  A call whose permissions the person was asked for, and left for later: it
+ *  goes to those it can as things are.
+ */
+export type UndecidedCall = {
+	caller: string,
+	functionHash: string,
+	callTargets: CallTargets,
 };
 
 export type Value = null | boolean | number | string | Value[] | { [key in string]: Value };

@@ -7,5 +7,5 @@ use crate::notifications::AskingWhere;
 #[tauri::command]
 #[specta::specta]
 pub fn here_in_tool(asking: State<'_, AskingWhere>, asked: u32, route: String) {
-    asking.0.answer(asked, route);
+    asking.answer(asked, route);
 }
