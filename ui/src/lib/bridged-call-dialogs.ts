@@ -7,7 +7,7 @@ import {
 	type PermissionsDecision,
 	commands,
 } from './bindings';
-import { orTellWhy } from './dialogs';
+import { onceLeft, orTellWhy } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { mutate } from './queries/client';
@@ -54,7 +54,7 @@ export const personOnScreen: Person = {
 				m.bridged_call_confirm_title(),
 				() => resolve(true),
 			);
-			whenLeft(dialog, () => resolve(false));
+			dismissQuestion = onceLeft(dialog, () => resolve(false));
 		});
 	},
 };
@@ -62,26 +62,6 @@ export const personOnScreen: Person = {
 /** For when the tool that asked is no longer on screen. */
 export function dismissQuestions() {
 	dismissQuestion();
-}
-
-/** Calls `leave` once: when the dialog closes, which Android's back button
- * does with no answer, or when the question is dismissed. */
-function whenLeft(
-	dialog: ReturnType<typeof f7.dialog.create>,
-	leave: () => void,
-) {
-	let hasLeft = false;
-	const leaveOnce = () => {
-		if (!hasLeft) leave();
-		hasLeft = true;
-	};
-	dialog.on('closed', leaveOnce);
-	dismissQuestion = () => {
-		if (hasLeft) return;
-		// Also when it still waits for another dialog to close.
-		dialog.close();
-		leaveOnce();
-	};
 }
 
 function question(permissions: BridgedCallPermissions): string {
@@ -175,7 +155,7 @@ function askForPermissions({
 				onChoose: choose,
 			},
 		});
-		whenLeft(dialog, () => {
+		dismissQuestion = onceLeft(dialog, () => {
 			resolve(null);
 			void unmount(targets);
 		});

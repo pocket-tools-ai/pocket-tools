@@ -115,6 +115,14 @@ const toolApiForTests = {
 		const toolId = await onlyToolId();
 		return commands.shareTool(toolId, lastRoute(toolId));
 	},
+	/** The next time the person changes a permission, it can't be saved. */
+	failToSavePermissions: () => {
+		const save = commands.setBridgedCallPermissions;
+		commands.setBridgedCallPermissions = async () => {
+			commands.setBridgedCallPermissions = save;
+			throw new Error('there is no room left');
+		};
+	},
 	call: async (method: string, args: unknown[]) =>
 		toolApi(await onlyToolId()).call(method, args),
 	/** Every operation the topic's logs hold now. */

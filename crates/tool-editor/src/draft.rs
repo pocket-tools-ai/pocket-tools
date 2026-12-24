@@ -7,6 +7,7 @@ use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
 
 use crate::{
     changed_tools::{ChangedTool, ChangedTools},
+    merge::merge,
     naming::renamed,
     templates,
 };
@@ -128,6 +129,21 @@ impl Draft {
     /// have next.
     pub fn next_version_of(&self, files: ToolBundle) -> ToolBundle {
         self.began.next_version(files)
+    }
+
+    /// The draft's files on the version that is on this device now: what the
+    /// tool got since the editor opened on it stays, but where both changed
+    /// the same file, which is as the draft has it.
+    pub fn files_on(&self, now: &Tool) -> ToolBundle {
+        let merged = merge(self.began.tool().bundle(), now.bundle(), &self.files);
+        let mut files = merged.files.files().clone();
+        for conflict in merged.conflicts {
+            match conflict.request {
+                Some(contents) => files.insert(conflict.path, contents),
+                None => files.remove(&conflict.path),
+            };
+        }
+        ToolBundle::new(files).expect("every path came from a bundle")
     }
 
     /// Also false when changes undid each other.
