@@ -66,7 +66,7 @@ pub enum AttemptError {
     #[error("in another tool only mcp/ and AGENTS.md can change, not {0}")]
     NotFromHere(String),
     #[error("there is no mcp/{0} that works: check says what is wrong with it")]
-    NoSuchAnswer(String),
+    NoSuchDefinition(String),
 }
 
 pub struct Attempt {

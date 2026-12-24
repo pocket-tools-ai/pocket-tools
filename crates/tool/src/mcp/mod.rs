@@ -1,18 +1,18 @@
-//! What a tool can ask of the person's other tools, written as MCP tools
-//! are: see `docs/connections.md`. A tool that answers has the definition
-//! and the code that answers it; one that asks has the same definition.
+//! What tools ask each other, written as MCP tools are: a tool exposes
+//! definitions, with the code that answers them, and consumes those of
+//! others. See `docs/bridged-calls.md`.
 
+mod calling;
 mod definition;
-mod running;
 
+pub use calling::{CallContext, CallError};
 pub use definition::{Definition, Effect};
-pub use running::{ContextMethods, RunError};
 
 use crate::rules::sandbox::Script;
 
-/// A definition this tool answers, and the code that does.
+/// A definition other tools can call, and the code that answers.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Answer {
+pub struct ExposedDefinition {
     pub definition: Definition,
     pub(crate) script: Script,
 }

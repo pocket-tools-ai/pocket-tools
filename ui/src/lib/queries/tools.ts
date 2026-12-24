@@ -46,10 +46,10 @@ export const toolQueries = {
 			queryKey: keys.toolChangeRequests(toolId),
 			queryFn: () => commands.toolChangeRequests(toolId),
 		}),
-	choices: (toolId: string) =>
+	targetChoices: (toolId: string) =>
 		queryOptions({
-			queryKey: keys.toolChoices(toolId),
-			queryFn: () => commands.toolChoices(toolId),
+			queryKey: keys.targetChoices(toolId),
+			queryFn: () => commands.toolTargetChoices(toolId),
 			// Which tools can answer changes with any of them.
 			staleTime: 0,
 		}),

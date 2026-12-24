@@ -24,10 +24,11 @@ use tool_editor::{
     Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, OtherTool, OtherTools, Request,
     StandIn, StandInError, blank,
 };
-use tool_node::Writes;
 use tool_store::{Call, Database};
 
-use crate::tools::{CallingTool, EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
+use crate::tools::{
+    Caller, EditOutcome, Person, RequestBundles, Tools, ToolsError, off_the_runtime,
+};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -706,8 +707,8 @@ impl Editors {
     /// Runs the code of `mcp/<name>/` as the attempt has it, in the tool
     /// that is edited or in `other`, on the tool's data. What it writes goes
     /// nowhere. Says what came of it, for the model: the output, but for
-    /// another tool's, which nobody let it read.
-    pub async fn try_answer(
+    /// another tool's, which nobody granted it.
+    pub async fn try_definition(
         &self,
         tools: &Tools,
         editor_id: &str,
@@ -719,25 +720,27 @@ impl Editors {
         let attempting = session.attempting()?;
         let next = attempting.attempt.lock().await.next_version(other)?;
         let tool = compiled(next).await?;
-        let Some(answer) = tool.answers().get(name) else {
-            return Err(AttemptError::NoSuchAnswer(name.to_string()).into());
+        let Some(definition) = tool.exposed().get(name) else {
+            return Err(AttemptError::NoSuchDefinition(name.to_string()).into());
         };
-        let Some(other) = other else {
+        if other.is_none() {
             let rendered = session.rendered(&attempting).await?;
             let (_, copy) = rendered.as_ref().expect("it was just made");
-            return Ok(copy.try_answer(answer, input)?.to_string());
-        };
-        tools.try_answer(other, answer, input).await?;
+            return Ok(copy.try_definition(definition, input)?.to_string());
+        }
+        tools.try_definition(&tool, definition, input).await?;
         Ok("It works, and what it answers fits the output schema. It is another tool's data, so it is not shown here.".to_string())
     }
 
-    /// The draft as it asks the person's other tools: for real, but for what
-    /// it would write.
-    pub async fn calling_tool(
+    /// The draft as it calls the person's other tools, in the version on
+    /// show or in the one a render runs on.
+    pub async fn caller(
         &self,
+        tools: &Tools,
         editor_id: &str,
         stand_in: OfDraft,
-    ) -> Result<CallingTool, EditorsError> {
+        person: Option<Arc<dyn Person>>,
+    ) -> Result<Caller, EditorsError> {
         let session = self.session(editor_id)?;
         let (tool, drafts) = match stand_in {
             OfDraft::Shown => {
@@ -755,11 +758,7 @@ impl Editors {
                 (tool, drafts)
             }
         };
-        Ok(CallingTool {
-            tool,
-            drafts,
-            writes: Writes::OnlyChecked,
-        })
+        Ok(Caller::draft_page(tools, tool, person, drafts))
     }
 
     /// Answers a call through the tool API, from the editor's stand-in

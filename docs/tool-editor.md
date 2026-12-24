@@ -251,23 +251,23 @@ Its tools:
 
 | Tool | Does | For questions too |
 | --- | --- | --- |
-| `list_tools` | the person's other tools, and what each answers and asks | yes |
+| `list_tools` | the person's other tools, and what each exposes and consumes | yes |
 | `list_files` | every file of the draft with its size | yes |
 | `read_file` | one file's text | yes |
 | `write_file` | writes a whole file, new or not | |
 | `edit_file` | replaces the one place some text appears in a file | |
 | `delete_file` | removes a file | |
-| `try_answer` | runs the code of an `mcp/<name>/` on the tool's data | |
+| `try_definition` | runs the code of an `mcp/<name>/` on the tool's data | |
 | `check` | everything a draft must pass: it compiles, its scenarios hold, made-up operations against its rules, and its page rendered on a phone-sized screen | |
 
 - **The file tools reach the person's other tools too**, to connect one with
-  another ([connections.md](connections.md)): they read all of each, and
+  another ([bridged-calls.md](bridged-calls.md)): they read all of each, and
   change only its `mcp/` and its `AGENTS.md`. What changed is part of the
   attempt and then of the draft, and `check` covers it. Until it is saved,
-  the draft asks the other tools as they were changed here, on their real
+  the draft calls the other tools as they were changed here, on their real
   data. **Save** hands in the other tools first: a new version of the
   person's own, a change request for someone else's, which the dialog says.
-- **`try_answer` doesn't give the model another tool's data**, only whether
+- **`try_definition` doesn't give the model another tool's data**, only whether
   its code works, or what it threw. What the page shows of it once the person let the
   tool read it is in `on_screen`, as the rest of the page.
 - **`check` runs on the phone**, on the draft as the version it would become

@@ -49,31 +49,40 @@ pub struct ToolRecord {
     pub bundle_hash: BundleHash,
 }
 
-/// What a tool asks of the person's other tools, which the person decides
-/// who answers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
+/// A tool that calls another through the app, for one definition.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Question {
-    pub asking: NetworkId,
+pub struct BridgedCall {
+    pub caller: NetworkId,
     pub definition: DefinitionHash,
-    pub how_many: HowMany,
+    pub target: NetworkId,
 }
 
-/// How many tools are asked: `callOne` or `callAll`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub enum HowMany {
-    One,
-    All,
+pub enum Permission {
+    Granted,
+    Denied,
 }
 
-/// The tools the person lets answer a question, and those they do not. One
-/// in neither appeared since.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct Answerers {
-    pub chosen: Vec<NetworkId>,
-    pub turned_down: Vec<NetworkId>,
+/// What the person has said of which tools answer a definition that one of
+/// them calls.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DecidedTargets {
+    /// They have not decided on a tool that is not here.
+    pub permissions: HashMap<NetworkId, Permission>,
+    /// The one that answers when only one should.
+    pub preferred: Option<NetworkId>,
+}
+
+impl DecidedTargets {
+    /// Whether they are still on this device or not.
+    pub fn granted(&self) -> impl Iterator<Item = NetworkId> {
+        self.permissions
+            .iter()
+            .filter(|(_, permission)| **permission == Permission::Granted)
+            .map(|(target, _)| *target)
+    }
 }
 
 /// What can be published in the personal space.
@@ -84,10 +93,10 @@ pub enum PersonalOp {
     ToolRemoved {
         network_id: NetworkId,
     },
-    SetAnswerers {
-        question: Question,
-        answerers: Answerers,
-    },
+    GrantBridgedCallPermission(BridgedCall),
+    DenyBridgedCallPermission(BridgedCall),
+    /// Of those granted, the one that answers when only one should.
+    SetPreferredBridgedCallTarget(BridgedCall),
 }
 
 /// What the personal space holds, after every operation so far.
@@ -95,13 +104,20 @@ pub enum PersonalOp {
 pub struct Personal {
     /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
-    pub answerers: HashMap<Question, Answerers>,
+    /// By the tool that calls and the definition.
+    pub decided_targets: HashMap<(NetworkId, DefinitionHash), DecidedTargets>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
 }
 
 impl Personal {
+    fn decided_targets_mut(&mut self, call: &BridgedCall) -> &mut DecidedTargets {
+        self.decided_targets
+            .entry((call.caller, call.definition))
+            .or_default()
+    }
+
     /// Says whether anything was applied: an operation is, once.
     fn apply(&mut self, id: Hash, op: PersonalOp) -> bool {
         if !self.applied.insert(id) {
@@ -122,14 +138,19 @@ impl Personal {
                 self.tools
                     .retain(|installed| installed.network_id != network_id);
                 // Installed again, it asks again.
-                self.answerers
-                    .retain(|question, _| question.asking != network_id);
+                self.decided_targets
+                    .retain(|(caller, _), _| *caller != network_id);
             }
-            PersonalOp::SetAnswerers {
-                question,
-                answerers,
-            } => {
-                self.answerers.insert(question, answerers);
+            PersonalOp::GrantBridgedCallPermission(call) => {
+                let targets = self.decided_targets_mut(&call);
+                targets.permissions.insert(call.target, Permission::Granted);
+            }
+            PersonalOp::DenyBridgedCallPermission(call) => {
+                let targets = self.decided_targets_mut(&call);
+                targets.permissions.insert(call.target, Permission::Denied);
+            }
+            PersonalOp::SetPreferredBridgedCallTarget(call) => {
+                self.decided_targets_mut(&call).preferred = Some(call.target);
             }
         }
         true

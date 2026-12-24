@@ -1,6 +1,6 @@
+mod bridged_calls;
 mod change_requests;
 mod cloning;
-mod connections;
 mod editing;
 mod networks;
 mod versions;
@@ -12,17 +12,17 @@ use std::{
 };
 
 use serde::Serialize;
-use tool::{Author, BlobHash, BundleError, Manifest, NetworkId, Tool, ToolError};
+use tool::{Author, BlobHash, BundleError, DefinitionHash, Manifest, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
+pub use bridged_calls::{Caller, Person, PersonQuestion, TargetChoice};
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
-pub use connections::{CallOutcome, CallingTool, Choice};
 pub use editing::EditOutcome;
 pub use networks::{ToolEvent, ToolSaid};
 pub use versions::CheckedTool;
 
 use crate::{
-    app_node::{Answerers, AppNode, AppNodeError, PersonalOp, Question, ToolRecord},
+    app_node::{AppNode, AppNodeError, DecidedTargets, PersonalOp, ToolRecord},
     changed::Changed,
     filesystem::FileSystem,
     sharing::SharingError,
@@ -74,6 +74,8 @@ pub struct Tools {
     /// requests.
     versions_heard: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, Heard>>>,
     catching_up: Arc<AtomicBool>,
+    /// One question to the person at a time.
+    asking_person: Arc<tokio::sync::Mutex<()>>,
     /// Told each time a tool's node has closed: the topics it follows may
     /// have changed while it ran.
     nodes_closed: Arc<tokio::sync::watch::Sender<()>>,
@@ -108,7 +110,7 @@ pub struct ToolInfo {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     records: Vec<ToolRecord>,
-    answerers: HashMap<Question, Answerers>,
+    decided_targets: HashMap<(NetworkId, DefinitionHash), DecidedTargets>,
     heard: HashMap<NetworkId, Heard>,
 }
 
@@ -137,11 +139,11 @@ impl Snapshot {
                 tell(Changed::Tool { tool_id });
             }
         }
-        for question in self.answerers.keys().chain(before.answerers.keys()) {
-            if self.answerers.get(question) != before.answerers.get(question) {
-                tell(Changed::Tool {
-                    tool_id: question.asking,
-                });
+        let (now, then) = (&self.decided_targets, &before.decided_targets);
+        for call in now.keys().chain(then.keys()) {
+            if now.get(call) != then.get(call) {
+                let (caller, _) = *call;
+                tell(Changed::Tool { tool_id: caller });
             }
         }
         for &tool_id in self.heard.keys().chain(before.heard.keys()) {
@@ -185,6 +187,7 @@ impl Tools {
             changing: Arc::default(),
             versions_heard: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
+            asking_person: Arc::default(),
             nodes_closed: Arc::new(tokio::sync::watch::Sender::new(())),
         };
         (tools, tool_events)
@@ -281,7 +284,7 @@ impl Tools {
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             records: self.recorded(),
-            answerers: self.node.personal().borrow().answerers.clone(),
+            decided_targets: self.node.personal().borrow().decided_targets.clone(),
             heard: self.versions_heard.borrow().clone(),
         }
     }

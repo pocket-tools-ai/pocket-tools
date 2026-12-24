@@ -94,7 +94,7 @@ pub async fn attempt_begin(
     editing(&tools, &editors, &editor_id, beginning).await
 }
 
-/// The person's other tools, and what each answers and asks. In the
+/// The person's other tools, and what each exposes and consumes. In the
 /// commands after it, `other` is one of them by its id, or nothing for the
 /// tool being edited.
 #[tauri::command]
@@ -195,7 +195,7 @@ pub async fn attempt_delete_file(
 /// it, for the coding model.
 #[tauri::command]
 #[specta::specta]
-pub async fn attempt_try_answer(
+pub async fn attempt_try_definition(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
@@ -203,7 +203,7 @@ pub async fn attempt_try_answer(
     name: String,
     input: Value,
 ) -> Result<String, CommandError> {
-    let trying = editors.try_answer(&tools, &editor_id, other, &name, &input);
+    let trying = editors.try_definition(&tools, &editor_id, other, &name, &input);
     Ok(trying.await?)
 }
 

@@ -1,6 +1,6 @@
 //! The person's other tools, as whoever changes one sees them: to connect
 //! it with another, that one may have to change too. See
-//! `docs/connections.md`.
+//! `docs/bridged-calls.md`.
 
 use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
 
@@ -110,7 +110,7 @@ impl OtherTools {
     }
 }
 
-/// One line for each, with what it answers and asks already.
+/// One line for each, with what it exposes and consumes already.
 pub(crate) fn listing(others: &OtherTools) -> String {
     if others.0.is_empty() {
         return "The person has no other tools.".to_string();
@@ -126,21 +126,21 @@ pub(crate) fn listing(others: &OtherTools) -> String {
             };
             let tool = other.compiled().unwrap_or_else(|| other.running.clone());
             let mut line = format!("- {tool_id} \"{}\" ({whose})", tool.name());
-            let answers = tool.answers().iter();
-            let answers = answers.map(|(name, answer)| {
+            let exposed = tool.exposed().iter();
+            let exposed = exposed.map(|(name, exposed)| {
                 format!(
-                    "\n  - answers mcp/{name}: {}",
-                    answer.definition.description
+                    "\n  - exposes mcp/{name}: {}",
+                    exposed.definition.description
                 )
             });
-            let questions = tool.questions().iter();
-            let questions = questions.map(|(name, question)| {
+            let consumed = tool.consumed().iter();
+            let consumed = consumed.map(|(name, definition)| {
                 format!(
-                    "\n  - asks consumed-mcp/{name}.json: {}",
-                    question.description
+                    "\n  - consumes consumed-mcp/{name}.json: {}",
+                    definition.description
                 )
             });
-            line.extend(answers.chain(questions));
+            line.extend(exposed.chain(consumed));
             line
         })
         .collect();

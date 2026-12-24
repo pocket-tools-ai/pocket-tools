@@ -1,6 +1,6 @@
-mod answering;
 mod api;
 mod blobs;
+mod bridged_calls;
 mod envelope;
 mod ephemeral;
 mod error;
@@ -17,8 +17,8 @@ pub mod testing;
 mod topics;
 mod versions;
 
-pub use answering::{AnswerError, CallFailed, CallsNobody, ToolCaller, Writes};
 pub use blobs::{Blobs, ShownBlob, ToolBlobs, fetch_bundle_from_relay};
+pub use bridged_calls::{BridgedCalls, Writes};
 pub(crate) use envelope::Envelope;
 pub use ephemeral::EphemeralMessage;
 pub use error::ToolNodeError;

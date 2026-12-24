@@ -8,7 +8,6 @@ import {
 	commands,
 	events,
 } from './bindings';
-import { OtherTools, type Person } from './connections';
 
 function stopping(listening: Promise<UnlistenFn>) {
 	return () => {
@@ -17,27 +16,23 @@ function stopping(listening: Promise<UnlistenFn>) {
 }
 
 /** What the app answers when a tool in its sandbox calls the tool API.
- * Which calls there are is the app's to know: they go through as made, but
- * for those the person may have something to say about first. */
+ * Which calls there are is the app's to know: they go through as made, to
+ * this tool or to the person's others. */
 export class ToolApi {
 	private target: Target;
-	private otherTools: OtherTools;
 
-	/** `person` is who decides what the tool may ask of others; without one
-	 * it asks only those chosen already. */
-	constructor(target: Target, person?: Person) {
+	constructor(target: Target) {
 		this.target = target;
-		this.otherTools = new OtherTools(target, person);
 	}
 
 	call(method: string, args: unknown[]): Promise<unknown> {
 		// Whatever a tool passes crossed into this window as a message, so
 		// it is JSON already.
-		if (method === 'callOne' || method === 'callAll') {
-			const howMany = method === 'callOne' ? 'one' : 'all';
-			const [name, input] = args as Value[];
-			return this.otherTools.call(howMany, String(name), input ?? {});
-		}
+		const [name, input] = args as Value[];
+		if (method === 'callOne')
+			return commands.callOneTool(this.target, String(name), input ?? {});
+		if (method === 'callAll')
+			return commands.callAllTools(this.target, String(name), input ?? {});
 		return commands.toolCall(this.target, method, args as Value[]);
 	}
 

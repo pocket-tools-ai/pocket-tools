@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::{InvalidReference, Limits, MAX_LOG_OPS, SandboxError, TopicContext, Unanswered};
-use crate::{OpHash, mcp::ContextMethods};
+use crate::{OpHash, mcp::CallContext};
 
 type CompileIntrinsics = (
     intrinsic::Eval,
@@ -200,11 +200,11 @@ pub(super) fn call_with_methods(
     function: &str,
     args: &Value,
     methods: &[&'static str],
-    calls: &dyn ContextMethods,
+    calls: &dyn CallContext,
     limits: Limits,
 ) -> Result<Value, SandboxError> {
     // SAFETY: as in `call`.
-    let calls: &'static dyn ContextMethods = unsafe { std::mem::transmute(calls) };
+    let calls: &'static dyn CallContext = unsafe { std::mem::transmute(calls) };
     let returned = in_fresh_runtime(limits, &Stopped::default(), |ctx| {
         run(ctx, bytecode, function, args, |ctx| {
             let called = Object::new(ctx.clone())?;
@@ -222,7 +222,7 @@ pub(super) fn call_with_methods(
 fn passed_on<'js>(
     ctx: &Ctx<'js>,
     method: &'static str,
-    calls: &'static dyn ContextMethods,
+    calls: &'static dyn CallContext,
 ) -> rquickjs::Result<Function<'js>> {
     Function::new(
         ctx.clone(),

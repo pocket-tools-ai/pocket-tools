@@ -472,7 +472,7 @@ mod other_tools {
         let shown = tool_editor::INSTRUCTIONS.split("```json").nth(1).unwrap();
         let shown = shown.split("```").next().unwrap();
         let shown: Value = serde_json::from_str(shown).unwrap();
-        let tool = TestTool::new().asks("planned-meals", &shown).compile();
-        assert_eq!(tool.questions().len(), 1);
+        let tool = TestTool::new().consumes("planned-meals", &shown).compile();
+        assert_eq!(tool.consumed().len(), 1);
     }
 }

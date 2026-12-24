@@ -101,7 +101,7 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'list_tools',
 			description:
-				"Lists the person's other tools: the id, name and author of each, and what it already answers and asks other tools. Only for a request that needs something another tool has.",
+				"Lists the person's other tools: the id, name and author of each, and what it already exposes and consumes. Only for a request that needs something another tool has.",
 			inputSchema: { type: 'object', properties: {} },
 		}).server(() => told(commands.attemptListTools(editorId))),
 		toolDefinition({
@@ -218,9 +218,9 @@ export function attemptTools(editorId: string) {
 			return 'done';
 		}),
 		toolDefinition({
-			name: 'try_answer',
+			name: 'try_definition',
 			description:
-				"Runs the code of an mcp/<name>/ with an input, on the tool's own data, and answers its output, or why it failed. What it writes is checked and thrown away, and other tools it asks answer nothing. In another tool it only says whether it works.",
+				"Runs the code of an mcp/<name>/ with an input, on the tool's own data, and answers its output, or why it failed. What it writes is checked and thrown away, and in the tool you are changing the other tools it calls do not answer. In another tool it only says whether it works.",
 			inputSchema: {
 				type: 'object',
 				properties: {
@@ -239,7 +239,7 @@ export function attemptTools(editorId: string) {
 		}).server(input => {
 			const trying = given<{ name: string; input: Value } & InTool>(input);
 			return told(
-				commands.attemptTryAnswer(
+				commands.attemptTryDefinition(
 					editorId,
 					trying.tool || null,
 					trying.name,
@@ -283,7 +283,7 @@ export function stepOf(name: string, input: Record<string, unknown>): string {
 	switch (name) {
 		case 'list_tools':
 			return m.editor_step_other_tools();
-		case 'try_answer':
+		case 'try_definition':
 			return m.editor_step_trying();
 		case 'list_files':
 			return m.editor_step_listing();

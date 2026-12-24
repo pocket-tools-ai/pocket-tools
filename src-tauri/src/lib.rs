@@ -1,5 +1,6 @@
 mod app_node;
 mod app_state;
+mod asking_person;
 mod bindings;
 mod changed;
 mod commands;
@@ -112,6 +113,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     );
     app.manage(pending_installs::PendingInstalls::default());
     app.manage(notifications::AskingWhere::default());
+    app.manage(asking_person::AskingPerson::default());
     #[cfg(target_os = "linux")]
     app.manage(voice_sound::VoiceSound::default());
     #[cfg(desktop)]
@@ -209,6 +211,7 @@ pub fn run() {
     let invoke_handler = bindings::invoke_handler(&bindings);
     builder
         .manage(waiting)
+        .on_window_event(asking_person::on_window_event)
         .plugin(tauri_plugin_fs::init())
         // The tool editor's coding agent calls the agent gateway from the
         // launcher's window, past what a webview may fetch.

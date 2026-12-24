@@ -37,7 +37,7 @@ pub fn typed() -> Builder<Wry> {
             commands::editor::attempt_write_file,
             commands::editor::attempt_edit_file,
             commands::editor::attempt_delete_file,
-            commands::editor::attempt_try_answer,
+            commands::editor::attempt_try_definition,
             commands::editor::attempt_check,
             commands::editor::attempt_is_unchecked,
             commands::editor::attempt_failing_check,
@@ -52,9 +52,11 @@ pub fn typed() -> Builder<Wry> {
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::tool_call,
-            commands::connections::call_other_tools,
-            commands::connections::tool_choices,
-            commands::connections::set_answerers,
+            commands::bridged_calls::call_one_tool,
+            commands::bridged_calls::call_all_tools,
+            commands::bridged_calls::answer_person_question,
+            commands::bridged_calls::tool_target_choices,
+            commands::bridged_calls::set_bridged_call_targets,
             commands::notifications::here_in_tool,
         ])
         .events(collect_events![
@@ -65,6 +67,7 @@ pub fn typed() -> Builder<Wry> {
             commands::tools::ToolClosed,
             opened::AppOpened,
             crate::notifications::WhereInToolAsked,
+            crate::asking_person::PersonAsked,
         ])
         // What `tool_call` answers as plain JSON: no typed command names
         // them.

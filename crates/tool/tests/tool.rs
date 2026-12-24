@@ -316,7 +316,7 @@ fn a_notification_is_for_an_operation_type_the_rules_have() {
     );
 }
 
-mod connections {
+mod mcp {
     use serde_json::json;
     use tool::{
         Problem, ProblemKind, ToolError,
@@ -334,36 +334,36 @@ mod connections {
     }
 
     #[test]
-    fn a_tool_that_asks_and_one_that_answers_have_the_same_definition() {
+    fn a_tool_consumes_the_definition_another_exposes() {
         let planned_meals = definition("planned-meals", json!({ "readOnlyHint": true }));
         let meals = TestTool::new()
-            .answers("planned-meals", &planned_meals, SCRIPT)
+            .exposes("planned-meals", &planned_meals, SCRIPT)
             .compile();
-        let list = TestTool::new().asks("meals", &planned_meals).compile();
+        let list = TestTool::new().consumes("meals", &planned_meals).compile();
 
-        let asked = &list.questions()["meals"];
-        let answer = meals.answer_to(&asked.hash).unwrap();
-        assert_eq!(answer.definition, *asked);
-        assert_eq!(list.answer_to(&asked.hash), None);
+        let consumed = &list.consumed()["meals"];
+        let exposed = meals.exposed_definition(&consumed.hash).unwrap();
+        assert_eq!(exposed.definition, *consumed);
+        assert_eq!(list.exposed_definition(&consumed.hash), None);
     }
 
     #[test]
-    fn an_answer_is_a_definition_and_its_code() {
+    fn an_exposed_definition_has_its_code() {
         let ask = definition("ask", json!({}));
         let without_code = TestTool::new()
-            .answers("ask", &ask, SCRIPT)
+            .exposes("ask", &ask, SCRIPT)
             .without("mcp/ask/tool.js");
         let found = problems(without_code);
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].file, "mcp/ask");
-        assert_eq!(found[0].kind, ProblemKind::IncompleteAnswer);
+        assert_eq!(found[0].kind, ProblemKind::IncompleteDefinition);
     }
 
     #[test]
     fn what_is_wrong_with_a_definition_is_told_once_where_it_is() {
         let mut ask = definition("ask", json!({}));
         ask["title"] = json!("");
-        let found = problems(TestTool::new().answers("ask", &ask, SCRIPT));
+        let found = problems(TestTool::new().exposes("ask", &ask, SCRIPT));
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].file, "mcp/ask/tool.json");
         let found = problems(
@@ -372,16 +372,16 @@ mod connections {
                 .file("mcp/ask/tool.js", SCRIPT),
         );
         assert_eq!(found.len(), 1, "{found:?}");
-        let found = problems(TestTool::new().asks("ask", &ask));
+        let found = problems(TestTool::new().consumes("ask", &ask));
         assert_eq!(found[0].file, "consumed-mcp/ask.json");
     }
 
     #[test]
-    fn a_tool_answers_a_definition_once() {
+    fn a_tool_exposes_a_definition_once() {
         let ask = definition("ask", json!({}));
         let twice = TestTool::new()
-            .answers("ask", &ask, SCRIPT)
-            .answers("ask-again", &ask, SCRIPT);
+            .exposes("ask", &ask, SCRIPT)
+            .exposes("ask-again", &ask, SCRIPT);
         let found = problems(twice);
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(

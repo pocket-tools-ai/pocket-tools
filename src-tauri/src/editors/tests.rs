@@ -5,6 +5,7 @@
 
 use std::sync::Arc;
 
+use futures::future::BoxFuture;
 use serde_json::{Value, json};
 use tool::{
     HISTORY_DIR, NetworkId,
@@ -16,10 +17,7 @@ use super::{Asked, ChangedTool, Committed, EditorMode, Editors, EditorsError, Fi
 use crate::tools::test_device::{
     Device, MemRelay, add_item, items, page_of, shopping_list, until, until_items,
 };
-use crate::{
-    app_node::{Answerers, HowMany},
-    tools::{CallOutcome, Tools},
-};
+use crate::tools::{Person, PersonQuestion, Tools};
 
 impl Editors {
     /// A call as a draft makes it: a method's name and its arguments.
@@ -779,22 +777,45 @@ async fn connect(attempt: &mut Attempt, list: NetworkId) -> Result<(), AttemptEr
     attempt.write_file(Some(list), "mcp/items/tool.js", LISTS_ITEMS)
 }
 
-async fn asks_the_list(
+/// Grants whatever is asked.
+struct GrantsAll(Tools);
+
+impl Person for GrantsAll {
+    fn ask(&self, question: PersonQuestion) -> BoxFuture<'_, bool> {
+        Box::pin(async move {
+            let PersonQuestion::ChooseTargets { choice } = question else {
+                panic!("nothing here changes what another tool has");
+            };
+            let all = choice.targets.iter().map(|target| target.tool_id);
+            let granting = self.0.set_bridged_call_targets(
+                choice.caller,
+                choice.definition,
+                choice.only_one,
+                all.collect(),
+                Vec::new(),
+            );
+            granting.await.is_ok()
+        })
+    }
+}
+
+async fn items_of_others(
     device: &Device,
     editors: &Editors,
     editor: &str,
     stand_in: OfDraft,
-) -> CallOutcome {
-    let calling = editors.calling_tool(editor, stand_in).await.unwrap();
-    let input = json!({});
-    let answering = device
-        .tools
-        .call_other_tools(&calling, HowMany::All, "items", &input, false);
-    answering.await.unwrap()
+) -> Value {
+    let person: Option<Arc<dyn Person>> = match stand_in {
+        OfDraft::Shown => Some(Arc::new(GrantsAll(device.tools.clone()))),
+        OfDraft::Rendered => None,
+    };
+    let caller = editors.caller(&device.tools, editor, stand_in, person);
+    let answers = caller.await.unwrap().call_all("items", &json!({})).await;
+    answers.unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_connection_is_made_from_the_tool_that_asks() {
+async fn two_tools_are_connected_from_the_one_that_calls() {
     let marta = Device::new(&MemRelay::default()).await;
     let compra = marta.create(shopping_list()).await;
     add_item(&marta, compra, "pa").await;
@@ -822,7 +843,7 @@ async fn a_connection_is_made_from_the_tool_that_asks() {
     working.await.unwrap();
     // It runs on the list's data, which the model is not shown.
     let tried = editors
-        .try_answer(&marta.tools, &editor, Some(compra), "items", &json!({}))
+        .try_definition(&marta.tools, &editor, Some(compra), "items", &json!({}))
         .await
         .unwrap();
     assert!(
@@ -833,31 +854,13 @@ async fn a_connection_is_made_from_the_tool_that_asks() {
         attempt.failing_check(nothing_wrong()).await
     });
     assert_eq!(failing.await.unwrap(), None);
-    // What a check renders can ask it already.
-    let asked = asks_the_list(&marta, &editors, &editor, OfDraft::Rendered).await;
-    assert!(matches!(asked, CallOutcome::ChoiceNeeded { .. }));
+    // Nobody is looking at what a check renders, to grant it anything.
+    let rendered = items_of_others(&marta, &editors, &editor, OfDraft::Rendered).await;
+    assert_eq!(rendered, json!([]));
     assert!(editors.commit(&editor).await.unwrap().changed);
 
-    let CallOutcome::ChoiceNeeded { choice } =
-        asks_the_list(&marta, &editors, &editor, OfDraft::Shown).await
-    else {
-        panic!("nobody chose yet");
-    };
-    let answerers = Answerers {
-        chosen: vec![compra],
-        turned_down: Vec::new(),
-    };
-    marta
-        .tools
-        .set_answerers(choice.question, answerers)
-        .await
-        .unwrap();
-    let CallOutcome::Answered { value } =
-        asks_the_list(&marta, &editors, &editor, OfDraft::Shown).await
-    else {
-        panic!("the list was chosen");
-    };
-    assert_eq!(value[0]["output"], json!({ "items": ["pa"] }));
+    let answers = items_of_others(&marta, &editors, &editor, OfDraft::Shown).await;
+    assert_eq!(answers[0]["output"], json!({ "items": ["pa"] }));
 
     let shown = editors.draft(&editor).unwrap();
     let changed = ChangedTool {
@@ -867,8 +870,8 @@ async fn a_connection_is_made_from_the_tool_that_asks() {
     assert_eq!(shown.other_tools, [changed]);
     let finished = editors.finish(&marta.tools, &editor).await.unwrap();
     assert_eq!(finished, Some(Finished::Published));
-    assert_eq!(marta.tools.get(compra).await.unwrap().answers().len(), 1);
-    assert_eq!(marta.tools.get(summary).await.unwrap().questions().len(), 1);
+    assert_eq!(marta.tools.get(compra).await.unwrap().exposed().len(), 1);
+    assert_eq!(marta.tools.get(summary).await.unwrap().consumed().len(), 1);
     marta.close().await;
 }
 
@@ -898,7 +901,7 @@ async fn a_connection_with_someone_elses_tool_is_suggested_to_them() {
 
     // His own is saved; hers waits for her.
     assert_eq!(finished, Some(Finished::Published));
-    assert!(joan.tools.get(joans).await.unwrap().answers().is_empty());
+    assert!(joan.tools.get(joans).await.unwrap().exposed().is_empty());
     let requests = joan.tools.tool_change_requests(joans).await.unwrap();
     assert!(requests.mine.is_some());
     joan.close().await;

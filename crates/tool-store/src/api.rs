@@ -155,10 +155,10 @@ calls! {
         /// Adds whoever the key bundle stands for; gives their member id.
         "addMember" => AddMember(topic_id: TopicId, key_bundle: String, access: Access),
         "removeMember" => RemoveMember(topic_id: TopicId, member: Author),
-        /// Asks one of the person's other tools a question this tool has:
-        /// `{ tool, output }`, or `null` if none answers.
+        /// Calls a definition this tool consumes on one of the person's
+        /// other tools: `{ tool, output }`.
         "callOne" => CallOne(name: String, input: Value),
-        /// Asks all of them: `{ tool, output }[]`, with `error` in place of
+        /// Calls it on all of them: `{ tool, output }[]`, with `error` in place of
         /// `output` for one that failed.
         "callAll" => CallAll(name: String, input: Value),
     }

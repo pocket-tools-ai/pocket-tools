@@ -54,7 +54,7 @@ pub(crate) async fn check(
     let checked = tokio::task::spawn_blocking(move || {
         let mut report = report::check(next.clone(), CHECK_SEED);
         report.problems.extend(problems_of_changed(&others));
-        report.notes.extend(questions_nobody_answers(next, &others));
+        report.notes.extend(consumed_nobody_answers(next, &others));
         report
     })
     .await;
@@ -83,15 +83,15 @@ fn problems_of_changed(others: &OtherTools) -> Vec<Finding> {
 }
 
 /// Two definitions a word apart never meet, and nothing else says so.
-fn questions_nobody_answers(next: ToolBundle, others: &OtherTools) -> Vec<Finding> {
+fn consumed_nobody_answers(next: ToolBundle, others: &OtherTools) -> Vec<Finding> {
     let Ok(tool) = next.compile() else {
         return Vec::new();
     };
     let others: Vec<_> = others.all().filter_map(OtherTool::compiled).collect();
-    let unanswered = tool.questions().iter().filter(|(_, question)| {
+    let unanswered = tool.consumed().iter().filter(|(_, definition)| {
         !others
             .iter()
-            .any(|other| other.answer_to(&question.hash).is_some())
+            .any(|other| other.exposed_definition(&definition.hash).is_some())
     });
     unanswered
         .map(|(name, _)| {

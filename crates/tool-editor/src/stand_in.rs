@@ -15,12 +15,12 @@ use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, OpHash, Tool, TopicId,
     api::{Access, Member, NotStoredForPrivateTopic},
-    mcp::Answer,
+    mcp::ExposedDefinition,
 };
 use tool_node::NodeEvent;
 use tool_store::{
-    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, ProposedOperation, StoreError,
-    ToolStore, Topic, run_answer,
+    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError, ToolStore, Topic,
+    call_definition,
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
@@ -197,27 +197,25 @@ impl StandIn {
         Ok(Answered { value, events })
     }
 
-    /// Runs the code of `answer` on what is here, and gives its output. What
-    /// it writes stays in a copy that is dropped, and no other tool answers
-    /// what it asks.
-    pub fn try_answer(&self, answer: &Answer, input: &Value) -> Result<Value, StandInError> {
+    /// Runs the code of `definition` on what is here, and gives its output.
+    /// What it writes stays in a copy that is dropped, and no other tool
+    /// answers what it calls.
+    pub fn try_definition(
+        &self,
+        definition: &ExposedDefinition,
+        input: &Value,
+    ) -> Result<Value, StandInError> {
         let copy = RefCell::new(self.copy()?);
         let read = |call| {
             let answered = copy.borrow_mut().answer_now(call);
             answered.map_err(|error| error.to_string())
         };
-        let ran = run_answer(answer, input, &read)
+        let (output, create_operations) = call_definition(definition, input, &read)
             .map_err(|error| StandInError::Refused(error.to_string()))?;
-        let mut copy = copy.into_inner();
-        for proposed in ran.proposed {
-            let ProposedOperation {
-                topic_id,
-                op_type,
-                payload,
-            } = proposed;
-            copy.create_operation(topic_id, &op_type, payload, Vec::new())?;
+        for create_operation in create_operations {
+            copy.borrow_mut().answer_now(Call::Host(create_operation))?;
         }
-        Ok(ran.output)
+        Ok(output)
     }
 
     fn answer_now(&mut self, call: Call) -> Result<Value, StandInError> {
@@ -274,8 +272,8 @@ impl StandIn {
                 key_bundle,
                 access,
             } => json!(self.add_member(&topic_id, &key_bundle, access)?),
-            // What the person's other tools answer comes from the app.
-            HostCall::CallOne { .. } => Value::Null,
+            // Calls to the person's other tools are the app's to bridge.
+            HostCall::CallOne { .. } => return refused("no other tool answers this"),
             HostCall::CallAll { .. } => json!([]),
             HostCall::RemoveMember { topic_id, member } => {
                 let members = self.managed(&topic_id)?;
