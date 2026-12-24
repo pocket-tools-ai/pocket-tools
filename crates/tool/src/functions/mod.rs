@@ -6,7 +6,7 @@ mod definition;
 mod execute_call;
 
 pub use definition::FunctionDefinition;
-pub use execute_call::{CallError, ExecutedCall, OperationToCreate};
+pub use execute_call::{CallError, ExecutedCall, OperationToCreate, OtherToolsError};
 
 use crate::sandbox::Script;
 

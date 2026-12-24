@@ -1,63 +1,87 @@
 //! A bridged call: one of the person's tools calls another, through the
-//! app. Which may is the person's to say: see `permissions` and `docs/bridged-calls.md`.
+//! app. Which may is the person's to say (see `permissions`): a call that
+//! needs them to decide something fails saying what, having done nothing,
+//! and is made again once they have. See `docs/bridged-calls.md`.
 
 mod permissions;
 
 pub use permissions::{BridgedCallPermissions, CallTargets, PermissionsDecision};
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tool::{
-    NetworkId, Tool,
+    FunctionHash, NetworkId, Tool,
     api::{CallToOtherTools, CalledTool, CalledToolResult},
-    functions::FunctionDefinition,
+    functions::{CallError, FunctionDefinition, OtherToolsError},
 };
-use tool_node::OtherTools;
+use tool_node::{OtherTools, ToolNodeError};
 
 use super::Tools;
 
 const MAX_DEPTH: usize = 5;
-/// How long a tool that only reads has to answer, with the time its network
-/// takes to open. Two that wait for each other's would wait for ever.
+/// How long a tool has to answer, with the time its network takes to open
+/// and what it calls on others. Two that wait for each other's would wait
+/// for ever.
 const ANSWER_LIMIT: Duration = Duration::from_secs(30);
 
-/// Why a call waits for the person, in the middle of it.
+/// What only the person can decide, before the call can be made.
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub enum PausedFor {
-    /// Which tools may answer: kept with `set_bridged_call_permissions`
-    /// before the call resumes.
-    DecidePermissions {
+pub enum DecisionNeeded {
+    /// Which tools may answer: kept with `set_bridged_call_permissions`, or
+    /// an `UndecidedCall` from then on.
+    Permissions {
         permissions: BridgedCallPermissions,
         call_targets: CallTargets,
         /// Those it would go to as things are.
         targets_to_call: Vec<NetworkId>,
     },
-    /// Whether `target` may do this now.
-    ConfirmChange { title: String, target: NetworkId },
+    /// Whether `target` may do this now: if so, it is the `confirmed_target`.
+    Confirmation {
+        title: String,
+        target: NetworkId,
+        target_name: String,
+    },
 }
 
-/// What a paused call goes on with.
+/// A call whose permissions the person was asked for, and left for later: it
+/// goes to those it can as things are.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub enum ResumedWith {
-    PermissionsDecided,
-    ChangeConfirmed,
-    ChangeRefused,
-    /// They closed it, or left.
-    NothingDecided,
+pub struct UndecidedCall {
+    pub caller: NetworkId,
+    pub function_hash: FunctionHash,
+    pub call_targets: CallTargets,
 }
 
-/// Where the person sees the tool that calls, and decides.
-pub trait CallerScreen: Send + Sync {
-    fn pause_call(&self, paused_for: PausedFor) -> BoxFuture<'_, ResumedWith>;
+#[derive(thiserror::Error, Clone, Debug, PartialEq)]
+pub enum BridgedCallError {
+    #[error("{0}")]
+    Failed(String),
+    #[error("the person has to decide first")]
+    DecisionNeeded(Box<DecisionNeeded>),
+}
+
+impl From<&str> for BridgedCallError {
+    fn from(why: &str) -> Self {
+        BridgedCallError::Failed(why.to_string())
+    }
+}
+
+impl From<String> for BridgedCallError {
+    fn from(why: String) -> Self {
+        BridgedCallError::Failed(why)
+    }
 }
 
 /// A tool as it calls the others: from its page, or from the code of a
@@ -66,22 +90,33 @@ pub trait CallerScreen: Send + Sync {
 pub struct CallingTool {
     tools: Tools,
     tool: Arc<Tool>,
-    screen: Arc<dyn CallerScreen>,
+    left_undecided: Arc<[UndecidedCall]>,
+    /// The one the person let make a change, with this call only.
+    confirmed_target: Option<NetworkId>,
     /// The tools called to get here, this one the last: none for a page.
     call_chain: Vec<NetworkId>,
+    /// When the first of them has to have answered.
+    deadline: Option<Instant>,
 }
 
 impl CallingTool {
-    pub fn from_page(tools: &Tools, tool: Arc<Tool>, screen: Arc<dyn CallerScreen>) -> Self {
+    pub fn from_page(
+        tools: &Tools,
+        tool: Arc<Tool>,
+        left_undecided: Vec<UndecidedCall>,
+        confirmed_target: Option<NetworkId>,
+    ) -> Self {
         CallingTool {
             tools: tools.clone(),
             tool,
-            screen,
+            left_undecided: left_undecided.into(),
+            confirmed_target,
             call_chain: Vec::new(),
+            deadline: None,
         }
     }
 
-    pub async fn call(&self, call: CallToOtherTools) -> Result<Value, String> {
+    pub async fn call(&self, call: CallToOtherTools) -> Result<Value, BridgedCallError> {
         let definition = self.tool.external_function_called(&call)?;
         if !definition.is_read_only() && !self.call_chain.is_empty() {
             return Err("only a tool's page can call what writes".into());
@@ -93,9 +128,9 @@ impl CallingTool {
             CallToOtherTools::CallOne { .. } => CallTargets::One,
             CallToOtherTools::CallAll { .. } => CallTargets::All,
         };
-        let targets = self.targets_to_call(definition, call_targets).await;
+        let targets = self.targets_to_call(definition, call_targets).await?;
         if targets.is_empty() {
-            return call.result_when_no_tool_answers();
+            return Ok(call.result_when_no_tool_answers()?);
         }
         match &call {
             CallToOtherTools::CallOne { input, .. } => {
@@ -112,11 +147,18 @@ impl CallingTool {
         target: NetworkId,
         definition: &FunctionDefinition,
         input: &Value,
-    ) -> Result<Value, String> {
-        if definition.is_destructive() {
-            self.confirm(definition, target).await?;
+    ) -> Result<Value, BridgedCallError> {
+        if definition.is_destructive() && self.confirmed_target != Some(target) {
+            return Err(BridgedCallError::DecisionNeeded(Box::new(
+                DecisionNeeded::Confirmation {
+                    title: definition.title.clone(),
+                    target,
+                    target_name: self.tool_called(target).await?.name().to_string(),
+                },
+            )));
         }
-        self.execute_on_target(target, definition, input).await
+        let tool = self.tool_called(target).await?;
+        self.execute_on_target(tool, definition, input).await
     }
 
     async fn call_all(
@@ -124,114 +166,125 @@ impl CallingTool {
         targets: &[NetworkId],
         definition: &FunctionDefinition,
         input: &Value,
-    ) -> Result<Value, String> {
+    ) -> Result<Value, BridgedCallError> {
         let mut results = Vec::new();
-        for target in targets {
-            let tool = self.called_tool(*target).await?;
-            let result = self.execute_on_target(*target, definition, input).await;
+        for &id in targets {
+            // Deleted since: it is not one of them any more.
+            let Ok(target) = self.tools.get(id).await else {
+                continue;
+            };
+            let name = target.name().to_string();
+            let result = match self.execute_on_target(target, definition, input).await {
+                Ok(output) => Ok(output),
+                Err(BridgedCallError::Failed(why)) => Err(why),
+                Err(needed) => return Err(needed),
+            };
+            let tool = CalledTool { id, name };
             results.push(CalledToolResult { tool, result });
         }
         Ok(json!(results))
     }
 
-    /// By the permissions as the person leaves them, asked first if there is
-    /// something to decide: none if they decide nothing.
     async fn targets_to_call(
         &self,
         definition: &FunctionDefinition,
         call_targets: CallTargets,
-    ) -> Vec<NetworkId> {
-        let permissions = self.permissions(definition).await;
-        if !permissions.has_something_to_decide(call_targets) {
-            return permissions.targets_to_call(call_targets);
-        }
-        // What they say to the one before may settle this one.
-        let _asking = self.tools.one_question_at_a_time.lock().await;
-        let permissions = self.permissions(definition).await;
-        if !permissions.has_something_to_decide(call_targets) {
-            return permissions.targets_to_call(call_targets);
-        }
-        let paused_for = PausedFor::DecidePermissions {
-            targets_to_call: permissions.targets_to_call(call_targets),
-            permissions,
+    ) -> Result<Vec<NetworkId>, BridgedCallError> {
+        let permissions = self.tools.permissions_of_call(&self.tool, definition).await;
+        let targets_to_call = permissions.targets_to_call(call_targets);
+        let this_call = UndecidedCall {
+            caller: permissions.caller,
+            function_hash: permissions.function_hash,
             call_targets,
         };
-        if self.screen.pause_call(paused_for).await != ResumedWith::PermissionsDecided {
-            return Vec::new();
+        if self.left_undecided.contains(&this_call)
+            || !permissions.has_something_to_decide(call_targets)
+        {
+            return Ok(targets_to_call);
         }
-        let permissions = self.permissions(definition).await;
-        permissions.targets_to_call(call_targets)
+        Err(BridgedCallError::DecisionNeeded(Box::new(
+            DecisionNeeded::Permissions {
+                permissions,
+                call_targets,
+                targets_to_call,
+            },
+        )))
     }
 
-    async fn permissions(&self, definition: &FunctionDefinition) -> BridgedCallPermissions {
-        self.tools.permissions_of_call(&self.tool, definition).await
-    }
-
-    async fn confirm(
-        &self,
-        definition: &FunctionDefinition,
-        target: NetworkId,
-    ) -> Result<(), String> {
-        let paused_for = PausedFor::ConfirmChange {
-            title: definition.title.clone(),
-            target,
-        };
-        let _asking = self.tools.one_question_at_a_time.lock().await;
-        if self.screen.pause_call(paused_for).await != ResumedWith::ChangeConfirmed {
-            return Err("the person did not allow it".into());
-        }
-        Ok(())
-    }
-
-    async fn called_tool(&self, target: NetworkId) -> Result<CalledTool, String> {
-        let tool = self.tools.get(target).await.map_err(as_text)?;
-        Ok(CalledTool {
-            id: target,
-            name: tool.name().to_string(),
-        })
+    async fn tool_called(&self, target: NetworkId) -> Result<Arc<Tool>, BridgedCallError> {
+        let tool = self.tools.get(target).await;
+        tool.map_err(|error| error.to_string().into())
     }
 
     async fn execute_on_target(
         &self,
-        target: NetworkId,
+        target: Arc<Tool>,
         definition: &FunctionDefinition,
         input: &Value,
-    ) -> Result<Value, String> {
+    ) -> Result<Value, BridgedCallError> {
         // One waiting for itself would never answer.
-        if self.call_chain.contains(&target) {
+        if self.call_chain.contains(&target.network_id()) {
             return Err("it is already answering what led to this".into());
         }
-        let tool = self.tools.get(target).await.map_err(as_text)?;
-        let Some(function) = tool.function(&definition.hash) else {
+        let Some(function) = target.function(&definition.hash) else {
             return Err("it no longer answers this".into());
         };
-        let target_as_it_calls = CallingTool {
-            tool: tool.clone(),
-            call_chain: [self.call_chain.as_slice(), &[target]].concat(),
-            ..self.clone()
+        let deadline = self
+            .deadline
+            .unwrap_or_else(|| Instant::now() + ANSWER_LIMIT);
+        let target_as_it_calls = CallingFunction {
+            tool: CallingTool {
+                tool: target.clone(),
+                call_chain: [self.call_chain.as_slice(), &[target.network_id()]].concat(),
+                deadline: Some(deadline),
+                ..self.clone()
+            },
+            decision_needed: Mutex::default(),
         };
-        let executing = self.tools.with_node(tool.clone(), async |node| {
-            node.execute_call(function, input, &target_as_it_calls)
-                .await
-        });
-        // One that writes is never left halfway.
-        let executed = if definition.is_read_only() {
-            let executed = tokio::time::timeout(ANSWER_LIMIT, executing).await;
-            executed.map_err(|_| "it took too long to answer")?
-        } else {
-            executing.await
-        };
-        executed.map_err(as_text)?.map_err(as_text)
+        let executing = self
+            .tools
+            .with_node_by(deadline, target.clone(), async |node| {
+                node.execute_call(function, input, &target_as_it_calls, deadline)
+                    .await
+            });
+        let executed = executing.await.map_err(|error| error.to_string())?;
+        match executed.ok_or("it took too long to answer")? {
+            Ok(output) => Ok(output),
+            Err(ToolNodeError::Call(CallError::Stopped)) => {
+                let needed = target_as_it_calls.decision_needed.into_inner();
+                let needed = needed.expect("nothing panics while holding it");
+                Err(BridgedCallError::DecisionNeeded(
+                    needed.expect("only this stops the code"),
+                ))
+            }
+            Err(error) => Err(error.to_string().into()),
+        }
     }
 }
 
-fn as_text(error: impl std::error::Error) -> String {
-    error.to_string()
+/// The code of a function as it calls the others. One that needs the person
+/// to decide stops it, and nothing it did is kept: it is executed again
+/// once they have.
+struct CallingFunction {
+    tool: CallingTool,
+    decision_needed: Mutex<Option<Box<DecisionNeeded>>>,
 }
 
-impl OtherTools for CallingTool {
-    fn call(&self, call: CallToOtherTools) -> BoxFuture<'_, Result<Value, String>> {
-        Box::pin(self.call(call))
+impl OtherTools for CallingFunction {
+    fn call(&self, call: CallToOtherTools) -> BoxFuture<'_, Result<Value, OtherToolsError>> {
+        Box::pin(async move {
+            self.tool.call(call).await.map_err(|error| match error {
+                BridgedCallError::Failed(why) => OtherToolsError::Failed(why),
+                BridgedCallError::DecisionNeeded(needed) => {
+                    let mut decision_needed = self
+                        .decision_needed
+                        .lock()
+                        .expect("nothing panics while holding it");
+                    *decision_needed = Some(needed);
+                    OtherToolsError::Stop
+                }
+            })
+        })
     }
 }
 

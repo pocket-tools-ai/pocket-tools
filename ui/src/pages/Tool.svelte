@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
-	import { onDestroy } from 'svelte';
 	import { Page } from 'framework7-svelte';
 
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { commands, events } from '../lib/bindings';
-	import { dropPendingDecisions } from '../lib/BridgedCallSheet.svelte';
+	import {
+		dismissQuestions,
+		personOnScreen,
+	} from '../lib/BridgedCallSheet.svelte';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
@@ -18,7 +20,7 @@
 		$props();
 
 	const toolId = $derived(f7route.params.toolId);
-	const api = $derived(new ToolApi({ tool: toolId }));
+	const api = $derived(new ToolApi({ tool: toolId }, personOnScreen));
 
 	// The tool's network runs only while the tool is on screen, and opening
 	// it moves the tool to its author's newest version first. The tool loads
@@ -53,7 +55,13 @@
 	let saidRoute = $state<string>();
 	const routeOnScreen = $derived(saidRoute ?? f7route.query.route ?? '/');
 
-	onDestroy(dropPendingDecisions);
+	$effect(() => {
+		const onScreen = api;
+		return () => {
+			onScreen.leave();
+			dismissQuestions();
+		};
+	});
 
 	let shown = $state<HTMLElement>();
 

@@ -132,6 +132,8 @@
 	"bridged_call_changes": "{caller} vol canviar o esborrar coses d'una altra eina teva. De quina?",
 	"bridged_call_reads_hint": "Compartiràs les dades de {target} amb {caller}. Tothom que tingui {caller} les podria arribar a veure.",
 	"bridged_call_writes_hint": "Ho farà en nom teu, i ho veurà tothom qui tingui l'eina que triïs.",
+	"bridged_call_writes_shares_hint": "{caller} també podria rebre dades de {target}, i tothom que tingui {caller} les podria arribar a veure.",
+	"bridged_call_save_failed": "No s'han pogut desar els permisos",
 	"bridged_call_changes_hint": "T'ho preguntarà cada vegada.",
 	"bridged_call_new": "Nova",
 	"bridged_call_allow": "Permet",

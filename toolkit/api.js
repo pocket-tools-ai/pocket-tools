@@ -12,8 +12,7 @@ window.addEventListener('message', event => {
 	const message = event.data;
 	if (message.kind === 'result') settleCall(message);
 	if (message.kind === 'membersChanged') {
-		for (const handler of membersChangedHandlers)
-			handler({ topicId: message.topicId });
+		for (const handler of membersChangedHandlers) handler({ topicId: message.topicId });
 	}
 	if (message.kind === 'newOperations') {
 		for (const handler of newOperationsHandlers) handler(message.grown);
@@ -247,9 +246,7 @@ export function topicLogs(topicId, onLogs) {
 		const all = [...logs.values()].map(log => ({ ...log, ops: [...log.ops] }));
 		const inOrder = all
 			.flatMap(log => log.ops)
-			.sort(
-				(a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash),
-			);
+			.sort((a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash));
 		onLogs(all, inOrder);
 	};
 

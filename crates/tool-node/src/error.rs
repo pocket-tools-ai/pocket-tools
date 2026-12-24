@@ -33,6 +33,8 @@ pub enum ToolNodeError {
     NotAKeyBundle,
     #[error("{0} is nobody's key")]
     NobodysKey(Author),
+    #[error("this device may only read in this private topic")]
+    MayNotWrite,
     #[error(
         "the short-lived message was not sent: only members who may write in a private topic can send in it"
     )]

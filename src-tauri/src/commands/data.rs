@@ -2,11 +2,9 @@
 //! tool's network or, for a tool editor's draft, from the editor's stand-in
 //! backend. Which calls there are is `tool::api`'s to say.
 
-use std::sync::Arc;
-
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tauri::{AppHandle, State, WebviewWindow};
+use tauri::{AppHandle, State};
 use tauri_specta::Event;
 
 use super::CommandError;
@@ -20,7 +18,7 @@ use tool_store::StoreEvent;
 
 use crate::{
     editors::{Editors, OfDraft},
-    tools::{CallingTool, Tools},
+    tools::{BridgedCallError, CallingTool, DecisionNeeded, Tools, UndecidedCall},
 };
 
 /// Where a call comes from: those of an open tool, of the draft on show in a
@@ -53,31 +51,50 @@ pub async fn close_tool(tools: State<'_, Tools>, tool_id: NetworkId) -> Result<(
     Ok(())
 }
 
+/// What a call through the tool API comes to.
+#[derive(Clone, Debug, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ToolCallAnswer {
+    Value(Value),
+    /// Nothing was done: once the person decides, the call is made again.
+    DecisionNeeded(Box<DecisionNeeded>),
+}
+
 /// A call through the tool API: a method's name and its arguments, as the
-/// tool made it.
+/// tool made it. The last two are what the person said of calls to other
+/// tools, which the interface keeps while the tool is open.
 #[tauri::command]
 #[specta::specta]
+#[expect(clippy::too_many_arguments, reason = "the interface names each")]
 pub async fn tool_call(
     app: AppHandle,
-    window: WebviewWindow,
     tools: State<'_, Tools>,
     editors: State<'_, Editors>,
     origin: CallOrigin,
     method: String,
     args: Vec<Value>,
-) -> Result<Value, CommandError> {
+    left_undecided: Vec<UndecidedCall>,
+    confirmed_target: Option<NetworkId>,
+) -> Result<ToolCallAnswer, CommandError> {
     let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
     let (editor_id, stand_in) = match &origin {
         CallOrigin::Tool(tool_id) => {
             // Only one that is open calls.
             let node = tools.node(*tool_id).await?;
-            return match call {
-                ApiCall::ToNode(call) => Ok(node.answer(call).await?),
-                ApiCall::ToOtherTools(call) => {
-                    let tool = tools.get(*tool_id).await?;
-                    let calling_tool = CallingTool::from_page(&tools, tool, Arc::new(window));
-                    let answered = calling_tool.call(call).await;
-                    answered.map_err(|why| why.as_str().into())
+            let call = match call {
+                ApiCall::ToNode(call) => {
+                    return Ok(ToolCallAnswer::Value(node.answer(call).await?));
+                }
+                ApiCall::ToOtherTools(call) => call,
+            };
+            let tool = tools.get(*tool_id).await?;
+            let calling_tool =
+                CallingTool::from_page(&tools, tool, left_undecided, confirmed_target);
+            return match calling_tool.call(call).await {
+                Ok(value) => Ok(ToolCallAnswer::Value(value)),
+                Err(BridgedCallError::Failed(why)) => Err(why.as_str().into()),
+                Err(BridgedCallError::DecisionNeeded(needed)) => {
+                    Ok(ToolCallAnswer::DecisionNeeded(needed))
                 }
             };
         }
@@ -87,9 +104,8 @@ pub async fn tool_call(
     let call = match call {
         ApiCall::ToNode(call) => call,
         ApiCall::ToOtherTools(call) => {
-            return Ok(editors
-                .call_made_up_tool(editor_id, stand_in, &call)
-                .await?);
+            let made_up = editors.call_made_up_tool(editor_id, stand_in, &call);
+            return Ok(ToolCallAnswer::Value(made_up.await?));
         }
     };
     // Nobody else is in an editor's stand-in backend: what a tool's network
@@ -98,7 +114,7 @@ pub async fn tool_call(
     for event in events {
         emit_heard(&app, &origin, event);
     }
-    Ok(value)
+    Ok(ToolCallAnswer::Value(value))
 }
 
 /// What the UI hears when a log of a tool on show has new operations.

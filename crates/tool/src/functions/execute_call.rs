@@ -1,4 +1,7 @@
-use std::cell::RefCell;
+use std::{
+    cell::{Cell, RefCell},
+    time::Instant,
+};
 
 use serde_json::Value;
 
@@ -11,10 +14,8 @@ use crate::{
 
 /// Only one device runs it, for the person who asked: unlike a rule's, these
 /// can change.
-const LIMITS: Limits = Limits {
-    steps: 2_000,
-    memory_bytes: 64 * 1024 * 1024,
-};
+const STEPS: u64 = 2_000;
+const MEMORY_BYTES: usize = 64 * 1024 * 1024;
 
 /// More than the code of any tool should write at once.
 const MAX_OPERATIONS: usize = 100;
@@ -40,6 +41,18 @@ pub enum CallError {
     Code(#[from] SandboxError),
     #[error("what the code answered does not fit the output schema: {0}")]
     Output(SchemaMismatch),
+    #[error("a call it made to other tools stopped it")]
+    Stopped,
+}
+
+/// What a call to other tools gives when it has no answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OtherToolsError {
+    /// Thrown in the code, which may go on.
+    Failed(String),
+    /// The code can't go on, even if it catches it: all of it is executed
+    /// again later.
+    Stop,
 }
 
 /// What the code of a function gave.
@@ -73,12 +86,13 @@ impl From<OperationToCreate> for HostCall {
 impl ToolFunction {
     /// Runs the code on `input`. `node` answers what it calls on its own
     /// node and `other_tools` what it calls on others: what they refuse is
-    /// thrown in the code.
+    /// thrown in the code, which has until `deadline` to return.
     pub fn execute(
         &self,
         input: &Value,
         node: &dyn Fn(NodeCall) -> Result<Value, String>,
-        other_tools: &dyn Fn(CallToOtherTools) -> Result<Value, String>,
+        other_tools: &dyn Fn(CallToOtherTools) -> Result<Value, OtherToolsError>,
+        deadline: Instant,
     ) -> Result<ExecutedCall, CallError> {
         let ToolFunction { definition, script } = self;
         definition.input.check(input).map_err(CallError::Input)?;
@@ -87,27 +101,52 @@ impl ToolFunction {
             methods.push(CREATE_OPERATION);
         }
         let operations_to_create = RefCell::default();
-        let answer_method = |method: &str, args: Vec<Value>| match ApiCall::parse(method, &args)? {
-            ApiCall::ToOtherTools(call) => other_tools(call),
-            ApiCall::ToNode(NodeCall::Host(HostCall::CreateOperation {
-                topic_id,
-                op_type,
-                payload,
-                options,
-            })) => {
-                if !options.blobs.is_empty() {
-                    return Err("an operation written for another tool can't name blobs".into());
-                }
-                let operation = OperationToCreate {
+        let is_stopped = Cell::new(false);
+        let answer_method = |method: &str, args: Vec<Value>| {
+            if is_stopped.get() {
+                return Err("stopped".into());
+            }
+            // The sandbox looks at the clock only once in a while.
+            if deadline <= Instant::now() {
+                return Err(SandboxError::OutOfTime.to_string());
+            }
+            match ApiCall::parse(method, &args)? {
+                ApiCall::ToOtherTools(call) => other_tools(call).map_err(|error| match error {
+                    OtherToolsError::Failed(why) => why,
+                    OtherToolsError::Stop => {
+                        is_stopped.set(true);
+                        "stopped".to_string()
+                    }
+                }),
+                ApiCall::ToNode(NodeCall::Host(HostCall::CreateOperation {
                     topic_id,
                     op_type,
                     payload,
-                };
-                hold_back(&operations_to_create, operation)
+                    options,
+                })) => {
+                    if !options.blobs.is_empty() {
+                        return Err("an operation written for another tool can't name blobs".into());
+                    }
+                    let operation = OperationToCreate {
+                        topic_id,
+                        op_type,
+                        payload,
+                    };
+                    hold_back(&operations_to_create, operation)
+                }
+                ApiCall::ToNode(call) => node(call),
             }
-            ApiCall::ToNode(call) => node(call),
         };
-        let output = script.call_with_methods("call", input, &methods, &answer_method, LIMITS)?;
+        let limits = Limits {
+            steps: STEPS,
+            memory_bytes: MEMORY_BYTES,
+            deadline: Some(deadline),
+        };
+        let returned = script.call_with_methods("call", input, &methods, &answer_method, limits);
+        if is_stopped.get() {
+            return Err(CallError::Stopped);
+        }
+        let output = returned?;
         definition
             .output
             .check_without_revealing_values(&output)
@@ -133,6 +172,8 @@ fn hold_back(
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
     use serde_json::json;
 
     use super::*;
@@ -152,15 +193,19 @@ mod tests {
         }
     }
 
-    fn answer_other_tools(call: CallToOtherTools) -> Result<Value, String> {
+    fn answer_other_tools(call: CallToOtherTools) -> Result<Value, OtherToolsError> {
         match call {
+            CallToOtherTools::CallAll { name, .. } if name == "stop" => Err(OtherToolsError::Stop),
             CallToOtherTools::CallAll { name, input } => Ok(json!([name, input])),
-            CallToOtherTools::CallOne { .. } => call.result_when_no_tool_answers(),
+            CallToOtherTools::CallOne { .. } => call
+                .result_when_no_tool_answers()
+                .map_err(OtherToolsError::Failed),
         }
     }
 
     fn execute(function: &ToolFunction, input: Value) -> Result<ExecutedCall, CallError> {
-        function.execute(&input, &answer, &answer_other_tools)
+        let deadline = Instant::now() + Duration::from_secs(2);
+        function.execute(&input, &answer, &answer_other_tools, deadline)
     }
 
     fn function_of(annotations: Value, source: &str) -> ToolFunction {
@@ -258,5 +303,31 @@ mod tests {
         let source = "export function call() { return { meals: { secret: 'soup' } }; }";
         let why = output_of(reads(), source).unwrap_err().to_string();
         assert!(why.contains("/meals") && !why.contains("soup"), "{why}");
+    }
+
+    #[test]
+    fn code_that_catches_a_stop_is_stopped_all_the_same() {
+        let source = "export function call(input, ctx) {
+            try { ctx.callAll('stop', {}); } catch { }
+            ctx.createOperation(ctx.topic('items'), 'add-item', {});
+            return { meals: [] };
+        }";
+        assert_eq!(output_of(adds(), source), Err(CallError::Stopped));
+    }
+
+    #[test]
+    fn the_code_has_until_the_deadline_to_return() {
+        let slow = "export function call(input, ctx) {
+            for (;;) try { ctx.me(); } catch { }
+        }";
+        let function = function_of(reads(), slow);
+        let deadline = Instant::now() + Duration::from_millis(50);
+        let me = |_| {
+            std::thread::sleep(Duration::from_millis(10));
+            Ok(json!("joan"))
+        };
+        let late = function.execute(&json!({ "from": 3 }), &me, &answer_other_tools, deadline);
+        assert_eq!(late, Err(CallError::Code(SandboxError::OutOfTime)));
+        assert!(deadline.elapsed() < Duration::from_secs(1));
     }
 }

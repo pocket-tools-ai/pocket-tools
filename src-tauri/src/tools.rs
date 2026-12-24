@@ -16,7 +16,8 @@ use tool::{Author, BlobHash, BundleError, FunctionHash, Manifest, NetworkId, Too
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use bridged_calls::{
-    BridgedCallPermissions, CallerScreen, CallingTool, PausedFor, PermissionsDecision, ResumedWith,
+    BridgedCallError, BridgedCallPermissions, CallingTool, DecisionNeeded, PermissionsDecision,
+    UndecidedCall,
 };
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;
@@ -76,8 +77,6 @@ pub struct Tools {
     /// requests.
     versions_heard: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, Heard>>>,
     catching_up: Arc<AtomicBool>,
-    /// One question to the person at a time.
-    one_question_at_a_time: Arc<tokio::sync::Mutex<()>>,
     /// Told each time a tool's node has closed: the topics it follows may
     /// have changed while it ran.
     nodes_closed: Arc<tokio::sync::watch::Sender<()>>,
@@ -189,7 +188,6 @@ impl Tools {
             changing: Arc::default(),
             versions_heard: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
-            one_question_at_a_time: Arc::default(),
             nodes_closed: Arc::new(tokio::sync::watch::Sender::new(())),
         };
         (tools, tool_events)

@@ -8,12 +8,12 @@ use tool_store::{Database, StoreError, StoredBlob};
 use crate::{ShownBlob, SpaceTopic, ToolNode, ToolNodeError, ToolTopic};
 
 /// A tool names a topic by its id alone, private or not.
-enum Named {
+pub(crate) enum Named {
     Space(SpaceTopic),
     Topic(ToolTopic),
 }
 
-fn named(node: &ToolNode, topic_id: &TopicId) -> Result<Named, ToolNodeError> {
+pub(crate) fn named(node: &ToolNode, topic_id: &TopicId) -> Result<Named, ToolNodeError> {
     if let Some(space) = node.spaces.get(topic_id) {
         return Ok(Named::Space(space));
     }
