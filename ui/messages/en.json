@@ -130,7 +130,7 @@
 	"connection_reads": "{asking} wants to read this from your other tools. Which ones may answer?",
 	"connection_adds": "{asking} wants to add things to another of your tools. Which one?",
 	"connection_changes": "{asking} wants to change or delete things in another of your tools. Which one?",
-	"connection_reads_hint": "If other people have {asking}, it could show them what it reads.",
+	"connection_reads_hint": "You will share the data of {answering} with {asking}. Everyone who has {asking} could get to see it.",
 	"connection_writes_hint": "It will do it as you, and everyone who has the tool you choose will see it.",
 	"connection_changes_hint": "It will ask you every time.",
 	"connection_new": "New",
