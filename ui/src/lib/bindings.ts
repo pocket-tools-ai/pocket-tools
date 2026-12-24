@@ -443,7 +443,7 @@ export type Permission = "granted" | "denied";
 /**  What the person decides of the targets they are shown. */
 export type PermissionsDecision = 
 /**  These are granted and the others denied. */
-{ kind: "grant"; targets: string[]; preferred: string | null } | 
+{ kind: "grant"; targets: string[] } | 
 /**
  *  This one answers when only one should. It takes no permission from
  *  those that have it.

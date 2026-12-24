@@ -43,7 +43,7 @@ describe('a tool that calls another', () => {
 			await marta.$('bridged-call-allow').waitForClickable();
 			await marta.$('bridged-call-allow').click();
 			await marta.browser
-				.$('.sheet-modal.modal-in')
+				.$('.dialog.modal-in')
 				.waitForExist({ reverse: true });
 		});
 	}

@@ -49,10 +49,7 @@ pub enum CallTargets {
 )]
 pub enum PermissionsDecision {
     /// These are granted and the others denied.
-    Grant {
-        targets: Vec<NetworkId>,
-        preferred: Option<NetworkId>,
-    },
+    Grant { targets: Vec<NetworkId> },
     /// This one answers when only one should. It takes no permission from
     /// those that have it.
     Prefer { target: NetworkId },
@@ -175,14 +172,14 @@ impl Tools {
                 let denied: Vec<_> = others.filter(is_undecided).collect();
                 (vec![target], denied, Some(target))
             }
-            PermissionsDecision::Grant { targets, preferred } => {
+            PermissionsDecision::Grant { targets } => {
                 let mut denied = shown;
                 if targets.is_empty() {
                     // Also those gone, or they would be asked about again.
                     denied.extend(decided.granted());
                 }
                 denied.retain(|denied| !targets.contains(denied));
-                (targets, denied, preferred)
+                (targets, denied, None)
             }
         };
         let call = |target| BridgedCall {
