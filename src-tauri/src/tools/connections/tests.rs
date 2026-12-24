@@ -46,17 +46,17 @@ async fn list_with(device: &Device, name: &str, item: &str) -> NetworkId {
 /// The device a page asks from, as the tool on screen.
 struct Page<'a> {
     device: &'a Device,
-    asking: Asking,
+    calling: CallingTool,
 }
 
 impl<'a> Page<'a> {
     async fn of(device: &'a Device, tool_id: NetworkId) -> Self {
-        let asking = Asking {
+        let calling = CallingTool {
             tool: device.tools.get(tool_id).await.unwrap(),
             drafts: HashMap::new(),
             writes: Writes::Published,
         };
-        Page { device, asking }
+        Page { device, calling }
     }
 
     async fn call(&self, how_many: HowMany, name: &str, input: Value) -> CallOutcome {
@@ -72,7 +72,7 @@ impl<'a> Page<'a> {
     ) -> Result<CallOutcome, ToolsError> {
         let tools = &self.device.tools;
         tools
-            .call_other_tools(&self.asking, how_many, name, &input, confirmed)
+            .call_other_tools(&self.calling, how_many, name, &input, confirmed)
             .await
     }
 
@@ -149,7 +149,7 @@ async fn a_tool_reads_from_the_ones_the_person_chose() {
     ];
     assert_eq!(answers, json!(expected));
 
-    // Asking only one is chosen apart.
+    // CallingTool only one is chosen apart.
     let one = page.choice(HowMany::One, "items").await;
     page.choose(&one, &[viatge]).await;
     let answer = page.answer(HowMany::One, "items", json!({})).await;
@@ -283,10 +283,10 @@ async fn what_a_page_asks_to_add_is_written_as_the_person() {
     page.choose(&choice, &[compra]).await;
 
     // Tried from the tool editor, nothing is written.
-    page.asking.writes = Writes::OnlyChecked;
+    page.calling.writes = Writes::OnlyChecked;
     page.answer(HowMany::One, "add", json!({ "text": "sal" }))
         .await;
-    page.asking.writes = Writes::Published;
+    page.calling.writes = Writes::Published;
     page.answer(HowMany::One, "add", json!({ "text": "pa" }))
         .await;
 

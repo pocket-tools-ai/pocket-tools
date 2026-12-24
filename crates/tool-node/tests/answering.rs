@@ -8,17 +8,17 @@ use tool::{
     testing::{TestTool, definition},
 };
 use tool_node::{
-    AnswerError, AskingFailed, Credentials, OtherTools, ToolNode, Writes, testing::ops_in,
+    AnswerError, CallFailed, Credentials, ToolCaller, ToolNode, Writes, testing::ops_in,
 };
 
 struct Nobody;
 
-impl OtherTools for Nobody {
-    fn call_one(&self, _name: String, _input: Value) -> BoxFuture<'_, Result<Value, AskingFailed>> {
+impl ToolCaller for Nobody {
+    fn call_one(&self, _name: String, _input: Value) -> BoxFuture<'_, Result<Value, CallFailed>> {
         Box::pin(async { Ok(Value::Null) })
     }
 
-    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, AskingFailed>> {
+    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, CallFailed>> {
         Box::pin(async move { Ok(json!([{ "output": { name: input } }])) })
     }
 }

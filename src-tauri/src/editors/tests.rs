@@ -785,12 +785,12 @@ async fn asks_the_list(
     editor: &str,
     stand_in: OfDraft,
 ) -> CallOutcome {
-    let asking = editors.asking(editor, stand_in).await.unwrap();
+    let calling = editors.calling_tool(editor, stand_in).await.unwrap();
     let input = json!({});
-    let calling = device
+    let answering = device
         .tools
-        .call_other_tools(&asking, HowMany::All, "items", &input, false);
-    calling.await.unwrap()
+        .call_other_tools(&calling, HowMany::All, "items", &input, false);
+    answering.await.unwrap()
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -6,31 +6,31 @@ use std::cell::Cell;
 use futures::future::BoxFuture;
 use serde_json::{Value, json};
 use tool::mcp::{Answer, RunError};
-use tool_store::{Call, HostCall, Ran, WantedOperation, run_answer};
+use tool_store::{Call, HostCall, ProposedOperation, Ran, run_answer};
 
 use crate::{ToolNode, ToolNodeError};
 
 /// The person's other tools, for the code that answers to ask them. A node
 /// is one tool's, and knows of no other.
-pub trait OtherTools: Sync {
-    fn call_one(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, AskingFailed>>;
-    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, AskingFailed>>;
+pub trait ToolCaller: Sync {
+    fn call_one(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, CallFailed>>;
+    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, CallFailed>>;
 }
 
 /// For code that is run with no other tool to ask.
-pub struct NoOtherTools;
+pub struct CallsNobody;
 
-impl OtherTools for NoOtherTools {
-    fn call_one(&self, _: String, _: Value) -> BoxFuture<'_, Result<Value, AskingFailed>> {
+impl ToolCaller for CallsNobody {
+    fn call_one(&self, _: String, _: Value) -> BoxFuture<'_, Result<Value, CallFailed>> {
         Box::pin(async { Ok(Value::Null) })
     }
 
-    fn call_all(&self, _: String, _: Value) -> BoxFuture<'_, Result<Value, AskingFailed>> {
+    fn call_all(&self, _: String, _: Value) -> BoxFuture<'_, Result<Value, CallFailed>> {
         Box::pin(async { Ok(json!([])) })
     }
 }
 
-pub enum AskingFailed {
+pub enum CallFailed {
     /// Thrown in the code that asks, which may go on without it.
     Refused(String),
     /// The person has to decide something first. Whatever the code does
@@ -70,13 +70,13 @@ impl ToolNode {
         &self,
         answer: &Answer,
         input: &Value,
-        others: &dyn OtherTools,
+        others: &dyn ToolCaller,
         writes: Writes,
     ) -> Result<Value, AnswerError> {
-        let Ran { output, wanted } = self.run_answer(answer, input, others)?;
-        self.check(&wanted)?;
+        let Ran { output, proposed } = self.run_answer(answer, input, others)?;
+        self.check(&proposed)?;
         if writes == Writes::Published {
-            self.publish_all(wanted).await?;
+            self.publish_all(proposed).await?;
         }
         Ok(output)
     }
@@ -88,7 +88,7 @@ impl ToolNode {
         &self,
         answer: &Answer,
         input: &Value,
-        others: &dyn OtherTools,
+        others: &dyn ToolCaller,
     ) -> Result<Ran, AnswerError> {
         let runtime = tokio::runtime::Handle::current();
         tokio::task::block_in_place(|| {
@@ -107,7 +107,7 @@ impl ToolNode {
         &self,
         answer: &Answer,
         input: &Value,
-        others: &dyn OtherTools,
+        others: &dyn ToolCaller,
         runtime: &tokio::runtime::Handle,
     ) -> Result<Ran, AnswerError> {
         let waiting = Cell::new(false);
@@ -121,8 +121,8 @@ impl ToolNode {
                 }
             };
             runtime.block_on(asked).map_err(|failed| match failed {
-                AskingFailed::Refused(why) => why,
-                AskingFailed::Waiting => {
+                CallFailed::Refused(why) => why,
+                CallFailed::Waiting => {
                     waiting.set(true);
                     AnswerError::Waiting.to_string()
                 }
@@ -135,8 +135,8 @@ impl ToolNode {
         Ok(ran?)
     }
 
-    fn check(&self, wanted: &[WantedOperation]) -> Result<(), ToolNodeError> {
-        for operation in wanted {
+    fn check(&self, proposed: &[ProposedOperation]) -> Result<(), ToolNodeError> {
+        for operation in proposed {
             self.store.draft(
                 &operation.topic_id,
                 &self.author(),
@@ -148,8 +148,8 @@ impl ToolNode {
         Ok(())
     }
 
-    async fn publish_all(&self, wanted: Vec<WantedOperation>) -> Result<(), ToolNodeError> {
-        for operation in wanted {
+    async fn publish_all(&self, proposed: Vec<ProposedOperation>) -> Result<(), ToolNodeError> {
+        for operation in proposed {
             self.answer(Call::Host(HostCall::CreateOperation {
                 topic_id: operation.topic_id,
                 op_type: operation.op_type,

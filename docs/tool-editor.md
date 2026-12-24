@@ -267,8 +267,8 @@ Its tools:
   the draft asks the other tools as they were changed here, on their real
   data. **Save** hands in the other tools first: a new version of the
   person's own, a change request for someone else's, which the dialog says.
-- **The model never gets another tool's data** from `try_answer`, only
-  whether its code works. What the page shows of it once the person let the
+- **`try_answer` doesn't give the model another tool's data**, only whether
+  its code works, or what it threw. What the page shows of it once the person let the
   tool read it is in `on_screen`, as the rest of the page.
 - **`check` runs on the phone**, on the draft as the version it would become
   (`tool_fuzzer::report`): the rules compiling and the scenarios holding,

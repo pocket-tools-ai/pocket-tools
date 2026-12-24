@@ -25,7 +25,7 @@ const CREATE_OPERATION: &str = "createOperation";
 /// What answers the calls a definition's code makes through its `ctx`, each
 /// a method of the tool API and its arguments. What it refuses is thrown in
 /// the code.
-pub trait CallsFromCode {
+pub trait ContextMethods {
     fn call(&self, method: &str, args: Vec<Value>) -> Result<Value, String>;
 }
 
@@ -41,7 +41,7 @@ pub enum RunError {
 
 impl Answer {
     /// Runs the code on `input` and gives its output.
-    pub fn run(&self, input: &Value, calls: &dyn CallsFromCode) -> Result<Value, RunError> {
+    pub fn run(&self, input: &Value, calls: &dyn ContextMethods) -> Result<Value, RunError> {
         self.definition
             .input
             .check(input)
@@ -55,7 +55,7 @@ impl Answer {
             .call_with_methods("call", input, &methods, calls, LIMITS)?;
         self.definition
             .output
-            .check(&output)
+            .check_in_private(&output)
             .map_err(RunError::Output)?;
         Ok(output)
     }
@@ -74,7 +74,7 @@ mod tests {
     #[derive(Default)]
     struct Echo(RefCell<Vec<(String, Vec<Value>)>>);
 
-    impl CallsFromCode for Echo {
+    impl ContextMethods for Echo {
         fn call(&self, method: &str, args: Vec<Value>) -> Result<Value, String> {
             self.0.borrow_mut().push((method.to_string(), args));
             match method {
@@ -173,5 +173,22 @@ mod tests {
         let answer = tool.answers().values().next().unwrap();
         let refused = answer.run(&json!({}), &calls);
         assert!(matches!(refused, Err(RunError::Input(_))), "{refused:?}");
+    }
+
+    #[test]
+    fn output_that_does_not_fit_is_not_shown_to_who_asked() {
+        let mut lists_meals = definition("ask", json!({ "readOnlyHint": true }));
+        lists_meals["outputSchema"] = json!({
+            "type": "object",
+            "properties": { "meals": { "type": "number" } },
+        });
+        let source = "export function call() { return { meals: 'secret soup' }; }";
+        let tool = TestTool::new()
+            .answers("ask", &lists_meals, source)
+            .compile();
+        let answer = tool.answers().values().next().unwrap();
+        let refused = answer.run(&json!({}), &Echo::default()).unwrap_err();
+        let why = refused.to_string();
+        assert!(why.contains("/meals") && !why.contains("soup"), "{why}");
     }
 }

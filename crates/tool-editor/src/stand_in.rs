@@ -19,8 +19,8 @@ use tool::{
 };
 use tool_node::NodeEvent;
 use tool_store::{
-    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError, ToolStore, Topic,
-    WantedOperation, run_answer,
+    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, ProposedOperation, StoreError,
+    ToolStore, Topic, run_answer,
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
@@ -209,12 +209,12 @@ impl StandIn {
         let ran = run_answer(answer, input, &read)
             .map_err(|error| StandInError::Refused(error.to_string()))?;
         let mut copy = copy.into_inner();
-        for wanted in ran.wanted {
-            let WantedOperation {
+        for proposed in ran.proposed {
+            let ProposedOperation {
                 topic_id,
                 op_type,
                 payload,
-            } = wanted;
+            } = proposed;
             copy.create_operation(topic_id, &op_type, payload, Vec::new())?;
         }
         Ok(ran.output)

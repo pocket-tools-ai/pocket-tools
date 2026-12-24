@@ -466,4 +466,13 @@ mod other_tools {
         let at = wrong["problems"][0]["at"].as_str().unwrap();
         assert!(at.starts_with("mcp/items/tool.json of the tool "), "{at}");
     }
+
+    #[test]
+    fn the_definition_the_instructions_show_works() {
+        let shown = tool_editor::INSTRUCTIONS.split("```json").nth(1).unwrap();
+        let shown = shown.split("```").next().unwrap();
+        let shown: Value = serde_json::from_str(shown).unwrap();
+        let tool = TestTool::new().asks("planned-meals", &shown).compile();
+        assert_eq!(tool.questions().len(), 1);
+    }
 }

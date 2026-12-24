@@ -2,7 +2,7 @@
 //! asks for it: what it may read and do to them, each answered in words it
 //! reads. The files become the draft's only if the request finishes.
 
-use std::collections::BTreeSet;
+use std::{borrow::Cow, collections::BTreeSet};
 
 use tool::{NetworkId, Problem, ToolBundle, is_kept_by_the_app};
 
@@ -203,9 +203,9 @@ impl Attempt {
     }
 
     /// The files of the tool being edited, or of `other`.
-    pub fn files_of(&self, other: Option<NetworkId>) -> Result<&ToolBundle, AttemptError> {
+    pub fn files_of(&self, other: Option<NetworkId>) -> Result<Cow<'_, ToolBundle>, AttemptError> {
         match other {
-            None => Ok(&self.files),
+            None => Ok(Cow::Borrowed(&self.files)),
             Some(tool_id) => match self.others.get(&tool_id) {
                 Some(other) => Ok(other.files()),
                 None => Err(AttemptError::NoSuchTool(tool_id)),
@@ -214,11 +214,11 @@ impl Attempt {
     }
 
     pub fn list_files(&self, other: Option<NetworkId>) -> Result<String, AttemptError> {
-        Ok(listing(self.files_of(other)?))
+        Ok(listing(&*self.files_of(other)?))
     }
 
     pub fn read_file(&self, other: Option<NetworkId>, path: &str) -> Result<String, AttemptError> {
-        Ok(text::read(self.files_of(other)?, &OwnPath::parse(path)?)?)
+        Ok(text::read(&*self.files_of(other)?, &OwnPath::parse(path)?)?)
     }
 
     /// Answers the files it starts with.
@@ -277,7 +277,7 @@ impl Attempt {
         if other.is_some() && !other_tools::may_change(path) {
             return Err(AttemptError::NotFromHere(path.to_string()));
         }
-        let changed = change(self.files_of(other)?, &OwnPath::parse(path)?)?;
+        let changed = change(&*self.files_of(other)?, &OwnPath::parse(path)?)?;
         let bytes: usize = changed.files().values().map(Vec::len).sum();
         if bytes > MAX_DRAFT_BYTES {
             return Err(AttemptError::TooHeavy(bytes));

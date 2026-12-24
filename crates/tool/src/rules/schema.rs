@@ -34,6 +34,14 @@ impl Schema {
             .validate(instance)
             .map_err(|error| SchemaMismatch(error.to_string()))
     }
+
+    /// As `check`, saying where it does not fit but not what is there, for
+    /// what whoever hears of it may not read.
+    pub(crate) fn check_in_private(&self, instance: &Value) -> Result<(), SchemaMismatch> {
+        self.validator.validate(instance).map_err(|error| {
+            SchemaMismatch(format!("{}: {}", error.instance_path(), error.masked()))
+        })
+    }
 }
 
 impl PartialEq for Schema {

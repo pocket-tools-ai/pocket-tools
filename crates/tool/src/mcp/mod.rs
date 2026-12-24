@@ -6,7 +6,7 @@ mod definition;
 mod running;
 
 pub use definition::{Definition, Effect};
-pub use running::{CallsFromCode, RunError};
+pub use running::{ContextMethods, RunError};
 
 use crate::rules::sandbox::Script;
 

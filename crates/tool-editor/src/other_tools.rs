@@ -2,7 +2,7 @@
 //! it with another, that one may have to change too. See
 //! `docs/connections.md`.
 
-use std::{collections::BTreeMap, sync::Arc};
+use std::{borrow::Cow, collections::BTreeMap, sync::Arc};
 
 use tool::{NetworkId, Tool, ToolBundle};
 
@@ -19,15 +19,15 @@ pub(crate) fn may_change(path: &str) -> bool {
 pub struct OtherTool {
     running: Arc<Tool>,
     pub is_mine: bool,
-    files: ToolBundle,
+    changed: Option<Arc<ToolBundle>>,
 }
 
 impl OtherTool {
     pub fn new(running: Arc<Tool>, is_mine: bool) -> Self {
         OtherTool {
-            files: own_files(running.bundle()),
             running,
             is_mine,
+            changed: None,
         }
     }
 
@@ -36,16 +36,24 @@ impl OtherTool {
         &self.running
     }
 
-    pub fn files(&self) -> &ToolBundle {
-        &self.files
+    pub fn files(&self) -> Cow<'_, ToolBundle> {
+        match &self.changed {
+            Some(changed) => Cow::Borrowed(changed),
+            None => Cow::Owned(own_files(self.running.bundle())),
+        }
     }
 
     pub fn is_changed(&self) -> bool {
-        self.files != own_files(self.running.bundle())
+        self.changed.is_some()
+    }
+
+    fn change(&mut self, files: ToolBundle) {
+        let undone = files == own_files(self.running.bundle());
+        self.changed = (!undone).then(|| Arc::new(files));
     }
 
     pub fn next_version(&self) -> ToolBundle {
-        self.files.clone().as_version_after(&self.running)
+        self.files().into_owned().as_version_after(&self.running)
     }
 
     /// The tool as it is here, compiled; nothing if what was changed keeps
@@ -82,7 +90,7 @@ impl OtherTools {
 
     pub(crate) fn change(&mut self, tool_id: &NetworkId, files: ToolBundle) {
         if let Some(other) = self.0.get_mut(tool_id) {
-            other.files = files;
+            other.change(files);
         }
     }
 

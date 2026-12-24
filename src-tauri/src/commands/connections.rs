@@ -13,7 +13,7 @@ use crate::{
     app_node::{Answerers, HowMany, Question},
     changed::Mutated,
     editors::{Editors, OfDraft},
-    tools::{Asking, CallOutcome, Choice, Tools},
+    tools::{CallOutcome, CallingTool, Choice, Tools},
 };
 
 /// `callOne` and `callAll` of the tool API. `confirmed` once the person
@@ -29,21 +29,21 @@ pub async fn call_other_tools(
     input: Value,
     confirmed: bool,
 ) -> Result<CallOutcome, CommandError> {
-    let asking = match &target {
+    let calling = match &target {
         Target::Tool(tool_id) => {
             // Only one that is open asks.
             tools.node(*tool_id).await?;
-            Asking {
+            CallingTool {
                 tool: tools.get(*tool_id).await?,
                 drafts: HashMap::new(),
                 writes: Writes::Published,
             }
         }
-        Target::Editor(editor_id) => editors.asking(editor_id, OfDraft::Shown).await?,
-        Target::Render(editor_id) => editors.asking(editor_id, OfDraft::Rendered).await?,
+        Target::Editor(editor_id) => editors.calling_tool(editor_id, OfDraft::Shown).await?,
+        Target::Render(editor_id) => editors.calling_tool(editor_id, OfDraft::Rendered).await?,
     };
-    let calling = tools.call_other_tools(&asking, how_many, &name, &input, confirmed);
-    Ok(calling.await?)
+    let answering = tools.call_other_tools(&calling, how_many, &name, &input, confirmed);
+    Ok(answering.await?)
 }
 
 /// Who answers each thing the tool asked of others, as far as the person

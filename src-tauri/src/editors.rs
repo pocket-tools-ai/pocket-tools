@@ -27,7 +27,7 @@ use tool_editor::{
 use tool_node::Writes;
 use tool_store::{Call, Database};
 
-use crate::tools::{Asking, EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
+use crate::tools::{CallingTool, EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -686,7 +686,7 @@ impl Editors {
                 Err(error) => return Err(error.into()),
             };
             let merged =
-                tool_editor::merge(other.running().bundle(), running.bundle(), other.files());
+                tool_editor::merge(other.running().bundle(), running.bundle(), &other.files());
             if !merged.conflicts.is_empty() {
                 return Err(EditorsError::Refused(format!(
                     "{} has changed since: ask for the connection again",
@@ -733,7 +733,11 @@ impl Editors {
 
     /// The draft as it asks the person's other tools: for real, but for what
     /// it would write.
-    pub async fn asking(&self, editor_id: &str, stand_in: OfDraft) -> Result<Asking, EditorsError> {
+    pub async fn calling_tool(
+        &self,
+        editor_id: &str,
+        stand_in: OfDraft,
+    ) -> Result<CallingTool, EditorsError> {
         let session = self.session(editor_id)?;
         let (tool, drafts) = match stand_in {
             OfDraft::Shown => {
@@ -751,7 +755,7 @@ impl Editors {
                 (tool, drafts)
             }
         };
-        Ok(Asking {
+        Ok(CallingTool {
             tool,
             drafts,
             writes: Writes::OnlyChecked,
