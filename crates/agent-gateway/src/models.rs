@@ -28,7 +28,7 @@ pub(crate) struct CodingModel {
 
 /// The cache is written for five minutes.
 pub(crate) const CODING: CodingModel = CodingModel {
-    name: "claude-sonnet-5-5",
+    name: "claude-sonnet-5-6",
     input: 2.0,
     cache_write: 2.5,
     cache_read: 0.1,

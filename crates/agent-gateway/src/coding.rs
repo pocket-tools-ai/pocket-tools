@@ -1,4 +1,7 @@
-use std::{convert::Infallible, time::Duration};
+use std::{
+    convert::Infallible,
+    time::{Duration, Instant},
+};
 
 use axum::{
     Json,
@@ -36,6 +39,8 @@ const MIN_TOKENS: u64 = 1_000;
 // and priced as written to the cache, the dearest way to read. What a call
 // cut off wrote is guessed the same way from what came back of it.
 const BYTES_A_TOKEN: u64 = 4;
+/// How hard the model thinks: `medium` for coding with tools.
+const EFFORT: &str = "medium";
 /// How long the model may think before it starts answering.
 const PATIENCE: Duration = Duration::from_secs(300);
 /// The provider pings while it thinks: an answer that says nothing for this
@@ -55,10 +60,11 @@ const SEARCH_RESULT_TOKENS: u64 = 8_000;
 /// The tools offered, as the gateway passes them on, and which of the
 /// provider's it runs for the call. A tool the phone runs itself has a name,
 /// a description and a schema. Of the provider's own, which it runs and
-/// bills for, only searching the web and reading a page are let through, in
-/// the version the coding model takes and within the gateway's limits,
-/// whatever the phone asked of them. Where the phone has the prompt cached
-/// up to stays as it asked.
+/// bills for, only searching the web and reading a page are let through,
+/// within the gateway's limits, whatever the phone asked of them. In their
+/// basic versions: the newer ones bring the provider's code execution with
+/// them, which the model reached for unasked and which cannot see the tool.
+/// Where the phone has the prompt cached up to stays as it asked.
 fn offered(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
     let tools = tools.as_array().ok_or(Refusal::ToolsTheProviderRuns)?;
     let mut provider = ProviderTools::default();
@@ -72,7 +78,7 @@ fn offered(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
             (Some(kind), Some("web_search")) if kind.starts_with("web_search_") => {
                 provider.searches = true;
                 json!({
-                    "type": "web_search_20260209",
+                    "type": "web_search_20250305",
                     "name": "web_search",
                     "max_uses": WEB_SEARCHES,
                 })
@@ -80,7 +86,7 @@ fn offered(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
             (Some(kind), Some("web_fetch")) if kind.starts_with("web_fetch_") => {
                 provider.fetches = true;
                 json!({
-                    "type": "web_fetch_20260209",
+                    "type": "web_fetch_20250910",
                     "name": "web_fetch",
                     "max_uses": PAGES_READ,
                     "max_content_tokens": PAGE_TOKENS,
@@ -178,6 +184,9 @@ pub(crate) async fn messages(
         "thinking".to_string(),
         json!({ "type": "adaptive", "block_binding": { "prefix_mismatch_behavior": "drop_block" } }),
     );
+    // As deep as a change needs: the default thinks long before every tool
+    // call, and a request makes dozens.
+    call.insert("output_config".to_string(), json!({ "effort": EFFORT }));
     // Each call repeats the conversation so far: it is read from the cache.
     call.insert("cache_control".to_string(), json!({ "type": "ephemeral" }));
     let asked_tokens = asked
@@ -210,6 +219,7 @@ pub(crate) async fn messages(
     };
     call.insert("max_tokens".to_string(), max_tokens.into());
 
+    let asked_at = Instant::now();
     // A phone that hangs up before the provider answers drops this, which
     // hangs up on the provider: nothing came back, and nothing is charged.
     let coding = &state.config.coding;
@@ -256,6 +266,8 @@ pub(crate) async fn messages(
         let mut payer = payer;
         let mut events = answer.bytes_stream();
         let mut read = StreamedUsage::default();
+        // Until then it thinks: what it writes of its thinking is left out.
+        let mut writing_after = None;
         loop {
             let next = tokio::select! {
                 () = relaying.closed() => break,
@@ -263,6 +275,9 @@ pub(crate) async fn messages(
             };
             let Ok(Some(Ok(bytes))) = next else { break };
             read.read(&bytes);
+            if read.writing {
+                writing_after.get_or_insert_with(|| asked_at.elapsed());
+            }
             // Before its end goes out: whoever reads an answer to its end
             // then sees what is left after it.
             if read.ended {
@@ -281,6 +296,7 @@ pub(crate) async fn messages(
             let dropped = Value::Array(read.dropped_thinking.clone());
             tracing::warn!(%dropped, "the coding model's earlier thinking was left out");
         }
+        read.log(asked_at.elapsed(), writing_after);
         charge(payer, read.cost()).await;
     });
     let body = Body::from_stream(futures_util::stream::poll_fn(move |cx| {
@@ -301,6 +317,11 @@ struct StreamedUsage {
     unended_line: Vec<u8>,
     usage: Option<CodingUsage>,
     written_bytes: u64,
+    /// It has begun writing words or a tool's input, past its thinking.
+    writing: bool,
+    /// The tools it called, by name, in order.
+    called: Vec<String>,
+    stop_reason: Option<String>,
     ended: bool,
     /// What Anthropic says it left out of the call, as `message_start`
     /// says it, or `message_delta` when that one does not.
@@ -329,6 +350,9 @@ impl StreamedUsage {
             // Its counts are the call's so far, not what was added.
             Some("message_delta") => {
                 self.told_dropped(&event["input_transformations"]);
+                if let Some(reason) = event["delta"]["stop_reason"].as_str() {
+                    self.stop_reason = Some(reason.to_string());
+                }
                 let Some(usage) = &mut self.usage else { return };
                 let said = |field: &str| event["usage"][field].as_u64();
                 usage.output_tokens = said("output_tokens").unwrap_or(usage.output_tokens);
@@ -344,10 +368,21 @@ impl StreamedUsage {
                     usage.server_tool_use.web_search_requests = searches;
                 }
             }
+            Some("content_block_start") => {
+                let block = &event["content_block"];
+                if matches!(block["type"].as_str(), Some("tool_use" | "server_tool_use"))
+                    && let Some(name) = block["name"].as_str()
+                {
+                    self.called.push(name.to_string());
+                }
+            }
             Some("content_block_delta") => {
                 for field in ["text", "partial_json", "thinking"] {
                     if let Some(written) = event["delta"][field].as_str() {
                         self.written_bytes += written.len() as u64;
+                        if field != "thinking" && !written.is_empty() {
+                            self.writing = true;
+                        }
                     }
                 }
             }
@@ -364,6 +399,25 @@ impl StreamedUsage {
             self.told_what_was_dropped = true;
             self.dropped_thinking = transformations.clone();
         }
+    }
+
+    /// One line for each call, to see where a request's time goes: how long
+    /// it thought before writing, how long it took, and whether what it
+    /// read again came from the cache.
+    fn log(&self, took: Duration, writing_after: Option<Duration>) {
+        let usage = self.usage.unwrap_or_default();
+        tracing::info!(
+            took_ms = took.as_millis() as u64,
+            thought_ms = writing_after.map(|after| after.as_millis() as u64),
+            stop_reason = self.stop_reason.as_deref().unwrap_or("none"),
+            ended = self.ended,
+            called = %self.called.join(","),
+            input_tokens = usage.input_tokens,
+            cache_read_tokens = usage.cache_read_input_tokens.unwrap_or(0),
+            cache_written_tokens = usage.cache_creation_input_tokens.unwrap_or(0),
+            output_tokens = usage.output_tokens,
+            "a coding call ended"
+        );
     }
 
     fn cost(&self) -> Cost {

@@ -32,6 +32,10 @@ export class LiveTalk {
 	private left = false;
 	/** The turns still being said, as lines of the conversation that grow. */
 	private turns: Partial<Record<Line['from'], string>> = {};
+	/** A request it passed on was answered, and the answer is a line already:
+	 * the turn it says it in next is not one more. */
+	private answerShown = false;
+	private sayingTheAnswer = false;
 	private draft: Draft;
 	private conversation: Conversation;
 
@@ -86,8 +90,10 @@ export class LiveTalk {
 				opening: this.talkedBefore ? '' : voiceOpening(blank),
 				language: getLocale() === 'en' ? 'en-US' : 'ca-ES',
 				calls: {
-					requestChange: request => conversation.ask('change', request),
-					askQuestion: question => conversation.ask('question', question),
+					requestChange: request =>
+						this.answered(conversation.ask('change', request)),
+					askQuestion: question =>
+						this.answered(conversation.ask('question', question)),
 					nameTool: async asked =>
 						`The tool is now called "${await draft.rename(asked)}".`,
 					stop: () => conversation.stop(),
@@ -132,7 +138,19 @@ export class LiveTalk {
 		if (await this.conversation.refused(refused)) this.begin(true);
 	}
 
+	private answered<T>(asking: Promise<T>): Promise<T> {
+		return asking.finally(() => (this.answerShown = true));
+	}
+
 	private turnGrew(from: Line['from'], text: string, newTurn: boolean) {
+		if (from === 'agent') {
+			// What it says once an answer came in, in a turn of its own or in
+			// the one it asked from, is that answer again.
+			if (this.answerShown) this.sayingTheAnswer = true;
+			else if (newTurn) this.sayingTheAnswer = false;
+			this.answerShown = false;
+			if (this.sayingTheAnswer) return;
+		}
 		const turn = this.turns[from];
 		if (newTurn || turn === undefined)
 			this.turns[from] = this.conversation.say(from, text);
@@ -143,6 +161,8 @@ export class LiveTalk {
 		this.voice = undefined;
 		this.speaking = false;
 		this.turns = {};
+		this.answerShown = false;
+		this.sayingTheAnswer = false;
 	}
 
 	/** Back home, to the text box: what was said stays in the conversation. */

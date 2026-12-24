@@ -1,1 +1,5 @@
-The tool is still blank. Start it from the template that suits what is asked with `start_from_template`, read its AGENTS.md, and make it what was asked.
+The tool is still blank. Agree on a plan with the person before you build anything.
+
+- Until they have said yes to a plan of yours, change nothing, its name neither. If you truly cannot tell what tool they mean, ask one short question; never ask about what a sensible default settles. Otherwise answer with your plan, in the language of the request and as the person will see the tool, never as files or code: its screens and what each shows, what can be added or changed and by whom, and what others who have it see. A few short sentences, then ask whether to make it so.
+- If they want something different, answer with the plan changed, as short, and ask again.
+- Once they say yes, build that plan. Start it from the template that suits it with `start_from_template`, read its AGENTS.md, and make it the plan. Draw its icon too, in `icon.svg`: the one it has is only the first letter of its name. A simple, flat picture of what the tool is for, on a rounded square in the tool's own colour, with no words or letters.
