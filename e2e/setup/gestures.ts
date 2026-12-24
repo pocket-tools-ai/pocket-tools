@@ -1,13 +1,10 @@
 import { type App, UI_TIMEOUT } from './app.ts';
 
 export async function openToolMenu(app: App) {
-	await openMenuOf(app, app.$('tool-tile'));
+	await openMenuOf(app, await app.$('tool-tile').getElement());
 }
 
-async function openMenuOf(
-	app: App,
-	tile: WebdriverIO.Element | ReturnType<App['$']>,
-) {
+async function openMenuOf(app: App, tile: WebdriverIO.Element) {
 	// The WebDriver server's right click sends no contextmenu event, which is
 	// what a right click opens the menu with.
 	await app.browser.execute(
