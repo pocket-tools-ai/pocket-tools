@@ -18,7 +18,7 @@ use tool::{
         Access, AnswerFromTool, AnsweringTool, CallOutcome, CallToOtherTools, HostCall, Member,
         NodeCall, NotStoredForPrivateTopic,
     },
-    mcp::{CallError, CallHandler},
+    functions::{CallError, ToolFunction},
 };
 use tool_node::NodeEvent;
 use tool_store::{
@@ -203,7 +203,7 @@ impl StandIn {
     /// none of the person's data in the others comes into an editor, where
     /// the coding model could get to see it.
     pub fn call_made_up_tool(&self, call: &CallToOtherTools) -> Result<Value, String> {
-        let definition = self.tool().definition_called(call)?;
+        let definition = self.tool().external_function_called(call)?;
         let (CallToOtherTools::CallOne { input, .. } | CallToOtherTools::CallAll { input, .. }) =
             call;
         definition
@@ -242,15 +242,15 @@ impl StandIn {
         Ok(Answered { value, events })
     }
 
-    /// Runs the code of `handler` on what is here, and gives its output.
-    pub fn try_call(self, handler: &CallHandler, input: &Value) -> Result<Value, StandInError> {
+    /// Runs the code of `function` on what is here, and gives its output.
+    pub fn try_call(self, function: &ToolFunction, input: &Value) -> Result<Value, StandInError> {
         let stand_in = RefCell::new(self);
         let node = |call: NodeCall| {
             let answered = stand_in.borrow_mut().answer_now(call);
             answered.map_err(|error| error.to_string())
         };
         let other_tools = |call: CallToOtherTools| stand_in.borrow().call_made_up_tool(&call);
-        let executed = handler
+        let executed = function
             .execute(input, &node, &other_tools)
             .map_err(|error| StandInError::Refused(error.to_string()))?;
         for operation in executed.operations_to_create {

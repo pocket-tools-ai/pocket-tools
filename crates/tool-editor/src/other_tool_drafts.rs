@@ -8,10 +8,11 @@ use tool::{NetworkId, Tool, ToolBundle};
 
 use crate::draft::own_files;
 
-/// What can be changed of another tool from here: what it answers, and how
-/// it says it is built and what its rules are meant to accept. For the rest, it has a tool editor of its own.
+/// What can be changed of another tool from here: its functions, how it says
+/// it is built and what its rules are meant to accept. For the rest, it has a
+/// tool editor of its own.
 pub(crate) fn may_change(path: &str) -> bool {
-    path == "AGENTS.md" || path == "scenarios.json" || path.starts_with("mcp/")
+    path == "AGENTS.md" || path == "scenarios.json" || path.starts_with("functions/")
 }
 
 /// Another tool of the person's, with what was changed in it here.
@@ -110,7 +111,7 @@ impl OtherToolDrafts {
     }
 }
 
-/// One line for each, with what it exposes and consumes already.
+/// One line for each, with its functions and the external ones it calls.
 pub(crate) fn listing(others: &OtherToolDrafts) -> String {
     if others.0.is_empty() {
         return "The person has no other tools.".to_string();
@@ -126,21 +127,21 @@ pub(crate) fn listing(others: &OtherToolDrafts) -> String {
             };
             let tool = other.compiled().unwrap_or_else(|| other.running.clone());
             let mut line = format!("- {tool_id} \"{}\" ({whose})", tool.name());
-            let exposed = tool.call_handlers().iter();
-            let exposed = exposed.map(|(name, exposed)| {
+            let functions = tool.functions().iter();
+            let functions = functions.map(|(name, function)| {
                 format!(
-                    "\n  - exposes mcp/{name}: {}",
-                    exposed.definition.description
+                    "\n  - has functions/{name}: {}",
+                    function.definition.description
                 )
             });
-            let consumed = tool.consumed_definitions().iter();
-            let consumed = consumed.map(|(name, definition)| {
+            let external_functions = tool.external_functions().iter();
+            let external_functions = external_functions.map(|(name, definition)| {
                 format!(
-                    "\n  - consumes consumed-mcp/{name}.json: {}",
+                    "\n  - calls external-functions/{name}.json: {}",
                     definition.description
                 )
             });
-            line.extend(exposed.chain(consumed));
+            line.extend(functions.chain(external_functions));
             line
         })
         .collect();

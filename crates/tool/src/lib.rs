@@ -3,9 +3,9 @@ mod bundle;
 mod called;
 mod checks;
 mod compile;
+pub mod functions;
 mod icon;
 mod ids;
-pub mod mcp;
 mod operations;
 mod rules;
 mod sandbox;
@@ -26,8 +26,8 @@ pub use checks::playground::Playground;
 pub use compile::problems::{Problem, ProblemKind, ToolError};
 pub use icon::Icon;
 pub use ids::{
-    Author, BlobHash, BundleHash, DefinitionHash, GenesisNonce, LogId, NetworkId, OpHash,
-    RulesHash, TopicId, VersionHash,
+    Author, BlobHash, BundleHash, FunctionHash, GenesisNonce, LogId, NetworkId, OpHash, RulesHash,
+    TopicId, VersionHash,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},

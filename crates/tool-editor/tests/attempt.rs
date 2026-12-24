@@ -435,14 +435,18 @@ mod other_tools {
         let (mut attempt, _) = change(&draft, "connecta-la");
         let asked = definition("items", json!({ "readOnlyHint": true }));
         attempt
-            .write_file(None, "consumed-mcp/items.json", &asked.to_string())
+            .write_file(None, "external-functions/items.json", &asked.to_string())
             .unwrap();
         let list = Some(list.network_id());
         attempt
-            .write_file(list, "mcp/items/tool.json", &answered.to_string())
+            .write_file(
+                list,
+                "functions/items/definition.json",
+                &answered.to_string(),
+            )
             .unwrap();
         attempt
-            .write_file(list, "mcp/items/tool.js", SCRIPT)
+            .write_file(list, "functions/items/index.js", SCRIPT)
             .unwrap();
         report(&attempt.check(nothing_wrong()).await.unwrap())
     }
@@ -464,7 +468,10 @@ mod other_tools {
         let wrong = check_of(json!({ "name": "items" })).await;
         assert_eq!(wrong["valid"], false);
         let at = wrong["problems"][0]["at"].as_str().unwrap();
-        assert!(at.starts_with("mcp/items/tool.json of the tool "), "{at}");
+        assert!(
+            at.starts_with("functions/items/definition.json of the tool "),
+            "{at}"
+        );
     }
 
     #[test]
@@ -472,7 +479,9 @@ mod other_tools {
         let shown = tool_editor::INSTRUCTIONS.split("```json").nth(1).unwrap();
         let shown = shown.split("```").next().unwrap();
         let shown: Value = serde_json::from_str(shown).unwrap();
-        let tool = TestTool::new().consumes("planned-meals", &shown).compile();
-        assert_eq!(tool.consumed_definitions().len(), 1);
+        let tool = TestTool::new()
+            .external_function("planned-meals", &shown)
+            .compile();
+        assert_eq!(tool.external_functions().len(), 1);
     }
 }

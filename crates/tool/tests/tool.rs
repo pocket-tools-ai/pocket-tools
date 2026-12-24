@@ -316,7 +316,7 @@ fn a_notification_is_for_an_operation_type_the_rules_have() {
     );
 }
 
-mod mcp {
+mod functions {
     use serde_json::json;
     use tool::{
         Problem, ProblemKind, ToolError,
@@ -334,59 +334,62 @@ mod mcp {
     }
 
     #[test]
-    fn a_tool_consumes_the_definition_another_exposes() {
+    fn a_tool_calls_the_function_another_has() {
         let planned_meals = definition("planned-meals", json!({ "readOnlyHint": true }));
         let meals = TestTool::new()
-            .exposes("planned-meals", &planned_meals, SCRIPT)
+            .function("planned-meals", &planned_meals, SCRIPT)
             .compile();
-        let list = TestTool::new().consumes("meals", &planned_meals).compile();
+        let list = TestTool::new()
+            .external_function("meals", &planned_meals)
+            .compile();
 
-        let consumed = &list.consumed_definitions()["meals"];
-        let handler = meals.call_handler(&consumed.hash).unwrap();
-        assert_eq!(handler.definition, *consumed);
-        assert_eq!(list.call_handler(&consumed.hash), None);
+        let external_function = &list.external_functions()["meals"];
+        let function = meals.function(&external_function.hash).unwrap();
+        assert_eq!(function.definition, *external_function);
+        assert_eq!(list.function(&external_function.hash), None);
     }
 
     #[test]
-    fn a_call_handler_has_its_code() {
+    fn a_function_has_its_code() {
         let ask = definition("ask", json!({}));
         let without_code = TestTool::new()
-            .exposes("ask", &ask, SCRIPT)
-            .without("mcp/ask/tool.js");
+            .function("ask", &ask, SCRIPT)
+            .without("functions/ask/index.js");
         let found = problems(without_code);
         assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].file, "mcp/ask");
-        assert_eq!(found[0].kind, ProblemKind::IncompleteDefinition);
+        assert_eq!(found[0].file, "functions/ask");
+        assert_eq!(found[0].kind, ProblemKind::IncompleteFunction);
     }
 
     #[test]
     fn what_is_wrong_with_a_definition_is_told_once_where_it_is() {
         let mut ask = definition("ask", json!({}));
         ask["title"] = json!("");
-        let found = problems(TestTool::new().exposes("ask", &ask, SCRIPT));
+        let found = problems(TestTool::new().function("ask", &ask, SCRIPT));
         assert_eq!(found.len(), 1, "{found:?}");
-        assert_eq!(found[0].file, "mcp/ask/tool.json");
+        assert_eq!(found[0].file, "functions/ask/definition.json");
         let found = problems(
             TestTool::new()
-                .file("mcp/ask/tool.json", "{")
-                .file("mcp/ask/tool.js", SCRIPT),
+                .file("functions/ask/definition.json", "{")
+                .file("functions/ask/index.js", SCRIPT),
         );
         assert_eq!(found.len(), 1, "{found:?}");
-        let found = problems(TestTool::new().consumes("ask", &ask));
-        assert_eq!(found[0].file, "consumed-mcp/ask.json");
+        let found = problems(TestTool::new().external_function("ask", &ask));
+        assert_eq!(found[0].file, "external-functions/ask.json");
     }
 
     #[test]
-    fn a_tool_exposes_a_definition_once() {
+    fn a_tool_has_each_function_once() {
         let ask = definition("ask", json!({}));
-        let twice = TestTool::new()
-            .exposes("ask", &ask, SCRIPT)
-            .exposes("ask-again", &ask, SCRIPT);
+        let twice =
+            TestTool::new()
+                .function("ask", &ask, SCRIPT)
+                .function("ask-again", &ask, SCRIPT);
         let found = problems(twice);
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(
             found[0].kind,
-            ProblemKind::DefinitionRepeated("mcp/ask".to_string())
+            ProblemKind::FunctionRepeated("functions/ask".to_string())
         );
     }
 }

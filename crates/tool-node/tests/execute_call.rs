@@ -28,13 +28,13 @@ impl OtherTools for Echo {
 
 fn answering(annotations: Value, source: &str) -> Tool {
     TestTool::new()
-        .exposes("ask", &definition("ask", annotations), source)
+        .function("ask", &definition("ask", annotations), source)
         .compile()
 }
 
 async fn ask(node: &ToolNode, tool: &Tool, input: Value) -> Result<Value, ToolNodeError> {
-    let handler = tool.call_handlers().values().next().unwrap();
-    node.execute_call(handler, &input, &Echo).await
+    let function = tool.functions().values().next().unwrap();
+    node.execute_call(function, &input, &Echo).await
 }
 
 async fn list_with(items: &[&str]) -> (tempfile::TempDir, ToolNode) {

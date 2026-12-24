@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use serde_json::Value;
 
-use super::CallHandler;
+use super::ToolFunction;
 use crate::{
     SandboxError, SchemaMismatch, TopicId,
     api::{ApiCall, CallToOtherTools, CreateOperationOptions, HostCall, NodeCall},
@@ -19,7 +19,7 @@ const LIMITS: Limits = Limits {
 /// More than the code of any tool should write at once.
 const MAX_OPERATIONS: usize = 100;
 
-/// What the `ctx` of any definition has.
+/// What the `ctx` of any function has.
 const CTX_METHODS_THAT_READ: [&str; 8] = [
     "me",
     "topic",
@@ -42,7 +42,7 @@ pub enum CallError {
     Output(SchemaMismatch),
 }
 
-/// What the code of a definition gave.
+/// What the code of a function gave.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExecutedCall {
     pub output: Value,
@@ -70,7 +70,7 @@ impl From<OperationToCreate> for HostCall {
     }
 }
 
-impl CallHandler {
+impl ToolFunction {
     /// Runs the code on `input`. `node` answers what it calls on its own
     /// node and `other_tools` what it calls on others: what they refuse is
     /// thrown in the code.
@@ -80,7 +80,7 @@ impl CallHandler {
         node: &dyn Fn(NodeCall) -> Result<Value, String>,
         other_tools: &dyn Fn(CallToOtherTools) -> Result<Value, String>,
     ) -> Result<ExecutedCall, CallError> {
-        let CallHandler { definition, script } = self;
+        let ToolFunction { definition, script } = self;
         definition.input.check(input).map_err(CallError::Input)?;
         let mut methods = CTX_METHODS_THAT_READ.to_vec();
         if !definition.is_read_only() {
@@ -159,11 +159,11 @@ mod tests {
         }
     }
 
-    fn execute(handler: &CallHandler, input: Value) -> Result<ExecutedCall, CallError> {
-        handler.execute(&input, &answer, &answer_other_tools)
+    fn execute(function: &ToolFunction, input: Value) -> Result<ExecutedCall, CallError> {
+        function.execute(&input, &answer, &answer_other_tools)
     }
 
-    fn exposing(annotations: Value, source: &str) -> CallHandler {
+    fn function_of(annotations: Value, source: &str) -> ToolFunction {
         let mut definition = definition("ask", annotations);
         definition["inputSchema"] = json!({ "type": "object", "required": ["from"] });
         definition["outputSchema"] = json!({
@@ -172,13 +172,13 @@ mod tests {
             "properties": { "meals": { "type": ["string", "array"] } },
         });
         let tool = TestTool::new()
-            .exposes("ask", &definition, source)
+            .function("ask", &definition, source)
             .compile();
-        tool.call_handlers().values().next().unwrap().clone()
+        tool.functions().values().next().unwrap().clone()
     }
 
     fn output_of(annotations: Value, source: &str) -> Result<Value, CallError> {
-        let executed = execute(&exposing(annotations, source), json!({ "from": 3 }));
+        let executed = execute(&function_of(annotations, source), json!({ "from": 3 }));
         executed.map(|executed| executed.output)
     }
 
@@ -235,7 +235,7 @@ mod tests {
             ctx.createOperation(ctx.topic('items'), 'add-item', { text: 'pa' });
             return { meals: [] };
         }";
-        let executed = execute(&exposing(adds(), source), json!({ "from": 3 })).unwrap();
+        let executed = execute(&function_of(adds(), source), json!({ "from": 3 })).unwrap();
         let expected = OperationToCreate {
             topic_id: TOPIC.parse().unwrap(),
             op_type: "add-item".to_string(),
@@ -249,7 +249,7 @@ mod tests {
         let returns_nothing = "export function call() { return {}; }";
         let output = output_of(reads(), returns_nothing);
         assert!(matches!(output, Err(CallError::Output(_))), "{output:?}");
-        let refused = execute(&exposing(reads(), returns_nothing), json!({}));
+        let refused = execute(&function_of(reads(), returns_nothing), json!({}));
         assert!(matches!(refused, Err(CallError::Input(_))), "{refused:?}");
     }
 

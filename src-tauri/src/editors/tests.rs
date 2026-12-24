@@ -779,9 +779,9 @@ async fn connect(attempt: &mut Attempt, list: NetworkId) -> Result<(), AttemptEr
     let mut items = definition("items", json!({ "readOnlyHint": true }));
     items["outputSchema"]["examples"] = json!([{ "items": ["oli"] }]);
     let items = items.to_string();
-    attempt.write_file(None, "consumed-mcp/items.json", &items)?;
-    attempt.write_file(Some(list), "mcp/items/tool.json", &items)?;
-    attempt.write_file(Some(list), "mcp/items/tool.js", LISTS_ITEMS)
+    attempt.write_file(None, "external-functions/items.json", &items)?;
+    attempt.write_file(Some(list), "functions/items/definition.json", &items)?;
+    attempt.write_file(Some(list), "functions/items/index.js", LISTS_ITEMS)
 }
 
 async fn items_of_others(editors: &Editors, editor: &str, stand_in: OfDraft) -> Value {
@@ -844,17 +844,14 @@ async fn two_tools_are_connected_from_the_one_that_calls() {
     assert_eq!(shown.other_tools, [changed]);
     let finished = editors.finish(&marta.tools, &editor).await.unwrap();
     assert_eq!(finished, Some(Finished::Published));
-    assert_eq!(
-        marta.tools.get(compra).await.unwrap().call_handlers().len(),
-        1
-    );
+    assert_eq!(marta.tools.get(compra).await.unwrap().functions().len(), 1);
     assert_eq!(
         marta
             .tools
             .get(summary)
             .await
             .unwrap()
-            .consumed_definitions()
+            .external_functions()
             .len(),
         1
     );
@@ -887,14 +884,7 @@ async fn a_connection_with_someone_elses_tool_is_suggested_to_them() {
 
     // His own is saved; hers waits for her.
     assert_eq!(finished, Some(Finished::Published));
-    assert!(
-        joan.tools
-            .get(joans)
-            .await
-            .unwrap()
-            .call_handlers()
-            .is_empty()
-    );
+    assert!(joan.tools.get(joans).await.unwrap().functions().is_empty());
     let requests = joan.tools.tool_change_requests(joans).await.unwrap();
     assert!(requests.mine.is_some());
     joan.close().await;

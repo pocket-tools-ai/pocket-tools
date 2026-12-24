@@ -699,7 +699,7 @@ impl Editors {
         Ok(finished)
     }
 
-    /// Runs the code of `mcp/<name>/` as the attempt has it, in the tool
+    /// Runs the code of `functions/<name>/` as the attempt has it, in the tool
     /// that is edited or in `other`, and gives its output. The coding model
     /// reads it, so it runs on what the tool's scenarios write.
     pub async fn try_call(
@@ -712,14 +712,13 @@ impl Editors {
         let attempting = self.session(editor_id)?.attempting()?;
         let next = attempting.attempt.lock().await.next_version(other)?;
         let tool = compiled(next).await?;
-        let Some(handler) = tool.call_handlers().get(name).cloned() else {
-            return Err(AttemptError::NoSuchDefinition(name.to_string()).into());
+        let Some(function) = tool.functions().get(name).cloned() else {
+            return Err(AttemptError::NoSuchFunction(name.to_string()).into());
         };
-        let trying =
-            off_the_runtime(move || {
-                Ok(StandIn::on_scenarios(tool)
-                    .and_then(|stand_in| stand_in.try_call(&handler, &input)))
-            });
+        let trying = off_the_runtime(move || {
+            Ok(StandIn::on_scenarios(tool)
+                .and_then(|stand_in| stand_in.try_call(&function, &input)))
+        });
         Ok(trying.await??)
     }
 

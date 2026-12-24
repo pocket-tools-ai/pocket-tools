@@ -251,18 +251,18 @@ Its tools:
 
 | Tool | Does | For questions too |
 | --- | --- | --- |
-| `list_tools` | the person's other tools, and what each exposes and consumes | yes |
+| `list_tools` | the person's other tools, and the functions each has and calls | yes |
 | `list_files` | every file of the draft with its size | yes |
 | `read_file` | one file's text | yes |
 | `write_file` | writes a whole file, new or not | |
 | `edit_file` | replaces the one place some text appears in a file | |
 | `delete_file` | removes a file | |
-| `try_call` | runs the code of an `mcp/<name>/` on what the tool's scenarios write | |
+| `try_call` | runs the code of a `functions/<name>/` on what the tool's scenarios write | |
 | `check` | everything a draft must pass: it compiles, its scenarios hold, made-up operations against its rules, and its page rendered on a phone-sized screen | |
 
 - **The file tools reach the person's other tools too**, to connect one with
   another ([bridged-calls.md](bridged-calls.md)): they read all of each, and
-  change only its `mcp/`, its `scenarios.json` and its `AGENTS.md`. What changed is part of the
+  change only its `functions/`, its `scenarios.json` and its `AGENTS.md`. What changed is part of the
   attempt and then of the draft, and `check` covers it. **Save** hands in the
   other tools first: a new version of the person's own, a change request for
   someone else's, which the dialog says.

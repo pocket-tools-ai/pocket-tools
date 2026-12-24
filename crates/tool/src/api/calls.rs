@@ -118,7 +118,7 @@ pub enum HostCall {
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CallToOtherTools {
-    /// Calls a definition this tool consumes on one of the person's
+    /// Calls an external function of this tool on one of the person's
     /// other tools: `{ tool, output }`.
     CallOne { name: String, input: Value },
     /// Calls it on all of them: `{ tool, output }[]`, with `error` in place of

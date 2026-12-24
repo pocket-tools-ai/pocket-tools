@@ -54,7 +54,9 @@ pub(crate) async fn check(
     let checked = tokio::task::spawn_blocking(move || {
         let mut report = report::check(next.clone(), CHECK_SEED);
         report.problems.extend(problems_of_changed(&others));
-        report.notes.extend(consumed_nobody_answers(next, &others));
+        report
+            .notes
+            .extend(external_functions_nobody_has(next, &others));
         report
     })
     .await;
@@ -83,25 +85,22 @@ fn problems_of_changed(others: &OtherToolDrafts) -> Vec<Finding> {
 }
 
 /// Two definitions a word apart never meet, and nothing else says so.
-fn consumed_nobody_answers(next: ToolBundle, others: &OtherToolDrafts) -> Vec<Finding> {
+fn external_functions_nobody_has(next: ToolBundle, others: &OtherToolDrafts) -> Vec<Finding> {
     let Ok(tool) = next.compile() else {
         return Vec::new();
     };
     let others: Vec<_> = others.all().filter_map(OtherToolDraft::compiled).collect();
-    let unanswered = tool
-        .consumed_definitions()
-        .iter()
-        .filter(|(_, definition)| {
-            !others
-                .iter()
-                .any(|other| other.call_handler(&definition.hash).is_some())
-        });
+    let unanswered = tool.external_functions().iter().filter(|(_, definition)| {
+        !others
+            .iter()
+            .any(|other| other.function(&definition.hash).is_some())
+    });
     unanswered
         .map(|(name, _)| {
             Finding::new(
                 "nobody-answers",
-                format!("consumed-mcp/{name}.json"),
-                "none of the person's tools answers this: one that does has the same definition, word for word, in its mcp/",
+                format!("external-functions/{name}.json"),
+                "none of the person's tools answers this: one that does has the same definition, word for word, in its functions/",
             )
         })
         .collect()

@@ -89,7 +89,7 @@ export const commands = {
 	 */
 	attemptBegin: (editorId: string, asked: Asked, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Begun>>("attempt_begin", { editorId, asked }, options),
 	/**
-	 *  The person's other tools, and what each exposes and consumes. In the
+	 *  The person's other tools, and the functions each has and calls. In the
 	 *  commands after it, `other` is one of them by its id, or nothing for the
 	 *  tool being edited.
 	 */
@@ -104,7 +104,7 @@ export const commands = {
 	attemptEditFile: (editorId: string, other: string | null, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, other, path, old, replacement }, options),
 	attemptDeleteFile: (editorId: string, other: string | null, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_delete_file", { editorId, other, path }, options),
 	/**
-	 *  Runs what `mcp/<name>/` answers to `input`, on made-up data. Resolves
+	 *  Runs what `functions/<name>/` answers to `input`, on made-up data. Resolves
 	 *  with its output, for the coding model.
 	 */
 	attemptTryCall: (editorId: string, other: string | null, name: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_try_call", { editorId, other, name, input }, options),
@@ -168,12 +168,12 @@ export const commands = {
 	/**  Ends the pause that `BridgedCallPaused` told of. */
 	resumeBridgedCall: (pauseId: number, resumedWith: ResumedWith, options?: InvokeOptions) => __TAURI_INVOKE<void>("resume_bridged_call", { pauseId, resumedWith }, options),
 	/**
-	 *  For each definition the tool consumes of which the person has decided
+	 *  For each external function of the tool of which the person has decided
 	 *  something.
 	 */
 	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
 	/**  Keeps what the person decided of the targets they were shown. */
-	setBridgedCallPermissions: (caller: string, definition: string, shown: string[], decision: PermissionsDecision, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, definition, shown, decision }, options),
+	setBridgedCallPermissions: (caller: string, functionHash: string, shown: string[], decision: PermissionsDecision, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, functionHash, shown, decision }, options),
 	/**
 	 *  Answers `WhereInToolAsked` from the page of the tool on screen, with
 	 *  where in the tool it is.
@@ -226,13 +226,13 @@ export type BridgedCallPaused = {
 };
 
 /**
- *  Who can answer a definition that `caller` calls, and what the person has
+ *  Who can answer a function that `caller` calls, and what the person has
  *  decided of each.
  */
 export type BridgedCallPermissions = {
 	caller: string,
 	callerName: string,
-	definition: string,
+	functionHash: string,
 	title: string,
 	readOnly: boolean,
 	/**  Whether it may change or delete what is there, not only add to it. */

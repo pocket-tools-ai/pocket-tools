@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 use tool::{
     NetworkId, Tool,
     api::{AnswerFromTool, AnsweringTool, CallOutcome, CallToOtherTools},
-    mcp::Definition,
+    functions::FunctionDefinition,
 };
 use tool_node::OtherTools;
 
@@ -61,7 +61,7 @@ pub trait CallerScreen: Send + Sync {
 }
 
 /// A tool as it calls the others: from its page, or from the code of a
-/// definition as it answers another call.
+/// function as it answers another call.
 #[derive(Clone)]
 pub struct CallingTool {
     tools: Tools,
@@ -82,7 +82,7 @@ impl CallingTool {
     }
 
     pub async fn call(&self, call: CallToOtherTools) -> Result<Value, String> {
-        let definition = self.tool.definition_called(&call)?;
+        let definition = self.tool.external_function_called(&call)?;
         if !definition.is_read_only() && !self.call_chain.is_empty() {
             return Err("only a tool's page can call what writes".into());
         }
@@ -110,7 +110,7 @@ impl CallingTool {
     async fn call_one(
         &self,
         target: NetworkId,
-        definition: &Definition,
+        definition: &FunctionDefinition,
         input: &Value,
     ) -> Result<Value, String> {
         if definition.is_destructive() {
@@ -125,7 +125,7 @@ impl CallingTool {
     async fn call_all(
         &self,
         targets: &[NetworkId],
-        definition: &Definition,
+        definition: &FunctionDefinition,
         input: &Value,
     ) -> Result<Value, String> {
         let mut answers = Vec::new();
@@ -144,7 +144,7 @@ impl CallingTool {
     /// something to decide: none answers if they decide nothing.
     async fn targets_that_answer(
         &self,
-        definition: &Definition,
+        definition: &FunctionDefinition,
         who_answers: WhoAnswers,
     ) -> Vec<NetworkId> {
         let permissions = self.permissions(definition).await;
@@ -169,11 +169,15 @@ impl CallingTool {
         permissions.targets_that_answer(who_answers)
     }
 
-    async fn permissions(&self, definition: &Definition) -> BridgedCallPermissions {
+    async fn permissions(&self, definition: &FunctionDefinition) -> BridgedCallPermissions {
         self.tools.permissions_of_call(&self.tool, definition).await
     }
 
-    async fn confirm(&self, definition: &Definition, target: NetworkId) -> Result<(), String> {
+    async fn confirm(
+        &self,
+        definition: &FunctionDefinition,
+        target: NetworkId,
+    ) -> Result<(), String> {
         let paused_for = PausedFor::ConfirmChange {
             title: definition.title.clone(),
             target,
@@ -196,7 +200,7 @@ impl CallingTool {
     async fn execute_on_target(
         &self,
         target: NetworkId,
-        definition: &Definition,
+        definition: &FunctionDefinition,
         input: &Value,
     ) -> Result<Value, String> {
         // One waiting for itself would never answer.
@@ -204,7 +208,7 @@ impl CallingTool {
             return Err("it is already answering what led to this".into());
         }
         let tool = self.tools.get(target).await.map_err(as_text)?;
-        let Some(handler) = tool.call_handler(&definition.hash) else {
+        let Some(function) = tool.function(&definition.hash) else {
             return Err("it no longer answers this".into());
         };
         let target_as_it_calls = CallingTool {
@@ -213,7 +217,8 @@ impl CallingTool {
             ..self.clone()
         };
         let executing = self.tools.with_node(tool.clone(), async |node| {
-            node.execute_call(handler, input, &target_as_it_calls).await
+            node.execute_call(function, input, &target_as_it_calls)
+                .await
         });
         // One that writes is never left halfway.
         let executed = if definition.is_read_only() {

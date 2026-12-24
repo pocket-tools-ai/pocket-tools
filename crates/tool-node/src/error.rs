@@ -1,4 +1,6 @@
-use tool::{Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic, mcp::CallError};
+use tool::{
+    Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic, functions::CallError,
+};
 use tool_store::{EphemeralRefusal, MAX_BLOB_BYTES, StoreError};
 
 pub type Cause = Box<dyn std::error::Error + Send + Sync>;

@@ -101,7 +101,7 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'list_tools',
 			description:
-				"Lists the person's other tools: the id, name and author of each, and what it already exposes and consumes. Only for a request that needs something another tool has.",
+				"Lists the person's other tools: the id, name and author of each, the functions it already has and the external ones it calls. Only for a request that needs something another tool has.",
 			inputSchema: { type: 'object', properties: {} },
 		}).server(() => told(commands.attemptListTools(editorId))),
 		toolDefinition({
@@ -220,13 +220,13 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'try_call',
 			description:
-				"Runs the code of an mcp/<name>/ with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. What it calls on other tools gets the example of the output schema.",
+				"Runs the code of a functions/<name>/ with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. What it calls on other tools gets the example of the output schema.",
 			inputSchema: {
 				type: 'object',
 				properties: {
 					name: {
 						type: 'string',
-						description: 'The name of the folder in mcp/',
+						description: 'The name of the folder in functions/',
 					},
 					input: {
 						type: 'object',

@@ -483,8 +483,8 @@ fn other_tools_answer_with_made_up_data_that_fits() {
     let mut with_examples = definition("prices", json!({ "readOnlyHint": true }));
     with_examples["outputSchema"]["examples"] = json!([{ "pa": 2 }]);
     let files = TestTool::new()
-        .consumes("meals", &meals)
-        .consumes("prices", &with_examples)
+        .external_function("meals", &meals)
+        .external_function("prices", &with_examples)
         .bundle();
     let (stand_in, _) = made_just_now(files);
     let answer = |method: &str, args: &[Value]| match ApiCall::parse(method, args) {
@@ -500,5 +500,8 @@ fn other_tools_answer_with_made_up_data_that_fits() {
     let misshapen = answer("callOne", &[json!("meals"), json!({})]).unwrap_err();
     assert!(misshapen.contains("input schema"), "{misshapen}");
     let unknown = answer("callOne", &[json!("weather"), json!({})]).unwrap_err();
-    assert!(unknown.contains("consumed-mcp/weather.json"), "{unknown}");
+    assert!(
+        unknown.contains("external-functions/weather.json"),
+        "{unknown}"
+    );
 }

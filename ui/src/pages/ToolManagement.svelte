@@ -205,7 +205,7 @@
 		{#if callPermissions.data?.length}
 			<BlockTitle>{m.bridged_calls_title()}</BlockTitle>
 			<List mediaList insetIos strongIos dividersIos>
-				{#each callPermissions.data as permissions (permissions.definition)}
+				{#each callPermissions.data as permissions (permissions.functionHash)}
 					<ListItem
 						link="#"
 						title={permissions.title}

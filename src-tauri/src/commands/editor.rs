@@ -94,7 +94,7 @@ pub async fn attempt_begin(
     editing(&tools, &editors, &editor_id, beginning).await
 }
 
-/// The person's other tools, and what each exposes and consumes. In the
+/// The person's other tools, and the functions each has and calls. In the
 /// commands after it, `other` is one of them by its id, or nothing for the
 /// tool being edited.
 #[tauri::command]
@@ -191,7 +191,7 @@ pub async fn attempt_delete_file(
     Ok(deleting.await?)
 }
 
-/// Runs what `mcp/<name>/` answers to `input`, on made-up data. Resolves
+/// Runs what `functions/<name>/` answers to `input`, on made-up data. Resolves
 /// with its output, for the coding model.
 #[tauri::command]
 #[specta::specta]

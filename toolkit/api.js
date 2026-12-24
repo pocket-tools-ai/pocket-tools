@@ -136,7 +136,7 @@ function toBase64(bytes) {
 }
 
 /**
- * Calls what `consumed-mcp/<name>.json` describes on one of the person's
+ * Calls what `external-functions/<name>.json` describes on one of the person's
  * other tools, and resolves with `{ tool: { id, name }, output }`. The app
  * asks the person which may answer the first time, over the tool, so this can
  * take as long as they do. What answers is what that tool has on this device

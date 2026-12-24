@@ -35,9 +35,9 @@ fn a_file_no_tool_has_a_place_for_is_a_problem() {
         "index.html",
         "view/index.html",
         "rules/README.md",
-        "mcp/tool.json",
-        "mcp/x/README.md",
-        "consumed-mcp/x.js",
+        "functions/definition.json",
+        "functions/x/README.md",
+        "external-functions/x.js",
     ] {
         let Err(ToolError(problems)) = TestTool::new()
             .file(path, "")
