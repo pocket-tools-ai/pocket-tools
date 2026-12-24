@@ -709,13 +709,14 @@ impl Editors {
         let attempting = self.session(editor_id)?.attempting()?;
         let next = attempting.attempt.lock().await.next_version(other)?;
         let tool = compiled(next).await?;
-        let Some(definition) = tool.exposed().get(name).cloned() else {
+        let Some(handler) = tool.call_handlers().get(name).cloned() else {
             return Err(AttemptError::NoSuchDefinition(name.to_string()).into());
         };
-        let trying = off_the_runtime(move || {
-            Ok(StandIn::on_scenarios(tool)
-                .and_then(|stand_in| stand_in.try_call(&definition, &input)))
-        });
+        let trying =
+            off_the_runtime(move || {
+                Ok(StandIn::on_scenarios(tool)
+                    .and_then(|stand_in| stand_in.try_call(&handler, &input)))
+            });
         Ok(trying.await??)
     }
 

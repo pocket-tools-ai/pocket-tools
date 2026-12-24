@@ -91,7 +91,7 @@ fn consumed_nobody_answers(next: ToolBundle, others: &OtherTools) -> Vec<Finding
     let unanswered = tool.consumed().iter().filter(|(_, definition)| {
         !others
             .iter()
-            .any(|other| other.exposed_definition(&definition.hash).is_some())
+            .any(|other| other.call_handler(&definition.hash).is_some())
     });
     unanswered
         .map(|(name, _)| {

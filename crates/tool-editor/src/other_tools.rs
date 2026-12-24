@@ -126,7 +126,7 @@ pub(crate) fn listing(others: &OtherTools) -> String {
             };
             let tool = other.compiled().unwrap_or_else(|| other.running.clone());
             let mut line = format!("- {tool_id} \"{}\" ({whose})", tool.name());
-            let exposed = tool.exposed().iter();
+            let exposed = tool.call_handlers().iter();
             let exposed = exposed.map(|(name, exposed)| {
                 format!(
                     "\n  - exposes mcp/{name}: {}",

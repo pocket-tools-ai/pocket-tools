@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, NetworkId, Op, OpHash, Tool, TopicId,
     api::{Access, Call, HostCall, Member, NotStoredForPrivateTopic, OtherToolsCall},
-    mcp::{CallError, ExposedDefinition, execute_call},
+    mcp::{CallError, CallHandler, execute_call},
 };
 use tool_node::NodeEvent;
 use tool_store::{
@@ -233,12 +233,8 @@ impl StandIn {
         Ok(Answered { value, events })
     }
 
-    /// Runs the code of `definition` on what is here, and gives its output.
-    pub fn try_call(
-        self,
-        definition: &ExposedDefinition,
-        input: &Value,
-    ) -> Result<Value, StandInError> {
+    /// Runs the code of `handler` on what is here, and gives its output.
+    pub fn try_call(self, handler: &CallHandler, input: &Value) -> Result<Value, StandInError> {
         let stand_in = RefCell::new(self);
         let answer = |call| {
             let answered = stand_in.borrow_mut().answer_now(call);
@@ -246,7 +242,7 @@ impl StandIn {
         };
         let answer_other_tools = |call: OtherToolsCall| stand_in.borrow().answer_other_tools(&call);
         let (output, create_operations) =
-            execute_call(definition, input, &answer, &answer_other_tools)
+            execute_call(handler, input, &answer, &answer_other_tools)
                 .map_err(|error| StandInError::Refused(error.to_string()))?;
         for create_operation in create_operations {
             stand_in

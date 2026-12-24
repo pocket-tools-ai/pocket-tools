@@ -841,7 +841,10 @@ async fn two_tools_are_connected_from_the_one_that_calls() {
     assert_eq!(shown.other_tools, [changed]);
     let finished = editors.finish(&marta.tools, &editor).await.unwrap();
     assert_eq!(finished, Some(Finished::Published));
-    assert_eq!(marta.tools.get(compra).await.unwrap().exposed().len(), 1);
+    assert_eq!(
+        marta.tools.get(compra).await.unwrap().call_handlers().len(),
+        1
+    );
     assert_eq!(marta.tools.get(summary).await.unwrap().consumed().len(), 1);
     marta.close().await;
 }
@@ -872,7 +875,14 @@ async fn a_connection_with_someone_elses_tool_is_suggested_to_them() {
 
     // His own is saved; hers waits for her.
     assert_eq!(finished, Some(Finished::Published));
-    assert!(joan.tools.get(joans).await.unwrap().exposed().is_empty());
+    assert!(
+        joan.tools
+            .get(joans)
+            .await
+            .unwrap()
+            .call_handlers()
+            .is_empty()
+    );
     let requests = joan.tools.tool_change_requests(joans).await.unwrap();
     assert!(requests.mine.is_some());
     joan.close().await;
