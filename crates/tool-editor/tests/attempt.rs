@@ -40,7 +40,7 @@ fn file(draft: &Draft, path: &str) -> String {
 }
 
 fn change(draft: &Draft, asked: &str) -> (Attempt, String) {
-    Attempt::begin(draft, Request::Change(asked))
+    Attempt::begin(draft, Vec::new(), Request::Change(asked))
 }
 
 fn nothing_wrong() -> PageShown {
@@ -178,7 +178,8 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
 #[tokio::test]
 async fn a_question_reads_and_cannot_change() {
     let mut draft = Draft::of(shopping_list());
-    let (mut attempt, opening) = Attempt::begin(&draft, Request::Question("què diu el títol?"));
+    let (mut attempt, opening) =
+        Attempt::begin(&draft, Vec::new(), Request::Question("què diu el títol?"));
 
     assert!(opening.starts_with("Question: què diu el títol?"));
     assert_eq!(
@@ -389,6 +390,7 @@ fn a_change_request_is_described_from_what_its_files_change() {
 
     let (mut attempt, opening) = Attempt::begin(
         &draft,
+        Vec::new(),
         Request::Describe {
             base: running.bundle(),
             requested: &requested,
@@ -420,7 +422,7 @@ fn every_template_passes_the_check_a_tool_must_pass() {
 mod other_tools {
     use serde_json::json;
     use tool::testing::definition;
-    use tool_editor::OtherToolDraft;
+    use tool_editor::OtherTool;
 
     use super::*;
 
@@ -431,9 +433,13 @@ mod other_tools {
     async fn check_of(definition_there: Value) -> Value {
         let list = shopping_list();
         let summary = TestTool::new().name("Resum").compile();
-        let draft = Draft::of(Arc::new(summary))
-            .with_other_tools(vec![OtherToolDraft::of(list.clone(), true)]);
-        let (mut attempt, _) = change(&draft, "mostra què hi ha a la llista");
+        let draft = Draft::of(Arc::new(summary));
+        let other_tools = vec![OtherTool {
+            tool: list.clone(),
+            is_mine: true,
+        }];
+        let request = Request::Change("mostra què hi ha a la llista");
+        let (mut attempt, _) = Attempt::begin(&draft, other_tools, request);
         let called = definition("items", json!({ "readOnlyHint": true }));
         attempt
             .write_file(None, "external-functions/items.json", &called.to_string())

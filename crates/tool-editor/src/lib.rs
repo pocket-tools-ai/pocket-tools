@@ -9,21 +9,21 @@
 //! dropped at any point: nothing of it stays.
 
 mod attempt;
+mod changed_tools;
 mod check;
 mod draft;
 mod merge;
 mod naming;
-mod other_tool_drafts;
 mod render;
 mod stand_in;
 mod templates;
 mod text;
 
 pub use attempt::{Attempt, AttemptError, INSTRUCTIONS, Request};
+pub use changed_tools::{ChangedTool, OtherTool};
 pub use draft::Draft;
 pub use merge::{Conflict, Merged, merge};
 pub use naming::renamed;
-pub use other_tool_drafts::{OtherToolDraft, OtherToolDrafts};
 pub use render::{PageFinding, PageShown, RenderReport};
 pub use stand_in::{Answered, StandIn, StandInError};
 pub use templates::{Template, blank};

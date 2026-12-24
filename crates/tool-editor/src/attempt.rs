@@ -7,11 +7,11 @@ use std::collections::BTreeSet;
 use tool::{NetworkId, Problem, ToolBundle, is_kept_by_the_app};
 
 use crate::{
+    changed_tools::{ChangedTool, ChangedTools, OtherTool, still_to_make, with_changes},
     check::check,
     draft::{Began, Draft},
     merge::Conflict,
     naming::{Naming, renamed},
-    other_tool_drafts::{OtherToolDraft, OtherToolDrafts, can_change_while_editing_another},
     render::PageShown,
     templates::{self, Template},
     text::{self, OwnPath, TextError},
@@ -72,7 +72,10 @@ pub enum AttemptError {
 pub struct Attempt {
     mode: Mode,
     files: ToolBundle,
-    other_tools: OtherToolDrafts,
+    /// The rest of the person's tools, as they are on this device.
+    other_tools: Vec<OtherTool>,
+    /// Those of them that this changes.
+    changed_tools: ChangedTools,
     /// What the draft was called when the request began.
     was_called: String,
     /// Nothing changed since the check last passed, or since the request
@@ -99,13 +102,46 @@ fn shown(contents: Option<&Vec<u8>>) -> String {
     }
 }
 
+/// What can be changed of a tool while another is edited: its functions, how
+/// it says it is built and what its rules are meant to accept. For the rest,
+/// it has an editor of its own.
+fn can_change_while_editing_another(path: &str) -> bool {
+    path == "AGENTS.md" || path == "scenarios.json" || path.starts_with("functions/")
+}
+
 /// Every file the model may see, one per line.
-fn listing(files: &ToolBundle) -> String {
+fn list_of_files(files: &ToolBundle) -> String {
     let lines: Vec<String> = files
         .files()
         .iter()
+        .filter(|(path, _)| !is_kept_by_the_app(path))
         .map(|(path, contents)| format!("- {path} ({} bytes)", contents.len()))
         .collect();
+    lines.join("\n")
+}
+
+/// A line for each tool, then one for each function it has or calls.
+fn list_of_tools(tools: &[OtherTool]) -> String {
+    let mut lines = Vec::new();
+    for OtherTool { tool, is_mine } in tools {
+        let author = if *is_mine {
+            "the person made it"
+        } else {
+            "someone else made it"
+        };
+        let (tool_id, name) = (tool.network_id(), tool.name());
+        lines.push(format!("- {tool_id} \"{name}\" ({author})"));
+        for (name, function) in tool.functions() {
+            let description = &function.definition.description;
+            lines.push(format!("  - has functions/{name}: {description}"));
+        }
+        for (name, definition) in tool.external_functions() {
+            let description = &definition.description;
+            lines.push(format!(
+                "  - calls external-functions/{name}.json: {description}"
+            ));
+        }
+    }
     lines.join("\n")
 }
 
@@ -178,16 +214,20 @@ impl Attempt {
     /// Begins `request` on a copy of the draft's files, and gives what the
     /// model is first told of it: the request, the files there are, and for
     /// a change to a tool that is still blank, how to start it.
-    pub fn begin(draft: &Draft, request: Request) -> (Self, String) {
+    pub fn begin(draft: &Draft, other_tools: Vec<OtherTool>, request: Request) -> (Self, String) {
         let attempt = Attempt {
             mode: request.mode(),
             files: draft.files().clone(),
-            other_tools: draft.other_tools.clone(),
+            changed_tools: still_to_make(&draft.changed_tools, &other_tools),
+            other_tools,
             was_called: draft.name(),
             checked: true,
             began: draft.began.clone(),
         };
-        let files = format!("\n\nThe tool's files now:\n{}", listing(&attempt.files));
+        let files = format!(
+            "\n\nThe tool's files now:\n{}",
+            list_of_files(&attempt.files)
+        );
         let begins = match attempt.mode {
             Mode::Change if templates::is_blank(&attempt.files) => {
                 format!("\n\n{START_IT}{files}")
@@ -199,24 +239,31 @@ impl Attempt {
 
     /// The person's other tools, with the functions each has and calls.
     pub fn list_tools(&self) -> String {
-        self.other_tools.listing()
+        if self.other_tools.is_empty() {
+            return "The person has no other tools.".to_string();
+        }
+        list_of_tools(&with_changes(&self.other_tools, &self.changed_tools))
     }
 
-    fn other_tool(&self, tool_id: NetworkId) -> Result<&OtherToolDraft, AttemptError> {
-        let other_tool = self.other_tools.get(&tool_id);
-        other_tool.ok_or(AttemptError::NoSuchTool(tool_id))
+    fn other_tool(&self, tool_id: NetworkId) -> Result<&OtherTool, AttemptError> {
+        let mut other_tools = self.other_tools.iter();
+        let found = other_tools.find(|other| other.tool.network_id() == tool_id);
+        found.ok_or(AttemptError::NoSuchTool(tool_id))
     }
 
     /// The files of the tool being edited, or of `other_tool`.
     fn files_of(&self, other_tool: Option<NetworkId>) -> Result<&ToolBundle, AttemptError> {
-        match other_tool {
-            None => Ok(&self.files),
-            Some(tool_id) => Ok(self.other_tool(tool_id)?.files()),
+        let Some(tool_id) = other_tool else {
+            return Ok(&self.files);
+        };
+        match self.changed_tools.get(&tool_id) {
+            Some(changed) => Ok(changed.files()),
+            None => Ok(self.other_tool(tool_id)?.tool.bundle()),
         }
     }
 
     pub fn list_files(&self, other_tool: Option<NetworkId>) -> Result<String, AttemptError> {
-        Ok(listing(self.files_of(other_tool)?))
+        Ok(list_of_files(self.files_of(other_tool)?))
     }
 
     pub fn read_file(
@@ -238,7 +285,7 @@ impl Attempt {
         Ok(format!(
             "The tool is now a copy of the {} template. Read AGENTS.md before changing it. Its files:\n{}",
             template.folder(),
-            listing(&self.files)
+            list_of_files(&self.files)
         ))
     }
 
@@ -293,7 +340,13 @@ impl Attempt {
         }
         match other_tool {
             None => self.files = changed,
-            Some(tool_id) => self.other_tools.replace_files(&tool_id, changed),
+            Some(tool_id) => {
+                let before = self.other_tool(tool_id)?.clone();
+                match ChangedTool::new(before, &changed) {
+                    Some(changed) => self.changed_tools.insert(tool_id, changed),
+                    None => self.changed_tools.remove(&tool_id),
+                };
+            }
         }
         self.checked = false;
         Ok(())
@@ -313,9 +366,12 @@ impl Attempt {
     /// The version that the tool being edited, or `other_tool`, would have
     /// next, for its code to be tried.
     pub fn next_version(&self, other_tool: Option<NetworkId>) -> Result<ToolBundle, AttemptError> {
-        match other_tool {
-            None => Ok(self.began.next_version(self.files.clone())),
-            Some(tool_id) => Ok(self.other_tool(tool_id)?.next_version()),
+        let Some(tool_id) = other_tool else {
+            return Ok(self.began.next_version(self.files.clone()));
+        };
+        match self.changed_tools.get(&tool_id) {
+            Some(changed) => Ok(changed.next_version()),
+            None => Ok(self.other_tool(tool_id)?.tool.bundle().clone()),
         }
     }
 
@@ -328,7 +384,8 @@ impl Attempt {
     /// came of it.
     pub async fn check(&mut self, page: PageShown) -> Result<String, AttemptError> {
         self.refuse_in_a_question()?;
-        let checked = check(&self.files, &self.began, &self.other_tools, page).await;
+        let next = self.began.next_version(self.files.clone());
+        let checked = check(next, &self.other_tools, &self.changed_tools, page).await;
         self.checked = checked.report.valid();
         Ok(checked.told())
     }
@@ -361,7 +418,7 @@ impl Attempt {
         } else {
             renamed(&self.files, &self.was_called, name)?
         };
-        Ok(draft.becomes(files, self.other_tools.clone()))
+        Ok(draft.becomes(files, self.changed_tools.clone()))
     }
 }
 

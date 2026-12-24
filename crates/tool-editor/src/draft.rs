@@ -6,8 +6,8 @@ use std::sync::Arc;
 use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
 
 use crate::{
+    changed_tools::{ChangedTool, ChangedTools},
     naming::renamed,
-    other_tool_drafts::{OtherToolDraft, OtherToolDrafts},
     templates,
 };
 
@@ -58,9 +58,9 @@ pub struct Draft {
     // Never one the app keeps: the app puts those in when the draft becomes
     // a version.
     files: ToolBundle,
-    /// The person's other tools, with what was changed in them for this one
-    /// to call their functions.
-    pub(crate) other_tools: OtherToolDrafts,
+    /// The person's other tools that change with this one, for it to call
+    /// their functions.
+    pub(crate) changed_tools: ChangedTools,
     /// Until it is renamed or changed, the first change names it too.
     placeholder_name: bool,
 }
@@ -81,7 +81,7 @@ impl Draft {
         Draft {
             files: own_files(began.tool().bundle()),
             began,
-            other_tools: OtherToolDrafts::default(),
+            changed_tools: ChangedTools::default(),
             placeholder_name: false,
         }
     }
@@ -109,20 +109,13 @@ impl Draft {
         self.began.tool().network_id()
     }
 
-    pub fn other_tools(&self) -> &OtherToolDrafts {
-        &self.other_tools
+    pub fn changed_tools(&self) -> impl Iterator<Item = &ChangedTool> {
+        self.changed_tools.values()
     }
 
-    /// Takes the person's other tools as they are on this device now, for the
-    /// next request to see and change. What was changed in them stays.
-    pub fn with_other_tools(mut self, unchanged: Vec<OtherToolDraft>) -> Self {
-        self.other_tools.update_to(unchanged);
-        self
-    }
-
-    /// For when what was changed in it is its next version, or on its way.
-    pub fn forget_other_tool(&mut self, tool_id: &NetworkId) {
-        self.other_tools.remove(tool_id);
+    /// Its change is saved: it is no longer one of this draft's.
+    pub fn remove_changed_tool(&mut self, tool_id: &NetworkId) {
+        self.changed_tools.remove(tool_id);
     }
 
     /// The draft as the version the tool would have next, with what the
@@ -154,8 +147,8 @@ impl Draft {
 
     /// What a request that finished left of the draft. Says whether it is
     /// other than before.
-    pub(crate) fn becomes(&mut self, files: ToolBundle, other_tools: OtherToolDrafts) -> bool {
-        self.other_tools = other_tools;
+    pub(crate) fn becomes(&mut self, files: ToolBundle, changed_tools: ChangedTools) -> bool {
+        self.changed_tools = changed_tools;
         let changed = files != self.files;
         if changed {
             self.files = files;

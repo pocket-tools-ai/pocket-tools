@@ -3,7 +3,7 @@
 import { f7 } from 'framework7-svelte';
 
 import {
-	type ChangedTool,
+	type ChangedToolInfo,
 	type EditorMode,
 	type Finished,
 	commands,
@@ -38,8 +38,8 @@ const HANDING_IN: Record<
 };
 
 /** What the person is told of the other tools that change with this one. */
-function aboutChangedTools(changedTools: ChangedTool[]): string[] {
-	const names = (tools: ChangedTool[]) =>
+function aboutChangedTools(changedTools: ChangedToolInfo[]): string[] {
+	const names = (tools: ChangedToolInfo[]) =>
 		escapeHtml(tools.map(({ name }) => name).join(', '));
 	const mine = changedTools.filter(({ isMine }) => isMine);
 	const theirs = changedTools.filter(({ isMine }) => !isMine);

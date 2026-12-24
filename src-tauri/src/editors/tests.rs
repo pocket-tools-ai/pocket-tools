@@ -13,7 +13,9 @@ use tool::{
 };
 use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
 
-use super::{Asked, ChangedTool, Committed, EditorMode, Editors, EditorsError, Finished, OfDraft};
+use super::{
+    Asked, ChangedToolInfo, Committed, EditorMode, Editors, EditorsError, Finished, OfDraft,
+};
 use crate::tools::Tools;
 use crate::tools::test_device::{
     Device, MemRelay, add_item, items, page_of, shopping_list, until, until_items,
@@ -840,7 +842,7 @@ async fn another_tool_gets_the_function_that_the_edited_one_calls() {
     assert_eq!(shown, made_up);
 
     let shown = editors.draft(&editor).unwrap();
-    let changed = ChangedTool {
+    let changed = ChangedToolInfo {
         name: "Compra".to_string(),
         is_mine: true,
     };

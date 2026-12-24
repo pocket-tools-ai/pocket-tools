@@ -22,8 +22,8 @@ use tool::{
     api::{Access, Member},
 };
 use tool_editor::{
-    Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, OtherToolDraft, Request,
-    StandIn, StandInError, blank,
+    Answered, Attempt, AttemptError, ChangedTool, Conflict, Draft, INSTRUCTIONS, OtherTool,
+    Request, StandIn, StandInError, blank,
 };
 use tool_store::Database;
 
@@ -86,12 +86,12 @@ pub struct ShownDraft {
     pub conflicts: Vec<String>,
     /// The person's other tools that change with this one, for it to call
     /// their functions.
-    pub changed_tools: Vec<ChangedTool>,
+    pub changed_tools: Vec<ChangedToolInfo>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct ChangedTool {
+pub struct ChangedToolInfo {
     pub name: String,
     /// Someone else's gets a change request.
     pub is_mine: bool,
@@ -328,11 +328,10 @@ impl Editors {
             _ => Vec::new(),
         };
         let changed_tools: Vec<_> = draft
-            .other_tools()
-            .changed()
-            .map(|other_tool| ChangedTool {
-                name: other_tool.installed().name().to_string(),
-                is_mine: other_tool.is_mine,
+            .changed_tools()
+            .map(|changed| ChangedToolInfo {
+                name: changed.before().tool.name().to_string(),
+                is_mine: changed.before().is_mine,
             })
             .collect();
         Ok(ShownDraft {
@@ -498,9 +497,9 @@ impl Editors {
         let mut other_tools = Vec::new();
         for tool in tools.tools_other_than(session.tool_id()).await {
             let is_mine = tools.is_author(&tool)?;
-            other_tools.push(OtherToolDraft::of(tool, is_mine));
+            other_tools.push(OtherTool { tool, is_mine });
         }
-        let draft = Draft::clone(&locked(&session.draft)).with_other_tools(other_tools);
+        let draft = locked(&session.draft).clone();
         let resolved;
         let request = match (&asked, &session.edits) {
             (Asked::Change { request }, _) => Request::Change(request),
@@ -521,7 +520,7 @@ impl Editors {
             }
             (Asked::Description | Asked::Resolution, _) => return Err(not_trying_a_request()),
         };
-        let (attempt, opening) = Attempt::begin(&draft, request);
+        let (attempt, opening) = Attempt::begin(&draft, other_tools, request);
         let attempting = Attempting {
             attempt: tokio::sync::Mutex::new(attempt),
             dropped: CancellationToken::new(),
@@ -629,7 +628,7 @@ impl Editors {
     ) -> Result<Option<Finished>, EditorsError> {
         let session = self.session(editor_id)?;
         // They go first: once the tool calls their functions, they have them.
-        let other_tools = self.hand_in_other_tools(tools, &session).await?;
+        let saved = self.save_changed_tools(tools, &session).await?;
         let draft = locked(&session.draft).clone();
         let finished = match &session.edits {
             Edits::Request { tool_id, tried, .. } => {
@@ -639,12 +638,16 @@ impl Editors {
                     .await?;
                 Some(Finished::Accepted)
             }
-            // Nothing to hand in, also when changes undid each other.
+            // Only others changed, or nothing did, also when changes undid
+            // each other.
             _ if !draft.is_changed() => {
-                let published = other_tools.contains(&EditOutcome::Published);
-                let one_of_them = other_tools.first().copied();
-                let outcome = published.then_some(EditOutcome::Published).or(one_of_them);
-                outcome.map(Finished::from)
+                let one_is_the_persons = saved.contains(&EditOutcome::Published);
+                let outcome = if one_is_the_persons {
+                    Finished::Published
+                } else {
+                    Finished::Requested
+                };
+                (!saved.is_empty()).then_some(outcome)
             }
             Edits::New => Some(Finished::Created {
                 tool_id: tools.install_made_here(draft.next_version()).await?,
@@ -657,37 +660,34 @@ impl Editors {
         Ok(finished)
     }
 
-    /// Hands in what was changed in the person's other tools: a new version
-    /// of theirs, a change request for someone else's. One handed in is done
-    /// with, if what comes after fails and all of it is tried again.
-    async fn hand_in_other_tools(
+    /// Saves the other tools that change with the draft: one of the person's
+    /// gets a new version, someone else's a change request. Each is then out
+    /// of the draft, so that trying again after a failure does not save it
+    /// twice.
+    async fn save_changed_tools(
         &self,
         tools: &Tools,
         session: &Session,
     ) -> Result<Vec<EditOutcome>, EditorsError> {
-        let changed: Vec<OtherToolDraft> = locked(&session.draft)
-            .other_tools()
-            .changed()
-            .cloned()
-            .collect();
+        let changed_tools: Vec<ChangedTool> =
+            locked(&session.draft).changed_tools().cloned().collect();
         let mut outcomes = Vec::new();
-        for other_tool in changed {
-            let tool_id = other_tool.tool_id();
-            let installed_now = match tools.get(tool_id).await {
+        for changed in changed_tools {
+            let tool_id = changed.before().tool.network_id();
+            let now = match tools.get(tool_id).await {
                 Ok(tool) => tool,
                 // Deleted since.
                 Err(ToolsError::UnknownTool(_)) => continue,
                 Err(error) => return Err(error.into()),
             };
-            let merged = other_tool.merge_onto(&installed_now);
+            let merged = changed.merge_into(&now);
             if !merged.conflicts.is_empty() {
-                return Err(EditorsError::Refused(format!(
-                    "{} has changed since: ask for it again",
-                    installed_now.name()
-                )));
+                let name = now.name();
+                let why = format!("{name} has changed since: ask for it again");
+                return Err(EditorsError::Refused(why));
             }
             outcomes.push(tools.edit(tool_id, merged.files).await?);
-            Arc::make_mut(&mut locked(&session.draft)).forget_other_tool(&tool_id);
+            Arc::make_mut(&mut locked(&session.draft)).remove_changed_tool(&tool_id);
         }
         Ok(outcomes)
     }

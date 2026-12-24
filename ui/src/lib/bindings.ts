@@ -265,7 +265,7 @@ export type Changed =
 /**  Which tools there are, or what one is called or looks like. */
 { kind: "installedTools" } | { kind: "tool"; toolId: string } | { kind: "toolVersions"; toolId: string } | { kind: "toolChangeRequests"; toolId: string } | { kind: "draft"; editorId: string };
 
-export type ChangedTool = {
+export type ChangedToolInfo = {
 	name: string,
 	/**  Someone else's gets a change request. */
 	isMine: boolean,
@@ -490,7 +490,7 @@ export type ShownDraft = {
 	 *  The person's other tools that change with this one, for it to call
 	 *  their functions.
 	 */
-	changedTools: ChangedTool[],
+	changedTools: ChangedToolInfo[],
 };
 
 export type Target = {

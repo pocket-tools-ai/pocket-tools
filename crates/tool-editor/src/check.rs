@@ -11,8 +11,7 @@ use tool_fuzzer::{
 };
 
 use crate::{
-    draft::Began,
-    other_tool_drafts::{OtherToolDraft, OtherToolDrafts},
+    changed_tools::{ChangedTools, OtherTool, with_changes},
     render::{PageFinding, PageShown},
 };
 
@@ -40,22 +39,22 @@ impl CheckReport {
     }
 }
 
-/// Checks `files` as the version the tool that `began` would have next,
-/// with what the interface found when it rendered them as they are now,
-/// mid-change.
+/// Checks `next`, the version the tool would have next, and the others that
+/// change with it, with what the interface found when it rendered the tool
+/// as it is now, mid-change.
 pub(crate) async fn check(
-    files: &ToolBundle,
-    began: &Began,
-    other_tools: &OtherToolDrafts,
+    next: ToolBundle,
+    other_tools: &[OtherTool],
+    changed_tools: &ChangedTools,
     page: PageShown,
 ) -> CheckReport {
-    let next = began.next_version(files.clone());
-    let other_tools = other_tools.clone();
+    let (other_tools, changed_tools) = (other_tools.to_vec(), changed_tools.clone());
     let checked = tokio::task::spawn_blocking(move || {
         let mut report = report::check(next.clone(), CHECK_SEED);
         report
             .problems
-            .extend(problems_of_other_tools(&other_tools));
+            .extend(problems_of_changed_tools(&changed_tools));
+        let other_tools = with_changes(&other_tools, &changed_tools);
         report
             .notes
             .extend(external_functions_no_tool_has(next, &other_tools));
@@ -72,13 +71,12 @@ pub(crate) async fn check(
     fold(report, page)
 }
 
-/// Those of the other tools it changed, which must work too.
-fn problems_of_other_tools(other_tools: &OtherToolDrafts) -> Vec<Finding> {
+fn problems_of_changed_tools(changed_tools: &ChangedTools) -> Vec<Finding> {
     let mut problems = Vec::new();
-    for other_tool in other_tools.changed() {
-        for problem in report::check(other_tool.next_version(), CHECK_SEED).problems {
+    for (tool_id, changed) in changed_tools {
+        for problem in report::check(changed.next_version(), CHECK_SEED).problems {
             problems.push(Finding {
-                at: format!("{} of the tool {}", problem.at, other_tool.tool_id()),
+                at: format!("{} of the tool {tool_id}", problem.at),
                 ..problem
             });
         }
@@ -87,17 +85,13 @@ fn problems_of_other_tools(other_tools: &OtherToolDrafts) -> Vec<Finding> {
 }
 
 /// Two definitions a word apart are two functions, and nothing else says so.
-fn external_functions_no_tool_has(next: ToolBundle, other_tools: &OtherToolDrafts) -> Vec<Finding> {
+fn external_functions_no_tool_has(next: ToolBundle, other_tools: &[OtherTool]) -> Vec<Finding> {
     let Ok(tool) = next.compile() else {
         return Vec::new();
     };
-    let other_tools: Vec<_> = other_tools
-        .all()
-        .filter_map(OtherToolDraft::compiled)
-        .collect();
     let some_tool_has = |definition: &FunctionDefinition| {
         let mut other_tools = other_tools.iter();
-        other_tools.any(|other_tool| other_tool.function(&definition.hash).is_some())
+        other_tools.any(|other| other.tool.function(&definition.hash).is_some())
     };
     let external_functions = tool.external_functions().iter();
     external_functions
