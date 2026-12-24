@@ -12,9 +12,9 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tool::{
     NetworkId, Tool,
-    mcp::{Definition, Effect},
+    mcp::{Answer, Definition, Effect},
 };
-use tool_node::{AskingFailed, OtherTools, Writes};
+use tool_node::{AskingFailed, NoOtherTools, OtherTools, Writes};
 
 use super::{Tools, ToolsError, locked};
 use crate::app_node::{Answerers, HowMany, PersonalOp, Question};
@@ -320,6 +320,23 @@ impl Tools {
             Err(Unanswered::Waiting(outcome)) => Ok(*outcome),
             Err(Unanswered::Failed(why)) => Err(ToolsError::Refused(why)),
         }
+    }
+
+    /// Runs `answer` in the tool as if another asked, from what no other
+    /// tool answers, and drops what it would write.
+    pub async fn try_answer(
+        &self,
+        tool_id: NetworkId,
+        answer: &Answer,
+        input: &Value,
+    ) -> Result<Value, ToolsError> {
+        let tool = self.get(tool_id).await?;
+        let trying = self.with_node(tool, async |node| {
+            node.answer_question(answer, input, &NoOtherTools, Writes::OnlyChecked)
+                .await
+        });
+        let answered = trying.await?;
+        answered.map_err(|error| ToolsError::Refused(error.to_string()))
     }
 
     /// What the person has decided of who answers this tool.

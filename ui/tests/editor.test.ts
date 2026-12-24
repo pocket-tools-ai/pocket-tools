@@ -236,11 +236,11 @@ beforeEach(() => {
 		const begun = { instructions: 'You change a tool.', opening };
 		return { value: begun, changed: [] };
 	};
-	commands.attemptReadFile = async (_, path) => {
+	commands.attemptReadFile = async (_, _tool, path) => {
 		done.push(`read ${path}`);
 		return '<h1>Hola</h1>';
 	};
-	commands.attemptEditFile = async (_, path) => {
+	commands.attemptEditFile = async (_, _tool, path) => {
 		done.push(`edit ${path}`);
 		await editing;
 		return null;
@@ -381,6 +381,7 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 	assert.deepEqual(
 		gateway.calls[0].body.tools.map((tool: any) => tool.name),
 		[
+			'list_tools',
 			'list_files',
 			'read_file',
 			'web_search',
@@ -389,6 +390,7 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 			'write_file',
 			'edit_file',
 			'delete_file',
+			'try_answer',
 			'check',
 		],
 	);
@@ -405,6 +407,7 @@ test('a question is offered the same tools as a change, the web among them', asy
 	assert.deepEqual(
 		gateway.calls[0].body.tools.map((tool: any) => tool.name),
 		[
+			'list_tools',
 			'list_files',
 			'read_file',
 			'web_search',
@@ -413,6 +416,7 @@ test('a question is offered the same tools as a change, the web among them', asy
 			'write_file',
 			'edit_file',
 			'delete_file',
+			'try_answer',
 			'check',
 		],
 	);

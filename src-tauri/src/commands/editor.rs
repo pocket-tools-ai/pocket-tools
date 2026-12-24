@@ -90,8 +90,21 @@ pub async fn attempt_begin(
     editor_id: String,
     asked: Asked,
 ) -> Result<Mutated<Begun>, CommandError> {
-    let beginning = async { editors.begin(&editor_id, asked) };
+    let beginning = editors.begin(&tools, &editor_id, asked);
     editing(&tools, &editors, &editor_id, beginning).await
+}
+
+/// The person's other tools, and what each answers and asks. In the
+/// commands after it, `other` is one of them by its id, or nothing for the
+/// tool being edited.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_list_tools(
+    editors: State<'_, Editors>,
+    editor_id: String,
+) -> Result<String, CommandError> {
+    let listing = editors.attempt(&editor_id, async |attempt| Ok(attempt.list_tools()));
+    Ok(listing.await?)
 }
 
 /// Every file of the tool, with its size.
@@ -100,8 +113,9 @@ pub async fn attempt_begin(
 pub async fn attempt_list_files(
     editors: State<'_, Editors>,
     editor_id: String,
+    other: Option<NetworkId>,
 ) -> Result<String, CommandError> {
-    let listing = editors.attempt(&editor_id, async |attempt| Ok(attempt.list_files()));
+    let listing = editors.attempt(&editor_id, async |attempt| attempt.list_files(other));
     Ok(listing.await?)
 }
 
@@ -110,9 +124,10 @@ pub async fn attempt_list_files(
 pub async fn attempt_read_file(
     editors: State<'_, Editors>,
     editor_id: String,
+    other: Option<NetworkId>,
     path: String,
 ) -> Result<String, CommandError> {
-    let reading = editors.attempt(&editor_id, async |attempt| attempt.read_file(&path));
+    let reading = editors.attempt(&editor_id, async |attempt| attempt.read_file(other, &path));
     Ok(reading.await?)
 }
 
@@ -135,11 +150,12 @@ pub async fn attempt_start_from_template(
 pub async fn attempt_write_file(
     editors: State<'_, Editors>,
     editor_id: String,
+    other: Option<NetworkId>,
     path: String,
     contents: String,
 ) -> Result<(), CommandError> {
     let writing = editors.attempt(&editor_id, async |attempt| {
-        attempt.write_file(&path, &contents)
+        attempt.write_file(other, &path, &contents)
     });
     Ok(writing.await?)
 }
@@ -150,12 +166,13 @@ pub async fn attempt_write_file(
 pub async fn attempt_edit_file(
     editors: State<'_, Editors>,
     editor_id: String,
+    other: Option<NetworkId>,
     path: String,
     old: String,
     replacement: String,
 ) -> Result<(), CommandError> {
     let editing = editors.attempt(&editor_id, async |attempt| {
-        attempt.edit_file(&path, &old, &replacement)
+        attempt.edit_file(other, &path, &old, &replacement)
     });
     Ok(editing.await?)
 }
@@ -165,10 +182,29 @@ pub async fn attempt_edit_file(
 pub async fn attempt_delete_file(
     editors: State<'_, Editors>,
     editor_id: String,
+    other: Option<NetworkId>,
     path: String,
 ) -> Result<(), CommandError> {
-    let deleting = editors.attempt(&editor_id, async |attempt| attempt.delete_file(&path));
+    let deleting = editors.attempt(&editor_id, async |attempt| {
+        attempt.delete_file(other, &path)
+    });
     Ok(deleting.await?)
+}
+
+/// Runs what `mcp/<name>/` answers to `input`. Resolves with what came of
+/// it, for the coding model.
+#[tauri::command]
+#[specta::specta]
+pub async fn attempt_try_answer(
+    editors: State<'_, Editors>,
+    tools: State<'_, Tools>,
+    editor_id: String,
+    other: Option<NetworkId>,
+    name: String,
+    input: Value,
+) -> Result<String, CommandError> {
+    let trying = editors.try_answer(&tools, &editor_id, other, &name, &input);
+    Ok(trying.await?)
 }
 
 /// Runs every check a tool must pass on the attempt, with `page`, what the

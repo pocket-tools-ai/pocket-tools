@@ -88,15 +88,26 @@ export const commands = {
 	 *  the coding model is sent first.
 	 */
 	attemptBegin: (editorId: string, asked: Asked, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Begun>>("attempt_begin", { editorId, asked }, options),
+	/**
+	 *  The person's other tools, and what each answers and asks. In the
+	 *  commands after it, `other` is one of them by its id, or nothing for the
+	 *  tool being edited.
+	 */
+	attemptListTools: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_tools", { editorId }, options),
 	/**  Every file of the tool, with its size. */
-	attemptListFiles: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_files", { editorId }, options),
-	attemptReadFile: (editorId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_file", { editorId, path }, options),
+	attemptListFiles: (editorId: string, other: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_list_files", { editorId, other }, options),
+	attemptReadFile: (editorId: string, other: string | null, path: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_read_file", { editorId, other, path }, options),
 	/**  Makes a blank tool a copy of a template. Resolves with its files. */
 	attemptStartFromTemplate: (editorId: string, template: Template, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_start_from_template", { editorId, template }, options),
-	attemptWriteFile: (editorId: string, path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_write_file", { editorId, path, contents }, options),
+	attemptWriteFile: (editorId: string, other: string | null, path: string, contents: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_write_file", { editorId, other, path, contents }, options),
 	/**  Replaces the one place `old` is in the file with `replacement`. */
-	attemptEditFile: (editorId: string, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, path, old, replacement }, options),
-	attemptDeleteFile: (editorId: string, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_delete_file", { editorId, path }, options),
+	attemptEditFile: (editorId: string, other: string | null, path: string, old: string, replacement: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_edit_file", { editorId, other, path, old, replacement }, options),
+	attemptDeleteFile: (editorId: string, other: string | null, path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("attempt_delete_file", { editorId, other, path }, options),
+	/**
+	 *  Runs what `mcp/<name>/` answers to `input`. Resolves with what came of
+	 *  it, for the coding model.
+	 */
+	attemptTryAnswer: (editorId: string, other: string | null, name: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_try_answer", { editorId, other, name, input }, options),
 	/**
 	 *  Runs every check a tool must pass on the attempt, with `page`, what the
 	 *  interface found when it rendered the attempt's files. Resolves with the
@@ -251,6 +262,12 @@ export type ChangeRequestInfo = {
 export type Changed = 
 /**  Which tools there are, or what one is called or looks like. */
 { kind: "installedTools" } | { kind: "tool"; toolId: string } | { kind: "toolVersions"; toolId: string } | { kind: "toolChangeRequests"; toolId: string } | { kind: "draft"; editorId: string };
+
+export type ChangedTool = {
+	name: string,
+	/**  Someone else's gets a change request. */
+	isMine: boolean,
+};
 
 /**
  *  A shared tool, checked: waiting for the person to agree to install it, or
@@ -473,6 +490,8 @@ export type ShownDraft = {
 	 *  changed, still for the coding agent to bring over.
 	 */
 	conflicts: string[],
+	/**  The person's other tools that change with this one, to connect them. */
+	otherTools: ChangedTool[],
 };
 
 /**

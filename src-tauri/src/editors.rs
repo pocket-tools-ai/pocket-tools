@@ -21,8 +21,8 @@ use tool::{
     api::{Access, Member},
 };
 use tool_editor::{
-    Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request, StandIn, StandInError,
-    blank,
+    Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, OtherTool, OtherTools, Request,
+    StandIn, StandInError, blank,
 };
 use tool_node::Writes;
 use tool_store::{Call, Database};
@@ -84,6 +84,16 @@ pub struct ShownDraft {
     /// The files a change request being tried and the newest version both
     /// changed, still for the coding agent to bring over.
     pub conflicts: Vec<String>,
+    /// The person's other tools that change with this one, to connect them.
+    pub other_tools: Vec<ChangedTool>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangedTool {
+    pub name: String,
+    /// Someone else's gets a change request.
+    pub is_mine: bool,
 }
 
 /// What became of a draft when the person was done.
@@ -211,6 +221,11 @@ impl Session {
         Some(dropped)
     }
 
+    /// The tool that is edited, also before it is one of this device's.
+    fn tool_id(&self) -> NetworkId {
+        locked(&self.draft).tool_id()
+    }
+
     /// Has the draft on show run on what the draft is now.
     async fn run_draft(&self) -> Result<(), EditorsError> {
         // The backend is held from before the draft is read, so whoever is
@@ -268,6 +283,29 @@ async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
     Ok(Arc::new(tool))
 }
 
+/// The person's tools but the one that is edited. One whose files no
+/// longer make a tool has nothing to connect to.
+async fn other_tools(tools: &Tools, edited: NetworkId) -> Result<Vec<OtherTool>, EditorsError> {
+    let mut others = Vec::new();
+    for record in tools.recorded() {
+        if record.network_id == edited {
+            continue;
+        }
+        if let Ok(tool) = tools.get(record.network_id).await {
+            let is_mine = tools.is_author(&tool)?;
+            others.push(OtherTool::new(tool, is_mine));
+        }
+    }
+    Ok(others)
+}
+
+fn compiled_drafts(others: &OtherTools) -> HashMap<NetworkId, Arc<Tool>> {
+    others
+        .changed()
+        .filter_map(|(tool_id, other)| Some((tool_id, other.compiled()?)))
+        .collect()
+}
+
 fn not_trying_a_request() -> EditorsError {
     EditorsError::Refused("this editor is not trying a change request".to_string())
 }
@@ -302,12 +340,21 @@ impl Editors {
                 .collect(),
             _ => Vec::new(),
         };
+        let other_tools: Vec<_> = draft
+            .others()
+            .changed()
+            .map(|(_, other)| ChangedTool {
+                name: other.running().name().to_string(),
+                is_mine: other.is_mine,
+            })
+            .collect();
         Ok(ShownDraft {
             name: draft.name(),
-            changed: draft.is_changed(),
+            changed: draft.is_changed() || !other_tools.is_empty(),
             blank: draft.is_blank(),
             files: draft.files().hash(),
             conflicts,
+            other_tools,
         })
     }
 
@@ -453,10 +500,16 @@ impl Editors {
 
     /// Begins what is asked of the coding agent, on a copy of the draft's
     /// files, in place of anything asked before that did not finish.
-    pub fn begin(&self, editor_id: &str, asked: Asked) -> Result<Begun, EditorsError> {
+    pub async fn begin(
+        &self,
+        tools: &Tools,
+        editor_id: &str,
+        asked: Asked,
+    ) -> Result<Begun, EditorsError> {
         let session = self.session(editor_id)?;
         session.drop_attempt();
-        let draft = locked(&session.draft).clone();
+        let others = other_tools(tools, session.tool_id()).await?;
+        let draft = Draft::clone(&locked(&session.draft)).with_others(others);
         let resolved;
         let request = match (&asked, &session.edits) {
             (Asked::Change { request }, _) => Request::Change(request),
@@ -584,6 +637,8 @@ impl Editors {
         editor_id: &str,
     ) -> Result<Option<Finished>, EditorsError> {
         let session = self.session(editor_id)?;
+        // Those that answer go first: once the tool asks, they can.
+        let others = self.hand_in_others(tools, &session).await?;
         let draft = locked(&session.draft).clone();
         let finished = match &session.edits {
             Edits::Request { tool_id, tried, .. } => {
@@ -594,7 +649,7 @@ impl Editors {
                 Some(Finished::Accepted)
             }
             // Nothing to hand in, also when changes undid each other.
-            _ if !draft.is_changed() => None,
+            _ if !draft.is_changed() => others,
             Edits::New => Some(Finished::Created {
                 tool_id: tools.install_made_here(draft.next_version()).await?,
             }),
@@ -609,22 +664,96 @@ impl Editors {
         Ok(finished)
     }
 
+    /// Hands in what was changed in the person's other tools: a new version
+    /// of theirs, a change request for someone else's. One handed in is done
+    /// with, if what comes after fails and all of it is tried again.
+    async fn hand_in_others(
+        &self,
+        tools: &Tools,
+        session: &Session,
+    ) -> Result<Option<Finished>, EditorsError> {
+        let changed: Vec<_> = locked(&session.draft)
+            .others()
+            .changed()
+            .map(|(tool_id, other)| (tool_id, other.clone()))
+            .collect();
+        let mut finished = None;
+        for (tool_id, other) in changed {
+            let running = match tools.get(tool_id).await {
+                Ok(running) => running,
+                // Deleted since: there is nothing to connect to.
+                Err(ToolsError::UnknownTool(_)) => continue,
+                Err(error) => return Err(error.into()),
+            };
+            let merged =
+                tool_editor::merge(other.running().bundle(), running.bundle(), other.files());
+            if !merged.conflicts.is_empty() {
+                return Err(EditorsError::Refused(format!(
+                    "{} has changed since: ask for the connection again",
+                    running.name()
+                )));
+            }
+            let outcome = match tools.edit(tool_id, merged.files).await? {
+                EditOutcome::Published => Finished::Published,
+                EditOutcome::Requested => Finished::Requested,
+            };
+            Arc::make_mut(&mut locked(&session.draft)).handed_in(&tool_id);
+            finished.get_or_insert(outcome);
+        }
+        Ok(finished)
+    }
+
+    /// Runs the code of `mcp/<name>/` as the attempt has it, in the tool
+    /// that is edited or in `other`, on the tool's data. What it writes goes
+    /// nowhere. Says what came of it, for the model: the output, but for
+    /// another tool's, which nobody let it read.
+    pub async fn try_answer(
+        &self,
+        tools: &Tools,
+        editor_id: &str,
+        other: Option<NetworkId>,
+        name: &str,
+        input: &Value,
+    ) -> Result<String, EditorsError> {
+        let session = self.session(editor_id)?;
+        let attempting = session.attempting()?;
+        let next = attempting.attempt.lock().await.next_version(other)?;
+        let tool = compiled(next).await?;
+        let Some(answer) = tool.answers().get(name) else {
+            return Err(AttemptError::NoSuchAnswer(name.to_string()).into());
+        };
+        let Some(other) = other else {
+            let rendered = session.rendered(&attempting).await?;
+            let (_, copy) = rendered.as_ref().expect("it was just made");
+            return Ok(copy.try_answer(answer, input)?.to_string());
+        };
+        tools.try_answer(other, answer, input).await?;
+        Ok("It works, and what it answers fits the output schema. It is another tool's data, so it is not shown here.".to_string())
+    }
+
     /// The draft as it asks the person's other tools: for real, but for what
     /// it would write.
     pub async fn asking(&self, editor_id: &str, stand_in: OfDraft) -> Result<Asking, EditorsError> {
         let session = self.session(editor_id)?;
-        let tool = match stand_in {
-            OfDraft::Shown => session.backend.lock().await.tool().clone(),
+        let (tool, drafts) = match stand_in {
+            OfDraft::Shown => {
+                let tool = session.backend.lock().await.tool().clone();
+                (tool, compiled_drafts(locked(&session.draft).others()))
+            }
             OfDraft::Rendered => {
                 let attempting = session.attempting()?;
-                let rendered = session.rendered(&attempting).await?;
-                let (_, copy) = rendered.as_ref().expect("it was just made");
-                copy.tool().clone()
+                let tool = {
+                    let rendered = session.rendered(&attempting).await?;
+                    let (_, copy) = rendered.as_ref().expect("it was just made");
+                    copy.tool().clone()
+                };
+                let drafts = compiled_drafts(attempting.attempt.lock().await.others());
+                (tool, drafts)
             }
         };
         Ok(Asking {
             tool,
-            drafts: HashMap::new(),
+            drafts,
             writes: Writes::OnlyChecked,
         })
     }

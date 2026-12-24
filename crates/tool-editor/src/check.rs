@@ -12,6 +12,7 @@ use tool_fuzzer::{
 
 use crate::{
     draft::Began,
+    other_tools::{OtherTool, OtherTools},
     render::{PageFinding, PageShown},
 };
 
@@ -42,9 +43,21 @@ impl CheckReport {
 /// Checks `files` as the version the tool that `began` would have next,
 /// with what the interface found when it rendered them as they are now,
 /// mid-change.
-pub(crate) async fn check(files: &ToolBundle, began: &Began, page: PageShown) -> CheckReport {
+pub(crate) async fn check(
+    files: &ToolBundle,
+    began: &Began,
+    others: &OtherTools,
+    page: PageShown,
+) -> CheckReport {
     let next = began.next_version(files.clone());
-    let checked = tokio::task::spawn_blocking(move || report::check(next, CHECK_SEED)).await;
+    let others = others.clone();
+    let checked = tokio::task::spawn_blocking(move || {
+        let mut report = report::check(next.clone(), CHECK_SEED);
+        report.problems.extend(problems_of_changed(&others));
+        report.notes.extend(questions_nobody_answers(next, &others));
+        report
+    })
+    .await;
     let report = checked.unwrap_or_else(|error| {
         Report::refusing(Finding::new(
             "check-crashed",
@@ -53,6 +66,42 @@ pub(crate) async fn check(files: &ToolBundle, began: &Began, page: PageShown) ->
         ))
     });
     fold(report, page)
+}
+
+/// Those of the other tools it changed, which must work too.
+fn problems_of_changed(others: &OtherTools) -> Vec<Finding> {
+    let mut problems = Vec::new();
+    for (tool_id, other) in others.changed() {
+        for problem in report::check(other.next_version(), CHECK_SEED).problems {
+            problems.push(Finding {
+                at: format!("{} of the tool {tool_id}", problem.at),
+                ..problem
+            });
+        }
+    }
+    problems
+}
+
+/// Two definitions a word apart never meet, and nothing else says so.
+fn questions_nobody_answers(next: ToolBundle, others: &OtherTools) -> Vec<Finding> {
+    let Ok(tool) = next.compile() else {
+        return Vec::new();
+    };
+    let others: Vec<_> = others.all().filter_map(OtherTool::compiled).collect();
+    let unanswered = tool.questions().iter().filter(|(_, question)| {
+        !others
+            .iter()
+            .any(|other| other.answer_to(&question.hash).is_some())
+    });
+    unanswered
+        .map(|(name, _)| {
+            Finding::new(
+                "nobody-answers",
+                format!("consumed-mcp/{name}.json"),
+                "none of the person's tools answers this: one that does has the same definition, word for word, in its mcp/",
+            )
+        })
+        .collect()
 }
 
 fn cut(text: &str, max_chars: usize) -> String {

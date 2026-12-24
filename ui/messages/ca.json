@@ -142,5 +142,9 @@
 	"connection_confirm": "«{title}» pot canviar o esborrar coses de {answering}.",
 	"connections_title": "Connexions",
 	"connections_none_chosen": "Cap eina",
-	"connections_hint": "El que aquesta eina demana a les altres. Toca'n una per canviar qui li respon."
+	"connections_hint": "El que aquesta eina demana a les altres. Toca'n una per canviar qui li respon.",
+	"editor_step_other_tools": "Mirant les altres eines…",
+	"editor_step_trying": "Provant la connexió…",
+	"editor_also_changes": "Per connectar-les, també canvia {names}, per a tothom qui la té.",
+	"editor_also_suggests": "Per connectar-les, també envia un canvi a qui ha fet {names}. No es connectaran fins que l'accepti."
 }

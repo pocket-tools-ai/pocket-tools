@@ -9,16 +9,18 @@
 //! here: who is in each private topic is a list, a key bundle is any text,
 //! short-lived messages go nowhere, and blobs stay in memory.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{cell::RefCell, collections::HashMap, sync::Arc};
 
 use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, OpHash, Tool, TopicId,
     api::{Access, Member, NotStoredForPrivateTopic},
+    mcp::Answer,
 };
 use tool_node::NodeEvent;
 use tool_store::{
     Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError, ToolStore, Topic,
+    WantedOperation, run_answer,
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
@@ -193,6 +195,29 @@ impl StandIn {
             .chain(members_of.map(NodeEvent::MembersChanged))
             .collect();
         Ok(Answered { value, events })
+    }
+
+    /// Runs the code of `answer` on what is here, and gives its output. What
+    /// it writes stays in a copy that is dropped, and no other tool answers
+    /// what it asks.
+    pub fn try_answer(&self, answer: &Answer, input: &Value) -> Result<Value, StandInError> {
+        let copy = RefCell::new(self.copy()?);
+        let read = |call| {
+            let answered = copy.borrow_mut().answer_now(call);
+            answered.map_err(|error| error.to_string())
+        };
+        let ran = run_answer(answer, input, &read)
+            .map_err(|error| StandInError::Refused(error.to_string()))?;
+        let mut copy = copy.into_inner();
+        for wanted in ran.wanted {
+            let WantedOperation {
+                topic_id,
+                op_type,
+                payload,
+            } = wanted;
+            copy.create_operation(topic_id, &op_type, payload, Vec::new())?;
+        }
+        Ok(ran.output)
     }
 
     fn answer_now(&mut self, call: Call) -> Result<Value, StandInError> {

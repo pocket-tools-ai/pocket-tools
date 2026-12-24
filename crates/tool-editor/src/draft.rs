@@ -3,11 +3,11 @@
 
 use std::sync::Arc;
 
-use tool::{Problem, Tool, ToolBundle, is_kept_by_the_app};
+use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
 
-use crate::{naming::renamed, templates};
+use crate::{OtherTool, naming::renamed, other_tools::OtherTools, templates};
 
-fn own_files(files: &ToolBundle) -> ToolBundle {
+pub(crate) fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
         .files()
         .iter()
@@ -54,6 +54,8 @@ pub struct Draft {
     // Never one the app keeps: the app puts those in when the draft becomes
     // a version.
     files: ToolBundle,
+    /// What was changed in the person's other tools, to connect them.
+    pub(crate) others: OtherTools,
     /// Until it is renamed or changed, the first change names it too.
     placeholder_name: bool,
 }
@@ -74,6 +76,7 @@ impl Draft {
         Draft {
             files: own_files(began.tool().bundle()),
             began,
+            others: OtherTools::default(),
             placeholder_name: false,
         }
     }
@@ -95,6 +98,26 @@ impl Draft {
 
     pub fn files(&self) -> &ToolBundle {
         &self.files
+    }
+
+    pub fn tool_id(&self) -> NetworkId {
+        self.began.tool().network_id()
+    }
+
+    pub fn others(&self) -> &OtherTools {
+        &self.others
+    }
+
+    /// The person's other tools, as they are now: what the next request can
+    /// see and change.
+    pub fn with_others(mut self, on_this_device: Vec<OtherTool>) -> Self {
+        self.others.now(on_this_device);
+        self
+    }
+
+    /// What was changed in it is its next version now, or on its way.
+    pub fn handed_in(&mut self, other: &NetworkId) {
+        self.others.remove(other);
     }
 
     /// The draft as the version the tool would have next, with what the
@@ -126,7 +149,8 @@ impl Draft {
 
     /// What a request that finished left of the draft. Says whether it is
     /// other than before.
-    pub(crate) fn becomes(&mut self, files: ToolBundle) -> bool {
+    pub(crate) fn becomes(&mut self, files: ToolBundle, others: OtherTools) -> bool {
+        self.others = others;
         let changed = files != self.files;
         if changed {
             self.files = files;

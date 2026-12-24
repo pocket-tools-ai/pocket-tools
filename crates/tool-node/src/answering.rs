@@ -4,7 +4,7 @@
 use std::cell::Cell;
 
 use futures::future::BoxFuture;
-use serde_json::Value;
+use serde_json::{Value, json};
 use tool::mcp::{Answer, RunError};
 use tool_store::{Call, HostCall, Ran, WantedOperation, run_answer};
 
@@ -15,6 +15,19 @@ use crate::{ToolNode, ToolNodeError};
 pub trait OtherTools: Sync {
     fn call_one(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, AskingFailed>>;
     fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, AskingFailed>>;
+}
+
+/// For code that is run with no other tool to ask.
+pub struct NoOtherTools;
+
+impl OtherTools for NoOtherTools {
+    fn call_one(&self, _: String, _: Value) -> BoxFuture<'_, Result<Value, AskingFailed>> {
+        Box::pin(async { Ok(Value::Null) })
+    }
+
+    fn call_all(&self, _: String, _: Value) -> BoxFuture<'_, Result<Value, AskingFailed>> {
+        Box::pin(async { Ok(json!([])) })
+    }
 }
 
 pub enum AskingFailed {

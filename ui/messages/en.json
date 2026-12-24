@@ -142,5 +142,9 @@
 	"connection_confirm": "“{title}” may change or delete things in {answering}.",
 	"connections_title": "Connections",
 	"connections_none_chosen": "No tool",
-	"connections_hint": "What this tool asks of the others. Tap one to change who answers."
+	"connections_hint": "What this tool asks of the others. Tap one to change who answers.",
+	"editor_step_other_tools": "Looking at the other tools…",
+	"editor_step_trying": "Trying the connection…",
+	"editor_also_changes": "To connect them, it also changes {names}, for everyone who has it.",
+	"editor_also_suggests": "To connect them, it also sends a change to the author of {names}. They won't be connected until they accept it."
 }

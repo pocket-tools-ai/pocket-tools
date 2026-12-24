@@ -1,0 +1,140 @@
+//! The person's other tools, as whoever changes one sees them: to connect
+//! it with another, that one may have to change too. See
+//! `docs/connections.md`.
+
+use std::{collections::BTreeMap, sync::Arc};
+
+use tool::{NetworkId, Tool, ToolBundle};
+
+use crate::draft::own_files;
+
+/// What can be changed of another tool from here: what it answers, and how
+/// it says it is built. For the rest, it has a tool editor of its own.
+pub(crate) fn may_change(path: &str) -> bool {
+    path == "AGENTS.md" || path.starts_with("mcp/")
+}
+
+/// Another tool of the person's, with what was changed in it here.
+#[derive(Clone)]
+pub struct OtherTool {
+    running: Arc<Tool>,
+    pub is_mine: bool,
+    files: ToolBundle,
+}
+
+impl OtherTool {
+    pub fn new(running: Arc<Tool>, is_mine: bool) -> Self {
+        OtherTool {
+            files: own_files(running.bundle()),
+            running,
+            is_mine,
+        }
+    }
+
+    /// The version this device ran when the first change to it began.
+    pub fn running(&self) -> &Arc<Tool> {
+        &self.running
+    }
+
+    pub fn files(&self) -> &ToolBundle {
+        &self.files
+    }
+
+    pub fn is_changed(&self) -> bool {
+        self.files != own_files(self.running.bundle())
+    }
+
+    pub fn next_version(&self) -> ToolBundle {
+        self.files.clone().as_version_after(&self.running)
+    }
+
+    /// The tool as it is here, compiled; nothing if what was changed keeps
+    /// it from working.
+    pub fn compiled(&self) -> Option<Arc<Tool>> {
+        if !self.is_changed() {
+            return Some(self.running.clone());
+        }
+        self.next_version().compile().ok().map(Arc::new)
+    }
+}
+
+#[derive(Clone, Default)]
+pub struct OtherTools(BTreeMap<NetworkId, OtherTool>);
+
+impl OtherTools {
+    /// As they are on this device now, but for those changed here.
+    pub(crate) fn now(&mut self, on_this_device: Vec<OtherTool>) {
+        let mut now: BTreeMap<_, _> = on_this_device
+            .into_iter()
+            .map(|other| (other.running.network_id(), other))
+            .collect();
+        for (tool_id, changed) in std::mem::take(&mut self.0) {
+            if changed.is_changed() && now.contains_key(&tool_id) {
+                now.insert(tool_id, changed);
+            }
+        }
+        self.0 = now;
+    }
+
+    pub(crate) fn get(&self, tool_id: &NetworkId) -> Option<&OtherTool> {
+        self.0.get(tool_id)
+    }
+
+    pub(crate) fn change(&mut self, tool_id: &NetworkId, files: ToolBundle) {
+        if let Some(other) = self.0.get_mut(tool_id) {
+            other.files = files;
+        }
+    }
+
+    pub(crate) fn all(&self) -> impl Iterator<Item = &OtherTool> {
+        self.0.values()
+    }
+
+    pub fn changed(&self) -> impl Iterator<Item = (NetworkId, &OtherTool)> {
+        self.0
+            .iter()
+            .filter(|(_, other)| other.is_changed())
+            .map(|(tool_id, other)| (*tool_id, other))
+    }
+
+    pub(crate) fn remove(&mut self, tool_id: &NetworkId) {
+        self.0.remove(tool_id);
+    }
+}
+
+/// One line for each, with what it answers and asks already.
+pub(crate) fn listing(others: &OtherTools) -> String {
+    if others.0.is_empty() {
+        return "The person has no other tools.".to_string();
+    }
+    let lines: Vec<String> = others
+        .0
+        .iter()
+        .map(|(tool_id, other)| {
+            let whose = if other.is_mine {
+                "the person made it"
+            } else {
+                "someone else made it"
+            };
+            let tool = other.compiled().unwrap_or_else(|| other.running.clone());
+            let mut line = format!("- {tool_id} \"{}\" ({whose})", tool.name());
+            let answers = tool.answers().iter();
+            let answers = answers.map(|(name, answer)| {
+                format!(
+                    "\n  - answers mcp/{name}: {}",
+                    answer.definition.description
+                )
+            });
+            let questions = tool.questions().iter();
+            let questions = questions.map(|(name, question)| {
+                format!(
+                    "\n  - asks consumed-mcp/{name}.json: {}",
+                    question.description
+                )
+            });
+            line.extend(answers.chain(questions));
+            line
+        })
+        .collect();
+    lines.join("\n")
+}

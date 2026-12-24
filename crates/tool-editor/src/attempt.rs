@@ -4,13 +4,14 @@
 
 use std::collections::BTreeSet;
 
-use tool::{Problem, ToolBundle, is_kept_by_the_app};
+use tool::{NetworkId, Problem, ToolBundle, is_kept_by_the_app};
 
 use crate::{
     check::check,
     draft::{Began, Draft},
     merge::Conflict,
     naming::{Naming, renamed},
+    other_tools::{self, OtherTools},
     render::PageShown,
     templates::{self, Template},
     text::{self, OwnPath, TextError},
@@ -60,11 +61,18 @@ pub enum AttemptError {
     NoLongerBlank,
     #[error("that would make the tool {0} bytes; it may weigh {MAX_DRAFT_BYTES}")]
     TooHeavy(usize),
+    #[error("{0} is not one of the person's other tools: list_tools says which there are")]
+    NoSuchTool(NetworkId),
+    #[error("in another tool only mcp/ and AGENTS.md can change, not {0}")]
+    NotFromHere(String),
+    #[error("there is no mcp/{0} that works: check says what is wrong with it")]
+    NoSuchAnswer(String),
 }
 
 pub struct Attempt {
     mode: Mode,
     files: ToolBundle,
+    others: OtherTools,
     /// What the draft was called when the request began.
     was_called: String,
     /// Nothing changed since the check last passed, or since the request
@@ -174,6 +182,7 @@ impl Attempt {
         let attempt = Attempt {
             mode: request.mode(),
             files: draft.files().clone(),
+            others: draft.others.clone(),
             was_called: draft.name(),
             checked: true,
             began: draft.began.clone(),
@@ -188,12 +197,28 @@ impl Attempt {
         (attempt, format!("{}{begins}", request.asked(draft)))
     }
 
-    pub fn list_files(&self) -> String {
-        listing(&self.files)
+    /// The person's other tools, with what each can be asked.
+    pub fn list_tools(&self) -> String {
+        other_tools::listing(&self.others)
     }
 
-    pub fn read_file(&self, path: &str) -> Result<String, AttemptError> {
-        Ok(text::read(&self.files, &OwnPath::parse(path)?)?)
+    /// The files of the tool being edited, or of `other`.
+    pub fn files_of(&self, other: Option<NetworkId>) -> Result<&ToolBundle, AttemptError> {
+        match other {
+            None => Ok(&self.files),
+            Some(tool_id) => match self.others.get(&tool_id) {
+                Some(other) => Ok(other.files()),
+                None => Err(AttemptError::NoSuchTool(tool_id)),
+            },
+        }
+    }
+
+    pub fn list_files(&self, other: Option<NetworkId>) -> Result<String, AttemptError> {
+        Ok(listing(self.files_of(other)?))
+    }
+
+    pub fn read_file(&self, other: Option<NetworkId>, path: &str) -> Result<String, AttemptError> {
+        Ok(text::read(self.files_of(other)?, &OwnPath::parse(path)?)?)
     }
 
     /// Answers the files it starts with.
@@ -209,24 +234,60 @@ impl Attempt {
     }
 
     /// The file is written whether it is new or replaces one.
-    pub fn write_file(&mut self, path: &str, contents: &str) -> Result<(), AttemptError> {
-        self.changes()?;
-        let written = text::written(&self.files, &OwnPath::parse(path)?, contents);
-        self.becomes(written)
+    pub fn write_file(
+        &mut self,
+        other: Option<NetworkId>,
+        path: &str,
+        contents: &str,
+    ) -> Result<(), AttemptError> {
+        self.change(other, path, |files, path| {
+            Ok(text::written(files, path, contents))
+        })
     }
 
     /// Replaces the one place where `old` appears, so an edit can never land
     /// somewhere its author did not look at.
-    pub fn edit_file(&mut self, path: &str, old: &str, new: &str) -> Result<(), AttemptError> {
-        self.changes()?;
-        let edited = text::edited(&self.files, &OwnPath::parse(path)?, old, new)?;
-        self.becomes(edited)
+    pub fn edit_file(
+        &mut self,
+        other: Option<NetworkId>,
+        path: &str,
+        old: &str,
+        new: &str,
+    ) -> Result<(), AttemptError> {
+        self.change(other, path, |files, path| {
+            text::edited(files, path, old, new)
+        })
     }
 
-    pub fn delete_file(&mut self, path: &str) -> Result<(), AttemptError> {
+    pub fn delete_file(
+        &mut self,
+        other: Option<NetworkId>,
+        path: &str,
+    ) -> Result<(), AttemptError> {
+        self.change(other, path, text::deleted)
+    }
+
+    fn change(
+        &mut self,
+        other: Option<NetworkId>,
+        path: &str,
+        change: impl FnOnce(&ToolBundle, &OwnPath) -> Result<ToolBundle, TextError>,
+    ) -> Result<(), AttemptError> {
         self.changes()?;
-        let deleted = text::deleted(&self.files, &OwnPath::parse(path)?)?;
-        self.becomes(deleted)
+        if other.is_some() && !other_tools::may_change(path) {
+            return Err(AttemptError::NotFromHere(path.to_string()));
+        }
+        let changed = change(self.files_of(other)?, &OwnPath::parse(path)?)?;
+        let bytes: usize = changed.files().values().map(Vec::len).sum();
+        if bytes > MAX_DRAFT_BYTES {
+            return Err(AttemptError::TooHeavy(bytes));
+        }
+        match other {
+            None => self.files = changed,
+            Some(tool_id) => self.others.change(&tool_id, changed),
+        }
+        self.checked = false;
+        Ok(())
     }
 
     fn changes(&self) -> Result<(), AttemptError> {
@@ -236,18 +297,23 @@ impl Attempt {
         }
     }
 
-    fn becomes(&mut self, files: ToolBundle) -> Result<(), AttemptError> {
-        let bytes: usize = files.files().values().map(Vec::len).sum();
-        if bytes > MAX_DRAFT_BYTES {
-            return Err(AttemptError::TooHeavy(bytes));
-        }
-        self.files = files;
-        self.checked = false;
-        Ok(())
-    }
-
     pub fn files(&self) -> &ToolBundle {
         &self.files
+    }
+
+    pub fn others(&self) -> &OtherTools {
+        &self.others
+    }
+
+    /// The tool as it would be next, for its code to be tried.
+    pub fn next_version(&self, other: Option<NetworkId>) -> Result<ToolBundle, AttemptError> {
+        match other {
+            None => Ok(self.began.next_version(self.files.clone())),
+            Some(tool_id) => match self.others.get(&tool_id) {
+                Some(other) => Ok(other.next_version()),
+                None => Err(AttemptError::NoSuchTool(tool_id)),
+            },
+        }
     }
 
     pub fn is_unchecked(&self) -> bool {
@@ -259,7 +325,7 @@ impl Attempt {
     /// came of it.
     pub async fn check(&mut self, page: PageShown) -> Result<String, AttemptError> {
         self.changes()?;
-        let checked = check(&self.files, &self.began, page).await;
+        let checked = check(&self.files, &self.began, &self.others, page).await;
         self.checked = checked.report.valid();
         Ok(checked.told())
     }
@@ -292,7 +358,7 @@ impl Attempt {
         } else {
             renamed(&self.files, &self.was_called, name)?
         };
-        Ok(draft.becomes(files))
+        Ok(draft.becomes(files, self.others.clone()))
     }
 }
 

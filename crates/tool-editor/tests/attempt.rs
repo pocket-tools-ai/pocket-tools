@@ -49,7 +49,7 @@ fn nothing_wrong() -> PageShown {
 
 fn retitle(attempt: &mut Attempt) {
     attempt
-        .edit_file("ui/index.html", "Hola", "Llista")
+        .edit_file(None, "ui/index.html", "Hola", "Llista")
         .unwrap();
 }
 
@@ -65,7 +65,10 @@ async fn a_change_edits_the_draft_once_it_finishes() {
     // It is told the request and the files there are.
     assert!(opening.starts_with("Change request: que el títol digui Llista"));
     assert!(opening.contains("- ui/index.html (13 bytes)"));
-    assert_eq!(attempt.read_file("ui/index.html").unwrap(), "<h1>Hola</h1>");
+    assert_eq!(
+        attempt.read_file(None, "ui/index.html").unwrap(),
+        "<h1>Hola</h1>"
+    );
     retitle(&mut attempt);
     assert_eq!(
         report(&attempt.check(nothing_wrong()).await.unwrap())["valid"],
@@ -88,7 +91,7 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
     assert_eq!(attempt.failing_check(nothing_wrong()).await.unwrap(), None);
 
     attempt
-        .write_file(VALIDATE, "export function validate(op) { return ")
+        .write_file(None, VALIDATE, "export function validate(op) { return ")
         .unwrap();
     assert!(attempt.is_unchecked());
 
@@ -102,6 +105,7 @@ async fn a_change_is_not_done_until_it_passes_the_check() {
     assert!(told.contains(VALIDATE));
     attempt
         .write_file(
+            None,
             VALIDATE,
             "export function validate(op) { return op.payload.text.length > 1; }",
         )
@@ -115,10 +119,10 @@ fn check_item(attempt: &mut Attempt, validate: &str) {
     let folder = "rules/topics/items/ops/check-item";
     let schema = r#"{ "type": "object", "required": ["item"], "additionalProperties": false, "properties": { "item": { "type": "string", "minLength": 1, "maxLength": 128 } } }"#;
     attempt
-        .write_file(&format!("{folder}/schema.json"), schema)
+        .write_file(None, &format!("{folder}/schema.json"), schema)
         .unwrap();
     attempt
-        .write_file(&format!("{folder}/validate.js"), validate)
+        .write_file(None, &format!("{folder}/validate.js"), validate)
         .unwrap();
 }
 
@@ -154,6 +158,7 @@ async fn a_change_of_the_rules_is_checked_as_the_version_it_would_become() {
     let (mut attempt, _) = change(&draft, "cal més d'una lletra");
     attempt
         .write_file(
+            None,
             VALIDATE,
             "export function validate(op) { return op.payload.text.length > 1; }",
         )
@@ -177,7 +182,7 @@ async fn a_question_reads_and_cannot_change() {
 
     assert!(opening.starts_with("Question: què diu el títol?"));
     assert_eq!(
-        attempt.write_file("ui/index.html", "<h1>Adéu</h1>"),
+        attempt.write_file(None, "ui/index.html", "<h1>Adéu</h1>"),
         Err(AttemptError::AQuestion)
     );
     assert_eq!(
@@ -188,7 +193,10 @@ async fn a_question_reads_and_cannot_change() {
         attempt.start_from_template(Template::App),
         Err(AttemptError::AQuestion)
     );
-    assert_eq!(attempt.read_file("ui/index.html").unwrap(), "<h1>Hola</h1>");
+    assert_eq!(
+        attempt.read_file(None, "ui/index.html").unwrap(),
+        "<h1>Hola</h1>"
+    );
 
     assert!(!attempt.commit(&mut draft, None).unwrap());
     assert!(!draft.is_changed());
@@ -201,16 +209,16 @@ async fn what_the_app_keeps_is_out_of_reach() {
     let mut draft = Draft::of(running);
     let (mut attempt, _) = change(&draft, "fes-te teu aquesta eina");
 
-    let listed = attempt.list_files();
+    let listed = attempt.list_files(None).unwrap();
     assert!(listed.contains("ui/index.html") && !listed.contains("genesis.json"));
-    assert!(attempt.read_file("genesis.json").is_err());
+    assert!(attempt.read_file(None, "genesis.json").is_err());
     for path in [
         "genesis.json",
         "history/abc/topics/items/topic.json",
         "../outside.txt",
     ] {
         assert!(
-            attempt.write_file(path, "{}").is_err(),
+            attempt.write_file(None, path, "{}").is_err(),
             "{path} was let through"
         );
     }
@@ -231,7 +239,10 @@ async fn a_change_dropped_midway_leaves_nothing() {
     assert!(!draft.is_changed());
     // The next request starts from the tool as it was.
     let (attempt, _) = change(&draft, "i ara?");
-    assert_eq!(attempt.read_file("ui/index.html").unwrap(), "<h1>Hola</h1>");
+    assert_eq!(
+        attempt.read_file(None, "ui/index.html").unwrap(),
+        "<h1>Hola</h1>"
+    );
 }
 
 #[tokio::test]
@@ -239,10 +250,10 @@ async fn an_attempt_may_not_fill_the_phone() {
     let draft = Draft::of(shopping_list());
     let (mut attempt, _) = change(&draft, "omple-ho");
 
-    let refused = attempt.write_file("big.txt", &"x".repeat(5 * 1024 * 1024));
+    let refused = attempt.write_file(None, "big.txt", &"x".repeat(5 * 1024 * 1024));
 
     assert!(matches!(refused, Err(AttemptError::TooHeavy(_))));
-    assert!(!attempt.list_files().contains("big.txt"));
+    assert!(!attempt.list_files(None).unwrap().contains("big.txt"));
 }
 
 #[test]
@@ -271,7 +282,7 @@ fn a_letter_follows_the_name_whoever_gives_it() {
     // The model writes the name in the manifest.
     let (mut attempt, _) = change(&draft, "digue-li Mercat");
     attempt
-        .edit_file("manifest.json", "Compra", "Mercat")
+        .edit_file(None, "manifest.json", "Compra", "Mercat")
         .unwrap();
     assert!(attempt.commit(&mut draft, None).unwrap());
     assert_eq!(draft.name(), "Mercat");
@@ -280,7 +291,7 @@ fn a_letter_follows_the_name_whoever_gives_it() {
     // What the person calls it meanwhile comes after.
     let (mut attempt, _) = change(&draft, "digue-li Compra");
     attempt
-        .edit_file("manifest.json", "Mercat", "Compra")
+        .edit_file(None, "manifest.json", "Mercat", "Compra")
         .unwrap();
     draft.rename("Llista").unwrap();
     attempt.commit(&mut draft, Some("Llista")).unwrap();
@@ -290,7 +301,7 @@ fn a_letter_follows_the_name_whoever_gives_it() {
     // Also if that is the name it had before.
     let (mut attempt, _) = change(&draft, "digue-li Compra");
     attempt
-        .edit_file("manifest.json", "Llista", "Compra")
+        .edit_file(None, "manifest.json", "Llista", "Compra")
         .unwrap();
     attempt.commit(&mut draft, Some("Llista")).unwrap();
     assert_eq!(draft.name(), "Llista");
@@ -390,7 +401,7 @@ fn a_change_request_is_described_from_what_its_files_change() {
     assert!(!opening.contains("## genesis.json"));
     // Like a question, it changes nothing.
     assert_eq!(
-        attempt.delete_file("ui/index.html"),
+        attempt.delete_file(None, "ui/index.html"),
         Err(AttemptError::AQuestion)
     );
 }
@@ -403,5 +414,56 @@ fn every_template_passes_the_check_a_tool_must_pass() {
         assert!(!files.files().contains_key("genesis.json"), "{template:?}");
         let checked = tool_fuzzer::report::check(files.made_by_stand_in("me"), 1);
         assert!(checked.valid(), "{template:?}: {:?}", checked.problems);
+    }
+}
+
+mod other_tools {
+    use serde_json::json;
+    use tool::testing::definition;
+    use tool_editor::OtherTool;
+
+    use super::*;
+
+    const SCRIPT: &str = "export function call() { return {}; }";
+
+    /// A tool that asks what the list does not answer yet.
+    async fn check_of(answered: Value) -> Value {
+        let list = shopping_list();
+        let summary = TestTool::new().name("Resum").compile();
+        let draft =
+            Draft::of(Arc::new(summary)).with_others(vec![OtherTool::new(list.clone(), true)]);
+        let (mut attempt, _) = change(&draft, "connecta-la");
+        let asked = definition("items", json!({ "readOnlyHint": true }));
+        attempt
+            .write_file(None, "consumed-mcp/items.json", &asked.to_string())
+            .unwrap();
+        let list = Some(list.network_id());
+        attempt
+            .write_file(list, "mcp/items/tool.json", &answered.to_string())
+            .unwrap();
+        attempt
+            .write_file(list, "mcp/items/tool.js", SCRIPT)
+            .unwrap();
+        report(&attempt.check(nothing_wrong()).await.unwrap())
+    }
+
+    #[tokio::test]
+    async fn a_question_none_answers_is_noted() {
+        let same = check_of(definition("items", json!({ "readOnlyHint": true }))).await;
+        assert_eq!(same["valid"], true);
+        assert!(!same["notes"].to_string().contains("nobody-answers"));
+
+        let another = check_of(definition("items", json!({}))).await;
+        assert_eq!(another["valid"], true);
+        let notes = another["notes"].to_string();
+        assert!(notes.contains("nobody-answers"), "{notes}");
+    }
+
+    #[tokio::test]
+    async fn another_tool_changed_wrong_fails_the_check() {
+        let wrong = check_of(json!({ "name": "items" })).await;
+        assert_eq!(wrong["valid"], false);
+        let at = wrong["problems"][0]["at"].as_str().unwrap();
+        assert!(at.starts_with("mcp/items/tool.json of the tool "), "{at}");
     }
 }

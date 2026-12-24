@@ -2,7 +2,12 @@
 // dropped. Either leaves the editor.
 import { f7 } from 'framework7-svelte';
 
-import { type EditorMode, type Finished, commands } from '../bindings';
+import {
+	type ChangedTool,
+	type EditorMode,
+	type Finished,
+	commands,
+} from '../bindings';
 import { orTellWhy, toast } from '../dialogs';
 import { escapeHtml } from '../html';
 import { m } from '../paraglide/messages.js';
@@ -32,6 +37,20 @@ const HANDING_IN: Record<
 	},
 };
 
+/** The other tools that change with it, to connect them: who gets that. */
+function whoElseChanges(otherTools: ChangedTool[]): string[] {
+	const names = (tools: ChangedTool[]) =>
+		escapeHtml(tools.map(({ name }) => name).join(', '));
+	const mine = otherTools.filter(({ isMine }) => isMine);
+	const theirs = otherTools.filter(({ isMine }) => !isMine);
+	return [
+		...(mine.length ? [m.editor_also_changes({ names: names(mine) })] : []),
+		...(theirs.length
+			? [m.editor_also_suggests({ names: names(theirs) })]
+			: []),
+	];
+}
+
 export class Finishing {
 	/** The draft is being handed in or declined: leaving does not drop it,
 	 * what hands it in does. */
@@ -52,9 +71,10 @@ export class Finishing {
 	 * more: none of them can be taken back from here. */
 	async finish() {
 		const { mode } = this.draft;
-		const { changed, name } = await this.draft.now();
+		const { changed, name, otherTools } = await this.draft.now();
 		if (!changed && mode !== 'tryingRequest') return this.handIn(name);
-		f7.dialog.confirm(HANDING_IN[mode].confirm(), escapeHtml(name), () =>
+		const asked = [HANDING_IN[mode].confirm(), ...whoElseChanges(otherTools)];
+		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), () =>
 			this.handIn(name),
 		);
 	}

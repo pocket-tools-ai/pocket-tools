@@ -7,7 +7,7 @@ import { createAnthropicChat } from '@tanstack/ai-anthropic';
 import { webFetchTool, webSearchTool } from '@tanstack/ai-anthropic/tools';
 
 import { renderAttempt } from '../ToolRenderer.svelte';
-import { type Asked, type Template, commands } from '../bindings';
+import { type Asked, type Template, type Value, commands } from '../bindings';
 import { messageOf } from '../errors';
 import { fetchGateway, gatewaySession } from '../gateway';
 import { m } from '../paraglide/messages.js';
@@ -53,6 +53,17 @@ const pathProperty = (description: string) => ({
 	description,
 });
 
+/** Which tool a file is of: the one being edited, unless another is named. */
+const toolProperty = {
+	type: 'string',
+	description:
+		"The id of another of the person's tools, as list_tools gives it. Leave it out for the tool you are changing.",
+};
+
+interface InTool {
+	tool?: string;
+}
+
 // What the model gave a tool, as its schema says: the app refuses anything
 // else.
 const given = <Input>(input: unknown) => input as Input;
@@ -88,10 +99,20 @@ export function attemptTools(editorId: string) {
 		);
 	const reading = [
 		toolDefinition({
+			name: 'list_tools',
+			description:
+				"Lists the person's other tools: the id, name and author of each, and what it already answers and asks other tools. Only for a request that needs something another tool has.",
+			inputSchema: { type: 'object', properties: {} },
+		}).server(() => told(commands.attemptListTools(editorId))),
+		toolDefinition({
 			name: 'list_files',
 			description: 'Lists every file of the tool with its size in bytes.',
-			inputSchema: { type: 'object', properties: {} },
-		}).server(() => told(commands.attemptListFiles(editorId))),
+			inputSchema: { type: 'object', properties: { tool: toolProperty } },
+		}).server(input =>
+			told(
+				commands.attemptListFiles(editorId, given<InTool>(input).tool || null),
+			),
+		),
 		toolDefinition({
 			name: 'read_file',
 			description: 'Reads one text file of the tool.',
@@ -101,14 +122,14 @@ export function attemptTools(editorId: string) {
 					path: pathProperty(
 						`Path inside the tool, such as ${uiPath('index.html')}`,
 					),
+					tool: toolProperty,
 				},
 				required: ['path'],
 			},
-		}).server(input =>
-			told(
-				commands.attemptReadFile(editorId, given<{ path: string }>(input).path),
-			),
-		),
+		}).server(input => {
+			const { path, tool } = given<{ path: string } & InTool>(input);
+			return told(commands.attemptReadFile(editorId, tool || null, path));
+		}),
 		...onTheWeb(),
 	];
 	return [
@@ -135,14 +156,17 @@ export function attemptTools(editorId: string) {
 				properties: {
 					path: pathProperty('Path inside the tool'),
 					contents: { type: 'string', description: 'The whole file' },
+					tool: toolProperty,
 				},
 				required: ['path', 'contents'],
 			},
 		}).server(async input => {
-			const { path, contents } = given<{ path: string; contents: string }>(
-				input,
+			const { path, contents, tool } = given<
+				{ path: string; contents: string } & InTool
+			>(input);
+			await told(
+				commands.attemptWriteFile(editorId, tool || null, path, contents),
 			);
-			await told(commands.attemptWriteFile(editorId, path, contents));
 			return 'done';
 		}),
 		toolDefinition({
@@ -158,13 +182,22 @@ export function attemptTools(editorId: string) {
 						description: 'Text that is in the file now, exactly once',
 					},
 					new: { type: 'string', description: 'What takes its place' },
+					tool: toolProperty,
 				},
 				required: ['path', 'old', 'new'],
 			},
 		}).server(async input => {
-			const edit = given<{ path: string; old: string; new: string }>(input);
+			const edit = given<{ path: string; old: string; new: string } & InTool>(
+				input,
+			);
 			await told(
-				commands.attemptEditFile(editorId, edit.path, edit.old, edit.new),
+				commands.attemptEditFile(
+					editorId,
+					edit.tool || null,
+					edit.path,
+					edit.old,
+					edit.new,
+				),
 			);
 			return 'done';
 		}),
@@ -173,17 +206,46 @@ export function attemptTools(editorId: string) {
 			description: 'Removes a file from the tool.',
 			inputSchema: {
 				type: 'object',
-				properties: { path: pathProperty('Path inside the tool') },
+				properties: {
+					path: pathProperty('Path inside the tool'),
+					tool: toolProperty,
+				},
 				required: ['path'],
 			},
 		}).server(async input => {
-			await told(
-				commands.attemptDeleteFile(
+			const { path, tool } = given<{ path: string } & InTool>(input);
+			await told(commands.attemptDeleteFile(editorId, tool || null, path));
+			return 'done';
+		}),
+		toolDefinition({
+			name: 'try_answer',
+			description:
+				"Runs the code of an mcp/<name>/ with an input, on the tool's own data, and answers its output, or why it failed. What it writes is checked and thrown away, and other tools it asks answer nothing. In another tool it only says whether it works.",
+			inputSchema: {
+				type: 'object',
+				properties: {
+					name: {
+						type: 'string',
+						description: 'The name of the folder in mcp/',
+					},
+					input: {
+						type: 'object',
+						description: 'What fits its inputSchema',
+					},
+					tool: toolProperty,
+				},
+				required: ['name', 'input'],
+			},
+		}).server(input => {
+			const trying = given<{ name: string; input: Value } & InTool>(input);
+			return told(
+				commands.attemptTryAnswer(
 					editorId,
-					given<{ path: string }>(input).path,
+					trying.tool || null,
+					trying.name,
+					trying.input,
 				),
 			);
-			return 'done';
 		}),
 		toolDefinition({
 			name: 'check',
@@ -219,6 +281,10 @@ function siteOf(url: string): string {
 export function stepOf(name: string, input: Record<string, unknown>): string {
 	const path = shownPath(String(input.path ?? ''));
 	switch (name) {
+		case 'list_tools':
+			return m.editor_step_other_tools();
+		case 'try_answer':
+			return m.editor_step_trying();
 		case 'list_files':
 			return m.editor_step_listing();
 		case 'read_file':
