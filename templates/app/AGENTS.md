@@ -190,13 +190,21 @@ of its components. So:
   second `<i>` would be taken for its open state and hidden).
 - Navbar actions follow each platform: on iOS they are words (`Cancel·la`,
   `Desa`, `Comenta`); on Android, Material's app bar actions are icons, and a
-  popup that edits closes with `close` and confirms with a word (`Desa`), as
-  Material's full-screen dialogs do. Write both, one per theme:
+  popup that edits closes with `close`. Write both, one per theme:
   `<a href="#" class="link popup-close" aria-label="Cancel·la"><span class="if-not-md">Cancel·la</span><i class="icon material-icons md-only">close</i></a>`.
 - Adding something: on Android a floating button (`fab md-only`); on iOS a
   `plus` in the navigation bar (`link icon-only ios-only`), since iOS apps
-  have no floating buttons. On iOS the action that confirms a popup (`Desa`)
-  is bold (`<b>`), as iOS's own sheets have it.
+  have no floating buttons. Confirming a popup (`Desa`) is the same: on
+  Android a floating button with `check`, on iOS the word in bold (`<b>`) in
+  the navigation bar, as iOS's own sheets have it. `ItemPopup` draws each
+  only in its own look (`$theme.md`, `$theme.ios` from the context), so the
+  two can share an `id`.
+- On Android the navbar is the page's own ground until the page scrolls
+  under it: `navbarClass($theme)` adds Framework7's `navbar-transparent`
+  there, and `style.css` keeps its title showing. Give every page's navbar
+  that class.
+- A form is its inputs, in a plain `list`: no `list-strong` or `inset`
+  panel around them.
 - A confirmation names what it does on its button (`Esborra`, not
   `D'acord`), and a destructive one is `color: 'red'`. Framework7's own
   dialog buttons are set in Catalan in `new Framework7({ dialog })`.

@@ -37,6 +37,9 @@ agent-gateway:
     # just loads .env.local only when ENV=local, and without its keys the
     # tool editor has no voice and no coding model.
     if [ -f .env.local ]; then set -a; . ./.env.local; set +a; fi
+    # Into a file too, for whoever follows it from outside the terminal.
+    mkdir -p .dbs/dev
+    exec > >(tee -a .dbs/dev/agent-gateway.log) 2>&1
     exec cargo run -p agent-gateway -- --free --addr 127.0.0.1:${AGENT_GATEWAY_PORT:-3002}
 
 # the tool viewer alone, on VIEWER_PORT (3000 if unset), against the local Supabase; the app's links point at it under `just dev`

@@ -143,3 +143,10 @@ body,
 .toast {
 	background-color: rgb(from var(--f7-toast-bg-color) r g b / 100%);
 }
+
+/* Material's top app bar is the page's own ground until the page scrolls
+ * under it: Framework7's transparent navbar, which would also hide the
+ * title until then. */
+.md .navbar-transparent .title {
+	opacity: 1 !important;
+}

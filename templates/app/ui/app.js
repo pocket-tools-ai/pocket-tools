@@ -64,6 +64,10 @@ async function write(topicId, opType, payload) {
 	}
 }
 
+// Material's top app bar is the page's own ground until the page scrolls
+// under it; iOS's bar is always there.
+const navbarClass = $theme => ($theme.md ? 'navbar navbar-transparent' : 'navbar');
+
 // ---- The list ----
 
 async function CommentCount(props, context) {
@@ -72,7 +76,7 @@ async function CommentCount(props, context) {
 }
 
 async function List(props, context) {
-	const { $h, $f7 } = context;
+	const { $h, $f7, $theme } = context;
 	const { items, names } = await itemsOf(context);
 
 	const addedBy = item => {
@@ -147,7 +151,7 @@ async function List(props, context) {
 
 	return () => $h`
 		<div class="page" data-name="list">
-			<div class="navbar">
+			<div class=${navbarClass($theme)}>
 				<div class="navbar-bg"></div>
 				<div class="navbar-inner">
 					<div class="title">${name}</div>
@@ -188,7 +192,7 @@ async function List(props, context) {
 // ---- Adding and editing: one popup, with its own address ----
 
 async function ItemPopup(props, context) {
-	const { $h, $f7router, $on } = context;
+	const { $h, $f7router, $on, $theme } = context;
 	const { items } = await itemsOf(context);
 	const editing = items.value.find(item => item.hash === props.item) ?? null;
 	// Worked out once: a redraw must never write over what is being typed.
@@ -205,11 +209,13 @@ async function ItemPopup(props, context) {
 
 	$on('popupOpened', () => document.getElementById('item-text').focus());
 
+	// Material saves with a floating button, iOS from its navigation bar, in
+	// bold as its own sheets do.
 	return () => $h`
 		<div class="popup" id="item-popup">
 			<div class="view">
 				<div class="page">
-					<div class="navbar">
+					<div class=${navbarClass($theme)}>
 						<div class="navbar-bg"></div>
 						<div class="navbar-inner">
 							<div class="left">
@@ -219,17 +225,20 @@ async function ItemPopup(props, context) {
 								</a>
 							</div>
 							<div class="title">${editing ? 'Edita' : 'Afegeix'}</div>
-							<div class="right">
-								<!-- iOS confirms in bold, as its own sheets do. -->
-								<a href="#" class="link" id="item-save" @click.prevent=${save}>
-									<span class="if-not-md"><b>Desa</b></span>
-									<span class="md-only">Desa</span>
-								</a>
-							</div>
+							${$theme.ios &&
+							$h`<div class="right">
+								<a href="#" class="link" id="item-save" @click.prevent=${save}><b>Desa</b></a>
+							</div>`}
 						</div>
 					</div>
+					${$theme.md &&
+					$h`<div class="fab fab-right-bottom">
+						<a href="#" id="item-save" aria-label="Desa" @click.prevent=${save}>
+							<i class="icon material-icons">check</i>
+						</a>
+					</div>`}
 					<div class="page-content">
-						<form class="list list-strong inset" @submit.prevent=${save}>
+						<form class="list" @submit.prevent=${save}>
 							<ul>
 								<li class="item-content item-input">
 									<div class="item-inner">
@@ -249,7 +258,7 @@ async function ItemPopup(props, context) {
 // ---- One item's comments: a page of its own ----
 
 async function Comments(props, context) {
-	const { $h, $f7 } = context;
+	const { $h, $f7, $theme } = context;
 	const { items, names } = await itemsOf(context);
 	const { comments, topicId } = await commentsOf(context, props.item);
 
@@ -263,7 +272,7 @@ async function Comments(props, context) {
 
 	return () => $h`
 		<div class="page" data-name="comments">
-			<div class="navbar">
+			<div class=${navbarClass($theme)}>
 				<div class="navbar-bg"></div>
 				<div class="navbar-inner">
 					<div class="left">
@@ -307,6 +316,8 @@ const app = new Framework7({
 	// The look chosen in the app, which it puts in the tool's address.
 	theme: new URLSearchParams(location.search).get('theme') ?? 'auto',
 	darkMode: 'auto',
+	// Material's bar fills in as the page scrolls, without moving the page.
+	navbar: { snapPageScrollToTransparentNavbar: false },
 	// Framework7's own buttons, in the tool's language.
 	dialog: { buttonOk: 'D’acord', buttonCancel: 'Cancel·la' },
 	routes: [

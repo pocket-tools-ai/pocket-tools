@@ -108,6 +108,12 @@ something to decide:
 - with `callOne`, several are granted and none is preferred, or the preferred
   one can't answer any more. No other takes its place unasked.
 
+It answers as Android asks for its own permissions, one button under the
+other: **Permet sempre** keeps the tools ticked as allowed, **Només aquesta
+vegada** lets them answer until the tool is closed and keeps nothing, and
+**No ho permetis** denies them (**Deixa-ho igual** when only new ones are
+asked about, which leaves those decided as they were).
+
 It is a dialog in the middle of the screen, as a system's own, and a tap
 outside doesn't close it. Android's back button does, which decides nothing:
 the call goes only to those that can answer as things are, and it is not
@@ -132,6 +138,8 @@ call again**, until it answers. To the page it is one call that takes a while.
 - **Permissions** are kept in the personal space, and the next call finds them
   there. Those left undecided go with the calls that follow
   (`left_undecided`), for as long as the tool is open.
+- **Only this time** is never kept: the tools let answer go with the calls
+  that follow (`allowed_for_now`), for as long as the tool is open.
 - **A yes** goes with that call only (`confirmed_target`).
 
 Making it again is safe because the code of a function changes nothing until

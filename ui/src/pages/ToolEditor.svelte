@@ -163,13 +163,16 @@
 		);
 	}
 
-	/* Sized by the screen alone, never by what it shows. */
+	/* Sized by the screen alone, never by what it shows. Inset, with the
+	   editor's ground showing all round: it reads as the tool being edited,
+	   not as the tool itself. */
 	.tool {
 		position: relative;
 		flex: 1 1 0;
 		min-height: 0;
+		margin: calc(var(--f7-safe-area-top, 0px) + 8px) 12px 0;
 		overflow: hidden;
-		border-radius: 0 0 24px 24px;
+		border-radius: 24px;
 		background: var(--f7-page-bg-color);
 		box-shadow: 0 2px 12px rgb(0 0 0 / 35%);
 		/* Rounds the frame's corners in every webview. */
@@ -180,9 +183,9 @@
 	   stretch it. */
 	.tool > :global(iframe) {
 		position: absolute;
-		top: var(--f7-safe-area-top, 0px);
+		top: 0;
 		left: 0;
-		height: calc(100% - var(--f7-safe-area-top, 0px));
+		height: 100%;
 	}
 
 	/* What it is changing stays as it was, untouched until it reloads: the
@@ -195,7 +198,7 @@
 	   bottom of the page. */
 	.dock {
 		flex: 0 0 auto;
-		padding: 8px 16px
+		padding: 0 16px
 			calc(var(--f7-toolbar-height) + var(--f7-safe-area-bottom, 0px));
 	}
 

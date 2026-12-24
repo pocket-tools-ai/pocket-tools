@@ -93,6 +93,13 @@ and a kind such as `signed_out`, `sign_in_not_taken`, `unpaid`,
 `too_few_credits` or `earlier_call_unpaid`. What went wrong underneath is
 in the gateway's log, never in the answer.
 
+Each coding call that streams leaves one line in the log as it ends, `a
+coding call ended`: how long it took, how long it thought before writing
+anything (`thought_ms`), why it stopped, the tools it called, and the
+tokens it read, read from the cache, wrote to the cache and wrote. A call
+whose `cache_read_tokens` is 0 after the first of a request read nothing
+from the cache.
+
 - **Being let in** is one question to RevenueCat: what does this account
   have left? The answer is believed for a minute, in memory.
 - **A coding call reserves the most it may cost**: what it reads, guessed
@@ -240,7 +247,7 @@ stand in for all three, by their documentation.
 And `--addr`, where it listens, `0.0.0.0:3000` unless told otherwise.
 
 What stays fixed in code, and changes with a new gateway: the models,
-Claude Sonnet 5.5 (`claude-sonnet-5-5`) coding and Gemini Live
+Claude Sonnet 5.6 (`claude-sonnet-5-6`) coding, at `medium` effort, and Gemini Live
 (`gemini-3.8-live`) talking; their prices, in dollars for a million tokens
 (coding: 2 read, 2.5 written to the cache, 0.1 read from it, 10 written;
 voice: 0.75 text in, 3 sound in, 4.5 text out, 12 sound out); the

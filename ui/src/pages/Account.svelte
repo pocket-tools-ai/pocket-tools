@@ -13,6 +13,7 @@
 		Navbar,
 		Page,
 		Preloader,
+		theme,
 	} from 'framework7-svelte';
 
 	import AccessStep from '../lib/AccessStep.svelte';
@@ -30,7 +31,7 @@
 </script>
 
 <Page name="account" data-testid="account-page">
-	<Navbar title={m.account_title()} backLink />
+	<Navbar title={m.account_title()} backLink transparent={!theme.ios} />
 
 	{#if credits.isPending}
 		<Block class="text-align-center"><Preloader /></Block>

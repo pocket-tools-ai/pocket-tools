@@ -14,11 +14,11 @@ It works as the chat apps with a voice do (ChatGPT, Claude, Gemini Live):
 talking and typing are two ways into the same conversation. The tool is
 what matters, so it takes the screen.
 
-- **The tool** fills the top of the screen, edge to edge, running as it
-  would outside the editor, its bottom corners rounded over the editor's
-  tinted ground. A new tool shows nothing until a change makes it
+- **The tool** fills the top of the screen, running as it would outside
+  the editor, a little inset, its corners rounded, with the editor's tinted
+  ground showing all round it. A new tool shows nothing until a change makes it
   something.
-- Under it, **the conversation**: a strip of bubbles a couple of lines
+- Under it, **the conversation**: a strip of bubbles a few lines
   tall, what the person typed or said on the right and what the editor
   answered on the left. It follows the newest and scrolls up for the rest.
   Before anything is said, it shows what the editor would ask ("Quina eina
@@ -169,10 +169,22 @@ The voice opens asking "Quina eina fem avui?"; with no voice, the line under
 the tool and the text box ask it. Once the person says what they want, the
 voice thinks of a working name of one to three words, calls `name_tool` with
 it without asking, says "De moment li dic «Llista de la compra»", and asks
-for the change. What is typed instead goes to the coding model alone, which
-is told, with the first change, to give the tool a working name too. Either
-way the name is for now: renaming is a word or a tap away. An icon that is
-still the blank's letter follows the name.
+for the change. Only if it truly cannot tell what tool is meant does it ask
+one short question first: what a sensible default settles, it never asks
+about. What is typed instead goes to the coding model alone.
+
+While the tool is blank, nothing is built until the person agrees to a
+plan. The coding model is told to answer the first request with a plan of
+the tool, in a few short sentences and as the person will see it (its
+screens, what can be added or changed and by whom, what others see), and
+to ask whether to make it so. What the person answers, typed or passed on
+by the voice, is the next request: the plan changed, until they say yes.
+These answers change nothing, so they stay in what the model is sent and
+it sees its own plan and their answer. Once they say yes, it builds that
+plan, and with that first change gives the tool a working name too.
+Either way the name is for now: renaming is a word or a tap away. An icon
+that is still the blank's letter follows the name; with the first change
+the coding model draws the tool its own.
 
 ### Templates
 
@@ -362,7 +374,7 @@ Tests stand in for the gateway.
   refuses answers `401` or `402`, and the editor asks to sign in or offers
   the plan.
 
-The models, written in the gateway's code: Claude Sonnet 5.5 codes, Gemini
+The models, written in the gateway's code: Claude Sonnet 5.6 codes, Gemini
 Live talks.
 
 ## The voice module

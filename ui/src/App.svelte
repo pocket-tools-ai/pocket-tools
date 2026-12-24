@@ -12,7 +12,7 @@
 	import ToolRenderer from './lib/ToolRenderer.svelte';
 	import routes from './routes';
 
-	const THEME_COLOR = '#2f6f5e';
+	const THEME_COLOR = '#1f2869';
 
 	const at = routeOfThisWindow
 		? `?route=${encodeURIComponent(routeOfThisWindow)}`
@@ -25,6 +25,8 @@
 		darkMode: 'auto',
 		colors: { primary: THEME_COLOR },
 		routes,
+		// The bar fills in as the page scrolls, without moving the page.
+		navbar: { snapPageScrollToTransparentNavbar: false },
 		touch: { tapHold: true },
 		dialog: { buttonOk: m.ok(), buttonCancel: m.cancel() },
 	};

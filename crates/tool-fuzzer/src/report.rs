@@ -43,10 +43,10 @@ impl Serialize for Report {
 pub fn check(bundle: ToolBundle, seed: u32) -> Report {
     let (problems, fuzzed) = match bundle.compile() {
         Err(tool::ToolError(problems)) => (problems, None),
-        Ok(tool) => match tool.check_scenarios() {
-            problems if problems.is_empty() => (problems, Some(crate::run(&tool, seed))),
-            problems => (problems, None),
-        },
+        // Scenarios that fail do not stop the made-up operations: all a
+        // compiled tool has wrong is told at once, so that one check is
+        // enough to fix it.
+        Ok(tool) => (tool.check_scenarios(), Some(crate::run(&tool, seed))),
     };
     let mut report = Report {
         problems: problems

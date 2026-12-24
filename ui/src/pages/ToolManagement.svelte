@@ -16,6 +16,7 @@
 		Navbar,
 		Page,
 		f7,
+		theme,
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
@@ -128,7 +129,7 @@
 </script>
 
 <Page name="tool-manage" data-testid="tool-manage-page">
-	<Navbar title={m.tool_manage()} backLink />
+	<Navbar title={m.tool_manage()} backLink transparent={!theme.ios} />
 
 	{#if tool}
 		<div class="header">

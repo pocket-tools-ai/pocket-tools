@@ -357,10 +357,14 @@ export class Conversation {
 		this.stopping = false;
 		this.turnsLeft = MAX_TURNS;
 		this.asking = { id, asked: asked.kind, typed };
+		const began = performance.now();
 		const outcome = await this.runToItsEnd(id, asked, typed).catch(
 			(error): Outcome => ({
 				ended: this.stopping ? { stopped: true } : { failed: messageOf(error) },
 			}),
+		);
+		console.info(
+			`A ${asked.kind} took ${Math.round(performance.now() - began)} ms and ${MAX_TURNS - this.turnsLeft} turns: ${Object.keys(outcome)[0]}`,
 		);
 		this.asking = undefined;
 		if ('answered' in outcome) {

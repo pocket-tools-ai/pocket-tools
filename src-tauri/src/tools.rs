@@ -16,8 +16,8 @@ use tool::{Author, BlobHash, BundleError, FunctionHash, Manifest, NetworkId, Too
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use bridged_calls::{
-    BridgedCallError, BridgedCallPermissions, CallingTool, DecisionNeeded, PermissionsDecision,
-    UndecidedCall,
+    AllowedForNow, BridgedCallError, BridgedCallPermissions, CallingTool, DecisionNeeded,
+    PermissionsDecision, UndecidedCall,
 };
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;

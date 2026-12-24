@@ -131,7 +131,7 @@ export function attemptTools(editorId: string) {
 		}),
 		...onTheWeb(),
 	];
-	return [
+	const tools = [
 		...reading,
 		toolDefinition({
 			name: 'start_from_template',
@@ -261,9 +261,52 @@ export function attemptTools(editorId: string) {
 		}).server(async (_input: unknown, context) => {
 			stopping(context);
 			const page = await renderAttempt(editorId, context?.abortSignal);
-			return told(commands.attemptCheck(editorId, page));
+			const report = await told(commands.attemptCheck(editorId, page));
+			logFindings(report);
+			return report;
 		}),
 	];
+	return tools.map(timed);
+}
+
+/** Logs what a check found, by kind, to see what makes a change take
+ * another round. */
+function logFindings(report: string) {
+	try {
+		const { problems = [], notes = [] } = JSON.parse(report) as {
+			problems?: { kind: string }[];
+			notes?: { kind: string }[];
+		};
+		const kinds = (findings: { kind: string }[]) =>
+			findings.map(finding => finding.kind).join(',') || 'none';
+		console.info(
+			`The check found problems: ${kinds(problems)}; notes: ${kinds(notes)}`,
+		);
+	} catch {
+		// Not the report it gives: nothing to log.
+	}
+}
+
+/** Logs how long a tool the app runs took, to see where a request's time
+ * goes beside the model's own. */
+function timed<Tool extends { name: string; execute?: unknown }>(
+	tool: Tool,
+): Tool {
+	const execute = tool.execute;
+	if (typeof execute !== 'function') return tool;
+	return {
+		...tool,
+		execute: async (...args: unknown[]) => {
+			const began = performance.now();
+			try {
+				return await execute(...args);
+			} finally {
+				console.info(
+					`The coding tool ${tool.name} took ${Math.round(performance.now() - began)} ms`,
+				);
+			}
+		},
+	};
 }
 
 /** What to tell the model when what the attempt changed does not pass the

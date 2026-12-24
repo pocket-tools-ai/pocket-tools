@@ -162,10 +162,10 @@ export const commands = {
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),
 	/**
 	 *  A call through the tool API: a method's name and its arguments, as the
-	 *  tool made it. The last two are what the person said of calls to other
+	 *  tool made it. The last three are what the person said of calls to other
 	 *  tools, which the interface keeps while the tool is open.
 	 */
-	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], confirmedTarget: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, confirmedTarget }, options),
+	toolCall: (origin: CallOrigin, method: string, args: Value[], leftUndecided: UndecidedCall[], allowedForNow: AllowedForNow[], confirmedTarget: string | null, options?: InvokeOptions) => __TAURI_INVOKE<ToolCallAnswer>("tool_call", { origin, method, args, leftUndecided, allowedForNow, confirmedTarget }, options),
 	/**
 	 *  For each external function of the tool of which the person has decided
 	 *  something.
@@ -193,6 +193,17 @@ export const events = {
 
 /* Types */
 export type Access = "read" | "write" | "manage";
+
+/**
+ *  A call the person let go to `targets` only this time: until the tool that
+ *  calls is closed, nothing kept.
+ */
+export type AllowedForNow = {
+	caller: string,
+	functionHash: string,
+	callTargets: CallTargets,
+	targets: string[],
+};
 
 /**  Tells the UI to take what just arrived. */
 export type AppOpened = null;

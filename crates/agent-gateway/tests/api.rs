@@ -52,9 +52,10 @@ async fn a_coding_call_is_made_with_the_gateways_key_and_model() {
     assert_eq!(
         call.body,
         json!({
-            "model": "claude-sonnet-5-5",
+            "model": "claude-sonnet-5-6",
             "max_tokens": 32_000,
             "stream": true,
+            "output_config": { "effort": "medium" },
             "thinking": {
                 "type": "adaptive",
                 "block_binding": { "prefix_mismatch_behavior": "drop_block" },
@@ -153,8 +154,8 @@ async fn only_tools_the_phone_runs_itself_and_the_web_ones_reach_the_coding_mode
         provider.calls()[1].body["tools"],
         json!([
             own,
-            { "type": "web_search_20260209", "name": "web_search", "max_uses": 3 },
-            { "type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 3,
+            { "type": "web_search_20250305", "name": "web_search", "max_uses": 3 },
+            { "type": "web_fetch_20250910", "name": "web_fetch", "max_uses": 3,
                 "max_content_tokens": 10_000, "cache_control": { "type": "ephemeral" } },
         ])
     );

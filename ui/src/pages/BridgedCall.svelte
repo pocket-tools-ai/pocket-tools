@@ -8,6 +8,7 @@
 		Navbar,
 		Page,
 		Toggle,
+		theme,
 	} from 'framework7-svelte';
 
 	import BridgedCallHint from '../lib/BridgedCallHint.svelte';
@@ -98,7 +99,7 @@
 </script>
 
 <Page name="bridged-call" data-testid="bridged-call-page">
-	<Navbar title={permissions?.title} backLink />
+	<Navbar title={permissions?.title} backLink transparent={!theme.ios} />
 
 	{#if permissions}
 		{#key timesNotSaved}
