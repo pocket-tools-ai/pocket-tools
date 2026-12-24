@@ -136,8 +136,8 @@ function toBase64(bytes) {
 }
 
 /**
- * Calls what `external-functions/<name>.json` describes on one of the person's
- * other tools, and resolves with `{ tool: { id, name }, output }`. The app
+ * Calls the function that `external-functions/<name>.json` defines on one of
+ * the person's other tools, and resolves with what it returns. The app
  * asks the person which may answer the first time, over the tool, so this can
  * take as long as they do. What answers is what that tool has on this device
  * now: call again for what changes. Rejects if the tool that answers fails,

@@ -59,7 +59,7 @@ describe('a tool that calls another', () => {
 	step('adds to the list once the person lets it', async () => {
 		await tap('#add');
 		await allow();
-		await untilAnswered('Compra');
+		await untilAnswered('Fet');
 	});
 
 	step('reads the list once the person lets it', async () => {
@@ -70,7 +70,7 @@ describe('a tool that calls another', () => {
 
 	step('asks no more', async () => {
 		await tap('#add');
-		await untilAnswered('Compra');
+		await untilAnswered('Fet');
 		await tap('#read');
 		await untilAnswered('pa, pa');
 	});

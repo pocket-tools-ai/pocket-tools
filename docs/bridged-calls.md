@@ -40,12 +40,15 @@ of the file are each tool's own: they are what its code calls it by.
 A tool's page and the code in its `functions/` call the same way:
 
 ```js
-await callOne('planned-meals', { from, to });   // { tool: { id, name }, output }
-await callAll('planned-meals', { from, to });   // [{ tool, output }], and { tool, error } for one that failed
+await callOne('planned-meals', { from, to });   // what the function returns
+await callAll('planned-meals', { from, to });   // [{ tool: { id, name }, output }], and { tool, error } for one that failed
 ```
 
 In `functions/` it is `ctx.callOne` and `ctx.callAll`, without `await`: that code
 is synchronous, as rules are.
+
+`callOne` is like calling any function: it gives what the function returns, or
+fails. It doesn't tell the caller which tool it was, which the person chose.
 
 A call ends in an answer or an error. If no tool answers, because none can or
 the person lets none, `callOne` fails and `callAll` gives an empty list. What

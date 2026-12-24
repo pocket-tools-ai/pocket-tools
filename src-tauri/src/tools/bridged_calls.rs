@@ -3,7 +3,7 @@
 
 mod permissions;
 
-pub use permissions::{BridgedCallPermissions, PermissionsDecision, WhoAnswers};
+pub use permissions::{BridgedCallPermissions, CallTargets, PermissionsDecision};
 
 use std::{sync::Arc, time::Duration};
 
@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tool::{
     NetworkId, Tool,
-    api::{AnswerFromTool, AnsweringTool, CallOutcome, CallToOtherTools},
+    api::{CallToOtherTools, CalledTool, CalledToolResult},
     functions::FunctionDefinition,
 };
 use tool_node::OtherTools;
@@ -36,9 +36,9 @@ pub enum PausedFor {
     /// before the call resumes.
     DecidePermissions {
         permissions: BridgedCallPermissions,
-        who_answers: WhoAnswers,
-        /// Those that would, as things are.
-        targets_that_answer: Vec<NetworkId>,
+        call_targets: CallTargets,
+        /// Those it would go to as things are.
+        targets_to_call: Vec<NetworkId>,
     },
     /// Whether `target` may do this now.
     ConfirmChange { title: String, target: NetworkId },
@@ -89,11 +89,11 @@ impl CallingTool {
         if self.call_chain.len() == MAX_DEPTH {
             return Err("too many tools call each other for this".into());
         }
-        let who_answers = match &call {
-            CallToOtherTools::CallOne { .. } => WhoAnswers::ThePreferred,
-            CallToOtherTools::CallAll { .. } => WhoAnswers::AllGranted,
+        let call_targets = match &call {
+            CallToOtherTools::CallOne { .. } => CallTargets::One,
+            CallToOtherTools::CallAll { .. } => CallTargets::All,
         };
-        let targets = self.targets_that_answer(definition, who_answers).await;
+        let targets = self.targets_to_call(definition, call_targets).await;
         if targets.is_empty() {
             return call.result_when_no_tool_answers();
         }
@@ -116,10 +116,7 @@ impl CallingTool {
         if definition.is_destructive() {
             self.confirm(definition, target).await?;
         }
-        let tool = self.answering_tool(target).await?;
-        let output = self.execute_on_target(target, definition, input).await?;
-        let outcome = CallOutcome::Output(output);
-        Ok(json!(AnswerFromTool { tool, outcome }))
+        self.execute_on_target(target, definition, input).await
     }
 
     async fn call_all(
@@ -128,45 +125,42 @@ impl CallingTool {
         definition: &FunctionDefinition,
         input: &Value,
     ) -> Result<Value, String> {
-        let mut answers = Vec::new();
+        let mut results = Vec::new();
         for target in targets {
-            let tool = self.answering_tool(*target).await?;
-            let outcome = match self.execute_on_target(*target, definition, input).await {
-                Ok(output) => CallOutcome::Output(output),
-                Err(error) => CallOutcome::Error(error),
-            };
-            answers.push(AnswerFromTool { tool, outcome });
+            let tool = self.called_tool(*target).await?;
+            let result = self.execute_on_target(*target, definition, input).await;
+            results.push(CalledToolResult { tool, result });
         }
-        Ok(json!(answers))
+        Ok(json!(results))
     }
 
     /// By the permissions as the person leaves them, asked first if there is
-    /// something to decide: none answers if they decide nothing.
-    async fn targets_that_answer(
+    /// something to decide: none if they decide nothing.
+    async fn targets_to_call(
         &self,
         definition: &FunctionDefinition,
-        who_answers: WhoAnswers,
+        call_targets: CallTargets,
     ) -> Vec<NetworkId> {
         let permissions = self.permissions(definition).await;
-        if !permissions.has_something_to_decide(who_answers) {
-            return permissions.targets_that_answer(who_answers);
+        if !permissions.has_something_to_decide(call_targets) {
+            return permissions.targets_to_call(call_targets);
         }
         // What they say to the one before may settle this one.
         let _asking = self.tools.one_question_at_a_time.lock().await;
         let permissions = self.permissions(definition).await;
-        if !permissions.has_something_to_decide(who_answers) {
-            return permissions.targets_that_answer(who_answers);
+        if !permissions.has_something_to_decide(call_targets) {
+            return permissions.targets_to_call(call_targets);
         }
         let paused_for = PausedFor::DecidePermissions {
-            targets_that_answer: permissions.targets_that_answer(who_answers),
+            targets_to_call: permissions.targets_to_call(call_targets),
             permissions,
-            who_answers,
+            call_targets,
         };
         if self.screen.pause_call(paused_for).await != ResumedWith::PermissionsDecided {
             return Vec::new();
         }
         let permissions = self.permissions(definition).await;
-        permissions.targets_that_answer(who_answers)
+        permissions.targets_to_call(call_targets)
     }
 
     async fn permissions(&self, definition: &FunctionDefinition) -> BridgedCallPermissions {
@@ -189,9 +183,9 @@ impl CallingTool {
         Ok(())
     }
 
-    async fn answering_tool(&self, target: NetworkId) -> Result<AnsweringTool, String> {
+    async fn called_tool(&self, target: NetworkId) -> Result<CalledTool, String> {
         let tool = self.tools.get(target).await.map_err(as_text)?;
-        Ok(AnsweringTool {
+        Ok(CalledTool {
             id: target,
             name: tool.name().to_string(),
         })

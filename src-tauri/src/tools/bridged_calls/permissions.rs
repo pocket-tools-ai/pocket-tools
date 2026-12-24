@@ -30,14 +30,14 @@ pub struct BridgedCallPermissions {
     granted_is_gone: bool,
 }
 
-/// Of the targets granted.
+/// How many of the targets granted a call goes to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub enum WhoAnswers {
-    /// To `callOne`.
-    ThePreferred,
-    /// To `callAll`.
-    AllGranted,
+pub enum CallTargets {
+    /// `callOne`: the preferred.
+    One,
+    /// `callAll`.
+    All,
 }
 
 /// What the person decides of the targets they are shown.
@@ -67,30 +67,30 @@ pub struct Target {
 }
 
 impl BridgedCallPermissions {
-    pub(super) fn targets_that_answer(&self, who_answers: WhoAnswers) -> Vec<NetworkId> {
+    pub(super) fn targets_to_call(&self, call_targets: CallTargets) -> Vec<NetworkId> {
         let is_granted = |target: &&Target| target.permission == Some(Permission::Granted);
         let granted = self.targets.iter().filter(is_granted);
         let granted: Vec<NetworkId> = granted.map(|target| target.tool_id).collect();
-        match (who_answers, self.preferred) {
-            (WhoAnswers::AllGranted, _) => granted,
+        match (call_targets, self.preferred) {
+            (CallTargets::All, _) => granted,
             // When it can't any more, no other takes its place unasked.
-            (WhoAnswers::ThePreferred, Some(preferred)) if granted.contains(&preferred) => {
+            (CallTargets::One, Some(preferred)) if granted.contains(&preferred) => {
                 vec![preferred]
             }
-            (WhoAnswers::ThePreferred, None) if granted.len() == 1 => granted,
-            (WhoAnswers::ThePreferred, _) => Vec::new(),
+            (CallTargets::One, None) if granted.len() == 1 => granted,
+            (CallTargets::One, _) => Vec::new(),
         }
     }
 
-    /// A target they decided nothing of, or who answers when none does
+    /// A target they decided nothing of, or which to call when there is none
     /// though they granted some.
-    pub(super) fn has_something_to_decide(&self, who_answers: WhoAnswers) -> bool {
+    pub(super) fn has_something_to_decide(&self, call_targets: CallTargets) -> bool {
         let is_undecided = |target: &Target| target.permission.is_none();
         let is_granted = |target: &Target| target.permission == Some(Permission::Granted);
         let granted_some = self.granted_is_gone || self.targets.iter().any(is_granted);
-        let none_answers = self.targets_that_answer(who_answers).is_empty();
+        let none_to_call = self.targets_to_call(call_targets).is_empty();
         !self.targets.is_empty()
-            && (self.targets.iter().any(is_undecided) || (none_answers && granted_some))
+            && (self.targets.iter().any(is_undecided) || (none_to_call && granted_some))
     }
 }
 

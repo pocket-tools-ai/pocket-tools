@@ -251,6 +251,13 @@ export type BridgedCallPermissions = {
  */
 export type CallOrigin = ({ tool: string }) & { editor?: never; render?: never } | ({ editor: string }) & { render?: never; tool?: never } | ({ render: string }) & { editor?: never; tool?: never };
 
+/**  How many of the targets granted a call goes to. */
+export type CallTargets = 
+/**  `callOne`: the preferred. */
+"one" | 
+/**  `callAll`. */
+"all";
+
 export type ChangeRequestInfo = {
 	hash: string,
 	timestamp: number,
@@ -433,9 +440,9 @@ export type PausedFor =
  *  Which tools may answer: kept with `set_bridged_call_permissions`
  *  before the call resumes.
  */
-{ kind: "decidePermissions"; permissions: BridgedCallPermissions; whoAnswers: WhoAnswers; 
-/**  Those that would, as things are. */
-targetsThatAnswer: string[] } | 
+{ kind: "decidePermissions"; permissions: BridgedCallPermissions; callTargets: CallTargets; 
+/**  Those it would go to as things are. */
+targetsToCall: string[] } | 
 /**  Whether `target` may do this now. */
 { kind: "confirmChange"; title: string; target: string };
 
@@ -552,13 +559,6 @@ export type WhereInToolAsked = {
 	asked: number,
 	toolId: string,
 };
-
-/**  Of the targets granted. */
-export type WhoAnswers = 
-/**  To `callOne`. */
-"thePreferred" | 
-/**  To `callAll`. */
-"allGranted";
 
 export type WrittenOp = {
 	author: string,

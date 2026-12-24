@@ -154,10 +154,10 @@ function show(asking) {
 		.then(said => (document.getElementById('answered').textContent = said));
 }
 document.getElementById('add').addEventListener('click', () => {
-	show(callOne('new-item', { text: 'pa' }).then(answer => answer.tool.name));
+	show(callOne('new-item', { text: 'pa' }).then(() => 'Fet'));
 });
 document.getElementById('read').addEventListener('click', () => {
-	show(callAll('listed-items').then(answers => answers.flatMap(({ output }) => output.items).join(', ')));
+	show(callAll('listed-items').then(results => results.flatMap(({ output }) => output.items).join(', ')));
 });
 `;
 

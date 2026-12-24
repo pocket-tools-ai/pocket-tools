@@ -15,8 +15,8 @@ use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, NetworkId, Op, OpHash, Tool, TopicId,
     api::{
-        Access, AnswerFromTool, AnsweringTool, CallOutcome, CallToOtherTools, HostCall, Member,
-        NodeCall, NotStoredForPrivateTopic,
+        Access, CallToOtherTools, CalledTool, CalledToolResult, HostCall, Member, NodeCall,
+        NotStoredForPrivateTopic,
     },
     functions::{CallError, ToolFunction},
 };
@@ -212,17 +212,15 @@ impl StandIn {
             .map_err(|mismatch| CallError::Input(mismatch).to_string())?;
         let output = tool_fuzzer::example_of(&definition.output)
             .ok_or("its outputSchema allows nothing that can be made up: give it examples")?;
-        let answer = AnswerFromTool {
-            tool: AnsweringTool {
-                id: NetworkId::of(b"made-up tool"),
-                name: "Exemple".to_string(),
-            },
-            outcome: CallOutcome::Output(output),
+        if let CallToOtherTools::CallOne { .. } = call {
+            return Ok(output);
+        }
+        let tool = CalledTool {
+            id: NetworkId::of(b"made-up tool"),
+            name: "Exemple".to_string(),
         };
-        Ok(match call {
-            CallToOtherTools::CallOne { .. } => json!(answer),
-            CallToOtherTools::CallAll { .. } => json!([answer]),
-        })
+        let result = Ok(output);
+        Ok(json!([CalledToolResult { tool, result }]))
     }
 
     /// Answers a call the draft makes through the tool API.

@@ -493,7 +493,7 @@ fn other_tools_answer_with_made_up_data_that_fits() {
     };
 
     let one = answer("callOne", &[json!("meals"), json!({ "from": 1 })]).unwrap();
-    assert!(one["output"].is_object(), "{one}");
+    assert!(one.is_object(), "{one}");
     let all = answer("callAll", &[json!("prices"), json!({})]).unwrap();
     assert_eq!(all[0]["output"], json!({ "pa": 2 }));
 

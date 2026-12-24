@@ -114,11 +114,11 @@ impl CallerScreen for Marta {
                     Says::Only(chosen),
                     PausedFor::DecidePermissions {
                         permissions,
-                        who_answers,
+                        call_targets,
                         ..
                     },
                 ) => {
-                    choose(&self.tools, &permissions, who_answers, chosen).await;
+                    choose(&self.tools, &permissions, call_targets, chosen).await;
                     ResumedWith::PermissionsDecided
                 }
                 (Says::Only(_), PausedFor::ConfirmChange { .. }) => {
@@ -132,11 +132,11 @@ impl CallerScreen for Marta {
 async fn choose(
     tools: &Tools,
     permissions: &BridgedCallPermissions,
-    who_answers: WhoAnswers,
+    call_targets: CallTargets,
     chosen: Vec<NetworkId>,
 ) {
-    let decision = match (who_answers, chosen.first()) {
-        (WhoAnswers::ThePreferred, Some(&target)) => PermissionsDecision::Prefer { target },
+    let decision = match (call_targets, chosen.first()) {
+        (CallTargets::One, Some(&target)) => PermissionsDecision::Prefer { target },
         _ => PermissionsDecision::Grant {
             targets: chosen,
             preferred: None,
@@ -164,7 +164,7 @@ async fn page(device: &Device, tool_id: NetworkId, marta: &Arc<Marta>) -> Callin
     CallingTool::from_page(&device.tools, tool, marta.clone())
 }
 
-fn answered_by(tool_id: NetworkId, name: &str, output: Value) -> Value {
+fn output_of(tool_id: NetworkId, name: &str, output: Value) -> Value {
     json!({ "tool": { "id": tool_id, "name": name }, "output": output })
 }
 
@@ -188,8 +188,8 @@ async fn a_tool_reads_from_the_ones_the_person_grants() {
     let compra = list_with(&device, "Compra", "pa").await;
     let viatge = list_with(&device, "Viatge", "mapa").await;
     marta.will_say(Says::Only(vec![compra, viatge]));
-    let from_compra = answered_by(compra, "Compra", json!({ "items": ["pa"] }));
-    let from_viatge = answered_by(viatge, "Viatge", json!({ "items": ["mapa"] }));
+    let from_compra = output_of(compra, "Compra", json!({ "items": ["pa"] }));
+    let from_viatge = output_of(viatge, "Viatge", json!({ "items": ["mapa"] }));
     let both = Ok(json!([from_compra, from_viatge]));
     assert_eq!(page.call_all_named("items", &json!({})).await, both);
 
@@ -230,7 +230,7 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
     page.call_all_named("items", &json!({})).await.unwrap();
 
     marta.will_say(Says::Only(vec![viatge]));
-    let from_viatge = Ok(answered_by(viatge, "Viatge", json!({ "items": ["mapa"] })));
+    let from_viatge = Ok(json!({ "items": ["mapa"] }));
     assert_eq!(page.call_one_named("items", &json!({})).await, from_viatge);
     assert_eq!(page.call_one_named("items", &json!({})).await, from_viatge);
     assert_eq!(marta.permissions_of_calls().len(), 2);
@@ -269,7 +269,7 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
     marta.will_say(Says::Nothing);
     assert_eq!(page.call_one_named("items", &json!({})).await, nobody());
     marta.will_say(Says::Only(vec![compra]));
-    let from_compra = Ok(answered_by(compra, "Compra", json!({ "items": ["pa"] })));
+    let from_compra = Ok(json!({ "items": ["pa"] }));
     assert_eq!(page.call_one_named("items", &json!({})).await, from_compra);
     device.close().await;
 }
@@ -389,7 +389,7 @@ async fn a_tool_that_answers_calls_others_and_waits_for_the_person() {
     marta.will_say(Says::Only(vec![counter]));
     marta.will_say(Says::Only(vec![compra]));
     let answer = page.call_one_named("count", &json!({})).await;
-    let counted = answered_by(counter, "Comptador", json!({ "count": 1 }));
+    let counted = json!({ "count": 1 });
     assert_eq!(answer, Ok(counted));
     let callers: Vec<_> = marta
         .permissions_of_calls()
@@ -405,7 +405,7 @@ async fn tools_that_call_each_other_in_a_circle_are_told_so() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
     let calls_again = "export function call(input, ctx) {
-        return ctx.callOne('ping', {}).output;
+        return ctx.callOne('ping', {});
     }";
     let circular = |name: &str| {
         TestTool::new()
