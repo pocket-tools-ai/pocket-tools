@@ -185,7 +185,7 @@
 					large
 					fill
 					disabled={chosen.length === 0}
-					onClick={() => decide(chosen)}
+					onClick={() => decide([...chosen])}
 					data-testid="connection-allow"
 				>
 					{m.connection_allow()}
@@ -205,7 +205,7 @@
 					round
 					large
 					fill
-					onClick={() => decide(chosen)}
+					onClick={() => decide([...chosen])}
 					data-testid="connection-allow"
 				>
 					{m.connection_save()}

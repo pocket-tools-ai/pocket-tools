@@ -118,8 +118,14 @@ fn decision(saved: &Answerers, tool_id: NetworkId) -> Decision {
 /// Why a question got no answer.
 enum Unanswered {
     /// The person has something to say first.
-    Waiting(CallOutcome),
+    Waiting(Box<CallOutcome>),
     Failed(String),
+}
+
+impl From<CallOutcome> for Unanswered {
+    fn from(waiting: CallOutcome) -> Self {
+        Unanswered::Waiting(Box::new(waiting))
+    }
 }
 
 impl From<ToolsError> for Unanswered {
@@ -142,7 +148,7 @@ struct Asker<'a> {
     /// The person agreed to what the page asks for, this once.
     confirmed: bool,
     /// What the person has to decide before the whole call can be answered.
-    waiting: &'a Mutex<Option<CallOutcome>>,
+    waiting: &'a Mutex<Option<Box<CallOutcome>>>,
 }
 
 impl Asker<'_> {
@@ -170,7 +176,7 @@ impl Asker<'_> {
             )
             .await;
         if choice.is_needed(&saved) {
-            return Err(Unanswered::Waiting(CallOutcome::ChoiceNeeded { choice }));
+            return Err(CallOutcome::ChoiceNeeded { choice }.into());
         }
         match how_many {
             HowMany::One => {
@@ -179,10 +185,11 @@ impl Asker<'_> {
                 };
                 let changes = definition.effect == Effect::Changes;
                 if changes && self.asking.writes == Writes::Published && !self.confirmed {
-                    return Err(Unanswered::Waiting(CallOutcome::ConfirmationNeeded {
+                    return Err(CallOutcome::ConfirmationNeeded {
                         title: definition.title.clone(),
                         answering,
-                    }));
+                    }
+                    .into());
                 }
                 let tool = self.as_told(answering).await?;
                 let output = self.answer(answering, definition, input).await?;
@@ -310,7 +317,7 @@ impl Tools {
         };
         match page.ask(how_many, name, input).await {
             Ok(value) => Ok(CallOutcome::Answered { value }),
-            Err(Unanswered::Waiting(outcome)) => Ok(outcome),
+            Err(Unanswered::Waiting(outcome)) => Ok(*outcome),
             Err(Unanswered::Failed(why)) => Err(ToolsError::Refused(why)),
         }
     }
