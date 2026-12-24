@@ -20,7 +20,7 @@
 	}
 
 	let pending = $state<PendingDecision | null>(null);
-	let confirming: { dismiss(): void } | null = null;
+	let dismissConfirmation = () => {};
 
 	function open(decision: PendingDecision) {
 		pending?.done(false);
@@ -40,24 +40,19 @@
 			}),
 		confirmChange: ({ title, targetName }) =>
 			new Promise(resolve => {
-				const done = (agreed: boolean) => {
-					confirming = null;
-					resolve(agreed);
-				};
 				const dialog = f7.dialog.confirm(
 					m.bridged_call_confirm({
 						title: escapeHtml(title),
 						target: escapeHtml(targetName),
 					}),
 					m.bridged_call_confirm_title(),
-					() => done(true),
-					() => done(false),
+					() => resolve(true),
 				);
-				confirming = {
-					dismiss: () => {
-						dialog.close();
-						done(false);
-					},
+				// Android's back button closes it with no answer.
+				dialog.on('closed', () => resolve(false));
+				dismissConfirmation = () => {
+					dialog.close();
+					resolve(false);
 				};
 			}),
 	};
@@ -66,7 +61,7 @@
 	export function dismissQuestions() {
 		pending?.done(false);
 		pending = null;
-		confirming?.dismiss();
+		dismissConfirmation();
 	}
 
 	export function managePermissions(permissions: BridgedCallPermissions) {

@@ -53,7 +53,8 @@ export class ToolApi {
 		this.person = person;
 	}
 
-	/** For when the tool is no longer on screen: it asks nothing more. */
+	/** For when the tool is no longer on screen: it asks nothing more, and
+	 * what waited for the person is not done. */
 	leave() {
 		this.hasLeft = true;
 	}
@@ -85,12 +86,15 @@ export class ToolApi {
 	private async callDeciding(method: string, args: unknown[]) {
 		let confirmedTarget: string | null = null;
 		for (;;) {
+			if (this.hasLeft) throw new Error('the tool was closed');
 			const answer = await this.callApp(method, args, confirmedTarget);
 			const needed = answer.decisionNeeded;
 			if (!needed) return answer.value;
-			if (!this.person || this.hasLeft) {
+			if (!this.person) {
 				throw new Error('nobody is here to decide which tools may answer');
 			}
+			// It may have closed while the app looked.
+			if (this.hasLeft) continue;
 			if (needed.kind === 'confirmation') {
 				if (!(await this.person.confirmChange(needed))) {
 					throw new Error('the person did not allow it');

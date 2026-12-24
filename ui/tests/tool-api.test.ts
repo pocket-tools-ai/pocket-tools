@@ -105,12 +105,28 @@ test('a refused change is not made', async () => {
 	assert.ok(made.every(call => call.confirmedTarget === null));
 });
 
-test('a tool that is left, or that nobody looks at, asks nothing', async () => {
+test('with nobody looking, nobody is asked', async () => {
 	app(() => needsPermissions());
-	const left = new ToolApi({ tool: 'recipes' }, person(true));
-	left.leave();
-	await assert.rejects(left.call('callAll', []), /nobody is here/);
 	const unseen = new ToolApi({ tool: 'recipes' });
 	await assert.rejects(unseen.call('callAll', []), /nobody is here/);
-	assert.equal(asked, 0);
+});
+
+test('what waited for the person is not done once they leave', async () => {
+	app((_origin, _method, _args, leftUndecided) =>
+		leftUndecided.length > 0 ? null : needsPermissions(),
+	);
+	const leaves: Person = {
+		...person(false),
+		async decidePermissions() {
+			asked += 1;
+			api.leave();
+			return false;
+		},
+	};
+	const api = new ToolApi({ tool: 'recipes' }, leaves);
+	const calls = [api.call('callOne', []), api.call('callOne', [])];
+	const results = await Promise.allSettled(calls);
+	assert.ok(results.every(({ status }) => status === 'rejected'));
+	assert.equal(asked, 1);
+	assert.ok(made.every(call => call.leftUndecided === 0));
 });
