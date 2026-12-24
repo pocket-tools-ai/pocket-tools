@@ -257,7 +257,7 @@ Its tools:
 | `write_file` | writes a whole file, new or not | |
 | `edit_file` | replaces the one place some text appears in a file | |
 | `delete_file` | removes a file | |
-| `try_definition` | runs the code of an `mcp/<name>/` on the tool's data | |
+| `try_call` | runs the code of an `mcp/<name>/` on the tool's data | |
 | `check` | everything a draft must pass: it compiles, its scenarios hold, made-up operations against its rules, and its page rendered on a phone-sized screen | |
 
 - **The file tools reach the person's other tools too**, to connect one with
@@ -267,7 +267,7 @@ Its tools:
   the draft calls the other tools as they were changed here, on their real
   data. **Save** hands in the other tools first: a new version of the
   person's own, a change request for someone else's, which the dialog says.
-- **`try_definition` doesn't give the model another tool's data**, only whether
+- **`try_call` doesn't give the model another tool's data**, only whether
   its code works, or what it threw. What the page shows of it once the person let the
   tool read it is in `on_screen`, as the rest of the page.
 - **`check` runs on the phone**, on the draft as the version it would become

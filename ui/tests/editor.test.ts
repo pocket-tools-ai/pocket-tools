@@ -390,7 +390,7 @@ test('what the model asks for is done on the attempt, and shows while it is', as
 			'write_file',
 			'edit_file',
 			'delete_file',
-			'try_definition',
+			'try_call',
 			'check',
 		],
 	);
@@ -416,7 +416,7 @@ test('a question is offered the same tools as a change, the web among them', asy
 			'write_file',
 			'edit_file',
 			'delete_file',
-			'try_definition',
+			'try_call',
 			'check',
 		],
 	);

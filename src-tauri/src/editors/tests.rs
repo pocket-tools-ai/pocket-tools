@@ -848,7 +848,7 @@ async fn two_tools_are_connected_from_the_one_that_calls() {
     working.await.unwrap();
     // It runs on the list's data, which the model is not shown.
     let tried = editors
-        .try_definition(&marta.tools, &editor, Some(compra), "items", &json!({}))
+        .try_call(&marta.tools, &editor, Some(compra), "items", &json!({}))
         .await
         .unwrap();
     assert!(

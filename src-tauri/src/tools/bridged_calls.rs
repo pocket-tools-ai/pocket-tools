@@ -345,7 +345,7 @@ impl Tools {
 
     /// Runs `definition`, which `tool` exposes in a draft, on the data of
     /// the tool on this device, and drops what it would write.
-    pub async fn try_definition(
+    pub async fn try_call(
         &self,
         tool: &Arc<Tool>,
         definition: &ExposedDefinition,

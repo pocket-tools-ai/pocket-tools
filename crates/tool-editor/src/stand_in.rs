@@ -20,7 +20,7 @@ use tool::{
 use tool_node::NodeEvent;
 use tool_store::{
     Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError, ToolStore, Topic,
-    call_definition,
+    execute_call,
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
@@ -200,7 +200,7 @@ impl StandIn {
     /// Runs the code of `definition` on what is here, and gives its output.
     /// What it writes stays in a copy that is dropped, and no other tool
     /// answers what it calls.
-    pub fn try_definition(
+    pub fn try_call(
         &self,
         definition: &ExposedDefinition,
         input: &Value,
@@ -211,7 +211,7 @@ impl StandIn {
             answered.map_err(|error| error.to_string())
         };
         let (output, create_operations) =
-            call_definition(definition, input, &read, &|call| call.answered_by_nobody())
+            execute_call(definition, input, &read, &|call| call.answered_by_nobody())
                 .map_err(|error| StandInError::Refused(error.to_string()))?;
         for create_operation in create_operations {
             copy.borrow_mut().answer_now(Call::Host(create_operation))?;

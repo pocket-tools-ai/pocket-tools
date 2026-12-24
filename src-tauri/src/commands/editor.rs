@@ -195,7 +195,7 @@ pub async fn attempt_delete_file(
 /// it, for the coding model.
 #[tauri::command]
 #[specta::specta]
-pub async fn attempt_try_definition(
+pub async fn attempt_try_call(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
@@ -203,7 +203,7 @@ pub async fn attempt_try_definition(
     name: String,
     input: Value,
 ) -> Result<String, CommandError> {
-    let trying = editors.try_definition(&tools, &editor_id, other, &name, &input);
+    let trying = editors.try_call(&tools, &editor_id, other, &name, &input);
     Ok(trying.await?)
 }
 

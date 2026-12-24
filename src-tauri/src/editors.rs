@@ -708,7 +708,7 @@ impl Editors {
     /// that is edited or in `other`, on the tool's data. What it writes goes
     /// nowhere. Says what came of it, for the model: the output, but for
     /// another tool's, which nobody granted it.
-    pub async fn try_definition(
+    pub async fn try_call(
         &self,
         tools: &Tools,
         editor_id: &str,
@@ -726,9 +726,9 @@ impl Editors {
         if other.is_none() {
             let rendered = session.rendered(&attempting).await?;
             let (_, copy) = rendered.as_ref().expect("it was just made");
-            return Ok(copy.try_definition(definition, input)?.to_string());
+            return Ok(copy.try_call(definition, input)?.to_string());
         }
-        tools.try_definition(&tool, definition, input).await?;
+        tools.try_call(&tool, definition, input).await?;
         Ok("It works, and what it answers fits the output schema. It is another tool's data, so it is not shown here.".to_string())
     }
 

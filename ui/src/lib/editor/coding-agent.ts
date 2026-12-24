@@ -218,7 +218,7 @@ export function attemptTools(editorId: string) {
 			return 'done';
 		}),
 		toolDefinition({
-			name: 'try_definition',
+			name: 'try_call',
 			description:
 				"Runs the code of an mcp/<name>/ with an input, on the tool's own data, and answers its output, or why it failed. What it writes is checked and thrown away, and in the tool you are changing the other tools it calls do not answer. In another tool it only says whether it works.",
 			inputSchema: {
@@ -239,7 +239,7 @@ export function attemptTools(editorId: string) {
 		}).server(input => {
 			const trying = given<{ name: string; input: Value } & InTool>(input);
 			return told(
-				commands.attemptTryDefinition(
+				commands.attemptTryCall(
 					editorId,
 					trying.tool || null,
 					trying.name,
@@ -283,7 +283,7 @@ export function stepOf(name: string, input: Record<string, unknown>): string {
 	switch (name) {
 		case 'list_tools':
 			return m.editor_step_other_tools();
-		case 'try_definition':
+		case 'try_call':
 			return m.editor_step_trying();
 		case 'list_files':
 			return m.editor_step_listing();

@@ -107,7 +107,7 @@ export const commands = {
 	 *  Runs what `mcp/<name>/` answers to `input`. Resolves with what came of
 	 *  it, for the coding model.
 	 */
-	attemptTryDefinition: (editorId: string, other: string | null, name: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_try_definition", { editorId, other, name, input }, options),
+	attemptTryCall: (editorId: string, other: string | null, name: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<string>("attempt_try_call", { editorId, other, name, input }, options),
 	/**
 	 *  Runs every check a tool must pass on the attempt, with `page`, what the
 	 *  interface found when it rendered the attempt's files. Resolves with the
