@@ -91,7 +91,7 @@ And it waits, neither accepted nor refused, while its rule names an operation th
 
 `scenarios.json` is `{ "<topic-type>": [ { "name": "milk", "author": "anna", "type": "add-item", "payload": { "text": "Llet" } }, { "author": "anna", "type": "remove-item", "payload": { "item": { "$step": "milk" } } }, { "type": "remove-item", "payload": { "item": "nothing" }, "refused": true } ] }`: steps played in order, each expected to be accepted unless it says `"refused": true`. `{ "$step": "milk" }` anywhere in a later payload stands for the hash of the step named `milk`; any other text stays text. A step said to be refused that waits instead is refused to whatever names it. When you change rules, keep it true to them.
 
-`check` reports `problems`, which must all be fixed before a change can be shown, and `notes`, which are worth a look. It also loads the tool on a phone-sized screen: errors on the page are problems; layout findings are notes, so fix those that are mistakes and leave those you meant; `on_screen` lists what the person would see.
+`check` reports `problems`, which must all be fixed before a change can be shown, and `notes`, which are worth a look. It also loads the tool on a phone-sized screen, with what `scenarios.json` writes in the topic of each type with an empty key and never the person's own data: give it scenarios that fill the screens you want to see. There, errors on the page are problems; layout findings are notes, so fix those that are mistakes and leave those you meant; `on_screen` lists what the person would see.
 
 # Writing a tool well
 
