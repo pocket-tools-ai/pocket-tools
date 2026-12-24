@@ -104,10 +104,9 @@ impl TopicContext for NoContext {
     }
 }
 
-/// Code of the tool that runs here, such as a `validate.js` or the `index.js` of a
-/// function,
-/// parsed once into bytecode that every call
-/// runs in a fresh, limited runtime.
+/// Code of the tool that runs here, such as a `validate.js` or the
+/// `index.js` of a function, parsed once into bytecode that every call runs
+/// in a fresh, limited runtime.
 #[derive(Clone)]
 pub struct Script {
     source: String,
