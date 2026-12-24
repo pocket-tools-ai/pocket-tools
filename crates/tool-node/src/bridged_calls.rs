@@ -4,7 +4,7 @@
 use futures::future::BoxFuture;
 use serde_json::Value;
 use tool::mcp::ExposedDefinition;
-use tool_store::{Call, HostCall, OtherToolsCall, call_definition};
+use tool_store::{Call, HostCall, OtherToolsCall, execute_call};
 
 use crate::{ToolNode, ToolNodeError};
 
@@ -38,7 +38,7 @@ impl ToolNode {
         bridged_calls: &dyn BridgedCalls,
         writes: Writes,
     ) -> Result<Value, ToolNodeError> {
-        let (output, create_operations) = self.call_definition(definition, input, bridged_calls)?;
+        let (output, create_operations) = self.execute_call(definition, input, bridged_calls)?;
         for create_operation in &create_operations {
             self.check(create_operation)?;
         }
@@ -53,7 +53,7 @@ impl ToolNode {
     /// The code runs to its end, waiting for what it reads. On a thread of
     /// its own: each tool it calls runs its own code inside this one's,
     /// which an ordinary thread has no stack for.
-    fn call_definition(
+    fn execute_call(
         &self,
         definition: &ExposedDefinition,
         input: &Value,
@@ -69,7 +69,7 @@ impl ToolNode {
             std::thread::scope(|scope| {
                 let called = std::thread::Builder::new()
                     .stack_size(STACK_BYTES)
-                    .spawn_scoped(scope, || call_definition(definition, input, &read, &bridge))
+                    .spawn_scoped(scope, || execute_call(definition, input, &read, &bridge))
                     .map_err(ToolNodeError::spawn)?
                     .join()
                     .unwrap_or_else(|panicked| std::panic::resume_unwind(panicked));

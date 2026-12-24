@@ -20,7 +20,7 @@ mod unsigned;
 pub mod versions;
 
 pub use api::{Call, HostCall, OtherToolsCall, StoreCall};
-pub use calling::call_definition;
+pub use calling::execute_call;
 pub use database::Database;
 pub use ephemeral::{EphemeralBody, EphemeralRefusal, MAX_EPHEMERAL_BYTES};
 pub use error::{OwnPreviousOp, Rejection, StoreError};
