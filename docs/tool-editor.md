@@ -266,6 +266,9 @@ Its tools:
   attempt and then of the draft, and `check` covers it. **Save** hands in the
   other tools first: a new version of the person's own, a change request for
   someone else's, which the dialog says.
+- **It offers, unasked, to have one tool call another**, and never does it
+  without a yes: when it makes a tool, or has one keep something new, it looks
+  at the others once and ends with one offer if one clearly fits.
 - **No tool gives the model the person's data**, of this tool or of another.
   `try_function` runs on what the tool's `scenarios.json` writes, and what a draft
   calls on other tools gets made-up answers

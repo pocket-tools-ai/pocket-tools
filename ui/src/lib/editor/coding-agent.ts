@@ -97,7 +97,7 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'list_tools',
 			description:
-				"Lists the person's other tools: the id, name and author of each, the functions it already has and the external ones it calls. Only for a request that needs something another tool has.",
+				"Lists the person's other tools: the id, name and author of each, the functions it already has and the external ones it calls. For a request that needs something another tool has, and once when you make a new tool or have one keep a new kind of thing.",
 			inputSchema: { type: 'object', properties: {} },
 		}).server(() => told(commands.attemptListTools(editorId))),
 		toolDefinition({
