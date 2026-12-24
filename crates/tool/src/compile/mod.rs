@@ -9,13 +9,13 @@ use crate::{
     TopicType,
     bundle::{
         layout::{
-            self, ANSWER_SCRIPT_FILE, ANSWERS_DIR, DEFINITION_FILE, EPHEMERAL_DIR, OpTypeFiles,
-            QUESTIONS_DIR, RULES_DIR, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR, TopicTypeFiles,
-            VALIDATE_FILE,
+            self, CONSUMED_DIR, DEFINITION_FILE, DEFINITION_SCRIPT_FILE, EPHEMERAL_DIR,
+            EXPOSED_DIR, OpTypeFiles, RULES_DIR, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR,
+            TopicTypeFiles, VALIDATE_FILE,
         },
         lineage,
     },
-    mcp::{Answer, Definition},
+    mcp::{Definition, ExposedDefinition},
     rules::sandbox::Script,
 };
 
@@ -34,8 +34,8 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
     let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
     add_notifications(files, &rules_files, &mut topic_types, &mut problems);
-    let answers = answers(files, &mut problems);
-    let questions = questions(files, &mut problems);
+    let exposed = exposed(files, &mut problems);
+    let consumed = consumed(files, &mut problems);
     let mut history = BTreeMap::new();
     for (hash, earlier_files) in lineage::history(files, &mut problems) {
         let prefix = format!("{}{hash}/", layout::HISTORY_DIR);
@@ -101,29 +101,29 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
         manifest,
         icon,
         bundle,
-        answers,
-        questions,
+        exposed,
+        consumed,
     })
 }
 
-fn answers(
+fn exposed(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, Answer> {
-    let mut answers = BTreeMap::new();
+) -> BTreeMap<Name, ExposedDefinition> {
+    let mut exposed = BTreeMap::new();
     let mut folders_by_definition = BTreeMap::new();
-    for (name, answer_files) in layout::answers(files, problems) {
-        let folder = format!("{ANSWERS_DIR}{name}");
-        let (Some(json), Some(source)) = (answer_files.definition, answer_files.source) else {
+    for (name, exposed_files) in layout::exposed(files, problems) {
+        let folder = format!("{EXPOSED_DIR}{name}");
+        let (Some(json), Some(source)) = (exposed_files.definition, exposed_files.source) else {
             // A file that could not be read has been told of already.
             let has = |file| files.contains_key(&format!("{folder}/{file}"));
-            if !has(DEFINITION_FILE) || !has(ANSWER_SCRIPT_FILE) {
-                problems.push(Problem::new(folder, ProblemKind::IncompleteAnswer));
+            if !has(DEFINITION_FILE) || !has(DEFINITION_SCRIPT_FILE) {
+                problems.push(Problem::new(folder, ProblemKind::IncompleteDefinition));
             }
             continue;
         };
         let definition = definition(json, format!("{folder}/{DEFINITION_FILE}"), problems);
-        let script_file = format!("{folder}/{ANSWER_SCRIPT_FILE}");
+        let script_file = format!("{folder}/{DEFINITION_SCRIPT_FILE}");
         let script = compiled_script(source, "call", script_file, problems);
         let (Some(definition), Some(script)) = (definition, script) else {
             continue;
@@ -134,23 +134,23 @@ fn answers(
                 ProblemKind::DefinitionRepeated(earlier),
             ));
         }
-        answers.insert(name, Answer { definition, script });
+        exposed.insert(name, ExposedDefinition { definition, script });
     }
-    answers
+    exposed
 }
 
-fn questions(
+fn consumed(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
 ) -> BTreeMap<Name, Definition> {
-    let mut questions = BTreeMap::new();
-    for (name, json) in layout::questions(files, problems) {
-        let file = format!("{QUESTIONS_DIR}{name}.json");
+    let mut consumed = BTreeMap::new();
+    for (name, json) in layout::consumed(files, problems) {
+        let file = format!("{CONSUMED_DIR}{name}.json");
         if let Some(definition) = definition(json, file, problems) {
-            questions.insert(name, definition);
+            consumed.insert(name, definition);
         }
     }
-    questions
+    consumed
 }
 
 fn definition(json: Value, file: String, problems: &mut Vec<Problem>) -> Option<Definition> {

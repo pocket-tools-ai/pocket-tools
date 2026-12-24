@@ -136,20 +136,20 @@ function toBase64(bytes) {
 }
 
 /**
- * Asks one of the person's other tools what `consumed-mcp/<name>.json`
- * describes, and resolves with `{ tool: { id, name }, output }`, or `null` if
- * none answers: no tool can, or the person lets none. The app asks them
- * which one may the first time, over the tool, so this can take as long as
- * they do. What answers is what that tool has on this device now: ask again
- * for what changes. Rejects if the tool that answers fails.
+ * Calls what `consumed-mcp/<name>.json` describes on one of the person's
+ * other tools, and resolves with `{ tool: { id, name }, output }`. The app
+ * asks the person which may answer the first time, over the tool, so this can
+ * take as long as they do. What answers is what that tool has on this device
+ * now: call again for what changes. Rejects if the tool that answers fails,
+ * and if none does: no tool can, or the person lets none.
  */
 export const callOne = (name, input = {}) => call('callOne', name, input);
 
 /**
- * Asks every one of the person's other tools that can answer and that they
- * let, and resolves with `{ tool: { id, name }, output }[]`, with `error` in
- * place of `output` for one that failed. Only for what reads: something that
- * writes is asked with `callOne`.
+ * Calls it on every one of the person's other tools that can answer and that
+ * they let, and resolves with `{ tool: { id, name }, output }[]`, with `error`
+ * in place of `output` for one that failed, and empty if none answers. Only
+ * for what reads: what writes is called with `callOne`.
  */
 export const callAll = (name, input = {}) => call('callAll', name, input);
 

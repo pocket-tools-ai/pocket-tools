@@ -1,4 +1,4 @@
-use tool::{Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic};
+use tool::{Author, BlobHash, BundleHash, TopicId, api::NotStoredForPrivateTopic, mcp::CallError};
 use tool_store::{EphemeralRefusal, MAX_BLOB_BYTES, StoreError};
 
 pub type Cause = Box<dyn std::error::Error + Send + Sync>;
@@ -50,6 +50,10 @@ pub enum ToolNodeError {
     BlobTooLarge,
     #[error("the tool's blobs could not be kept or fetched: it is not an encrypted blob")]
     NotAnEncryptedBlob,
+    #[error("no other tool answers this")]
+    NoOtherToolAnswers,
+    #[error(transparent)]
+    Call(#[from] CallError),
     #[error(transparent)]
     Node(#[from] StoreError),
 }

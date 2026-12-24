@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use super::{Answer, Effect};
+use super::{Effect, ExposedDefinition};
 use crate::{SandboxError, SchemaMismatch, rules::sandbox::Limits};
 
 /// Only one device runs it, for the person who asked: unlike a rule's, these
@@ -22,16 +22,15 @@ const READING: [&str; 8] = [
 ];
 const CREATE_OPERATION: &str = "createOperation";
 
-/// What answers the calls a definition's code makes through its `ctx`, each
-/// a method of the tool API and its arguments. What it refuses is thrown in
-/// the code.
-pub trait ContextMethods {
+/// The `ctx` of a definition's code: answers each method of the tool API it
+/// calls. What it refuses is thrown in the code.
+pub trait CallContext {
     fn call(&self, method: &str, args: Vec<Value>) -> Result<Value, String>;
 }
 
 #[derive(thiserror::Error, Debug, Clone, PartialEq, Eq)]
-pub enum RunError {
-    #[error("what was asked does not fit the input schema: {0}")]
+pub enum CallError {
+    #[error("what the call says does not fit the input schema: {0}")]
     Input(SchemaMismatch),
     #[error("the code that answers {0}")]
     Code(#[from] SandboxError),
@@ -39,24 +38,23 @@ pub enum RunError {
     Output(SchemaMismatch),
 }
 
-impl Answer {
-    /// Runs the code on `input` and gives its output.
-    pub fn run(&self, input: &Value, calls: &dyn ContextMethods) -> Result<Value, RunError> {
+impl ExposedDefinition {
+    pub fn call(&self, input: &Value, context: &dyn CallContext) -> Result<Value, CallError> {
         self.definition
             .input
             .check(input)
-            .map_err(RunError::Input)?;
+            .map_err(CallError::Input)?;
         let mut methods = READING.to_vec();
         if self.definition.effect != Effect::Reads {
             methods.push(CREATE_OPERATION);
         }
         let output = self
             .script
-            .call_with_methods("call", input, &methods, calls, LIMITS)?;
+            .call_with_methods("call", input, &methods, context, LIMITS)?;
         self.definition
             .output
             .check_in_private(&output)
-            .map_err(RunError::Output)?;
+            .map_err(CallError::Output)?;
         Ok(output)
     }
 }
@@ -74,7 +72,7 @@ mod tests {
     #[derive(Default)]
     struct Echo(RefCell<Vec<(String, Vec<Value>)>>);
 
-    impl ContextMethods for Echo {
+    impl CallContext for Echo {
         fn call(&self, method: &str, args: Vec<Value>) -> Result<Value, String> {
             self.0.borrow_mut().push((method.to_string(), args));
             match method {
@@ -84,18 +82,18 @@ mod tests {
         }
     }
 
-    fn run_as(annotations: Value, source: &str, calls: &Echo) -> Result<Value, RunError> {
+    fn run_as(annotations: Value, source: &str, calls: &Echo) -> Result<Value, CallError> {
         let mut definition = definition("ask", annotations);
         definition["inputSchema"] = json!({ "type": "object", "required": ["from"] });
         definition["outputSchema"] = json!({ "type": "object", "required": ["meals"] });
         let tool = TestTool::new()
-            .answers("ask", &definition, source)
+            .exposes("ask", &definition, source)
             .compile();
-        let answer = tool.answers().values().next().unwrap();
-        answer.run(&json!({ "from": 3 }), calls)
+        let definition = tool.exposed().values().next().unwrap();
+        definition.call(&json!({ "from": 3 }), calls)
     }
 
-    fn run(source: &str, calls: &Echo) -> Result<Value, RunError> {
+    fn run(source: &str, calls: &Echo) -> Result<Value, CallError> {
         run_as(json!({ "readOnlyHint": true }), source, calls)
     }
 
@@ -137,7 +135,7 @@ mod tests {
             &Echo::default(),
         );
         let threw = SandboxError::Threw("no such topic".to_string());
-        assert_eq!(uncaught, Err(RunError::Code(threw)));
+        assert_eq!(uncaught, Err(CallError::Code(threw)));
     }
 
     #[test]
@@ -157,10 +155,10 @@ mod tests {
     fn what_goes_in_and_comes_out_fits_the_definition() {
         let calls = Echo::default();
         let output = run("export function call() { return {}; }", &calls);
-        assert!(matches!(output, Err(RunError::Output(_))), "{output:?}");
+        assert!(matches!(output, Err(CallError::Output(_))), "{output:?}");
 
         let tool = TestTool::new()
-            .answers(
+            .exposes(
                 "ask",
                 &{
                     let mut asks = definition("ask", json!({}));
@@ -170,9 +168,9 @@ mod tests {
                 "export function call() { return {}; }",
             )
             .compile();
-        let answer = tool.answers().values().next().unwrap();
-        let refused = answer.run(&json!({}), &calls);
-        assert!(matches!(refused, Err(RunError::Input(_))), "{refused:?}");
+        let definition = tool.exposed().values().next().unwrap();
+        let refused = definition.call(&json!({}), &calls);
+        assert!(matches!(refused, Err(CallError::Input(_))), "{refused:?}");
     }
 
     #[test]
@@ -184,10 +182,10 @@ mod tests {
         });
         let source = "export function call() { return { meals: 'secret soup' }; }";
         let tool = TestTool::new()
-            .answers("ask", &lists_meals, source)
+            .exposes("ask", &lists_meals, source)
             .compile();
-        let answer = tool.answers().values().next().unwrap();
-        let refused = answer.run(&json!({}), &Echo::default()).unwrap_err();
+        let definition = tool.exposed().values().next().unwrap();
+        let refused = definition.call(&json!({}), &Echo::default()).unwrap_err();
         let why = refused.to_string();
         assert!(why.contains("/meals") && !why.contains("soup"), "{why}");
     }

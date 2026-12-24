@@ -19,15 +19,14 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import { chooseAnswerers } from '../lib/ConnectionSheet.svelte';
+	import { chooseTargets } from '../lib/BridgedCallSheet.svelte';
 	import {
 		type ChangeRequestInfo,
-		type Choice,
+		type TargetChoice,
 		commands,
 	} from '../lib/bindings';
 	import { withPreloader } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
-	import { mutate } from '../lib/queries/client';
 	import { showEditor } from '../lib/show-editor';
 	import {
 		cloneTool,
@@ -51,7 +50,7 @@
 	const toolAbout = createQuery(() => toolQueries.about(toolId));
 	const changeRequests = createQuery(() => toolQueries.changeRequests(toolId));
 	const installed = createQuery(() => toolQueries.installed());
-	const choices = createQuery(() => toolQueries.choices(toolId));
+	const choices = createQuery(() => toolQueries.targetChoices(toolId));
 	const tool = $derived(toolAbout.data);
 	const requests = $derived(changeRequests.data);
 
@@ -91,17 +90,15 @@
 			: [],
 	);
 
-	function whoAnswers(choice: Choice) {
-		const names = choice.candidates
-			.filter(({ decision }) => decision === 'chosen')
-			.map(({ toolId: id }) => installed.data?.find(it => it.id === id)?.name);
+	function whoAnswers({ targets, onlyOne, preferred }: TargetChoice) {
+		const answers = targets.filter(
+			({ toolId: id, permission }) =>
+				permission === 'granted' && (!onlyOne || id === preferred),
+		);
+		const names = answers.map(
+			({ toolId: id }) => installed.data?.find(it => it.id === id)?.name,
+		);
 		return names.join(', ') || m.connections_none_chosen();
-	}
-
-	async function changeWhoAnswers(choice: Choice) {
-		const answerers = await chooseAnswerers(choice);
-		if (answerers)
-			await mutate(commands.setAnswerers(choice.question, answerers));
 	}
 
 	/** Opens the request in the tool editor, on the newest version. */
@@ -210,13 +207,13 @@
 		{#if choices.data?.length}
 			<BlockTitle>{m.connections_title()}</BlockTitle>
 			<List mediaList insetIos strongIos dividersIos>
-				{#each choices.data as choice (JSON.stringify(choice.question))}
+				{#each choices.data as choice (choice.definition)}
 					<ListItem
 						link="#"
 						title={choice.title}
 						text={whoAnswers(choice)}
 						data-testid="tool-manage-connection"
-						onClick={() => changeWhoAnswers(choice)}
+						onClick={() => chooseTargets(choice)}
 					/>
 				{/each}
 			</List>

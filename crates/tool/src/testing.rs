@@ -128,13 +128,13 @@ impl TestTool {
         self.file(&format!("notifications/{topic_type}/{op_type}.js"), source)
     }
 
-    /// A definition it answers, with this code.
-    pub fn answers(self, name: &str, definition: &Value, source: impl AsRef<[u8]>) -> Self {
+    /// A definition other tools can call, and its code.
+    pub fn exposes(self, name: &str, definition: &Value, source: impl AsRef<[u8]>) -> Self {
         self.file(&format!("mcp/{name}/tool.json"), definition.to_string())
             .file(&format!("mcp/{name}/tool.js"), source)
     }
 
-    pub fn asks(self, name: &str, definition: &Value) -> Self {
+    pub fn consumes(self, name: &str, definition: &Value) -> Self {
         self.file(&format!("consumed-mcp/{name}.json"), definition.to_string())
     }
 

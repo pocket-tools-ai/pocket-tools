@@ -24,10 +24,11 @@ use tool_editor::{
     Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request, StandIn, StandInError,
     blank,
 };
-use tool_node::Writes;
 use tool_store::{Call, Database};
 
-use crate::tools::{CallingTool, EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
+use crate::tools::{
+    Caller, EditOutcome, Person, RequestBundles, Tools, ToolsError, off_the_runtime,
+};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -609,13 +610,15 @@ impl Editors {
         Ok(finished)
     }
 
-    /// The draft as it asks the person's other tools: for real, but for what
-    /// it would write.
-    pub async fn calling_tool(
+    /// The draft as it calls the person's other tools, in the version on
+    /// show or in the one a render runs on.
+    pub async fn caller(
         &self,
+        tools: &Tools,
         editor_id: &str,
         stand_in: OfDraft,
-    ) -> Result<CallingTool, EditorsError> {
+        person: Option<Arc<dyn Person>>,
+    ) -> Result<Caller, EditorsError> {
         let session = self.session(editor_id)?;
         let tool = match stand_in {
             OfDraft::Shown => session.backend.lock().await.tool().clone(),
@@ -626,11 +629,7 @@ impl Editors {
                 copy.tool().clone()
             }
         };
-        Ok(CallingTool {
-            tool,
-            drafts: HashMap::new(),
-            writes: Writes::OnlyChecked,
-        })
+        Ok(Caller::draft_page(tools, tool, person, HashMap::new()))
     }
 
     /// Answers a call through the tool API, from the editor's stand-in

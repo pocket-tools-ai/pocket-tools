@@ -7,25 +7,23 @@ use tool::{
     Tool,
     testing::{TestTool, definition},
 };
-use tool_node::{
-    AnswerError, CallFailed, Credentials, ToolCaller, ToolNode, Writes, testing::ops_in,
-};
+use tool_node::{BridgedCalls, Credentials, ToolNode, ToolNodeError, Writes, testing::ops_in};
 
 struct Nobody;
 
-impl ToolCaller for Nobody {
-    fn call_one(&self, _name: String, _input: Value) -> BoxFuture<'_, Result<Value, CallFailed>> {
+impl BridgedCalls for Nobody {
+    fn call_one(&self, _name: String, _input: Value) -> BoxFuture<'_, Result<Value, String>> {
         Box::pin(async { Ok(Value::Null) })
     }
 
-    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, CallFailed>> {
+    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, String>> {
         Box::pin(async move { Ok(json!([{ "output": { name: input } }])) })
     }
 }
 
 fn answering(annotations: Value, source: &str) -> Tool {
     TestTool::new()
-        .answers("ask", &definition("ask", annotations), source)
+        .exposes("ask", &definition("ask", annotations), source)
         .compile()
 }
 
@@ -34,9 +32,10 @@ async fn ask(
     tool: &Tool,
     input: Value,
     writes: Writes,
-) -> Result<Value, AnswerError> {
-    let answer = tool.answers().values().next().unwrap();
-    node.answer_question(answer, &input, &Nobody, writes).await
+) -> Result<Value, ToolNodeError> {
+    let definition = tool.exposed().values().next().unwrap();
+    node.answer_bridged_call(definition, &input, &Nobody, writes)
+        .await
 }
 
 async fn list_with(items: &[&str]) -> (tempfile::TempDir, ToolNode) {
@@ -106,7 +105,10 @@ async fn what_the_code_writes_is_published_all_or_none() {
         Writes::Published,
     )
     .await;
-    assert!(matches!(refused, Err(AnswerError::Write(_))), "{refused:?}");
+    assert!(
+        matches!(refused, Err(ToolNodeError::Node(_))),
+        "{refused:?}"
+    );
     assert_eq!(items_of(&node).await, Vec::<String>::new());
 
     let input = json!({ "items": ["pa", "llet"] });
@@ -130,7 +132,10 @@ async fn what_is_only_tried_is_checked_and_not_written() {
     .await;
     assert_eq!(tried.unwrap(), json!({ "added": 1 }));
     let refused = ask(&node, &tool, json!({ "items": [""] }), Writes::OnlyChecked).await;
-    assert!(matches!(refused, Err(AnswerError::Write(_))), "{refused:?}");
+    assert!(
+        matches!(refused, Err(ToolNodeError::Node(_))),
+        "{refused:?}"
+    );
     assert_eq!(items_of(&node).await, Vec::<String>::new());
     node.close().await;
 }

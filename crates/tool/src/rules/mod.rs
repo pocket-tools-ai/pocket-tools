@@ -8,7 +8,7 @@ use sandbox::Script;
 use crate::{
     DefinitionHash, Genesis, Icon, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle,
     TopicId,
-    mcp::{Answer, Definition},
+    mcp::{Definition, ExposedDefinition},
 };
 
 // Group changes come from p2panda's own group rules, so a tool can react to
@@ -127,8 +127,8 @@ pub struct Tool {
     pub(crate) manifest: Manifest,
     pub(crate) icon: Icon,
     pub(crate) bundle: ToolBundle,
-    pub(crate) answers: BTreeMap<Name, Answer>,
-    pub(crate) questions: BTreeMap<Name, Definition>,
+    pub(crate) exposed: BTreeMap<Name, ExposedDefinition>,
+    pub(crate) consumed: BTreeMap<Name, Definition>,
 }
 
 pub enum OpTypeLookup<'a> {
@@ -277,22 +277,22 @@ impl Tool {
         &self.icon
     }
 
-    /// What the person's other tools can ask of it, by the name of its
+    /// What the person's other tools can call, by the name of its
     /// folder in `mcp/`.
-    pub fn answers(&self) -> &BTreeMap<Name, Answer> {
-        &self.answers
+    pub fn exposed(&self) -> &BTreeMap<Name, ExposedDefinition> {
+        &self.exposed
     }
 
-    pub fn answer_to(&self, definition: &DefinitionHash) -> Option<&Answer> {
-        self.answers
+    pub fn exposed_definition(&self, definition: &DefinitionHash) -> Option<&ExposedDefinition> {
+        self.exposed
             .values()
-            .find(|answer| answer.definition.hash == *definition)
+            .find(|exposed| exposed.definition.hash == *definition)
     }
 
-    /// What it asks of the person's other tools, by the name its code asks
+    /// What it calls on the person's other tools, by the name its code calls
     /// it by.
-    pub fn questions(&self) -> &BTreeMap<Name, Definition> {
-        &self.questions
+    pub fn consumed(&self) -> &BTreeMap<Name, Definition> {
+        &self.consumed
     }
 
     /// One of the files its page is made of, by its path there, such as

@@ -72,7 +72,7 @@ history/<rules hash>/topics/<type>/...   each earlier set of rules
 - The manifest says no hashes of the tool's parts: the bundle's own list
   has every file's already, and could not be contradicted.
 - A file anywhere else keeps the tool from compiling.
-- How tools ask each other is in [connections.md](connections.md).
+- How tools call each other is in [bridged-calls.md](bridged-calls.md).
 - In the code, only `ToolBundle` and what compiles it
   (`crates/tool/src/bundle/`) know where each file is. A compiled `Tool`
   answers with what the files mean, already checked: `tool.name()`,

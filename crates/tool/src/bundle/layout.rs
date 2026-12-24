@@ -17,10 +17,10 @@ pub(crate) const SCENARIOS_PATH: &str = "scenarios.json";
 
 /// What judges operations, the same for everyone who has the tool.
 pub(crate) const RULES_DIR: &str = "rules/";
-/// What the person's other tools can ask of it: see `docs/connections.md`.
-pub(crate) const ANSWERS_DIR: &str = "mcp/";
+/// What the person's other tools can ask of it: see `docs/bridged-calls.md`.
+pub(crate) const EXPOSED_DIR: &str = "mcp/";
 /// What it asks of them.
-pub(crate) const QUESTIONS_DIR: &str = "consumed-mcp/";
+pub(crate) const CONSUMED_DIR: &str = "consumed-mcp/";
 /// What the tool is from the day it is made; see `Genesis`.
 pub const GENESIS_PATH: &str = "genesis.json";
 /// Inside a set of rules.
@@ -108,8 +108,8 @@ fn has_a_place(path: &str, manifest: &Manifest) -> bool {
         || [
             UI_DIR,
             NOTIFICATIONS_DIR,
-            ANSWERS_DIR,
-            QUESTIONS_DIR,
+            EXPOSED_DIR,
+            CONSUMED_DIR,
             HISTORY_DIR,
         ]
         .iter()
@@ -212,46 +212,46 @@ pub(crate) fn notifications(
 }
 
 #[derive(Default)]
-pub(crate) struct AnswerFiles {
+pub(crate) struct ExposedFiles {
     pub(crate) definition: Option<Value>,
     pub(crate) source: Option<String>,
 }
 
 pub(crate) const DEFINITION_FILE: &str = "tool.json";
-pub(crate) const ANSWER_SCRIPT_FILE: &str = "tool.js";
+pub(crate) const DEFINITION_SCRIPT_FILE: &str = "tool.js";
 
 /// Every `mcp/<name>/`.
-pub(crate) fn answers(
+pub(crate) fn exposed(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, AnswerFiles> {
-    let mut answers: BTreeMap<Name, AnswerFiles> = BTreeMap::new();
+) -> BTreeMap<Name, ExposedFiles> {
+    let mut exposed: BTreeMap<Name, ExposedFiles> = BTreeMap::new();
     let mut sort = |path: &str, inside: &str| {
         let (name, file) = inside.split_once('/').ok_or(ProblemKind::UnexpectedFile)?;
         let name = Name::parse(name)?;
         match file {
             DEFINITION_FILE => {
-                answers.entry(name).or_default().definition = Some(parse_json(files, path)?);
+                exposed.entry(name).or_default().definition = Some(parse_json(files, path)?);
             }
-            ANSWER_SCRIPT_FILE => {
-                answers.entry(name).or_default().source = Some(read_text(files, path)?);
+            DEFINITION_SCRIPT_FILE => {
+                exposed.entry(name).or_default().source = Some(read_text(files, path)?);
             }
             _ => return Err(ProblemKind::UnexpectedFile),
         }
         Ok(())
     };
     for path in files.keys() {
-        if let Some(inside) = path.strip_prefix(ANSWERS_DIR)
+        if let Some(inside) = path.strip_prefix(EXPOSED_DIR)
             && let Err(kind) = sort(path, inside)
         {
             problems.push(Problem::new(path, kind));
         }
     }
-    answers
+    exposed
 }
 
 /// Every `consumed-mcp/<name>.json`.
-pub(crate) fn questions(
+pub(crate) fn consumed(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
 ) -> BTreeMap<Name, Value> {
@@ -261,19 +261,19 @@ pub(crate) fn questions(
             .ok_or(ProblemKind::UnexpectedFile)?;
         Ok((Name::parse(name)?, parse_json(files, path)?))
     };
-    let mut questions = BTreeMap::new();
+    let mut consumed = BTreeMap::new();
     for path in files.keys() {
-        let Some(inside) = path.strip_prefix(QUESTIONS_DIR) else {
+        let Some(inside) = path.strip_prefix(CONSUMED_DIR) else {
             continue;
         };
         match read(path, inside) {
             Ok((name, definition)) => {
-                questions.insert(name, definition);
+                consumed.insert(name, definition);
             }
             Err(kind) => problems.push(Problem::new(path, kind)),
         }
     }
-    questions
+    consumed
 }
 
 impl RulesHash {

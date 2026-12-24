@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { Page } from 'framework7-svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 
 	import PlanSheet from '../lib/PlanSheet.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
-	import { thePerson } from '../lib/connections';
+	import { leaveQuestions } from '../lib/BridgedCallSheet.svelte';
 	import { type OpenedEditor, commands } from '../lib/bindings';
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
 	import TalkBar from '../lib/editor/TalkBar.svelte';
@@ -30,7 +30,7 @@
 	// A page shows one editor for as long as it is there.
 	const draft = new Draft(untrack(() => opened));
 	const { editorId, mode } = draft;
-	const api = new ToolApi({ editor: editorId }, thePerson);
+	const api = new ToolApi({ editor: editorId });
 
 	const access = new Access();
 	const conversation = new Conversation(editorId, access);
@@ -73,6 +73,7 @@
 	// once the plan the store has for whoever is signed in was handed over;
 	// a change request once the coding agent has said what it does.
 	// Leaving the editor any way drops the draft, unless the person was done.
+	onDestroy(leaveQuestions);
 	onMount(() => {
 		let left = false;
 		(async () => {

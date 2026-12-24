@@ -154,7 +154,7 @@ function show(asking) {
 		.then(said => (document.getElementById('answered').textContent = said));
 }
 document.getElementById('add').addEventListener('click', () => {
-	show(callOne('new-item', { text: 'pa' }).then(answer => answer?.tool.name ?? 'ningú'));
+	show(callOne('new-item', { text: 'pa' }).then(answer => answer.tool.name));
 });
 document.getElementById('read').addEventListener('click', () => {
 	show(callAll('listed-items').then(answers => answers.flatMap(({ output }) => output.items).join(', ')));

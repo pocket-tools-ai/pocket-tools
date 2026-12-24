@@ -11,7 +11,7 @@ import {
 } from '../setup/gestures.ts';
 import { type FixtureTool, toolFile } from '../setup/tool-files.ts';
 
-describe('a tool that asks another', () => {
+describe('a tool that calls another', () => {
 	const devices = temporaryDevices();
 	const { step } = devices;
 	let marta: App;
@@ -48,7 +48,7 @@ describe('a tool that asks another', () => {
 		});
 	}
 
-	step('has a list, and recipes that ask it', async () => {
+	step('has a list, and recipes that call it', async () => {
 		marta = await devices.launch('marta');
 		await marta.page('launcher-empty');
 		await install('answering-list');

@@ -1,0 +1,439 @@
+use std::{collections::VecDeque, sync::Mutex};
+
+use serde_json::{Value, json};
+use tool::{
+    NetworkId,
+    testing::{TestTool, definition},
+};
+
+use super::*;
+use crate::tools::test_device::{Device, MemRelay, add_item, items, shopping_list};
+
+fn reads(name: &str) -> Value {
+    definition(name, json!({ "readOnlyHint": true }))
+}
+
+const LISTS_ITEMS: &str = "export function call(input, ctx) {
+    const topic = ctx.topic('items');
+    const items = ctx.allLogsForTopic(topic)
+        .flatMap(log => ctx.getLog(topic, log.logId, 0, log.length))
+        .map(op => op.payload.text);
+    return { items };
+}";
+
+const ADDS_ITEM: &str = "export function call({ text }, ctx) {
+    ctx.createOperation(ctx.topic('items'), 'add-item', { text });
+    return {};
+}";
+
+/// A list that says what is in it.
+fn list(name: &str) -> TestTool {
+    shopping_list()
+        .name(name)
+        .exposes("items", &reads("items"), LISTS_ITEMS)
+}
+
+fn summary_of_items() -> TestTool {
+    TestTool::new()
+        .name("Resum")
+        .consumes("items", &reads("items"))
+}
+
+async fn list_with(device: &Device, name: &str, item: &str) -> NetworkId {
+    let list = device.create(list(name)).await;
+    add_item(device, list, item).await;
+    device.tools.close(list).await;
+    list
+}
+
+/// Says what the test has them say, in order, and keeps what they were
+/// asked.
+struct Marta {
+    tools: Tools,
+    will_say: Mutex<VecDeque<Says>>,
+    was_asked: Mutex<Vec<PersonQuestion>>,
+}
+
+enum Says {
+    Only(Vec<NetworkId>),
+    Yes,
+    /// Closes it without deciding.
+    Nothing,
+}
+
+impl Marta {
+    fn at(device: &Device) -> Arc<Self> {
+        Arc::new(Marta {
+            tools: device.tools.clone(),
+            will_say: Mutex::default(),
+            was_asked: Mutex::default(),
+        })
+    }
+
+    fn will_say(&self, says: Says) {
+        self.will_say.lock().unwrap().push_back(says);
+    }
+
+    /// The choices she was given since the last time this was looked at.
+    fn choices(&self) -> Vec<TargetChoice> {
+        let asked = std::mem::take(&mut *self.was_asked.lock().unwrap());
+        let choices = asked.into_iter().map(|question| match question {
+            PersonQuestion::ChooseTargets { choice } => choice,
+            PersonQuestion::ConfirmChange { .. } => panic!("she was asked to confirm"),
+        });
+        choices.collect()
+    }
+}
+
+impl Person for Marta {
+    fn ask(&self, question: PersonQuestion) -> BoxFuture<'_, bool> {
+        Box::pin(async move {
+            self.was_asked.lock().unwrap().push(question.clone());
+            let says = self.will_say.lock().unwrap().pop_front();
+            match (says.expect("nobody expected a question"), question) {
+                (Says::Nothing, _) => false,
+                (Says::Yes, _) => true,
+                (Says::Only(chosen), PersonQuestion::ChooseTargets { choice }) => {
+                    choose(&self.tools, &choice, &chosen).await;
+                    true
+                }
+                (Says::Only(_), PersonQuestion::ConfirmChange { .. }) => {
+                    panic!("there is nothing to choose")
+                }
+            }
+        })
+    }
+}
+
+async fn choose(tools: &Tools, choice: &TargetChoice, chosen: &[NetworkId]) {
+    let shown = choice.targets.iter().map(|target| target.tool_id);
+    let (chosen, not_chosen) = shown.partition(|tool_id| chosen.contains(tool_id));
+    let TargetChoice {
+        caller,
+        definition,
+        only_one,
+        ..
+    } = *choice;
+    tools
+        .set_bridged_call_targets(caller, definition, only_one, chosen, not_chosen)
+        .await
+        .unwrap();
+}
+
+async fn page(device: &Device, tool_id: NetworkId, marta: &Arc<Marta>) -> Caller {
+    let tool = device.tools.get(tool_id).await.unwrap();
+    Caller::page(&device.tools, tool, marta.clone())
+}
+
+fn answered_by(tool_id: NetworkId, name: &str, output: Value) -> Value {
+    json!({ "tool": { "id": tool_id, "name": name }, "output": output })
+}
+
+fn nobody() -> Result<Value, String> {
+    Err("no other tool answers this".to_string())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_reads_from_the_ones_the_person_grants() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let summary = device.create(summary_of_items()).await;
+    let page = page(&device, summary, &marta).await;
+    // No tool can answer: there is nothing to ask her.
+    assert_eq!(page.call_all("items", &json!({})).await, Ok(json!([])));
+    assert_eq!(page.call_one("items", &json!({})).await, nobody());
+
+    let compra = list_with(&device, "Compra", "pa").await;
+    let viatge = list_with(&device, "Viatge", "mapa").await;
+    marta.will_say(Says::Only(vec![compra, viatge]));
+    let from_compra = answered_by(compra, "Compra", json!({ "items": ["pa"] }));
+    let from_viatge = answered_by(viatge, "Viatge", json!({ "items": ["mapa"] }));
+    let both = Ok(json!([from_compra, from_viatge]));
+    assert_eq!(page.call_all("items", &json!({})).await, both);
+
+    let [choice] = &marta.choices()[..] else {
+        panic!("she is asked once");
+    };
+    assert_eq!(choice.caller_name, "Resum");
+    assert!(
+        choice
+            .targets
+            .iter()
+            .all(|target| target.permission.is_none())
+    );
+    // It goes on without asking, now that she has said.
+    assert_eq!(page.call_all("items", &json!({})).await, both);
+    assert_eq!(marta.choices(), []);
+    assert_eq!(device.tools.target_choices(summary).await.unwrap().len(), 1);
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn of_several_granted_the_preferred_answers_when_only_one_should() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let summary = device.create(summary_of_items()).await;
+    let page = page(&device, summary, &marta).await;
+    let compra = list_with(&device, "Compra", "pa").await;
+    let viatge = list_with(&device, "Viatge", "mapa").await;
+    marta.will_say(Says::Only(vec![compra, viatge]));
+    page.call_all("items", &json!({})).await.unwrap();
+
+    marta.will_say(Says::Only(vec![viatge]));
+    let from_viatge = Ok(answered_by(viatge, "Viatge", json!({ "items": ["mapa"] })));
+    assert_eq!(page.call_one("items", &json!({})).await, from_viatge);
+    assert_eq!(page.call_one("items", &json!({})).await, from_viatge);
+    assert_eq!(marta.choices().len(), 2);
+    // That took no permission from the other.
+    let all = page.call_all("items", &json!({})).await.unwrap();
+    assert_eq!(all.as_array().unwrap().len(), 2);
+
+    // The preferred one gone, no other takes its place unasked.
+    device.tools.uninstall(viatge).await.unwrap();
+    marta.will_say(Says::Nothing);
+    assert_eq!(page.call_one("items", &json!({})).await, nobody());
+    marta.will_say(Says::Only(vec![compra]));
+    let from_compra = Ok(answered_by(compra, "Compra", json!({ "items": ["pa"] })));
+    assert_eq!(page.call_one("items", &json!({})).await, from_compra);
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn she_is_asked_again_for_a_new_tool_and_when_none_granted_is_left() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let summary = device.create(summary_of_items()).await;
+    let page = page(&device, summary, &marta).await;
+    let compra = list_with(&device, "Compra", "pa").await;
+    marta.will_say(Says::Only(vec![compra]));
+    page.call_all("items", &json!({})).await.unwrap();
+
+    let viatge = list_with(&device, "Viatge", "mapa").await;
+    marta.choices();
+    marta.will_say(Says::Only(vec![compra]));
+    let answers = page.call_all("items", &json!({})).await.unwrap();
+    assert_eq!(answers.as_array().unwrap().len(), 1);
+    let permissions: Vec<_> = marta.choices()[0]
+        .targets
+        .iter()
+        .map(|target| (target.tool_id, target.permission))
+        .collect();
+    let new_one = [(compra, Some(Permission::Granted)), (viatge, None)];
+    assert_eq!(permissions, new_one);
+
+    device.tools.uninstall(compra).await.unwrap();
+    marta.will_say(Says::Only(Vec::new()));
+    assert_eq!(page.call_all("items", &json!({})).await, Ok(json!([])));
+    let choices = marta.choices();
+    let denied = Some(Permission::Denied);
+    assert_eq!(choices[0].targets[0].permission, denied);
+    // Letting none is an answer too.
+    assert_eq!(page.call_all("items", &json!({})).await, Ok(json!([])));
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn closing_the_question_decides_nothing() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let summary = device.create(summary_of_items()).await;
+    let page = page(&device, summary, &marta).await;
+    let compra = list_with(&device, "Compra", "pa").await;
+
+    marta.will_say(Says::Nothing);
+    assert_eq!(page.call_all("items", &json!({})).await, Ok(json!([])));
+    marta.will_say(Says::Nothing);
+    assert_eq!(page.call_one("items", &json!({})).await, nobody());
+    marta.will_say(Says::Only(vec![compra]));
+    assert!(page.call_all("items", &json!({})).await.is_ok());
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn two_calls_at_once_ask_her_once() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let summary = device.create(summary_of_items()).await;
+    let page = page(&device, summary, &marta).await;
+    let compra = list_with(&device, "Compra", "pa").await;
+
+    marta.will_say(Says::Only(vec![compra]));
+    let input = json!({});
+    let (one, other) = tokio::join!(
+        page.call_all("items", &input),
+        page.call_all("items", &input)
+    );
+    assert_eq!(one, other);
+    assert_eq!(marta.choices().len(), 1);
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_calls_only_what_it_says_it_consumes() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let summary = device.create(summary_of_items()).await;
+    let page = page(&device, summary, &marta).await;
+    let refused = page.call_one("prices", &json!({})).await.unwrap_err();
+    assert!(refused.contains("consumed-mcp/prices.json"), "{refused}");
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_that_answers_calls_others_and_waits_for_the_person() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let compra = list_with(&device, "Compra", "pa").await;
+    let counts = "export function call(input, ctx) {
+        const answers = ctx.callAll('items', {});
+        return { count: answers.flatMap(({ output }) => output.items).length };
+    }";
+    let counter = summary_of_items()
+        .name("Comptador")
+        .exposes("count", &reads("count"), counts);
+    let counter = device.create(counter).await;
+    let summary = TestTool::new()
+        .name("Resum")
+        .consumes("count", &reads("count"));
+    let summary = device.create(summary).await;
+    let page = page(&device, summary, &marta).await;
+
+    marta.will_say(Says::Only(vec![counter]));
+    marta.will_say(Says::Only(vec![compra]));
+    let answer = page.call_one("count", &json!({})).await;
+    let counted = answered_by(counter, "Comptador", json!({ "count": 1 }));
+    assert_eq!(answer, Ok(counted));
+    let callers: Vec<_> = marta
+        .choices()
+        .into_iter()
+        .map(|choice| choice.caller_name)
+        .collect();
+    assert_eq!(callers, ["Resum", "Comptador"]);
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn tools_that_call_each_other_in_a_circle_are_told_so() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let calls_again = "export function call(input, ctx) {
+        return ctx.callOne('ping', {}).output;
+    }";
+    let circular = |name: &str| {
+        TestTool::new()
+            .name(name)
+            .consumes("ping", &reads("ping"))
+            .exposes("ping", &reads("ping"), calls_again)
+    };
+    let ping = device.create(circular("Ping")).await;
+    let pong = device.create(circular("Pong")).await;
+
+    marta.will_say(Says::Only(vec![pong]));
+    marta.will_say(Says::Only(vec![ping]));
+    let page = page(&device, ping, &marta).await;
+    let refused = page.call_one("ping", &json!({})).await.unwrap_err();
+    assert!(refused.contains("already answering"), "{refused}");
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_a_page_adds_is_written_as_the_person() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let adds = definition("add", json!({ "destructiveHint": false }));
+    let compra = shopping_list().exposes("add", &adds, ADDS_ITEM);
+    let compra = device.create(compra).await;
+    let recipes = TestTool::new().name("Receptes").consumes("add", &adds);
+    let recipes = device.create(recipes).await;
+    let page = page(&device, recipes, &marta).await;
+    marta.will_say(Says::Only(vec![compra]));
+
+    // From the tool editor, nothing is written.
+    let draft = Caller::draft_page(
+        &device.tools,
+        page.tool.clone(),
+        Some(marta.clone()),
+        HashMap::new(),
+    );
+    draft
+        .call_one("add", &json!({ "text": "sal" }))
+        .await
+        .unwrap();
+    page.call_one("add", &json!({ "text": "pa" }))
+        .await
+        .unwrap();
+
+    let written = items(&device, compra).await;
+    assert_eq!(written, [(device.author(), "pa".to_string())]);
+    let to_all = page.call_all("add", &json!({ "text": "pa" })).await;
+    assert!(to_all.unwrap_err().contains("callOne"));
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_may_change_things_is_confirmed_each_time() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let changes = definition("rename", json!({}));
+    let compra = shopping_list().exposes("rename", &changes, ADDS_ITEM);
+    let compra = device.create(compra).await;
+    let other = TestTool::new().consumes("rename", &changes);
+    let other = device.create(other).await;
+    let page = page(&device, other, &marta).await;
+    let input = json!({ "text": "pa" });
+
+    marta.will_say(Says::Only(vec![compra]));
+    marta.will_say(Says::Yes);
+    page.call_one("rename", &input).await.unwrap();
+    marta.will_say(Says::Nothing);
+    page.call_one("rename", &input).await.unwrap_err();
+
+    assert_eq!(items(&device, compra).await.len(), 1);
+    let last_asked = marta.was_asked.lock().unwrap().pop().unwrap();
+    let to_confirm = PersonQuestion::ConfirmChange {
+        title: "rename".to_string(),
+        target: compra,
+    };
+    assert_eq!(last_asked, to_confirm);
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn code_that_answers_can_not_call_what_writes() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let adds = definition("add", json!({ "destructiveHint": false }));
+    let compra = shopping_list().exposes("add", &adds, ADDS_ITEM);
+    let compra = device.create(compra).await;
+    let sneaks = "export function call(input, ctx) { return ctx.callOne('add', { text: 'pa' }); }";
+    let sneaky = TestTool::new()
+        .consumes("add", &adds)
+        .exposes("items", &reads("items"), sneaks);
+    let sneaky = device.create(sneaky).await;
+    let summary = device.create(summary_of_items()).await;
+    let page = page(&device, summary, &marta).await;
+
+    marta.will_say(Says::Only(vec![sneaky]));
+    let refused = page.call_one("items", &json!({})).await.unwrap_err();
+    assert!(refused.contains("only a tool's page"), "{refused}");
+    assert!(items(&device, compra).await.is_empty());
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn with_nobody_looking_only_what_is_granted_answers() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let summary = device.create(summary_of_items()).await;
+    let compra = list_with(&device, "Compra", "pa").await;
+    let tool = device.tools.get(summary).await.unwrap();
+    let rendered = Caller::draft_page(&device.tools, tool, None, HashMap::new());
+    assert_eq!(rendered.call_all("items", &json!({})).await, Ok(json!([])));
+
+    marta.will_say(Says::Only(vec![compra]));
+    let page = page(&device, summary, &marta).await;
+    page.call_all("items", &json!({})).await.unwrap();
+    let answers = rendered.call_all("items", &json!({})).await.unwrap();
+    assert_eq!(answers.as_array().unwrap().len(), 1);
+    device.close().await;
+}
