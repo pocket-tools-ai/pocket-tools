@@ -111,7 +111,7 @@ impl Draft {
     /// The person's other tools, as they are now: what the next request can
     /// see and change.
     pub fn with_others(mut self, on_this_device: Vec<OtherTool>) -> Self {
-        self.others.now(on_this_device);
+        self.others.refresh(on_this_device);
         self
     }
 

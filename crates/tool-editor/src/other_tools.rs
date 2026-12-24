@@ -71,7 +71,7 @@ pub struct OtherTools(BTreeMap<NetworkId, OtherTool>);
 
 impl OtherTools {
     /// As they are on this device now, but for those changed here.
-    pub(crate) fn now(&mut self, on_this_device: Vec<OtherTool>) {
+    pub(crate) fn refresh(&mut self, on_this_device: Vec<OtherTool>) {
         let mut now: BTreeMap<_, _> = on_this_device
             .into_iter()
             .map(|other| (other.running.network_id(), other))
