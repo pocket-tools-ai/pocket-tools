@@ -108,7 +108,9 @@ something to decide:
 - with `callOne`, several are granted and none is preferred, or the preferred
   one can't answer any more. No other takes its place unasked.
 
-Closing the dialog decides nothing: the call goes only to those that can
+It is a dialog in the middle of the screen, as a system's own, and a tap
+outside doesn't close it. Android's back button does, which decides nothing:
+the call goes only to those that can
 answer as things are, and it is not asked again until the tool is opened
 again. The decisions can be changed from the manage page of the caller, one
 by one, and which is preferred too.

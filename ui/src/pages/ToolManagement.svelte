@@ -19,7 +19,10 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import { grantedOf, managePermissions } from '../lib/BridgedCallSheet.svelte';
+	import {
+		grantedOf,
+		managePermissions,
+	} from '../lib/BridgedCallDialog.svelte';
 	import {
 		type ChangeRequestInfo,
 		type BridgedCallPermissions,

@@ -84,15 +84,14 @@
 	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		Badge,
-		Block,
-		BlockFooter,
 		BlockTitle,
 		Button,
 		List,
 		ListItem,
-		Sheet,
 		f7,
 	} from 'framework7-svelte';
+
+	import type { Dialog } from 'framework7/components/dialog';
 
 	import { orTellWhy } from './dialogs';
 	import { escapeHtml } from './html';
@@ -115,12 +114,13 @@
 
 	let chosen = $state<string[]>([]);
 	let preferred = $state<string | null>(null);
-	let opened = $state(false);
+	let element: HTMLElement;
+	let dialog: Dialog.Dialog | undefined;
 	let decision: PermissionsDecision | undefined;
 
 	$effect(() => {
 		if (!pending) {
-			opened = false;
+			dialog?.close();
 			return;
 		}
 		const all = undecided;
@@ -130,8 +130,17 @@
 		chosen = isFirstTime && isClear && !isManaged ? all : chosenBefore;
 		preferred = pending.permissions.preferred;
 		decision = undefined;
-		opened = true;
+		dialog ??= createDialog();
+		// As a system's: what a tool asks for is answered, not tapped away.
+		dialog.params.closeByBackdropClick = isManaged;
+		dialog.open();
 	});
+
+	function createDialog() {
+		const created = f7.dialog.create({ el: element });
+		created.on('closed', saveDecision);
+		return created;
+	}
 
 	const nameOf = (toolId: string) => toolOf(toolId)?.name ?? '';
 	const chosenNames = $derived(
@@ -158,11 +167,10 @@
 								? preferred
 								: null,
 					};
-		opened = false;
+		dialog?.close();
 	}
 
 	async function saveDecision() {
-		opened = false;
 		const closing = pending;
 		if (!closing) return;
 		const decided = decision;
@@ -193,78 +201,80 @@
 	});
 </script>
 
-<Sheet
-	{opened}
-	backdrop
-	swipeToClose
-	style="height: auto"
-	onSheetClosed={saveDecision}
-	data-testid="bridged-call-sheet"
+<div
+	bind:this={element}
+	class="dialog dialog-buttons-vertical bridged-call-dialog"
+	role="alertdialog"
+	aria-labelledby="bridged-call-title"
+	data-testid="bridged-call-dialog"
 >
 	{#if permissions}
-		<BlockTitle medium>{permissions.title}</BlockTitle>
-		<Block>{heading}</Block>
-		<List insetIos strongIos dividersIos>
-			{#each permissions.targets as target (target.toolId)}
-				{@const tool = toolOf(target.toolId)}
-				<ListItem
-					checkbox={!choosesOne}
-					radio={choosesOne}
-					name="target"
-					title={tool?.name}
-					checked={chosen.includes(target.toolId)}
-					onChange={() => toggle(target.toolId)}
-					data-testid="bridged-call-target"
-				>
-					{#snippet media()}
-						{#if tool?.iconUrl}<img
-								class="icon"
-								src={tool.iconUrl}
-								alt=""
-							/>{/if}
-					{/snippet}
-					{#snippet after()}
-						{#if target.permission === null && chosenBefore.length > 0}
-							<Badge>{m.bridged_call_new()}</Badge>
-						{/if}
-					{/snippet}
-				</ListItem>
-			{/each}
-		</List>
-		{#if pending?.callTargets === null && chosen.length > 1}
-			<BlockTitle>{m.bridged_call_preferred()}</BlockTitle>
-			<List insetIos strongIos dividersIos>
-				{#each chosen as toolId (toolId)}
+		<div class="dialog-inner">
+			<div class="dialog-title" id="bridged-call-title">{heading}</div>
+			<div class="dialog-text">«{permissions.title}»</div>
+			<List dividersIos>
+				{#each permissions.targets as target (target.toolId)}
+					{@const tool = toolOf(target.toolId)}
 					<ListItem
-						radio
-						name="preferred"
-						title={nameOf(toolId)}
-						checked={preferred === toolId}
-						onChange={() => (preferred = toolId)}
-						data-testid="bridged-call-preferred"
-					/>
+						checkbox={!choosesOne}
+						radio={choosesOne}
+						name="target"
+						title={tool?.name}
+						checked={chosen.includes(target.toolId)}
+						onChange={() => toggle(target.toolId)}
+						data-testid="bridged-call-target"
+					>
+						{#snippet media()}
+							{#if tool?.iconUrl}<img
+									class="icon"
+									src={tool.iconUrl}
+									alt=""
+								/>{/if}
+						{/snippet}
+						{#snippet after()}
+							{#if target.permission === null && chosenBefore.length > 0}
+								<Badge>{m.bridged_call_new()}</Badge>
+							{/if}
+						{/snippet}
+					</ListItem>
 				{/each}
 			</List>
-		{/if}
-		<BlockFooter>
-			{#if !permissions.readOnly}
-				{m.bridged_call_writes_hint()}
-				{#if chosen.length > 0}
-					{m.bridged_call_writes_shares_hint({
+			{#if pending?.callTargets === null && chosen.length > 1}
+				<BlockTitle>{m.bridged_call_preferred()}</BlockTitle>
+				<List dividersIos>
+					{#each chosen as toolId (toolId)}
+						<ListItem
+							radio
+							name="preferred"
+							title={nameOf(toolId)}
+							checked={preferred === toolId}
+							onChange={() => (preferred = toolId)}
+							data-testid="bridged-call-preferred"
+						/>
+					{/each}
+				</List>
+			{/if}
+			<p class="hint">
+				{#if !permissions.readOnly}
+					{m.bridged_call_writes_hint()}
+					{#if chosen.length > 0}
+						{m.bridged_call_writes_shares_hint({
+							caller: permissions.callerName,
+							target: chosenNames,
+						})}
+					{/if}
+				{:else if chosen.length > 0}
+					{m.bridged_call_reads_hint({
 						caller: permissions.callerName,
 						target: chosenNames,
 					})}
 				{/if}
-			{:else if chosen.length > 0}
-				{m.bridged_call_reads_hint({
-					caller: permissions.callerName,
-					target: chosenNames,
-				})}
-			{/if}
-			{#if permissions.destructive}{m.bridged_call_changes_hint()}{/if}
-		</BlockFooter>
-		<Block>
+				{#if permissions.destructive}{m.bridged_call_changes_hint()}{/if}
+			</p>
+		</div>
+		<div class="dialog-buttons">
 			<Button
+				class="dialog-button"
 				round
 				large
 				fill
@@ -276,8 +286,10 @@
 			</Button>
 			{#if undecided.length > 0 && chosenBefore.length > 0}
 				<Button
+					class="dialog-button"
 					round
 					large
+					tonal
 					onClick={() => decide(chosenBefore)}
 					data-testid="bridged-call-leave"
 				>
@@ -285,19 +297,46 @@
 				</Button>
 			{:else}
 				<Button
+					class="dialog-button"
 					round
 					large
+					tonal
 					onClick={() => decide([])}
 					data-testid="bridged-call-refuse"
 				>
 					{m.bridged_call_refuse()}
 				</Button>
 			{/if}
-		</Block>
+		</div>
 	{/if}
-</Sheet>
+</div>
 
 <style>
+	.bridged-call-dialog {
+		--f7-dialog-width: min(340px, calc(100vw - 32px));
+	}
+
+	/* However many tools there are, the buttons stay on the screen. */
+	.dialog-inner {
+		max-height: calc(100vh - 260px);
+		overflow-y: auto;
+		padding-block-end: 12px;
+	}
+
+	.bridged-call-dialog :global(.list) {
+		margin: 12px calc(-1 * var(--f7-list-item-padding-horizontal));
+	}
+
+	.bridged-call-dialog :global(.block-title) {
+		margin: 16px 0 0;
+	}
+
+	.hint {
+		margin: 0;
+		font-size: 13px;
+		opacity: 0.7;
+	}
+
 	.icon {
 		width: 28px;
 		height: 28px;

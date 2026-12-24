@@ -7,7 +7,7 @@
 	import {
 		dismissQuestions,
 		personOnScreen,
-	} from '../lib/BridgedCallSheet.svelte';
+	} from '../lib/BridgedCallDialog.svelte';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
