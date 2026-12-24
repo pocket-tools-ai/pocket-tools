@@ -107,7 +107,7 @@
 	data-testid="launcher-page"
 	onPageBeforeOut={() => f7.popover.close('.tool-menu')}
 >
-	<Navbar title={m.launcher_title()}>
+	<Navbar title={m.launcher_title()} transparent={!theme.ios}>
 		<NavRight>
 			<Link
 				iconOnly
@@ -264,7 +264,13 @@
 		height: 136px;
 		border-radius: 50%;
 		background: rgb(from var(--f7-theme-color) r g b / 12%);
-		color: var(--f7-theme-color);
+		color: var(--f7-text-color);
+	}
+
+	/* Material colours a block's title as the theme: here it is what the
+	   screen says, in the page's own text colour. */
+	.empty :global(.block-title) {
+		color: var(--f7-text-color);
 	}
 
 	.empty :global(.block-footer) {

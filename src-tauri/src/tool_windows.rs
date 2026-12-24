@@ -20,11 +20,11 @@ pub struct ToolWindows(Mutex<()>);
 /// What a window shows before the interface draws in it: the ground of its
 /// pages, light or dark as the system is, so it never flashes white first.
 /// A desktop window shows Framework7's Material look, whose ground is its
-/// surface for the app's colour, #2f6f5e.
+/// surface for the app's colour, #1f2869.
 pub fn ground(theme: Theme) -> Color {
     match theme {
-        Theme::Dark => Color(0x0a, 0x0f, 0x0d, 255),
-        _ => Color(0xf6, 0xfa, 0xf7, 255),
+        Theme::Dark => Color(0x0e, 0x0e, 0x12, 255),
+        _ => Color(0xfb, 0xf8, 0xfe, 255),
     }
 }
 

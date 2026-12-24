@@ -80,16 +80,20 @@
 	.conversation {
 		flex: 1;
 		min-width: 0;
-		height: 88px;
+		height: 128px;
 		display: flex;
 		flex-direction: column;
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		/* Out to the dock's edges, so its scrollbar is at the screen's. */
 		margin: 0 -16px;
-		padding: 0 8px 8px;
-		/* What scrolls away fades instead of being cut. */
-		mask-image: linear-gradient(transparent, #000 12px);
+		/* Up to the tool, so what scrolls away goes under it, and with the
+		   bar's 14px round its buttons below, as much room over the bubbles
+		   as under them. */
+		padding: 22px 8px 8px;
+		/* What scrolls away fades instead of being cut, across all of that
+		   room. */
+		mask-image: linear-gradient(transparent, #000 22px);
 	}
 
 	/* On the dock's own ground, which iOS's messages would paint white. */
@@ -104,9 +108,26 @@
 		overflow: clip;
 	}
 
-	/* The last bubble sits on the bar, not 16px above it. */
+	/* The bubbles keep to the conversation's own padding, not 16px more. */
+	.conversation :global(.message:first-child) {
+		margin-top: 0;
+	}
+
 	.conversation :global(.message:last-child) {
 		margin-bottom: 0;
+	}
+
+	/* What is being done now, as far from the bubble above it as from the
+	   bar below: under it are the conversation's 8px and the bar's 14px. */
+	.conversation :global(.message + .working) {
+		padding-top: 12px;
+	}
+
+	/* What was said, while it fits, in the middle of its room: as far from
+	   the tool as from the bar. Margins, not centring, so once it is taller
+	   than the room it scrolls as ever. */
+	.conversation :global(.messages) {
+		margin-block: auto;
 	}
 
 	/* The editor's words on the page's dark ground: on the tinted one they

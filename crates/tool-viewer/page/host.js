@@ -43,7 +43,7 @@ const app = new Framework7({
 	el: '#app',
 	theme: 'auto',
 	darkMode: 'auto',
-	colors: { primary: '#2f6f5e' },
+	colors: { primary: '#1f2869' },
 });
 const dialog = app.dialog.create({
 	title: words.dialogTitle,

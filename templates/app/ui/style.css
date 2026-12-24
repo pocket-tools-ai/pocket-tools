@@ -36,3 +36,9 @@
 .md.dark #loading {
 	background: var(--f7-md-surface, #0d0e12);
 }
+
+/* Framework7's transparent navbar would hide the title too until the page
+   scrolls: only its ground fades in. */
+.md .navbar-transparent .title {
+	opacity: 1 !important;
+}
