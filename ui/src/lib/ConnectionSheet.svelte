@@ -210,6 +210,17 @@
 				>
 					{m.connection_save()}
 				</Button>
+				{#if wereChosen.length > 0}
+					<!-- The only way out of a radio button once it is on. -->
+					<Button
+						round
+						large
+						onClick={() => decide([])}
+						data-testid="connection-refuse"
+					>
+						{m.connection_refuse()}
+					</Button>
+				{/if}
 			{/if}
 		</Block>
 	{/if}
