@@ -2,7 +2,7 @@ use std::cell::RefCell;
 
 use serde_json::Value;
 
-use super::ExposedDefinition;
+use super::CallHandler;
 use crate::{
     SandboxError, SchemaMismatch,
     api::{Call, HostCall, OtherToolsCall},
@@ -41,18 +41,18 @@ pub enum CallError {
     Output(SchemaMismatch),
 }
 
-/// Runs the code of `exposed` on `input`, with `answer` answering what
+/// Runs the code of `handler` on `input`, with `answer` answering what
 /// it calls for its own tool and `answer_other_tools` what it calls on
 /// others: what they refuse is thrown in the code. Gives its output and each
 /// `createOperation` it made, which nobody has run yet: whoever executes the
 /// call runs all of them or none.
 pub fn execute_call(
-    exposed: &ExposedDefinition,
+    handler: &CallHandler,
     input: &Value,
     answer: &dyn Fn(Call) -> Result<Value, String>,
     answer_other_tools: &dyn Fn(OtherToolsCall) -> Result<Value, String>,
 ) -> Result<(Value, Vec<HostCall>), CallError> {
-    let ExposedDefinition { definition, script } = exposed;
+    let CallHandler { definition, script } = handler;
     definition.input.check(input).map_err(CallError::Input)?;
     let mut methods = READING.to_vec();
     if !definition.is_read_only() {
@@ -124,14 +124,11 @@ mod tests {
         }
     }
 
-    fn execute(
-        exposed: &ExposedDefinition,
-        input: Value,
-    ) -> Result<(Value, Vec<HostCall>), CallError> {
-        execute_call(exposed, &input, &answer, &answer_other_tools)
+    fn execute(handler: &CallHandler, input: Value) -> Result<(Value, Vec<HostCall>), CallError> {
+        execute_call(handler, &input, &answer, &answer_other_tools)
     }
 
-    fn exposing(annotations: Value, source: &str) -> ExposedDefinition {
+    fn exposing(annotations: Value, source: &str) -> CallHandler {
         let mut definition = definition("ask", annotations);
         definition["inputSchema"] = json!({ "type": "object", "required": ["from"] });
         definition["outputSchema"] = json!({
@@ -142,7 +139,7 @@ mod tests {
         let tool = TestTool::new()
             .exposes("ask", &definition, source)
             .compile();
-        tool.exposed().values().next().unwrap().clone()
+        tool.call_handlers().values().next().unwrap().clone()
     }
 
     fn output_of(annotations: Value, source: &str) -> Result<Value, CallError> {

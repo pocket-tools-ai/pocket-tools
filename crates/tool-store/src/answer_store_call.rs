@@ -4,7 +4,7 @@ use tool::api::StoreCall;
 use crate::{StoreError, ToolStore};
 
 impl ToolStore {
-    pub fn answer(&self, call: StoreCall) -> Result<Value, StoreError> {
+    pub fn answer_store_call(&self, call: StoreCall) -> Result<Value, StoreError> {
         let logs = &self.logs;
         Ok(match call {
             StoreCall::ListTopics {} => json!(self.topics.subscribed()?),

@@ -10,9 +10,10 @@ pub use execute_call::{CallError, execute_call};
 
 use crate::sandbox::Script;
 
-/// A definition other tools can call, and the code that answers.
+/// What handles the calls to a definition the tool exposes: the code in its
+/// `mcp/` folder.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ExposedDefinition {
+pub struct CallHandler {
     pub definition: Definition,
     pub(crate) script: Script,
 }

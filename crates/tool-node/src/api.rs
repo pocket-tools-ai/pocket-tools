@@ -84,7 +84,7 @@ impl ToolNode {
     /// Answers a call the tool makes through the tool API.
     pub async fn answer(&self, call: Call) -> Result<Value, ToolNodeError> {
         let call = match call {
-            Call::Store(call) => return Ok(self.store.answer(call)?),
+            Call::Store(call) => return Ok(self.store.answer_store_call(call)?),
             Call::Host(call) => call,
         };
         Ok(match call {

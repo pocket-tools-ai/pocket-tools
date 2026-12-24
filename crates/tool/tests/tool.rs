@@ -342,13 +342,13 @@ mod mcp {
         let list = TestTool::new().consumes("meals", &planned_meals).compile();
 
         let consumed = &list.consumed()["meals"];
-        let exposed = meals.exposed_definition(&consumed.hash).unwrap();
-        assert_eq!(exposed.definition, *consumed);
-        assert_eq!(list.exposed_definition(&consumed.hash), None);
+        let handler = meals.call_handler(&consumed.hash).unwrap();
+        assert_eq!(handler.definition, *consumed);
+        assert_eq!(list.call_handler(&consumed.hash), None);
     }
 
     #[test]
-    fn an_exposed_definition_has_its_code() {
+    fn a_call_handler_has_its_code() {
         let ask = definition("ask", json!({}));
         let without_code = TestTool::new()
             .exposes("ask", &ask, SCRIPT)

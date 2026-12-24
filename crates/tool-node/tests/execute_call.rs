@@ -33,8 +33,8 @@ fn answering(annotations: Value, source: &str) -> Tool {
 }
 
 async fn ask(node: &ToolNode, tool: &Tool, input: Value) -> Result<Value, ToolNodeError> {
-    let definition = tool.exposed().values().next().unwrap();
-    node.execute_call(definition, &input, &Echo).await
+    let handler = tool.call_handlers().values().next().unwrap();
+    node.execute_call(handler, &input, &Echo).await
 }
 
 async fn list_with(items: &[&str]) -> (tempfile::TempDir, ToolNode) {

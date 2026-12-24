@@ -258,7 +258,7 @@ impl StandIn {
 
     fn answer_now(&mut self, call: Call) -> Result<Value, StandInError> {
         let call = match call {
-            Call::Store(call) => return Ok(self.store.answer(call)?),
+            Call::Store(call) => return Ok(self.store.answer_store_call(call)?),
             Call::Host(call) => call,
         };
         Ok(match call {
