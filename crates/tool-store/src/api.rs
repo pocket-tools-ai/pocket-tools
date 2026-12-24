@@ -72,7 +72,7 @@ macro_rules! calls {
 
         impl $kind {
             /// Nothing for a method that is not of this kind.
-            fn parse(method: &str, args: &[Value]) -> Option<Result<Self, String>> {
+            pub fn parse(method: &str, args: &[Value]) -> Option<Result<Self, String>> {
                 match method {
                     $($method => {
                         #[allow(unused_mut, unused_variables)]
@@ -120,7 +120,7 @@ calls! {
 
 calls! {
     /// What takes whoever hosts the tool: someone to write as, a network to
-    /// reach, the members of a private topic, the bytes of a blob, other tools.
+    /// reach, the members of a private topic, the bytes of a blob.
     HostCall {
         /// The person using the tool: the author of what they write, and
         /// their member id in private topics.
@@ -155,12 +155,29 @@ calls! {
         /// Adds whoever the key bundle stands for; gives their member id.
         "addMember" => AddMember(topic_id: TopicId, key_bundle: String, access: Access),
         "removeMember" => RemoveMember(topic_id: TopicId, member: Author),
+    }
+}
+
+calls! {
+    /// What a tool calls on the person's other tools. No store or node
+    /// answers it: each is one tool's. Whoever has them all does.
+    OtherToolsCall {
         /// Calls a definition this tool consumes on one of the person's
         /// other tools: `{ tool, output }`.
         "callOne" => CallOne(name: String, input: Value),
         /// Calls it on all of them: `{ tool, output }[]`, with `error` in place of
         /// `output` for one that failed.
         "callAll" => CallAll(name: String, input: Value),
+    }
+}
+
+impl OtherToolsCall {
+    /// What the tool hears where there are no others.
+    pub fn answered_by_nobody(&self) -> Result<Value, String> {
+        match self {
+            OtherToolsCall::CallOne { .. } => Err("no other tool answers this".to_string()),
+            OtherToolsCall::CallAll { .. } => Ok(json!([])),
+        }
     }
 }
 
@@ -194,7 +211,7 @@ pub struct CreateOperationOptions {
     pub blobs: Vec<BlobHash>,
 }
 
-/// A call a tool makes through the tool API.
+/// A call a tool makes through the tool API for something of its own.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Call {
     Store(StoreCall),

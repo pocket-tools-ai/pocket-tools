@@ -90,15 +90,11 @@
 			: [],
 	);
 
-	function whoAnswers({ targets, onlyOne, preferred }: TargetChoice) {
-		const answers = targets.filter(
-			({ toolId: id, permission }) =>
-				permission === 'granted' && (!onlyOne || id === preferred),
+	function whoAnswers({ answering }: TargetChoice) {
+		const names = answering.map(
+			id => installed.data?.find(it => it.id === id)?.name,
 		);
-		const names = answers.map(
-			({ toolId: id }) => installed.data?.find(it => it.id === id)?.name,
-		);
-		return names.join(', ') || m.connections_none_chosen();
+		return names.join(', ') || m.bridged_calls_nobody();
 	}
 
 	/** Opens the request in the tool editor, on the newest version. */
@@ -205,19 +201,19 @@
 		{/if}
 
 		{#if choices.data?.length}
-			<BlockTitle>{m.connections_title()}</BlockTitle>
+			<BlockTitle>{m.bridged_calls_title()}</BlockTitle>
 			<List mediaList insetIos strongIos dividersIos>
 				{#each choices.data as choice (choice.definition)}
 					<ListItem
 						link="#"
 						title={choice.title}
 						text={whoAnswers(choice)}
-						data-testid="tool-manage-connection"
+						data-testid="tool-manage-bridged-call"
 						onClick={() => chooseTargets(choice)}
 					/>
 				{/each}
 			</List>
-			<BlockFooter>{m.connections_hint()}</BlockFooter>
+			<BlockFooter>{m.bridged_calls_hint()}</BlockFooter>
 		{/if}
 
 		<!-- Handlers go in as onClick: an onclick would also land on the list

@@ -210,8 +210,9 @@ impl StandIn {
             let answered = copy.borrow_mut().answer_now(call);
             answered.map_err(|error| error.to_string())
         };
-        let (output, create_operations) = call_definition(definition, input, &read)
-            .map_err(|error| StandInError::Refused(error.to_string()))?;
+        let (output, create_operations) =
+            call_definition(definition, input, &read, &|call| call.answered_by_nobody())
+                .map_err(|error| StandInError::Refused(error.to_string()))?;
         for create_operation in create_operations {
             copy.borrow_mut().answer_now(Call::Host(create_operation))?;
         }
@@ -272,9 +273,6 @@ impl StandIn {
                 key_bundle,
                 access,
             } => json!(self.add_member(&topic_id, &key_bundle, access)?),
-            // Calls to the person's other tools are the app's to bridge.
-            HostCall::CallOne { .. } => return refused("no other tool answers this"),
-            HostCall::CallAll { .. } => json!([]),
             HostCall::RemoveMember { topic_id, member } => {
                 let members = self.managed(&topic_id)?;
                 members.retain(|other| other.member != member);

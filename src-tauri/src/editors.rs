@@ -690,7 +690,7 @@ impl Editors {
                 tool_editor::merge(other.running().bundle(), running.bundle(), &other.files());
             if !merged.conflicts.is_empty() {
                 return Err(EditorsError::Refused(format!(
-                    "{} has changed since: ask for the connection again",
+                    "{} has changed since: ask for it again",
                     running.name()
                 )));
             }

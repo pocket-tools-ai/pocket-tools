@@ -65,29 +65,16 @@
 
 	const current = $derived(waiting[0]);
 	const choice = $derived(current?.choice);
-	const undecided = $derived(targetsWith(choice, null));
-	const chosenBefore = $derived(chosenIn(choice));
+	const undecided = $derived(
+		(choice?.targets ?? [])
+			.filter(({ permission }) => permission === null)
+			.map(({ toolId }) => toolId),
+	);
+	const chosenBefore = $derived(choice?.answering ?? []);
 
 	let chosen = $state<string[]>([]);
 	let opened = $state(false);
 	let decision: string[] | undefined;
-
-	function targetsWith(
-		of: TargetChoice | undefined,
-		wanted: 'granted' | null,
-	): string[] {
-		const targets = of?.targets ?? [];
-		return targets
-			.filter(({ permission }) => permission === wanted)
-			.map(({ toolId }) => toolId);
-	}
-
-	function chosenIn(of: TargetChoice | undefined): string[] {
-		const granted = targetsWith(of, 'granted');
-		if (!of?.onlyOne) return granted;
-		if (of.preferred) return granted.filter(id => id === of.preferred);
-		return granted.length === 1 ? granted : [];
-	}
 
 	$effect(() => {
 		if (!current) {
@@ -144,11 +131,11 @@
 	function confirmChange(title: string, target: string): Promise<boolean> {
 		return new Promise(agreed => {
 			f7.dialog.confirm(
-				m.connection_confirm({
+				m.bridged_call_confirm({
 					title: escapeHtml(title),
 					target: escapeHtml(toolOf(target)?.name ?? ''),
 				}),
-				m.connection_confirm_title(),
+				m.bridged_call_confirm_title(),
 				() => agreed(true),
 				() => agreed(false),
 			);
@@ -176,9 +163,9 @@
 		if (!choice) return '';
 		const caller = { caller: choice.callerName };
 		return {
-			reads: m.connection_reads(caller),
-			adds: m.connection_adds(caller),
-			changes: m.connection_changes(caller),
+			reads: m.bridged_call_reads(caller),
+			adds: m.bridged_call_adds(caller),
+			changes: m.bridged_call_changes(caller),
 		}[choice.effect];
 	});
 </script>
@@ -189,7 +176,7 @@
 	swipeToClose
 	style="height: auto"
 	onSheetClosed={closed}
-	data-testid="connection-sheet"
+	data-testid="bridged-call-sheet"
 >
 	{#if choice}
 		<BlockTitle medium>{choice.title}</BlockTitle>
@@ -204,7 +191,7 @@
 					title={tool?.name}
 					checked={chosen.includes(target.toolId)}
 					onChange={() => toggle(target.toolId)}
-					data-testid="connection-target"
+					data-testid="bridged-call-target"
 				>
 					{#snippet media()}
 						{#if tool?.iconUrl}<img
@@ -215,7 +202,7 @@
 					{/snippet}
 					{#snippet after()}
 						{#if target.permission === null && chosenBefore.length > 0}
-							<Badge>{m.connection_new()}</Badge>
+							<Badge>{m.bridged_call_new()}</Badge>
 						{/if}
 					{/snippet}
 				</ListItem>
@@ -223,14 +210,14 @@
 		</List>
 		<BlockFooter>
 			{#if choice.effect !== 'reads'}
-				{m.connection_writes_hint()}
+				{m.bridged_call_writes_hint()}
 			{:else if chosen.length > 0}
-				{m.connection_reads_hint({
+				{m.bridged_call_reads_hint({
 					caller: choice.callerName,
 					target: chosenNames,
 				})}
 			{/if}
-			{#if choice.effect === 'changes'}{m.connection_changes_hint()}{/if}
+			{#if choice.effect === 'changes'}{m.bridged_call_changes_hint()}{/if}
 		</BlockFooter>
 		<Block>
 			<Button
@@ -239,27 +226,27 @@
 				fill
 				disabled={chosen.length === 0}
 				onClick={() => decide(chosen)}
-				data-testid="connection-allow"
+				data-testid="bridged-call-allow"
 			>
-				{undecided.length > 0 ? m.connection_allow() : m.connection_save()}
+				{undecided.length > 0 ? m.bridged_call_allow() : m.bridged_call_save()}
 			</Button>
 			{#if undecided.length > 0 && chosenBefore.length > 0}
 				<Button
 					round
 					large
 					onClick={() => decide(chosenBefore)}
-					data-testid="connection-leave"
+					data-testid="bridged-call-leave"
 				>
-					{m.connection_leave_as_it_was()}
+					{m.bridged_call_leave_as_it_was()}
 				</Button>
 			{:else}
 				<Button
 					round
 					large
 					onClick={() => decide([])}
-					data-testid="connection-refuse"
+					data-testid="bridged-call-refuse"
 				>
-					{m.connection_refuse()}
+					{m.bridged_call_refuse()}
 				</Button>
 			{/if}
 		</Block>

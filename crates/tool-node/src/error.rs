@@ -50,8 +50,6 @@ pub enum ToolNodeError {
     BlobTooLarge,
     #[error("the tool's blobs could not be kept or fetched: it is not an encrypted blob")]
     NotAnEncryptedBlob,
-    #[error("no other tool answers this")]
-    NoOtherToolAnswers,
     #[error(transparent)]
     Call(#[from] CallError),
     #[error(transparent)]

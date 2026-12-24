@@ -164,11 +164,7 @@ export const commands = {
 	 *  A call through the tool API: a method's name and its arguments, as the
 	 *  tool made it.
 	 */
-	toolCall: (target: Target, method: string, args: Value[], options?: InvokeOptions) => __TAURI_INVOKE<Value>("tool_call", { target, method, args }, options),
-	/**  `callOne` of the tool API. */
-	callOneTool: (target: Target, name: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<Value>("call_one_tool", { target, name, input }, options),
-	/**  `callAll` of the tool API. */
-	callAllTools: (target: Target, name: string, input: Value, options?: InvokeOptions) => __TAURI_INVOKE<Value>("call_all_tools", { target, name, input }, options),
+	toolCall: (origin: CallOrigin, method: string, args: Value[], options?: InvokeOptions) => __TAURI_INVOKE<Value>("tool_call", { origin, method, args }, options),
 	/**  Answers `PersonAsked`. */
 	answerPersonQuestion: (asked: number, yes: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_person_question", { asked, yes }, options),
 	/**
@@ -221,6 +217,12 @@ export type Begun = {
 	instructions: string,
 	opening: string,
 };
+
+/**
+ *  Where a call comes from: those of an open tool, of the draft on show in a
+ *  tool editor, or of the page a tool editor's check renders.
+ */
+export type CallOrigin = ({ tool: string }) & { editor?: never; render?: never } | ({ editor: string }) & { render?: never; tool?: never } | ({ render: string }) & { editor?: never; tool?: never };
 
 export type ChangeRequestInfo = {
 	hash: string,
@@ -287,7 +289,7 @@ export type Effect = "reads" | "adds" |
  *  A draft in the tool editor receives none: nobody else is there.
  */
 export type EphemeralEvent = {
-	target: Target,
+	origin: CallOrigin,
 	message: EphemeralMessage,
 };
 
@@ -349,7 +351,7 @@ export type Member = {
  *  change.
  */
 export type MembersChangedEvent = {
-	target: Target,
+	origin: CallOrigin,
 	topicId: string,
 };
 
@@ -364,7 +366,7 @@ export type NewOperations = {
 
 /**  What the UI hears when a log of a tool on show has new operations. */
 export type NewOperationsEvent = {
-	target: Target,
+	origin: CallOrigin,
 } & NewOperations;
 
 export type Op = {
@@ -421,12 +423,6 @@ export type PersonQuestion =
 /**  Whether `target` may do this now. */
 { kind: "confirmChange"; title: string; target: string };
 
-export type PossibleTarget = {
-	toolId: string,
-	/**  None until the person decides. */
-	permission: Permission | null,
-};
-
 /**  What the page showed once it had loaded and settled. */
 export type RenderReport = {
 	/**
@@ -467,11 +463,11 @@ export type ShownDraft = {
 	otherTools: ChangedTool[],
 };
 
-/**
- *  Whose calls these are: those of an open tool, of the draft on show in a
- *  tool editor, or of the page a tool editor's check renders.
- */
-export type Target = ({ tool: string }) & { editor?: never; render?: never } | ({ editor: string }) & { render?: never; tool?: never } | ({ render: string }) & { editor?: never; tool?: never };
+export type Target = {
+	toolId: string,
+	/**  None until the person decides. */
+	permission: Permission | null,
+};
 
 /**
  *  Who can answer a definition that `caller` calls, and what the person has
@@ -484,11 +480,11 @@ export type TargetChoice = {
 	definition: string,
 	title: string,
 	effect: Effect,
-	targets: PossibleTarget[],
+	targets: Target[],
 	/**  `callOne`: of those granted, only the preferred answers. */
 	onlyOne: boolean,
-	/**  It may be gone since. */
-	preferred: string | null,
+	/**  Those that answer as things are. */
+	answering: string[],
 };
 
 /**

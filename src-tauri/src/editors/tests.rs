@@ -12,6 +12,7 @@ use tool::{
     testing::{TestTool, definition},
 };
 use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
+use tool_store::OtherToolsCall;
 
 use super::{Asked, ChangedTool, Committed, EditorMode, Editors, EditorsError, Finished, OfDraft};
 use crate::tools::test_device::{
@@ -810,7 +811,11 @@ async fn items_of_others(
         OfDraft::Rendered => None,
     };
     let caller = editors.caller(&device.tools, editor, stand_in, person);
-    let answers = caller.await.unwrap().call_all("items", &json!({})).await;
+    let call = OtherToolsCall::CallAll {
+        name: "items".to_string(),
+        input: json!({}),
+    };
+    let answers = caller.await.unwrap().call(call).await;
     answers.unwrap()
 }
 

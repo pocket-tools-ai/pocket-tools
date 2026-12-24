@@ -32,7 +32,7 @@ use serde_json::{Value, json};
 use tokio::sync::{broadcast::error::RecvError, mpsc};
 use tool::BundleHash;
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
-use tool_store::{Call, HostCall, StoreEvent};
+use tool_store::{Call, HostCall, OtherToolsCall, StoreEvent};
 
 use crate::{AppState, NEEDS_THE_APP, ReadOnly, bundle_in, read_only};
 
@@ -141,6 +141,12 @@ async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
         Ok(value) => json!({ "kind": "result", "id": id, "value": value }),
         Err(error) => json!({ "kind": "result", "id": id, "error": error }),
     };
+    // Whoever looks has no other tools here.
+    match OtherToolsCall::parse(&call.method, &call.args) {
+        Some(Ok(call)) => return result(call.answered_by_nobody()),
+        Some(Err(refused)) => return result(Err(refused)),
+        None => {}
+    }
     let call = match Call::parse(&call.method, &call.args) {
         Ok(call) => call,
         Err(refused) => return result(Err(refused)),

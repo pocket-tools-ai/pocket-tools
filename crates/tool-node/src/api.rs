@@ -133,9 +133,6 @@ impl ToolNode {
                 let space = self.open_space(&topic_id)?;
                 json!(space.add_member(&key_bundle, access).await?)
             }
-            // A node is one tool's: whoever has several bridges the calls.
-            HostCall::CallOne { .. } => return Err(ToolNodeError::NoOtherToolAnswers),
-            HostCall::CallAll { .. } => json!([]),
             HostCall::RemoveMember { topic_id, member } => {
                 let space = self.open_space(&topic_id)?;
                 json!(space.remove_member(&member).await?)

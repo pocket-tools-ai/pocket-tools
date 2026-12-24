@@ -4,7 +4,7 @@
 use futures::future::BoxFuture;
 use serde_json::Value;
 use tool::mcp::ExposedDefinition;
-use tool_store::{Call, HostCall, call_definition};
+use tool_store::{Call, HostCall, OtherToolsCall, call_definition};
 
 use crate::{ToolNode, ToolNodeError};
 
@@ -12,8 +12,7 @@ use crate::{ToolNode, ToolNodeError};
 /// its own. A node is one tool's, and knows of no other. What fails is
 /// thrown in the code.
 pub trait BridgedCalls: Sync {
-    fn call_one(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, String>>;
-    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, String>>;
+    fn answer(&self, call: OtherToolsCall) -> BoxFuture<'_, Result<Value, String>>;
 }
 
 const STACK_BYTES: usize = 8 * 1024 * 1024;
@@ -61,22 +60,16 @@ impl ToolNode {
         bridged_calls: &dyn BridgedCalls,
     ) -> Result<(Value, Vec<HostCall>), ToolNodeError> {
         let runtime = tokio::runtime::Handle::current();
-        let read = |call: Call| match call {
-            Call::Host(HostCall::CallOne { name, input }) => {
-                runtime.block_on(bridged_calls.call_one(name, input))
-            }
-            Call::Host(HostCall::CallAll { name, input }) => {
-                runtime.block_on(bridged_calls.call_all(name, input))
-            }
-            call => runtime
-                .block_on(self.answer(call))
-                .map_err(|error| error.to_string()),
+        let read = |call: Call| {
+            let answered = runtime.block_on(self.answer(call));
+            answered.map_err(|error| error.to_string())
         };
+        let bridge = |call: OtherToolsCall| runtime.block_on(bridged_calls.answer(call));
         tokio::task::block_in_place(|| {
             std::thread::scope(|scope| {
                 let called = std::thread::Builder::new()
                     .stack_size(STACK_BYTES)
-                    .spawn_scoped(scope, || call_definition(definition, input, &read))
+                    .spawn_scoped(scope, || call_definition(definition, input, &read, &bridge))
                     .map_err(ToolNodeError::spawn)?
                     .join()
                     .unwrap_or_else(|panicked| std::panic::resume_unwind(panicked));

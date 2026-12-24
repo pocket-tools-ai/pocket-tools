@@ -139,7 +139,7 @@ answer.
 | Where | Its part |
 | --- | --- |
 | `crates/tool` | Definitions, their hash, and running their code: what it may call, and that what goes in and out fits |
-| `crates/tool-store` | The calls (`callOne`, `callAll`), and holding back the operations the code creates |
+| `crates/tool-store` | The calls themselves (`OtherToolsCall`), apart from those a store or a node answers, and holding back the operations the code creates |
 | `crates/tool-node` | Answering from the tool's data, and publishing |
 | `src-tauri/src/tools/bridged_calls.rs` | Everything between tools: who can answer, who may, and calls inside calls |
-| `src-tauri/src/asking_person.rs` | Asking the person at a window |
+| `src-tauri/src/asking_person.rs` | Asking the person at the window of the caller |
