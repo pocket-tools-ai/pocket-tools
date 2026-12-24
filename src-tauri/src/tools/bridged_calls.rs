@@ -169,7 +169,7 @@ impl Caller {
             return Err("it is already answering what led to this".into());
         }
         let tool = self.tools.get(target).await.map_err(as_text)?;
-        let Some(exposed) = tool.exposed_definition(&definition.hash) else {
+        let Some(handler) = tool.call_handler(&definition.hash) else {
             return Err("it no longer answers this".into());
         };
         let its_own_calls = Caller {
@@ -178,7 +178,7 @@ impl Caller {
             ..self.clone()
         };
         let answering = self.tools.with_node(tool.clone(), async |node| {
-            node.execute_call(exposed, input, &its_own_calls).await
+            node.execute_call(handler, input, &its_own_calls).await
         });
         // One that writes is never left halfway.
         let answered = if definition.is_read_only() {

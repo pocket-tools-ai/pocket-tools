@@ -15,7 +15,7 @@ use crate::{
         },
         lineage,
     },
-    mcp::{Definition, ExposedDefinition},
+    mcp::{CallHandler, Definition},
     sandbox::Script,
 };
 
@@ -34,7 +34,7 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
     let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
     add_notifications(files, &rules_files, &mut topic_types, &mut problems);
-    let exposed = exposed(files, &mut problems);
+    let call_handlers = call_handlers(files, &mut problems);
     let consumed = consumed(files, &mut problems);
     let mut history = BTreeMap::new();
     for (hash, earlier_files) in lineage::history(files, &mut problems) {
@@ -101,16 +101,16 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
         manifest,
         icon,
         bundle,
-        exposed,
+        call_handlers,
         consumed,
     })
 }
 
-fn exposed(
+fn call_handlers(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, ExposedDefinition> {
-    let mut exposed = BTreeMap::new();
+) -> BTreeMap<Name, CallHandler> {
+    let mut call_handlers = BTreeMap::new();
     let mut folders_by_definition = BTreeMap::new();
     for (name, exposed_files) in layout::exposed(files, problems) {
         let folder = format!("{EXPOSED_DIR}{name}");
@@ -134,9 +134,9 @@ fn exposed(
                 ProblemKind::DefinitionRepeated(earlier),
             ));
         }
-        exposed.insert(name, ExposedDefinition { definition, script });
+        call_handlers.insert(name, CallHandler { definition, script });
     }
-    exposed
+    call_handlers
 }
 
 fn consumed(

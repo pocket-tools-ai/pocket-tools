@@ -4,7 +4,7 @@ use crate::{
     DefinitionHash, Genesis, Icon, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle,
     TopicId,
     api::OtherToolsCall,
-    mcp::{Definition, ExposedDefinition},
+    mcp::{CallHandler, Definition},
     sandbox::Script,
 };
 
@@ -124,7 +124,7 @@ pub struct Tool {
     pub(crate) manifest: Manifest,
     pub(crate) icon: Icon,
     pub(crate) bundle: ToolBundle,
-    pub(crate) exposed: BTreeMap<Name, ExposedDefinition>,
+    pub(crate) call_handlers: BTreeMap<Name, CallHandler>,
     pub(crate) consumed: BTreeMap<Name, Definition>,
 }
 
@@ -276,14 +276,14 @@ impl Tool {
 
     /// What the person's other tools can call, by the name of its
     /// folder in `mcp/`.
-    pub fn exposed(&self) -> &BTreeMap<Name, ExposedDefinition> {
-        &self.exposed
+    pub fn call_handlers(&self) -> &BTreeMap<Name, CallHandler> {
+        &self.call_handlers
     }
 
-    pub fn exposed_definition(&self, definition: &DefinitionHash) -> Option<&ExposedDefinition> {
-        self.exposed
+    pub fn call_handler(&self, definition: &DefinitionHash) -> Option<&CallHandler> {
+        self.call_handlers
             .values()
-            .find(|exposed| exposed.definition.hash == *definition)
+            .find(|handler| handler.definition.hash == *definition)
     }
 
     /// What it calls on the person's other tools, by the name its code calls

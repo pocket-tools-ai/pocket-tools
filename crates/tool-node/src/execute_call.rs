@@ -5,7 +5,7 @@ use futures::future::BoxFuture;
 use serde_json::Value;
 use tool::{
     api::{Call, HostCall, OtherToolsCall},
-    mcp::{self, ExposedDefinition},
+    mcp::{self, CallHandler},
 };
 
 use crate::{ToolNode, ToolNodeError};
@@ -20,15 +20,15 @@ pub trait AnswerOtherToolsCalls: Sync {
 const STACK_BYTES: usize = 8 * 1024 * 1024;
 
 impl ToolNode {
-    /// Runs the code of `definition` on this tool's data and gives its
+    /// Runs the code of `handler` on this tool's data and gives its
     /// output, once what it writes is published, all of it or nothing.
     pub async fn execute_call(
         &self,
-        definition: &ExposedDefinition,
+        handler: &CallHandler,
         input: &Value,
         other_tools: &dyn AnswerOtherToolsCalls,
     ) -> Result<Value, ToolNodeError> {
-        let (output, create_operations) = self.run_code(definition, input, other_tools)?;
+        let (output, create_operations) = self.run_code(handler, input, other_tools)?;
         for create_operation in &create_operations {
             self.check(create_operation)?;
         }
@@ -43,7 +43,7 @@ impl ToolNode {
     /// which an ordinary thread has no stack for.
     fn run_code(
         &self,
-        definition: &ExposedDefinition,
+        handler: &CallHandler,
         input: &Value,
         other_tools: &dyn AnswerOtherToolsCalls,
     ) -> Result<(Value, Vec<HostCall>), ToolNodeError> {
@@ -58,7 +58,7 @@ impl ToolNode {
                 let called = std::thread::Builder::new()
                     .stack_size(STACK_BYTES)
                     .spawn_scoped(scope, || {
-                        mcp::execute_call(definition, input, &answer, &answer_other_tools)
+                        mcp::execute_call(handler, input, &answer, &answer_other_tools)
                     })
                     .map_err(ToolNodeError::spawn)?
                     .join()

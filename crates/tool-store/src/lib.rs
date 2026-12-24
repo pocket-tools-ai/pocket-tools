@@ -2,7 +2,7 @@
 //! handed to it, and it says what became valid, all of it as one stream of
 //! `StoreEvent`s.
 
-mod answer;
+mod answer_store_call;
 mod database;
 mod draft;
 mod ephemeral;

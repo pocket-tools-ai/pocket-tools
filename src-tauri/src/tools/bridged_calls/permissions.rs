@@ -98,7 +98,7 @@ impl Tools {
             }
             // One whose files no longer make a tool exposes nothing.
             let tool = self.get(tool_id).await;
-            if tool.is_ok_and(|tool| tool.exposed_definition(&definition.hash).is_some()) {
+            if tool.is_ok_and(|tool| tool.call_handler(&definition.hash).is_some()) {
                 targets.push(Target {
                     tool_id,
                     permission: decided.permissions.get(&tool_id).copied(),
