@@ -120,8 +120,8 @@ The page that calls it, by the name of its file in `external-functions/`:
 
 ```js
 import { callOne, callAll } from './__api.js';
-const answers = await callAll('planned-meals', { from, to });      // [{ tool: { id, name }, output }], or { tool, error } for one that failed
-const answer = await callOne('add-items', { items });              // { tool, output }; rejects if no tool answers: none can, or the person said no
+const results = await callAll('planned-meals', { from, to });      // [{ tool: { id, name }, output }], or { tool, error } for one that failed
+const { added } = await callOne('add-items', { items });           // what the function returns; rejects if it fails, and if no tool answers: none can, or the person said no
 ```
 
 The first time, the app asks the person which tools may answer, over the page. So call it when they open what needs it or tap for it, never in a loop, and show something sensible for `[]` and when `callOne` rejects. The answer is what the other tool has at that moment. What writes is called only with `callOne`, and only from the page.
