@@ -24,9 +24,10 @@ use tool_editor::{
     Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request, StandIn, StandInError,
     blank,
 };
+use tool_node::Writes;
 use tool_store::{Call, Database};
 
-use crate::tools::{EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
+use crate::tools::{Asking, EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -606,6 +607,26 @@ impl Editors {
         };
         self.discard(editor_id);
         Ok(finished)
+    }
+
+    /// The draft as it asks the person's other tools: for real, but for what
+    /// it would write.
+    pub async fn asking(&self, editor_id: &str, stand_in: OfDraft) -> Result<Asking, EditorsError> {
+        let session = self.session(editor_id)?;
+        let tool = match stand_in {
+            OfDraft::Shown => session.backend.lock().await.tool().clone(),
+            OfDraft::Rendered => {
+                let attempting = session.attempting()?;
+                let rendered = session.rendered(&attempting).await?;
+                let (_, copy) = rendered.as_ref().expect("it was just made");
+                copy.tool().clone()
+            }
+        };
+        Ok(Asking {
+            tool,
+            drafts: HashMap::new(),
+            writes: Writes::OnlyChecked,
+        })
     }
 
     /// Answers a call through the tool API, from the editor's stand-in

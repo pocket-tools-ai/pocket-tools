@@ -139,6 +139,11 @@ impl StandIn {
         })
     }
 
+    /// The draft as it runs here.
+    pub fn tool(&self) -> &Arc<Tool> {
+        self.store.tool()
+    }
+
     /// A blob the tool stored in the editor, and what it said it is.
     pub fn blob(&self, hash: &BlobHash) -> Option<(Vec<u8>, String)> {
         let blob = self.blobs.get(hash)?;
@@ -244,6 +249,9 @@ impl StandIn {
                 key_bundle,
                 access,
             } => json!(self.add_member(&topic_id, &key_bundle, access)?),
+            // What the person's other tools answer comes from the app.
+            HostCall::CallOne { .. } => Value::Null,
+            HostCall::CallAll { .. } => json!([]),
             HostCall::RemoveMember { topic_id, member } => {
                 let members = self.managed(&topic_id)?;
                 members.retain(|other| other.member != member);

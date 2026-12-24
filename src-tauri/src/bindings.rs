@@ -50,6 +50,9 @@ pub fn typed() -> Builder<Wry> {
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::tool_call,
+            commands::connections::call_other_tools,
+            commands::connections::tool_choices,
+            commands::connections::set_answerers,
             commands::notifications::here_in_tool,
         ])
         .events(collect_events![

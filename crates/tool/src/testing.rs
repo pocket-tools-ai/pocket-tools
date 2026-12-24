@@ -3,7 +3,21 @@
 
 use std::collections::BTreeMap;
 
+use serde_json::{Value, json};
+
 use crate::{Tool, ToolBundle, bundle::layout};
+
+/// A definition that takes and gives any object, titled as it is named.
+pub fn definition(name: &str, annotations: Value) -> Value {
+    json!({
+        "name": name,
+        "title": name,
+        "description": "For a test",
+        "inputSchema": { "type": "object" },
+        "outputSchema": { "type": "object" },
+        "annotations": annotations,
+    })
+}
 
 /// The files of a tool, as they are when nobody made it yet.
 #[derive(Clone, Debug)]
@@ -112,6 +126,16 @@ impl TestTool {
     /// What shows an operation as a notification.
     pub fn notify(self, topic_type: &str, op_type: &str, source: impl AsRef<[u8]>) -> Self {
         self.file(&format!("notifications/{topic_type}/{op_type}.js"), source)
+    }
+
+    /// A definition it answers, with this code.
+    pub fn answers(self, name: &str, definition: &Value, source: impl AsRef<[u8]>) -> Self {
+        self.file(&format!("mcp/{name}/tool.json"), definition.to_string())
+            .file(&format!("mcp/{name}/tool.js"), source)
+    }
+
+    pub fn asks(self, name: &str, definition: &Value) -> Self {
+        self.file(&format!("consumed-mcp/{name}.json"), definition.to_string())
     }
 
     pub fn scenarios(self, steps: impl AsRef<[u8]>) -> Self {

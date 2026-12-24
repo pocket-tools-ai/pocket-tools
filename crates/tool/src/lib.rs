@@ -5,6 +5,7 @@ mod checks;
 mod compile;
 mod icon;
 mod ids;
+pub mod mcp;
 mod operations;
 mod rules;
 #[cfg(any(test, feature = "testing"))]
@@ -23,8 +24,8 @@ pub use checks::playground::Playground;
 pub use compile::problems::{Problem, ProblemKind, ToolError};
 pub use icon::Icon;
 pub use ids::{
-    Author, BlobHash, BundleHash, GenesisNonce, LogId, NetworkId, OpHash, RulesHash, TopicId,
-    VersionHash,
+    Author, BlobHash, BundleHash, DefinitionHash, GenesisNonce, LogId, NetworkId, OpHash,
+    RulesHash, TopicId, VersionHash,
 };
 pub use operations::{
     notification::{BlobIcon, Conversation, LargeIcon, LetterTile, Notification, NotifyError},

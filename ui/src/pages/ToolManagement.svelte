@@ -19,9 +19,15 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import { type ChangeRequestInfo, commands } from '../lib/bindings';
+	import { chooseAnswerers } from '../lib/ConnectionSheet.svelte';
+	import {
+		type ChangeRequestInfo,
+		type Choice,
+		commands,
+	} from '../lib/bindings';
 	import { withPreloader } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
+	import { mutate } from '../lib/queries/client';
 	import { showEditor } from '../lib/show-editor';
 	import {
 		cloneTool,
@@ -44,6 +50,8 @@
 	const toolId = $derived(f7route.params.toolId);
 	const toolAbout = createQuery(() => toolQueries.about(toolId));
 	const changeRequests = createQuery(() => toolQueries.changeRequests(toolId));
+	const installed = createQuery(() => toolQueries.installed());
+	const choices = createQuery(() => toolQueries.choices(toolId));
 	const tool = $derived(toolAbout.data);
 	const requests = $derived(changeRequests.data);
 
@@ -82,6 +90,19 @@
 				]
 			: [],
 	);
+
+	function whoAnswers(choice: Choice) {
+		const names = choice.candidates
+			.filter(({ decision }) => decision === 'chosen')
+			.map(({ toolId: id }) => installed.data?.find(it => it.id === id)?.name);
+		return names.join(', ') || m.connections_none_chosen();
+	}
+
+	async function changeWhoAnswers(choice: Choice) {
+		const answerers = await chooseAnswerers(choice);
+		if (answerers)
+			await mutate(commands.setAnswerers(choice.question, answerers));
+	}
 
 	/** Opens the request in the tool editor, on the newest version. */
 	async function tryOut(request: ChangeRequestInfo) {
@@ -184,6 +205,22 @@
 					{/snippet}
 				</ListItem>
 			</List>
+		{/if}
+
+		{#if choices.data?.length}
+			<BlockTitle>{m.connections_title()}</BlockTitle>
+			<List mediaList insetIos strongIos dividersIos>
+				{#each choices.data as choice (JSON.stringify(choice.question))}
+					<ListItem
+						link="#"
+						title={choice.title}
+						text={whoAnswers(choice)}
+						data-testid="tool-manage-connection"
+						onClick={() => changeWhoAnswers(choice)}
+					/>
+				{/each}
+			</List>
+			<BlockFooter>{m.connections_hint()}</BlockFooter>
 		{/if}
 
 		<!-- Handlers go in as onClick: an onclick would also land on the list

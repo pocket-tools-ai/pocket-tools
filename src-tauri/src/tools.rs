@@ -1,5 +1,6 @@
 mod change_requests;
 mod cloning;
+mod connections;
 mod editing;
 mod networks;
 mod versions;
@@ -15,12 +16,13 @@ use tool::{Author, BlobHash, BundleError, Manifest, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
+pub use connections::{Asking, CallOutcome, Choice};
 pub use editing::EditOutcome;
 pub use networks::{ToolEvent, ToolSaid};
 pub use versions::CheckedTool;
 
 use crate::{
-    app_node::{AppNode, AppNodeError, PersonalOp, ToolRecord},
+    app_node::{Answerers, AppNode, AppNodeError, PersonalOp, Question, ToolRecord},
     changed::Changed,
     filesystem::FileSystem,
     sharing::SharingError,
@@ -106,6 +108,7 @@ pub struct ToolInfo {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     records: Vec<ToolRecord>,
+    answerers: HashMap<Question, Answerers>,
     heard: HashMap<NetworkId, Heard>,
 }
 
@@ -132,6 +135,13 @@ impl Snapshot {
             let tool_id = tool_id.network_id;
             if record(self, tool_id) != record(before, tool_id) {
                 tell(Changed::Tool { tool_id });
+            }
+        }
+        for question in self.answerers.keys().chain(before.answerers.keys()) {
+            if self.answerers.get(question) != before.answerers.get(question) {
+                tell(Changed::Tool {
+                    tool_id: question.asking,
+                });
             }
         }
         for &tool_id in self.heard.keys().chain(before.heard.keys()) {
@@ -271,6 +281,7 @@ impl Tools {
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             records: self.recorded(),
+            answerers: self.node.personal().borrow().answerers.clone(),
             heard: self.versions_heard.borrow().clone(),
         }
     }

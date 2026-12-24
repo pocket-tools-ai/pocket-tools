@@ -1,3 +1,4 @@
+mod answering;
 mod api;
 mod blobs;
 mod envelope;
@@ -16,6 +17,7 @@ pub mod testing;
 mod topics;
 mod versions;
 
+pub use answering::{AnswerError, AskingFailed, OtherTools, Writes};
 pub use blobs::{Blobs, ShownBlob, ToolBlobs, fetch_bundle_from_relay};
 pub(crate) use envelope::Envelope;
 pub use ephemeral::EphemeralMessage;

@@ -6,7 +6,7 @@ use std::{fmt, sync::Arc};
 
 use serde_json::{Map, Value};
 
-use crate::{OpHash, WrittenOp};
+use crate::{OpHash, WrittenOp, mcp::CallsFromCode};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -133,6 +133,19 @@ impl Script {
         limits: Limits,
     ) -> Result<Result<Value, SandboxError>, Unanswered> {
         quickjs::call(&self.bytecode, function, args, ctx_values, context, limits)
+    }
+
+    /// Calls `function(args, ctx)`, where `ctx` has these methods, answered
+    /// by `calls`.
+    pub(crate) fn call_with_methods(
+        &self,
+        function: &str,
+        args: &Value,
+        methods: &[&'static str],
+        calls: &dyn CallsFromCode,
+        limits: Limits,
+    ) -> Result<Value, SandboxError> {
+        quickjs::call_with_methods(&self.bytecode, function, args, methods, calls, limits)
     }
 }
 

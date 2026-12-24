@@ -135,6 +135,24 @@ function toBase64(bytes) {
 }
 
 /**
+ * Asks one of the person's other tools what `consumed-mcp/<name>.json`
+ * describes, and resolves with `{ tool: { id, name }, output }`, or `null` if
+ * none answers: no tool can, or the person lets none. The app asks them
+ * which one may the first time, over the tool, so this can take as long as
+ * they do. What answers is what that tool has on this device now: ask again
+ * for what changes. Rejects if the tool that answers fails.
+ */
+export const callOne = (name, input = {}) => call('callOne', name, input);
+
+/**
+ * Asks every one of the person's other tools that can answer and that they
+ * let, and resolves with `{ tool: { id, name }, output }[]`, with `error` in
+ * place of `output` for one that failed. Only for what reads: something that
+ * writes is asked with `callOne`.
+ */
+export const callAll = (name, input = {}) => call('callAll', name, input);
+
+/**
  * Resolves with the id of the person using the tool: the `author` of the
  * operations they write, and their `member` id in private topics. The app
  * keeps no names or photos; a tool that shows them keeps its own. `null`

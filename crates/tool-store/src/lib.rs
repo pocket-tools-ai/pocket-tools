@@ -2,6 +2,7 @@
 //! handed to it, and it says what became valid, all of it as one stream of
 //! `StoreEvent`s.
 
+mod answering;
 pub mod api;
 mod database;
 mod draft;
@@ -18,6 +19,7 @@ mod topics;
 mod unsigned;
 pub mod versions;
 
+pub use answering::{Ran, WantedOperation, run_answer};
 pub use api::{Call, HostCall, StoreCall};
 pub use database::Database;
 pub use ephemeral::{EphemeralBody, EphemeralRefusal, MAX_EPHEMERAL_BYTES};

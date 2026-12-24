@@ -126,5 +126,21 @@
 	"account_no_gateway": "Aquesta versió no fa eines parlant.",
 	"account_failed": "No s'ha pogut llegir el teu compte ({why}).",
 	"account_try_again": "Torna-ho a provar",
-	"plan_see_account": "El teu compte"
+	"plan_see_account": "El teu compte",
+	"connection_reads": "{asking} vol llegir això d'altres eines teves. Quines li poden respondre?",
+	"connection_adds": "{asking} vol afegir coses en una altra eina teva. En quina?",
+	"connection_changes": "{asking} vol canviar o esborrar coses d'una altra eina teva. De quina?",
+	"connection_reads_hint": "Si altres persones tenen {asking}, l'eina els podria ensenyar el que llegeixi.",
+	"connection_writes_hint": "Ho farà en nom teu, i ho veurà tothom qui tingui l'eina que triïs.",
+	"connection_changes_hint": "T'ho preguntarà cada vegada.",
+	"connection_new": "Nova",
+	"connection_allow": "Permet",
+	"connection_refuse": "No ho permetis",
+	"connection_leave_as_it_was": "Deixa-ho com estava",
+	"connection_save": "Desa",
+	"connection_confirm_title": "Ho permets ara?",
+	"connection_confirm": "«{title}» pot canviar o esborrar coses de {answering}.",
+	"connections_title": "Connexions",
+	"connections_none_chosen": "Cap eina",
+	"connections_hint": "El que aquesta eina demana a les altres. Toca'n una per canviar qui li respon."
 }

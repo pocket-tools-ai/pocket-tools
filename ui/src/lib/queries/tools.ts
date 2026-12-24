@@ -46,4 +46,11 @@ export const toolQueries = {
 			queryKey: keys.toolChangeRequests(toolId),
 			queryFn: () => commands.toolChangeRequests(toolId),
 		}),
+	choices: (toolId: string) =>
+		queryOptions({
+			queryKey: keys.toolChoices(toolId),
+			queryFn: () => commands.toolChoices(toolId),
+			// Which tools can answer changes with any of them.
+			staleTime: 0,
+		}),
 };

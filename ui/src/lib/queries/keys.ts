@@ -8,6 +8,7 @@ export const keys = {
 	toolVersions: (toolId: string) => ['tool', toolId, 'versions'] as const,
 	toolChangeRequests: (toolId: string) =>
 		['tool', toolId, 'changeRequests'] as const,
+	toolChoices: (toolId: string) => ['tool', toolId, 'choices'] as const,
 	draft: (editorId: string) => ['draft', editorId] as const,
 };
 

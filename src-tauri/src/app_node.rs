@@ -1,7 +1,11 @@
 //! The app's own node, running as long as the app does. It holds the
 //! personal space: what this person has, encrypted, with only them in it.
 
-use std::{collections::HashSet, path::Path, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+    time::Duration,
+};
 
 use p2panda::{
     Credentials,
@@ -15,7 +19,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, NetworkId};
+use tool::{BundleHash, DefinitionHash, NetworkId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -45,12 +49,45 @@ pub struct ToolRecord {
     pub bundle_hash: BundleHash,
 }
 
+/// What a tool asks of the person's other tools, which the person decides
+/// who answers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Question {
+    pub asking: NetworkId,
+    pub definition: DefinitionHash,
+    pub how_many: HowMany,
+}
+
+/// How many tools are asked: `callOne` or `callAll`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum HowMany {
+    One,
+    All,
+}
+
+/// The tools the person lets answer a question, and those they do not. One
+/// in neither appeared since.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Answerers {
+    pub chosen: Vec<NetworkId>,
+    pub turned_down: Vec<NetworkId>,
+}
+
 /// What can be published in the personal space.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum PersonalOp {
     ToolInstalled(ToolRecord),
-    ToolRemoved { network_id: NetworkId },
+    ToolRemoved {
+        network_id: NetworkId,
+    },
+    SetAnswerers {
+        question: Question,
+        answerers: Answerers,
+    },
 }
 
 /// What the personal space holds, after every operation so far.
@@ -58,6 +95,7 @@ pub enum PersonalOp {
 pub struct Personal {
     /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
+    pub answerers: HashMap<Question, Answerers>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
@@ -80,9 +118,19 @@ impl Personal {
                     None => self.tools.push(record),
                 }
             }
-            PersonalOp::ToolRemoved { network_id } => self
-                .tools
-                .retain(|installed| installed.network_id != network_id),
+            PersonalOp::ToolRemoved { network_id } => {
+                self.tools
+                    .retain(|installed| installed.network_id != network_id);
+                // Installed again, it asks again.
+                self.answerers
+                    .retain(|question, _| question.asking != network_id);
+            }
+            PersonalOp::SetAnswerers {
+                question,
+                answerers,
+            } => {
+                self.answerers.insert(question, answerers);
+            }
         }
         true
     }

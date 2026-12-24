@@ -155,6 +155,17 @@ export const commands = {
 	 */
 	toolCall: (target: Target, method: string, args: Value[], options?: InvokeOptions) => __TAURI_INVOKE<Value>("tool_call", { target, method, args }, options),
 	/**
+	 *  `callOne` and `callAll` of the tool API. `confirmed` once the person
+	 *  agreed to a `ConfirmationNeeded`: the interface says it, never the tool.
+	 */
+	callOtherTools: (target: Target, howMany: HowMany, name: string, input: Value, confirmed: boolean, options?: InvokeOptions) => __TAURI_INVOKE<CallOutcome>("call_other_tools", { target, howMany, name, input, confirmed }, options),
+	/**
+	 *  Who answers each thing the tool asked of others, as far as the person
+	 *  decided it.
+	 */
+	toolChoices: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<Choice[]>("tool_choices", { toolId }, options),
+	setAnswerers: (question: Question, answerers: Answerers, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_answerers", { question, answerers }, options),
+	/**
 	 *  Answers `WhereInToolAsked` from the page of the tool on screen, with
 	 *  where in the tool it is.
 	 */
@@ -174,6 +185,15 @@ export const events = {
 
 /* Types */
 export type Access = "read" | "write" | "manage";
+
+/**
+ *  The tools the person lets answer a question, and those they do not. One
+ *  in neither appeared since.
+ */
+export type Answerers = {
+	chosen: string[],
+	turnedDown: string[],
+};
 
 /**  Tells the UI to take what just arrived. */
 export type AppOpened = null;
@@ -196,6 +216,25 @@ export type Asked = { kind: "change"; request: string } | { kind: "question"; qu
 export type Begun = {
 	instructions: string,
 	opening: string,
+};
+
+/**  What a page's question came to. */
+export type CallOutcome = { kind: "answered"; value: Value } | 
+/**
+ *  The person has to choose who answers this question, asked by the
+ *  page or by the code that was answering it. Nothing was done: the
+ *  call can be made again.
+ */
+{ kind: "choiceNeeded"; choice: Choice } | 
+/**
+ *  The person has to agree that `answering` does this now. Nothing was
+ *  done yet.
+ */
+{ kind: "confirmationNeeded"; title: string; answering: string };
+
+export type Candidate = {
+	toolId: string,
+	decision: Decision,
 };
 
 export type ChangeRequestInfo = {
@@ -221,6 +260,16 @@ export type Checked = { kind: "pending"; pendingId: string; name: string; icon: 
 /**  Where in the tool the link points, to show it there. */
 route: string | null } | { kind: "alreadyInstalled"; toolId: string; route: string | null };
 
+/**  A question and who can answer it, as the person decides it. */
+export type Choice = {
+	question: Question,
+	askingName: string,
+	/**  What is asked, in the words of whoever made the tools. */
+	title: string,
+	effect: Effect,
+	candidates: Candidate[],
+};
+
 /**
  *  What a command fails with: what kind of failure, for the interface to
  *  act on, and its message, which it shows.
@@ -236,6 +285,8 @@ export type Committed = {
 	changed: boolean,
 };
 
+export type Decision = "undecided" | "chosen" | "turnedDown";
+
 /**  Whose draft an editor's is, which decides what being done makes of it. */
 export type EditorMode = 
 /**  A tool that begins here, from nothing. */
@@ -246,6 +297,11 @@ export type EditorMode =
 "suggesting" | 
 /**  A change request its author tries, to accept or decline. */
 "tryingRequest";
+
+/**  What answering does to the tool that answers. */
+export type Effect = "reads" | "adds" | 
+/**  It may also change or delete what is there. */
+"changes";
 
 /**
  *  What the UI hears for each short-lived message an open tool receives.
@@ -282,6 +338,9 @@ export type GoogleClient = {
 	id: string,
 	secret: string | null,
 };
+
+/**  How many tools are asked: `callOne` or `callAll`. */
+export type HowMany = "one" | "all";
 
 export type InstalledTool = {
 	id: string,
@@ -367,6 +426,16 @@ export type PageFinding = {
  *  it is not.
  */
 export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: never; nothingShowedIt?: never } | ({ didNotFinishWithin: number }) & { nothingShowedIt?: never; rendered?: never } | ({ nothingShowedIt: string }) & { didNotFinishWithin?: never; rendered?: never };
+
+/**
+ *  What a tool asks of the person's other tools, which the person decides
+ *  who answers.
+ */
+export type Question = {
+	asking: string,
+	definition: string,
+	howMany: HowMany,
+};
 
 /**  What the page showed once it had loaded and settled. */
 export type RenderReport = {
