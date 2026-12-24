@@ -3,15 +3,19 @@
 
 mod permissions;
 
-pub use permissions::BridgedCallPermissions;
+pub use permissions::{BridgedCallPermissions, PermissionsDecision, WhoAnswers};
 
 use std::{sync::Arc, time::Duration};
 
 use futures::future::BoxFuture;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use tool::{NetworkId, Tool, api::OtherToolsCall, mcp::Definition};
-use tool_node::AnswerOtherToolsCalls;
+use tool::{
+    NetworkId, Tool,
+    api::{AnswerFromTool, AnsweringTool, CallOutcome, CallToOtherTools},
+    mcp::Definition,
+};
+use tool_node::OtherTools;
 
 use super::Tools;
 
@@ -28,115 +32,145 @@ const ANSWER_LIMIT: Duration = Duration::from_secs(30);
     rename_all_fields = "camelCase"
 )]
 pub enum PausedFor {
-    /// Which tools may answer. Said with `set_bridged_call_permissions`, before
-    /// saying yes.
-    DecidePermissions { permissions: BridgedCallPermissions },
+    /// Which tools may answer: kept with `set_bridged_call_permissions`
+    /// before the call resumes.
+    DecidePermissions {
+        permissions: BridgedCallPermissions,
+        who_answers: WhoAnswers,
+        /// Those that would, as things are.
+        targets_that_answer: Vec<NetworkId>,
+    },
     /// Whether `target` may do this now.
     ConfirmChange { title: String, target: NetworkId },
 }
 
-/// The window showing the tool that calls, where the person decides.
-pub trait CallerWindow: Send + Sync {
-    /// Whether the call resumes: not if they close it without deciding.
-    fn pause_call(&self, paused_for: PausedFor) -> BoxFuture<'_, bool>;
+/// What a paused call goes on with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ResumedWith {
+    PermissionsDecided,
+    ChangeConfirmed,
+    ChangeRefused,
+    /// They closed it, or left.
+    NothingDecided,
+}
+
+/// Where the person sees the tool that calls, and decides.
+pub trait CallerScreen: Send + Sync {
+    fn pause_call(&self, paused_for: PausedFor) -> BoxFuture<'_, ResumedWith>;
 }
 
 /// A tool as it calls the others: from its page, or from the code of a
 /// definition as it answers another call.
 #[derive(Clone)]
-pub struct Caller {
+pub struct CallingTool {
     tools: Tools,
     tool: Arc<Tool>,
-    window: Arc<dyn CallerWindow>,
-    /// The tools that are answering down to this one: none for a page.
-    answering: Vec<NetworkId>,
+    screen: Arc<dyn CallerScreen>,
+    /// The tools called to get here, this one the last: none for a page.
+    call_chain: Vec<NetworkId>,
 }
 
-impl Caller {
-    pub fn page(tools: &Tools, tool: Arc<Tool>, window: Arc<dyn CallerWindow>) -> Self {
-        Caller {
+impl CallingTool {
+    pub fn from_page(tools: &Tools, tool: Arc<Tool>, screen: Arc<dyn CallerScreen>) -> Self {
+        CallingTool {
             tools: tools.clone(),
             tool,
-            window,
-            answering: Vec::new(),
+            screen,
+            call_chain: Vec::new(),
         }
     }
 
-    pub async fn call(&self, call: OtherToolsCall) -> Result<Value, String> {
+    pub async fn call(&self, call: CallToOtherTools) -> Result<Value, String> {
         let definition = self.tool.definition_called(&call)?;
-        if !definition.is_read_only() && !self.answering.is_empty() {
+        if !definition.is_read_only() && !self.call_chain.is_empty() {
             return Err("only a tool's page can call what writes".into());
         }
-        if self.answering.len() == MAX_DEPTH {
+        if self.call_chain.len() == MAX_DEPTH {
             return Err("too many tools call each other for this".into());
         }
+        let who_answers = match &call {
+            CallToOtherTools::CallOne { .. } => WhoAnswers::ThePreferred,
+            CallToOtherTools::CallAll { .. } => WhoAnswers::AllGranted,
+        };
+        let targets = self.targets_that_answer(definition, who_answers).await;
+        if targets.is_empty() {
+            return call.result_when_no_tool_answers();
+        }
         match &call {
-            OtherToolsCall::CallOne { input, .. } => self.call_one(definition, input).await,
-            OtherToolsCall::CallAll { input, .. } => self.call_all(definition, input).await,
+            CallToOtherTools::CallOne { input, .. } => {
+                self.call_one(targets[0], definition, input).await
+            }
+            CallToOtherTools::CallAll { input, .. } => {
+                self.call_all(&targets, definition, input).await
+            }
         }
     }
 
-    async fn call_one(&self, definition: &Definition, input: &Value) -> Result<Value, String> {
-        let permissions = self.permissions_once_decided(definition, true).await;
-        let answering = permissions
-            .map(|permissions| permissions.answering)
-            .unwrap_or_default();
-        let Some(&target) = answering.first() else {
-            return Err("no other tool answers this".into());
-        };
+    async fn call_one(
+        &self,
+        target: NetworkId,
+        definition: &Definition,
+        input: &Value,
+    ) -> Result<Value, String> {
         if definition.is_destructive() {
             self.confirm(definition, target).await?;
         }
-        let tool = self.tool_info(target).await?;
-        let output = self.bridge(target, definition, input).await?;
-        Ok(json!({ "tool": tool, "output": output }))
+        let tool = self.answering_tool(target).await?;
+        let output = self.execute_on_target(target, definition, input).await?;
+        let outcome = CallOutcome::Output(output);
+        Ok(json!(AnswerFromTool { tool, outcome }))
     }
 
-    async fn call_all(&self, definition: &Definition, input: &Value) -> Result<Value, String> {
-        let permissions = self.permissions_once_decided(definition, false).await;
+    async fn call_all(
+        &self,
+        targets: &[NetworkId],
+        definition: &Definition,
+        input: &Value,
+    ) -> Result<Value, String> {
         let mut answers = Vec::new();
-        for target in permissions
-            .map(|permissions| permissions.answering)
-            .unwrap_or_default()
-        {
-            let tool = self.tool_info(target).await?;
-            answers.push(match self.bridge(target, definition, input).await {
-                Ok(output) => json!({ "tool": tool, "output": output }),
-                Err(error) => json!({ "tool": tool, "error": error }),
-            });
+        for target in targets {
+            let tool = self.answering_tool(*target).await?;
+            let outcome = match self.execute_on_target(*target, definition, input).await {
+                Ok(output) => CallOutcome::Output(output),
+                Err(error) => CallOutcome::Error(error),
+            };
+            answers.push(AnswerFromTool { tool, outcome });
         }
         Ok(json!(answers))
     }
 
-    /// The permissions as the person leaves them, asked first if there is something
-    /// to decide; none if they close it without deciding. One question at a
-    /// time: what they say to one may settle the next.
-    async fn permissions_once_decided(
+    /// By the permissions as the person leaves them, asked first if there is
+    /// something to decide: none answers if they decide nothing.
+    async fn targets_that_answer(
         &self,
         definition: &Definition,
-        only_one: bool,
-    ) -> Option<BridgedCallPermissions> {
-        let permissions = self.permissions(definition, only_one).await;
-        if !self.tools.is_undecided(&permissions) {
-            return Some(permissions);
+        who_answers: WhoAnswers,
+    ) -> Vec<NetworkId> {
+        let permissions = self.permissions(definition).await;
+        if !permissions.has_something_to_decide(who_answers) {
+            return permissions.targets_that_answer(who_answers);
         }
-        let _paused = self.tools.bridged_call_paused.lock().await;
-        let permissions = self.permissions(definition, only_one).await;
-        if !self.tools.is_undecided(&permissions) {
-            return Some(permissions);
+        // What they say to the one before may settle this one.
+        let _asking = self.tools.one_question_at_a_time.lock().await;
+        let permissions = self.permissions(definition).await;
+        if !permissions.has_something_to_decide(who_answers) {
+            return permissions.targets_that_answer(who_answers);
         }
-        let paused_for = PausedFor::DecidePermissions { permissions };
-        if !self.window.pause_call(paused_for).await {
-            return None;
+        let paused_for = PausedFor::DecidePermissions {
+            targets_that_answer: permissions.targets_that_answer(who_answers),
+            permissions,
+            who_answers,
+        };
+        if self.screen.pause_call(paused_for).await != ResumedWith::PermissionsDecided {
+            return Vec::new();
         }
-        Some(self.permissions(definition, only_one).await)
+        let permissions = self.permissions(definition).await;
+        permissions.targets_that_answer(who_answers)
     }
 
-    async fn permissions(&self, definition: &Definition, only_one: bool) -> BridgedCallPermissions {
-        let tools = &self.tools;
-        tools
-            .permissions_of_call(&self.tool, definition, only_one)
-            .await
+    async fn permissions(&self, definition: &Definition) -> BridgedCallPermissions {
+        self.tools.permissions_of_call(&self.tool, definition).await
     }
 
     async fn confirm(&self, definition: &Definition, target: NetworkId) -> Result<(), String> {
@@ -144,50 +178,51 @@ impl Caller {
             title: definition.title.clone(),
             target,
         };
-        let _paused = self.tools.bridged_call_paused.lock().await;
-        if !self.window.pause_call(paused_for).await {
+        let _asking = self.tools.one_question_at_a_time.lock().await;
+        if self.screen.pause_call(paused_for).await != ResumedWith::ChangeConfirmed {
             return Err("the person did not allow it".into());
         }
         Ok(())
     }
 
-    /// What the caller hears of the tool that answers.
-    async fn tool_info(&self, target: NetworkId) -> Result<Value, String> {
+    async fn answering_tool(&self, target: NetworkId) -> Result<AnsweringTool, String> {
         let tool = self.tools.get(target).await.map_err(as_text)?;
-        Ok(json!({ "id": target, "name": tool.name() }))
+        Ok(AnsweringTool {
+            id: target,
+            name: tool.name().to_string(),
+        })
     }
 
-    /// Has `target` answer, and gives its output.
-    async fn bridge(
+    async fn execute_on_target(
         &self,
         target: NetworkId,
         definition: &Definition,
         input: &Value,
     ) -> Result<Value, String> {
         // One waiting for itself would never answer.
-        if self.answering.contains(&target) {
+        if self.call_chain.contains(&target) {
             return Err("it is already answering what led to this".into());
         }
         let tool = self.tools.get(target).await.map_err(as_text)?;
         let Some(handler) = tool.call_handler(&definition.hash) else {
             return Err("it no longer answers this".into());
         };
-        let its_own_calls = Caller {
+        let target_as_it_calls = CallingTool {
             tool: tool.clone(),
-            answering: [self.answering.as_slice(), &[target]].concat(),
+            call_chain: [self.call_chain.as_slice(), &[target]].concat(),
             ..self.clone()
         };
-        let answering = self.tools.with_node(tool.clone(), async |node| {
-            node.execute_call(handler, input, &its_own_calls).await
+        let executing = self.tools.with_node(tool.clone(), async |node| {
+            node.execute_call(handler, input, &target_as_it_calls).await
         });
         // One that writes is never left halfway.
-        let answered = if definition.is_read_only() {
-            let answered = tokio::time::timeout(ANSWER_LIMIT, answering).await;
-            answered.map_err(|_| "it took too long to answer")?
+        let executed = if definition.is_read_only() {
+            let executed = tokio::time::timeout(ANSWER_LIMIT, executing).await;
+            executed.map_err(|_| "it took too long to answer")?
         } else {
-            answering.await
+            executing.await
         };
-        answered.map_err(as_text)?.map_err(as_text)
+        executed.map_err(as_text)?.map_err(as_text)
     }
 }
 
@@ -195,8 +230,8 @@ fn as_text(error: impl std::error::Error) -> String {
     error.to_string()
 }
 
-impl AnswerOtherToolsCalls for Caller {
-    fn answer(&self, call: OtherToolsCall) -> BoxFuture<'_, Result<Value, String>> {
+impl OtherTools for CallingTool {
+    fn call(&self, call: CallToOtherTools) -> BoxFuture<'_, Result<Value, String>> {
         Box::pin(self.call(call))
     }
 }

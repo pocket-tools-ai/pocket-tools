@@ -4,7 +4,7 @@
 //! app, and only then is the call refused.
 
 use serde_json::{Value, json};
-use tool::api::{Call, HostCall};
+use tool::api::{HostCall, NodeCall};
 
 /// What the tool hears when a call it made needed the app.
 pub const NEEDS_THE_APP: &str = "This needs the Eines de Butxaca app";
@@ -12,7 +12,7 @@ pub const NEEDS_THE_APP: &str = "This needs the Eines de Butxaca app";
 #[derive(Debug, PartialEq)]
 pub enum ReadOnly {
     /// The node answers it, as it would in the app.
-    Ask(Call),
+    Ask(NodeCall),
     /// Answered as it is for nobody in particular.
     Answer(Value),
     /// It would write: only the app can.
@@ -20,15 +20,15 @@ pub enum ReadOnly {
 }
 
 /// How the viewer takes a call.
-pub fn read_only(call: Call) -> ReadOnly {
+pub fn read_only(call: NodeCall) -> ReadOnly {
     let host = match call {
-        Call::Store(_) => return ReadOnly::Ask(call),
-        Call::Host(host) => host,
+        NodeCall::Store(_) => return ReadOnly::Ask(call),
+        NodeCall::Host(host) => host,
     };
     match host {
         // Subscribing to a topic in the open only reads it: a private type
         // is refused by the store.
-        HostCall::Topic { .. } | HostCall::Manifest {} => ReadOnly::Ask(Call::Host(host)),
+        HostCall::Topic { .. } | HostCall::Manifest {} => ReadOnly::Ask(NodeCall::Host(host)),
         // Whoever looks is nobody the tool knows, and in no private topic.
         HostCall::Me {} => ReadOnly::Answer(Value::Null),
         HostCall::GetMembers { .. } => ReadOnly::Answer(json!([])),
@@ -47,13 +47,18 @@ pub fn read_only(call: Call) -> ReadOnly {
 
 #[cfg(test)]
 mod tests {
+    use tool::api::ApiCall;
+
     use super::*;
 
     const TOPIC: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
     const MEMBER: &str = "00000000000000000000000000000000000000000000000000000000000000bb";
 
     fn taken(method: &str, args: &[Value]) -> ReadOnly {
-        read_only(Call::parse(method, args).expect("a call the API has"))
+        match ApiCall::parse(method, args) {
+            Ok(ApiCall::ToNode(call)) => read_only(call),
+            other => panic!("{method} is not for the node: {other:?}"),
+        }
     }
 
     #[test]

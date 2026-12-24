@@ -1,7 +1,7 @@
-//! Which tools may answer a bridged call, and which does when only one
-//! should: what the person decided, among those that can.
+//! Which tools can answer a bridged call, and what the person decided of
+//! each.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tool::{DefinitionHash, NetworkId, Tool, mcp::Definition};
 
 use crate::{
@@ -10,7 +10,7 @@ use crate::{
 };
 
 /// Who can answer a definition that `caller` calls, and what the person has
-/// said of each.
+/// decided of each.
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BridgedCallPermissions {
@@ -22,10 +22,40 @@ pub struct BridgedCallPermissions {
     /// Whether it may change or delete what is there, not only add to it.
     pub destructive: bool,
     pub targets: Vec<Target>,
-    /// `callOne`: of those granted, only the preferred answers.
-    pub only_one: bool,
-    /// Those that answer as things are.
-    pub answering: Vec<NetworkId>,
+    /// The one that answers when only one should. It may be one that can't
+    /// any more.
+    pub preferred: Option<NetworkId>,
+    /// Whether one that can't answer any more was granted.
+    #[serde(skip)]
+    granted_is_gone: bool,
+}
+
+/// Of the targets granted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum WhoAnswers {
+    /// To `callOne`.
+    ThePreferred,
+    /// To `callAll`.
+    AllGranted,
+}
+
+/// What the person decides of the targets they are shown.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, specta::Type)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum PermissionsDecision {
+    /// These are granted and the others denied.
+    Grant {
+        targets: Vec<NetworkId>,
+        preferred: Option<NetworkId>,
+    },
+    /// This one answers when only one should. It takes no permission from
+    /// those that have it.
+    Prefer { target: NetworkId },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -36,38 +66,35 @@ pub struct Target {
     pub permission: Option<Permission>,
 }
 
-/// Which of `targets` answer.
-fn answering(targets: &[Target], decided: &DecidedPermissions, only_one: bool) -> Vec<NetworkId> {
-    let granted = |target: &&Target| target.permission == Some(Permission::Granted);
-    let granted: Vec<NetworkId> = targets
-        .iter()
-        .filter(granted)
-        .map(|target| target.tool_id)
-        .collect();
-    if !only_one {
-        return granted;
+impl BridgedCallPermissions {
+    pub(super) fn targets_that_answer(&self, who_answers: WhoAnswers) -> Vec<NetworkId> {
+        let is_granted = |target: &&Target| target.permission == Some(Permission::Granted);
+        let granted = self.targets.iter().filter(is_granted);
+        let granted: Vec<NetworkId> = granted.map(|target| target.tool_id).collect();
+        match (who_answers, self.preferred) {
+            (WhoAnswers::AllGranted, _) => granted,
+            // When it can't any more, no other takes its place unasked.
+            (WhoAnswers::ThePreferred, Some(preferred)) if granted.contains(&preferred) => {
+                vec![preferred]
+            }
+            (WhoAnswers::ThePreferred, None) if granted.len() == 1 => granted,
+            (WhoAnswers::ThePreferred, _) => Vec::new(),
+        }
     }
-    match decided.preferred {
-        // When it can't any more, no other takes its place unasked.
-        Some(preferred) if granted.contains(&preferred) => vec![preferred],
-        None if granted.len() == 1 => granted,
-        _ => Vec::new(),
+
+    /// A target they decided nothing of, or who answers when none does
+    /// though they granted some.
+    pub(super) fn has_something_to_decide(&self, who_answers: WhoAnswers) -> bool {
+        let is_undecided = |target: &Target| target.permission.is_none();
+        let is_granted = |target: &Target| target.permission == Some(Permission::Granted);
+        let granted_some = self.granted_is_gone || self.targets.iter().any(is_granted);
+        let none_answers = self.targets_that_answer(who_answers).is_empty();
+        !self.targets.is_empty()
+            && (self.targets.iter().any(is_undecided) || (none_answers && granted_some))
     }
 }
 
 impl Tools {
-    /// Whether there is something for the person to decide: a target they
-    /// said nothing of, or who answers when none does though they granted
-    /// some.
-    pub(super) fn is_undecided(&self, permissions: &BridgedCallPermissions) -> bool {
-        let BridgedCallPermissions { targets, .. } = permissions;
-        if targets.is_empty() || targets.iter().any(|target| target.permission.is_none()) {
-            return !targets.is_empty();
-        }
-        let decided = self.decided_permissions(permissions.caller, permissions.definition);
-        permissions.answering.is_empty() && decided.granted().next().is_some()
-    }
-
     fn decided_permissions(
         &self,
         caller: NetworkId,
@@ -86,7 +113,6 @@ impl Tools {
         &self,
         caller: &Tool,
         definition: &Definition,
-        only_one: bool,
     ) -> BridgedCallPermissions {
         let caller_id = caller.network_id();
         let decided = self.decided_permissions(caller_id, definition.hash);
@@ -112,9 +138,11 @@ impl Tools {
             title: definition.title.clone(),
             read_only: definition.is_read_only(),
             destructive: definition.is_destructive(),
-            answering: answering(&targets, &decided, only_one),
+            preferred: decided.preferred,
+            granted_is_gone: decided
+                .granted()
+                .any(|granted| targets.iter().all(|target| target.tool_id != granted)),
             targets,
-            only_one,
         }
     }
 
@@ -126,58 +154,58 @@ impl Tools {
     ) -> Result<Vec<BridgedCallPermissions>, ToolsError> {
         let tool = self.get(tool_id).await?;
         let mut permissions_of_calls = Vec::new();
-        for definition in tool.consumed().values() {
+        for definition in tool.consumed_definitions().values() {
             let decided = self.decided_permissions(tool_id, definition.hash);
             if decided.permissions.is_empty() {
                 continue;
             }
-            let only_one = decided.preferred.is_some();
-            let permissions = self.permissions_of_call(&tool, definition, only_one);
+            let permissions = self.permissions_of_call(&tool, definition);
             permissions_of_calls.push(permissions.await);
         }
         Ok(permissions_of_calls)
     }
 
-    /// Keeps what the person chose among the targets they were shown.
+    /// Keeps what the person decided of the targets they were `shown`.
     pub async fn set_bridged_call_permissions(
         &self,
         caller: NetworkId,
         definition: DefinitionHash,
-        only_one: bool,
-        chosen: Vec<NetworkId>,
-        not_chosen: Vec<NetworkId>,
+        shown: Vec<NetworkId>,
+        decision: PermissionsDecision,
     ) -> Result<(), ToolsError> {
         let decided = self.decided_permissions(caller, definition);
-        let granted: Vec<_> = decided.granted().collect();
-        let denied = if chosen.is_empty() {
-            // Also those gone, or they would be asked about again.
-            [not_chosen, granted].concat()
-        } else if only_one {
-            // Choosing which answers takes no permission from another.
-            let undecided = not_chosen.into_iter();
-            undecided.filter(|it| !granted.contains(it)).collect()
-        } else {
-            not_chosen
+        let (granted, denied, preferred) = match decision {
+            PermissionsDecision::Prefer { target } => {
+                let is_undecided = |shown: &NetworkId| !decided.permissions.contains_key(shown);
+                let others = shown.into_iter().filter(|shown| *shown != target);
+                let denied: Vec<_> = others.filter(is_undecided).collect();
+                (vec![target], denied, Some(target))
+            }
+            PermissionsDecision::Grant { targets, preferred } => {
+                let mut denied = shown;
+                if targets.is_empty() {
+                    // Also those gone, or they would be asked about again.
+                    denied.extend(decided.granted());
+                }
+                denied.retain(|denied| !targets.contains(denied));
+                (targets, denied, preferred)
+            }
         };
         let call = |target| BridgedCall {
             caller,
             definition,
             target,
         };
-        for target in denied {
-            self.node
-                .publish(PersonalOp::DenyBridgedCallPermission(call(target)))
-                .await?;
-        }
-        for target in chosen {
-            self.node
-                .publish(PersonalOp::GrantBridgedCallPermission(call(target)))
-                .await?;
-            if only_one {
-                self.node
-                    .publish(PersonalOp::SetPreferredBridgedCallTarget(call(target)))
-                    .await?;
-            }
+        let deny = denied
+            .into_iter()
+            .map(|target| PersonalOp::DenyBridgedCallPermission(call(target)));
+        let grant = granted
+            .into_iter()
+            .map(|target| PersonalOp::GrantBridgedCallPermission(call(target)));
+        let prefer =
+            preferred.map(|target| PersonalOp::SetPreferredBridgedCallTarget(call(target)));
+        for operation in deny.chain(grant).chain(prefer) {
+            self.node.publish(operation).await?;
         }
         Ok(())
     }

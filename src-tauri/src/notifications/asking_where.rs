@@ -8,7 +8,7 @@ use serde::Serialize;
 use tauri::{AppHandle, WebviewWindow};
 use tool::NetworkId;
 
-use crate::window_requests::WindowRequests;
+use crate::pending_questions::PendingQuestions;
 
 /// Only a page of the tool the person can see answers: past this, nobody
 /// is looking at the tool, and the notification shows.
@@ -16,7 +16,7 @@ const ANSWERED_WITHIN: Duration = Duration::from_millis(500);
 
 /// Answered with the route on screen.
 #[derive(Default)]
-pub struct AskingWhere(pub WindowRequests<String>);
+pub struct AskingWhere(pub PendingQuestions<String>);
 
 /// The window is asked where in `tool_id` the person is, and answers with
 /// `here_in_tool` and the same `asked`.

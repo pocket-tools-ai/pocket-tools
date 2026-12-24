@@ -4,12 +4,15 @@
 mod calls;
 
 pub use calls::{
-    Base64, Call, CreateOperationOptions, HostCall, OtherToolsCall, StoreBlobOptions, StoreCall,
+    ApiCall, Base64, CallToOtherTools, CreateOperationOptions, HostCall, NodeCall,
+    StoreBlobOptions, StoreCall,
 };
 
 use serde::{Deserialize, Serialize};
 
-use crate::{Author, BlobHash, LogId, Op, TopicId};
+use serde_json::Value;
+
+use crate::{Author, BlobHash, LogId, NetworkId, Op, TopicId};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -88,3 +91,25 @@ pub struct Member {
     "the blob {0} was not stored for this private topic: store it with storeBlob(bytes, mime, {{ topic }})"
 )]
 pub struct NotStoredForPrivateTopic(pub BlobHash);
+
+/// What `callOne` gives, and `callAll` for each tool.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct AnswerFromTool {
+    pub tool: AnsweringTool,
+    #[serde(flatten)]
+    pub outcome: CallOutcome,
+}
+
+/// What a tool is told of the one that answers it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct AnsweringTool {
+    pub id: NetworkId,
+    pub name: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CallOutcome {
+    Output(Value),
+    Error(String),
+}

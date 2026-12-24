@@ -22,7 +22,7 @@ pub(crate) use envelope::Envelope;
 pub use ephemeral::EphemeralMessage;
 pub use error::ToolNodeError;
 pub use events::{NodeEvent, NodeEvents};
-pub use execute_call::AnswerOtherToolsCalls;
+pub use execute_call::OtherTools;
 pub use node::{ToolNode, ToolNodeConfig, subscribed_topics_in};
 pub use p2panda::{Credentials, RelayUrl};
 pub use p2panda_ids::author;

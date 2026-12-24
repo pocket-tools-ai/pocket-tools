@@ -31,7 +31,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::{broadcast::error::RecvError, mpsc};
 use tool::BundleHash;
-use tool::api::{Call, HostCall, OtherToolsCall};
+use tool::api::{ApiCall, HostCall, NodeCall};
 use tool_node::{NodeEvent, NodeEvents, ToolNode};
 use tool_store::StoreEvent;
 
@@ -142,14 +142,10 @@ async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
         Ok(value) => json!({ "kind": "result", "id": id, "value": value }),
         Err(error) => json!({ "kind": "result", "id": id, "error": error }),
     };
-    // Whoever looks has no other tools here.
-    match OtherToolsCall::parse(&call.method, &call.args) {
-        Some(Ok(call)) => return result(call.answered_by_nobody()),
-        Some(Err(refused)) => return result(Err(refused)),
-        None => {}
-    }
-    let call = match Call::parse(&call.method, &call.args) {
-        Ok(call) => call,
+    let call = match ApiCall::parse(&call.method, &call.args) {
+        Ok(ApiCall::ToNode(call)) => call,
+        // Whoever looks has no other tools here.
+        Ok(ApiCall::ToOtherTools(call)) => return result(call.result_when_no_tool_answers()),
         Err(refused) => return result(Err(refused)),
     };
     let call = match read_only(call) {
@@ -159,7 +155,7 @@ async fn answer(node: &ToolNode, call: ToolCall, topics: &PageTopics) -> Value {
             return json!({ "kind": "result", "id": id, "needsApp": true, "error": NEEDS_THE_APP });
         }
     };
-    if let Call::Host(HostCall::Topic { topic_type, key }) = &call
+    if let NodeCall::Host(HostCall::Topic { topic_type, key }) = &call
         && let Err(refused) = topics.open(topic_type, key)
     {
         return result(Err(refused));

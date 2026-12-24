@@ -1,43 +1,33 @@
-//! Bridged calls that wait for the person, each at the window of the tool
+//! Bridged calls that wait for the person, each at the screen of the tool
 //! that calls.
-
-use std::sync::Arc;
 
 use futures::future::BoxFuture;
 use serde::Serialize;
-use tauri::{AppHandle, Manager, WebviewWindow, WindowEvent};
+use tauri::{Manager, WebviewWindow, WindowEvent};
 
 use crate::{
-    tools::{CallerWindow, PausedFor},
-    window_requests::WindowRequests,
+    pending_questions::PendingQuestions,
+    tools::{CallerScreen, PausedFor, ResumedWith},
 };
 
-/// Each with whether it resumes, once the person decides.
 #[derive(Default)]
-pub struct PausedBridgedCalls(pub WindowRequests<bool>);
+pub struct PausedBridgedCalls(PendingQuestions<ResumedWith>);
 
-/// The window ends the pause with `resume_bridged_call` or
-/// `cancel_bridged_call`.
+impl PausedBridgedCalls {
+    pub fn resume(&self, pause_id: u32, resumed_with: ResumedWith) {
+        self.0.answer(pause_id, resumed_with);
+    }
+}
+
+/// The interface ends the pause with `resume_bridged_call`.
 #[derive(Serialize, Clone, specta::Type, tauri_specta::Event)]
 #[serde(rename_all = "camelCase")]
 pub struct BridgedCallPaused {
-    pub call_id: u32,
+    pub pause_id: u32,
     pub paused_for: PausedFor,
 }
 
-struct OpenWindow {
-    app: AppHandle,
-    label: String,
-}
-
-pub fn caller_window(window: &WebviewWindow) -> Arc<dyn CallerWindow> {
-    Arc::new(OpenWindow {
-        app: window.app_handle().clone(),
-        label: window.label().to_string(),
-    })
-}
-
-/// For every window: the calls paused at one that is gone don't resume.
+/// For every window: nothing more is decided in one that is gone.
 pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     if matches!(event, WindowEvent::Destroyed) {
         let PausedBridgedCalls(paused) = &*window.state::<PausedBridgedCalls>();
@@ -45,15 +35,17 @@ pub fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
     }
 }
 
-impl CallerWindow for OpenWindow {
-    fn pause_call(&self, paused_for: PausedFor) -> BoxFuture<'_, bool> {
+impl CallerScreen for WebviewWindow {
+    fn pause_call(&self, paused_for: PausedFor) -> BoxFuture<'_, ResumedWith> {
         Box::pin(async move {
-            let PausedBridgedCalls(paused) = &*self.app.state::<PausedBridgedCalls>();
-            let resumes = paused.ask(&self.app, &self.label, |call_id| BridgedCallPaused {
-                call_id,
-                paused_for,
+            let PausedBridgedCalls(paused) = &*self.state::<PausedBridgedCalls>();
+            let resumed = paused.ask(self.app_handle(), self.label(), |pause_id| {
+                BridgedCallPaused {
+                    pause_id,
+                    paused_for,
+                }
             });
-            resumes.await.unwrap_or(false)
+            resumed.await.unwrap_or(ResumedWith::NothingDecided)
         })
     }
 }

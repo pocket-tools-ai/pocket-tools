@@ -16,15 +16,15 @@ fn reads(name: &str) -> Value {
     definition(name, json!({ "readOnlyHint": true }))
 }
 
-impl Caller {
+impl CallingTool {
     async fn call_one_named(&self, name: &str, input: &Value) -> Result<Value, String> {
         let (name, input) = (name.to_string(), input.clone());
-        self.call(OtherToolsCall::CallOne { name, input }).await
+        self.call(CallToOtherTools::CallOne { name, input }).await
     }
 
     async fn call_all_named(&self, name: &str, input: &Value) -> Result<Value, String> {
         let (name, input) = (name.to_string(), input.clone());
-        self.call(OtherToolsCall::CallAll { name, input }).await
+        self.call(CallToOtherTools::CallAll { name, input }).await
     }
 }
 
@@ -72,6 +72,7 @@ struct Marta {
 enum Says {
     Only(Vec<NetworkId>),
     Yes,
+    No,
     /// Closes it without deciding.
     Nothing,
 }
@@ -93,24 +94,32 @@ impl Marta {
     fn permissions_of_calls(&self) -> Vec<BridgedCallPermissions> {
         let asked = std::mem::take(&mut *self.paused_for.lock().unwrap());
         let permissions_of_calls = asked.into_iter().map(|paused_for| match paused_for {
-            PausedFor::DecidePermissions { permissions } => permissions,
+            PausedFor::DecidePermissions { permissions, .. } => permissions,
             PausedFor::ConfirmChange { .. } => panic!("she was asked to confirm"),
         });
         permissions_of_calls.collect()
     }
 }
 
-impl CallerWindow for Marta {
-    fn pause_call(&self, paused_for: PausedFor) -> BoxFuture<'_, bool> {
+impl CallerScreen for Marta {
+    fn pause_call(&self, paused_for: PausedFor) -> BoxFuture<'_, ResumedWith> {
         Box::pin(async move {
             self.paused_for.lock().unwrap().push(paused_for.clone());
             let says = self.will_say.lock().unwrap().pop_front();
             match (says.expect("nobody expected a pause"), paused_for) {
-                (Says::Nothing, _) => false,
-                (Says::Yes, _) => true,
-                (Says::Only(chosen), PausedFor::DecidePermissions { permissions }) => {
-                    choose(&self.tools, &permissions, &chosen).await;
-                    true
+                (Says::Nothing, _) => ResumedWith::NothingDecided,
+                (Says::Yes, _) => ResumedWith::ChangeConfirmed,
+                (Says::No, _) => ResumedWith::ChangeRefused,
+                (
+                    Says::Only(chosen),
+                    PausedFor::DecidePermissions {
+                        permissions,
+                        who_answers,
+                        ..
+                    },
+                ) => {
+                    choose(&self.tools, &permissions, who_answers, chosen).await;
+                    ResumedWith::PermissionsDecided
                 }
                 (Says::Only(_), PausedFor::ConfirmChange { .. }) => {
                     panic!("there is nothing to choose")
@@ -120,24 +129,39 @@ impl CallerWindow for Marta {
     }
 }
 
-async fn choose(tools: &Tools, permissions: &BridgedCallPermissions, chosen: &[NetworkId]) {
-    let shown = permissions.targets.iter().map(|target| target.tool_id);
-    let (chosen, not_chosen) = shown.partition(|tool_id| chosen.contains(tool_id));
-    let BridgedCallPermissions {
-        caller,
-        definition,
-        only_one,
-        ..
-    } = *permissions;
+async fn choose(
+    tools: &Tools,
+    permissions: &BridgedCallPermissions,
+    who_answers: WhoAnswers,
+    chosen: Vec<NetworkId>,
+) {
+    let decision = match (who_answers, chosen.first()) {
+        (WhoAnswers::ThePreferred, Some(&target)) => PermissionsDecision::Prefer { target },
+        _ => PermissionsDecision::Grant {
+            targets: chosen,
+            preferred: None,
+        },
+    };
+    decide(tools, permissions, decision).await;
+}
+
+async fn decide(
+    tools: &Tools,
+    permissions: &BridgedCallPermissions,
+    decision: PermissionsDecision,
+) {
+    let targets = permissions.targets.iter();
+    let shown = targets.map(|target| target.tool_id).collect();
+    let (caller, definition) = (permissions.caller, permissions.definition);
     tools
-        .set_bridged_call_permissions(caller, definition, only_one, chosen, not_chosen)
+        .set_bridged_call_permissions(caller, definition, shown, decision)
         .await
         .unwrap();
 }
 
-async fn page(device: &Device, tool_id: NetworkId, marta: &Arc<Marta>) -> Caller {
+async fn page(device: &Device, tool_id: NetworkId, marta: &Arc<Marta>) -> CallingTool {
     let tool = device.tools.get(tool_id).await.unwrap();
-    Caller::page(&device.tools, tool, marta.clone())
+    CallingTool::from_page(&device.tools, tool, marta.clone())
 }
 
 fn answered_by(tool_id: NetworkId, name: &str, output: Value) -> Value {
@@ -214,6 +238,32 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
     let all = page.call_all_named("items", &json!({})).await.unwrap();
     assert_eq!(all.as_array().unwrap().len(), 2);
 
+    // Where permissions are managed both are there, and each can be denied
+    // alone.
+    let [permissions] = &device
+        .tools
+        .bridged_call_permissions(summary)
+        .await
+        .unwrap()[..]
+    else {
+        panic!("it consumes one definition");
+    };
+    let is_granted = |target: &permissions::Target| target.permission == Some(Permission::Granted);
+    assert!(permissions.targets.iter().all(is_granted));
+    assert_eq!(permissions.preferred, Some(viatge));
+    let without_compra = PermissionsDecision::Grant {
+        targets: vec![viatge],
+        preferred: Some(viatge),
+    };
+    decide(&device.tools, permissions, without_compra).await;
+    let all = page.call_all_named("items", &json!({})).await.unwrap();
+    assert_eq!(all.as_array().unwrap().len(), 1);
+    let both = PermissionsDecision::Grant {
+        targets: vec![compra, viatge],
+        preferred: Some(viatge),
+    };
+    decide(&device.tools, permissions, both).await;
+
     // The preferred one gone, no other takes its place unasked.
     device.tools.uninstall(viatge).await.unwrap();
     marta.will_say(Says::Nothing);
@@ -265,7 +315,7 @@ async fn she_is_asked_again_for_a_new_tool_and_when_none_granted_is_left() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn closing_the_paused_for_decides_nothing() {
+async fn closing_the_dialog_decides_nothing() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
     let summary = device.create(summary_of_items()).await;
@@ -409,7 +459,7 @@ async fn what_may_change_things_is_confirmed_each_time() {
     marta.will_say(Says::Only(vec![compra]));
     marta.will_say(Says::Yes);
     page.call_one_named("rename", &input).await.unwrap();
-    marta.will_say(Says::Nothing);
+    marta.will_say(Says::No);
     page.call_one_named("rename", &input).await.unwrap_err();
 
     assert_eq!(items(&device, compra).await.len(), 1);

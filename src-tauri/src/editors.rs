@@ -16,7 +16,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
-use tool::api::{Call, OtherToolsCall};
+use tool::api::{CallToOtherTools, NodeCall};
 use tool::{
     BundleHash, NetworkId, OpHash, Problem, Tool, ToolBundle,
     api::{Access, Member},
@@ -609,22 +609,22 @@ impl Editors {
         Ok(finished)
     }
 
-    /// Answers what the draft calls on other tools, which are never the
+    /// What the draft gets for calling other tools, which are never the
     /// person's.
-    pub async fn answer_other_tools(
+    pub async fn call_made_up_tool(
         &self,
         editor_id: &str,
         stand_in: OfDraft,
-        call: &OtherToolsCall,
+        call: &CallToOtherTools,
     ) -> Result<Value, EditorsError> {
         let session = self.session(editor_id)?;
         let answered = match stand_in {
-            OfDraft::Shown => session.backend.lock().await.answer_other_tools(call),
+            OfDraft::Shown => session.backend.lock().await.call_made_up_tool(call),
             OfDraft::Rendered => {
                 let attempting = session.attempting()?;
                 let rendered = session.rendered(&attempting).await?;
                 let (_, stand_in) = rendered.as_ref().expect("it was just made");
-                stand_in.answer_other_tools(call)
+                stand_in.call_made_up_tool(call)
             }
         };
         answered.map_err(EditorsError::Refused)
@@ -636,7 +636,7 @@ impl Editors {
         &self,
         editor_id: &str,
         stand_in: OfDraft,
-        call: Call,
+        call: NodeCall,
     ) -> Result<Answered, EditorsError> {
         let session = self.session(editor_id)?;
         let answered = match stand_in {

@@ -1,7 +1,7 @@
 //! A tool's calls answered from its network, and from its store.
 
 use serde_json::{Value, json};
-use tool::api::{Call, HostCall};
+use tool::api::{HostCall, NodeCall};
 use tool::{BlobHash, TopicId};
 use tool_store::{Database, StoreError, StoredBlob};
 
@@ -82,10 +82,10 @@ impl ToolNode {
     }
 
     /// Answers a call the tool makes through the tool API.
-    pub async fn answer(&self, call: Call) -> Result<Value, ToolNodeError> {
+    pub async fn answer(&self, call: NodeCall) -> Result<Value, ToolNodeError> {
         let call = match call {
-            Call::Store(call) => return Ok(self.store.answer_store_call(call)?),
-            Call::Host(call) => call,
+            NodeCall::Store(call) => return Ok(self.store.answer_store_call(call)?),
+            NodeCall::Host(call) => call,
         };
         Ok(match call {
             HostCall::Me {} => json!(self.author()),

@@ -12,6 +12,8 @@ carries the call across.
 - A **definition** is what can be called, written as an MCP tool: its name,
   title and description, the schemas of what goes in and what comes out, and
   whether it reads, adds or changes.
+- A **call handler** is a definition a tool exposes with the code that answers
+  it: a folder in `mcp/`.
 - A **bridged call** has a **caller**, a definition and a **target**.
 - The person **grants** or **denies** each one its permission, and prefers a
   target for when only one should answer.
@@ -102,7 +104,7 @@ something to decide:
 
 Closing the dialog decides nothing: no tool answers, and it does not come
 back until the tool is opened again. The decisions can be changed from the
-manage page of the caller.
+manage page of the caller, one by one, and which is preferred too.
 
 The dialog says that whoever has the caller could get to see what it reads:
 once data is inside a tool, nothing keeps its code from writing it where
@@ -113,11 +115,12 @@ others see it.
 A call always waits for the app: a page has a promise, and the code of a
 definition is inside a function of the app that has not returned, on a thread
 of its own. So a bridged call can be paused in the middle. The app tells the
-window showing the caller (`BridgedCallPaused`) what for: to decide the
-permissions, or to confirm a change. The window keeps what the person decides
-(`set_bridged_call_permissions`) and resumes the call (`resume_bridged_call`),
-which goes on from where it was. If they close the dialog, or the window, the
-call is cancelled (`cancel_bridged_call`).
+interface (`BridgedCallPaused`) what it is `PausedFor`: to decide the
+permissions, or to confirm a change. The interface opens the dialog, keeps
+the permissions the person decides (`set_bridged_call_permissions`), and says
+what the call is `ResumedWith` (`resume_bridged_call`). It goes on from where
+it was. If they close the dialog, or leave the tool, it is resumed with
+nothing decided, and no tool answers.
 
 One call is paused at a time: what the person decides for one may settle the
 next. The time they take counts for no limit.
@@ -142,13 +145,13 @@ person is asked nothing, and nothing is written.
 
 | Where | Its part |
 | --- | --- |
-| `crates/tool`, `api` | Every call a tool can make: `StoreCall`, `HostCall` and `OtherToolsCall` |
+| `crates/tool`, `api` | Every call a tool can make: `NodeCall`, for its own node, and `CallToOtherTools` |
 | `crates/tool`, `mcp` | Definitions, their hash, and executing a call: what its code may call, that what goes in and out fits, and holding back the operations it creates |
 | `crates/tool-node`, `execute_call` | Executing it on a tool's data, and publishing what it wrote |
 | `crates/tool-editor`, `stand_in` | The made-up answers a draft gets |
 | `src-tauri`, `tools/bridged_calls` | Carrying a call from one tool to another, and calls inside calls |
 | `src-tauri`, `tools/bridged_calls/permissions` | Which tools can answer, and which may |
-| `src-tauri`, `paused_bridged_calls` | Pausing a call at the window of the caller |
+| `src-tauri`, `paused_bridged_calls` | Pausing a call at the screen of the caller |
 
 `tool.json` is read with the `Tool` of `rmcp`, MCP's own library for Rust. The
 rest of that library is for talking to servers, which there are none of here.

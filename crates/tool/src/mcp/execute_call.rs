@@ -4,8 +4,8 @@ use serde_json::Value;
 
 use super::CallHandler;
 use crate::{
-    SandboxError, SchemaMismatch,
-    api::{Call, HostCall, OtherToolsCall},
+    SandboxError, SchemaMismatch, TopicId,
+    api::{ApiCall, CallToOtherTools, CreateOperationOptions, HostCall, NodeCall},
     sandbox::Limits,
 };
 
@@ -19,7 +19,8 @@ const LIMITS: Limits = Limits {
 /// More than the code of any tool should write at once.
 const MAX_OPERATIONS: usize = 100;
 
-const READING: [&str; 8] = [
+/// What the `ctx` of any definition has.
+const CTX_METHODS_THAT_READ: [&str; 8] = [
     "me",
     "topic",
     "listTopics",
@@ -41,57 +42,92 @@ pub enum CallError {
     Output(SchemaMismatch),
 }
 
-/// Runs the code of `handler` on `input`, with `answer` answering what
-/// it calls for its own tool and `answer_other_tools` what it calls on
-/// others: what they refuse is thrown in the code. Gives its output and each
-/// `createOperation` it made, which nobody has run yet: whoever executes the
-/// call runs all of them or none.
-pub fn execute_call(
-    handler: &CallHandler,
-    input: &Value,
-    answer: &dyn Fn(Call) -> Result<Value, String>,
-    answer_other_tools: &dyn Fn(OtherToolsCall) -> Result<Value, String>,
-) -> Result<(Value, Vec<HostCall>), CallError> {
-    let CallHandler { definition, script } = handler;
-    definition.input.check(input).map_err(CallError::Input)?;
-    let mut methods = READING.to_vec();
-    if !definition.is_read_only() {
-        methods.push(CREATE_OPERATION);
+/// What the code of a definition gave.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExecutedCall {
+    pub output: Value,
+    /// Nobody has created them yet: whoever executes the call creates all of
+    /// them or none.
+    pub operations_to_create: Vec<OperationToCreate>,
+}
+
+/// It names no blobs: the caller has none that this tool could read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OperationToCreate {
+    pub topic_id: TopicId,
+    pub op_type: String,
+    pub payload: Value,
+}
+
+impl From<OperationToCreate> for HostCall {
+    fn from(operation: OperationToCreate) -> Self {
+        HostCall::CreateOperation {
+            topic_id: operation.topic_id,
+            op_type: operation.op_type,
+            payload: operation.payload,
+            options: CreateOperationOptions::default(),
+        }
     }
-    let create_operations = RefCell::default();
-    let answer_method = |method: &str, args: Vec<Value>| {
-        if let Some(call) = OtherToolsCall::parse(method, &args) {
-            return answer_other_tools(call?);
+}
+
+impl CallHandler {
+    /// Runs the code on `input`. `node` answers what it calls on its own
+    /// node and `other_tools` what it calls on others: what they refuse is
+    /// thrown in the code.
+    pub fn execute(
+        &self,
+        input: &Value,
+        node: &dyn Fn(NodeCall) -> Result<Value, String>,
+        other_tools: &dyn Fn(CallToOtherTools) -> Result<Value, String>,
+    ) -> Result<ExecutedCall, CallError> {
+        let CallHandler { definition, script } = self;
+        definition.input.check(input).map_err(CallError::Input)?;
+        let mut methods = CTX_METHODS_THAT_READ.to_vec();
+        if !definition.is_read_only() {
+            methods.push(CREATE_OPERATION);
         }
-        match Call::parse(method, &args)? {
-            Call::Host(create_operation @ HostCall::CreateOperation { .. }) => {
-                hold_back(&create_operations, create_operation)
+        let operations_to_create = RefCell::default();
+        let answer_method = |method: &str, args: Vec<Value>| match ApiCall::parse(method, &args)? {
+            ApiCall::ToOtherTools(call) => other_tools(call),
+            ApiCall::ToNode(NodeCall::Host(HostCall::CreateOperation {
+                topic_id,
+                op_type,
+                payload,
+                options,
+            })) => {
+                if !options.blobs.is_empty() {
+                    return Err("an operation written for another tool can't name blobs".into());
+                }
+                let operation = OperationToCreate {
+                    topic_id,
+                    op_type,
+                    payload,
+                };
+                hold_back(&operations_to_create, operation)
             }
-            call => answer(call),
-        }
-    };
-    let output = script.call_with_methods("call", input, &methods, &answer_method, LIMITS)?;
-    definition
-        .output
-        .check_in_private(&output)
-        .map_err(CallError::Output)?;
-    Ok((output, create_operations.into_inner()))
+            ApiCall::ToNode(call) => node(call),
+        };
+        let output = script.call_with_methods("call", input, &methods, &answer_method, LIMITS)?;
+        definition
+            .output
+            .check_without_revealing_values(&output)
+            .map_err(CallError::Output)?;
+        Ok(ExecutedCall {
+            output,
+            operations_to_create: operations_to_create.into_inner(),
+        })
+    }
 }
 
 fn hold_back(
-    create_operations: &RefCell<Vec<HostCall>>,
-    create_operation: HostCall,
+    operations_to_create: &RefCell<Vec<OperationToCreate>>,
+    operation: OperationToCreate,
 ) -> Result<Value, String> {
-    if let HostCall::CreateOperation { options, .. } = &create_operation
-        && !options.blobs.is_empty()
-    {
-        return Err("an operation written for another tool can't name blobs".into());
-    }
-    let mut create_operations = create_operations.borrow_mut();
-    if create_operations.len() == MAX_OPERATIONS {
+    let mut operations_to_create = operations_to_create.borrow_mut();
+    if operations_to_create.len() == MAX_OPERATIONS {
         return Err(format!("it may write {MAX_OPERATIONS} operations at once"));
     }
-    create_operations.push(create_operation);
+    operations_to_create.push(operation);
     Ok(Value::Null)
 }
 
@@ -100,32 +136,31 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::api::CreateOperationOptions;
     use crate::testing::{TestTool, definition};
 
     const TOPIC: &str = "00000000000000000000000000000000000000000000000000000000000000aa";
 
     /// Every topic is there but the one called `gone`.
-    fn answer(call: Call) -> Result<Value, String> {
+    fn answer(call: NodeCall) -> Result<Value, String> {
         match call {
-            Call::Host(HostCall::Topic { topic_type, .. }) if topic_type == "gone" => {
+            NodeCall::Host(HostCall::Topic { topic_type, .. }) if topic_type == "gone" => {
                 Err("no such topic".to_string())
             }
-            Call::Host(HostCall::Topic { .. }) => Ok(json!(TOPIC)),
-            Call::Host(HostCall::Me {}) => Ok(json!("joan")),
+            NodeCall::Host(HostCall::Topic { .. }) => Ok(json!(TOPIC)),
+            NodeCall::Host(HostCall::Me {}) => Ok(json!("joan")),
             _ => Err("not in these tests".to_string()),
         }
     }
 
-    fn answer_other_tools(call: OtherToolsCall) -> Result<Value, String> {
+    fn answer_other_tools(call: CallToOtherTools) -> Result<Value, String> {
         match call {
-            OtherToolsCall::CallAll { name, input } => Ok(json!([name, input])),
-            OtherToolsCall::CallOne { .. } => call.answered_by_nobody(),
+            CallToOtherTools::CallAll { name, input } => Ok(json!([name, input])),
+            CallToOtherTools::CallOne { .. } => call.result_when_no_tool_answers(),
         }
     }
 
-    fn execute(handler: &CallHandler, input: Value) -> Result<(Value, Vec<HostCall>), CallError> {
-        execute_call(handler, &input, &answer, &answer_other_tools)
+    fn execute(handler: &CallHandler, input: Value) -> Result<ExecutedCall, CallError> {
+        handler.execute(&input, &answer, &answer_other_tools)
     }
 
     fn exposing(annotations: Value, source: &str) -> CallHandler {
@@ -144,7 +179,7 @@ mod tests {
 
     fn output_of(annotations: Value, source: &str) -> Result<Value, CallError> {
         let executed = execute(&exposing(annotations, source), json!({ "from": 3 }));
-        executed.map(|(output, _)| output)
+        executed.map(|executed| executed.output)
     }
 
     fn reads() -> Value {
@@ -200,14 +235,13 @@ mod tests {
             ctx.createOperation(ctx.topic('items'), 'add-item', { text: 'pa' });
             return { meals: [] };
         }";
-        let (_, held_back) = execute(&exposing(adds(), source), json!({ "from": 3 })).unwrap();
-        let expected = HostCall::CreateOperation {
+        let executed = execute(&exposing(adds(), source), json!({ "from": 3 })).unwrap();
+        let expected = OperationToCreate {
             topic_id: TOPIC.parse().unwrap(),
             op_type: "add-item".to_string(),
             payload: json!({ "text": "pa" }),
-            options: CreateOperationOptions::default(),
         };
-        assert_eq!(held_back, [expected]);
+        assert_eq!(executed.operations_to_create, [expected]);
     }
 
     #[test]

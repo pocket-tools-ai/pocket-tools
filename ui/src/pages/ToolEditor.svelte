@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { Page } from 'framework7-svelte';
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 
 	import PlanSheet from '../lib/PlanSheet.svelte';

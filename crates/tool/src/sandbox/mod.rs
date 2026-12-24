@@ -104,7 +104,8 @@ impl TopicContext for NoContext {
     }
 }
 
-/// A `validate.js` or a notification, parsed once into bytecode that every call
+/// Code of the tool that runs here, such as a `validate.js` or a `tool.js`,
+/// parsed once into bytecode that every call
 /// runs in a fresh, limited runtime.
 #[derive(Clone)]
 pub struct Script {

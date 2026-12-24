@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use serde_json::{Value, json};
 use tool::HISTORY_DIR;
+use tool::api::ApiCall;
 use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
 
 use super::{Asked, Committed, EditorMode, Editors, EditorsError, Finished, OfDraft};
@@ -23,7 +24,10 @@ impl Editors {
         method: &str,
         args: &[Value],
     ) -> Result<Value, EditorsError> {
-        let call = tool::api::Call::parse(method, args).map_err(EditorsError::Refused)?;
+        let call = match ApiCall::parse(method, args).map_err(EditorsError::Refused)? {
+            ApiCall::ToNode(call) => call,
+            ApiCall::ToOtherTools(_) => panic!("{method} is not for the node"),
+        };
         Ok(self.answer(editor_id, stand_in, call).await?.value)
     }
 

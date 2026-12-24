@@ -12,6 +12,7 @@ mod opened;
 mod opened_files;
 mod paused_bridged_calls;
 mod pending_installs;
+mod pending_questions;
 mod sharing;
 mod tool_protocol;
 mod tool_scheme;
@@ -20,7 +21,6 @@ mod tool_windows;
 mod tools;
 #[cfg(target_os = "linux")]
 mod voice_sound;
-mod window_requests;
 
 use std::sync::Arc;
 

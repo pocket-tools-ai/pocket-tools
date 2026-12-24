@@ -4,17 +4,16 @@
 use futures::future::BoxFuture;
 use serde_json::Value;
 use tool::{
-    api::{Call, HostCall, OtherToolsCall},
-    mcp::{self, CallHandler},
+    api::{CallToOtherTools, NodeCall},
+    mcp::{CallHandler, ExecutedCall, OperationToCreate},
 };
 
 use crate::{ToolNode, ToolNodeError};
 
-/// Answers what the code of a definition calls on the person's other tools:
-/// a node is one tool's, and knows of no other. What fails is thrown in the
-/// code.
-pub trait AnswerOtherToolsCalls: Sync {
-    fn answer(&self, call: OtherToolsCall) -> BoxFuture<'_, Result<Value, String>>;
+/// The person's other tools, for the code of a definition to call: a node is
+/// one tool's, and knows of no other. What fails is thrown in the code.
+pub trait OtherTools: Sync {
+    fn call(&self, call: CallToOtherTools) -> BoxFuture<'_, Result<Value, String>>;
 }
 
 const STACK_BYTES: usize = 8 * 1024 * 1024;
@@ -26,14 +25,17 @@ impl ToolNode {
         &self,
         handler: &CallHandler,
         input: &Value,
-        other_tools: &dyn AnswerOtherToolsCalls,
+        other_tools: &dyn OtherTools,
     ) -> Result<Value, ToolNodeError> {
-        let (output, create_operations) = self.run_code(handler, input, other_tools)?;
-        for create_operation in &create_operations {
-            self.check(create_operation)?;
+        let ExecutedCall {
+            output,
+            operations_to_create,
+        } = self.run_code(handler, input, other_tools)?;
+        for operation in &operations_to_create {
+            self.check_against_rules(operation)?;
         }
-        for create_operation in create_operations {
-            self.answer(Call::Host(create_operation)).await?;
+        for operation in operations_to_create {
+            self.answer(NodeCall::Host(operation.into())).await?;
         }
         Ok(output)
     }
@@ -45,21 +47,19 @@ impl ToolNode {
         &self,
         handler: &CallHandler,
         input: &Value,
-        other_tools: &dyn AnswerOtherToolsCalls,
-    ) -> Result<(Value, Vec<HostCall>), ToolNodeError> {
+        other_tools: &dyn OtherTools,
+    ) -> Result<ExecutedCall, ToolNodeError> {
         let runtime = tokio::runtime::Handle::current();
-        let answer = |call: Call| {
+        let node = |call: NodeCall| {
             let answered = runtime.block_on(self.answer(call));
             answered.map_err(|error| error.to_string())
         };
-        let answer_other_tools = |call: OtherToolsCall| runtime.block_on(other_tools.answer(call));
+        let other_tools = |call: CallToOtherTools| runtime.block_on(other_tools.call(call));
         tokio::task::block_in_place(|| {
             std::thread::scope(|scope| {
                 let called = std::thread::Builder::new()
                     .stack_size(STACK_BYTES)
-                    .spawn_scoped(scope, || {
-                        mcp::execute_call(handler, input, &answer, &answer_other_tools)
-                    })
+                    .spawn_scoped(scope, || handler.execute(input, &node, &other_tools))
                     .map_err(ToolNodeError::spawn)?
                     .join()
                     .unwrap_or_else(|panicked| std::panic::resume_unwind(panicked));
@@ -68,18 +68,15 @@ impl ToolNode {
         })
     }
 
-    fn check(&self, create_operation: &HostCall) -> Result<(), ToolNodeError> {
-        if let HostCall::CreateOperation {
+    fn check_against_rules(&self, operation: &OperationToCreate) -> Result<(), ToolNodeError> {
+        let OperationToCreate {
             topic_id,
             op_type,
             payload,
-            ..
-        } = create_operation
-        {
-            let author = self.author();
-            self.store
-                .draft(topic_id, &author, op_type, payload.clone(), Vec::new())?;
-        }
+        } = operation;
+        let author = self.author();
+        self.store
+            .draft(topic_id, &author, op_type, payload.clone(), Vec::new())?;
         Ok(())
     }
 }
