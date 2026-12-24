@@ -1,9 +1,9 @@
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
 import {
+	type CallOrigin,
 	type EphemeralMessage,
 	type NewOperations,
-	type Target,
 	type Value,
 	commands,
 	events,
@@ -16,32 +16,26 @@ function stopping(listening: Promise<UnlistenFn>) {
 }
 
 /** What the app answers when a tool in its sandbox calls the tool API.
- * Which calls there are is the app's to know: they go through as made, to
- * this tool or to the person's others. */
+ * Which calls there are is the app's to know: they go through as made. */
 export class ToolApi {
-	private target: Target;
+	private origin: CallOrigin;
 
-	constructor(target: Target) {
-		this.target = target;
+	constructor(origin: CallOrigin) {
+		this.origin = origin;
 	}
 
 	call(method: string, args: unknown[]): Promise<unknown> {
 		// Whatever a tool passes crossed into this window as a message, so
 		// it is JSON already.
-		const [name, input] = args as Value[];
-		if (method === 'callOne')
-			return commands.callOneTool(this.target, String(name), input ?? {});
-		if (method === 'callAll')
-			return commands.callAllTools(this.target, String(name), input ?? {});
-		return commands.toolCall(this.target, method, args as Value[]);
+		return commands.toolCall(this.origin, method, args as Value[]);
 	}
 
 	/** Calls `onNew` each time a log of the tool's, in any topic, has new
 	 * operations, and returns a function that stops it. */
 	onNewOperations(onNew: (grown: NewOperations) => void) {
 		return stopping(
-			events.newOperations.listen(({ payload: { target, ...grown } }) => {
-				if (this.isMine(target)) onNew(grown);
+			events.newOperations.listen(({ payload: { origin, ...grown } }) => {
+				if (this.isMine(origin)) onNew(grown);
 			}),
 		);
 	}
@@ -50,14 +44,14 @@ export class ToolApi {
 	 * whose members change, and returns a function that stops it. */
 	onMembersChanged(onChanged: (topicId: string) => void) {
 		return stopping(
-			events.membersChanged.listen(({ payload: { target, topicId } }) => {
-				if (this.isMine(target)) onChanged(topicId);
+			events.membersChanged.listen(({ payload: { origin, topicId } }) => {
+				if (this.isMine(origin)) onChanged(topicId);
 			}),
 		);
 	}
 
-	private isMine(target: Target) {
-		return JSON.stringify(target) === JSON.stringify(this.target);
+	private isMine(origin: CallOrigin) {
+		return JSON.stringify(origin) === JSON.stringify(this.origin);
 	}
 
 	/** Calls `onMessage` with each short-lived message the tool receives, in
@@ -65,7 +59,7 @@ export class ToolApi {
 	onEphemeral(onMessage: (message: EphemeralMessage) => void) {
 		return stopping(
 			events.ephemeralMessage.listen(({ payload }) => {
-				if (this.isMine(payload.target)) onMessage(payload.message);
+				if (this.isMine(payload.origin)) onMessage(payload.message);
 			}),
 		);
 	}

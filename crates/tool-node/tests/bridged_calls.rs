@@ -8,16 +8,21 @@ use tool::{
     testing::{TestTool, definition},
 };
 use tool_node::{BridgedCalls, Credentials, ToolNode, ToolNodeError, Writes, testing::ops_in};
+use tool_store::OtherToolsCall;
 
-struct Nobody;
+/// Every other tool answers what it was called with.
+struct Echo;
 
-impl BridgedCalls for Nobody {
-    fn call_one(&self, _name: String, _input: Value) -> BoxFuture<'_, Result<Value, String>> {
-        Box::pin(async { Ok(Value::Null) })
-    }
-
-    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, String>> {
-        Box::pin(async move { Ok(json!([{ "output": { name: input } }])) })
+impl BridgedCalls for Echo {
+    fn answer(&self, call: OtherToolsCall) -> BoxFuture<'_, Result<Value, String>> {
+        Box::pin(async move {
+            match call {
+                OtherToolsCall::CallOne { .. } => call.answered_by_nobody(),
+                OtherToolsCall::CallAll { name, input } => {
+                    Ok(json!([{ "output": { name: input } }]))
+                }
+            }
+        })
     }
 }
 
@@ -34,7 +39,7 @@ async fn ask(
     writes: Writes,
 ) -> Result<Value, ToolNodeError> {
     let definition = tool.exposed().values().next().unwrap();
-    node.answer_bridged_call(definition, &input, &Nobody, writes)
+    node.answer_bridged_call(definition, &input, &Echo, writes)
         .await
 }
 

@@ -40,8 +40,8 @@ describe('a tool that calls another', () => {
 
 	async function allow() {
 		await overTool(marta, async () => {
-			await marta.$('connection-allow').waitForClickable();
-			await marta.$('connection-allow').click();
+			await marta.$('bridged-call-allow').waitForClickable();
+			await marta.$('bridged-call-allow').click();
 			await marta.browser
 				.$('.sheet-modal.modal-in')
 				.waitForExist({ reverse: true });

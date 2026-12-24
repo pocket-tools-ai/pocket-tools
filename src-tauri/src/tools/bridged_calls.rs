@@ -12,6 +12,7 @@ use tool::{
     mcp::{Definition, Effect},
 };
 use tool_node::{BridgedCalls, Writes};
+use tool_store::OtherToolsCall;
 
 use super::{Tools, ToolsError};
 use crate::app_node::{BridgedCall, DecidedTargets, Permission, PersonalOp};
@@ -47,16 +48,16 @@ pub struct TargetChoice {
     pub definition: DefinitionHash,
     pub title: String,
     pub effect: Effect,
-    pub targets: Vec<PossibleTarget>,
+    pub targets: Vec<Target>,
     /// `callOne`: of those granted, only the preferred answers.
     pub only_one: bool,
-    /// It may be gone since.
-    pub preferred: Option<NetworkId>,
+    /// Those that answer as things are.
+    pub answering: Vec<NetworkId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct PossibleTarget {
+pub struct Target {
     pub tool_id: NetworkId,
     /// None until the person decides.
     pub permission: Option<Permission>,
@@ -114,10 +115,18 @@ impl Caller {
         }
     }
 
-    pub async fn call_one(&self, name: &str, input: &Value) -> Result<Value, String> {
+    pub async fn call(&self, call: OtherToolsCall) -> Result<Value, String> {
+        match call {
+            OtherToolsCall::CallOne { name, input } => self.call_one(&name, &input).await,
+            OtherToolsCall::CallAll { name, input } => self.call_all(&name, &input).await,
+        }
+    }
+
+    async fn call_one(&self, name: &str, input: &Value) -> Result<Value, String> {
         let definition = self.consumed(name)?;
         let choice = self.choice_once_decided(definition, true).await;
-        let Some(target) = choice.and_then(|choice| choice.only_target()) else {
+        let answering = choice.map(|choice| choice.answering).unwrap_or_default();
+        let Some(&target) = answering.first() else {
             return Err("no other tool answers this".into());
         };
         if definition.effect == Effect::Changes && self.writes == Writes::Published {
@@ -128,14 +137,14 @@ impl Caller {
         Ok(json!({ "tool": tool, "output": output }))
     }
 
-    pub async fn call_all(&self, name: &str, input: &Value) -> Result<Value, String> {
+    async fn call_all(&self, name: &str, input: &Value) -> Result<Value, String> {
         let definition = self.consumed(name)?;
         if definition.effect != Effect::Reads {
             return Err("what writes is called on one tool, with callOne".into());
         }
         let choice = self.choice_once_decided(definition, false).await;
         let mut answers = Vec::new();
-        for target in choice.iter().flat_map(TargetChoice::granted) {
+        for target in choice.map(|choice| choice.answering).unwrap_or_default() {
             let tool = self.tool_info(target).await?;
             answers.push(match self.bridge(target, definition, input).await {
                 Ok(output) => json!({ "tool": tool, "output": output }),
@@ -248,51 +257,41 @@ fn as_text(error: impl std::error::Error) -> String {
 }
 
 impl BridgedCalls for Caller {
-    fn call_one(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, String>> {
-        Box::pin(async move { Caller::call_one(self, &name, &input).await })
-    }
-
-    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, String>> {
-        Box::pin(async move { Caller::call_all(self, &name, &input).await })
+    fn answer(&self, call: OtherToolsCall) -> BoxFuture<'_, Result<Value, String>> {
+        Box::pin(self.call(call))
     }
 }
 
-impl TargetChoice {
-    fn granted(&self) -> impl Iterator<Item = NetworkId> {
-        let granted = |target: &&PossibleTarget| target.permission == Some(Permission::Granted);
-        let targets = self.targets.iter().filter(granted);
-        targets.map(|target| target.tool_id)
+/// Which of `targets` answer.
+fn answering(targets: &[Target], decided: &DecidedTargets, only_one: bool) -> Vec<NetworkId> {
+    let granted = |target: &&Target| target.permission == Some(Permission::Granted);
+    let granted: Vec<NetworkId> = targets
+        .iter()
+        .filter(granted)
+        .map(|target| target.tool_id)
+        .collect();
+    if !only_one {
+        return granted;
     }
-
-    /// The one that answers when only one should, if that is settled: when
-    /// the preferred can't any more, no other takes its place unasked.
-    fn only_target(&self) -> Option<NetworkId> {
-        let granted: Vec<NetworkId> = self.granted().collect();
-        match self.preferred {
-            Some(preferred) => granted.contains(&preferred).then_some(preferred),
-            None if granted.len() == 1 => Some(granted[0]),
-            None => None,
-        }
+    match decided.preferred {
+        // When it can't any more, no other takes its place unasked.
+        Some(preferred) if granted.contains(&preferred) => vec![preferred],
+        None if granted.len() == 1 => granted,
+        _ => Vec::new(),
     }
 }
 
 impl Tools {
     /// Whether there is something for the person to decide: a target they
-    /// said nothing of, which of those granted answers, or who does now that
-    /// all they granted are gone.
+    /// said nothing of, or who answers when none does though they granted
+    /// some.
     fn is_undecided(&self, choice: &TargetChoice) -> bool {
         let TargetChoice { targets, .. } = choice;
-        if targets.is_empty() {
-            return false;
-        }
-        if targets.iter().any(|target| target.permission.is_none()) {
-            return true;
-        }
-        if choice.granted().next().is_some() {
-            return choice.only_one && choice.only_target().is_none();
+        if targets.is_empty() || targets.iter().any(|target| target.permission.is_none()) {
+            return !targets.is_empty();
         }
         let decided = self.decided_targets(choice.caller, choice.definition);
-        decided.granted().next().is_some()
+        choice.answering.is_empty() && decided.granted().next().is_some()
     }
 
     fn decided_targets(&self, caller: NetworkId, definition: DefinitionHash) -> DecidedTargets {
@@ -326,7 +325,7 @@ impl Tools {
             };
             // One whose files no longer make a tool exposes nothing.
             if tool.is_ok_and(|tool| tool.exposed_definition(&definition.hash).is_some()) {
-                targets.push(PossibleTarget {
+                targets.push(Target {
                     tool_id,
                     permission: decided.permissions.get(&tool_id).copied(),
                 });
@@ -338,9 +337,9 @@ impl Tools {
             definition: definition.hash,
             title: definition.title.clone(),
             effect: definition.effect,
+            answering: answering(&targets, &decided, only_one),
             targets,
             only_one,
-            preferred: decided.preferred,
         }
     }
 

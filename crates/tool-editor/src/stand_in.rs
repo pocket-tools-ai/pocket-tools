@@ -249,9 +249,6 @@ impl StandIn {
                 key_bundle,
                 access,
             } => json!(self.add_member(&topic_id, &key_bundle, access)?),
-            // Calls to the person's other tools are the app's to bridge.
-            HostCall::CallOne { .. } => return refused("no other tool answers this"),
-            HostCall::CallAll { .. } => json!([]),
             HostCall::RemoveMember { topic_id, member } => {
                 let members = self.managed(&topic_id)?;
                 members.retain(|other| other.member != member);

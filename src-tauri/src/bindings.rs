@@ -50,8 +50,6 @@ pub fn typed() -> Builder<Wry> {
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::tool_call,
-            commands::bridged_calls::call_one_tool,
-            commands::bridged_calls::call_all_tools,
             commands::bridged_calls::answer_person_question,
             commands::bridged_calls::tool_target_choices,
             commands::bridged_calls::set_bridged_call_targets,

@@ -29,8 +29,6 @@ pub fn read_only(call: Call) -> ReadOnly {
         // Subscribing to a topic in the open only reads it: a private type
         // is refused by the store.
         HostCall::Topic { .. } | HostCall::Manifest {} => ReadOnly::Ask(Call::Host(host)),
-        // The node has no other tools to call, and says so.
-        HostCall::CallOne { .. } | HostCall::CallAll { .. } => ReadOnly::Ask(Call::Host(host)),
         // Whoever looks is nobody the tool knows, and in no private topic.
         HostCall::Me {} => ReadOnly::Answer(Value::Null),
         HostCall::GetMembers { .. } => ReadOnly::Answer(json!([])),
