@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use serde_json::{Value, json};
 use tool::{
     TopicId,
-    mcp::{Answer, CallsFromCode, RunError},
+    mcp::{Answer, ContextMethods, RunError},
 };
 
 use crate::{Call, HostCall};
@@ -17,7 +17,7 @@ const MAX_OPERATIONS: usize = 100;
 /// An operation the code asks for. Whoever runs it publishes all of them or
 /// none.
 #[derive(Clone, Debug, PartialEq)]
-pub struct WantedOperation {
+pub struct ProposedOperation {
     pub topic_id: TopicId,
     pub op_type: String,
     pub payload: Value,
@@ -26,7 +26,7 @@ pub struct WantedOperation {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ran {
     pub output: Value,
-    pub wanted: Vec<WantedOperation>,
+    pub proposed: Vec<ProposedOperation>,
 }
 
 /// Runs the code on `input`. What it reads is answered by `read`; what it
@@ -38,12 +38,12 @@ pub fn run_answer(
 ) -> Result<Ran, RunError> {
     let running = Running {
         read,
-        wanted: RefCell::default(),
+        proposed: RefCell::default(),
     };
     let output = answer.run(input, &running)?;
     Ok(Ran {
         output,
-        wanted: running.wanted.into_inner(),
+        proposed: running.proposed.into_inner(),
     })
 }
 
@@ -59,10 +59,10 @@ fn with_defaults(method: &str, mut args: Vec<Value>) -> Vec<Value> {
 
 struct Running<'a> {
     read: &'a dyn Fn(Call) -> Result<Value, String>,
-    wanted: RefCell<Vec<WantedOperation>>,
+    proposed: RefCell<Vec<ProposedOperation>>,
 }
 
-impl CallsFromCode for Running<'_> {
+impl ContextMethods for Running<'_> {
     fn call(&self, method: &str, args: Vec<Value>) -> Result<Value, String> {
         match Call::parse(method, &with_defaults(method, args))? {
             Call::Host(HostCall::CreateOperation {
@@ -74,11 +74,11 @@ impl CallsFromCode for Running<'_> {
                 if !options.blobs.is_empty() {
                     return Err("an operation written for another tool can't name blobs".into());
                 }
-                let mut wanted = self.wanted.borrow_mut();
-                if wanted.len() == MAX_OPERATIONS {
+                let mut proposed = self.proposed.borrow_mut();
+                if proposed.len() == MAX_OPERATIONS {
                     return Err(format!("it may write {MAX_OPERATIONS} operations at once"));
                 }
-                wanted.push(WantedOperation {
+                proposed.push(ProposedOperation {
                     topic_id,
                     op_type,
                     payload,

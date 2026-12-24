@@ -27,7 +27,7 @@ use tool_editor::{
 use tool_node::Writes;
 use tool_store::{Call, Database};
 
-use crate::tools::{Asking, EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
+use crate::tools::{CallingTool, EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -611,7 +611,11 @@ impl Editors {
 
     /// The draft as it asks the person's other tools: for real, but for what
     /// it would write.
-    pub async fn asking(&self, editor_id: &str, stand_in: OfDraft) -> Result<Asking, EditorsError> {
+    pub async fn calling_tool(
+        &self,
+        editor_id: &str,
+        stand_in: OfDraft,
+    ) -> Result<CallingTool, EditorsError> {
         let session = self.session(editor_id)?;
         let tool = match stand_in {
             OfDraft::Shown => session.backend.lock().await.tool().clone(),
@@ -622,7 +626,7 @@ impl Editors {
                 copy.tool().clone()
             }
         };
-        Ok(Asking {
+        Ok(CallingTool {
             tool,
             drafts: HashMap::new(),
             writes: Writes::OnlyChecked,

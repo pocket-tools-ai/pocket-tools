@@ -19,7 +19,7 @@ mod topics;
 mod unsigned;
 pub mod versions;
 
-pub use answering::{Ran, WantedOperation, run_answer};
+pub use answering::{ProposedOperation, Ran, run_answer};
 pub use api::{Call, HostCall, StoreCall};
 pub use database::Database;
 pub use ephemeral::{EphemeralBody, EphemeralRefusal, MAX_EPHEMERAL_BYTES};

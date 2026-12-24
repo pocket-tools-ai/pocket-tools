@@ -109,6 +109,8 @@ draft no dialog comes up, and a question with nothing chosen has no answer.
 
 - A tool already answering a definition is not asked it again further down
   the same call, and calls go five deep at most.
+- A tool that reads has 30 seconds to answer. One that writes is never
+  stopped halfway.
 - On the web, where a tool is only looked at, no tool answers.
 
 ## Where the code is

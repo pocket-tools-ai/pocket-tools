@@ -16,7 +16,7 @@ use tool::{Author, BlobHash, BundleError, Manifest, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
-pub use connections::{Asking, CallOutcome, Choice};
+pub use connections::{CallOutcome, CallingTool, Choice};
 pub use editing::EditOutcome;
 pub use networks::{ToolEvent, ToolSaid};
 pub use versions::CheckedTool;

@@ -14,7 +14,7 @@ use tool::{
     NetworkId, Tool,
     mcp::{Definition, Effect},
 };
-use tool_node::{AskingFailed, OtherTools, Writes};
+use tool_node::{CallFailed, ToolCaller, Writes};
 
 use super::{Tools, ToolsError, locked};
 use crate::app_node::{Answerers, HowMany, PersonalOp, Question};
@@ -25,7 +25,7 @@ const MAX_DEPTH: usize = 5;
 const ANSWER_LIMIT: Duration = Duration::from_secs(30);
 
 /// Whose question it is, and among which tools it is asked.
-pub struct Asking {
+pub struct CallingTool {
     pub tool: Arc<Tool>,
     /// Tools as the tool editor's draft has them, in place of the version
     /// this device runs.
@@ -139,9 +139,9 @@ fn failed<T>(why: impl Into<String>) -> Result<T, Unanswered> {
 }
 
 /// Who asks: the page, or the code of a tool that is answering.
-struct Asker<'a> {
+struct Caller<'a> {
     tools: &'a Tools,
-    asking: &'a Asking,
+    calling: &'a CallingTool,
     tool: Arc<Tool>,
     /// The tools answering above this one, and it: empty for the page.
     answering: Vec<NetworkId>,
@@ -151,7 +151,7 @@ struct Asker<'a> {
     waiting: &'a Mutex<Option<Box<CallOutcome>>>,
 }
 
-impl Asker<'_> {
+impl Caller<'_> {
     async fn ask(&self, how_many: HowMany, name: &str, input: &Value) -> Result<Value, Unanswered> {
         let Some(definition) = self.tool.questions().get(name) else {
             return failed(format!(
@@ -172,7 +172,7 @@ impl Asker<'_> {
                 definition,
                 question,
                 &saved,
-                &self.asking.drafts,
+                &self.calling.drafts,
             )
             .await;
         if choice.is_needed(&saved) {
@@ -184,7 +184,7 @@ impl Asker<'_> {
                     return Ok(Value::Null);
                 };
                 let changes = definition.effect == Effect::Changes;
-                if changes && self.asking.writes == Writes::Published && !self.confirmed {
+                if changes && self.calling.writes == Writes::Published && !self.confirmed {
                     return Err(CallOutcome::ConfirmationNeeded {
                         title: definition.title.clone(),
                         answering,
@@ -245,22 +245,28 @@ impl Asker<'_> {
             return failed("it is already answering what led to this");
         }
         let running = self.tools.get(answering).await?;
-        let tool = self.asking.drafts.get(&answering).unwrap_or(&running);
+        let tool = self.calling.drafts.get(&answering).unwrap_or(&running);
         let Some(answer) = tool.answer_to(&definition.hash) else {
             return failed("it no longer answers this");
         };
-        let asker = Asker {
+        let caller = Caller {
             tool: tool.clone(),
             answering: [self.answering.as_slice(), &[answering]].concat(),
             confirmed: false,
             ..*self
         };
         let answering = self.tools.with_node(running.clone(), async |node| {
-            node.answer_question(answer, input, &asker, self.asking.writes)
+            node.answer_question(answer, input, &caller, self.calling.writes)
                 .await
         });
-        let Ok(answered) = tokio::time::timeout(ANSWER_LIMIT, answering).await else {
-            return failed("it took too long to answer");
+        // One that writes is never left halfway.
+        let answered = if definition.effect == Effect::Reads {
+            match tokio::time::timeout(ANSWER_LIMIT, answering).await {
+                Ok(answered) => answered,
+                Err(_) => return failed("it took too long to answer"),
+            }
+        } else {
+            answering.await
         };
         let answered = answered?;
         if let Some(waiting) = locked(self.waiting).take() {
@@ -269,30 +275,30 @@ impl Asker<'_> {
         answered.or_else(|error| failed(error.to_string()))
     }
 
-    async fn ask_from_code(
+    async fn call_from_code(
         &self,
         how_many: HowMany,
         name: String,
         input: Value,
-    ) -> Result<Value, AskingFailed> {
+    ) -> Result<Value, CallFailed> {
         match self.ask(how_many, &name, &input).await {
             Ok(value) => Ok(value),
-            Err(Unanswered::Failed(why)) => Err(AskingFailed::Refused(why)),
+            Err(Unanswered::Failed(why)) => Err(CallFailed::Refused(why)),
             Err(Unanswered::Waiting(outcome)) => {
                 locked(self.waiting).get_or_insert(outcome);
-                Err(AskingFailed::Waiting)
+                Err(CallFailed::Waiting)
             }
         }
     }
 }
 
-impl OtherTools for Asker<'_> {
-    fn call_one(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, AskingFailed>> {
-        Box::pin(self.ask_from_code(HowMany::One, name, input))
+impl ToolCaller for Caller<'_> {
+    fn call_one(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, CallFailed>> {
+        Box::pin(self.call_from_code(HowMany::One, name, input))
     }
 
-    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, AskingFailed>> {
-        Box::pin(self.ask_from_code(HowMany::All, name, input))
+    fn call_all(&self, name: String, input: Value) -> BoxFuture<'_, Result<Value, CallFailed>> {
+        Box::pin(self.call_from_code(HowMany::All, name, input))
     }
 }
 
@@ -301,16 +307,16 @@ impl Tools {
     /// `confirmed` says the person agreed to it, for what asks each time.
     pub async fn call_other_tools(
         &self,
-        asking: &Asking,
+        calling: &CallingTool,
         how_many: HowMany,
         name: &str,
         input: &Value,
         confirmed: bool,
     ) -> Result<CallOutcome, ToolsError> {
-        let page = Asker {
+        let page = Caller {
             tools: self,
-            asking,
-            tool: asking.tool.clone(),
+            calling,
+            tool: calling.tool.clone(),
             answering: Vec::new(),
             confirmed,
             waiting: &Mutex::default(),
