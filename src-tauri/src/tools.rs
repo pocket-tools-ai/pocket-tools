@@ -15,14 +15,14 @@ use serde::Serialize;
 use tool::{Author, BlobHash, BundleError, DefinitionHash, Manifest, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
-pub use bridged_calls::{Caller, Person, PersonQuestion, TargetChoice};
+pub use bridged_calls::{BridgedCallPermissions, Caller, CallerWindow, PausedFor};
 pub use change_requests::{RequestBundles, ToolChangeRequests, VersionInfo};
 pub use editing::EditOutcome;
 pub use networks::{ToolEvent, ToolSaid};
 pub use versions::CheckedTool;
 
 use crate::{
-    app_node::{AppNode, AppNodeError, DecidedTargets, PersonalOp, ToolRecord},
+    app_node::{AppNode, AppNodeError, DecidedPermissions, PersonalOp, ToolRecord},
     changed::Changed,
     filesystem::FileSystem,
     sharing::SharingError,
@@ -75,7 +75,7 @@ pub struct Tools {
     versions_heard: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, Heard>>>,
     catching_up: Arc<AtomicBool>,
     /// One question to the person at a time.
-    asking_person: Arc<tokio::sync::Mutex<()>>,
+    bridged_call_paused: Arc<tokio::sync::Mutex<()>>,
     /// Told each time a tool's node has closed: the topics it follows may
     /// have changed while it ran.
     nodes_closed: Arc<tokio::sync::watch::Sender<()>>,
@@ -110,7 +110,7 @@ pub struct ToolInfo {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     records: Vec<ToolRecord>,
-    decided_targets: HashMap<(NetworkId, DefinitionHash), DecidedTargets>,
+    decided_permissions: HashMap<(NetworkId, DefinitionHash), DecidedPermissions>,
     heard: HashMap<NetworkId, Heard>,
 }
 
@@ -139,7 +139,7 @@ impl Snapshot {
                 tell(Changed::Tool { tool_id });
             }
         }
-        let (now, then) = (&self.decided_targets, &before.decided_targets);
+        let (now, then) = (&self.decided_permissions, &before.decided_permissions);
         for call in now.keys().chain(then.keys()) {
             if now.get(call) != then.get(call) {
                 let (caller, _) = *call;
@@ -187,7 +187,7 @@ impl Tools {
             changing: Arc::default(),
             versions_heard: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
-            asking_person: Arc::default(),
+            bridged_call_paused: Arc::default(),
             nodes_closed: Arc::new(tokio::sync::watch::Sender::new(())),
         };
         (tools, tool_events)
@@ -284,7 +284,7 @@ impl Tools {
     pub fn snapshot(&self) -> Snapshot {
         Snapshot {
             records: self.recorded(),
-            decided_targets: self.node.personal().borrow().decided_targets.clone(),
+            decided_permissions: self.node.personal().borrow().decided_permissions.clone(),
             heard: self.versions_heard.borrow().clone(),
         }
     }

@@ -1,10 +1,14 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tool::{Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId, testing::TestTool};
+use tool::api::{Call, OtherToolsCall};
+use tool::{
+    Author, GenesisNonce, HISTORY_DIR, Tool, ToolBundle, TopicId,
+    testing::{TestTool, definition},
+};
 use tool_editor::{Draft, StandIn, blank};
 use tool_node::NodeEvent;
-use tool_store::{Call, Database, StoreEvent, ToolStore};
+use tool_store::{Database, StoreEvent, ToolStore};
 
 /// The person editing.
 fn me() -> Author {
@@ -28,6 +32,10 @@ fn call(stand_in: &mut StandIn, method: &str, args: &[Value]) -> Result<Value, S
 }
 
 fn files(validate: &str) -> ToolBundle {
+    list(validate).bundle()
+}
+
+fn list(validate: &str) -> TestTool {
     TestTool::new()
         .public_topic("items")
         .op(
@@ -44,7 +52,6 @@ fn files(validate: &str) -> ToolBundle {
             r#"{ "type": "object" }"#,
             "export function validate() { return true; }",
         )
-        .bundle()
 }
 
 const SOME_TEXT: &str = "export function validate(op) { return op.payload.text.length > 0; }";
@@ -282,16 +289,20 @@ fn a_new_tool_is_the_one_its_first_version_would_begin() {
 }
 
 #[test]
-fn a_copy_for_a_render_keeps_what_the_render_writes() {
-    let (mut shown, _) = new_tool(SOME_TEXT);
-    let items = items_topic(&mut shown);
-    add(&mut shown, &items, "pomes").unwrap();
-
-    let mut rendered = shown.copy().unwrap();
-    add(&mut rendered, &items, "llet").unwrap();
-
-    assert_eq!(texts(&mut rendered, &items), ["pomes", "llet"]);
-    assert_eq!(texts(&mut shown, &items), ["pomes"]);
+fn on_its_scenarios_a_tool_has_what_they_write_and_nothing_real() {
+    let scenarios = json!({ "items": [
+        { "name": "bread", "author": "anna", "type": "add-item", "payload": { "text": "pa" } },
+        { "author": "anna", "type": "add-item", "payload": { "text": "" }, "refused": true },
+        { "author": "joan", "type": "add-item", "payload": { "text": "sal" } },
+    ] });
+    let tool = list(SOME_TEXT).scenarios(scenarios.to_string()).compile();
+    let mut stand_in = StandIn::on_scenarios(Arc::new(tool)).unwrap();
+    let items = items_topic(&mut stand_in);
+    let mut shown = texts(&mut stand_in, &items);
+    shown.sort();
+    assert_eq!(shown, ["pa", "sal"]);
+    add(&mut stand_in, &items, "llet").unwrap();
+    assert_eq!(texts(&mut stand_in, &items).len(), 3);
 }
 
 #[test]
@@ -456,4 +467,31 @@ fn a_private_topic_only_names_blobs_stored_for_it() {
     add_secret(&mut stand_in, &for_secrets).unwrap();
     let shown = stand_in.blob(&for_secrets.as_str().unwrap().parse().unwrap());
     assert_eq!(shown, Some((b"foto".to_vec(), "image/png".to_string())));
+}
+
+#[test]
+fn other_tools_answer_with_made_up_data_that_fits() {
+    let mut meals = definition("meals", json!({ "readOnlyHint": true }));
+    meals["inputSchema"] = json!({ "type": "object", "required": ["from"] });
+    let mut with_examples = definition("prices", json!({ "readOnlyHint": true }));
+    with_examples["outputSchema"]["examples"] = json!([{ "pa": 2 }]);
+    let files = TestTool::new()
+        .consumes("meals", &meals)
+        .consumes("prices", &with_examples)
+        .bundle();
+    let (stand_in, _) = made_just_now(files);
+    let answer = |method: &str, args: &[Value]| {
+        let call = OtherToolsCall::parse(method, args).unwrap().unwrap();
+        stand_in.answer_other_tools(&call)
+    };
+
+    let one = answer("callOne", &[json!("meals"), json!({ "from": 1 })]).unwrap();
+    assert!(one["output"].is_object(), "{one}");
+    let all = answer("callAll", &[json!("prices"), json!({})]).unwrap();
+    assert_eq!(all[0]["output"], json!({ "pa": 2 }));
+
+    let misshapen = answer("callOne", &[json!("meals"), json!({})]).unwrap_err();
+    assert!(misshapen.contains("input schema"), "{misshapen}");
+    let unknown = answer("callOne", &[json!("weather"), json!({})]).unwrap_err();
+    assert!(unknown.contains("consumed-mcp/weather.json"), "{unknown}");
 }

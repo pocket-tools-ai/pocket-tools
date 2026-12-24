@@ -1,51 +1,39 @@
-//! Answering a call another tool makes, from this tool's data: see
+//! Executing a call to a definition this tool exposes, on its data: see
 //! `docs/bridged-calls.md`.
 
 use futures::future::BoxFuture;
 use serde_json::Value;
-use tool::mcp::ExposedDefinition;
-use tool_store::{Call, HostCall, OtherToolsCall, execute_call};
+use tool::{
+    api::{Call, HostCall, OtherToolsCall},
+    mcp::{self, ExposedDefinition},
+};
 
 use crate::{ToolNode, ToolNodeError};
 
-/// Calls to the person's other tools, for the code of a definition to make
-/// its own. A node is one tool's, and knows of no other. What fails is
-/// thrown in the code.
-pub trait BridgedCalls: Sync {
+/// Answers what the code of a definition calls on the person's other tools:
+/// a node is one tool's, and knows of no other. What fails is thrown in the
+/// code.
+pub trait AnswerOtherToolsCalls: Sync {
     fn answer(&self, call: OtherToolsCall) -> BoxFuture<'_, Result<Value, String>>;
 }
 
 const STACK_BYTES: usize = 8 * 1024 * 1024;
 
-/// What becomes of the operations the code creates.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Writes {
-    Published,
-    /// Checked against the tool's rules as if they were to be published,
-    /// and dropped: for a tool being tried in the tool editor.
-    OnlyChecked,
-}
-
 impl ToolNode {
     /// Runs the code of `definition` on this tool's data and gives its
     /// output, once what it writes is published, all of it or nothing.
-    // The definition is given apart from the node's own tool: the tool
-    // editor tries one that no version has yet.
-    pub async fn answer_bridged_call(
+    pub async fn execute_call(
         &self,
         definition: &ExposedDefinition,
         input: &Value,
-        bridged_calls: &dyn BridgedCalls,
-        writes: Writes,
+        other_tools: &dyn AnswerOtherToolsCalls,
     ) -> Result<Value, ToolNodeError> {
-        let (output, create_operations) = self.execute_call(definition, input, bridged_calls)?;
+        let (output, create_operations) = self.run_code(definition, input, other_tools)?;
         for create_operation in &create_operations {
             self.check(create_operation)?;
         }
-        if writes == Writes::Published {
-            for create_operation in create_operations {
-                self.answer(Call::Host(create_operation)).await?;
-            }
+        for create_operation in create_operations {
+            self.answer(Call::Host(create_operation)).await?;
         }
         Ok(output)
     }
@@ -53,23 +41,25 @@ impl ToolNode {
     /// The code runs to its end, waiting for what it reads. On a thread of
     /// its own: each tool it calls runs its own code inside this one's,
     /// which an ordinary thread has no stack for.
-    fn execute_call(
+    fn run_code(
         &self,
         definition: &ExposedDefinition,
         input: &Value,
-        bridged_calls: &dyn BridgedCalls,
+        other_tools: &dyn AnswerOtherToolsCalls,
     ) -> Result<(Value, Vec<HostCall>), ToolNodeError> {
         let runtime = tokio::runtime::Handle::current();
-        let read = |call: Call| {
+        let answer = |call: Call| {
             let answered = runtime.block_on(self.answer(call));
             answered.map_err(|error| error.to_string())
         };
-        let bridge = |call: OtherToolsCall| runtime.block_on(bridged_calls.answer(call));
+        let answer_other_tools = |call: OtherToolsCall| runtime.block_on(other_tools.answer(call));
         tokio::task::block_in_place(|| {
             std::thread::scope(|scope| {
                 let called = std::thread::Builder::new()
                     .stack_size(STACK_BYTES)
-                    .spawn_scoped(scope, || execute_call(definition, input, &read, &bridge))
+                    .spawn_scoped(scope, || {
+                        mcp::execute_call(definition, input, &answer, &answer_other_tools)
+                    })
                     .map_err(ToolNodeError::spawn)?
                     .join()
                     .unwrap_or_else(|panicked| std::panic::resume_unwind(panicked));

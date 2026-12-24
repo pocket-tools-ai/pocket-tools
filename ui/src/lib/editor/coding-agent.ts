@@ -220,7 +220,7 @@ export function attemptTools(editorId: string) {
 		toolDefinition({
 			name: 'try_call',
 			description:
-				"Runs the code of an mcp/<name>/ with an input, on the tool's own data, and answers its output, or why it failed. What it writes is checked and thrown away, and in the tool you are changing the other tools it calls do not answer. In another tool it only says whether it works.",
+				"Runs the code of an mcp/<name>/ with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. What it calls on other tools gets the example of the output schema.",
 			inputSchema: {
 				type: 'object',
 				properties: {

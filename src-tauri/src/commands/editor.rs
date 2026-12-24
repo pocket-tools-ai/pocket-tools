@@ -191,20 +191,19 @@ pub async fn attempt_delete_file(
     Ok(deleting.await?)
 }
 
-/// Runs what `mcp/<name>/` answers to `input`. Resolves with what came of
-/// it, for the coding model.
+/// Runs what `mcp/<name>/` answers to `input`, on made-up data. Resolves
+/// with its output, for the coding model.
 #[tauri::command]
 #[specta::specta]
 pub async fn attempt_try_call(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
     editor_id: String,
     other: Option<NetworkId>,
     name: String,
     input: Value,
 ) -> Result<String, CommandError> {
-    let trying = editors.try_call(&tools, &editor_id, other, &name, &input);
-    Ok(trying.await?)
+    let output = editors.try_call(&editor_id, other, &name, input).await?;
+    Ok(output.to_string())
 }
 
 /// Runs every check a tool must pass on the attempt, with `page`, what the

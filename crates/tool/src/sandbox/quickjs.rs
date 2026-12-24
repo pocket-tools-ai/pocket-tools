@@ -12,8 +12,10 @@ use rquickjs::{
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::{InvalidReference, Limits, MAX_LOG_OPS, SandboxError, TopicContext, Unanswered};
-use crate::{OpHash, mcp::CallContext};
+use super::{
+    AnswerMethod, InvalidReference, Limits, MAX_LOG_OPS, SandboxError, TopicContext, Unanswered,
+};
+use crate::OpHash;
 
 type CompileIntrinsics = (
     intrinsic::Eval,
@@ -200,16 +202,16 @@ pub(super) fn call_with_methods(
     function: &str,
     args: &Value,
     methods: &[&'static str],
-    calls: &dyn CallContext,
+    answer: &AnswerMethod,
     limits: Limits,
 ) -> Result<Value, SandboxError> {
     // SAFETY: as in `call`.
-    let calls: &'static dyn CallContext = unsafe { std::mem::transmute(calls) };
+    let answer: &'static AnswerMethod<'static> = unsafe { std::mem::transmute(answer) };
     let returned = in_fresh_runtime(limits, &Stopped::default(), |ctx| {
         run(ctx, bytecode, function, args, |ctx| {
             let called = Object::new(ctx.clone())?;
             for &method in methods {
-                called.set(method, passed_on(ctx, method, calls)?)?;
+                called.set(method, passed_on(ctx, method, answer)?)?;
             }
             Ok(called)
         })
@@ -217,12 +219,12 @@ pub(super) fn call_with_methods(
     returned.json(function)
 }
 
-/// A function that hands its arguments to `calls`, as JSON, and gives what
+/// A function that hands its arguments to `answer`, as JSON, and gives what
 /// it answers.
 fn passed_on<'js>(
     ctx: &Ctx<'js>,
     method: &'static str,
-    calls: &'static dyn CallContext,
+    answer: &'static AnswerMethod<'static>,
 ) -> rquickjs::Result<Function<'js>> {
     Function::new(
         ctx.clone(),
@@ -232,8 +234,8 @@ fn passed_on<'js>(
                 .into_iter()
                 .map(|arg| json_of(&ctx, arg))
                 .collect::<rquickjs::Result<Vec<Value>>>()?;
-            match calls.call(method, args) {
-                Ok(answer) => ctx.json_parse(answer.to_string()),
+            match answer(method, args) {
+                Ok(answered) => ctx.json_parse(answered.to_string()),
                 Err(refusal) => Err(Exception::throw_message(&ctx, &refusal)),
             }
         },

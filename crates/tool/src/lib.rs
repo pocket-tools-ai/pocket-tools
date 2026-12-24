@@ -8,6 +8,8 @@ mod ids;
 pub mod mcp;
 mod operations;
 mod rules;
+mod sandbox;
+mod schema;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
@@ -34,6 +36,6 @@ pub use operations::{
 };
 pub use rules::{
     GroupOp, Name, OpType, OpTypeLookup, Tool, TopicType, UnknownOpType, VERSIONS_TOPIC_TYPE,
-    sandbox::{InvalidReference, MissingOp, NoContext, SandboxError, TopicContext, Unanswered},
-    schema::{Schema, SchemaMismatch},
 };
+pub use sandbox::{InvalidReference, MissingOp, NoContext, SandboxError, TopicContext, Unanswered};
+pub use schema::{Schema, SchemaMismatch};

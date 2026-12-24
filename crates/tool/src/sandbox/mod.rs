@@ -6,7 +6,7 @@ use std::{fmt, sync::Arc};
 
 use serde_json::{Map, Value};
 
-use crate::{OpHash, WrittenOp, mcp::CallContext};
+use crate::{OpHash, WrittenOp};
 
 #[derive(Clone, Copy, Debug)]
 pub struct Limits {
@@ -87,6 +87,9 @@ pub enum Unanswered {
     Invalid(#[from] InvalidReference),
 }
 
+/// What answers a method the code calls, with its arguments.
+pub(crate) type AnswerMethod<'a> = dyn Fn(&str, Vec<Value>) -> Result<Value, String> + 'a;
+
 /// A topic with nothing in it to look up: whatever a rule names, it waits
 /// for.
 pub struct NoContext;
@@ -136,16 +139,16 @@ impl Script {
     }
 
     /// Calls `function(args, ctx)`, where `ctx` has these methods, answered
-    /// by `calls`.
+    /// by `answer`: what it refuses is thrown in the code.
     pub(crate) fn call_with_methods(
         &self,
         function: &str,
         args: &Value,
         methods: &[&'static str],
-        calls: &dyn CallContext,
+        answer: &AnswerMethod,
         limits: Limits,
     ) -> Result<Value, SandboxError> {
-        quickjs::call_with_methods(&self.bytecode, function, args, methods, calls, limits)
+        quickjs::call_with_methods(&self.bytecode, function, args, methods, answer, limits)
     }
 }
 

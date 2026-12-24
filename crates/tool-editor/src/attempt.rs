@@ -63,7 +63,7 @@ pub enum AttemptError {
     TooHeavy(usize),
     #[error("{0} is not one of the person's other tools: list_tools says which there are")]
     NoSuchTool(NetworkId),
-    #[error("in another tool only mcp/ and AGENTS.md can change, not {0}")]
+    #[error("in another tool only mcp/, scenarios.json and AGENTS.md can change, not {0}")]
     NotFromHere(String),
     #[error("there is no mcp/{0} that works: check says what is wrong with it")]
     NoSuchDefinition(String),

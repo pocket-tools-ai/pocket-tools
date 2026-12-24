@@ -1,8 +1,9 @@
 //! A tool's calls answered from its network, and from its store.
 
 use serde_json::{Value, json};
+use tool::api::{Call, HostCall};
 use tool::{BlobHash, TopicId};
-use tool_store::{Call, Database, HostCall, StoreError, StoredBlob};
+use tool_store::{Database, StoreError, StoredBlob};
 
 use crate::{ShownBlob, SpaceTopic, ToolNode, ToolNodeError, ToolTopic};
 

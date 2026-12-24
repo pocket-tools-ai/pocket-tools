@@ -1,5 +1,5 @@
-//! Something only a window can answer: it is asked with an event that has a
-//! number, and answers with a command and the same number.
+//! Requests that only a window can answer: each goes to it as an event with a
+//! number, and it answers with a command and the same number.
 
 use std::{
     collections::HashMap,
@@ -10,7 +10,7 @@ use tauri::{AppHandle, EventTarget};
 use tauri_specta::Event;
 use tokio::sync::oneshot;
 
-pub struct AskingWindow<A> {
+pub struct WindowRequests<A> {
     waiting: Mutex<WaitingAnswers<A>>,
 }
 
@@ -24,9 +24,9 @@ struct WaitingAnswer<A> {
     answer: oneshot::Sender<A>,
 }
 
-impl<A> Default for AskingWindow<A> {
+impl<A> Default for WindowRequests<A> {
     fn default() -> Self {
-        AskingWindow {
+        WindowRequests {
             waiting: Mutex::new(WaitingAnswers {
                 last_asked: 0,
                 by_asked: HashMap::new(),
@@ -35,7 +35,7 @@ impl<A> Default for AskingWindow<A> {
     }
 }
 
-impl<A> AskingWindow<A> {
+impl<A> WindowRequests<A> {
     /// What `window` answers to the event that `question` makes with its
     /// number, or nothing if it closes first.
     pub async fn ask<E: Event + serde::Serialize + Clone>(
@@ -88,7 +88,7 @@ impl<A> AskingWindow<A> {
 
 /// Whoever asks may stop waiting before there is an answer.
 struct Forget<'a, A> {
-    asking: &'a AskingWindow<A>,
+    asking: &'a WindowRequests<A>,
     asked: u32,
 }
 
@@ -104,7 +104,7 @@ mod tests {
 
     #[tokio::test]
     async fn each_question_gets_its_own_answer() {
-        let asking = AskingWindow::default();
+        let asking = WindowRequests::default();
         let (one, one_answered) = oneshot::channel();
         let (other, other_answered) = oneshot::channel();
         let one = asking.wait_for("main", one);
@@ -117,7 +117,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_window_that_closes_answers_nothing() {
-        let asking = AskingWindow::<bool>::default();
+        let asking = WindowRequests::<bool>::default();
         let (closes, closed) = oneshot::channel();
         let (stays, stayed) = oneshot::channel();
         asking.wait_for("a tool", closes);

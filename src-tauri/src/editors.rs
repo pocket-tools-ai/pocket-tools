@@ -16,19 +16,18 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
+use tool::api::{Call, OtherToolsCall};
 use tool::{
     BundleHash, NetworkId, OpHash, Problem, Tool, ToolBundle,
     api::{Access, Member},
 };
 use tool_editor::{
-    Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, OtherTool, OtherTools, Request,
-    StandIn, StandInError, blank,
+    Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, OtherTool, Request, StandIn,
+    StandInError, blank,
 };
-use tool_store::{Call, Database};
+use tool_store::Database;
 
-use crate::tools::{
-    Caller, EditOutcome, Person, RequestBundles, Tools, ToolsError, off_the_runtime,
-};
+use crate::tools::{EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -237,9 +236,9 @@ impl Session {
         Ok(())
     }
 
-    /// The copy of the stand-in backend that a render of the attempt's files
-    /// runs on: a copy of what was written in the editor, on the rules of
-    /// those files, made again whenever they change.
+    /// The stand-in backend that a render of the attempt's files runs on,
+    /// made again whenever they change. The coding model sees what is on the
+    /// screen, so it has only what the tool's scenarios write.
     async fn rendered<'a>(
         &self,
         attempting: &'a Attempting,
@@ -248,17 +247,17 @@ impl Session {
         let hash = files.hash();
         let mut rendered = attempting.rendered.lock().await;
         if rendered.as_ref().map(|(made_for, _)| *made_for) != Some(hash) {
-            let mut copy = self.backend.lock().await.copy()?;
             let next = locked(&self.draft).next_version_of(files);
-            copy.use_tool(compiled(next).await?)?;
-            *rendered = Some((hash, copy));
+            let tool = compiled(next).await?;
+            let stand_in = off_the_runtime(move || Ok(StandIn::on_scenarios(tool))).await??;
+            *rendered = Some((hash, stand_in));
         }
         Ok(rendered)
     }
 }
 
 /// Which of an editor's stand-in backends answers the tool API: the one the
-/// draft on show runs on, or the copy a check's render runs on.
+/// draft on show runs on, or the one a check's render runs on.
 #[derive(Clone, Copy, Debug)]
 pub enum OfDraft {
     Shown,
@@ -298,13 +297,6 @@ async fn other_tools(tools: &Tools, edited: NetworkId) -> Result<Vec<OtherTool>,
         }
     }
     Ok(others)
-}
-
-fn compiled_drafts(others: &OtherTools) -> HashMap<NetworkId, Arc<Tool>> {
-    others
-        .changed()
-        .filter_map(|(tool_id, other)| Some((tool_id, other.compiled()?)))
-        .collect()
 }
 
 fn not_trying_a_request() -> EditorsError {
@@ -705,60 +697,47 @@ impl Editors {
     }
 
     /// Runs the code of `mcp/<name>/` as the attempt has it, in the tool
-    /// that is edited or in `other`, on the tool's data. What it writes goes
-    /// nowhere. Says what came of it, for the model: the output, but for
-    /// another tool's, which nobody granted it.
+    /// that is edited or in `other`, and gives its output. The coding model
+    /// reads it, so it runs on what the tool's scenarios write.
     pub async fn try_call(
         &self,
-        tools: &Tools,
         editor_id: &str,
         other: Option<NetworkId>,
         name: &str,
-        input: &Value,
-    ) -> Result<String, EditorsError> {
-        let session = self.session(editor_id)?;
-        let attempting = session.attempting()?;
+        input: Value,
+    ) -> Result<Value, EditorsError> {
+        let attempting = self.session(editor_id)?.attempting()?;
         let next = attempting.attempt.lock().await.next_version(other)?;
         let tool = compiled(next).await?;
-        let Some(definition) = tool.exposed().get(name) else {
+        let Some(definition) = tool.exposed().get(name).cloned() else {
             return Err(AttemptError::NoSuchDefinition(name.to_string()).into());
         };
-        if other.is_none() {
-            let rendered = session.rendered(&attempting).await?;
-            let (_, copy) = rendered.as_ref().expect("it was just made");
-            return Ok(copy.try_call(definition, input)?.to_string());
-        }
-        tools.try_call(&tool, definition, input).await?;
-        Ok("It works, and what it answers fits the output schema. It is another tool's data, so it is not shown here.".to_string())
+        let trying = off_the_runtime(move || {
+            Ok(StandIn::on_scenarios(tool)
+                .and_then(|stand_in| stand_in.try_call(&definition, &input)))
+        });
+        Ok(trying.await??)
     }
 
-    /// The draft as it calls the person's other tools, in the version on
-    /// show or in the one a render runs on.
-    pub async fn caller(
+    /// Answers what the draft calls on other tools, which are never the
+    /// person's.
+    pub async fn answer_other_tools(
         &self,
-        tools: &Tools,
         editor_id: &str,
         stand_in: OfDraft,
-        person: Option<Arc<dyn Person>>,
-    ) -> Result<Caller, EditorsError> {
+        call: &OtherToolsCall,
+    ) -> Result<Value, EditorsError> {
         let session = self.session(editor_id)?;
-        let (tool, drafts) = match stand_in {
-            OfDraft::Shown => {
-                let tool = session.backend.lock().await.tool().clone();
-                (tool, compiled_drafts(locked(&session.draft).others()))
-            }
+        let answered = match stand_in {
+            OfDraft::Shown => session.backend.lock().await.answer_other_tools(call),
             OfDraft::Rendered => {
                 let attempting = session.attempting()?;
-                let tool = {
-                    let rendered = session.rendered(&attempting).await?;
-                    let (_, copy) = rendered.as_ref().expect("it was just made");
-                    copy.tool().clone()
-                };
-                let drafts = compiled_drafts(attempting.attempt.lock().await.others());
-                (tool, drafts)
+                let rendered = session.rendered(&attempting).await?;
+                let (_, stand_in) = rendered.as_ref().expect("it was just made");
+                stand_in.answer_other_tools(call)
             }
         };
-        Ok(Caller::draft_page(tools, tool, person, drafts))
+        answered.map_err(EditorsError::Refused)
     }
 
     /// Answers a call through the tool API, from the editor's stand-in

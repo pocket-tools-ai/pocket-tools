@@ -8,8 +8,8 @@ export const keys = {
 	toolVersions: (toolId: string) => ['tool', toolId, 'versions'] as const,
 	toolChangeRequests: (toolId: string) =>
 		['tool', toolId, 'changeRequests'] as const,
-	targetChoices: (toolId: string) =>
-		['tool', toolId, 'target-choices'] as const,
+	bridgedCallPermissions: (toolId: string) =>
+		['tool', toolId, 'bridged-call-permissions'] as const,
 	draft: (editorId: string) => ['draft', editorId] as const,
 };
 

@@ -5,20 +5,19 @@
 
 use std::sync::Arc;
 
-use futures::future::BoxFuture;
 use serde_json::{Value, json};
+use tool::api::OtherToolsCall;
 use tool::{
     HISTORY_DIR, NetworkId,
     testing::{TestTool, definition},
 };
 use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
-use tool_store::OtherToolsCall;
 
 use super::{Asked, ChangedTool, Committed, EditorMode, Editors, EditorsError, Finished, OfDraft};
+use crate::tools::Tools;
 use crate::tools::test_device::{
     Device, MemRelay, add_item, items, page_of, shopping_list, until, until_items,
 };
-use crate::tools::{Person, PersonQuestion, Tools};
 
 impl Editors {
     /// A call as a draft makes it: a method's name and its arguments.
@@ -29,7 +28,7 @@ impl Editors {
         method: &str,
         args: &[Value],
     ) -> Result<Value, EditorsError> {
-        let call = tool_store::Call::parse(method, args).map_err(EditorsError::Refused)?;
+        let call = tool::api::Call::parse(method, args).map_err(EditorsError::Refused)?;
         Ok(self.answer(editor_id, stand_in, call).await?.value)
     }
 
@@ -708,11 +707,13 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     joan.close().await;
 }
 
+const MADE_UP: &str = r#"{ "items": [{ "type": "add-item", "payload": { "text": "exemple" } }] }"#;
+
 #[tokio::test(flavor = "multi_thread")]
-async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() {
+async fn a_render_never_has_the_persons_data() {
     let relay = MemRelay::default();
     let marta = Device::new(&relay).await;
-    let compra = marta.create(shopping_list()).await;
+    let compra = marta.create(shopping_list().scenarios(MADE_UP)).await;
     add_item(&marta, compra, "pomes").await;
     marta.tools.close(compra).await;
     let editors = Editors::default();
@@ -749,15 +750,15 @@ async fn a_render_runs_on_a_copy_of_what_was_written_and_keeps_what_it_writes() 
         .await
         .unwrap();
     let rendered = items_in(&editors, &editor, OfDraft::Rendered, topic).await;
-    assert_eq!(rendered, ["llet", "pomes"]);
+    assert_eq!(rendered, ["exemple", "llet"]);
     assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
 
-    // Files changed since are rendered on a copy of their own.
+    // Files changed since are rendered on data of their own.
     let renamed =
         async |attempt: &mut Attempt| attempt.edit_file(None, "ui/index.html", "Llista", "Mercat");
     editors.attempt(&editor, renamed).await.unwrap();
     let rendered = items_in(&editors, &editor, OfDraft::Rendered, topic).await;
-    assert_eq!(rendered, ["pomes"]);
+    assert_eq!(rendered, ["exemple"]);
     marta.close().await;
 }
 
@@ -772,57 +773,27 @@ const LISTS_ITEMS: &str = "export function call(input, ctx) {
 /// What the coding agent does for "show here what is in my list": asks it
 /// from the tool that is edited, and has the list answer.
 async fn connect(attempt: &mut Attempt, list: NetworkId) -> Result<(), AttemptError> {
-    let items = definition("items", json!({ "readOnlyHint": true })).to_string();
+    let mut items = definition("items", json!({ "readOnlyHint": true }));
+    items["outputSchema"]["examples"] = json!([{ "items": ["oli"] }]);
+    let items = items.to_string();
     attempt.write_file(None, "consumed-mcp/items.json", &items)?;
     attempt.write_file(Some(list), "mcp/items/tool.json", &items)?;
     attempt.write_file(Some(list), "mcp/items/tool.js", LISTS_ITEMS)
 }
 
-/// Grants whatever is asked.
-struct GrantsAll(Tools);
-
-impl Person for GrantsAll {
-    fn ask(&self, question: PersonQuestion) -> BoxFuture<'_, bool> {
-        Box::pin(async move {
-            let PersonQuestion::ChooseTargets { choice } = question else {
-                panic!("nothing here changes what another tool has");
-            };
-            let all = choice.targets.iter().map(|target| target.tool_id);
-            let granting = self.0.set_bridged_call_targets(
-                choice.caller,
-                choice.definition,
-                choice.only_one,
-                all.collect(),
-                Vec::new(),
-            );
-            granting.await.is_ok()
-        })
-    }
-}
-
-async fn items_of_others(
-    device: &Device,
-    editors: &Editors,
-    editor: &str,
-    stand_in: OfDraft,
-) -> Value {
-    let person: Option<Arc<dyn Person>> = match stand_in {
-        OfDraft::Shown => Some(Arc::new(GrantsAll(device.tools.clone()))),
-        OfDraft::Rendered => None,
-    };
-    let caller = editors.caller(&device.tools, editor, stand_in, person);
+async fn items_of_others(editors: &Editors, editor: &str, stand_in: OfDraft) -> Value {
     let call = OtherToolsCall::CallAll {
         name: "items".to_string(),
         input: json!({}),
     };
-    let answers = caller.await.unwrap().call(call).await;
-    answers.unwrap()
+    let answers = editors.answer_other_tools(editor, stand_in, &call).await;
+    answers.unwrap()[0]["output"].clone()
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn two_tools_are_connected_from_the_one_that_calls() {
     let marta = Device::new(&MemRelay::default()).await;
-    let compra = marta.create(shopping_list()).await;
+    let compra = marta.create(shopping_list().scenarios(MADE_UP)).await;
     add_item(&marta, compra, "pa").await;
     marta.tools.close(compra).await;
     let summary = marta.create(TestTool::new().name("Resum")).await;
@@ -846,26 +817,21 @@ async fn two_tools_are_connected_from_the_one_that_calls() {
         connect(attempt, compra).await
     });
     working.await.unwrap();
-    // It runs on the list's data, which the model is not shown.
-    let tried = editors
-        .try_call(&marta.tools, &editor, Some(compra), "items", &json!({}))
-        .await
-        .unwrap();
-    assert!(
-        tried.contains("works") && !tried.contains("pa\""),
-        "{tried}"
-    );
+    // Nothing here is the person's: neither what the code runs on...
+    let tried = editors.try_call(&editor, Some(compra), "items", json!({}));
+    assert_eq!(tried.await.unwrap(), json!({ "items": ["exemple"] }));
     let failing = editors.attempt(&editor, async |attempt| {
         attempt.failing_check(nothing_wrong()).await
     });
     assert_eq!(failing.await.unwrap(), None);
-    // Nobody is looking at what a check renders, to grant it anything.
-    let rendered = items_of_others(&marta, &editors, &editor, OfDraft::Rendered).await;
-    assert_eq!(rendered, json!([]));
+    // ...nor what the draft gets of another tool.
+    let made_up = json!({ "items": ["oli"] });
+    let rendered = items_of_others(&editors, &editor, OfDraft::Rendered).await;
+    assert_eq!(rendered, made_up);
     assert!(editors.commit(&editor).await.unwrap().changed);
 
-    let answers = items_of_others(&marta, &editors, &editor, OfDraft::Shown).await;
-    assert_eq!(answers[0]["output"], json!({ "items": ["pa"] }));
+    let shown = items_of_others(&editors, &editor, OfDraft::Shown).await;
+    assert_eq!(shown, made_up);
 
     let shown = editors.draft(&editor).unwrap();
     let changed = ChangedTool {

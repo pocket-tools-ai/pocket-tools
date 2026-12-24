@@ -4,7 +4,7 @@
 //! app, and only then is the call refused.
 
 use serde_json::{Value, json};
-use tool_store::{Call, HostCall};
+use tool::api::{Call, HostCall};
 
 /// What the tool hears when a call it made needed the app.
 pub const NEEDS_THE_APP: &str = "This needs the Eines de Butxaca app";

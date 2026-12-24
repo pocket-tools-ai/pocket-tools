@@ -1,10 +1,10 @@
 mod api;
 mod blobs;
-mod bridged_calls;
 mod envelope;
 mod ephemeral;
 mod error;
 mod events;
+mod execute_call;
 mod node;
 mod open_topic;
 mod p2panda_ids;
@@ -18,11 +18,11 @@ mod topics;
 mod versions;
 
 pub use blobs::{Blobs, ShownBlob, ToolBlobs, fetch_bundle_from_relay};
-pub use bridged_calls::{BridgedCalls, Writes};
 pub(crate) use envelope::Envelope;
 pub use ephemeral::EphemeralMessage;
 pub use error::ToolNodeError;
 pub use events::{NodeEvent, NodeEvents};
+pub use execute_call::AnswerOtherToolsCalls;
 pub use node::{ToolNode, ToolNodeConfig, subscribed_topics_in};
 pub use p2panda::{Credentials, RelayUrl};
 pub use p2panda_ids::author;

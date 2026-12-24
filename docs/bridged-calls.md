@@ -112,19 +112,23 @@ others see it.
 
 A call always waits for the app: a page has a promise, and the code of a
 definition is inside a function of the app that has not returned, on a thread
-of its own. So the app asks the window showing the tool (`PersonAsked`), keeps
-what they decide, and the call goes on from where it was. A question asked
-from a window that closes gets no answer, which is a no.
+of its own. So a bridged call can be paused in the middle. The app tells the
+window showing the caller (`BridgedCallPaused`) what for: to decide the
+permissions, or to confirm a change. The window keeps what the person decides
+(`set_bridged_call_permissions`) and resumes the call (`resume_bridged_call`),
+which goes on from where it was. If they close the dialog, or the window, the
+call is cancelled (`cancel_bridged_call`).
 
-One question is asked at a time: what the person says to one may settle the
+One call is paused at a time: what the person decides for one may settle the
 next. The time they take counts for no limit.
 
 ## In the tool editor
 
-A draft calls the person's real tools, by the same permissions. Nothing is
-written: the operations are checked, and dropped. While a check renders the
-draft nobody is looking, so no one is asked: only the tools already granted
-answer.
+A draft never calls the person's other tools. What they hold is theirs, and
+the coding model sees what a draft shows. So the editor's stand-in backend
+answers as one made-up tool would, with an output that fits the definition:
+the first of the `examples` in its output schema, or anything that fits. The
+person is asked nothing, and nothing is written.
 
 ## Limits
 
@@ -138,8 +142,14 @@ answer.
 
 | Where | Its part |
 | --- | --- |
-| `crates/tool` | Definitions, their hash, and running their code: what it may call, and that what goes in and out fits |
-| `crates/tool-store` | The calls themselves (`OtherToolsCall`), apart from those a store or a node answers, and holding back the operations the code creates |
-| `crates/tool-node` | Answering from the tool's data, and publishing |
-| `src-tauri/src/tools/bridged_calls.rs` | Everything between tools: who can answer, who may, and calls inside calls |
-| `src-tauri/src/asking_person.rs` | Asking the person at the window of the caller |
+| `crates/tool`, `api` | Every call a tool can make: `StoreCall`, `HostCall` and `OtherToolsCall` |
+| `crates/tool`, `mcp` | Definitions, their hash, and executing a call: what its code may call, that what goes in and out fits, and holding back the operations it creates |
+| `crates/tool-node`, `execute_call` | Executing it on a tool's data, and publishing what it wrote |
+| `crates/tool-editor`, `stand_in` | The made-up answers a draft gets |
+| `src-tauri`, `tools/bridged_calls` | Carrying a call from one tool to another, and calls inside calls |
+| `src-tauri`, `tools/bridged_calls/permissions` | Which tools can answer, and which may |
+| `src-tauri`, `paused_bridged_calls` | Pausing a call at the window of the caller |
+
+`tool.json` is read with the `Tool` of `rmcp`, MCP's own library for Rust. The
+rest of that library is for talking to servers, which there are none of here.
+The hash is that of the JSON in its canonical form (RFC 8785).

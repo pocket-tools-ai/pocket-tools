@@ -1,72 +1,44 @@
 //! A bridged call: one of the person's tools calls another, through the
-//! app. Which may, and which does when only one should, is the person's to
-//! say. See `docs/bridged-calls.md`.
+//! app. Which may is the person's to say: see `permissions` and `docs/bridged-calls.md`.
 
-use std::{collections::HashMap, sync::Arc, time::Duration};
+mod permissions;
+
+pub use permissions::BridgedCallPermissions;
+
+use std::{sync::Arc, time::Duration};
 
 use futures::future::BoxFuture;
 use serde::Serialize;
 use serde_json::{Value, json};
-use tool::{
-    DefinitionHash, NetworkId, Tool,
-    mcp::{Definition, Effect, ExposedDefinition},
-};
-use tool_node::{BridgedCalls, Writes};
-use tool_store::OtherToolsCall;
+use tool::{NetworkId, Tool, api::OtherToolsCall, mcp::Definition};
+use tool_node::AnswerOtherToolsCalls;
 
-use super::{Tools, ToolsError};
-use crate::app_node::{BridgedCall, DecidedTargets, Permission, PersonalOp};
+use super::Tools;
 
 const MAX_DEPTH: usize = 5;
 /// How long a tool that only reads has to answer, with the time its network
 /// takes to open. Two that wait for each other's would wait for ever.
 const ANSWER_LIMIT: Duration = Duration::from_secs(30);
 
-/// What only the person can say, in the middle of a call.
+/// Why a call waits for the person, in the middle of it.
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub enum PersonQuestion {
-    /// Which tools may answer. Said with `set_bridged_call_targets`, before
+pub enum PausedFor {
+    /// Which tools may answer. Said with `set_bridged_call_permissions`, before
     /// saying yes.
-    ChooseTargets { choice: TargetChoice },
+    DecidePermissions { permissions: BridgedCallPermissions },
     /// Whether `target` may do this now.
     ConfirmChange { title: String, target: NetworkId },
 }
 
-/// Who can answer a definition that `caller` calls, and what the person has
-/// said of each.
-#[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct TargetChoice {
-    pub caller: NetworkId,
-    /// One being made in the tool editor is not among the installed.
-    pub caller_name: String,
-    pub definition: DefinitionHash,
-    pub title: String,
-    pub effect: Effect,
-    pub targets: Vec<Target>,
-    /// `callOne`: of those granted, only the preferred answers.
-    pub only_one: bool,
-    /// Those that answer as things are.
-    pub answering: Vec<NetworkId>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct Target {
-    pub tool_id: NetworkId,
-    /// None until the person decides.
-    pub permission: Option<Permission>,
-}
-
-/// Whoever is looking at the tool that calls.
-pub trait Person: Send + Sync {
-    /// Whether they said yes: closing it without deciding is a no.
-    fn ask(&self, question: PersonQuestion) -> BoxFuture<'_, bool>;
+/// The window showing the tool that calls, where the person decides.
+pub trait CallerWindow: Send + Sync {
+    /// Whether the call resumes: not if they close it without deciding.
+    fn pause_call(&self, paused_for: PausedFor) -> BoxFuture<'_, bool>;
 }
 
 /// A tool as it calls the others: from its page, or from the code of a
@@ -75,61 +47,44 @@ pub trait Person: Send + Sync {
 pub struct Caller {
     tools: Tools,
     tool: Arc<Tool>,
-    /// None if nobody is looking: only what is granted already answers.
-    person: Option<Arc<dyn Person>>,
-    /// Tools as the tool editor's draft has them, in place of the version
-    /// this device runs.
-    drafts: Arc<HashMap<NetworkId, Arc<Tool>>>,
-    writes: Writes,
+    window: Arc<dyn CallerWindow>,
     /// The tools that are answering down to this one: none for a page.
     answering: Vec<NetworkId>,
 }
 
 impl Caller {
-    pub fn page(tools: &Tools, tool: Arc<Tool>, person: Arc<dyn Person>) -> Self {
+    pub fn page(tools: &Tools, tool: Arc<Tool>, window: Arc<dyn CallerWindow>) -> Self {
         Caller {
             tools: tools.clone(),
             tool,
-            person: Some(person),
-            drafts: Arc::default(),
-            writes: Writes::Published,
-            answering: Vec::new(),
-        }
-    }
-
-    /// The page of a draft in the tool editor: it calls the person's real
-    /// tools, and nothing is written.
-    pub fn draft_page(
-        tools: &Tools,
-        tool: Arc<Tool>,
-        person: Option<Arc<dyn Person>>,
-        drafts: HashMap<NetworkId, Arc<Tool>>,
-    ) -> Self {
-        Caller {
-            tools: tools.clone(),
-            tool,
-            person,
-            drafts: Arc::new(drafts),
-            writes: Writes::OnlyChecked,
+            window,
             answering: Vec::new(),
         }
     }
 
     pub async fn call(&self, call: OtherToolsCall) -> Result<Value, String> {
-        match call {
-            OtherToolsCall::CallOne { name, input } => self.call_one(&name, &input).await,
-            OtherToolsCall::CallAll { name, input } => self.call_all(&name, &input).await,
+        let definition = self.tool.definition_called(&call)?;
+        if !definition.is_read_only() && !self.answering.is_empty() {
+            return Err("only a tool's page can call what writes".into());
+        }
+        if self.answering.len() == MAX_DEPTH {
+            return Err("too many tools call each other for this".into());
+        }
+        match &call {
+            OtherToolsCall::CallOne { input, .. } => self.call_one(definition, input).await,
+            OtherToolsCall::CallAll { input, .. } => self.call_all(definition, input).await,
         }
     }
 
-    async fn call_one(&self, name: &str, input: &Value) -> Result<Value, String> {
-        let definition = self.consumed(name)?;
-        let choice = self.choice_once_decided(definition, true).await;
-        let answering = choice.map(|choice| choice.answering).unwrap_or_default();
+    async fn call_one(&self, definition: &Definition, input: &Value) -> Result<Value, String> {
+        let permissions = self.permissions_once_decided(definition, true).await;
+        let answering = permissions
+            .map(|permissions| permissions.answering)
+            .unwrap_or_default();
         let Some(&target) = answering.first() else {
             return Err("no other tool answers this".into());
         };
-        if definition.effect == Effect::Changes && self.writes == Writes::Published {
+        if definition.is_destructive() {
             self.confirm(definition, target).await?;
         }
         let tool = self.tool_info(target).await?;
@@ -137,14 +92,13 @@ impl Caller {
         Ok(json!({ "tool": tool, "output": output }))
     }
 
-    async fn call_all(&self, name: &str, input: &Value) -> Result<Value, String> {
-        let definition = self.consumed(name)?;
-        if definition.effect != Effect::Reads {
-            return Err("what writes is called on one tool, with callOne".into());
-        }
-        let choice = self.choice_once_decided(definition, false).await;
+    async fn call_all(&self, definition: &Definition, input: &Value) -> Result<Value, String> {
+        let permissions = self.permissions_once_decided(definition, false).await;
         let mut answers = Vec::new();
-        for target in choice.map(|choice| choice.answering).unwrap_or_default() {
+        for target in permissions
+            .map(|permissions| permissions.answering)
+            .unwrap_or_default()
+        {
             let tool = self.tool_info(target).await?;
             answers.push(match self.bridge(target, definition, input).await {
                 Ok(output) => json!({ "tool": tool, "output": output }),
@@ -154,60 +108,47 @@ impl Caller {
         Ok(json!(answers))
     }
 
-    fn consumed(&self, name: &str) -> Result<&Definition, String> {
-        let Some(definition) = self.tool.consumed().get(name) else {
-            return Err(format!("there is no consumed-mcp/{name}.json"));
-        };
-        if definition.effect != Effect::Reads && !self.answering.is_empty() {
-            return Err("only a tool's page can call what writes".into());
-        }
-        if self.answering.len() == MAX_DEPTH {
-            return Err("too many tools call each other for this".into());
-        }
-        Ok(definition)
-    }
-
-    /// The choice as the person leaves it, asked first if there is something
+    /// The permissions as the person leaves them, asked first if there is something
     /// to decide; none if they close it without deciding. One question at a
     /// time: what they say to one may settle the next.
-    async fn choice_once_decided(
+    async fn permissions_once_decided(
         &self,
         definition: &Definition,
         only_one: bool,
-    ) -> Option<TargetChoice> {
-        let choice = self.choice(definition, only_one).await;
-        let person = match &self.person {
-            Some(person) if self.tools.is_undecided(&choice) => person,
-            _ => return Some(choice),
-        };
-        let _asking = self.tools.asking_person.lock().await;
-        let choice = self.choice(definition, only_one).await;
-        if !self.tools.is_undecided(&choice) {
-            return Some(choice);
+    ) -> Option<BridgedCallPermissions> {
+        let permissions = self.permissions(definition, only_one).await;
+        if !self.tools.is_undecided(&permissions) {
+            return Some(permissions);
         }
-        if !person.ask(PersonQuestion::ChooseTargets { choice }).await {
+        let _paused = self.tools.bridged_call_paused.lock().await;
+        let permissions = self.permissions(definition, only_one).await;
+        if !self.tools.is_undecided(&permissions) {
+            return Some(permissions);
+        }
+        let paused_for = PausedFor::DecidePermissions { permissions };
+        if !self.window.pause_call(paused_for).await {
             return None;
         }
-        Some(self.choice(definition, only_one).await)
+        Some(self.permissions(definition, only_one).await)
     }
 
-    async fn choice(&self, definition: &Definition, only_one: bool) -> TargetChoice {
+    async fn permissions(&self, definition: &Definition, only_one: bool) -> BridgedCallPermissions {
         let tools = &self.tools;
         tools
-            .target_choice(&self.tool, definition, only_one, &self.drafts)
+            .permissions_of_call(&self.tool, definition, only_one)
             .await
     }
 
     async fn confirm(&self, definition: &Definition, target: NetworkId) -> Result<(), String> {
-        let question = PersonQuestion::ConfirmChange {
+        let paused_for = PausedFor::ConfirmChange {
             title: definition.title.clone(),
             target,
         };
-        let _asking = self.tools.asking_person.lock().await;
-        match &self.person {
-            Some(person) if person.ask(question).await => Ok(()),
-            _ => Err("the person did not allow it".into()),
+        let _paused = self.tools.bridged_call_paused.lock().await;
+        if !self.window.pause_call(paused_for).await {
+            return Err("the person did not allow it".into());
         }
+        Ok(())
     }
 
     /// What the caller hears of the tool that answers.
@@ -227,8 +168,7 @@ impl Caller {
         if self.answering.contains(&target) {
             return Err("it is already answering what led to this".into());
         }
-        let running = self.tools.get(target).await.map_err(as_text)?;
-        let tool = self.drafts.get(&target).unwrap_or(&running).clone();
+        let tool = self.tools.get(target).await.map_err(as_text)?;
         let Some(exposed) = tool.exposed_definition(&definition.hash) else {
             return Err("it no longer answers this".into());
         };
@@ -237,12 +177,11 @@ impl Caller {
             answering: [self.answering.as_slice(), &[target]].concat(),
             ..self.clone()
         };
-        let answering = self.tools.with_node(running, async |node| {
-            node.answer_bridged_call(exposed, input, &its_own_calls, self.writes)
-                .await
+        let answering = self.tools.with_node(tool.clone(), async |node| {
+            node.execute_call(exposed, input, &its_own_calls).await
         });
         // One that writes is never left halfway.
-        let answered = if definition.effect == Effect::Reads {
+        let answered = if definition.is_read_only() {
             let answered = tokio::time::timeout(ANSWER_LIMIT, answering).await;
             answered.map_err(|_| "it took too long to answer")?
         } else {
@@ -256,173 +195,9 @@ fn as_text(error: impl std::error::Error) -> String {
     error.to_string()
 }
 
-impl BridgedCalls for Caller {
+impl AnswerOtherToolsCalls for Caller {
     fn answer(&self, call: OtherToolsCall) -> BoxFuture<'_, Result<Value, String>> {
         Box::pin(self.call(call))
-    }
-}
-
-/// Which of `targets` answer.
-fn answering(targets: &[Target], decided: &DecidedTargets, only_one: bool) -> Vec<NetworkId> {
-    let granted = |target: &&Target| target.permission == Some(Permission::Granted);
-    let granted: Vec<NetworkId> = targets
-        .iter()
-        .filter(granted)
-        .map(|target| target.tool_id)
-        .collect();
-    if !only_one {
-        return granted;
-    }
-    match decided.preferred {
-        // When it can't any more, no other takes its place unasked.
-        Some(preferred) if granted.contains(&preferred) => vec![preferred],
-        None if granted.len() == 1 => granted,
-        _ => Vec::new(),
-    }
-}
-
-impl Tools {
-    /// Whether there is something for the person to decide: a target they
-    /// said nothing of, or who answers when none does though they granted
-    /// some.
-    fn is_undecided(&self, choice: &TargetChoice) -> bool {
-        let TargetChoice { targets, .. } = choice;
-        if targets.is_empty() || targets.iter().any(|target| target.permission.is_none()) {
-            return !targets.is_empty();
-        }
-        let decided = self.decided_targets(choice.caller, choice.definition);
-        choice.answering.is_empty() && decided.granted().next().is_some()
-    }
-
-    fn decided_targets(&self, caller: NetworkId, definition: DefinitionHash) -> DecidedTargets {
-        let personal = self.node.personal();
-        let decided = personal
-            .borrow()
-            .decided_targets
-            .get(&(caller, definition))
-            .cloned();
-        decided.unwrap_or_default()
-    }
-
-    async fn target_choice(
-        &self,
-        caller: &Tool,
-        definition: &Definition,
-        only_one: bool,
-        drafts: &HashMap<NetworkId, Arc<Tool>>,
-    ) -> TargetChoice {
-        let caller_id = caller.network_id();
-        let decided = self.decided_targets(caller_id, definition.hash);
-        let mut targets = Vec::new();
-        for record in self.recorded() {
-            let tool_id = record.network_id;
-            if tool_id == caller_id {
-                continue;
-            }
-            let tool = match drafts.get(&tool_id) {
-                Some(draft) => Ok(draft.clone()),
-                None => self.get(tool_id).await,
-            };
-            // One whose files no longer make a tool exposes nothing.
-            if tool.is_ok_and(|tool| tool.exposed_definition(&definition.hash).is_some()) {
-                targets.push(Target {
-                    tool_id,
-                    permission: decided.permissions.get(&tool_id).copied(),
-                });
-            }
-        }
-        TargetChoice {
-            caller: caller_id,
-            caller_name: caller.name().to_string(),
-            definition: definition.hash,
-            title: definition.title.clone(),
-            effect: definition.effect,
-            answering: answering(&targets, &decided, only_one),
-            targets,
-            only_one,
-        }
-    }
-
-    /// Runs `definition`, which `tool` exposes in a draft, on the data of
-    /// the tool on this device, and drops what it would write.
-    pub async fn try_call(
-        &self,
-        tool: &Arc<Tool>,
-        definition: &ExposedDefinition,
-        input: &Value,
-    ) -> Result<Value, ToolsError> {
-        let running = self.get(tool.network_id()).await?;
-        let its_own_calls = Caller::draft_page(self, tool.clone(), None, HashMap::new());
-        let trying = self.with_node(running, async |node| {
-            node.answer_bridged_call(definition, input, &its_own_calls, Writes::OnlyChecked)
-                .await
-        });
-        Ok(trying.await??)
-    }
-
-    /// Each definition the tool consumes of which the person has said
-    /// something.
-    pub async fn target_choices(
-        &self,
-        tool_id: NetworkId,
-    ) -> Result<Vec<TargetChoice>, ToolsError> {
-        let tool = self.get(tool_id).await?;
-        let no_drafts = HashMap::new();
-        let mut choices = Vec::new();
-        for definition in tool.consumed().values() {
-            let decided = self.decided_targets(tool_id, definition.hash);
-            if decided.permissions.is_empty() {
-                continue;
-            }
-            let only_one = decided.preferred.is_some();
-            let choice = self.target_choice(&tool, definition, only_one, &no_drafts);
-            choices.push(choice.await);
-        }
-        Ok(choices)
-    }
-
-    /// Keeps what the person chose among the targets they were shown.
-    pub async fn set_bridged_call_targets(
-        &self,
-        caller: NetworkId,
-        definition: DefinitionHash,
-        only_one: bool,
-        chosen: Vec<NetworkId>,
-        not_chosen: Vec<NetworkId>,
-    ) -> Result<(), ToolsError> {
-        let decided = self.decided_targets(caller, definition);
-        let granted: Vec<_> = decided.granted().collect();
-        let denied = if chosen.is_empty() {
-            // Also those gone, or they would be asked about again.
-            [not_chosen, granted].concat()
-        } else if only_one {
-            // Choosing which answers takes no permission from another.
-            let undecided = not_chosen.into_iter();
-            undecided.filter(|it| !granted.contains(it)).collect()
-        } else {
-            not_chosen
-        };
-        let call = |target| BridgedCall {
-            caller,
-            definition,
-            target,
-        };
-        for target in denied {
-            self.node
-                .publish(PersonalOp::DenyBridgedCallPermission(call(target)))
-                .await?;
-        }
-        for target in chosen {
-            self.node
-                .publish(PersonalOp::GrantBridgedCallPermission(call(target)))
-                .await?;
-            if only_one {
-                self.node
-                    .publish(PersonalOp::SetPreferredBridgedCallTarget(call(target)))
-                    .await?;
-            }
-        }
-        Ok(())
     }
 }
 

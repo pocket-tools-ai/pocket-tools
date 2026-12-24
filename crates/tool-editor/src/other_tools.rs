@@ -9,9 +9,9 @@ use tool::{NetworkId, Tool, ToolBundle};
 use crate::draft::own_files;
 
 /// What can be changed of another tool from here: what it answers, and how
-/// it says it is built. For the rest, it has a tool editor of its own.
+/// it says it is built and what its rules are meant to accept. For the rest, it has a tool editor of its own.
 pub(crate) fn may_change(path: &str) -> bool {
-    path == "AGENTS.md" || path.starts_with("mcp/")
+    path == "AGENTS.md" || path == "scenarios.json" || path.starts_with("mcp/")
 }
 
 /// Another tool of the person's, with what was changed in it here.

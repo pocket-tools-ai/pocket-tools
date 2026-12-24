@@ -68,14 +68,14 @@ pub enum Permission {
 /// What the person has said of which tools answer a definition that one of
 /// them calls.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct DecidedTargets {
+pub struct DecidedPermissions {
     /// They have not decided on a tool that is not here.
     pub permissions: HashMap<NetworkId, Permission>,
     /// The one that answers when only one should.
     pub preferred: Option<NetworkId>,
 }
 
-impl DecidedTargets {
+impl DecidedPermissions {
     /// Whether they are still on this device or not.
     pub fn granted(&self) -> impl Iterator<Item = NetworkId> {
         self.permissions
@@ -105,15 +105,15 @@ pub struct Personal {
     /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
     /// By the tool that calls and the definition.
-    pub decided_targets: HashMap<(NetworkId, DefinitionHash), DecidedTargets>,
+    pub decided_permissions: HashMap<(NetworkId, DefinitionHash), DecidedPermissions>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
 }
 
 impl Personal {
-    fn decided_targets_mut(&mut self, call: &BridgedCall) -> &mut DecidedTargets {
-        self.decided_targets
+    fn decided_permissions_mut(&mut self, call: &BridgedCall) -> &mut DecidedPermissions {
+        self.decided_permissions
             .entry((call.caller, call.definition))
             .or_default()
     }
@@ -138,19 +138,19 @@ impl Personal {
                 self.tools
                     .retain(|installed| installed.network_id != network_id);
                 // Installed again, it asks again.
-                self.decided_targets
+                self.decided_permissions
                     .retain(|(caller, _), _| *caller != network_id);
             }
             PersonalOp::GrantBridgedCallPermission(call) => {
-                let targets = self.decided_targets_mut(&call);
+                let targets = self.decided_permissions_mut(&call);
                 targets.permissions.insert(call.target, Permission::Granted);
             }
             PersonalOp::DenyBridgedCallPermission(call) => {
-                let targets = self.decided_targets_mut(&call);
+                let targets = self.decided_permissions_mut(&call);
                 targets.permissions.insert(call.target, Permission::Denied);
             }
             PersonalOp::SetPreferredBridgedCallTarget(call) => {
-                self.decided_targets_mut(&call).preferred = Some(call.target);
+                self.decided_permissions_mut(&call).preferred = Some(call.target);
             }
         }
         true

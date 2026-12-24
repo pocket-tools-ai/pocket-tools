@@ -5,7 +5,6 @@
 
 	import PlanSheet from '../lib/PlanSheet.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
-	import { leaveQuestions } from '../lib/BridgedCallSheet.svelte';
 	import { type OpenedEditor, commands } from '../lib/bindings';
 	import ConversationLines from '../lib/editor/ConversationLines.svelte';
 	import TalkBar from '../lib/editor/TalkBar.svelte';
@@ -73,7 +72,6 @@
 	// once the plan the store has for whoever is signed in was handed over;
 	// a change request once the coding agent has said what it does.
 	// Leaving the editor any way drops the draft, unless the person was done.
-	onDestroy(leaveQuestions);
 	onMount(() => {
 		let left = false;
 		(async () => {

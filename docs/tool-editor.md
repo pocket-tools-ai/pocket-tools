@@ -113,11 +113,11 @@ tool's node writes and receives. Only what a store does not hold is made up
 beside it: who is in each private topic, key bundles, and the bytes of
 blobs.
 
-The tool API is written out once, in `tool_store::api`: the calls a tool
+The tool API is written out once, in `tool::api`: the calls a tool
 can make, by name, and what each takes, in order. A call is read from its
 name and arguments there (`Call::parse`), which is also where a malformed
 one is refused. The calls the store answers alone (`StoreCall`: the topics
-and their logs) are answered there too, the same for a tool's node and for
+and their logs) are answered by `ToolStore`, the same for a tool's node and for
 the stand-in backend. The rest (`HostCall`) take someone to write as and a
 network or its stand-in: `ToolNode::answer` and `StandIn::answer` each
 answer them. The app has one command for it, `tool_call`, aimed at a tool
@@ -257,19 +257,19 @@ Its tools:
 | `write_file` | writes a whole file, new or not | |
 | `edit_file` | replaces the one place some text appears in a file | |
 | `delete_file` | removes a file | |
-| `try_call` | runs the code of an `mcp/<name>/` on the tool's data | |
+| `try_call` | runs the code of an `mcp/<name>/` on what the tool's scenarios write | |
 | `check` | everything a draft must pass: it compiles, its scenarios hold, made-up operations against its rules, and its page rendered on a phone-sized screen | |
 
 - **The file tools reach the person's other tools too**, to connect one with
   another ([bridged-calls.md](bridged-calls.md)): they read all of each, and
-  change only its `mcp/` and its `AGENTS.md`. What changed is part of the
-  attempt and then of the draft, and `check` covers it. Until it is saved,
-  the draft calls the other tools as they were changed here, on their real
-  data. **Save** hands in the other tools first: a new version of the
-  person's own, a change request for someone else's, which the dialog says.
-- **`try_call` doesn't give the model another tool's data**, only whether
-  its code works, or what it threw. What the page shows of it once the person let the
-  tool read it is in `on_screen`, as the rest of the page.
+  change only its `mcp/`, its `scenarios.json` and its `AGENTS.md`. What changed is part of the
+  attempt and then of the draft, and `check` covers it. **Save** hands in the
+  other tools first: a new version of the person's own, a change request for
+  someone else's, which the dialog says.
+- **No tool gives the model the person's data**, of this tool or of another.
+  `try_call` runs on what the tool's `scenarios.json` writes, and what a draft
+  calls on other tools gets made-up answers
+  ([In the tool editor](bridged-calls.md#in-the-tool-editor)).
 - **`check` runs on the phone**, on the draft as the version it would become
   (`tool_fuzzer::report`): the rules compiling and the scenarios holding,
   as the app checks before installing a tool; and the fuzzer, which tries
@@ -311,12 +311,13 @@ Its tools:
   it, and posts what it found to the interface. The check that ends a
   request renders only when the attempt changed since the check last
   passed.
-- The rendered page's calls through the tool API reach a copy of the
-  editor's stand-in backend, made on the rules of the attempt's files, and
-  made again when they change: the draft on show still runs on the last
-  finished change, whose rules a change may be replacing. The copy has what
-  was written in the editor so far, and what the page writes as it loads
-  stays in it.
+- **The rendered page never has the person's data.** The coding model reads
+  what is on the screen and what the errors say, so the page runs on a
+  stand-in backend of its own (`StandIn::on_scenarios`), which starts with
+  what the draft's `scenarios.json` writes, in the topic everyone shares of
+  each type, and nothing else. It is made on the rules of the attempt's
+  files and made again when they change: the draft on show still runs on
+  the last finished change, whose rules a change may be replacing.
 - **Only a draft is checked so.** The fuzzer is the author's check on
   rules while they are written. A device plays a tool's scenarios once,
   before installing it; updating or opening it only compiles it, and it

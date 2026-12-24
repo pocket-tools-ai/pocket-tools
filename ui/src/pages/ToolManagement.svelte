@@ -19,10 +19,10 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import { chooseTargets } from '../lib/BridgedCallSheet.svelte';
+	import { decidePermissions } from '../lib/BridgedCallSheet.svelte';
 	import {
 		type ChangeRequestInfo,
-		type TargetChoice,
+		type BridgedCallPermissions,
 		commands,
 	} from '../lib/bindings';
 	import { withPreloader } from '../lib/dialogs';
@@ -50,7 +50,9 @@
 	const toolAbout = createQuery(() => toolQueries.about(toolId));
 	const changeRequests = createQuery(() => toolQueries.changeRequests(toolId));
 	const installed = createQuery(() => toolQueries.installed());
-	const choices = createQuery(() => toolQueries.targetChoices(toolId));
+	const callPermissions = createQuery(() =>
+		toolQueries.bridgedCallPermissions(toolId),
+	);
 	const tool = $derived(toolAbout.data);
 	const requests = $derived(changeRequests.data);
 
@@ -90,7 +92,7 @@
 			: [],
 	);
 
-	function whoAnswers({ answering }: TargetChoice) {
+	function whoAnswers({ answering }: BridgedCallPermissions) {
 		const names = answering.map(
 			id => installed.data?.find(it => it.id === id)?.name,
 		);
@@ -200,16 +202,16 @@
 			</List>
 		{/if}
 
-		{#if choices.data?.length}
+		{#if callPermissions.data?.length}
 			<BlockTitle>{m.bridged_calls_title()}</BlockTitle>
 			<List mediaList insetIos strongIos dividersIos>
-				{#each choices.data as choice (choice.definition)}
+				{#each callPermissions.data as permissions (permissions.definition)}
 					<ListItem
 						link="#"
-						title={choice.title}
-						text={whoAnswers(choice)}
+						title={permissions.title}
+						text={whoAnswers(permissions)}
 						data-testid="tool-manage-bridged-call"
-						onClick={() => chooseTargets(choice)}
+						onClick={() => decidePermissions(permissions)}
 					/>
 				{/each}
 			</List>
