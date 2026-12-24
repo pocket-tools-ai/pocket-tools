@@ -2,13 +2,13 @@ use rmcp::model::{JsonObject, ToolAnnotations};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{DefinitionHash, ProblemKind, Schema};
+use crate::{FunctionHash, ProblemKind, Schema};
 
 /// What can be called of a tool, written as an MCP tool. One tool can call
 /// another when both have the same one, by its hash.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Definition {
-    pub hash: DefinitionHash,
+pub struct FunctionDefinition {
+    pub hash: FunctionHash,
     /// What it is called for the person, who never sees the rest.
     pub title: String,
     /// What it does, for whoever writes a tool that calls or answers it.
@@ -18,7 +18,7 @@ pub struct Definition {
     annotations: ToolAnnotations,
 }
 
-impl Definition {
+impl FunctionDefinition {
     pub(crate) fn read(json: Value) -> Result<Self, ProblemKind> {
         let invalid = |error: serde_json::Error| ProblemKind::InvalidJson(error.to_string());
         let mcp_tool = rmcp::model::Tool::deserialize(&json).map_err(invalid)?;
@@ -28,8 +28,8 @@ impl Definition {
         let output = mcp_tool
             .output_schema
             .ok_or_else(|| missing("outputSchema"))?;
-        Ok(Definition {
-            hash: DefinitionHash::of(&serde_jcs::to_vec(&json).map_err(invalid)?),
+        Ok(FunctionDefinition {
+            hash: FunctionHash::of(&serde_jcs::to_vec(&json).map_err(invalid)?),
             title: one_line(&title)?,
             description: description.into_owned(),
             input: object_schema(&mcp_tool.input_schema, "inputSchema")?,
@@ -95,21 +95,22 @@ mod tests {
             r#"{"outputSchema":{"type":"object"},"inputSchema":{"type":"object"},"description":"","title":"A","name":"a"}"#,
         )
         .unwrap();
-        let hash_of = |json| Definition::read(json).unwrap().hash;
+        let hash_of = |json| FunctionDefinition::read(json).unwrap().hash;
         assert_eq!(hash_of(one), hash_of(other));
     }
 
     #[test]
     fn another_word_makes_another_definition() {
-        let one = Definition::read(planned_meals()).unwrap();
-        let other = Definition::read(with("description", json!("Meals between two days"))).unwrap();
+        let one = FunctionDefinition::read(planned_meals()).unwrap();
+        let other =
+            FunctionDefinition::read(with("description", json!("Meals between two days"))).unwrap();
         assert_ne!(one.hash, other.hash);
     }
 
     #[test]
     fn what_says_nothing_of_what_it_does_may_change_anything() {
         let does = |annotations| {
-            let definition = Definition::read(with("annotations", annotations)).unwrap();
+            let definition = FunctionDefinition::read(with("annotations", annotations)).unwrap();
             (definition.is_read_only(), definition.is_destructive())
         };
         assert_eq!(does(json!({})), (false, true));
@@ -119,7 +120,7 @@ mod tests {
 
     #[test]
     fn what_is_not_a_definition_says_why() {
-        let refused = |json| Definition::read(json).unwrap_err();
+        let refused = |json| FunctionDefinition::read(json).unwrap_err();
         assert!(matches!(
             refused(with("annotations", json!({ "readOnlyHint": "yes" }))),
             ProblemKind::InvalidJson(_)

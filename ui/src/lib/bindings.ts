@@ -157,12 +157,12 @@ export const commands = {
 	/**  Ends the pause that `BridgedCallPaused` told of. */
 	resumeBridgedCall: (pauseId: number, resumedWith: ResumedWith, options?: InvokeOptions) => __TAURI_INVOKE<void>("resume_bridged_call", { pauseId, resumedWith }, options),
 	/**
-	 *  For each definition the tool consumes of which the person has decided
+	 *  For each external function of the tool of which the person has decided
 	 *  something.
 	 */
 	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
 	/**  Keeps what the person decided of the targets they were shown. */
-	setBridgedCallPermissions: (caller: string, definition: string, shown: string[], decision: PermissionsDecision, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, definition, shown, decision }, options),
+	setBridgedCallPermissions: (caller: string, functionHash: string, shown: string[], decision: PermissionsDecision, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, functionHash, shown, decision }, options),
 	/**
 	 *  Answers `WhereInToolAsked` from the page of the tool on screen, with
 	 *  where in the tool it is.
@@ -215,13 +215,13 @@ export type BridgedCallPaused = {
 };
 
 /**
- *  Who can answer a definition that `caller` calls, and what the person has
+ *  Who can answer a function that `caller` calls, and what the person has
  *  decided of each.
  */
 export type BridgedCallPermissions = {
 	caller: string,
 	callerName: string,
-	definition: string,
+	functionHash: string,
 	title: string,
 	readOnly: boolean,
 	/**  Whether it may change or delete what is there, not only add to it. */

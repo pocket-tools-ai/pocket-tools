@@ -128,14 +128,20 @@ impl TestTool {
         self.file(&format!("notifications/{topic_type}/{op_type}.js"), source)
     }
 
-    /// A definition other tools can call, and its code.
-    pub fn exposes(self, name: &str, definition: &Value, source: impl AsRef<[u8]>) -> Self {
-        self.file(&format!("mcp/{name}/tool.json"), definition.to_string())
-            .file(&format!("mcp/{name}/tool.js"), source)
+    /// A function other tools can call.
+    pub fn function(self, name: &str, definition: &Value, source: impl AsRef<[u8]>) -> Self {
+        self.file(
+            &format!("functions/{name}/definition.json"),
+            definition.to_string(),
+        )
+        .file(&format!("functions/{name}/index.js"), source)
     }
 
-    pub fn consumes(self, name: &str, definition: &Value) -> Self {
-        self.file(&format!("consumed-mcp/{name}.json"), definition.to_string())
+    pub fn external_function(self, name: &str, definition: &Value) -> Self {
+        self.file(
+            &format!("external-functions/{name}.json"),
+            definition.to_string(),
+        )
     }
 
     pub fn scenarios(self, steps: impl AsRef<[u8]>) -> Self {

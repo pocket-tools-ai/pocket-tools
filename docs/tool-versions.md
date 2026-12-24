@@ -54,8 +54,8 @@ scenarios.json                           what its rules are meant to accept and 
 ui/...                                   the page: all its frame can load
 rules/topics/<type>/...                  what judges operations, the same for everyone
 notifications/<type>/<op>.js             how an operation shows as a notification
-mcp/<name>/                              what other tools can ask it, and the code that answers
-consumed-mcp/<name>.json                 what it asks other tools
+functions/<name>/                        what other tools can call
+external-functions/<name>.json           what it calls of other tools
 history/<rules hash>/topics/<type>/...   each earlier set of rules
 ```
 

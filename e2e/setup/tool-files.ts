@@ -211,15 +211,15 @@ const CHANGES = {
 	},
 	// A list other tools can read and add to, and one that asks it to.
 	'answering-list': tool => {
-		write(tool, 'mcp/listed-items/tool.json', LISTED_ITEMS);
-		write(tool, 'mcp/listed-items/tool.js', LIST_ITEMS_SCRIPT);
-		write(tool, 'mcp/new-item/tool.json', NEW_ITEM);
-		write(tool, 'mcp/new-item/tool.js', ADD_ITEM_SCRIPT);
+		write(tool, 'functions/listed-items/definition.json', LISTED_ITEMS);
+		write(tool, 'functions/listed-items/index.js', LIST_ITEMS_SCRIPT);
+		write(tool, 'functions/new-item/definition.json', NEW_ITEM);
+		write(tool, 'functions/new-item/index.js', ADD_ITEM_SCRIPT);
 	},
 	'asking-recipes': tool => {
 		rename(tool, 'Receptes');
-		write(tool, 'consumed-mcp/listed-items.json', LISTED_ITEMS);
-		write(tool, 'consumed-mcp/new-item.json', NEW_ITEM);
+		write(tool, 'external-functions/listed-items.json', LISTED_ITEMS);
+		write(tool, 'external-functions/new-item.json', NEW_ITEM);
 		write(tool, ui('index.html'), ASKING_PAGE);
 		write(tool, ui('app.js'), ASKING_SCRIPT);
 	},

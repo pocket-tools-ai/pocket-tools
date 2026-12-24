@@ -54,8 +54,8 @@
 		whoAnswers: WhoAnswers,
 		chosenBefore: string[],
 	): Promise<boolean> {
-		const { caller, definition } = permissions;
-		const question = JSON.stringify([caller, definition, whoAnswers]);
+		const { caller, functionHash } = permissions;
+		const question = JSON.stringify([caller, functionHash, whoAnswers]);
 		if (leftForLater.has(question)) return false;
 		const decided = await new Promise<boolean>(done =>
 			pending.push({ permissions, whoAnswers, chosenBefore, done }),
@@ -155,10 +155,10 @@
 		const decided = decision;
 		pending = pending.slice(1);
 		if (!decided) return closing.done(false);
-		const { caller, definition, targets } = closing.permissions;
+		const { caller, functionHash, targets } = closing.permissions;
 		const shown = targets.map(({ toolId }) => toolId);
 		const saving = mutate(
-			commands.setBridgedCallPermissions(caller, definition, shown, decided),
+			commands.setBridgedCallPermissions(caller, functionHash, shown, decided),
 		);
 		closing.done(await saving.then(() => true).catch(() => false));
 	}

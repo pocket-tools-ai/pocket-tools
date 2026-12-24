@@ -2,21 +2,21 @@
 //! each.
 
 use serde::{Deserialize, Serialize};
-use tool::{DefinitionHash, NetworkId, Tool, mcp::Definition};
+use tool::{FunctionHash, NetworkId, Tool, functions::FunctionDefinition};
 
 use crate::{
     app_node::{BridgedCall, DecidedPermissions, Permission, PersonalOp},
     tools::{Tools, ToolsError},
 };
 
-/// Who can answer a definition that `caller` calls, and what the person has
+/// Who can answer a function that `caller` calls, and what the person has
 /// decided of each.
 #[derive(Clone, Debug, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BridgedCallPermissions {
     pub caller: NetworkId,
     pub caller_name: String,
-    pub definition: DefinitionHash,
+    pub function_hash: FunctionHash,
     pub title: String,
     pub read_only: bool,
     /// Whether it may change or delete what is there, not only add to it.
@@ -98,13 +98,13 @@ impl Tools {
     fn decided_permissions(
         &self,
         caller: NetworkId,
-        definition: DefinitionHash,
+        function_hash: FunctionHash,
     ) -> DecidedPermissions {
         let personal = self.node.personal();
         let decided = personal
             .borrow()
             .decided_permissions
-            .get(&(caller, definition))
+            .get(&(caller, function_hash))
             .cloned();
         decided.unwrap_or_default()
     }
@@ -112,7 +112,7 @@ impl Tools {
     pub(super) async fn permissions_of_call(
         &self,
         caller: &Tool,
-        definition: &Definition,
+        definition: &FunctionDefinition,
     ) -> BridgedCallPermissions {
         let caller_id = caller.network_id();
         let decided = self.decided_permissions(caller_id, definition.hash);
@@ -122,9 +122,9 @@ impl Tools {
             if tool_id == caller_id {
                 continue;
             }
-            // One whose files no longer make a tool exposes nothing.
+            // One whose files no longer make a tool has no functions.
             let tool = self.get(tool_id).await;
-            if tool.is_ok_and(|tool| tool.call_handler(&definition.hash).is_some()) {
+            if tool.is_ok_and(|tool| tool.function(&definition.hash).is_some()) {
                 targets.push(Target {
                     tool_id,
                     permission: decided.permissions.get(&tool_id).copied(),
@@ -134,7 +134,7 @@ impl Tools {
         BridgedCallPermissions {
             caller: caller_id,
             caller_name: caller.name().to_string(),
-            definition: definition.hash,
+            function_hash: definition.hash,
             title: definition.title.clone(),
             read_only: definition.is_read_only(),
             destructive: definition.is_destructive(),
@@ -146,7 +146,7 @@ impl Tools {
         }
     }
 
-    /// Each definition the tool consumes of which the person has said
+    /// Each external function of the tool of which the person has said
     /// something.
     pub async fn bridged_call_permissions(
         &self,
@@ -154,7 +154,7 @@ impl Tools {
     ) -> Result<Vec<BridgedCallPermissions>, ToolsError> {
         let tool = self.get(tool_id).await?;
         let mut permissions_of_calls = Vec::new();
-        for definition in tool.consumed_definitions().values() {
+        for definition in tool.external_functions().values() {
             let decided = self.decided_permissions(tool_id, definition.hash);
             if decided.permissions.is_empty() {
                 continue;
@@ -169,11 +169,11 @@ impl Tools {
     pub async fn set_bridged_call_permissions(
         &self,
         caller: NetworkId,
-        definition: DefinitionHash,
+        function_hash: FunctionHash,
         shown: Vec<NetworkId>,
         decision: PermissionsDecision,
     ) -> Result<(), ToolsError> {
-        let decided = self.decided_permissions(caller, definition);
+        let decided = self.decided_permissions(caller, function_hash);
         let (granted, denied, preferred) = match decision {
             PermissionsDecision::Prefer { target } => {
                 let is_undecided = |shown: &NetworkId| !decided.permissions.contains_key(shown);
@@ -193,7 +193,7 @@ impl Tools {
         };
         let call = |target| BridgedCall {
             caller,
-            definition,
+            function_hash,
             target,
         };
         let deny = denied

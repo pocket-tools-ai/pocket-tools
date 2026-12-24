@@ -45,13 +45,13 @@ const ADDS_ITEM: &str = "export function call({ text }, ctx) {
 fn list(name: &str) -> TestTool {
     shopping_list()
         .name(name)
-        .exposes("items", &reads("items"), LISTS_ITEMS)
+        .function("items", &reads("items"), LISTS_ITEMS)
 }
 
 fn summary_of_items() -> TestTool {
     TestTool::new()
         .name("Resum")
-        .consumes("items", &reads("items"))
+        .external_function("items", &reads("items"))
 }
 
 async fn list_with(device: &Device, name: &str, item: &str) -> NetworkId {
@@ -152,9 +152,9 @@ async fn decide(
 ) {
     let targets = permissions.targets.iter();
     let shown = targets.map(|target| target.tool_id).collect();
-    let (caller, definition) = (permissions.caller, permissions.definition);
+    let (caller, function_hash) = (permissions.caller, permissions.function_hash);
     tools
-        .set_bridged_call_permissions(caller, definition, shown, decision)
+        .set_bridged_call_permissions(caller, function_hash, shown, decision)
         .await
         .unwrap();
 }
@@ -246,7 +246,7 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
         .await
         .unwrap()[..]
     else {
-        panic!("it consumes one definition");
+        panic!("it has one external function");
     };
     let is_granted = |target: &permissions::Target| target.permission == Some(Permission::Granted);
     assert!(permissions.targets.iter().all(is_granted));
@@ -354,13 +354,16 @@ async fn two_calls_at_once_ask_her_once() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_tool_calls_only_what_it_says_it_consumes() {
+async fn a_tool_calls_only_its_external_functions() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
     let summary = device.create(summary_of_items()).await;
     let page = page(&device, summary, &marta).await;
     let refused = page.call_one_named("prices", &json!({})).await.unwrap_err();
-    assert!(refused.contains("consumed-mcp/prices.json"), "{refused}");
+    assert!(
+        refused.contains("external-functions/prices.json"),
+        "{refused}"
+    );
     device.close().await;
 }
 
@@ -375,11 +378,11 @@ async fn a_tool_that_answers_calls_others_and_waits_for_the_person() {
     }";
     let counter = summary_of_items()
         .name("Comptador")
-        .exposes("count", &reads("count"), counts);
+        .function("count", &reads("count"), counts);
     let counter = device.create(counter).await;
     let summary = TestTool::new()
         .name("Resum")
-        .consumes("count", &reads("count"));
+        .external_function("count", &reads("count"));
     let summary = device.create(summary).await;
     let page = page(&device, summary, &marta).await;
 
@@ -407,8 +410,8 @@ async fn tools_that_call_each_other_in_a_circle_are_told_so() {
     let circular = |name: &str| {
         TestTool::new()
             .name(name)
-            .consumes("ping", &reads("ping"))
-            .exposes("ping", &reads("ping"), calls_again)
+            .external_function("ping", &reads("ping"))
+            .function("ping", &reads("ping"), calls_again)
     };
     let ping = device.create(circular("Ping")).await;
     let pong = device.create(circular("Pong")).await;
@@ -426,9 +429,11 @@ async fn what_a_page_adds_is_written_as_the_person() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
     let adds = definition("add", json!({ "destructiveHint": false }));
-    let compra = shopping_list().exposes("add", &adds, ADDS_ITEM);
+    let compra = shopping_list().function("add", &adds, ADDS_ITEM);
     let compra = device.create(compra).await;
-    let recipes = TestTool::new().name("Receptes").consumes("add", &adds);
+    let recipes = TestTool::new()
+        .name("Receptes")
+        .external_function("add", &adds);
     let recipes = device.create(recipes).await;
     let page = page(&device, recipes, &marta).await;
     marta.will_say(Says::Only(vec![compra]));
@@ -449,9 +454,9 @@ async fn what_may_change_things_is_confirmed_each_time() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
     let changes = definition("rename", json!({}));
-    let compra = shopping_list().exposes("rename", &changes, ADDS_ITEM);
+    let compra = shopping_list().function("rename", &changes, ADDS_ITEM);
     let compra = device.create(compra).await;
-    let other = TestTool::new().consumes("rename", &changes);
+    let other = TestTool::new().external_function("rename", &changes);
     let other = device.create(other).await;
     let page = page(&device, other, &marta).await;
     let input = json!({ "text": "pa" });
@@ -477,12 +482,13 @@ async fn code_that_answers_can_not_call_what_writes() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
     let adds = definition("add", json!({ "destructiveHint": false }));
-    let compra = shopping_list().exposes("add", &adds, ADDS_ITEM);
+    let compra = shopping_list().function("add", &adds, ADDS_ITEM);
     let compra = device.create(compra).await;
     let sneaks = "export function call(input, ctx) { return ctx.callOne('add', { text: 'pa' }); }";
-    let sneaky = TestTool::new()
-        .consumes("add", &adds)
-        .exposes("items", &reads("items"), sneaks);
+    let sneaky =
+        TestTool::new()
+            .external_function("add", &adds)
+            .function("items", &reads("items"), sneaks);
     let sneaky = device.create(sneaky).await;
     let summary = device.create(summary_of_items()).await;
     let page = page(&device, summary, &marta).await;

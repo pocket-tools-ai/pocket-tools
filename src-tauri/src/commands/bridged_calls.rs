@@ -2,7 +2,7 @@
 //! `docs/bridged-calls.md`. The calls come through `tool_call`.
 
 use tauri::State;
-use tool::{DefinitionHash, NetworkId};
+use tool::{FunctionHash, NetworkId};
 
 use super::{CommandError, changing_tools};
 use crate::{
@@ -22,7 +22,7 @@ pub fn resume_bridged_call(
     paused.resume(pause_id, resumed_with);
 }
 
-/// For each definition the tool consumes of which the person has decided
+/// For each external function of the tool of which the person has decided
 /// something.
 #[tauri::command]
 #[specta::specta]
@@ -39,10 +39,10 @@ pub async fn get_bridged_call_permissions(
 pub async fn set_bridged_call_permissions(
     tools: State<'_, Tools>,
     caller: NetworkId,
-    definition: DefinitionHash,
+    function_hash: FunctionHash,
     shown: Vec<NetworkId>,
     decision: PermissionsDecision,
 ) -> Result<Mutated<()>, CommandError> {
-    let setting = tools.set_bridged_call_permissions(caller, definition, shown, decision);
+    let setting = tools.set_bridged_call_permissions(caller, function_hash, shown, decision);
     changing_tools(&tools, setting).await
 }

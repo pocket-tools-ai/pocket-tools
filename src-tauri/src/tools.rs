@@ -12,7 +12,7 @@ use std::{
 };
 
 use serde::Serialize;
-use tool::{Author, BlobHash, BundleError, DefinitionHash, Manifest, NetworkId, Tool, ToolError};
+use tool::{Author, BlobHash, BundleError, FunctionHash, Manifest, NetworkId, Tool, ToolError};
 use tool_node::{Blobs, RelayUrl, Relays, ShownBlob};
 
 pub use bridged_calls::{
@@ -112,7 +112,7 @@ pub struct ToolInfo {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Snapshot {
     records: Vec<ToolRecord>,
-    decided_permissions: HashMap<(NetworkId, DefinitionHash), DecidedPermissions>,
+    decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
     heard: HashMap<NetworkId, Heard>,
 }
 

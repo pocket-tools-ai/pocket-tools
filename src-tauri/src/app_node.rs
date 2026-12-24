@@ -19,7 +19,7 @@ use tokio::{
     task::JoinHandle,
 };
 use tokio_stream::StreamExt;
-use tool::{BundleHash, DefinitionHash, NetworkId};
+use tool::{BundleHash, FunctionHash, NetworkId};
 
 const REPLAY_TIMEOUT: Duration = Duration::from_secs(30);
 const NETWORK_DATABASE: &str = "network.db";
@@ -49,12 +49,12 @@ pub struct ToolRecord {
     pub bundle_hash: BundleHash,
 }
 
-/// A tool that calls another through the app, for one definition.
+/// A tool that calls a function of another, through the app.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BridgedCall {
     pub caller: NetworkId,
-    pub definition: DefinitionHash,
+    pub function_hash: FunctionHash,
     pub target: NetworkId,
 }
 
@@ -65,7 +65,7 @@ pub enum Permission {
     Denied,
 }
 
-/// What the person has said of which tools answer a definition that one of
+/// What the person has said of which tools answer a function that one of
 /// them calls.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DecidedPermissions {
@@ -104,8 +104,8 @@ pub enum PersonalOp {
 pub struct Personal {
     /// What a tool is called lives in its files, which can change.
     pub tools: Vec<ToolRecord>,
-    /// By the tool that calls and the definition.
-    pub decided_permissions: HashMap<(NetworkId, DefinitionHash), DecidedPermissions>,
+    /// By the tool that calls and the function.
+    pub decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
     // What this device publishes is applied as it is published, and then
     // arrives like anyone's.
     applied: HashSet<Hash>,
@@ -114,7 +114,7 @@ pub struct Personal {
 impl Personal {
     fn decided_permissions_mut(&mut self, call: &BridgedCall) -> &mut DecidedPermissions {
         self.decided_permissions
-            .entry((call.caller, call.definition))
+            .entry((call.caller, call.function_hash))
             .or_default()
     }
 

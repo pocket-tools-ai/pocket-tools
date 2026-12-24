@@ -9,13 +9,13 @@ use crate::{
     TopicType,
     bundle::{
         layout::{
-            self, CONSUMED_DIR, DEFINITION_FILE, DEFINITION_SCRIPT_FILE, EPHEMERAL_DIR,
-            EXPOSED_DIR, OpTypeFiles, RULES_DIR, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR,
+            self, DEFINITION_FILE, EPHEMERAL_DIR, EXTERNAL_FUNCTIONS_DIR, FUNCTION_CODE_FILE,
+            FUNCTIONS_DIR, OpTypeFiles, RULES_DIR, SCHEMA_FILE, TOPIC_CONFIG_FILE, TOPICS_DIR,
             TopicTypeFiles, VALIDATE_FILE,
         },
         lineage,
     },
-    mcp::{CallHandler, Definition},
+    functions::{FunctionDefinition, ToolFunction},
     sandbox::Script,
 };
 
@@ -34,8 +34,8 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
     let topic_types_files = layout::sort_topics(&rules_files, RULES_DIR, &mut problems);
     let mut topic_types = topic_types(topic_types_files, RULES_DIR, &mut problems);
     add_notifications(files, &rules_files, &mut topic_types, &mut problems);
-    let call_handlers = call_handlers(files, &mut problems);
-    let consumed = consumed(files, &mut problems);
+    let functions = functions(files, &mut problems);
+    let external_functions = external_functions(files, &mut problems);
     let mut history = BTreeMap::new();
     for (hash, earlier_files) in lineage::history(files, &mut problems) {
         let prefix = format!("{}{hash}/", layout::HISTORY_DIR);
@@ -101,60 +101,61 @@ pub(crate) fn compile(bundle: ToolBundle) -> Result<Tool, ToolError> {
         manifest,
         icon,
         bundle,
-        call_handlers,
-        consumed,
+        functions,
+        external_functions,
     })
 }
 
-fn call_handlers(
+fn functions(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, CallHandler> {
-    let mut call_handlers = BTreeMap::new();
+) -> BTreeMap<Name, ToolFunction> {
+    let mut functions = BTreeMap::new();
     let mut folders_by_definition = BTreeMap::new();
-    for (name, exposed_files) in layout::exposed(files, problems) {
-        let folder = format!("{EXPOSED_DIR}{name}");
-        let (Some(json), Some(source)) = (exposed_files.definition, exposed_files.source) else {
+    for (name, function_files) in layout::function_files(files, problems) {
+        let folder = format!("{FUNCTIONS_DIR}{name}");
+        let (Some(json), Some(source)) = (function_files.definition, function_files.source) else {
             // A file that could not be read has been told of already.
             let has = |file| files.contains_key(&format!("{folder}/{file}"));
-            if !has(DEFINITION_FILE) || !has(DEFINITION_SCRIPT_FILE) {
-                problems.push(Problem::new(folder, ProblemKind::IncompleteDefinition));
+            if !has(DEFINITION_FILE) || !has(FUNCTION_CODE_FILE) {
+                problems.push(Problem::new(folder, ProblemKind::IncompleteFunction));
             }
             continue;
         };
         let definition = definition(json, format!("{folder}/{DEFINITION_FILE}"), problems);
-        let script_file = format!("{folder}/{DEFINITION_SCRIPT_FILE}");
+        let script_file = format!("{folder}/{FUNCTION_CODE_FILE}");
         let script = compiled_script(source, "call", script_file, problems);
         let (Some(definition), Some(script)) = (definition, script) else {
             continue;
         };
         if let Some(earlier) = folders_by_definition.insert(definition.hash, folder.clone()) {
-            problems.push(Problem::new(
-                folder,
-                ProblemKind::DefinitionRepeated(earlier),
-            ));
+            problems.push(Problem::new(folder, ProblemKind::FunctionRepeated(earlier)));
         }
-        call_handlers.insert(name, CallHandler { definition, script });
+        functions.insert(name, ToolFunction { definition, script });
     }
-    call_handlers
+    functions
 }
 
-fn consumed(
+fn external_functions(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, Definition> {
-    let mut consumed = BTreeMap::new();
-    for (name, json) in layout::consumed(files, problems) {
-        let file = format!("{CONSUMED_DIR}{name}.json");
+) -> BTreeMap<Name, FunctionDefinition> {
+    let mut external_functions = BTreeMap::new();
+    for (name, json) in layout::external_function_files(files, problems) {
+        let file = format!("{EXTERNAL_FUNCTIONS_DIR}{name}.json");
         if let Some(definition) = definition(json, file, problems) {
-            consumed.insert(name, definition);
+            external_functions.insert(name, definition);
         }
     }
-    consumed
+    external_functions
 }
 
-fn definition(json: Value, file: String, problems: &mut Vec<Problem>) -> Option<Definition> {
-    Definition::read(json)
+fn definition(
+    json: Value,
+    file: String,
+    problems: &mut Vec<Problem>,
+) -> Option<FunctionDefinition> {
+    FunctionDefinition::read(json)
         .map_err(|kind| problems.push(Problem::new(file, kind)))
         .ok()
 }

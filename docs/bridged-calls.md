@@ -8,40 +8,43 @@ carries the call across.
 
 ## The domain
 
-- A **tool** exposes some definitions and consumes others.
-- A **definition** is what can be called, written as an MCP tool: its name,
-  title and description, the schemas of what goes in and what comes out, and
+- A **function** is something of a tool that other tools can call: a folder in
+  its `functions/`, with its definition and its code.
+- The **definition** of a function is written as an MCP tool: its name, title
+  and description, the schemas of what goes in and what comes out, and
   whether it reads, adds or changes.
-- A **call handler** is a definition a tool exposes with the code that answers
-  it: a folder in `mcp/`.
-- A **bridged call** has a **caller**, a definition and a **target**.
+- An **external function** is one that a tool calls and others have. The tool
+  carries only its definition, in `external-functions/`.
+- A **bridged call** has a **caller**, a function and a **target**.
 - The person **grants** or **denies** each one its permission, and prefers a
   target for when only one should answer.
 
-A *tool* is always a whole Eines de Butxaca tool. What MCP calls a tool is a
-definition here.
+They are much like Supabase's Edge Functions, but they run on the phone, with
+no network. `functions/` is only for what other tools can call: code of the
+tool's own goes in `ui/`. A *tool* is always a whole Eines de Butxaca tool.
+What MCP calls a tool is a function here.
 
 ```
-mcp/planned-meals/tool.json       a definition it exposes
-mcp/planned-meals/tool.js         export function call(input, ctx) { return output; }
-consumed-mcp/planned-meals.json   the same definition, in the tool that calls it
+functions/planned-meals/definition.json   what it takes and what it gives
+functions/planned-meals/index.js          export function call(input, ctx) { return output; }
+external-functions/planned-meals.json     the same definition, in the tool that calls it
 ```
 
 A caller finds its targets by the hash of the definition, taken from its JSON
 whatever its spacing and the order of its keys, so changing a word of it makes
-another definition. Neither tool names the other. The names of the folder and
+another function. Neither tool names the other. The names of the folder and
 of the file are each tool's own: they are what its code calls it by.
 
 ## Calling
 
-A tool's page and the code in its `mcp/` call the same way:
+A tool's page and the code in its `functions/` call the same way:
 
 ```js
 await callOne('planned-meals', { from, to });   // { tool: { id, name }, output }
 await callAll('planned-meals', { from, to });   // [{ tool, output }], and { tool, error } for one that failed
 ```
 
-In `mcp/` it is `ctx.callOne` and `ctx.callAll`, without `await`: that code
+In `functions/` it is `ctx.callOne` and `ctx.callAll`, without `await`: that code
 is synchronous, as rules are.
 
 A call ends in an answer or an error. If no tool answers, because none can or
@@ -49,11 +52,11 @@ the person lets none, `callOne` fails and `callAll` gives an empty list. What
 the person was asked on the way is no business of the caller's.
 
 What goes in must fit the input schema and what comes out the output schema.
-A definition that is not in `consumed-mcp/` can't be called.
+A function that is not in `external-functions/` can't be called.
 
-## The code of a definition
+## The code of a function
 
-`tool.js` runs in the sandbox the rules run in: no network, no clock, nothing
+`index.js` runs in the sandbox the rules run in: no network, no clock, nothing
 kept between calls. All it has is `ctx`: this tool's own data, with the names
 the page knows (`me`, `topic`, `listTopics`, `allLogsForTopic`, `getLog`,
 `getLogByTimestamp`), and `callOne` and `callAll`.
@@ -61,9 +64,9 @@ the page knows (`me`, `topic`, `listTopics`, `allLogsForTopic`, `getLog`,
 The target need not be open. Its network is opened for a moment, and it
 answers from what this device has.
 
-## Definitions that write
+## Functions that write
 
-`annotations` says what a definition does, as in MCP, and the app holds the
+`annotations` says what a function does, as in MCP, and the app holds the
 code to it:
 
 | `annotations` | What it does | Asks the person |
@@ -77,7 +80,7 @@ code to it:
   and publishes all or none.
 - They are the person's, signed with their key, as if they had written them
   in that tool.
-- Only a page calls one, with `callOne`. The code in `mcp/` can't: a call that
+- Only a page calls one, with `callOne`. The code in `functions/` can't: a call that
   only reads never ends up writing somewhere else.
 
 ## What the person decides
@@ -86,11 +89,11 @@ Kept in their personal space, as operations:
 
 | Operation | Says |
 | --- | --- |
-| `GrantBridgedCallPermission` | This caller may have this target answer this definition |
+| `GrantBridgedCallPermission` | This caller may have this target answer this function |
 | `DenyBridgedCallPermission` | It may not |
 | `SetPreferredBridgedCallTarget` | Of those granted, this target answers when only one should |
 
-Each has the caller, the definition and the target, and the last one wins. A
+Each has the caller, the function and the target, and the last one wins. A
 target with neither permission is not decided yet.
 
 One dialog asks for all of it, in the middle of a call, when there is
@@ -113,7 +116,7 @@ others see it.
 ## How a call waits for the person
 
 A call always waits for the app: a page has a promise, and the code of a
-definition is inside a function of the app that has not returned, on a thread
+function is inside a function of the app that has not returned, on a thread
 of its own. So a bridged call can be paused in the middle. The app tells the
 interface (`BridgedCallPaused`) what it is `PausedFor`: to decide the
 permissions, or to confirm a change. The interface opens the dialog, keeps
@@ -146,13 +149,13 @@ person is asked nothing, and nothing is written.
 | Where | Its part |
 | --- | --- |
 | `crates/tool`, `api` | Every call a tool can make: `NodeCall`, for its own node, and `CallToOtherTools` |
-| `crates/tool`, `mcp` | Definitions, their hash, and executing a call: what its code may call, that what goes in and out fits, and holding back the operations it creates |
+| `crates/tool`, `functions` | Functions, the hash of their definition, and executing a call: what its code may call, that what goes in and out fits, and holding back the operations it creates |
 | `crates/tool-node`, `execute_call` | Executing it on a tool's data, and publishing what it wrote |
 | `crates/tool-editor`, `stand_in` | The made-up answers a draft gets |
 | `src-tauri`, `tools/bridged_calls` | Carrying a call from one tool to another, and calls inside calls |
 | `src-tauri`, `tools/bridged_calls/permissions` | Which tools can answer, and which may |
 | `src-tauri`, `paused_bridged_calls` | Pausing a call at the screen of the caller |
 
-`tool.json` is read with the `Tool` of `rmcp`, MCP's own library for Rust. The
+`definition.json` is read with the `Tool` of `rmcp`, MCP's own library for Rust. The
 rest of that library is for talking to servers, which there are none of here.
 The hash is that of the JSON in its canonical form (RFC 8785).

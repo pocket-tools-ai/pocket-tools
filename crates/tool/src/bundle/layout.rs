@@ -18,9 +18,9 @@ pub(crate) const SCENARIOS_PATH: &str = "scenarios.json";
 /// What judges operations, the same for everyone who has the tool.
 pub(crate) const RULES_DIR: &str = "rules/";
 /// What the person's other tools can ask of it: see `docs/bridged-calls.md`.
-pub(crate) const EXPOSED_DIR: &str = "mcp/";
+pub(crate) const FUNCTIONS_DIR: &str = "functions/";
 /// What it asks of them.
-pub(crate) const CONSUMED_DIR: &str = "consumed-mcp/";
+pub(crate) const EXTERNAL_FUNCTIONS_DIR: &str = "external-functions/";
 /// What the tool is from the day it is made; see `Genesis`.
 pub const GENESIS_PATH: &str = "genesis.json";
 /// Inside a set of rules.
@@ -97,7 +97,7 @@ pub(crate) fn icon(
 }
 
 /// Whether a tool has a place for the file. What is under `rules/topics/`,
-/// `notifications/`, `mcp/`, `consumed-mcp/` and `history/` is looked at
+/// `notifications/`, `functions/`, `external-functions/` and `history/` is looked at
 /// apart, file by file.
 fn has_a_place(path: &str, manifest: &Manifest) -> bool {
     path == GENESIS_PATH
@@ -108,8 +108,8 @@ fn has_a_place(path: &str, manifest: &Manifest) -> bool {
         || [
             UI_DIR,
             NOTIFICATIONS_DIR,
-            EXPOSED_DIR,
-            CONSUMED_DIR,
+            FUNCTIONS_DIR,
+            EXTERNAL_FUNCTIONS_DIR,
             HISTORY_DIR,
         ]
         .iter()
@@ -212,46 +212,46 @@ pub(crate) fn notifications(
 }
 
 #[derive(Default)]
-pub(crate) struct ExposedFiles {
+pub(crate) struct FunctionFiles {
     pub(crate) definition: Option<Value>,
     pub(crate) source: Option<String>,
 }
 
-pub(crate) const DEFINITION_FILE: &str = "tool.json";
-pub(crate) const DEFINITION_SCRIPT_FILE: &str = "tool.js";
+pub(crate) const DEFINITION_FILE: &str = "definition.json";
+pub(crate) const FUNCTION_CODE_FILE: &str = "index.js";
 
-/// Every `mcp/<name>/`.
-pub(crate) fn exposed(
+/// Every `functions/<name>/`.
+pub(crate) fn function_files(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
-) -> BTreeMap<Name, ExposedFiles> {
-    let mut exposed: BTreeMap<Name, ExposedFiles> = BTreeMap::new();
+) -> BTreeMap<Name, FunctionFiles> {
+    let mut functions: BTreeMap<Name, FunctionFiles> = BTreeMap::new();
     let mut sort = |path: &str, inside: &str| {
         let (name, file) = inside.split_once('/').ok_or(ProblemKind::UnexpectedFile)?;
         let name = Name::parse(name)?;
         match file {
             DEFINITION_FILE => {
-                exposed.entry(name).or_default().definition = Some(parse_json(files, path)?);
+                functions.entry(name).or_default().definition = Some(parse_json(files, path)?);
             }
-            DEFINITION_SCRIPT_FILE => {
-                exposed.entry(name).or_default().source = Some(read_text(files, path)?);
+            FUNCTION_CODE_FILE => {
+                functions.entry(name).or_default().source = Some(read_text(files, path)?);
             }
             _ => return Err(ProblemKind::UnexpectedFile),
         }
         Ok(())
     };
     for path in files.keys() {
-        if let Some(inside) = path.strip_prefix(EXPOSED_DIR)
+        if let Some(inside) = path.strip_prefix(FUNCTIONS_DIR)
             && let Err(kind) = sort(path, inside)
         {
             problems.push(Problem::new(path, kind));
         }
     }
-    exposed
+    functions
 }
 
-/// Every `consumed-mcp/<name>.json`.
-pub(crate) fn consumed(
+/// Every `external-functions/<name>.json`.
+pub(crate) fn external_function_files(
     files: &BTreeMap<String, Vec<u8>>,
     problems: &mut Vec<Problem>,
 ) -> BTreeMap<Name, Value> {
@@ -261,19 +261,19 @@ pub(crate) fn consumed(
             .ok_or(ProblemKind::UnexpectedFile)?;
         Ok((Name::parse(name)?, parse_json(files, path)?))
     };
-    let mut consumed = BTreeMap::new();
+    let mut external_functions = BTreeMap::new();
     for path in files.keys() {
-        let Some(inside) = path.strip_prefix(CONSUMED_DIR) else {
+        let Some(inside) = path.strip_prefix(EXTERNAL_FUNCTIONS_DIR) else {
             continue;
         };
         match read(path, inside) {
             Ok((name, definition)) => {
-                consumed.insert(name, definition);
+                external_functions.insert(name, definition);
             }
             Err(kind) => problems.push(Problem::new(path, kind)),
         }
     }
-    consumed
+    external_functions
 }
 
 impl RulesHash {

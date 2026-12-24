@@ -18,7 +18,7 @@ use tool::{
         Access, AnswerFromTool, AnsweringTool, CallOutcome, CallToOtherTools, HostCall, Member,
         NodeCall, NotStoredForPrivateTopic,
     },
-    mcp::CallError,
+    functions::CallError,
 };
 use tool_node::NodeEvent;
 use tool_store::{
@@ -203,7 +203,7 @@ impl StandIn {
     /// none of the person's data in the others comes into an editor, where
     /// the coding model could get to see it.
     pub fn call_made_up_tool(&self, call: &CallToOtherTools) -> Result<Value, String> {
-        let definition = self.tool().definition_called(call)?;
+        let definition = self.tool().external_function_called(call)?;
         let (CallToOtherTools::CallOne { input, .. } | CallToOtherTools::CallAll { input, .. }) =
             call;
         definition
