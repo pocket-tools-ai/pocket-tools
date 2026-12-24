@@ -3,17 +3,17 @@ mod fixtures;
 use fixtures::open_list;
 use futures::future::BoxFuture;
 use serde_json::{Value, json};
+use tool::api::OtherToolsCall;
 use tool::{
     Tool,
     testing::{TestTool, definition},
 };
-use tool_node::{BridgedCalls, Credentials, ToolNode, ToolNodeError, Writes, testing::ops_in};
-use tool_store::OtherToolsCall;
+use tool_node::{AnswerOtherToolsCalls, Credentials, ToolNode, ToolNodeError, testing::ops_in};
 
 /// Every other tool answers what it was called with.
 struct Echo;
 
-impl BridgedCalls for Echo {
+impl AnswerOtherToolsCalls for Echo {
     fn answer(&self, call: OtherToolsCall) -> BoxFuture<'_, Result<Value, String>> {
         Box::pin(async move {
             match call {
@@ -32,15 +32,9 @@ fn answering(annotations: Value, source: &str) -> Tool {
         .compile()
 }
 
-async fn ask(
-    node: &ToolNode,
-    tool: &Tool,
-    input: Value,
-    writes: Writes,
-) -> Result<Value, ToolNodeError> {
+async fn ask(node: &ToolNode, tool: &Tool, input: Value) -> Result<Value, ToolNodeError> {
     let definition = tool.exposed().values().next().unwrap();
-    node.answer_bridged_call(definition, &input, &Echo, writes)
-        .await
+    node.execute_call(definition, &input, &Echo).await
 }
 
 async fn list_with(items: &[&str]) -> (tempfile::TempDir, ToolNode) {
@@ -87,9 +81,7 @@ async fn the_code_reads_the_tools_data_and_asks_other_tools() {
         }",
     );
 
-    let output = ask(&node, &tool, json!({}), Writes::Published)
-        .await
-        .unwrap();
+    let output = ask(&node, &tool, json!({})).await.unwrap();
 
     assert_eq!(
         output,
@@ -103,13 +95,7 @@ async fn what_the_code_writes_is_published_all_or_none() {
     let (_dir, node) = list_with(&[]).await;
     let tool = answering(json!({ "destructiveHint": false }), ADDS);
 
-    let refused = ask(
-        &node,
-        &tool,
-        json!({ "items": ["pa", ""] }),
-        Writes::Published,
-    )
-    .await;
+    let refused = ask(&node, &tool, json!({ "items": ["pa", ""] })).await;
     assert!(
         matches!(refused, Err(ToolNodeError::Node(_))),
         "{refused:?}"
@@ -117,30 +103,8 @@ async fn what_the_code_writes_is_published_all_or_none() {
     assert_eq!(items_of(&node).await, Vec::<String>::new());
 
     let input = json!({ "items": ["pa", "llet"] });
-    let output = ask(&node, &tool, input, Writes::Published).await.unwrap();
+    let output = ask(&node, &tool, input).await.unwrap();
     assert_eq!(output, json!({ "added": 2 }));
     assert_eq!(items_of(&node).await, ["pa", "llet"]);
-    node.close().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn what_is_only_tried_is_checked_and_not_written() {
-    let (_dir, node) = list_with(&[]).await;
-    let tool = answering(json!({ "destructiveHint": false }), ADDS);
-
-    let tried = ask(
-        &node,
-        &tool,
-        json!({ "items": ["pa"] }),
-        Writes::OnlyChecked,
-    )
-    .await;
-    assert_eq!(tried.unwrap(), json!({ "added": 1 }));
-    let refused = ask(&node, &tool, json!({ "items": [""] }), Writes::OnlyChecked).await;
-    assert!(
-        matches!(refused, Err(ToolNodeError::Node(_))),
-        "{refused:?}"
-    );
-    assert_eq!(items_of(&node).await, Vec::<String>::new());
     node.close().await;
 }

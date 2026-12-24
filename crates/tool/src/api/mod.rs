@@ -1,5 +1,11 @@
-//! What a tool is answered through the tool API, as it reads it. The calls
-//! themselves are `tool_store::api`'s to say.
+//! The tool API: what a tool can call, and what it is answered, as it reads
+//! it.
+
+mod calls;
+
+pub use calls::{
+    Base64, Call, CreateOperationOptions, HostCall, OtherToolsCall, StoreBlobOptions, StoreCall,
+};
 
 use serde::{Deserialize, Serialize};
 

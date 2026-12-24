@@ -1,88 +1,53 @@
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use rmcp::model::{JsonObject, ToolAnnotations};
+use serde::Deserialize;
+use serde_json::{Value, json};
 
 use crate::{DefinitionHash, ProblemKind, Schema};
 
-/// What can be asked of a tool. Two tools connect when both have the same
-/// one, by its hash.
+/// What can be called of a tool, written as an MCP tool. One tool can call
+/// another when both have the same one, by its hash.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Definition {
     pub hash: DefinitionHash,
     /// What it is called for the person, who never sees the rest.
     pub title: String,
-    /// What it does, for whoever writes a tool that asks or answers it.
+    /// What it does, for whoever writes a tool that calls or answers it.
     pub description: String,
     pub input: Schema,
     pub output: Schema,
-    pub effect: Effect,
+    annotations: ToolAnnotations,
     json: Value,
-}
-
-/// What answering does to the tool that answers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub enum Effect {
-    Reads,
-    Adds,
-    /// It may also change or delete what is there.
-    Changes,
-}
-
-/// An MCP tool, as its `tools/list` describes one.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct McpTool {
-    // Part of the definition, as all of its JSON: here only required.
-    #[serde(rename = "name")]
-    _name: String,
-    title: String,
-    description: String,
-    input_schema: Value,
-    output_schema: Value,
-    #[serde(default)]
-    annotations: McpAnnotations,
-}
-
-/// The defaults are MCP's: what says nothing may do anything.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase", default, deny_unknown_fields)]
-struct McpAnnotations {
-    read_only_hint: bool,
-    destructive_hint: bool,
-}
-
-impl Default for McpAnnotations {
-    fn default() -> Self {
-        McpAnnotations {
-            read_only_hint: false,
-            destructive_hint: true,
-        }
-    }
-}
-
-impl McpAnnotations {
-    fn effect(&self) -> Effect {
-        match (self.read_only_hint, self.destructive_hint) {
-            (true, _) => Effect::Reads,
-            (false, false) => Effect::Adds,
-            (false, true) => Effect::Changes,
-        }
-    }
 }
 
 impl Definition {
     pub(crate) fn read(json: Value) -> Result<Self, ProblemKind> {
-        let mcp_tool = McpTool::deserialize(&json)
-            .map_err(|error| ProblemKind::InvalidJson(error.to_string()))?;
+        let invalid = |error: serde_json::Error| ProblemKind::InvalidJson(error.to_string());
+        let mcp_tool = rmcp::model::Tool::deserialize(&json).map_err(invalid)?;
+        let missing = |field: &str| ProblemKind::InvalidJson(format!("missing field `{field}`"));
+        let title = mcp_tool.title.ok_or_else(|| missing("title"))?;
+        let description = mcp_tool.description.ok_or_else(|| missing("description"))?;
+        let output = mcp_tool
+            .output_schema
+            .ok_or_else(|| missing("outputSchema"))?;
         Ok(Definition {
-            hash: DefinitionHash::of(canonical(&json).as_bytes()),
-            title: one_line(&mcp_tool.title)?,
-            description: mcp_tool.description,
-            input: object_schema(mcp_tool.input_schema, "inputSchema")?,
-            output: object_schema(mcp_tool.output_schema, "outputSchema")?,
-            effect: mcp_tool.annotations.effect(),
+            hash: DefinitionHash::of(&serde_jcs::to_vec(&json).map_err(invalid)?),
+            title: one_line(&title)?,
+            description: description.into_owned(),
+            input: object_schema(&mcp_tool.input_schema, "inputSchema")?,
+            output: object_schema(&output, "outputSchema")?,
+            annotations: mcp_tool.annotations.unwrap_or_default(),
             json,
         })
+    }
+
+    pub fn is_read_only(&self) -> bool {
+        self.annotations.read_only_hint == Some(true)
+    }
+
+    /// Whether it may change or delete what is there, not only add to it. As
+    /// in MCP, one that doesn't say may.
+    pub fn is_destructive(&self) -> bool {
+        !self.is_read_only() && self.annotations.is_destructive()
     }
 
     pub fn json(&self) -> &Value {
@@ -96,39 +61,16 @@ fn one_line(title: &str) -> Result<String, ProblemKind> {
         .ok_or(ProblemKind::NotATitle)
 }
 
-fn object_schema(schema: Value, field: &str) -> Result<Schema, ProblemKind> {
-    if schema["type"] != "object" {
+fn object_schema(schema: &JsonObject, field: &str) -> Result<Schema, ProblemKind> {
+    if schema.get("type") != Some(&json!("object")) {
         return Err(ProblemKind::NotAnObjectSchema(field.to_string()));
     }
-    Schema::compile(schema)
+    Schema::compile(Value::Object(schema.clone()))
         .map_err(|reason| ProblemKind::InvalidSchema(format!("{field}: {reason}")))
-}
-
-/// The same text for the same JSON, whatever its spacing and the order of
-/// its keys.
-fn canonical(json: &Value) -> String {
-    match json {
-        Value::Object(fields) => {
-            let mut fields: Vec<_> = fields.iter().collect();
-            fields.sort_by_key(|(key, _)| *key);
-            let fields: Vec<String> = fields
-                .into_iter()
-                .map(|(key, value)| format!("{}:{}", Value::from(key.as_str()), canonical(value)))
-                .collect();
-            format!("{{{}}}", fields.join(","))
-        }
-        Value::Array(items) => {
-            let items: Vec<String> = items.iter().map(canonical).collect();
-            format!("[{}]", items.join(","))
-        }
-        scalar => scalar.to_string(),
-    }
 }
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
     fn planned_meals() -> Value {
@@ -150,11 +92,17 @@ mod tests {
 
     #[test]
     fn the_hash_does_not_depend_on_how_the_json_is_laid_out() {
-        let one: Value =
-            serde_json::from_str(r#"{ "b": [1, {"d": 1, "c": 2}], "a": "x" }"#).unwrap();
-        let other: Value = serde_json::from_str(r#"{"a":"x","b":[1,{"c":2,"d":1}]}"#).unwrap();
-        assert_eq!(canonical(&one), r#"{"a":"x","b":[1,{"c":2,"d":1}]}"#);
-        assert_eq!(canonical(&one), canonical(&other));
+        let one: Value = serde_json::from_str(
+            r#"{ "name": "a", "title": "A", "description": "",
+                "inputSchema": { "type": "object" }, "outputSchema": { "type": "object" } }"#,
+        )
+        .unwrap();
+        let other: Value = serde_json::from_str(
+            r#"{"outputSchema":{"type":"object"},"inputSchema":{"type":"object"},"description":"","title":"A","name":"a"}"#,
+        )
+        .unwrap();
+        let hash_of = |json| Definition::read(json).unwrap().hash;
+        assert_eq!(hash_of(one), hash_of(other));
     }
 
     #[test]
@@ -166,21 +114,20 @@ mod tests {
 
     #[test]
     fn what_says_nothing_of_what_it_does_may_change_anything() {
-        let effect_of = |annotations| {
-            Definition::read(with("annotations", annotations))
-                .unwrap()
-                .effect
+        let does = |annotations| {
+            let definition = Definition::read(with("annotations", annotations)).unwrap();
+            (definition.is_read_only(), definition.is_destructive())
         };
-        assert_eq!(effect_of(json!({})), Effect::Changes);
-        assert_eq!(effect_of(json!({ "destructiveHint": false })), Effect::Adds);
-        assert_eq!(effect_of(json!({ "readOnlyHint": true })), Effect::Reads);
+        assert_eq!(does(json!({})), (false, true));
+        assert_eq!(does(json!({ "destructiveHint": false })), (false, false));
+        assert_eq!(does(json!({ "readOnlyHint": true })), (true, false));
     }
 
     #[test]
     fn what_is_not_a_definition_says_why() {
         let refused = |json| Definition::read(json).unwrap_err();
         assert!(matches!(
-            refused(with("annotations", json!({ "readonlyHint": true }))),
+            refused(with("annotations", json!({ "readOnlyHint": "yes" }))),
             ProblemKind::InvalidJson(_)
         ));
         assert_eq!(

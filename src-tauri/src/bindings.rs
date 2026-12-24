@@ -50,9 +50,10 @@ pub fn typed() -> Builder<Wry> {
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::tool_call,
-            commands::bridged_calls::answer_person_question,
-            commands::bridged_calls::tool_target_choices,
-            commands::bridged_calls::set_bridged_call_targets,
+            commands::bridged_calls::resume_bridged_call,
+            commands::bridged_calls::cancel_bridged_call,
+            commands::bridged_calls::get_bridged_call_permissions,
+            commands::bridged_calls::set_bridged_call_permissions,
             commands::notifications::here_in_tool,
         ])
         .events(collect_events![
@@ -63,7 +64,7 @@ pub fn typed() -> Builder<Wry> {
             commands::tools::ToolClosed,
             opened::AppOpened,
             crate::notifications::WhereInToolAsked,
-            crate::asking_person::PersonAsked,
+            crate::paused_bridged_calls::BridgedCallPaused,
         ])
         // What `tool_call` answers as plain JSON: no typed command names
         // them.

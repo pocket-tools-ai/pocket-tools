@@ -6,32 +6,39 @@ use tool::{DefinitionHash, NetworkId};
 
 use super::{CommandError, changing_tools};
 use crate::{
-    asking_person::AskingPerson,
     changed::Mutated,
-    tools::{TargetChoice, Tools},
+    paused_bridged_calls::PausedBridgedCalls,
+    tools::{BridgedCallPermissions, Tools},
 };
 
-/// Answers `PersonAsked`.
+/// The person decided what the call was paused for: it goes on.
 #[tauri::command]
 #[specta::specta]
-pub fn answer_person_question(asking: State<'_, AskingPerson>, asked: u32, yes: bool) {
-    asking.0.answer(asked, yes);
+pub fn resume_bridged_call(paused: State<'_, PausedBridgedCalls>, call_id: u32) {
+    paused.0.answer(call_id, true);
+}
+
+/// The person closed what the call was paused for without deciding.
+#[tauri::command]
+#[specta::specta]
+pub fn cancel_bridged_call(paused: State<'_, PausedBridgedCalls>, call_id: u32) {
+    paused.0.answer(call_id, false);
 }
 
 /// Who answers each definition the tool consumes, as far as the person has
 /// decided it.
 #[tauri::command]
 #[specta::specta]
-pub async fn tool_target_choices(
+pub async fn get_bridged_call_permissions(
     tools: State<'_, Tools>,
     tool_id: NetworkId,
-) -> Result<Vec<TargetChoice>, CommandError> {
-    Ok(tools.target_choices(tool_id).await?)
+) -> Result<Vec<BridgedCallPermissions>, CommandError> {
+    Ok(tools.bridged_call_permissions(tool_id).await?)
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn set_bridged_call_targets(
+pub async fn set_bridged_call_permissions(
     tools: State<'_, Tools>,
     caller: NetworkId,
     definition: DefinitionHash,
@@ -39,6 +46,7 @@ pub async fn set_bridged_call_targets(
     chosen: Vec<NetworkId>,
     not_chosen: Vec<NetworkId>,
 ) -> Result<Mutated<()>, CommandError> {
-    let setting = tools.set_bridged_call_targets(caller, definition, only_one, chosen, not_chosen);
+    let setting =
+        tools.set_bridged_call_permissions(caller, definition, only_one, chosen, not_chosen);
     changing_tools(&tools, setting).await
 }

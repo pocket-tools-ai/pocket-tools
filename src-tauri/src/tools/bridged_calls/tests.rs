@@ -7,10 +7,25 @@ use tool::{
 };
 
 use super::*;
-use crate::tools::test_device::{Device, MemRelay, add_item, items, shopping_list};
+use crate::{
+    app_node::Permission,
+    tools::test_device::{Device, MemRelay, add_item, items, shopping_list},
+};
 
 fn reads(name: &str) -> Value {
     definition(name, json!({ "readOnlyHint": true }))
+}
+
+impl Caller {
+    async fn call_one_named(&self, name: &str, input: &Value) -> Result<Value, String> {
+        let (name, input) = (name.to_string(), input.clone());
+        self.call(OtherToolsCall::CallOne { name, input }).await
+    }
+
+    async fn call_all_named(&self, name: &str, input: &Value) -> Result<Value, String> {
+        let (name, input) = (name.to_string(), input.clone());
+        self.call(OtherToolsCall::CallAll { name, input }).await
+    }
 }
 
 const LISTS_ITEMS: &str = "export function call(input, ctx) {
@@ -51,7 +66,7 @@ async fn list_with(device: &Device, name: &str, item: &str) -> NetworkId {
 struct Marta {
     tools: Tools,
     will_say: Mutex<VecDeque<Says>>,
-    was_asked: Mutex<Vec<PersonQuestion>>,
+    paused_for: Mutex<Vec<PausedFor>>,
 }
 
 enum Says {
@@ -66,7 +81,7 @@ impl Marta {
         Arc::new(Marta {
             tools: device.tools.clone(),
             will_say: Mutex::default(),
-            was_asked: Mutex::default(),
+            paused_for: Mutex::default(),
         })
     }
 
@@ -74,30 +89,30 @@ impl Marta {
         self.will_say.lock().unwrap().push_back(says);
     }
 
-    /// The choices she was given since the last time this was looked at.
-    fn choices(&self) -> Vec<TargetChoice> {
-        let asked = std::mem::take(&mut *self.was_asked.lock().unwrap());
-        let choices = asked.into_iter().map(|question| match question {
-            PersonQuestion::ChooseTargets { choice } => choice,
-            PersonQuestion::ConfirmChange { .. } => panic!("she was asked to confirm"),
+    /// The permissions she was given since the last time this was looked at.
+    fn permissions_of_calls(&self) -> Vec<BridgedCallPermissions> {
+        let asked = std::mem::take(&mut *self.paused_for.lock().unwrap());
+        let permissions_of_calls = asked.into_iter().map(|paused_for| match paused_for {
+            PausedFor::DecidePermissions { permissions } => permissions,
+            PausedFor::ConfirmChange { .. } => panic!("she was asked to confirm"),
         });
-        choices.collect()
+        permissions_of_calls.collect()
     }
 }
 
-impl Person for Marta {
-    fn ask(&self, question: PersonQuestion) -> BoxFuture<'_, bool> {
+impl CallerWindow for Marta {
+    fn pause_call(&self, paused_for: PausedFor) -> BoxFuture<'_, bool> {
         Box::pin(async move {
-            self.was_asked.lock().unwrap().push(question.clone());
+            self.paused_for.lock().unwrap().push(paused_for.clone());
             let says = self.will_say.lock().unwrap().pop_front();
-            match (says.expect("nobody expected a question"), question) {
+            match (says.expect("nobody expected a pause"), paused_for) {
                 (Says::Nothing, _) => false,
                 (Says::Yes, _) => true,
-                (Says::Only(chosen), PersonQuestion::ChooseTargets { choice }) => {
-                    choose(&self.tools, &choice, &chosen).await;
+                (Says::Only(chosen), PausedFor::DecidePermissions { permissions }) => {
+                    choose(&self.tools, &permissions, &chosen).await;
                     true
                 }
-                (Says::Only(_), PersonQuestion::ConfirmChange { .. }) => {
+                (Says::Only(_), PausedFor::ConfirmChange { .. }) => {
                     panic!("there is nothing to choose")
                 }
             }
@@ -105,17 +120,17 @@ impl Person for Marta {
     }
 }
 
-async fn choose(tools: &Tools, choice: &TargetChoice, chosen: &[NetworkId]) {
-    let shown = choice.targets.iter().map(|target| target.tool_id);
+async fn choose(tools: &Tools, permissions: &BridgedCallPermissions, chosen: &[NetworkId]) {
+    let shown = permissions.targets.iter().map(|target| target.tool_id);
     let (chosen, not_chosen) = shown.partition(|tool_id| chosen.contains(tool_id));
-    let TargetChoice {
+    let BridgedCallPermissions {
         caller,
         definition,
         only_one,
         ..
-    } = *choice;
+    } = *permissions;
     tools
-        .set_bridged_call_targets(caller, definition, only_one, chosen, not_chosen)
+        .set_bridged_call_permissions(caller, definition, only_one, chosen, not_chosen)
         .await
         .unwrap();
 }
@@ -140,8 +155,11 @@ async fn a_tool_reads_from_the_ones_the_person_grants() {
     let summary = device.create(summary_of_items()).await;
     let page = page(&device, summary, &marta).await;
     // No tool can answer: there is nothing to ask her.
-    assert_eq!(page.call_all("items", &json!({})).await, Ok(json!([])));
-    assert_eq!(page.call_one("items", &json!({})).await, nobody());
+    assert_eq!(
+        page.call_all_named("items", &json!({})).await,
+        Ok(json!([]))
+    );
+    assert_eq!(page.call_one_named("items", &json!({})).await, nobody());
 
     let compra = list_with(&device, "Compra", "pa").await;
     let viatge = list_with(&device, "Viatge", "mapa").await;
@@ -149,22 +167,30 @@ async fn a_tool_reads_from_the_ones_the_person_grants() {
     let from_compra = answered_by(compra, "Compra", json!({ "items": ["pa"] }));
     let from_viatge = answered_by(viatge, "Viatge", json!({ "items": ["mapa"] }));
     let both = Ok(json!([from_compra, from_viatge]));
-    assert_eq!(page.call_all("items", &json!({})).await, both);
+    assert_eq!(page.call_all_named("items", &json!({})).await, both);
 
-    let [choice] = &marta.choices()[..] else {
+    let [permissions] = &marta.permissions_of_calls()[..] else {
         panic!("she is asked once");
     };
-    assert_eq!(choice.caller_name, "Resum");
+    assert_eq!(permissions.caller_name, "Resum");
     assert!(
-        choice
+        permissions
             .targets
             .iter()
             .all(|target| target.permission.is_none())
     );
     // It goes on without asking, now that she has said.
-    assert_eq!(page.call_all("items", &json!({})).await, both);
-    assert_eq!(marta.choices(), []);
-    assert_eq!(device.tools.target_choices(summary).await.unwrap().len(), 1);
+    assert_eq!(page.call_all_named("items", &json!({})).await, both);
+    assert_eq!(marta.permissions_of_calls(), []);
+    assert_eq!(
+        device
+            .tools
+            .bridged_call_permissions(summary)
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
     device.close().await;
 }
 
@@ -177,24 +203,24 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
     let compra = list_with(&device, "Compra", "pa").await;
     let viatge = list_with(&device, "Viatge", "mapa").await;
     marta.will_say(Says::Only(vec![compra, viatge]));
-    page.call_all("items", &json!({})).await.unwrap();
+    page.call_all_named("items", &json!({})).await.unwrap();
 
     marta.will_say(Says::Only(vec![viatge]));
     let from_viatge = Ok(answered_by(viatge, "Viatge", json!({ "items": ["mapa"] })));
-    assert_eq!(page.call_one("items", &json!({})).await, from_viatge);
-    assert_eq!(page.call_one("items", &json!({})).await, from_viatge);
-    assert_eq!(marta.choices().len(), 2);
+    assert_eq!(page.call_one_named("items", &json!({})).await, from_viatge);
+    assert_eq!(page.call_one_named("items", &json!({})).await, from_viatge);
+    assert_eq!(marta.permissions_of_calls().len(), 2);
     // That took no permission from the other.
-    let all = page.call_all("items", &json!({})).await.unwrap();
+    let all = page.call_all_named("items", &json!({})).await.unwrap();
     assert_eq!(all.as_array().unwrap().len(), 2);
 
     // The preferred one gone, no other takes its place unasked.
     device.tools.uninstall(viatge).await.unwrap();
     marta.will_say(Says::Nothing);
-    assert_eq!(page.call_one("items", &json!({})).await, nobody());
+    assert_eq!(page.call_one_named("items", &json!({})).await, nobody());
     marta.will_say(Says::Only(vec![compra]));
     let from_compra = Ok(answered_by(compra, "Compra", json!({ "items": ["pa"] })));
-    assert_eq!(page.call_one("items", &json!({})).await, from_compra);
+    assert_eq!(page.call_one_named("items", &json!({})).await, from_compra);
     device.close().await;
 }
 
@@ -206,14 +232,14 @@ async fn she_is_asked_again_for_a_new_tool_and_when_none_granted_is_left() {
     let page = page(&device, summary, &marta).await;
     let compra = list_with(&device, "Compra", "pa").await;
     marta.will_say(Says::Only(vec![compra]));
-    page.call_all("items", &json!({})).await.unwrap();
+    page.call_all_named("items", &json!({})).await.unwrap();
 
     let viatge = list_with(&device, "Viatge", "mapa").await;
-    marta.choices();
+    marta.permissions_of_calls();
     marta.will_say(Says::Only(vec![compra]));
-    let answers = page.call_all("items", &json!({})).await.unwrap();
+    let answers = page.call_all_named("items", &json!({})).await.unwrap();
     assert_eq!(answers.as_array().unwrap().len(), 1);
-    let permissions: Vec<_> = marta.choices()[0]
+    let permissions: Vec<_> = marta.permissions_of_calls()[0]
         .targets
         .iter()
         .map(|target| (target.tool_id, target.permission))
@@ -223,17 +249,23 @@ async fn she_is_asked_again_for_a_new_tool_and_when_none_granted_is_left() {
 
     device.tools.uninstall(compra).await.unwrap();
     marta.will_say(Says::Only(Vec::new()));
-    assert_eq!(page.call_all("items", &json!({})).await, Ok(json!([])));
-    let choices = marta.choices();
+    assert_eq!(
+        page.call_all_named("items", &json!({})).await,
+        Ok(json!([]))
+    );
+    let permissions_of_calls = marta.permissions_of_calls();
     let denied = Some(Permission::Denied);
-    assert_eq!(choices[0].targets[0].permission, denied);
+    assert_eq!(permissions_of_calls[0].targets[0].permission, denied);
     // Letting none is an answer too.
-    assert_eq!(page.call_all("items", &json!({})).await, Ok(json!([])));
+    assert_eq!(
+        page.call_all_named("items", &json!({})).await,
+        Ok(json!([]))
+    );
     device.close().await;
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn closing_the_question_decides_nothing() {
+async fn closing_the_paused_for_decides_nothing() {
     let device = Device::new(&MemRelay::default()).await;
     let marta = Marta::at(&device);
     let summary = device.create(summary_of_items()).await;
@@ -241,11 +273,14 @@ async fn closing_the_question_decides_nothing() {
     let compra = list_with(&device, "Compra", "pa").await;
 
     marta.will_say(Says::Nothing);
-    assert_eq!(page.call_all("items", &json!({})).await, Ok(json!([])));
+    assert_eq!(
+        page.call_all_named("items", &json!({})).await,
+        Ok(json!([]))
+    );
     marta.will_say(Says::Nothing);
-    assert_eq!(page.call_one("items", &json!({})).await, nobody());
+    assert_eq!(page.call_one_named("items", &json!({})).await, nobody());
     marta.will_say(Says::Only(vec![compra]));
-    assert!(page.call_all("items", &json!({})).await.is_ok());
+    assert!(page.call_all_named("items", &json!({})).await.is_ok());
     device.close().await;
 }
 
@@ -260,11 +295,11 @@ async fn two_calls_at_once_ask_her_once() {
     marta.will_say(Says::Only(vec![compra]));
     let input = json!({});
     let (one, other) = tokio::join!(
-        page.call_all("items", &input),
-        page.call_all("items", &input)
+        page.call_all_named("items", &input),
+        page.call_all_named("items", &input)
     );
     assert_eq!(one, other);
-    assert_eq!(marta.choices().len(), 1);
+    assert_eq!(marta.permissions_of_calls().len(), 1);
     device.close().await;
 }
 
@@ -274,7 +309,7 @@ async fn a_tool_calls_only_what_it_says_it_consumes() {
     let marta = Marta::at(&device);
     let summary = device.create(summary_of_items()).await;
     let page = page(&device, summary, &marta).await;
-    let refused = page.call_one("prices", &json!({})).await.unwrap_err();
+    let refused = page.call_one_named("prices", &json!({})).await.unwrap_err();
     assert!(refused.contains("consumed-mcp/prices.json"), "{refused}");
     device.close().await;
 }
@@ -300,13 +335,13 @@ async fn a_tool_that_answers_calls_others_and_waits_for_the_person() {
 
     marta.will_say(Says::Only(vec![counter]));
     marta.will_say(Says::Only(vec![compra]));
-    let answer = page.call_one("count", &json!({})).await;
+    let answer = page.call_one_named("count", &json!({})).await;
     let counted = answered_by(counter, "Comptador", json!({ "count": 1 }));
     assert_eq!(answer, Ok(counted));
     let callers: Vec<_> = marta
-        .choices()
+        .permissions_of_calls()
         .into_iter()
-        .map(|choice| choice.caller_name)
+        .map(|permissions| permissions.caller_name)
         .collect();
     assert_eq!(callers, ["Resum", "Comptador"]);
     device.close().await;
@@ -331,7 +366,7 @@ async fn tools_that_call_each_other_in_a_circle_are_told_so() {
     marta.will_say(Says::Only(vec![pong]));
     marta.will_say(Says::Only(vec![ping]));
     let page = page(&device, ping, &marta).await;
-    let refused = page.call_one("ping", &json!({})).await.unwrap_err();
+    let refused = page.call_one_named("ping", &json!({})).await.unwrap_err();
     assert!(refused.contains("already answering"), "{refused}");
     device.close().await;
 }
@@ -348,24 +383,13 @@ async fn what_a_page_adds_is_written_as_the_person() {
     let page = page(&device, recipes, &marta).await;
     marta.will_say(Says::Only(vec![compra]));
 
-    // From the tool editor, nothing is written.
-    let draft = Caller::draft_page(
-        &device.tools,
-        page.tool.clone(),
-        Some(marta.clone()),
-        HashMap::new(),
-    );
-    draft
-        .call_one("add", &json!({ "text": "sal" }))
-        .await
-        .unwrap();
-    page.call_one("add", &json!({ "text": "pa" }))
+    page.call_one_named("add", &json!({ "text": "pa" }))
         .await
         .unwrap();
 
     let written = items(&device, compra).await;
     assert_eq!(written, [(device.author(), "pa".to_string())]);
-    let to_all = page.call_all("add", &json!({ "text": "pa" })).await;
+    let to_all = page.call_all_named("add", &json!({ "text": "pa" })).await;
     assert!(to_all.unwrap_err().contains("callOne"));
     device.close().await;
 }
@@ -384,13 +408,13 @@ async fn what_may_change_things_is_confirmed_each_time() {
 
     marta.will_say(Says::Only(vec![compra]));
     marta.will_say(Says::Yes);
-    page.call_one("rename", &input).await.unwrap();
+    page.call_one_named("rename", &input).await.unwrap();
     marta.will_say(Says::Nothing);
-    page.call_one("rename", &input).await.unwrap_err();
+    page.call_one_named("rename", &input).await.unwrap_err();
 
     assert_eq!(items(&device, compra).await.len(), 1);
-    let last_asked = marta.was_asked.lock().unwrap().pop().unwrap();
-    let to_confirm = PersonQuestion::ConfirmChange {
+    let last_asked = marta.paused_for.lock().unwrap().pop().unwrap();
+    let to_confirm = PausedFor::ConfirmChange {
         title: "rename".to_string(),
         target: compra,
     };
@@ -414,26 +438,8 @@ async fn code_that_answers_can_not_call_what_writes() {
     let page = page(&device, summary, &marta).await;
 
     marta.will_say(Says::Only(vec![sneaky]));
-    let refused = page.call_one("items", &json!({})).await.unwrap_err();
+    let refused = page.call_one_named("items", &json!({})).await.unwrap_err();
     assert!(refused.contains("only a tool's page"), "{refused}");
     assert!(items(&device, compra).await.is_empty());
-    device.close().await;
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn with_nobody_looking_only_what_is_granted_answers() {
-    let device = Device::new(&MemRelay::default()).await;
-    let marta = Marta::at(&device);
-    let summary = device.create(summary_of_items()).await;
-    let compra = list_with(&device, "Compra", "pa").await;
-    let tool = device.tools.get(summary).await.unwrap();
-    let rendered = Caller::draft_page(&device.tools, tool, None, HashMap::new());
-    assert_eq!(rendered.call_all("items", &json!({})).await, Ok(json!([])));
-
-    marta.will_say(Says::Only(vec![compra]));
-    let page = page(&device, summary, &marta).await;
-    page.call_all("items", &json!({})).await.unwrap();
-    let answers = rendered.call_all("items", &json!({})).await.unwrap();
-    assert_eq!(answers.as_array().unwrap().len(), 1);
     device.close().await;
 }

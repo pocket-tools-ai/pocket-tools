@@ -7,9 +7,12 @@ edition = "2024"
 iroh-blobs = { workspace = true }
 base64 = "0.22"
 blake3 = "1"
+rmcp = { version = "3.17.0", default-features = false }
 rquickjs = "0.15.0"
 jsonschema = { version = "0.64.1", default-features = false }
 serde = { workspace = true }
+serde_jcs = "1.0.0"
+serde_path_to_error = "0.1"
 specta = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

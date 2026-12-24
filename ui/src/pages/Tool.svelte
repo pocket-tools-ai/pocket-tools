@@ -5,7 +5,7 @@
 
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { commands, events } from '../lib/bindings';
-	import { leaveQuestions } from '../lib/BridgedCallSheet.svelte';
+	import { cancelPausedCalls } from '../lib/BridgedCallSheet.svelte';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
@@ -53,7 +53,7 @@
 	let saidRoute = $state<string>();
 	const routeOnScreen = $derived(saidRoute ?? f7route.query.route ?? '/');
 
-	onDestroy(leaveQuestions);
+	onDestroy(cancelPausedCalls);
 
 	let shown = $state<HTMLElement>();
 

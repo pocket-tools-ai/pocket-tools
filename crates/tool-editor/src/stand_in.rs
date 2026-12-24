@@ -13,13 +13,12 @@ use std::{collections::HashMap, sync::Arc};
 
 use serde_json::{Value, json};
 use tool::{
-    Author, BlobHash, OpHash, Tool, TopicId,
-    api::{Access, Member, NotStoredForPrivateTopic},
+    Author, BlobHash, NetworkId, OpHash, Tool, TopicId,
+    api::{Access, Call, HostCall, Member, NotStoredForPrivateTopic, OtherToolsCall},
+    mcp::CallError,
 };
 use tool_node::NodeEvent;
-use tool_store::{
-    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError, ToolStore, Topic,
-};
+use tool_store::{Database, EphemeralRefusal, MAX_BLOB_BYTES, StoreError, ToolStore, Topic};
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
 
@@ -176,6 +175,26 @@ impl StandIn {
             return refused("this device may not manage this private topic");
         }
         Ok(self.members.entry(*topic_id).or_default())
+    }
+
+    /// Answers what the draft calls on other tools as one made-up tool would:
+    /// none of the person's data in the others comes into an editor, where
+    /// the coding model could get to see it.
+    pub fn answer_other_tools(&self, call: &OtherToolsCall) -> Result<Value, String> {
+        let definition = self.tool().definition_called(call)?;
+        let (OtherToolsCall::CallOne { input, .. } | OtherToolsCall::CallAll { input, .. }) = call;
+        definition
+            .input
+            .check(input)
+            .map_err(|mismatch| CallError::Input(mismatch).to_string())?;
+        let output = tool_fuzzer::example_of(&definition.output)
+            .ok_or("its outputSchema allows nothing that can be made up: give it examples")?;
+        let made_up = NetworkId::of(b"made-up tool");
+        let answer = json!({ "tool": { "id": made_up, "name": "Exemple" }, "output": output });
+        Ok(match call {
+            OtherToolsCall::CallOne { .. } => answer,
+            OtherToolsCall::CallAll { .. } => json!([answer]),
+        })
     }
 
     /// Answers a call the draft makes through the tool API.

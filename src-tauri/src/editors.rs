@@ -16,6 +16,7 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
+use tool::api::{Call, OtherToolsCall};
 use tool::{
     BundleHash, NetworkId, OpHash, Problem, Tool, ToolBundle,
     api::{Access, Member},
@@ -24,11 +25,9 @@ use tool_editor::{
     Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, Request, StandIn, StandInError,
     blank,
 };
-use tool_store::{Call, Database};
+use tool_store::Database;
 
-use crate::tools::{
-    Caller, EditOutcome, Person, RequestBundles, Tools, ToolsError, off_the_runtime,
-};
+use crate::tools::{EditOutcome, RequestBundles, Tools, ToolsError, off_the_runtime};
 
 #[derive(thiserror::Error, Debug)]
 pub enum EditorsError {
@@ -610,26 +609,25 @@ impl Editors {
         Ok(finished)
     }
 
-    /// The draft as it calls the person's other tools, in the version on
-    /// show or in the one a render runs on.
-    pub async fn caller(
+    /// Answers what the draft calls on other tools, which are never the
+    /// person's.
+    pub async fn answer_other_tools(
         &self,
-        tools: &Tools,
         editor_id: &str,
         stand_in: OfDraft,
-        person: Option<Arc<dyn Person>>,
-    ) -> Result<Caller, EditorsError> {
+        call: &OtherToolsCall,
+    ) -> Result<Value, EditorsError> {
         let session = self.session(editor_id)?;
-        let tool = match stand_in {
-            OfDraft::Shown => session.backend.lock().await.tool().clone(),
+        let answered = match stand_in {
+            OfDraft::Shown => session.backend.lock().await.answer_other_tools(call),
             OfDraft::Rendered => {
                 let attempting = session.attempting()?;
                 let rendered = session.rendered(&attempting).await?;
-                let (_, copy) = rendered.as_ref().expect("it was just made");
-                copy.tool().clone()
+                let (_, stand_in) = rendered.as_ref().expect("it was just made");
+                stand_in.answer_other_tools(call)
             }
         };
-        Ok(Caller::draft_page(tools, tool, person, HashMap::new()))
+        answered.map_err(EditorsError::Refused)
     }
 
     /// Answers a call through the tool API, from the editor's stand-in

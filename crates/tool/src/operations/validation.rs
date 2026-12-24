@@ -2,7 +2,7 @@ use serde_json::{Map, Value, json};
 
 use crate::{
     GroupOp, InvalidReference, MissingOp, OpType, OpTypeLookup, SandboxError, SchemaMismatch, Tool,
-    TopicContext, Unanswered, UnknownOpType, WrittenOp, rules::sandbox::VALIDATE_LIMITS,
+    TopicContext, Unanswered, UnknownOpType, WrittenOp, sandbox::VALIDATE_LIMITS,
 };
 
 /// Why a tool's rules refuse an operation.

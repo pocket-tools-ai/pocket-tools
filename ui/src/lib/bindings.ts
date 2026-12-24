@@ -154,14 +154,16 @@ export const commands = {
 	 *  tool made it.
 	 */
 	toolCall: (origin: CallOrigin, method: string, args: Value[], options?: InvokeOptions) => __TAURI_INVOKE<Value>("tool_call", { origin, method, args }, options),
-	/**  Answers `PersonAsked`. */
-	answerPersonQuestion: (asked: number, yes: boolean, options?: InvokeOptions) => __TAURI_INVOKE<void>("answer_person_question", { asked, yes }, options),
+	/**  The person decided what the call was paused for: it goes on. */
+	resumeBridgedCall: (callId: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("resume_bridged_call", { callId }, options),
+	/**  The person closed what the call was paused for without deciding. */
+	cancelBridgedCall: (callId: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_bridged_call", { callId }, options),
 	/**
 	 *  Who answers each definition the tool consumes, as far as the person has
 	 *  decided it.
 	 */
-	toolTargetChoices: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<TargetChoice[]>("tool_target_choices", { toolId }, options),
-	setBridgedCallTargets: (caller: string, definition: string, onlyOne: boolean, chosen: string[], notChosen: string[], options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_targets", { caller, definition, onlyOne, chosen, notChosen }, options),
+	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
+	setBridgedCallPermissions: (caller: string, definition: string, onlyOne: boolean, chosen: string[], notChosen: string[], options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, definition, onlyOne, chosen, notChosen }, options),
 	/**
 	 *  Answers `WhereInToolAsked` from the page of the tool on screen, with
 	 *  where in the tool it is.
@@ -172,11 +174,11 @@ export const commands = {
 /** Events */
 export const events = {
 	appOpened: makeEvent<AppOpened, AppOpened>("app-opened"),
+	bridgedCallPaused: makeEvent<BridgedCallPaused, BridgedCallPaused>("bridged-call-paused"),
 	changed: makeEvent<Changed, Changed>("changed"),
 	ephemeralMessage: makeEvent<EphemeralEvent, EphemeralEvent>("ephemeral-message"),
 	membersChanged: makeEvent<MembersChangedEvent, MembersChangedEvent>("members-changed"),
 	newOperations: makeEvent<NewOperationsEvent, NewOperationsEvent>("new-operations"),
-	personAsked: makeEvent<PersonAsked, PersonAsked>("person-asked"),
 	toolClosed: makeEvent<ToolClosed, ToolClosed>("tool-closed"),
 	whereInToolAsked: makeEvent<WhereInToolAsked, WhereInToolAsked>("where-in-tool-asked"),
 };
@@ -205,6 +207,34 @@ export type Asked = { kind: "change"; request: string } | { kind: "question"; qu
 export type Begun = {
 	instructions: string,
 	opening: string,
+};
+
+/**
+ *  The window ends the pause with `resume_bridged_call` or
+ *  `cancel_bridged_call`.
+ */
+export type BridgedCallPaused = {
+	callId: number,
+	pausedFor: PausedFor,
+};
+
+/**
+ *  Who can answer a definition that `caller` calls, and what the person has
+ *  said of each.
+ */
+export type BridgedCallPermissions = {
+	caller: string,
+	callerName: string,
+	definition: string,
+	title: string,
+	readOnly: boolean,
+	/**  Whether it may change or delete what is there, not only add to it. */
+	destructive: boolean,
+	targets: Target[],
+	/**  `callOne`: of those granted, only the preferred answers. */
+	onlyOne: boolean,
+	/**  Those that answer as things are. */
+	answering: string[],
 };
 
 /**
@@ -261,11 +291,6 @@ export type EditorMode =
 "suggesting" | 
 /**  A change request its author tries, to accept or decline. */
 "tryingRequest";
-
-/**  What answering does to the tool that answers. */
-export type Effect = "reads" | "adds" | 
-/**  It may also change or delete what is there. */
-"changes";
 
 /**
  *  What the UI hears for each short-lived message an open tool receives.
@@ -388,23 +413,17 @@ export type PageFinding = {
  */
 export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: never; nothingShowedIt?: never } | ({ didNotFinishWithin: number }) & { nothingShowedIt?: never; rendered?: never } | ({ nothingShowedIt: string }) & { didNotFinishWithin?: never; rendered?: never };
 
-export type Permission = "granted" | "denied";
-
-/**  The window answers with `answer_person_question` and the same `asked`. */
-export type PersonAsked = {
-	asked: number,
-	question: PersonQuestion,
-};
-
-/**  What only the person can say, in the middle of a call. */
-export type PersonQuestion = 
+/**  Why a call waits for the person, in the middle of it. */
+export type PausedFor = 
 /**
- *  Which tools may answer. Said with `set_bridged_call_targets`, before
+ *  Which tools may answer. Said with `set_bridged_call_permissions`, before
  *  saying yes.
  */
-{ kind: "chooseTargets"; choice: TargetChoice } | 
+{ kind: "decidePermissions"; permissions: BridgedCallPermissions } | 
 /**  Whether `target` may do this now. */
 { kind: "confirmChange"; title: string; target: string };
+
+export type Permission = "granted" | "denied";
 
 /**  What the page showed once it had loaded and settled. */
 export type RenderReport = {
@@ -448,24 +467,6 @@ export type Target = {
 	toolId: string,
 	/**  None until the person decides. */
 	permission: Permission | null,
-};
-
-/**
- *  Who can answer a definition that `caller` calls, and what the person has
- *  said of each.
- */
-export type TargetChoice = {
-	caller: string,
-	/**  One being made in the tool editor is not among the installed. */
-	callerName: string,
-	definition: string,
-	title: string,
-	effect: Effect,
-	targets: Target[],
-	/**  `callOne`: of those granted, only the preferred answers. */
-	onlyOne: boolean,
-	/**  Those that answer as things are. */
-	answering: string[],
 };
 
 /**

@@ -16,7 +16,7 @@ use crate::{
         lineage,
     },
     mcp::{Definition, ExposedDefinition},
-    rules::sandbox::Script,
+    sandbox::Script,
 };
 
 /// The tool a bundle's files make, with every schema and script compiled;

@@ -1,8 +1,6 @@
 //! What a tool on show asks for through the tool API, answered from the
 //! tool's network or, for a tool editor's draft, from the editor's stand-in
-//! backend. Which calls there are is `tool_store::api`'s to say.
-
-use std::sync::Arc;
+//! backend. Which calls there are is `tool::api`'s to say.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -10,15 +8,18 @@ use tauri::{AppHandle, State, WebviewWindow};
 use tauri_specta::Event;
 
 use super::CommandError;
-use tool::{NetworkId, api::NewOperations};
+use tool::{
+    NetworkId,
+    api::{Call, NewOperations, OtherToolsCall},
+};
 use tool_editor::Answered;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
-use tool_store::{Call, OtherToolsCall, StoreEvent};
+use tool_store::StoreEvent;
 
 use crate::{
-    asking_person::person_at,
     editors::{Editors, OfDraft},
-    tools::{Caller, Person, Tools},
+    paused_bridged_calls::caller_window,
+    tools::{Caller, Tools},
 };
 
 /// Where a call comes from: those of an open tool, of the draft on show in a
@@ -66,9 +67,20 @@ pub async fn tool_call(
 ) -> Result<Value, CommandError> {
     if let Some(call) = OtherToolsCall::parse(&method, &args) {
         let call = call.map_err(|why| CommandError::from(why.as_str()))?;
-        let caller = caller(&tools, &editors, &origin, person_at(&window)).await?;
-        let answered = caller.call(call).await;
-        return answered.map_err(|why| why.as_str().into());
+        let (editor_id, stand_in) = match &origin {
+            CallOrigin::Tool(tool_id) => {
+                // Only one that is open calls.
+                tools.node(*tool_id).await?;
+                let tool = tools.get(*tool_id).await?;
+                let caller = Caller::page(&tools, tool, caller_window(&window));
+                return caller.call(call).await.map_err(|why| why.as_str().into());
+            }
+            CallOrigin::Editor(editor_id) => (editor_id, OfDraft::Shown),
+            CallOrigin::Render(editor_id) => (editor_id, OfDraft::Rendered),
+        };
+        return Ok(editors
+            .answer_other_tools(editor_id, stand_in, &call)
+            .await?);
     }
     let call = Call::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
     let (editor_id, stand_in) = match &origin {
@@ -83,33 +95,6 @@ pub async fn tool_call(
         emit_heard(&app, &origin, event);
     }
     Ok(value)
-}
-
-/// The tool at `origin`, to call the person's other tools.
-async fn caller(
-    tools: &Tools,
-    editors: &Editors,
-    origin: &CallOrigin,
-    person: Arc<dyn Person>,
-) -> Result<Caller, CommandError> {
-    Ok(match origin {
-        CallOrigin::Tool(tool_id) => {
-            // Only one that is open calls.
-            tools.node(*tool_id).await?;
-            Caller::page(tools, tools.get(*tool_id).await?, person)
-        }
-        CallOrigin::Editor(editor_id) => {
-            let shown = OfDraft::Shown;
-            editors
-                .caller(tools, editor_id, shown, Some(person))
-                .await?
-        }
-        // A check renders it with nobody looking.
-        CallOrigin::Render(editor_id) => {
-            let rendered = OfDraft::Rendered;
-            editors.caller(tools, editor_id, rendered, None).await?
-        }
-    })
 }
 
 /// What the UI hears when a log of a tool on show has new operations.

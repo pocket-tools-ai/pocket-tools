@@ -23,7 +23,7 @@ impl Editors {
         method: &str,
         args: &[Value],
     ) -> Result<Value, EditorsError> {
-        let call = tool_store::Call::parse(method, args).map_err(EditorsError::Refused)?;
+        let call = tool::api::Call::parse(method, args).map_err(EditorsError::Refused)?;
         Ok(self.answer(editor_id, stand_in, call).await?.value)
     }
 

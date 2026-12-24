@@ -1,12 +1,16 @@
 <script module lang="ts">
-	import { type PersonQuestion, type TargetChoice, commands } from './bindings';
+	import {
+		type PausedFor,
+		type BridgedCallPermissions,
+		commands,
+	} from './bindings';
 	import { mutate } from './queries/client';
 
 	// One of the person's tools calls another: they say which may answer.
 	// One dialog at a time, however many wait.
 
 	interface Waiting {
-		choice: TargetChoice;
+		permissions: BridgedCallPermissions;
 		/** With whether they decided. */
 		done: (decided: boolean) => void;
 	}
@@ -17,22 +21,26 @@
 	const leftForLater = new Set<string>();
 
 	/** Has the person choose, and resolves with whether they did. */
-	export function chooseTargets(choice: TargetChoice): Promise<boolean> {
-		return new Promise(done => waiting.push({ choice, done }));
+	export function decidePermissions(
+		permissions: BridgedCallPermissions,
+	): Promise<boolean> {
+		return new Promise(done => waiting.push({ permissions, done }));
 	}
 
 	/** For when the tool is no longer on screen. */
-	export function leaveQuestions() {
+	export function cancelPausedCalls() {
 		for (const { done } of waiting) done(false);
 		waiting = [];
 		leftForLater.clear();
 	}
 
-	async function chooseForCall(choice: TargetChoice): Promise<boolean> {
-		const { caller, definition, onlyOne } = choice;
+	async function decideForCall(
+		permissions: BridgedCallPermissions,
+	): Promise<boolean> {
+		const { caller, definition, onlyOne } = permissions;
 		const call = JSON.stringify([caller, definition, onlyOne]);
 		if (leftForLater.has(call)) return false;
-		const decided = await chooseTargets(choice);
+		const decided = await decidePermissions(permissions);
 		if (!decided) leftForLater.add(call);
 		return decided;
 	}
@@ -64,13 +72,13 @@
 		installed.data?.find(tool => tool.id === toolId);
 
 	const current = $derived(waiting[0]);
-	const choice = $derived(current?.choice);
+	const permissions = $derived(current?.permissions);
 	const undecided = $derived(
-		(choice?.targets ?? [])
+		(permissions?.targets ?? [])
 			.filter(({ permission }) => permission === null)
 			.map(({ toolId }) => toolId),
 	);
-	const chosenBefore = $derived(choice?.answering ?? []);
+	const chosenBefore = $derived(permissions?.answering ?? []);
 
 	let chosen = $state<string[]>([]);
 	let opened = $state(false);
@@ -83,7 +91,7 @@
 		}
 		const all = undecided;
 		const isFirstTime = chosenBefore.length === 0;
-		const isClear = !current.choice.onlyOne || all.length === 1;
+		const isClear = !current.permissions.onlyOne || all.length === 1;
 		chosen = isFirstTime && isClear ? all : chosenBefore;
 		decision = undefined;
 		opened = true;
@@ -97,7 +105,7 @@
 
 	function toggle(toolId: string) {
 		if (chosen.includes(toolId)) chosen = chosen.filter(id => id !== toolId);
-		else chosen = choice.onlyOne ? [toolId] : [...chosen, toolId];
+		else chosen = permissions.onlyOne ? [toolId] : [...chosen, toolId];
 	}
 
 	function decide(tools: string[]) {
@@ -112,12 +120,12 @@
 		const decided = decision;
 		waiting = waiting.slice(1);
 		if (!decided) return closing.done(false);
-		const { caller, definition, onlyOne, targets } = closing.choice;
+		const { caller, definition, onlyOne, targets } = closing.permissions;
 		const notChosen = targets
 			.map(({ toolId }) => toolId)
 			.filter(toolId => !decided.includes(toolId));
 		const saving = mutate(
-			commands.setBridgedCallTargets(
+			commands.setBridgedCallPermissions(
 				caller,
 				definition,
 				onlyOne,
@@ -142,17 +150,18 @@
 		});
 	}
 
-	function ask(question: PersonQuestion): Promise<boolean> {
-		return question.kind === 'chooseTargets'
-			? chooseForCall(question.choice)
-			: confirmChange(question.title, question.target);
+	function decided(pausedFor: PausedFor): Promise<boolean> {
+		return pausedFor.kind === 'decidePermissions'
+			? decideForCall(pausedFor.permissions)
+			: confirmChange(pausedFor.title, pausedFor.target);
 	}
 
 	$effect(() => {
 		const listening = events
-			.personAsked(getCurrentWebviewWindow())
-			.listen(async ({ payload: { asked, question } }) => {
-				await commands.answerPersonQuestion(asked, await ask(question));
+			.bridgedCallPaused(getCurrentWebviewWindow())
+			.listen(async ({ payload: { callId, pausedFor } }) => {
+				if (await decided(pausedFor)) await commands.resumeBridgedCall(callId);
+				else await commands.cancelBridgedCall(callId);
 			});
 		return () => {
 			listening.then(stop => stop()).catch(() => {});
@@ -160,13 +169,11 @@
 	});
 
 	const heading = $derived.by(() => {
-		if (!choice) return '';
-		const caller = { caller: choice.callerName };
-		return {
-			reads: m.bridged_call_reads(caller),
-			adds: m.bridged_call_adds(caller),
-			changes: m.bridged_call_changes(caller),
-		}[choice.effect];
+		if (!permissions) return '';
+		const caller = { caller: permissions.callerName };
+		if (permissions.readOnly) return m.bridged_call_reads(caller);
+		if (permissions.destructive) return m.bridged_call_changes(caller);
+		return m.bridged_call_adds(caller);
 	});
 </script>
 
@@ -178,15 +185,15 @@
 	onSheetClosed={closed}
 	data-testid="bridged-call-sheet"
 >
-	{#if choice}
-		<BlockTitle medium>{choice.title}</BlockTitle>
+	{#if permissions}
+		<BlockTitle medium>{permissions.title}</BlockTitle>
 		<Block>{heading}</Block>
 		<List insetIos strongIos dividersIos>
-			{#each choice.targets as target (target.toolId)}
+			{#each permissions.targets as target (target.toolId)}
 				{@const tool = toolOf(target.toolId)}
 				<ListItem
-					checkbox={!choice.onlyOne}
-					radio={choice.onlyOne}
+					checkbox={!permissions.onlyOne}
+					radio={permissions.onlyOne}
 					name="target"
 					title={tool?.name}
 					checked={chosen.includes(target.toolId)}
@@ -209,15 +216,15 @@
 			{/each}
 		</List>
 		<BlockFooter>
-			{#if choice.effect !== 'reads'}
+			{#if !permissions.readOnly}
 				{m.bridged_call_writes_hint()}
 			{:else if chosen.length > 0}
 				{m.bridged_call_reads_hint({
-					caller: choice.callerName,
+					caller: permissions.callerName,
 					target: chosenNames,
 				})}
 			{/if}
-			{#if choice.effect === 'changes'}{m.bridged_call_changes_hint()}{/if}
+			{#if permissions.destructive}{m.bridged_call_changes_hint()}{/if}
 		</BlockFooter>
 		<Block>
 			<Button
