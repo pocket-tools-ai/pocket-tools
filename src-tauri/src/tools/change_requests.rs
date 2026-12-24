@@ -16,7 +16,7 @@ use std::{
 use futures::StreamExt;
 use serde::Serialize;
 use tokio::sync::broadcast::error::RecvError;
-use tool::{BundleHash, NetworkId, OpHash, Tool, ToolBundle, is_kept_by_the_app};
+use tool::{BundleHash, NetworkId, OpHash, Tool, ToolBundle, VersionHash, is_kept_by_the_app};
 use tool_node::ToolNode;
 use tool_store::{ChangeRequest, RequestState, Version};
 
@@ -35,15 +35,12 @@ const BUNDLE_TIMEOUT: Duration = Duration::from_secs(30);
 pub(super) struct Heard {
     pub(super) versions: Vec<Version>,
     requests: Vec<ChangeRequest>,
-    /// Which files a request touches shows once the list of its bundle's
-    /// files is on this device.
-    arrived: HashSet<BundleHash>,
+    arrived_bundles: HashSet<BundleHash>,
 }
 
-/// A change request's bundle and the bundle of the version it was made on.
 #[derive(Clone, Debug)]
 pub struct RequestBundles {
-    pub base: ToolBundle,
+    pub merge_base: ToolBundle,
     pub requested: ToolBundle,
 }
 
@@ -63,61 +60,58 @@ pub struct ChangeRequestInfo {
     pub hash: OpHash,
     pub timestamp: u64,
     pub state: RequestState,
-    /// It changes the rules of the version it was made on.
     pub changes_rules: bool,
-    /// Made on an older version than the newest.
-    pub outdated: bool,
-    /// The files it adds, changes or removes from the version it was made
-    /// on, once its bundle is on this device. What it says it changes, it
-    /// doesn't say: the author's coding agent tells them, from its files.
-    pub touches: Option<Vec<String>>,
+    /// The author has published other versions since it was made.
+    pub is_behind_main: bool,
+    /// Nothing until its bundle and the one it changes have arrived.
+    pub changed_files: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VersionInfo {
-    pub hash: OpHash,
+    pub hash: VersionHash,
     /// The one this device runs.
     pub running: bool,
-    /// The change request it takes in, if it does.
-    pub accepts: Option<OpHash>,
 }
 
 impl Tools {
     async fn info(&self, request: &ChangeRequest, versions: &[Version]) -> ChangeRequestInfo {
-        let base = versions
-            .iter()
-            .find(|version| version.hash == request.based_on);
-        let touches = match base {
-            Some(base) => self.touched(base.bundle, request.bundle).await,
-            None => None,
-        };
+        let ChangeRequest {
+            merge_base,
+            version: requested,
+            ..
+        } = request;
         ChangeRequestInfo {
             hash: request.hash,
             timestamp: request.timestamp,
             state: request.state,
-            changes_rules: base.is_some_and(|base| base.rules != request.rules),
-            outdated: versions
-                .last()
-                .is_some_and(|newest| newest.hash != request.based_on),
-            touches,
+            changes_rules: merge_base.rules != requested.rules,
+            is_behind_main: versions.last().is_some_and(|newest| newest != merge_base),
+            changed_files: self
+                .changed_files_between(merge_base.bundle, requested.bundle)
+                .await,
         }
     }
 
     /// The files whose contents differ between two bundles, the app's own
     /// left out, once both lists of files are on this device.
-    async fn touched(&self, base: BundleHash, requested: BundleHash) -> Option<Vec<String>> {
+    async fn changed_files_between(
+        &self,
+        before: BundleHash,
+        after: BundleHash,
+    ) -> Option<Vec<String>> {
         let files = async |bundle| -> Option<BTreeMap<String, iroh_blobs::Hash>> {
             let collection = self.blobs.bundle_files(bundle).await?;
             Some(collection.iter().cloned().collect())
         };
-        let (base, requested) = (files(base).await?, files(requested).await?);
-        let paths: BTreeSet<&String> = base.keys().chain(requested.keys()).collect();
+        let (before, after) = (files(before).await?, files(after).await?);
+        let paths: BTreeSet<&String> = before.keys().chain(after.keys()).collect();
         Some(
             paths
                 .into_iter()
                 .filter(|path| !is_kept_by_the_app(path))
-                .filter(|path| base.get(*path) != requested.get(*path))
+                .filter(|path| before.get(*path) != after.get(*path))
                 .cloned()
                 .collect(),
         )
@@ -133,16 +127,18 @@ impl Tools {
         let versions = node.versions().list_versions()?;
         let requests = node.versions().list_change_requests()?;
         let tool_id = node.tool().network_id();
-        let mut arrived = HashSet::new();
+        let mut arrived_bundles = HashSet::new();
         for request in &requests {
-            if self.blobs.bundle_files(request.bundle).await.is_some() {
-                arrived.insert(request.bundle);
+            for bundle in [request.version.bundle, request.merge_base.bundle] {
+                if self.blobs.bundle_files(bundle).await.is_some() {
+                    arrived_bundles.insert(bundle);
+                }
             }
         }
         let heard = Heard {
             versions,
             requests,
-            arrived,
+            arrived_bundles,
         };
         self.versions_heard
             .send_if_modified(|all| all.insert(tool_id, heard.clone()).as_ref() != Some(&heard));
@@ -190,9 +186,8 @@ impl Tools {
             .iter()
             .rev()
             .map(|version| VersionInfo {
-                hash: version.hash,
+                hash: version.hash(),
                 running: version.bundle == running,
-                accepts: version.accepts,
             })
             .collect())
     }
@@ -228,25 +223,26 @@ impl Tools {
         change_request: OpHash,
     ) -> Result<RequestBundles, ToolsError> {
         let current = self.get(tool_id).await?;
-        let (versions, request) = self.waiting_request(&current, change_request).await?;
-        let requested = self.bundle_arrived(&current, request.bundle).await?;
+        let request = self.waiting_request(&current, change_request).await?;
+        let requested = self
+            .bundle_arrived(&current, request.version.bundle)
+            .await?;
         let checked = {
             let as_asked = requested.clone();
             off_the_runtime(move || Ok(as_asked.compile()?)).await?
         };
-        if checked.rules_hash() != request.rules {
+        if checked.rules_hash() != request.version.rules {
             return Err(ToolsError::Refused(
                 "this change is not what it says: its rules are not the ones it names".to_string(),
             ));
         }
-        let base = versions
-            .iter()
-            .find(|version| version.hash == request.based_on)
-            .ok_or_else(|| {
-                ToolsError::Refused("the version it was made on is unknown".to_string())
-            })?;
-        let base = self.bundle_arrived(&current, base.bundle).await?;
-        Ok(RequestBundles { base, requested })
+        let merge_base = self
+            .bundle_arrived(&current, request.merge_base.bundle)
+            .await?;
+        Ok(RequestBundles {
+            merge_base,
+            requested,
+        })
     }
 
     /// Takes a waiting change request in, as the tool's author: `files`,
@@ -285,35 +281,30 @@ impl Tools {
         .await?
     }
 
-    /// The tool's versions and the waiting request with this hash, for its
-    /// author alone.
+    /// The waiting request with this hash, for the tool's author alone.
     async fn waiting_request(
         &self,
         tool: &Arc<Tool>,
         change_request: OpHash,
-    ) -> Result<(Vec<Version>, ChangeRequest), ToolsError> {
+    ) -> Result<ChangeRequest, ToolsError> {
         if !self.is_author(tool)? {
             return Err(ToolsError::Refused(
                 "only the tool's author answers changes asked for it".to_string(),
             ));
         }
-        let (versions, requests) = self
+        let requests = self
             .with_node(tool.clone(), async |node| {
-                Ok::<_, tool_store::StoreError>((
-                    node.versions().list_versions()?,
-                    node.versions().list_change_requests()?,
-                ))
+                node.versions().list_change_requests()
             })
             .await??;
-        let request = requests
+        requests
             .into_iter()
             .find(|request| {
                 request.hash == change_request && request.state == RequestState::Waiting
             })
             .ok_or_else(|| {
                 ToolsError::Refused("that change is not waiting for an answer".to_string())
-            })?;
-        Ok((versions, request))
+            })
     }
 
     /// The files of a bundle a version or a request names, once they are on

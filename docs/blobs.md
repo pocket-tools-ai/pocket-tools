@@ -24,7 +24,8 @@ time it is needed, with nothing remembered in between:
 - every blob named by an operation of the tool's own topics that has not
   been refused;
 - the bundles its versions want there: the newest version's, and a change
-  request's only on the device of the tool's author and of whoever asked;
+  request's only on the device of the tool's author and of whoever asked,
+  while it waits with that of the version it was made from;
 - for a bundle whose list is already there, each file the list names.
 
 One loop makes the device match it. It wakes whenever an operation is taken
@@ -55,8 +56,8 @@ topic that names a blob not stored for that topic is refused.
 - A bundle is an iroh-blobs collection of its files: each file a blob, and
   the bundle the list of names and hashes. A bundle's hash is the
   collection's. The rules hash is unchanged: the hash of the rules files.
-- A version is an operation in the tool's versions topic that names one blob,
-  its bundle. Publishing one is publishing that operation. Moving to a newer
+- A version is an operation in the tool's versions topic that says its
+  bundle, and publishing it is moving the tool's `main` branch to it. Moving to a newer
   version is its bundle arriving like any blob, and since files that did not
   change keep their hash, only the changed ones travel.
 - A link names a bundle. Installing from one fetches it like any blob, with
@@ -116,7 +117,9 @@ above:
   loop remembers.
 - **Which bundles a device wants** is the versions' to say, not the blobs':
   the bundle of the author's newest version, and that of a change request
-  only on the device of the tool's author and of whoever asked.
+  only on the device of the tool's author and of whoever asked. While it
+  waits, that of the version it was made from too: the author compares the
+  two, and may have let the older one go.
 - **Asking the relay.** A node asks about every topic it has open in one
   request, saying the last change of each it was told of, and the relay
   answers with the logs changed since; the node then asks for what it lacks

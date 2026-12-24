@@ -50,7 +50,7 @@ impl Tools {
         let rules = next.rules_hash();
         self.with_node(current, async |node| {
                 let versions = node.versions().list_versions()?;
-                let based_on = versions
+                let parent = versions
                     .iter()
                     .rev()
                     .find(|version| version.bundle == running)
@@ -63,7 +63,7 @@ impl Tools {
                 // Kept until the request names it, which takes it to the author.
                 let (bundle_hash, _kept) = self.blobs.put_bundle(next.bundle()).await?;
                 node.versions()
-                    .request_change(bundle_hash, rules, based_on.hash)
+                    .create_change_request(bundle_hash, rules, parent.hash())
                     .await?;
                 self.hear_versions(node).await?;
                 Ok::<_, ToolsError>(())

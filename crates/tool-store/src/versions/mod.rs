@@ -1,42 +1,38 @@
-//! A tool's versions: what its author publishes in the topic every tool has
-//! for them. Each pins a bundle by its hash and states the hash of that
-//! bundle's rules. Every other operation names the rules it was
-//! written under, and is validated by them once a version has them.
+//! A tool's versions, in the topic every tool has for them, as Git keeps
+//! commits (see `graph`): each version is an operation of its own, and the
+//! others name one by its hash. The author's branch is `main`, and each
+//! version its head has been at is one the author published. Every other
+//! operation of the tool names the rules it was written under, and is
+//! validated by them once `main` has had them.
 //!
-//! Anyone else who has the tool can ask for a change there: a change request
-//! names the whole edited bundle and the version it was made on. It says
-//! nothing of what changed in words: those would be a stranger's, so the
-//! author's own side says what changed. It stays open until the author
-//! answers it: a version that accepts it, or a decline.
+//! Anyone else who has the tool can ask for a change there: they publish a
+//! version of theirs, with those it comes from, and a change request that
+//! names it. It says nothing of what changed in words: those would be a
+//! stranger's, so the author's own side says what changed. It stays open
+//! until `main` has its version, or the author declines it.
+//!
+//! The author's log is enough to follow `main`: it names only versions that
+//! are in it, so taking someone's version in copies it there. It is the same
+//! version, whoever publishes it. Otherwise whoever lacked that person's log
+//! could read nothing the author published from then on.
 //!
 //! The rules of this topic are the app's own, the same for every tool and
-//! every version of it: only the author publishes versions and answers
-//! requests, and only others ask for changes.
+//! every version of it: only the author moves `main` and declines requests,
+//! and only others ask for changes.
 
+pub mod graph;
 pub mod store;
 
 use serde::{Deserialize, Serialize};
-use tool::{Author, BlobHash, BundleHash, OpHash, RulesHash};
+use tool::{Author, OpHash, VersionHash};
 
+pub use graph::{BranchHistory, MAX_PARENTS, Version, VersionGraph};
 pub use store::{VersionsStore, WantedBundle};
 
-/// What the tool's author publishes in the versions topic.
 pub const VERSION_OP_TYPE: &str = "version";
-/// What anyone else publishes there.
+pub const SET_BRANCH_HEAD_OP_TYPE: &str = "set-branch-head";
 pub const CHANGE_REQUEST_OP_TYPE: &str = "change-request";
-/// What the author publishes there to turn a change request down.
 pub const DECLINE_OP_TYPE: &str = "decline";
-
-/// A version of the tool, as its author published it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Version {
-    /// The operation that published it.
-    pub hash: OpHash,
-    pub bundle: BundleHash,
-    pub rules: RulesHash,
-    /// The change request this version takes in, if it does.
-    pub accepts: Option<OpHash>,
-}
 
 /// A change someone asks the tool's author for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -46,13 +42,9 @@ pub struct ChangeRequest {
     /// Who asks.
     pub author: Author,
     pub timestamp: u64,
-    /// The whole edited bundle.
-    pub bundle: BundleHash,
-    /// As whoever asks says: the author checks it against the bundle before
-    /// accepting.
-    pub rules: RulesHash,
-    /// The version it was made on: the operation that published it.
-    pub based_on: OpHash,
+    pub version: Version,
+    /// What it changes is what differs from this one.
+    pub merge_base: Version,
     /// As this device has seen the author's answers.
     pub state: RequestState,
 }
@@ -67,25 +59,27 @@ pub enum RequestState {
     Declined,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Branch {
+    Main,
+}
+
 /// What is published in the versions topic: the whole of what an operation
 /// there says, which is how it travels.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum VersionOp {
-    /// The tool's author publishes a version, taking in the change request
-    /// `accepts` if it does.
-    Version {
-        bundle: BundleHash,
-        rules: RulesHash,
-        accepts: Option<OpHash>,
+    /// Nobody runs it until something else names it.
+    Version(Version),
+    /// Only from the tool's author, to a descendant of the head before.
+    SetBranchHead {
+        branch: Branch,
+        version: VersionHash,
     },
-    /// Anyone else asks for a change, made on the version `based_on`.
-    ChangeRequest {
-        bundle: BundleHash,
-        rules: RulesHash,
-        based_on: OpHash,
-    },
-    /// The author turns a change request down.
-    Decline { declines: OpHash },
+    /// From anyone else, for the author to merge into `main`.
+    ChangeRequest { version: VersionHash },
+    /// Only from the tool's author.
+    Decline { change_request: OpHash },
 }
 
 /// An operation of the versions topic as it arrives, signed.
@@ -102,34 +96,23 @@ pub struct ReceivedVersionOp {
 impl VersionOp {
     pub fn op_type(&self) -> &'static str {
         match self {
-            VersionOp::Version { .. } => VERSION_OP_TYPE,
+            VersionOp::Version(_) => VERSION_OP_TYPE,
+            VersionOp::SetBranchHead { .. } => SET_BRANCH_HEAD_OP_TYPE,
             VersionOp::ChangeRequest { .. } => CHANGE_REQUEST_OP_TYPE,
             VersionOp::Decline { .. } => DECLINE_OP_TYPE,
         }
     }
 
-    /// The bundle a version or a change request names, which travels with
-    /// it as its one blob.
-    pub fn bundle(&self) -> Option<BundleHash> {
+    /// At most `MAX_PARENTS`, however many it has: one with more is refused.
+    pub fn referenced_versions(&self) -> &[VersionHash] {
         match self {
-            VersionOp::Version { bundle, .. } | VersionOp::ChangeRequest { bundle, .. } => {
-                Some(*bundle)
+            VersionOp::Version(version) => {
+                &version.parents[..version.parents.len().min(MAX_PARENTS)]
             }
-            VersionOp::Decline { .. } => None,
-        }
-    }
-
-    pub fn blobs(&self) -> Vec<BlobHash> {
-        self.bundle().map(BlobHash::from).into_iter().collect()
-    }
-
-    /// The operation it answers or was made on, which it builds on: it is
-    /// validated once that one is.
-    pub fn refers_to(&self) -> Option<OpHash> {
-        match self {
-            VersionOp::Version { accepts, .. } => *accepts,
-            VersionOp::ChangeRequest { based_on, .. } => Some(*based_on),
-            VersionOp::Decline { declines } => Some(*declines),
+            VersionOp::SetBranchHead { version, .. } | VersionOp::ChangeRequest { version } => {
+                std::slice::from_ref(version)
+            }
+            VersionOp::Decline { .. } => &[],
         }
     }
 }
@@ -142,8 +125,18 @@ pub enum VersionRejection {
     NotTheAuthor,
     #[error("the tool's author publishes versions, and does not ask for changes")]
     AuthorAsks,
-    #[error("it is not made on a version of the tool that this device has")]
-    NotBasedOnAVersion,
+    #[error("it names a version that this device doesn't have")]
+    UnknownVersion,
+    #[error("a version comes from one other or puts two together")]
+    TooManyParents,
+    #[error("a version its author publishes comes from the one before it")]
+    NotADescendantOfMain,
+    #[error("only the tool's author publishes a version made from no other")]
+    RootNotByTheAuthor,
+    #[error("the first version of a tool is made from no other")]
+    FirstVersionHasParents,
+    #[error("it does not come from any version the tool's author published")]
+    NotADescendantOfTheFirstVersion,
     #[error("it answers something that is not a waiting change request")]
     AnswersNothing,
     #[error("a tool's first version has the rules its genesis names, and these are others")]

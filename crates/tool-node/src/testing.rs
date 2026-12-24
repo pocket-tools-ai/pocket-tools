@@ -1,11 +1,17 @@
 //! For tests of devices: a relay in memory, and what they read and wait on.
 
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
 use tool::{Op, TopicId};
 pub use tool_relay::testing::MemRelay;
 
-use crate::ToolNode;
+use crate::{Blobs, ToolNode};
+
+pub async fn open_blobs_with_fast_gc(dir: &Path) -> Blobs {
+    Blobs::open_with_gc_interval(dir, Duration::from_millis(200))
+        .await
+        .unwrap()
+}
 
 /// Every operation of the topic the node has now, each log in order.
 pub fn ops_in(node: &ToolNode, topic: TopicId) -> Vec<Op> {

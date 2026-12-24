@@ -139,7 +139,7 @@ impl Snapshot {
             if now == then {
                 continue;
             }
-            // Whether a request is outdated depends on the versions too.
+            // Whether a request is behind `main` depends on the versions too.
             tell(Changed::ToolChangeRequests { tool_id });
             if now.map(|heard| &heard.versions) != then.map(|heard| &heard.versions) {
                 tell(Changed::ToolVersions { tool_id });

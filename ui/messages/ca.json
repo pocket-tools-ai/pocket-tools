@@ -107,7 +107,7 @@
 	"tool_my_request_declined": "S'ha rebutjat la teva proposta",
 	"change_request_title": "Canvi proposat",
 	"change_request_changes_rules": "Canvia les regles",
-	"change_request_outdated": "Fet sobre una versió anterior",
+	"change_request_behind_main": "Fet sobre una versió anterior",
 	"change_request_opening": "Obrint el canvi…",
 	"change_request_open_failed": "No s'ha pogut obrir el canvi",
 	"change_requests_empty": "No hi ha cap canvi pendent",

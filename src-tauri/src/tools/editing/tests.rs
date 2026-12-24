@@ -35,6 +35,13 @@ async fn ask_for(device: &Device, tool_id: NetworkId, files: TestTool) -> OpHash
     requests_of(device, tool_id).await.mine.unwrap().hash
 }
 
+async fn newest_version_parent_count(device: &Device, tool_id: NetworkId) -> usize {
+    let node = device.tools.open(tool_id).await.unwrap();
+    let newest = node.versions().list_versions().unwrap().pop().unwrap();
+    device.tools.close(tool_id).await;
+    newest.parents.len()
+}
+
 async fn requests_of(device: &Device, tool_id: NetworkId) -> ToolChangeRequests {
     device.tools.tool_change_requests(tool_id).await.unwrap()
 }
@@ -61,14 +68,15 @@ async fn until_requests(
 /// show it to the author.
 async fn draft(author: &Device, tool_id: NetworkId, change_request: OpHash) -> tool_editor::Merged {
     let RequestBundles {
-        base, requested, ..
+        merge_base,
+        requested,
     } = author
         .tools
         .change_request_bundles(tool_id, change_request)
         .await
         .unwrap();
     let newest = author.tools.get(tool_id).await.unwrap();
-    tool_editor::merge(&base, newest.bundle(), &requested)
+    tool_editor::merge(&merge_base, newest.bundle(), &requested)
 }
 
 /// Waits until the change request reaches the author, and accepts it as the
@@ -144,7 +152,7 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
             requests
                 .waiting
                 .first()
-                .is_some_and(|request| request.touches.is_some())
+                .is_some_and(|request| request.changed_files.is_some())
         },
     )
     .await;
@@ -156,9 +164,9 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     assert!(marta.tools.tool_info(compra).await.unwrap().is_author);
     assert!(martas.mine.is_none());
     let request = &martas.waiting[0];
-    assert!(!request.changes_rules && !request.outdated);
+    assert!(!request.changes_rules && !request.is_behind_main);
     assert_eq!(
-        request.touches.as_deref(),
+        request.changed_files.as_deref(),
         Some(&["ui/index.html".to_string()][..])
     );
 
@@ -170,6 +178,8 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     assert!(matches!(not_the_author, Err(ToolsError::Refused(_))));
     accept(&marta, compra, change_request).await;
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
+    // Nothing was published since: it is the very version Joan made.
+    assert_eq!(newest_version_parent_count(&marta, compra).await, 1);
     until("accepting closes it", async || {
         requests_of(&marta, compra)
             .await
@@ -221,7 +231,7 @@ async fn someone_elses_change_of_the_rules_waits_for_the_author() {
         |requests| !requests.waiting.is_empty(),
     )
     .await;
-    assert!(martas.waiting[0].changes_rules && !martas.waiting[0].outdated);
+    assert!(martas.waiting[0].changes_rules && !martas.waiting[0].is_behind_main);
     accept(&marta, compra, change_request).await;
 
     // Now it is the tool's, for Joan too, and what was written stays.
@@ -259,11 +269,49 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
         |requests| !requests.waiting.is_empty(),
     )
     .await;
-    assert!(martas.waiting[0].outdated && !martas.waiting[0].changes_rules);
+    assert!(martas.waiting[0].is_behind_main && !martas.waiting[0].changes_rules);
     accept(&marta, compra, change_request).await;
     let accepted = marta.tools.get(compra).await.unwrap();
     assert_eq!(accepted.rules_hash(), new_rules);
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
+    // It was made from Marta's and from Joan's.
+    assert_eq!(newest_version_parent_count(&marta, compra).await, 2);
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_on_top_of_another_is_accepted_after_it() {
+    let relay = MemRelay::default();
+    let marta = Device::new(&relay).await;
+    let joan = Device::new(&relay).await;
+    let compra = marta.create(shopping_list()).await;
+    let joans = joan.install_link(&marta.share(compra).await).await;
+    let one = ask_for(&joan, joans, restyled()).await;
+
+    // Joan goes on from what was asked for, before Marta answers.
+    let node = joan.tools.open(joans).await.unwrap();
+    let asked = node.versions().list_change_requests().unwrap().remove(0);
+    let later = restyled()
+        .ui("later.css", "h1 { color: red }")
+        .bundle()
+        .as_version_after(node.tool());
+    let rules = later.rules_hash();
+    let (bundle, _kept) = joan.blobs.put_bundle(&later).await.unwrap();
+    let other = node
+        .versions()
+        .create_change_request(bundle, rules, asked.version.hash())
+        .await
+        .unwrap();
+    joan.tools.close(joans).await;
+
+    accept(&marta, compra, one).await;
+    accept(&marta, compra, other).await;
+    let newest = marta.tools.get(compra).await.unwrap();
+    assert_eq!(newest.ui_file("index.html").unwrap(), b"<h1>Llista</h1>");
+    assert_eq!(newest.ui_file("later.css").unwrap(), b"h1 { color: red }");
+    // Nothing was published in between: they are the versions Joan made.
+    assert_eq!(newest_version_parent_count(&marta, compra).await, 1);
     marta.close().await;
     joan.close().await;
 }

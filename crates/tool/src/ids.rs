@@ -124,6 +124,7 @@ hash_type!(RulesHash);
 hash_type!(NetworkId);
 hash_type!(TopicId);
 hash_type!(OpHash);
+hash_type!(VersionHash);
 
 // A device's public key, not the hash of anything.
 hex_type!(Author, 32);

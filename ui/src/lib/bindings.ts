@@ -202,16 +202,11 @@ export type ChangeRequestInfo = {
 	hash: string,
 	timestamp: number,
 	state: RequestState,
-	/**  It changes the rules of the version it was made on. */
 	changesRules: boolean,
-	/**  Made on an older version than the newest. */
-	outdated: boolean,
-	/**
-	 *  The files it adds, changes or removes from the version it was made
-	 *  on, once its bundle is on this device. What it says it changes, it
-	 *  doesn't say: the author's coding agent tells them, from its files.
-	 */
-	touches: string[] | null,
+	/**  The author has published other versions since it was made. */
+	isBehindMain: boolean,
+	/**  Nothing until its bundle and the one it changes have arrived. */
+	changedFiles: string[] | null,
 };
 
 export type Changed = 
@@ -457,8 +452,6 @@ export type VersionInfo = {
 	hash: string,
 	/**  The one this device runs. */
 	running: boolean,
-	/**  The change request it takes in, if it does. */
-	accepts: string | null,
 };
 
 /**

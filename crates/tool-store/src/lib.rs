@@ -30,8 +30,9 @@ pub use status::Status;
 pub use stored_blobs::{MAX_BLOB_BYTES, StoredBlob, StoredBlobs};
 pub use topics::{Topic, Topics, subscribed_ids_in};
 pub use versions::{
-    CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp, RequestState,
-    VERSION_OP_TYPE, Version, VersionOp, VersionRejection, VersionsStore, WantedBundle,
+    Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE,
+    ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE, Version,
+    VersionGraph, VersionOp, VersionRejection, VersionsStore, WantedBundle,
 };
 
 use std::sync::Arc;
@@ -105,20 +106,22 @@ impl ToolStore {
     /// held for it, in the tool's own topics too. An operation this device
     /// already has changes nothing.
     pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
-        let (versions, operations) = self.database.in_one_transaction(|connection| {
+        let (version_events, operations) = self.database.in_one_transaction(|connection| {
             let versions = versions::store::receive(connection, self.tool.genesis(), received)?;
-            let newly_published: Vec<RulesHash> = versions
+            let version_events =
+                versions::store::events_for(connection, self.tool.genesis(), versions)?;
+            let newly_published: Vec<RulesHash> = version_events
                 .iter()
-                .filter_map(|became_valid| match became_valid.op {
-                    VersionOp::Version { rules, .. } => Some(rules),
+                .filter_map(|event| match event {
+                    StoreEvent::VersionPublished(version) => Some(version.rules),
                     _ => None,
                 })
                 .collect();
             let operations = ByTheToolsRules::new(&self.tool, connection)?
                 .validate_held_naming(connection, &newly_published)?;
-            Ok((versions, operations))
+            Ok((version_events, operations))
         })?;
-        self.tell(versions.into_iter().map(versions::store::became_valid));
+        self.tell(version_events);
         self.tell(logs::grown(operations).map(StoreEvent::LogGrew));
         self.tell([StoreEvent::OperationTakenIn]);
         Ok(())

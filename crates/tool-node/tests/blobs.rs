@@ -3,14 +3,14 @@ mod fixtures;
 use std::{collections::HashSet, time::Duration};
 use tool::testing::TestTool;
 
-use fixtures::{open_list, open_list_through, until_writable};
+use fixtures::{open_list, open_list_through, set_device_blobs, until_writable};
 use futures::TryStreamExt;
 use iroh_blobs::format::collection::Collection;
 use serde_json::json;
 use tool::BlobHash;
 use tool_node::{
     Access, Credentials, ToolNode,
-    testing::{MemRelay, ops_in, until},
+    testing::{MemRelay, open_blobs_with_fast_gc, ops_in, until},
 };
 
 /// Not a real picture: its bytes are what matter.
@@ -45,7 +45,8 @@ async fn a_picture_named_by_an_operation_reaches_another_device_through_the_rela
     // did not leave before both the operation and the picture it names were
     // there.
     marta.close_once_delivered(Duration::from_secs(60)).await;
-    assert_eq!(relay.held_by(&marta.author()), 2);
+    // The tool's version, `main` moving to it, and the item.
+    assert_eq!(relay.held_by(&marta.author()), 3);
     assert!(relay.holds_blob(&picture_hash));
 
     let joan = open_list_through(
@@ -334,7 +335,7 @@ async fn a_new_version_brings_only_the_files_that_changed() {
         .unwrap();
     marta
         .versions()
-        .publish_version(next_bundle, next.rules_hash(), None)
+        .publish_version(next_bundle, next.rules_hash())
         .await
         .unwrap();
     let bundle = until("Joan has the new version's bundle", async || {
@@ -365,6 +366,73 @@ async fn a_new_version_brings_only_the_files_that_changed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_change_request_brings_the_version_it_was_made_from() {
+    let relay = MemRelay::default();
+    let martas_dir = tempfile::tempdir().unwrap();
+    let joans_dir = tempfile::tempdir().unwrap();
+    let martas = Credentials::generate();
+    let blobs = open_blobs_with_fast_gc(&martas_dir.path().join("blobs")).await;
+    set_device_blobs(martas_dir.path(), &blobs);
+    let marta = open_list_through(martas_dir.path(), &martas, &martas, Some(relay.relays())).await;
+    let first = marta.tool().clone();
+    let first_bundle = first.bundle().hash();
+    let joan = open_list_through(
+        joans_dir.path(),
+        &Credentials::generate(),
+        &martas,
+        Some(relay.relays()),
+    )
+    .await;
+    until_writable(&joan).await;
+    let parent = joan.versions().list_versions().unwrap()[0].hash();
+
+    // Marta moves on, and in time lets the first version's files go.
+    let next = restyled_list(&first);
+    let (next_bundle, kept) = blobs.put_bundle(next.bundle()).await.unwrap();
+    marta
+        .versions()
+        .publish_version(next_bundle, next.rules_hash())
+        .await
+        .unwrap();
+    blobs
+        .keep_running(first.network_id(), next_bundle)
+        .await
+        .unwrap();
+    drop(kept);
+    let here = async |bundle| blobs.read_bundle(bundle).await.ok().flatten();
+    until("Marta has let the first version go", async || {
+        here(first_bundle).await.is_none().then_some(())
+    })
+    .await;
+
+    // Joan, still on it, asks for a change.
+    let mut files = first.bundle().files().clone();
+    files.insert("ui/joan.css".to_string(), b"h1 { color: red }".to_vec());
+    let edited = tool::ToolBundle::new(files).unwrap();
+    let (asked, _kept) = joan.blobs().device().put_bundle(&edited).await.unwrap();
+    joan.versions()
+        .create_change_request(asked, first.rules_hash(), parent)
+        .await
+        .unwrap();
+    until("Marta has both to compare", async || {
+        here(asked).await.and(here(first_bundle).await)
+    })
+    .await;
+    let requests = marta.versions().list_change_requests().unwrap();
+    assert_eq!(requests[0].merge_base.bundle, first_bundle);
+
+    // Once answered, only what was asked for stays.
+    let declining = marta.versions().decline_change_request(requests[0].hash);
+    declining.await.unwrap();
+    until("Marta lets it go again", async || {
+        here(first_bundle).await.is_none().then_some(())
+    })
+    .await;
+    marta.close().await;
+    joan.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_version_that_lists_a_file_twice_is_refused() {
     let dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
@@ -387,7 +455,7 @@ async fn a_version_that_lists_a_file_twice_is_refused() {
 
     marta
         .versions()
-        .publish_version(twice, next.rules_hash(), None)
+        .publish_version(twice, next.rules_hash())
         .await
         .unwrap();
     let running = marta.tool().bundle().hash();
@@ -570,7 +638,7 @@ async fn an_earlier_versions_bundle_is_let_go_when_a_newer_one_arrives() {
         .await
         .unwrap();
     node.versions()
-        .publish_version(next_bundle, next.rules_hash(), None)
+        .publish_version(next_bundle, next.rules_hash())
         .await
         .unwrap();
     let next_list = BlobHash::from(*next_bundle.as_bytes());

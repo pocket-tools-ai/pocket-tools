@@ -8,7 +8,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::Value;
 use tool::{Author, BlobHash, Op, OpHash, RulesHash, TopicId};
 
-use crate::{ReceivedOp, ReceivedVersionOp, StoreError, ToolStore, VersionOp, operations::queries};
+use crate::{
+    Branch, ReceivedOp, ReceivedVersionOp, StoreError, ToolStore, Version, VersionOp,
+    operations::queries,
+};
 
 // Stamped as it is "signed", as p2panda stamps a header with its clock.
 fn now_micros() -> u64 {
@@ -67,20 +70,28 @@ impl ToolStore {
 
     fn publish_unsigned_version(&self, rules: RulesHash) -> Result<(), StoreError> {
         let author = self.tool().genesis().author;
-        let version = VersionOp::Version {
+        let published = self.versions.published()?;
+        let version = Version {
             bundle: self.tool().bundle().hash(),
             rules,
-            accepts: None,
+            parents: published.last().map(Version::hash).into_iter().collect(),
         };
-        self.versions.validate_draft(&author, &version)?;
-        let seq = self.versions.next_seq(&author)?;
-        let timestamp = now_micros();
-        self.receive_version(&ReceivedVersionOp {
-            hash: made_up_hash(&self.tool().versions_topic_id(), &author, seq, timestamp),
-            author,
-            seq,
-            timestamp,
-            op: version,
-        })
+        let head = VersionOp::SetBranchHead {
+            branch: Branch::Main,
+            version: version.hash(),
+        };
+        for op in [VersionOp::Version(version), head] {
+            self.versions.validate_draft(&author, &op)?;
+            let seq = self.versions.next_seq(&author)?;
+            let timestamp = now_micros();
+            self.receive_version(&ReceivedVersionOp {
+                hash: made_up_hash(&self.tool().versions_topic_id(), &author, seq, timestamp),
+                author,
+                seq,
+                timestamp,
+                op,
+            })?;
+        }
+        Ok(())
     }
 }

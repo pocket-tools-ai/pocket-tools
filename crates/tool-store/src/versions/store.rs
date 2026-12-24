@@ -1,15 +1,16 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashSet, sync::Arc};
 
 use rusqlite::{Connection, OptionalExtension, Row, params};
-use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool};
+use tool::{Author, BundleHash, Genesis, OpHash, RulesHash, Tool, VersionHash};
 
 use super::{
-    CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE, ReceivedVersionOp, RequestState,
-    VERSION_OP_TYPE, Version, VersionOp, VersionRejection,
+    Branch, BranchHistory, CHANGE_REQUEST_OP_TYPE, ChangeRequest, DECLINE_OP_TYPE,
+    ReceivedVersionOp, RequestState, SET_BRANCH_HEAD_OP_TYPE, VERSION_OP_TYPE, Version,
+    VersionGraph, VersionOp, VersionRejection,
 };
 use crate::{
     Rejection, Status, StoreError, StoreEvent,
-    database::{SharedDatabase, hex_column, hex_column_if_written, not_as_written},
+    database::{SharedDatabase, hex_column, not_as_written},
     held::{HeldOps, Verdict, validate_woken},
 };
 
@@ -22,18 +23,29 @@ CREATE TABLE IF NOT EXISTS version_ops (
     timestamp INTEGER NOT NULL,
     -- received | valid | rejected
     status TEXT NOT NULL,
-    -- version | change-request | decline
+    -- version | set-branch-head | change-request | decline
     kind TEXT NOT NULL,
+    -- The hash of the version it is, or of the one it names.
+    version TEXT,
+    -- Of a version, its parents as JSON.
     bundle TEXT,
     rules TEXT,
-    -- The change request a version accepts or a decline turns down, or the
-    -- version a change request was made on.
-    refers_to TEXT
+    parents TEXT,
+    -- The change request a decline turns down.
+    declines TEXT
 );
 -- Not unique: an author who signs two operations at one place in their log
 -- forks it, and both are kept to be refused.
 CREATE INDEX IF NOT EXISTS version_ops_in_log ON version_ops (author, seq);
-CREATE INDEX IF NOT EXISTS version_ops_by_what_they_refer_to ON version_ops (refers_to);
+CREATE INDEX IF NOT EXISTS version_ops_by_kind ON version_ops (author, kind, seq);
+CREATE INDEX IF NOT EXISTS version_ops_by_version ON version_ops (version, kind);
+CREATE INDEX IF NOT EXISTS version_ops_by_what_they_decline ON version_ops (declines);
+-- The versions each operation names, for whoever waits for one.
+CREATE TABLE IF NOT EXISTS version_dependencies (
+    version TEXT NOT NULL,
+    op TEXT NOT NULL,
+    PRIMARY KEY (version, op)
+) WITHOUT ROWID;
 ";
 
 /// The tool's versions topic on this device: what its author published and
@@ -51,63 +63,37 @@ struct Stored {
     status: Status,
 }
 
-impl ReceivedVersionOp {
-    fn version(&self) -> Option<Version> {
-        match self.op {
-            VersionOp::Version {
-                bundle,
-                rules,
-                accepts,
-            } => Some(Version {
-                hash: self.hash,
-                bundle,
-                rules,
-                accepts,
-            }),
-            _ => None,
-        }
-    }
-
-    fn change_request(&self, state: RequestState) -> Option<ChangeRequest> {
-        match self.op {
-            VersionOp::ChangeRequest {
-                bundle,
-                rules,
-                based_on,
-            } => Some(ChangeRequest {
-                hash: self.hash,
-                author: self.author,
-                timestamp: self.timestamp,
-                bundle,
-                rules,
-                based_on,
-                state,
-            }),
-            _ => None,
-        }
-    }
-}
-
-const COLUMNS: &str = "hash, author, seq, timestamp, status, kind, bundle, rules, refers_to";
+const COLUMNS: &str =
+    "hash, author, seq, timestamp, status, kind, version, bundle, rules, parents, declines";
 
 #[derive(thiserror::Error, Debug)]
 #[error("a row of the versions topic is not as this database writes them")]
 struct NotAVersionOp;
 
-fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
+fn version_from_columns(row: &Row<'_>, first_column: usize) -> rusqlite::Result<Version> {
+    let parents: String = row.get(first_column + 2)?;
+    Ok(Version {
+        bundle: hex_column(row, first_column)?,
+        rules: hex_column(row, first_column + 1)?,
+        parents: serde_json::from_str(&parents)
+            .map_err(|error| not_as_written(first_column + 2, error))?,
+    })
+}
+
+fn stored_op_from_row(row: &Row<'_>) -> rusqlite::Result<Stored> {
     let kind: String = row.get(5)?;
-    let op = match (kind.as_str(), hex_column_if_written(row, 8)?) {
-        (VERSION_OP_TYPE, accepts) => VersionOp::Version {
-            bundle: hex_column(row, 6)?,
-            rules: hex_column(row, 7)?,
-            accepts,
+    let op = match kind.as_str() {
+        VERSION_OP_TYPE => VersionOp::Version(version_from_columns(row, 7)?),
+        SET_BRANCH_HEAD_OP_TYPE => VersionOp::SetBranchHead {
+            branch: Branch::Main,
+            version: hex_column(row, 6)?,
         },
-        (CHANGE_REQUEST_OP_TYPE, Some(based_on)) => VersionOp::ChangeRequest {
-            bundle: hex_column(row, 6)?,
-            rules: hex_column(row, 7)?,
-            based_on,
+        CHANGE_REQUEST_OP_TYPE => VersionOp::ChangeRequest {
+            version: hex_column(row, 6)?,
         },
-        (DECLINE_OP_TYPE, Some(declines)) => VersionOp::Decline { declines },
+        DECLINE_OP_TYPE => VersionOp::Decline {
+            change_request: hex_column(row, 10)?,
+        },
         _ => return Err(not_as_written(5, NotAVersionOp)),
     };
     Ok(Stored {
@@ -122,34 +108,29 @@ fn stored(row: &Row<'_>) -> rusqlite::Result<Stored> {
     })
 }
 
-fn list(
+fn select_ops(
     connection: &Connection,
     which: &str,
     params: &[&dyn rusqlite::ToSql],
 ) -> rusqlite::Result<Vec<Stored>> {
     let mut query =
         connection.prepare(&format!("SELECT {COLUMNS} FROM version_ops WHERE {which}"))?;
-    let rows = query.query_map(params, stored)?;
+    let rows = query.query_map(params, stored_op_from_row)?;
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-fn with_hash(connection: &Connection, hash: &OpHash) -> rusqlite::Result<Option<Stored>> {
+fn op_with_hash(connection: &Connection, hash: &OpHash) -> rusqlite::Result<Option<Stored>> {
     Ok(connection
         .query_row(
             &format!("SELECT {COLUMNS} FROM version_ops WHERE hash = ?1"),
             [hash.to_string()],
-            stored,
+            stored_op_from_row,
         )
         .optional()?)
 }
 
-fn valid_with_hash(connection: &Connection, hash: &OpHash) -> rusqlite::Result<Option<Stored>> {
-    Ok(with_hash(connection, hash)?.filter(|stored| stored.status == Status::Valid))
-}
-
-/// The operations at this place in the author's log, in the order they
-/// arrived: more than one where the author forked it.
-fn at_place_in_log(
+/// More than one if the author forked their log.
+fn ops_at_seq(
     connection: &Connection,
     author: &Author,
     seq: u64,
@@ -163,18 +144,78 @@ fn at_place_in_log(
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
-/// Every version the author published that this device has, oldest first. One
-/// author's log has one order, so there is always one newest version.
-fn published(connection: &Connection, genesis: &Genesis) -> rusqlite::Result<Vec<Version>> {
-    let versions = list(
-        connection,
-        "author = ?1 AND status = ?2 AND kind = ?3 ORDER BY seq",
-        params![genesis.author.to_string(), Status::Valid, VERSION_OP_TYPE],
+fn heads_of_main_oldest_first(
+    connection: &Connection,
+    genesis: &Genesis,
+) -> rusqlite::Result<Vec<Version>> {
+    // Grouped, as several people may have published the same version.
+    let mut query = connection.prepare_cached(
+        "SELECT version.bundle, version.rules, version.parents
+         FROM version_ops AS head JOIN version_ops AS version
+         ON version.version = head.version AND version.kind = ?4 AND version.status = ?2
+         WHERE head.author = ?1 AND head.status = ?2 AND head.kind = ?3
+         GROUP BY head.seq ORDER BY head.seq",
     )?;
-    Ok(versions
-        .into_iter()
-        .filter_map(|stored| stored.received.version())
-        .collect())
+    let rows = query.query_map(
+        params![
+            genesis.author.to_string(),
+            Status::Valid,
+            SET_BRANCH_HEAD_OP_TYPE,
+            VERSION_OP_TYPE
+        ],
+        |row| version_from_columns(row, 0),
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn load_version_graph(connection: &Connection) -> rusqlite::Result<VersionGraph> {
+    let mut query = connection.prepare_cached(
+        "SELECT bundle, rules, parents FROM version_ops WHERE kind = ?1 AND status = ?2",
+    )?;
+    let rows = query.query_map(params![VERSION_OP_TYPE, Status::Valid], |row| {
+        version_from_columns(row, 0)
+    })?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+fn has_valid_version(connection: &Connection, hash: &VersionHash) -> rusqlite::Result<bool> {
+    let mut query = connection.prepare_cached(
+        "SELECT 1 FROM version_ops WHERE version = ?1 AND kind = ?2 AND status = ?3",
+    )?;
+    Ok(query.exists(params![hash.to_string(), VERSION_OP_TYPE, Status::Valid])?)
+}
+
+fn versions_in_log_of(
+    connection: &Connection,
+    author: &Author,
+) -> rusqlite::Result<HashSet<VersionHash>> {
+    let mut query = connection.prepare_cached(
+        "SELECT version FROM version_ops WHERE author = ?1 AND kind = ?2 AND status = ?3",
+    )?;
+    let rows = query.query_map(
+        params![author.to_string(), VERSION_OP_TYPE, Status::Valid],
+        |row| hex_column(row, 0),
+    )?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+/// The tool's author waits for nobody else's log.
+fn dependencies_have_arrived(
+    connection: &Connection,
+    genesis: &Genesis,
+    author: &Author,
+    op: &VersionOp,
+) -> rusqlite::Result<bool> {
+    if *author == genesis.author {
+        return Ok(true);
+    }
+    for version in op.referenced_versions() {
+        if !has_valid_version(connection, version)? {
+            return Ok(false);
+        }
+    }
+    let needs_main = matches!(op, VersionOp::ChangeRequest { .. });
+    Ok(!needs_main || !heads_of_main_oldest_first(connection, genesis)?.is_empty())
 }
 
 /// Each set of rules the tool has had, oldest first. Rules never come back
@@ -184,13 +225,15 @@ pub(crate) fn rules_in_order(
     connection: &Connection,
     genesis: &Genesis,
 ) -> rusqlite::Result<Vec<RulesHash>> {
-    let mut rules: Vec<RulesHash> = Vec::new();
-    for version in published(connection, genesis)? {
-        if rules.last() != Some(&version.rules) {
-            rules.push(version.rules);
-        }
-    }
-    Ok(rules)
+    Ok(distinct_rules_in_order(&heads_of_main_oldest_first(
+        connection, genesis,
+    )?))
+}
+
+fn distinct_rules_in_order(published: &[Version]) -> Vec<RulesHash> {
+    let mut rules: Vec<RulesHash> = published.iter().map(|version| version.rules).collect();
+    rules.dedup();
+    rules
 }
 
 /// Whether this device can write: the author has published a version with
@@ -199,102 +242,202 @@ pub(crate) fn can_write(connection: &Connection, tool: &Tool) -> rusqlite::Resul
     Ok(rules_in_order(connection, tool.genesis())?.contains(&tool.rules_hash()))
 }
 
-/// The author's answer to each change request they answered.
-fn answers(
+fn declined_change_requests(
     connection: &Connection,
     genesis: &Genesis,
-) -> rusqlite::Result<HashMap<OpHash, RequestState>> {
-    let answered = list(
+) -> rusqlite::Result<HashSet<OpHash>> {
+    let declines = select_ops(
         connection,
-        "author = ?1 AND status = ?2 AND refers_to IS NOT NULL",
-        params![genesis.author.to_string(), Status::Valid],
+        "author = ?1 AND status = ?2 AND kind = ?3",
+        params![genesis.author.to_string(), Status::Valid, DECLINE_OP_TYPE],
     )?;
-    Ok(answered
+    Ok(declines
         .into_iter()
         .filter_map(|stored| match stored.received.op {
-            VersionOp::Version {
-                accepts: Some(request),
-                ..
-            } => Some((request, RequestState::Accepted)),
-            VersionOp::Decline { declines } => Some((declines, RequestState::Declined)),
+            VersionOp::Decline { change_request } => Some(change_request),
             _ => None,
         })
         .collect())
 }
 
-/// Whether `hash` is a change request the author has not answered.
-fn is_a_waiting_request(
+fn change_requests_oldest_first(
     connection: &Connection,
     genesis: &Genesis,
-    hash: &OpHash,
-) -> rusqlite::Result<bool> {
-    let is_a_request = valid_with_hash(connection, hash)?
-        .is_some_and(|stored| matches!(stored.received.op, VersionOp::ChangeRequest { .. }));
-    Ok(is_a_request && !answers(connection, genesis)?.contains_key(hash))
+    filter: impl Fn(&ReceivedVersionOp) -> bool,
+) -> rusqlite::Result<Vec<ChangeRequest>> {
+    let mut requests = select_ops(
+        connection,
+        "status = ?1 AND kind = ?2 ORDER BY timestamp, hash",
+        params![Status::Valid, CHANGE_REQUEST_OP_TYPE],
+    )?;
+    requests.retain(|stored| filter(&stored.received));
+    if requests.is_empty() {
+        return Ok(Vec::new());
+    }
+    let graph = load_version_graph(connection)?;
+    let main = BranchHistory::new(&graph, &heads_of_main_oldest_first(connection, genesis)?);
+    let declined = declined_change_requests(connection, genesis)?;
+    Ok(requests
+        .into_iter()
+        .filter_map(|Stored { received, .. }| {
+            let VersionOp::ChangeRequest { version } = received.op else {
+                return None;
+            };
+            let state = if main.contains(&version) {
+                RequestState::Accepted
+            } else if declined.contains(&received.hash) {
+                RequestState::Declined
+            } else {
+                RequestState::Waiting
+            };
+            Some(ChangeRequest {
+                hash: received.hash,
+                author: received.author,
+                timestamp: received.timestamp,
+                version: graph.get(&version)?.clone(),
+                merge_base: main.merge_base(version)?.clone(),
+                state,
+            })
+        })
+        .collect())
 }
 
-/// The app's rules for the versions topic. The tool's genesis names its
-/// author, who alone publishes versions, and the rules it began with, which
-/// the first version must have: so a tool's network can only begin one way.
-/// And rules never come back once replaced: each set has one place in the
-/// tool's past, which is how the rules an operation names say when it was
-/// written. Anyone else may only ask for changes, made on a version this
-/// device has. For a received operation, called once everything before it
-/// in its author's log is valid, so the versions this device has are the
-/// ones before it.
+/// The app's rules for the versions topic, the same for every tool.
+///
+/// For a received operation, called once everything before it in its
+/// author's log is valid, so what this device has of the author's log is
+/// what came before it.
 fn validate(
     connection: &Connection,
     genesis: &Genesis,
     author: &Author,
     op: &VersionOp,
 ) -> rusqlite::Result<Result<(), VersionRejection>> {
-    let by_the_author = *author == genesis.author;
+    let is_the_author = *author == genesis.author;
+    if !dependencies_have_arrived(connection, genesis, author, op)? {
+        return Ok(Err(VersionRejection::UnknownVersion));
+    }
+    if is_the_author && !are_in_log_of(connection, author, op.referenced_versions())? {
+        return Ok(Err(VersionRejection::UnknownVersion));
+    }
     match op {
-        VersionOp::ChangeRequest { based_on, .. } => {
-            if by_the_author {
-                return Ok(Err(VersionRejection::AuthorAsks));
-            }
-            let on_a_version = valid_with_hash(connection, based_on)?.is_some_and(|stored| {
-                stored.received.author == genesis.author
-                    && matches!(stored.received.op, VersionOp::Version { .. })
-            });
-            if !on_a_version {
-                return Ok(Err(VersionRejection::NotBasedOnAVersion));
-            }
+        VersionOp::Version(version) => Ok(validate_version(genesis, is_the_author, version)),
+        VersionOp::SetBranchHead { .. } if !is_the_author => {
+            Ok(Err(VersionRejection::NotTheAuthor))
         }
-        VersionOp::Decline { declines } => {
-            if !by_the_author {
-                return Ok(Err(VersionRejection::NotTheAuthor));
-            }
-            if !is_a_waiting_request(connection, genesis, declines)? {
-                return Ok(Err(VersionRejection::AnswersNothing));
-            }
+        VersionOp::SetBranchHead {
+            branch: Branch::Main,
+            version,
+        } => validate_new_head_of_main(connection, genesis, version),
+        VersionOp::ChangeRequest { .. } if is_the_author => Ok(Err(VersionRejection::AuthorAsks)),
+        VersionOp::ChangeRequest { version } => {
+            validate_change_request(connection, genesis, version)
         }
-        VersionOp::Version { rules, accepts, .. } => {
-            if !by_the_author {
-                return Ok(Err(VersionRejection::NotTheAuthor));
-            }
-            let in_order = rules_in_order(connection, genesis)?;
-            if in_order.is_empty() && *rules != genesis.rules {
-                return Ok(Err(VersionRejection::NotTheGenesisRules));
-            }
-            // Nothing is written under the rules of no files, so where they
-            // come in the tool's past says nothing.
-            let came_back = in_order.last() != Some(rules) && in_order.contains(rules);
-            if came_back && *rules != RulesHash::of_no_files() {
-                return Ok(Err(VersionRejection::RulesCameBack));
-            }
-            if let Some(accepted) = accepts
-                && !is_a_waiting_request(connection, genesis, accepted)?
-            {
-                return Ok(Err(VersionRejection::AnswersNothing));
-            }
+        VersionOp::Decline { .. } if !is_the_author => Ok(Err(VersionRejection::NotTheAuthor)),
+        VersionOp::Decline { change_request } => {
+            validate_decline(connection, genesis, change_request)
         }
+    }
+}
+
+/// Without this, whoever lacks someone else's log could read nothing the
+/// author published after merging a version of theirs.
+fn are_in_log_of(
+    connection: &Connection,
+    author: &Author,
+    versions: &[VersionHash],
+) -> rusqlite::Result<bool> {
+    if versions.is_empty() {
+        return Ok(true);
+    }
+    let in_log = versions_in_log_of(connection, author)?;
+    Ok(versions.iter().all(|version| in_log.contains(version)))
+}
+
+fn validate_version(
+    genesis: &Genesis,
+    is_the_author: bool,
+    version: &Version,
+) -> Result<(), VersionRejection> {
+    match &version.parents[..] {
+        [] if !is_the_author => Err(VersionRejection::RootNotByTheAuthor),
+        [] if version.rules != genesis.rules => Err(VersionRejection::NotTheGenesisRules),
+        [] | [_] => Ok(()),
+        [one, other] if one != other => Ok(()),
+        _ => Err(VersionRejection::TooManyParents),
+    }
+}
+
+fn validate_new_head_of_main(
+    connection: &Connection,
+    genesis: &Genesis,
+    new_head_hash: &VersionHash,
+) -> rusqlite::Result<Result<(), VersionRejection>> {
+    let graph = load_version_graph(connection)?;
+    let Some(new_head) = graph.get(new_head_hash) else {
+        return Ok(Err(VersionRejection::UnknownVersion));
+    };
+    let heads = heads_of_main_oldest_first(connection, genesis)?;
+    let Some(current_head) = heads.last().map(Version::hash) else {
+        return Ok(if new_head.parents.is_empty() {
+            Ok(())
+        } else {
+            Err(VersionRejection::FirstVersionHasParents)
+        });
+    };
+    let is_descendant = current_head != *new_head_hash
+        && graph
+            .self_and_ancestors(*new_head_hash)
+            .contains(&current_head);
+    if !is_descendant {
+        return Ok(Err(VersionRejection::NotADescendantOfMain));
+    }
+    // Each set of rules has one place in the tool's past, which is how the
+    // rules an operation names say when it was written. Nothing is written
+    // under the rules of no files.
+    let past_rules = distinct_rules_in_order(&heads);
+    let rules_come_back =
+        past_rules.last() != Some(&new_head.rules) && past_rules.contains(&new_head.rules);
+    if rules_come_back && new_head.rules != RulesHash::of_no_files() {
+        return Ok(Err(VersionRejection::RulesCameBack));
     }
     Ok(Ok(()))
 }
 
-/// Validates the operations of the versions topic, by the app's own rules.
+/// It must come from the first head of `main`, and not from another root the
+/// author published, as is left when publishing a new tool stops halfway.
+fn validate_change_request(
+    connection: &Connection,
+    genesis: &Genesis,
+    version: &VersionHash,
+) -> rusqlite::Result<Result<(), VersionRejection>> {
+    let graph = load_version_graph(connection)?;
+    let main = BranchHistory::new(&graph, &heads_of_main_oldest_first(connection, genesis)?);
+    Ok(if main.first_head_is_ancestor_of(*version) {
+        Ok(())
+    } else {
+        Err(VersionRejection::NotADescendantOfTheFirstVersion)
+    })
+}
+
+fn validate_decline(
+    connection: &Connection,
+    genesis: &Genesis,
+    change_request: &OpHash,
+) -> rusqlite::Result<Result<(), VersionRejection>> {
+    let declined = change_requests_oldest_first(connection, genesis, |request| {
+        request.hash == *change_request
+    })?;
+    let is_waiting = declined
+        .iter()
+        .any(|request| request.state == RequestState::Waiting);
+    Ok(if is_waiting {
+        Ok(())
+    } else {
+        Err(VersionRejection::AnswersNothing)
+    })
+}
+
 struct ByTheAppsRules<'a> {
     genesis: &'a Genesis,
 }
@@ -307,7 +450,7 @@ impl HeldOps for ByTheAppsRules<'_> {
         connection: &Connection,
         hash: &OpHash,
     ) -> Result<Option<(ReceivedVersionOp, Status)>, StoreError> {
-        let Some(Stored { received, status }) = with_hash(connection, hash)? else {
+        let Some(Stored { received, status }) = op_with_hash(connection, hash)? else {
             return Ok(None);
         };
         if status.is_final() {
@@ -316,17 +459,20 @@ impl HeldOps for ByTheAppsRules<'_> {
         // Two operations the author signed at one place in their log are
         // both refused, with all after them: otherwise which one counts
         // would depend on which a device got first.
-        let forked = at_place_in_log(connection, &received.author, received.seq)?.len() > 1;
+        let forked = ops_at_seq(connection, &received.author, received.seq)?.len() > 1;
         let mut builds_on = Vec::new();
         if let Some(previous) = received.seq.checked_sub(1) {
-            let previous = at_place_in_log(connection, &received.author, previous)?;
+            let previous = ops_at_seq(connection, &received.author, previous)?;
             if previous.is_empty() {
                 builds_on.push(None);
             }
             builds_on.extend(previous.into_iter().map(|(_, status)| Some(status)));
         }
-        if let Some(referred) = received.op.refers_to() {
-            builds_on.push(with_hash(connection, &referred)?.map(|stored| stored.status));
+        if let VersionOp::Decline { change_request } = &received.op {
+            builds_on.push(op_with_hash(connection, change_request)?.map(|stored| stored.status));
+        }
+        if !dependencies_have_arrived(connection, self.genesis, &received.author, &received.op)? {
+            builds_on.push(None);
         }
         let status = match Verdict::by_what_it_builds_on(builds_on) {
             _ if forked => Status::Rejected,
@@ -346,8 +492,9 @@ impl HeldOps for ByTheAppsRules<'_> {
         Ok(Some((received, status)))
     }
 
-    /// The next in its author's log, and whatever answers it or was made
-    /// on it.
+    /// The next in its author's log, whatever declines it, whatever names
+    /// the version it is and, once there is a `main`, the change requests
+    /// that waited for one.
     fn building_on(
         &self,
         connection: &Connection,
@@ -356,12 +503,31 @@ impl HeldOps for ByTheAppsRules<'_> {
         let mut query = connection.prepare_cached(
             "SELECT hash, position FROM version_ops WHERE author = ?1 AND seq = ?2 + 1
              UNION
-             SELECT hash, position FROM version_ops WHERE refers_to = ?3
+             SELECT hash, position FROM version_ops WHERE declines = ?3
+             UNION
+             SELECT hash, position FROM version_ops
+             WHERE hash IN (SELECT op FROM version_dependencies WHERE version = ?4)
+             UNION
+             SELECT hash, position FROM version_ops WHERE ?5 AND status = ?6 AND kind = ?7
              ORDER BY 2",
         )?;
+        let version = match &op.op {
+            VersionOp::Version(version) => Some(version.hash().to_string()),
+            _ => None,
+        };
+        let is_first_head = matches!(op.op, VersionOp::SetBranchHead { .. })
+            && heads_of_main_oldest_first(connection, self.genesis)?.len() == 1;
         let hashes = query
             .query_map(
-                params![op.author.to_string(), op.seq, op.hash.to_string()],
+                params![
+                    op.author.to_string(),
+                    op.seq,
+                    op.hash.to_string(),
+                    version,
+                    is_first_head,
+                    Status::Received,
+                    CHANGE_REQUEST_OP_TYPE,
+                ],
                 |row| hex_column(row, 0),
             )?
             .collect::<Result<_, _>>()?;
@@ -371,26 +537,30 @@ impl HeldOps for ByTheAppsRules<'_> {
 
 /// Takes in an operation of the versions topic, whoever published it and in
 /// whatever order it arrives, and validates everything that was waiting for
-/// it. Gives those that became valid, in the order they did, each told as
-/// `became_valid` says. An operation this device already has changes
-/// nothing.
+/// it. Gives those that became valid, in the order they did. An operation
+/// this device already has changes nothing.
 pub(crate) fn receive(
     connection: &Connection,
     genesis: &Genesis,
     received: &ReceivedVersionOp,
 ) -> Result<Vec<ReceivedVersionOp>, StoreError> {
     let op = &received.op;
-    let (bundle, rules) = match op {
-        VersionOp::Version { bundle, rules, .. }
-        | VersionOp::ChangeRequest { bundle, rules, .. } => {
-            (Some(bundle.to_string()), Some(rules.to_string()))
+    let (version, declines) = match op {
+        VersionOp::Version(version) => (Some(version.hash()), None),
+        VersionOp::SetBranchHead { version, .. } | VersionOp::ChangeRequest { version } => {
+            (Some(*version), None)
         }
-        VersionOp::Decline { .. } => (None, None),
+        VersionOp::Decline { change_request } => (None, Some(change_request)),
+    };
+    let version_record = match op {
+        VersionOp::Version(version) => Some(version),
+        _ => None,
     };
     let inserted = connection.execute(
         "INSERT OR IGNORE INTO version_ops
-         (hash, author, seq, timestamp, status, kind, bundle, rules, refers_to)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+         (hash, author, seq, timestamp, status, kind, version, bundle, rules, parents,
+          declines)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
         params![
             received.hash.to_string(),
             received.author.to_string(),
@@ -398,34 +568,61 @@ pub(crate) fn receive(
             received.timestamp,
             Status::Received,
             op.op_type(),
-            bundle,
-            rules,
-            op.refers_to().map(|referred| referred.to_string()),
+            version.map(|hash| hash.to_string()),
+            version_record.map(|version| version.bundle.to_string()),
+            version_record.map(|version| version.rules.to_string()),
+            version_record.map(|version| serde_json::json!(version.parents).to_string()),
+            declines.map(|hash| hash.to_string()),
         ],
     )?;
     if inserted == 0 {
         return Ok(Vec::new());
     }
-    // Another already at its place in the log, if the author forked it
-    // there, is looked at again with it.
-    let at_its_place = at_place_in_log(connection, &received.author, received.seq)?;
-    let woken = at_its_place.into_iter().map(|(hash, _)| hash).collect();
-    validate_woken(&ByTheAppsRules { genesis }, connection, woken)
+    for version in op.referenced_versions() {
+        connection.execute(
+            "INSERT OR IGNORE INTO version_dependencies (version, op) VALUES (?1, ?2)",
+            [version.to_string(), received.hash.to_string()],
+        )?;
+    }
+    let itself_and_its_forks = ops_at_seq(connection, &received.author, received.seq)?
+        .into_iter()
+        .map(|(hash, _)| hash)
+        .collect();
+    validate_woken(
+        &ByTheAppsRules { genesis },
+        connection,
+        itself_and_its_forks,
+    )
 }
 
-pub(crate) fn became_valid(received: ReceivedVersionOp) -> StoreEvent {
-    if let VersionOp::Decline { declines } = received.op {
-        return StoreEvent::ChangeRequestDeclined { request: declines };
+pub(crate) fn events_for(
+    connection: &Connection,
+    genesis: &Genesis,
+    newly_valid_ops: Vec<ReceivedVersionOp>,
+) -> Result<Vec<StoreEvent>, StoreError> {
+    let mut events = Vec::new();
+    for received in newly_valid_ops {
+        match received.op {
+            VersionOp::Version(_) => {}
+            VersionOp::SetBranchHead { version, .. } => {
+                let published = heads_of_main_oldest_first(connection, genesis)?;
+                let version = published.into_iter().find(|one| one.hash() == version);
+                events.extend(version.map(StoreEvent::VersionPublished));
+            }
+            VersionOp::ChangeRequest { .. } => {
+                let request = change_requests_oldest_first(connection, genesis, |request| {
+                    request.hash == received.hash
+                })?;
+                events.extend(request.into_iter().map(StoreEvent::ChangeRequested));
+            }
+            VersionOp::Decline { change_request } => {
+                events.push(StoreEvent::ChangeRequestDeclined {
+                    request: change_request,
+                });
+            }
+        }
     }
-    received
-        .version()
-        .map(StoreEvent::VersionPublished)
-        .or_else(|| {
-            received
-                .change_request(RequestState::Waiting)
-                .map(StoreEvent::ChangeRequested)
-        })
-        .expect("what is not a decline is a version or a change request")
+    Ok(events)
 }
 
 impl VersionsStore {
@@ -435,7 +632,7 @@ impl VersionsStore {
 
     /// Every version the author published that this device has, oldest first.
     pub fn published(&self) -> Result<Vec<Version>, StoreError> {
-        Ok(published(
+        Ok(heads_of_main_oldest_first(
             &self.database.lock().connection,
             self.tool.genesis(),
         )?)
@@ -443,23 +640,22 @@ impl VersionsStore {
 
     /// Every change request, each as the author answered it, oldest first.
     pub fn change_requests(&self) -> Result<Vec<ChangeRequest>, StoreError> {
+        Ok(change_requests_oldest_first(
+            &self.database.lock().connection,
+            self.tool.genesis(),
+            |_| true,
+        )?)
+    }
+
+    pub fn history_missing_from_log_of(
+        &self,
+        author: &Author,
+        version: VersionHash,
+    ) -> Result<Vec<Version>, StoreError> {
         let database = self.database.lock();
-        let answers = answers(&database.connection, self.tool.genesis())?;
-        let requests = list(
-            &database.connection,
-            "status = ?1 AND kind = ?2 ORDER BY timestamp, hash",
-            params![Status::Valid, CHANGE_REQUEST_OP_TYPE],
-        )?;
-        Ok(requests
-            .into_iter()
-            .filter_map(|stored| {
-                let state = answers
-                    .get(&stored.received.hash)
-                    .copied()
-                    .unwrap_or_default();
-                stored.received.change_request(state)
-            })
-            .collect())
+        let in_log = versions_in_log_of(&database.connection, author)?;
+        let graph = load_version_graph(&database.connection)?;
+        Ok(graph.missing_history_oldest_first(version, |hash| in_log.contains(hash)))
     }
 
     /// Whether this device can write: the author has published a version
@@ -490,35 +686,32 @@ impl VersionsStore {
         Ok(next)
     }
 
-    /// The bundles this device fetches and keeps: the one of the author's
-    /// newest version, and a change request's only if this device is the
-    /// tool's author or asked for it. An earlier version's is let go once a
-    /// newer one arrives.
+    /// The bundles this device fetches and keeps. A waiting change request
+    /// brings its merge base too: the author compares the two, and may no
+    /// longer have the older one, which whoever asks does.
     pub fn bundles_wanted(&self, me: &Author) -> Result<Vec<WantedBundle>, StoreError> {
         let genesis = self.tool.genesis();
         let database = self.database.lock();
-        let newest = published(&database.connection, genesis)?
-            .pop()
-            .map(|version| WantedBundle {
-                bundle: version.bundle,
+        let mut wanted = Vec::new();
+        if let Some(newest) = heads_of_main_oldest_first(&database.connection, genesis)?.pop() {
+            wanted.push(WantedBundle {
+                bundle: newest.bundle,
                 author: genesis.author,
             });
-        let requests = list(
-            &database.connection,
-            "status = ?1 AND kind = ?2 ORDER BY position",
-            params![Status::Valid, CHANGE_REQUEST_OP_TYPE],
-        )?;
-        let requested = requests
-            .into_iter()
-            .map(|request| request.received)
-            .filter(|request| *me == genesis.author || *me == request.author)
-            .filter_map(|request| {
-                Some(WantedBundle {
-                    bundle: request.op.bundle()?,
-                    author: request.author,
-                })
-            });
-        Ok(newest.into_iter().chain(requested).collect())
+        }
+        let concerns_me =
+            |request: &ReceivedVersionOp| *me == genesis.author || *me == request.author;
+        for request in change_requests_oldest_first(&database.connection, genesis, concerns_me)? {
+            let from_requester = |bundle| WantedBundle {
+                bundle,
+                author: request.author,
+            };
+            wanted.push(from_requester(request.version.bundle));
+            if request.state == RequestState::Waiting {
+                wanted.push(from_requester(request.merge_base.bundle));
+            }
+        }
+        Ok(wanted)
     }
 
     /// Everyone with a valid operation in the versions topic.
