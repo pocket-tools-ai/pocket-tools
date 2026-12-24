@@ -3,16 +3,19 @@
 //! found folded in. The page's errors are problems; what its layout looks
 //! like, and what is on the screen, are for the model to know.
 
+use std::sync::Arc;
+
 use serde::Serialize;
-use tool::{ToolBundle, functions::FunctionDefinition, ui_path};
+use tool::{Tool, ToolBundle, functions::FunctionDefinition, ui_path};
 use tool_fuzzer::{
-    Finding,
+    Finding, example_of,
     report::{self, Report},
 };
 
 use crate::{
     changed_tools::{ChangedTools, OtherTool, with_changes},
     render::{PageFinding, PageShown},
+    stand_in::StandIn,
 };
 
 /// The made-up operations are the same on every check, so a problem does not
@@ -39,10 +42,11 @@ impl CheckReport {
     }
 }
 
-/// Checks `next`, the version the tool would have next, and the others that
-/// change with it, with what the interface found when it rendered the tool
-/// as it is now, mid-change.
+/// Checks `next`, the version the tool would have after `before`, and the
+/// others that change with it, with what the interface found when it
+/// rendered the tool as it is now, mid-change.
 pub(crate) async fn check(
+    before: Arc<Tool>,
     next: ToolBundle,
     other_tools: &[OtherTool],
     changed_tools: &ChangedTools,
@@ -50,7 +54,7 @@ pub(crate) async fn check(
 ) -> CheckReport {
     let (other_tools, changed_tools) = (other_tools.to_vec(), changed_tools.clone());
     let checked = tokio::task::spawn_blocking(move || {
-        let mut report = report::check(next.clone(), CHECK_SEED);
+        let mut report = report_on(&before, next.clone());
         report
             .problems
             .extend(problems_of_changed_tools(&changed_tools));
@@ -71,10 +75,47 @@ pub(crate) async fn check(
     fold(report, page)
 }
 
+fn report_on(before: &Tool, next: ToolBundle) -> Report {
+    let mut report = report::check(next.clone(), CHECK_SEED);
+    if let Ok(tool) = next.compile() {
+        run_functions(before, &Arc::new(tool), &mut report);
+    }
+    report
+}
+
+/// Calls each function once, with an example of what it takes, on what the
+/// tool's scenarios write. One the tool had already may be right to refuse a
+/// made-up input, and its definition should stay as it is: that is a note.
+fn run_functions(before: &Tool, tool: &Arc<Tool>, report: &mut Report) {
+    for (name, function) in tool.functions() {
+        let Some(input) = example_of(&function.definition.input) else {
+            continue;
+        };
+        // Why the scenarios can't be played is in the report already.
+        let Ok(stand_in) = StandIn::on_scenarios(tool.clone()) else {
+            return;
+        };
+        let Err(why) = stand_in.try_function(function, &input) else {
+            continue;
+        };
+        let failure = Finding::new(
+            "function-fails",
+            format!("functions/{name}/index.js"),
+            cut(&format!("called with {input}: {why}"), MAX_FINDING_CHARS),
+        );
+        if before.function(&function.definition.hash).is_some() {
+            report.notes.push(failure);
+        } else {
+            report.problems.push(failure);
+        }
+    }
+}
+
 fn problems_of_changed_tools(changed_tools: &ChangedTools) -> Vec<Finding> {
     let mut problems = Vec::new();
     for (tool_id, changed) in changed_tools {
-        for problem in report::check(changed.next_version(), CHECK_SEED).problems {
+        let report = report_on(&changed.before().tool, changed.next_version());
+        for problem in report.problems {
             problems.push(Finding {
                 at: format!("{} of the tool {tool_id}", problem.at),
                 ..problem

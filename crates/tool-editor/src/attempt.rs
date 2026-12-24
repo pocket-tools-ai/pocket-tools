@@ -4,12 +4,12 @@
 
 use std::collections::BTreeSet;
 
-use tool::{NetworkId, Problem, ToolBundle, is_kept_by_the_app};
+use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
 
 use crate::{
     changed_tools::{ChangedTool, ChangedTools, OtherTool, still_to_make, with_changes},
     check::check,
-    draft::{Began, Draft},
+    draft::{Began, Draft, own_files},
     merge::Conflict,
     naming::{Naming, renamed},
     render::PageShown,
@@ -63,8 +63,14 @@ pub enum AttemptError {
     TooHeavy(usize),
     #[error("{0} is not one of the person's other tools: list_tools says which there are")]
     NoSuchTool(NetworkId),
-    #[error("in another tool only functions/, scenarios.json and AGENTS.md can change, not {0}")]
+    #[error(
+        "in another tool only new functions/<name>/ folders, scenarios.json and AGENTS.md can be written, not {0}"
+    )]
     NotWhileEditingAnother(String),
+    #[error(
+        "that tool already has functions/{0}, and others may call it as it is: add another function beside it"
+    )]
+    AlreadyHasFunction(String),
     #[error("there is no functions/{0} that works: check says what is wrong with it")]
     NoSuchFunction(String),
 }
@@ -102,11 +108,24 @@ fn shown(contents: Option<&Vec<u8>>) -> String {
     }
 }
 
-/// What can be changed of a tool while another is edited: its functions, how
-/// it says it is built and what its rules are meant to accept. For the rest,
-/// it has an editor of its own.
-fn can_change_while_editing_another(path: &str) -> bool {
-    path == "AGENTS.md" || path == "scenarios.json" || path.starts_with("functions/")
+/// Refuses what can't be changed of `tool` while another is edited. It can
+/// be given functions it did not have, and what goes with them: how it says
+/// it is built, and what its rules are meant to accept. For the rest, it has
+/// an editor of its own.
+fn check_can_change_from_another(tool: &Tool, path: &str) -> Result<(), AttemptError> {
+    if path == "AGENTS.md" || path == "scenarios.json" {
+        return Ok(());
+    }
+    let in_functions = path.strip_prefix("functions/");
+    let Some((name, _)) = in_functions.and_then(|inside| inside.split_once('/')) else {
+        return Err(AttemptError::NotWhileEditingAnother(path.to_string()));
+    };
+    let folder = format!("functions/{name}/");
+    let mut had = tool.bundle().files().keys();
+    if had.any(|had| had.starts_with(&folder)) {
+        return Err(AttemptError::AlreadyHasFunction(name.to_string()));
+    }
+    Ok(())
 }
 
 /// Every file the model may see, one per line.
@@ -234,7 +253,26 @@ impl Attempt {
             }
             _ => files,
         };
-        (attempt, format!("{}{begins}", request.asked(draft)))
+        let to_make_again = match attempt.mode {
+            Mode::Change => attempt.changes_to_make_again(draft),
+            Mode::Question => String::new(),
+        };
+        let asked = request.asked(draft);
+        (attempt, format!("{asked}{to_make_again}{begins}"))
+    }
+
+    /// What the draft changed in other tools and is not here any more, for the
+    /// model to know.
+    fn changes_to_make_again(&self, draft: &Draft) -> String {
+        let gone = draft.changed_tools.iter();
+        let gone = gone.filter(|(tool_id, _)| !self.changed_tools.contains_key(tool_id));
+        gone.map(|(tool_id, changed)| {
+            let name = changed.before().tool.name();
+            format!(
+                "\n\nWhat was changed in the tool {tool_id} \"{name}\" for this one is gone: that tool changed in the same place since, or is not there any more. Look at what it has now, and make what this one still needs of it again."
+            )
+        })
+        .collect()
     }
 
     /// The person's other tools, with the functions each has and calls.
@@ -330,10 +368,11 @@ impl Attempt {
         change: impl FnOnce(&ToolBundle, &OwnPath) -> Result<ToolBundle, TextError>,
     ) -> Result<(), AttemptError> {
         self.refuse_in_a_question()?;
-        if other_tool.is_some() && !can_change_while_editing_another(path) {
-            return Err(AttemptError::NotWhileEditingAnother(path.to_string()));
+        if let Some(tool_id) = other_tool {
+            check_can_change_from_another(&self.other_tool(tool_id)?.tool, path)?;
         }
         let changed = change(self.files_of(other_tool)?, &OwnPath::parse(path)?)?;
+        let changed = own_files(&changed);
         let bytes: usize = changed.files().values().map(Vec::len).sum();
         if bytes > MAX_DRAFT_BYTES {
             return Err(AttemptError::TooHeavy(bytes));
@@ -385,7 +424,9 @@ impl Attempt {
     pub async fn check(&mut self, page: PageShown) -> Result<String, AttemptError> {
         self.refuse_in_a_question()?;
         let next = self.began.next_version(self.files.clone());
-        let checked = check(next, &self.other_tools, &self.changed_tools, page).await;
+        let before = self.began.tool().clone();
+        let checked = check(before, next, &self.other_tools, &self.changed_tools, page);
+        let checked = checked.await;
         self.checked = checked.report.valid();
         Ok(checked.told())
     }
@@ -418,7 +459,12 @@ impl Attempt {
         } else {
             renamed(&self.files, &self.was_called, name)?
         };
-        Ok(draft.becomes(files, self.changed_tools.clone()))
+        let changed_tools = match self.mode {
+            Mode::Change => self.changed_tools.clone(),
+            // Also those that can't be saved as they are, which saving says.
+            Mode::Question => draft.changed_tools.clone(),
+        };
+        Ok(draft.becomes(files, changed_tools))
     }
 }
 

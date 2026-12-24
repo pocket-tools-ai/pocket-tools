@@ -2,7 +2,6 @@
 	import { QueryClientProvider } from '@tanstack/svelte-query';
 	import { App, View } from 'framework7-svelte';
 
-	import BridgedCallDialog from './lib/BridgedCallDialog.svelte';
 	import { listenToBackButton } from './lib/back-button';
 	import { commands } from './lib/bindings';
 	import { followWhatOpensTheApp } from './lib/links';
@@ -64,7 +63,6 @@
 <QueryClientProvider client={queryClient}>
 	<App {...params}>
 		<View main url={firstPage} mdSwipeBack />
-		<BridgedCallDialog />
 	</App>
 	{#if !toolOfThisWindow}
 		<ToolRenderer />

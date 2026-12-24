@@ -778,12 +778,28 @@ const LISTS_ITEMS: &str = "export function call(input, ctx) {
 /// What the coding agent does for "show here what is in my list": gives the
 /// list a function, and the tool being edited the same as an external one.
 async fn call_the_list(attempt: &mut Attempt, list: NetworkId) -> Result<(), AttemptError> {
+    call_the_list_as(attempt, list, "items").await
+}
+
+async fn call_the_list_as(
+    attempt: &mut Attempt,
+    list: NetworkId,
+    name_there: &str,
+) -> Result<(), AttemptError> {
     let mut items = definition("items", json!({ "readOnlyHint": true }));
     items["outputSchema"]["examples"] = json!([{ "items": ["oli"] }]);
     let items = items.to_string();
     attempt.write_file(None, "external-functions/items.json", &items)?;
-    attempt.write_file(Some(list), "functions/items/definition.json", &items)?;
-    attempt.write_file(Some(list), "functions/items/index.js", LISTS_ITEMS)
+    attempt.write_file(
+        Some(list),
+        &format!("functions/{name_there}/definition.json"),
+        &items,
+    )?;
+    attempt.write_file(
+        Some(list),
+        &format!("functions/{name_there}/index.js"),
+        LISTS_ITEMS,
+    )
 }
 
 async fn items_of_other_tools(editors: &Editors, editor: &str, stand_in: OfDraft) -> Value {
@@ -948,11 +964,35 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
         "{refused:?}"
     );
 
-    // Asked for again, it starts from what the tool has now.
-    editors.change(&marta.tools, &editor, give_it).await;
+    // A question leaves it as it was, to be refused again.
+    let question = "què diu el títol?".to_string();
+    let asked = Asked::Question { question };
+    editors.begin(&marta.tools, &editor, asked).await.unwrap();
+    editors.commit(&editor).await.unwrap();
+    assert!(editors.finish(&marta.tools, &editor).await.is_err());
+
+    // Asked for again, the model is told, and starts from what the tool has
+    // now. That one stays as it is.
+    let request = "torna-hi".to_string();
+    let asked = Asked::Change { request };
+    let begun = editors.begin(&marta.tools, &editor, asked).await.unwrap();
+    assert!(begun.opening.contains("\"Compra\" for this one is gone"));
+    let again = editors.attempt(&editor, async |attempt| {
+        let refused = call_the_list(attempt, compra).await;
+        assert!(matches!(refused, Err(AttemptError::AlreadyHasFunction(_))));
+        call_the_list_as(attempt, compra, "items-of-the-list").await?;
+        attempt.failing_check(nothing_wrong()).await
+    });
+    assert_eq!(again.await.unwrap(), None);
+    editors.commit(&editor).await.unwrap();
     let finished = editors.finish(&marta.tools, &editor).await.unwrap();
     assert_eq!(finished, Some(Finished::Published));
     let list = marta.tools.get(compra).await.unwrap();
-    assert!(list.functions()["items"].definition.is_read_only());
+    assert!(!list.functions()["items"].definition.is_read_only());
+    assert!(
+        list.functions()["items-of-the-list"]
+            .definition
+            .is_read_only()
+    );
     marta.close().await;
 }

@@ -7,7 +7,7 @@
 	import {
 		dismissQuestions,
 		personOnScreen,
-	} from '../lib/BridgedCallDialog.svelte';
+	} from '../lib/bridged-call-dialogs';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';

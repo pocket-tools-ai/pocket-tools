@@ -56,7 +56,7 @@ impl ChangedTool {
 
 /// The changes that can still be made to the tools as they are now. One to a
 /// tool that is gone, or that itself changed in the same place, is left out:
-/// it has to be asked for again.
+/// it has to be made again.
 pub(crate) fn still_to_make(
     changed_tools: &ChangedTools,
     other_tools: &[OtherTool],

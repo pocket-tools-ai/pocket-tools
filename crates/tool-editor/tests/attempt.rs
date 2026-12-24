@@ -431,6 +431,10 @@ mod other_tools {
     /// Checks a tool that calls `items` of the list, which gets a function
     /// with `definition_there`.
     async fn check_of(definition_there: Value) -> Value {
+        check_of_code(definition_there, SCRIPT).await
+    }
+
+    async fn check_of_code(definition_there: Value, script_there: &str) -> Value {
         let list = shopping_list();
         let summary = TestTool::new().name("Resum").compile();
         let draft = Draft::of(Arc::new(summary));
@@ -453,7 +457,7 @@ mod other_tools {
             )
             .unwrap();
         attempt
-            .write_file(list, "functions/items/index.js", SCRIPT)
+            .write_file(list, "functions/items/index.js", script_there)
             .unwrap();
         report(&attempt.check(nothing_wrong()).await.unwrap())
     }
@@ -479,6 +483,23 @@ mod other_tools {
             at.starts_with("functions/items/definition.json of the tool "),
             "{at}"
         );
+    }
+
+    #[tokio::test]
+    async fn a_new_function_that_fails_fails_the_check() {
+        let mut takes_a_day = definition("items", json!({}));
+        takes_a_day["inputSchema"]["examples"] = json!([{ "day": "2026-05-04" }]);
+        let works = "export function call({ day }) { return { on: day.slice(0, 4) }; }";
+        let checked = check_of_code(takes_a_day.clone(), works).await;
+        assert_eq!(checked["valid"], true);
+
+        let fails = "export function call({ day }) { return day.nothing.here; }";
+        let checked = check_of_code(takes_a_day, fails).await;
+        assert_eq!(checked["valid"], false);
+        let problem = &checked["problems"][0];
+        assert_eq!(problem["kind"], "function-fails");
+        let message = problem["message"].as_str().unwrap();
+        assert!(message.contains("2026-05-04"), "{message}");
     }
 
     #[test]

@@ -262,7 +262,9 @@ Its tools:
 
 - **The file tools reach the person's other tools too**, for one to call
   another's functions ([bridged-calls.md](bridged-calls.md)): they read all of each, and
-  change only its `functions/`, its `scenarios.json` and its `AGENTS.md`. What changed is part of the
+  only add functions, with what goes with them in its `scenarios.json` and its
+  `AGENTS.md`. A function it already had can't change from here: others may call
+  it. What changed is part of the
   attempt and then of the draft, and `check` covers it. **Save** hands in the
   other tools first: a new version of the person's own, a change request for
   someone else's, which the dialog says.
@@ -273,6 +275,9 @@ Its tools:
   `try_function` runs on what the tool's `scenarios.json` writes, and what a draft
   calls on other tools gets made-up answers
   ([In the tool editor](bridged-calls.md#in-the-tool-editor)).
+- **`check` calls each function once**, with the first of the `examples` in its
+  input schema or a made-up value, on what the scenarios write. One that is
+  new and fails is a problem; one the tool had already, a note.
 - **`check` runs on the phone**, on the draft as the version it would become
   (`tool_fuzzer::report`): the rules compiling and the scenarios holding,
   as the app checks before installing a tool; and the fuzzer, which tries
