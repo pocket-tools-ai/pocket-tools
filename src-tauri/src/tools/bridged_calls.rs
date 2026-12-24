@@ -64,6 +64,17 @@ pub struct UndecidedCall {
     pub call_targets: CallTargets,
 }
 
+/// A call the person let go to `targets` only this time: until the tool that
+/// calls is closed, nothing kept.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AllowedForNow {
+    pub caller: NetworkId,
+    pub function_hash: FunctionHash,
+    pub call_targets: CallTargets,
+    pub targets: Vec<NetworkId>,
+}
+
 #[derive(thiserror::Error, Clone, Debug, PartialEq)]
 pub enum BridgedCallError {
     #[error("{0}")]
@@ -91,6 +102,7 @@ pub struct CallingTool {
     tools: Tools,
     tool: Arc<Tool>,
     left_undecided: Arc<[UndecidedCall]>,
+    allowed_for_now: Arc<[AllowedForNow]>,
     /// The one the person let make a change, with this call only.
     confirmed_target: Option<NetworkId>,
     /// The tools called to get here, this one the last: none for a page.
@@ -104,12 +116,14 @@ impl CallingTool {
         tools: &Tools,
         tool: Arc<Tool>,
         left_undecided: Vec<UndecidedCall>,
+        allowed_for_now: Vec<AllowedForNow>,
         confirmed_target: Option<NetworkId>,
     ) -> Self {
         CallingTool {
             tools: tools.clone(),
             tool,
             left_undecided: left_undecided.into(),
+            allowed_for_now: allowed_for_now.into(),
             confirmed_target,
             call_chain: Vec::new(),
             deadline: None,
@@ -197,6 +211,14 @@ impl CallingTool {
             function_hash: permissions.function_hash,
             call_targets,
         };
+        let allowed_now = self.allowed_for_now.iter().find(|allowed| {
+            allowed.caller == this_call.caller
+                && allowed.function_hash == this_call.function_hash
+                && allowed.call_targets == call_targets
+        });
+        if let Some(allowed) = allowed_now {
+            return Ok(allowed.targets.clone());
+        }
         if self.left_undecided.contains(&this_call)
             || !permissions.has_something_to_decide(call_targets)
         {

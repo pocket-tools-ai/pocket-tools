@@ -58,6 +58,8 @@ struct Marta {
 
 enum Says {
     Only(Vec<NetworkId>),
+    /// Lets these answer, only until the tool is closed.
+    OnlyThisTime(Vec<NetworkId>),
     Yes,
     No,
     /// Closes it without deciding.
@@ -93,11 +95,16 @@ impl Marta {
 struct Page {
     tool: Arc<Tool>,
     marta: Arc<Marta>,
+    allowed_for_now: Mutex<Vec<AllowedForNow>>,
 }
 
 impl Page {
     async fn call(&self, call: CallToOtherTools) -> Result<Value, String> {
-        let Page { tool, marta } = self;
+        let Page {
+            tool,
+            marta,
+            allowed_for_now,
+        } = self;
         let mut left_undecided = Vec::new();
         let mut confirmed_target = None;
         loop {
@@ -105,6 +112,7 @@ impl Page {
                 &marta.tools,
                 tool.clone(),
                 left_undecided.clone(),
+                allowed_for_now.lock().unwrap().clone(),
                 confirmed_target,
             );
             let needed = match calling_tool.call(call.clone()).await {
@@ -134,6 +142,19 @@ impl Page {
                     caller: permissions.caller,
                     function_hash: permissions.function_hash,
                     call_targets,
+                }),
+                (
+                    Says::OnlyThisTime(targets),
+                    DecisionNeeded::Permissions {
+                        permissions,
+                        call_targets,
+                        ..
+                    },
+                ) => allowed_for_now.lock().unwrap().push(AllowedForNow {
+                    caller: permissions.caller,
+                    function_hash: permissions.function_hash,
+                    call_targets,
+                    targets,
                 }),
                 (Says::Yes, DecisionNeeded::Confirmation { target, .. }) => {
                     confirmed_target = Some(target);
@@ -187,7 +208,11 @@ async fn decide(
 async fn page(device: &Device, tool_id: NetworkId, marta: &Arc<Marta>) -> Page {
     let tool = device.tools.get(tool_id).await.unwrap();
     let marta = marta.clone();
-    Page { tool, marta }
+    Page {
+        tool,
+        marta,
+        allowed_for_now: Mutex::default(),
+    }
 }
 
 fn output_of(tool_id: NetworkId, name: &str, output: Value) -> Value {
@@ -531,5 +556,44 @@ async fn code_that_catches_what_the_person_has_to_decide_publishes_nothing() {
     let added = page.call_one_named("add", &json!({ "text": "oli" })).await;
     added.unwrap();
     assert!(items(&device, compra).await.is_empty());
+    device.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_is_allowed_only_this_time_is_asked_again_once_the_tool_is_opened_again() {
+    let device = Device::new(&MemRelay::default()).await;
+    let marta = Marta::at(&device);
+    let summary = device.create(summary_of_items()).await;
+    let compra = list_with(&device, "Compra", "pa").await;
+    let page = page(&device, summary, &marta).await;
+    marta.will_say(Says::OnlyThisTime(vec![compra]));
+    let from_compra = Ok(json!([output_of(
+        compra,
+        "Compra",
+        json!({ "items": ["pa"] })
+    )]));
+
+    assert_eq!(page.call_all_named("items", &json!({})).await, from_compra);
+    assert_eq!(page.call_all_named("items", &json!({})).await, from_compra);
+    assert_eq!(marta.permissions_of_calls().len(), 1);
+    // Nothing of it was kept.
+    let kept = device
+        .tools
+        .bridged_call_permissions(summary)
+        .await
+        .unwrap();
+    assert!(kept.iter().all(|call| {
+        call.targets
+            .iter()
+            .all(|target| target.permission.is_none())
+    }));
+
+    let reopened = self::page(&device, summary, &marta).await;
+    marta.will_say(Says::OnlyThisTime(vec![compra]));
+    assert_eq!(
+        reopened.call_all_named("items", &json!({})).await,
+        from_compra
+    );
+    assert_eq!(marta.permissions_of_calls().len(), 1);
     device.close().await;
 }

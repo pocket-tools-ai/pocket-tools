@@ -18,7 +18,7 @@ use tool_store::StoreEvent;
 
 use crate::{
     editors::{Editors, OfDraft},
-    tools::{BridgedCallError, CallingTool, DecisionNeeded, Tools, UndecidedCall},
+    tools::{AllowedForNow, BridgedCallError, CallingTool, DecisionNeeded, Tools, UndecidedCall},
 };
 
 /// Where a call comes from: those of an open tool, of the draft on show in a
@@ -61,7 +61,7 @@ pub enum ToolCallAnswer {
 }
 
 /// A call through the tool API: a method's name and its arguments, as the
-/// tool made it. The last two are what the person said of calls to other
+/// tool made it. The last three are what the person said of calls to other
 /// tools, which the interface keeps while the tool is open.
 #[tauri::command]
 #[specta::specta]
@@ -74,6 +74,7 @@ pub async fn tool_call(
     method: String,
     args: Vec<Value>,
     left_undecided: Vec<UndecidedCall>,
+    allowed_for_now: Vec<AllowedForNow>,
     confirmed_target: Option<NetworkId>,
 ) -> Result<ToolCallAnswer, CommandError> {
     let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
@@ -88,8 +89,13 @@ pub async fn tool_call(
                 ApiCall::ToOtherTools(call) => call,
             };
             let tool = tools.get(*tool_id).await?;
-            let calling_tool =
-                CallingTool::from_page(&tools, tool, left_undecided, confirmed_target);
+            let calling_tool = CallingTool::from_page(
+                &tools,
+                tool,
+                left_undecided,
+                allowed_for_now,
+                confirmed_target,
+            );
             return match calling_tool.call(call).await {
                 Ok(value) => Ok(ToolCallAnswer::Value(value)),
                 Err(BridgedCallError::Failed(why)) => Err(why.as_str().into()),

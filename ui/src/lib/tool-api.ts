@@ -1,6 +1,7 @@
 import type { UnlistenFn } from '@tauri-apps/api/event';
 
 import {
+	type AllowedForNow,
 	type CallOrigin,
 	type DecisionNeeded,
 	type EphemeralMessage,
@@ -18,11 +19,12 @@ function stopping(listening: Promise<UnlistenFn>) {
 }
 
 /** The person, for what only they can decide of a tool's calls to others.
- * Each resolves with whether they did, or said yes. */
+ * Each resolves with whether they did, or said yes; permissions, also with
+ * what they allowed only this time. */
 export interface Person {
 	decidePermissions(
 		needed: Extract<DecisionNeeded, { kind: 'permissions' }>,
-	): Promise<boolean>;
+	): Promise<boolean | AllowedForNow>;
 	confirmChange(
 		needed: Extract<DecisionNeeded, { kind: 'confirmation' }>,
 	): Promise<boolean>;
@@ -45,6 +47,8 @@ export class ToolApi {
 	/** What the person closed without deciding: not asked again until the
 	 * tool is opened again. */
 	private leftUndecided: UndecidedCall[] = [];
+	/** What the person allowed only this time: until the tool is opened again. */
+	private allowedForNow: AllowedForNow[] = [];
 	private hasLeft = false;
 
 	/** Without a `person`, a call that needs one to decide fails. */
@@ -79,6 +83,7 @@ export class ToolApi {
 			// it is JSON already.
 			args as Value[],
 			this.leftUndecided,
+			this.allowedForNow,
 			confirmedTarget,
 		);
 	}
@@ -100,7 +105,13 @@ export class ToolApi {
 					throw new Error('the person did not allow it');
 				}
 				confirmedTarget = needed.target;
-			} else if (!(await this.person.decidePermissions(needed))) {
+			} else {
+				const decided = await this.person.decidePermissions(needed);
+				if (typeof decided === 'object') {
+					this.allowedForNow.push(decided);
+					continue;
+				}
+				if (decided) continue;
 				const { caller, functionHash } = needed.permissions;
 				const { callTargets } = needed;
 				this.leftUndecided.push({ caller, functionHash, callTargets });
