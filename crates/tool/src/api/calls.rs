@@ -119,10 +119,9 @@ pub enum HostCall {
 #[serde(rename_all = "camelCase")]
 pub enum CallToOtherTools {
     /// Calls an external function of this tool on one of the person's
-    /// other tools: `{ tool, output }`.
+    /// other tools, and gives what it returns.
     CallOne { name: String, input: Value },
-    /// Calls it on all of them: `{ tool, output }[]`, with `error` in place of
-    /// `output` for one that failed.
+    /// Calls it on all of them, and gives a `CalledToolResult` for each.
     CallAll { name: String, input: Value },
 }
 

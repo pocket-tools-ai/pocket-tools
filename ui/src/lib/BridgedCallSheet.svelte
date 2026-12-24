@@ -4,7 +4,7 @@
 		type PausedFor,
 		type PermissionsDecision,
 		type ResumedWith,
-		type WhoAnswers,
+		type CallTargets,
 		commands,
 	} from './bindings';
 	import { mutate } from './queries/client';
@@ -15,7 +15,7 @@
 	interface PendingDecision {
 		permissions: BridgedCallPermissions;
 		/** Null where permissions are managed, with no call waiting. */
-		whoAnswers: WhoAnswers | null;
+		callTargets: CallTargets | null;
 		chosenBefore: string[];
 		/** With whether they decided. */
 		done: (decided: boolean) => void;
@@ -29,7 +29,7 @@
 	export function managePermissions(permissions: BridgedCallPermissions) {
 		pending.push({
 			permissions,
-			whoAnswers: null,
+			callTargets: null,
 			chosenBefore: grantedOf(permissions),
 			done: () => {},
 		});
@@ -51,14 +51,14 @@
 	/** Resolves with whether the person decided. */
 	async function decidePermissions(
 		permissions: BridgedCallPermissions,
-		whoAnswers: WhoAnswers,
+		callTargets: CallTargets,
 		chosenBefore: string[],
 	): Promise<boolean> {
 		const { caller, functionHash } = permissions;
-		const question = JSON.stringify([caller, functionHash, whoAnswers]);
+		const question = JSON.stringify([caller, functionHash, callTargets]);
 		if (leftForLater.has(question)) return false;
 		const decided = await new Promise<boolean>(done =>
-			pending.push({ permissions, whoAnswers, chosenBefore, done }),
+			pending.push({ permissions, callTargets, chosenBefore, done }),
 		);
 		if (!decided) leftForLater.add(question);
 		return decided;
@@ -92,7 +92,7 @@
 
 	const current = $derived(pending[0]);
 	const permissions = $derived(current?.permissions);
-	const choosesOne = $derived(current?.whoAnswers === 'thePreferred');
+	const choosesOne = $derived(current?.callTargets === 'one');
 	const undecided = $derived(
 		(permissions?.targets ?? [])
 			.filter(({ permission }) => permission === null)
@@ -113,7 +113,7 @@
 		const all = undecided;
 		const isFirstTime = chosenBefore.length === 0;
 		const isClear = !choosesOne || all.length === 1;
-		const isManaged = current.whoAnswers === null;
+		const isManaged = current.callTargets === null;
 		chosen = isFirstTime && isClear && !isManaged ? all : chosenBefore;
 		preferred = current.permissions.preferred;
 		decision = undefined;
@@ -139,7 +139,7 @@
 						kind: 'grant',
 						targets: [...tools],
 						preferred:
-							current.whoAnswers === null &&
+							current.callTargets === null &&
 							preferred !== null &&
 							tools.includes(preferred)
 								? preferred
@@ -184,8 +184,8 @@
 				? 'changeConfirmed'
 				: 'changeRefused';
 		}
-		const { permissions, whoAnswers, targetsThatAnswer } = pausedFor;
-		return (await decidePermissions(permissions, whoAnswers, targetsThatAnswer))
+		const { permissions, callTargets, targetsToCall } = pausedFor;
+		return (await decidePermissions(permissions, callTargets, targetsToCall))
 			? 'permissionsDecided'
 			: 'nothingDecided';
 	}
@@ -249,7 +249,7 @@
 				</ListItem>
 			{/each}
 		</List>
-		{#if current.whoAnswers === null && chosen.length > 1}
+		{#if current.callTargets === null && chosen.length > 1}
 			<BlockTitle>{m.bridged_call_preferred()}</BlockTitle>
 			<List insetIos strongIos dividersIos>
 				{#each chosen as toolId (toolId)}

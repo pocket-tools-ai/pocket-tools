@@ -92,24 +92,54 @@ pub struct Member {
 )]
 pub struct NotStoredForPrivateTopic(pub BlobHash);
 
-/// What `callOne` gives, and `callAll` for each tool.
+/// What `callAll` gives for each tool: `{ tool, output }` or
+/// `{ tool, error }`.
 #[derive(Clone, Debug, PartialEq, Serialize)]
-pub struct AnswerFromTool {
-    pub tool: AnsweringTool,
-    #[serde(flatten)]
-    pub outcome: CallOutcome,
+pub struct CalledToolResult {
+    pub tool: CalledTool,
+    #[serde(flatten, with = "OutputOrError")]
+    pub result: Result<Value, String>,
 }
 
-/// What a tool is told of the one that answers it.
+/// What the caller is told of a tool it called.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
-pub struct AnsweringTool {
+pub struct CalledTool {
     pub id: NetworkId,
     pub name: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum CallOutcome {
-    Output(Value),
-    Error(String),
+/// A `Result` as JavaScript reads it.
+#[derive(Serialize)]
+#[serde(remote = "Result<Value, String>")]
+enum OutputOrError {
+    #[serde(rename = "output")]
+    Ok(Value),
+    #[serde(rename = "error")]
+    Err(String),
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_result_has_an_output_or_an_error() {
+        let id = NetworkId::of(b"a list");
+        let as_json = |result| {
+            let name = "Compra".to_string();
+            let tool = CalledTool { id, name };
+            json!(CalledToolResult { tool, result })
+        };
+        let tool = json!({ "id": id, "name": "Compra" });
+        assert_eq!(
+            as_json(Ok(json!(["pa"]))),
+            json!({ "tool": tool, "output": ["pa"] })
+        );
+        assert_eq!(
+            as_json(Err("too slow".to_string())),
+            json!({ "tool": tool, "error": "too slow" })
+        );
+    }
 }
