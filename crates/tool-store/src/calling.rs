@@ -14,7 +14,7 @@ const MAX_OPERATIONS: usize = 100;
 /// Runs the code of `definition` on `input`, with `read` answering what it
 /// reads of its tool and `call_other_tools` what it calls on others. Gives its output and each `createOperation` it made, which nobody
 /// has run yet: whoever calls runs all of them or none.
-pub fn call_definition(
+pub fn execute_call(
     definition: &ExposedDefinition,
     input: &Value,
     read: &dyn Fn(Call) -> Result<Value, String>,
