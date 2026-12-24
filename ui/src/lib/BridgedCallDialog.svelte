@@ -12,8 +12,7 @@
 
 	interface PendingDecision {
 		permissions: BridgedCallPermissions;
-		/** Null where permissions are managed, with no call waiting. */
-		callTargets: CallTargets | null;
+		callTargets: CallTargets;
 		chosenBefore: string[];
 		/** With whether they decided. */
 		done: (decided: boolean) => void;
@@ -51,7 +50,8 @@
 				// Android's back button closes it with no answer.
 				dialog.on('closed', () => resolve(false));
 				dismissConfirmation = () => {
-					dialog.close();
+					// Once closed there is nothing left of it.
+					if (dialog.opened) dialog.close();
 					resolve(false);
 				};
 			}),
@@ -63,40 +63,18 @@
 		pending = null;
 		dismissConfirmation();
 	}
-
-	export function managePermissions(permissions: BridgedCallPermissions) {
-		open({
-			permissions,
-			callTargets: null,
-			chosenBefore: grantedOf(permissions),
-			done: () => {},
-		});
-	}
-
-	export function grantedOf({ targets }: BridgedCallPermissions): string[] {
-		return targets
-			.filter(({ permission }) => permission === 'granted')
-			.map(({ toolId }) => toolId);
-	}
 </script>
 
 <script lang="ts">
 	import { createQuery } from '@tanstack/svelte-query';
-	import {
-		Badge,
-		BlockTitle,
-		Button,
-		List,
-		ListItem,
-		f7,
-	} from 'framework7-svelte';
+	import { Badge, Button, List, ListItem, f7 } from 'framework7-svelte';
 
 	import type { Dialog } from 'framework7/components/dialog';
 
+	import BridgedCallHint from './BridgedCallHint.svelte';
 	import { orTellWhy } from './dialogs';
 	import { escapeHtml } from './html';
 	import { m } from './paraglide/messages.js';
-	import { getLocale } from './paraglide/runtime.js';
 	import { toolQueries } from './queries/tools';
 
 	const installed = createQuery(() => toolQueries.installed());
@@ -113,7 +91,6 @@
 	const chosenBefore = $derived(pending?.chosenBefore ?? []);
 
 	let chosen = $state<string[]>([]);
-	let preferred = $state<string | null>(null);
 	let element: HTMLElement;
 	let dialog: Dialog.Dialog | undefined;
 	let decision: PermissionsDecision | undefined;
@@ -126,27 +103,23 @@
 		const all = undecided;
 		const isFirstTime = chosenBefore.length === 0;
 		const isClear = !choosesOne || all.length === 1;
-		const isManaged = pending.callTargets === null;
-		chosen = isFirstTime && isClear && !isManaged ? all : chosenBefore;
-		preferred = pending.permissions.preferred;
+		chosen = isFirstTime && isClear ? all : chosenBefore;
 		decision = undefined;
 		dialog ??= createDialog();
-		// As a system's: what a tool asks for is answered, not tapped away.
-		dialog.params.closeByBackdropClick = isManaged;
 		dialog.open();
 	});
 
 	function createDialog() {
-		const created = f7.dialog.create({ el: element });
+		const created = f7.dialog.create({
+			el: element,
+			// As a system's: what a tool asks for is answered, not tapped away.
+			closeByBackdropClick: false,
+		});
 		created.on('closed', saveDecision);
 		return created;
 	}
 
 	const nameOf = (toolId: string) => toolOf(toolId)?.name ?? '';
-	const chosenNames = $derived(
-		new Intl.ListFormat(getLocale()).format(chosen.map(nameOf)),
-	);
-
 	function toggle(toolId: string) {
 		if (chosen.includes(toolId)) chosen = chosen.filter(id => id !== toolId);
 		else chosen = choosesOne ? [toolId] : [...chosen, toolId];
@@ -157,16 +130,7 @@
 		decision =
 			choosesOne && target
 				? { kind: 'prefer', target }
-				: {
-						kind: 'grant',
-						targets: [...tools],
-						preferred:
-							pending?.callTargets === null &&
-							preferred !== null &&
-							tools.includes(preferred)
-								? preferred
-								: null,
-					};
+				: { kind: 'grant', targets: [...tools] };
 		dialog?.close();
 	}
 
@@ -203,7 +167,7 @@
 
 <div
 	bind:this={element}
-	class="dialog dialog-buttons-vertical bridged-call-dialog"
+	class="dialog bridged-call-dialog"
 	role="alertdialog"
 	aria-labelledby="bridged-call-title"
 	data-testid="bridged-call-dialog"
@@ -239,51 +203,11 @@
 					</ListItem>
 				{/each}
 			</List>
-			{#if pending?.callTargets === null && chosen.length > 1}
-				<BlockTitle>{m.bridged_call_preferred()}</BlockTitle>
-				<List dividersIos>
-					{#each chosen as toolId (toolId)}
-						<ListItem
-							radio
-							name="preferred"
-							title={nameOf(toolId)}
-							checked={preferred === toolId}
-							onChange={() => (preferred = toolId)}
-							data-testid="bridged-call-preferred"
-						/>
-					{/each}
-				</List>
-			{/if}
 			<p class="hint">
-				{#if !permissions.readOnly}
-					{m.bridged_call_writes_hint()}
-					{#if chosen.length > 0}
-						{m.bridged_call_writes_shares_hint({
-							caller: permissions.callerName,
-							target: chosenNames,
-						})}
-					{/if}
-				{:else if chosen.length > 0}
-					{m.bridged_call_reads_hint({
-						caller: permissions.callerName,
-						target: chosenNames,
-					})}
-				{/if}
-				{#if permissions.destructive}{m.bridged_call_changes_hint()}{/if}
+				<BridgedCallHint {permissions} targetNames={chosen.map(nameOf)} />
 			</p>
 		</div>
 		<div class="dialog-buttons">
-			<Button
-				class="dialog-button"
-				round
-				large
-				fill
-				disabled={chosen.length === 0}
-				onClick={() => decide(chosen)}
-				data-testid="bridged-call-allow"
-			>
-				{undecided.length > 0 ? m.bridged_call_allow() : m.bridged_call_save()}
-			</Button>
 			{#if undecided.length > 0 && chosenBefore.length > 0}
 				<Button
 					class="dialog-button"
@@ -307,6 +231,17 @@
 					{m.bridged_call_refuse()}
 				</Button>
 			{/if}
+			<Button
+				class="dialog-button"
+				round
+				large
+				fill
+				disabled={chosen.length === 0}
+				onClick={() => decide(chosen)}
+				data-testid="bridged-call-allow"
+			>
+				{m.bridged_call_allow()}
+			</Button>
 		</div>
 	{/if}
 </div>
@@ -318,17 +253,13 @@
 
 	/* However many tools there are, the buttons stay on the screen. */
 	.dialog-inner {
-		max-height: calc(100vh - 260px);
+		max-height: calc(100vh - 200px);
 		overflow-y: auto;
 		padding-block-end: 12px;
 	}
 
 	.bridged-call-dialog :global(.list) {
 		margin: 12px calc(-1 * var(--f7-list-item-padding-horizontal));
-	}
-
-	.bridged-call-dialog :global(.block-title) {
-		margin: 16px 0 0;
 	}
 
 	.hint {

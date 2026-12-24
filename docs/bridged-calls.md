@@ -110,10 +110,12 @@ something to decide:
 
 It is a dialog in the middle of the screen, as a system's own, and a tap
 outside doesn't close it. Android's back button does, which decides nothing:
-the call goes only to those that can
-answer as things are, and it is not asked again until the tool is opened
-again. The decisions can be changed from the manage page of the caller, one
-by one, and which is preferred too.
+the call goes only to those that can answer as things are, and it is not
+asked again until the tool is opened again.
+
+The manage page of the caller lists the functions it calls, each with a page
+of its own, where every tool is allowed or not, and one preferred. What is
+touched there is saved at once.
 
 The dialog says that whoever has the caller could get to see what it reads:
 once data is inside a tool, nothing keeps its code from writing it where

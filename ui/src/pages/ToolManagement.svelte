@@ -20,10 +20,6 @@
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
 	import {
-		grantedOf,
-		managePermissions,
-	} from '../lib/BridgedCallDialog.svelte';
-	import {
 		type ChangeRequestInfo,
 		type BridgedCallPermissions,
 		commands,
@@ -96,9 +92,10 @@
 	);
 
 	function namesOfGranted(permissions: BridgedCallPermissions) {
-		const names = grantedOf(permissions).map(
-			id => installed.data?.find(it => it.id === id)?.name,
-		);
+		const names = permissions.targets
+			.filter(({ permission }) => permission === 'granted')
+			.map(({ toolId }) => installed.data?.find(({ id }) => id === toolId))
+			.map(tool => tool?.name);
 		return names.join(', ') || m.bridged_calls_nobody();
 	}
 
@@ -210,11 +207,10 @@
 			<List mediaList insetIos strongIos dividersIos>
 				{#each callPermissions.data as permissions (permissions.functionHash)}
 					<ListItem
-						link="#"
+						link={`/tool/${toolId}/calls/${permissions.functionHash}/`}
 						title={permissions.title}
 						text={namesOfGranted(permissions)}
 						data-testid="tool-manage-bridged-call"
-						onClick={() => managePermissions(permissions)}
 					/>
 				{/each}
 			</List>
