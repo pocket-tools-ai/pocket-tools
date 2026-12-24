@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use crate::{
     Author, OpHash, OpTypeLookup, Playground, Problem, ProblemKind, Tool, WrittenOp,
@@ -38,18 +38,28 @@ impl Tool {
     /// before it is installed, not on every tool a device runs: a device
     /// judges operations by the rules alone.
     pub fn check_scenarios(&self) -> Vec<Problem> {
+        self.play_scenarios().problems
+    }
+
+    /// What its scenarios write that the rules accept, oldest first, by
+    /// topic type: made-up data to see the tool with.
+    pub fn scenario_operations(&self) -> BTreeMap<String, Vec<(OpHash, WrittenOp)>> {
+        self.play_scenarios().accepted
+    }
+
+    fn play_scenarios(&self) -> Played {
+        let mut played = Played::default();
         let Some(file) = self.bundle().scenarios() else {
-            return Vec::new();
+            return played;
         };
+        let invalid = |why| Problem::new(SCENARIOS_PATH, ProblemKind::InvalidScenarios(why));
         let checks: Map<String, Value> = match serde_json::from_slice(file) {
             Ok(checks) => checks,
             Err(error) => {
-                return vec![Problem::new(
-                    SCENARIOS_PATH,
-                    ProblemKind::InvalidScenarios(format!(
-                        "must be an object with a list of steps for each topic type: {error}"
-                    )),
-                )];
+                played.problems.push(invalid(format!(
+                    "must be an object with a list of steps for each topic type: {error}"
+                )));
+                return played;
             }
         };
         let steps: usize = checks
@@ -58,28 +68,38 @@ impl Tool {
             .map(Vec::len)
             .sum();
         if steps > MAX_STEPS {
-            return vec![Problem::new(
-                SCENARIOS_PATH,
-                ProblemKind::InvalidScenarios(format!(
-                    "has {steps} steps; up to {MAX_STEPS} are played"
-                )),
-            )];
+            played.problems.push(invalid(format!(
+                "has {steps} steps; up to {MAX_STEPS} are played"
+            )));
+            return played;
         }
-        let mut problems = Vec::new();
-        for (topic_type, steps) in &checks {
-            match serde_json::from_value::<Vec<Step>>(steps.clone()) {
-                Ok(steps) => problems.extend(play_topic(self, topic_type, &steps)),
-                Err(error) => problems.push(Problem::new(
-                    SCENARIOS_PATH,
-                    ProblemKind::InvalidScenarios(format!("{topic_type}: {error}")),
-                )),
+        for (topic_type, steps) in checks {
+            match serde_json::from_value::<Vec<Step>>(steps) {
+                Ok(steps) => {
+                    let (accepted, problems) = play_topic(self, &topic_type, &steps);
+                    played.accepted.insert(topic_type, accepted);
+                    played.problems.extend(problems);
+                }
+                Err(error) => played
+                    .problems
+                    .push(invalid(format!("{topic_type}: {error}"))),
             }
         }
-        problems
+        played
     }
 }
 
-fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
+#[derive(Default)]
+struct Played {
+    accepted: BTreeMap<String, Vec<(OpHash, WrittenOp)>>,
+    problems: Vec<Problem>,
+}
+
+fn play_topic(
+    tool: &Tool,
+    topic_type: &str,
+    steps: &[Step],
+) -> (Vec<(OpHash, WrittenOp)>, Vec<Problem>) {
     let mut problems = Vec::new();
     let mut playground = Playground::new(tool, topic_type);
     let mut hash_by_name: HashMap<String, OpHash> = HashMap::new();
@@ -112,9 +132,8 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             continue;
         }
         let hash = match &step.name {
-            Some(name) => OpHash::of(name.as_bytes()),
-            // Its place among the steps, which the hash of no name is.
-            None => OpHash::from(place_as_hash(index + 1)),
+            Some(name) => OpHash::of(format!("{topic_type} step {name:?}").as_bytes()),
+            None => OpHash::of(format!("{topic_type} step {index}").as_bytes()),
         };
         let payload = match naming_hashes(&step.payload, &hash_by_name) {
             Ok(payload) => payload,
@@ -174,13 +193,7 @@ fn play_topic(tool: &Tool, topic_type: &str, steps: &[Step]) -> Vec<Problem> {
             (Err(_), true) => playground.refuse(hash),
         }
     }
-    problems
-}
-
-fn place_as_hash(place: usize) -> [u8; 32] {
-    let mut bytes = [0; 32];
-    bytes[24..].copy_from_slice(&(place as u64).to_be_bytes());
-    bytes
+    (playground.ops().to_vec(), problems)
 }
 
 struct UnknownStep(String);

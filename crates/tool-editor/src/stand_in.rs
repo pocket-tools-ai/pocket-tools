@@ -13,12 +13,13 @@ use std::{collections::HashMap, sync::Arc};
 
 use serde_json::{Value, json};
 use tool::{
-    Author, BlobHash, OpHash, Tool, TopicId,
+    Author, BlobHash, Op, OpHash, Tool, TopicId,
     api::{Access, Member, NotStoredForPrivateTopic},
 };
 use tool_node::NodeEvent;
 use tool_store::{
-    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, StoreError, ToolStore, Topic,
+    Call, Database, EphemeralRefusal, HostCall, MAX_BLOB_BYTES, ReceivedOp, StoreError, ToolStore,
+    Topic,
 };
 
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
@@ -126,17 +127,34 @@ impl StandIn {
         Ok(())
     }
 
-    /// A stand-in of its own for a render of a draft mid-change: whatever
-    /// the page writes as it loads stays in the copy.
-    pub fn copy(&self) -> Result<StandIn, StandInError> {
-        Ok(StandIn {
-            me: self.me,
-            copied: self.copied.copy_in_memory()?,
-            store: store_over(self.store.tool().clone(), self.store.copy_in_memory()?)?,
-            blobs: self.blobs.clone(),
-            members: self.members.clone(),
-            spaces_started: self.spaces_started,
-        })
+    /// For what the coding model sees of `tool` as it runs, which is never
+    /// the person's data: `tool` with what its scenarios write in the topic
+    /// that everyone shares of each type, and nothing else.
+    pub fn on_scenarios(tool: Arc<Tool>) -> Result<StandIn, StandInError> {
+        let me = Author::stand_in("someone");
+        let stand_in = StandIn::new(me, tool.clone(), Database::open_in_memory()?)?;
+        for (topic_type, operations) in tool.scenario_operations() {
+            // Those of a private topic would take members and a space.
+            if tool.is_private(&topic_type) != Some(false) {
+                continue;
+            }
+            let topic = stand_in.store.topics.topic(&topic_type, "")?;
+            let mut log_lengths: HashMap<Author, u64> = HashMap::new();
+            for (timestamp, (hash, written)) in (0..).zip(operations) {
+                let log_length = log_lengths.entry(written.author).or_default();
+                let op = Op {
+                    hash,
+                    timestamp,
+                    written,
+                };
+                let seq = *log_length;
+                stand_in
+                    .store
+                    .receive(&topic.id(), &ReceivedOp { seq, op })?;
+                *log_length += 1;
+            }
+        }
+        Ok(stand_in)
     }
 
     /// A blob the tool stored in the editor, and what it said it is.

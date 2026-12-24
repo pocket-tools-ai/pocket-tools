@@ -220,9 +220,9 @@ impl Session {
         Ok(())
     }
 
-    /// The copy of the stand-in backend that a render of the attempt's files
-    /// runs on: a copy of what was written in the editor, on the rules of
-    /// those files, made again whenever they change.
+    /// The stand-in backend that a render of the attempt's files runs on,
+    /// made again whenever they change. The coding model sees what is on the
+    /// screen, so it has only what the tool's scenarios write.
     async fn rendered<'a>(
         &self,
         attempting: &'a Attempting,
@@ -231,17 +231,17 @@ impl Session {
         let hash = files.hash();
         let mut rendered = attempting.rendered.lock().await;
         if rendered.as_ref().map(|(made_for, _)| *made_for) != Some(hash) {
-            let mut copy = self.backend.lock().await.copy()?;
             let next = locked(&self.draft).next_version_of(files);
-            copy.use_tool(compiled(next).await?)?;
-            *rendered = Some((hash, copy));
+            let tool = compiled(next).await?;
+            let stand_in = off_the_runtime(move || Ok(StandIn::on_scenarios(tool))).await??;
+            *rendered = Some((hash, stand_in));
         }
         Ok(rendered)
     }
 }
 
 /// Which of an editor's stand-in backends answers the tool API: the one the
-/// draft on show runs on, or the copy a check's render runs on.
+/// draft on show runs on, or the one a check's render runs on.
 #[derive(Clone, Copy, Debug)]
 pub enum OfDraft {
     Shown,
