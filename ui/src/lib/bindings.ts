@@ -165,16 +165,15 @@ export const commands = {
 	 *  tool made it.
 	 */
 	toolCall: (origin: CallOrigin, method: string, args: Value[], options?: InvokeOptions) => __TAURI_INVOKE<Value>("tool_call", { origin, method, args }, options),
-	/**  The person decided what the call was paused for: it goes on. */
-	resumeBridgedCall: (callId: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("resume_bridged_call", { callId }, options),
-	/**  The person closed what the call was paused for without deciding. */
-	cancelBridgedCall: (callId: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_bridged_call", { callId }, options),
+	/**  Ends the pause that `BridgedCallPaused` told of. */
+	resumeBridgedCall: (pauseId: number, resumedWith: ResumedWith, options?: InvokeOptions) => __TAURI_INVOKE<void>("resume_bridged_call", { pauseId, resumedWith }, options),
 	/**
-	 *  Who answers each definition the tool consumes, as far as the person has
-	 *  decided it.
+	 *  For each definition the tool consumes of which the person has decided
+	 *  something.
 	 */
 	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
-	setBridgedCallPermissions: (caller: string, definition: string, onlyOne: boolean, chosen: string[], notChosen: string[], options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, definition, onlyOne, chosen, notChosen }, options),
+	/**  Keeps what the person decided of the targets they were shown. */
+	setBridgedCallPermissions: (caller: string, definition: string, shown: string[], decision: PermissionsDecision, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, definition, shown, decision }, options),
 	/**
 	 *  Answers `WhereInToolAsked` from the page of the tool on screen, with
 	 *  where in the tool it is.
@@ -220,18 +219,15 @@ export type Begun = {
 	opening: string,
 };
 
-/**
- *  The window ends the pause with `resume_bridged_call` or
- *  `cancel_bridged_call`.
- */
+/**  The interface ends the pause with `resume_bridged_call`. */
 export type BridgedCallPaused = {
-	callId: number,
+	pauseId: number,
 	pausedFor: PausedFor,
 };
 
 /**
  *  Who can answer a definition that `caller` calls, and what the person has
- *  said of each.
+ *  decided of each.
  */
 export type BridgedCallPermissions = {
 	caller: string,
@@ -242,10 +238,11 @@ export type BridgedCallPermissions = {
 	/**  Whether it may change or delete what is there, not only add to it. */
 	destructive: boolean,
 	targets: Target[],
-	/**  `callOne`: of those granted, only the preferred answers. */
-	onlyOne: boolean,
-	/**  Those that answer as things are. */
-	answering: string[],
+	/**
+	 *  The one that answers when only one should. It may be one that can't
+	 *  any more.
+	 */
+	preferred: string | null,
 };
 
 /**
@@ -433,14 +430,26 @@ export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: ne
 /**  Why a call waits for the person, in the middle of it. */
 export type PausedFor = 
 /**
- *  Which tools may answer. Said with `set_bridged_call_permissions`, before
- *  saying yes.
+ *  Which tools may answer: kept with `set_bridged_call_permissions`
+ *  before the call resumes.
  */
-{ kind: "decidePermissions"; permissions: BridgedCallPermissions } | 
+{ kind: "decidePermissions"; permissions: BridgedCallPermissions; whoAnswers: WhoAnswers; 
+/**  Those that would, as things are. */
+targetsThatAnswer: string[] } | 
 /**  Whether `target` may do this now. */
 { kind: "confirmChange"; title: string; target: string };
 
 export type Permission = "granted" | "denied";
+
+/**  What the person decides of the targets they are shown. */
+export type PermissionsDecision = 
+/**  These are granted and the others denied. */
+{ kind: "grant"; targets: string[]; preferred: string | null } | 
+/**
+ *  This one answers when only one should. It takes no permission from
+ *  those that have it.
+ */
+{ kind: "prefer"; target: string };
 
 /**  What the page showed once it had loaded and settled. */
 export type RenderReport = {
@@ -461,6 +470,11 @@ export type RenderReport = {
 
 /**  Where a change request stands. */
 export type RequestState = "waiting" | "accepted" | "declined";
+
+/**  What a paused call goes on with. */
+export type ResumedWith = "permissionsDecided" | "changeConfirmed" | "changeRefused" | 
+/**  They closed it, or left. */
+"nothingDecided";
 
 export type ShownDraft = {
 	name: string,
@@ -538,6 +552,13 @@ export type WhereInToolAsked = {
 	asked: number,
 	toolId: string,
 };
+
+/**  Of the targets granted. */
+export type WhoAnswers = 
+/**  To `callOne`. */
+"thePreferred" | 
+/**  To `callAll`. */
+"allGranted";
 
 export type WrittenOp = {
 	author: string,

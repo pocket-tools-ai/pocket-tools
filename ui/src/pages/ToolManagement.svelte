@@ -19,7 +19,7 @@
 	} from 'framework7-svelte';
 
 	import MdiIcon from '../lib/MdiIcon.svelte';
-	import { decidePermissions } from '../lib/BridgedCallSheet.svelte';
+	import { grantedOf, managePermissions } from '../lib/BridgedCallSheet.svelte';
 	import {
 		type ChangeRequestInfo,
 		type BridgedCallPermissions,
@@ -92,8 +92,8 @@
 			: [],
 	);
 
-	function whoAnswers({ answering }: BridgedCallPermissions) {
-		const names = answering.map(
+	function namesOfGranted(permissions: BridgedCallPermissions) {
+		const names = grantedOf(permissions).map(
 			id => installed.data?.find(it => it.id === id)?.name,
 		);
 		return names.join(', ') || m.bridged_calls_nobody();
@@ -209,9 +209,9 @@
 					<ListItem
 						link="#"
 						title={permissions.title}
-						text={whoAnswers(permissions)}
+						text={namesOfGranted(permissions)}
 						data-testid="tool-manage-bridged-call"
-						onClick={() => decidePermissions(permissions)}
+						onClick={() => managePermissions(permissions)}
 					/>
 				{/each}
 			</List>

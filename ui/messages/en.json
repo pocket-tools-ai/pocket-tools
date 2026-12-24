@@ -138,6 +138,7 @@
 	"bridged_call_refuse": "Don't allow",
 	"bridged_call_leave_as_it_was": "Leave it as it was",
 	"bridged_call_save": "Save",
+	"bridged_call_preferred": "When only one should answer",
 	"bridged_call_confirm_title": "Allow it now?",
 	"bridged_call_confirm": "“{title}” may change or delete things in {target}.",
 	"bridged_calls_title": "Permissions",

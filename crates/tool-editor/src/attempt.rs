@@ -11,7 +11,7 @@ use crate::{
     draft::{Began, Draft},
     merge::Conflict,
     naming::{Naming, renamed},
-    other_tools::{self, OtherTools},
+    other_tool_drafts::{self, OtherToolDrafts},
     render::PageShown,
     templates::{self, Template},
     text::{self, OwnPath, TextError},
@@ -72,7 +72,7 @@ pub enum AttemptError {
 pub struct Attempt {
     mode: Mode,
     files: ToolBundle,
-    others: OtherTools,
+    others: OtherToolDrafts,
     /// What the draft was called when the request began.
     was_called: String,
     /// Nothing changed since the check last passed, or since the request
@@ -199,7 +199,7 @@ impl Attempt {
 
     /// The person's other tools, with what each can be asked.
     pub fn list_tools(&self) -> String {
-        other_tools::listing(&self.others)
+        other_tool_drafts::listing(&self.others)
     }
 
     /// The files of the tool being edited, or of `other`.
@@ -274,7 +274,7 @@ impl Attempt {
         change: impl FnOnce(&ToolBundle, &OwnPath) -> Result<ToolBundle, TextError>,
     ) -> Result<(), AttemptError> {
         self.changes()?;
-        if other.is_some() && !other_tools::may_change(path) {
+        if other.is_some() && !other_tool_drafts::may_change(path) {
             return Err(AttemptError::NotFromHere(path.to_string()));
         }
         let changed = change(&*self.files_of(other)?, &OwnPath::parse(path)?)?;
@@ -301,7 +301,7 @@ impl Attempt {
         &self.files
     }
 
-    pub fn others(&self) -> &OtherTools {
+    pub fn others(&self) -> &OtherToolDrafts {
         &self.others
     }
 

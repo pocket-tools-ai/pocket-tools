@@ -420,7 +420,7 @@ fn every_template_passes_the_check_a_tool_must_pass() {
 mod other_tools {
     use serde_json::json;
     use tool::testing::definition;
-    use tool_editor::OtherTool;
+    use tool_editor::OtherToolDraft;
 
     use super::*;
 
@@ -431,7 +431,7 @@ mod other_tools {
         let list = shopping_list();
         let summary = TestTool::new().name("Resum").compile();
         let draft =
-            Draft::of(Arc::new(summary)).with_others(vec![OtherTool::new(list.clone(), true)]);
+            Draft::of(Arc::new(summary)).with_others(vec![OtherToolDraft::new(list.clone(), true)]);
         let (mut attempt, _) = change(&draft, "connecta-la");
         let asked = definition("items", json!({ "readOnlyHint": true }));
         attempt
@@ -473,6 +473,6 @@ mod other_tools {
         let shown = shown.split("```").next().unwrap();
         let shown: Value = serde_json::from_str(shown).unwrap();
         let tool = TestTool::new().consumes("planned-meals", &shown).compile();
-        assert_eq!(tool.consumed().len(), 1);
+        assert_eq!(tool.consumed_definitions().len(), 1);
     }
 }

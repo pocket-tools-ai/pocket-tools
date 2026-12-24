@@ -16,14 +16,14 @@ use std::{
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
-use tool::api::{Call, OtherToolsCall};
+use tool::api::{CallToOtherTools, NodeCall};
 use tool::{
     BundleHash, NetworkId, OpHash, Problem, Tool, ToolBundle,
     api::{Access, Member},
 };
 use tool_editor::{
-    Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, OtherTool, Request, StandIn,
-    StandInError, blank,
+    Answered, Attempt, AttemptError, Conflict, Draft, INSTRUCTIONS, OtherToolDraft, Request,
+    StandIn, StandInError, blank,
 };
 use tool_store::Database;
 
@@ -285,7 +285,10 @@ async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
 
 /// The person's tools but the one that is edited. One whose files no
 /// longer make a tool has nothing to connect to.
-async fn other_tools(tools: &Tools, edited: NetworkId) -> Result<Vec<OtherTool>, EditorsError> {
+async fn other_tools(
+    tools: &Tools,
+    edited: NetworkId,
+) -> Result<Vec<OtherToolDraft>, EditorsError> {
     let mut others = Vec::new();
     for record in tools.recorded() {
         if record.network_id == edited {
@@ -293,7 +296,7 @@ async fn other_tools(tools: &Tools, edited: NetworkId) -> Result<Vec<OtherTool>,
         }
         if let Ok(tool) = tools.get(record.network_id).await {
             let is_mine = tools.is_author(&tool)?;
-            others.push(OtherTool::new(tool, is_mine));
+            others.push(OtherToolDraft::new(tool, is_mine));
         }
     }
     Ok(others)
@@ -720,22 +723,22 @@ impl Editors {
         Ok(trying.await??)
     }
 
-    /// Answers what the draft calls on other tools, which are never the
+    /// What the draft gets for calling other tools, which are never the
     /// person's.
-    pub async fn answer_other_tools(
+    pub async fn call_made_up_tool(
         &self,
         editor_id: &str,
         stand_in: OfDraft,
-        call: &OtherToolsCall,
+        call: &CallToOtherTools,
     ) -> Result<Value, EditorsError> {
         let session = self.session(editor_id)?;
         let answered = match stand_in {
-            OfDraft::Shown => session.backend.lock().await.answer_other_tools(call),
+            OfDraft::Shown => session.backend.lock().await.call_made_up_tool(call),
             OfDraft::Rendered => {
                 let attempting = session.attempting()?;
                 let rendered = session.rendered(&attempting).await?;
                 let (_, stand_in) = rendered.as_ref().expect("it was just made");
-                stand_in.answer_other_tools(call)
+                stand_in.call_made_up_tool(call)
             }
         };
         answered.map_err(EditorsError::Refused)
@@ -747,7 +750,7 @@ impl Editors {
         &self,
         editor_id: &str,
         stand_in: OfDraft,
-        call: Call,
+        call: NodeCall,
     ) -> Result<Answered, EditorsError> {
         let session = self.session(editor_id)?;
         let answered = match stand_in {

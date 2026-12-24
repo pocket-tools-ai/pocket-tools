@@ -12,7 +12,7 @@ use tool_fuzzer::{
 
 use crate::{
     draft::Began,
-    other_tools::{OtherTool, OtherTools},
+    other_tool_drafts::{OtherToolDraft, OtherToolDrafts},
     render::{PageFinding, PageShown},
 };
 
@@ -46,7 +46,7 @@ impl CheckReport {
 pub(crate) async fn check(
     files: &ToolBundle,
     began: &Began,
-    others: &OtherTools,
+    others: &OtherToolDrafts,
     page: PageShown,
 ) -> CheckReport {
     let next = began.next_version(files.clone());
@@ -69,7 +69,7 @@ pub(crate) async fn check(
 }
 
 /// Those of the other tools it changed, which must work too.
-fn problems_of_changed(others: &OtherTools) -> Vec<Finding> {
+fn problems_of_changed(others: &OtherToolDrafts) -> Vec<Finding> {
     let mut problems = Vec::new();
     for (tool_id, other) in others.changed() {
         for problem in report::check(other.next_version(), CHECK_SEED).problems {
@@ -83,16 +83,19 @@ fn problems_of_changed(others: &OtherTools) -> Vec<Finding> {
 }
 
 /// Two definitions a word apart never meet, and nothing else says so.
-fn consumed_nobody_answers(next: ToolBundle, others: &OtherTools) -> Vec<Finding> {
+fn consumed_nobody_answers(next: ToolBundle, others: &OtherToolDrafts) -> Vec<Finding> {
     let Ok(tool) = next.compile() else {
         return Vec::new();
     };
-    let others: Vec<_> = others.all().filter_map(OtherTool::compiled).collect();
-    let unanswered = tool.consumed().iter().filter(|(_, definition)| {
-        !others
-            .iter()
-            .any(|other| other.call_handler(&definition.hash).is_some())
-    });
+    let others: Vec<_> = others.all().filter_map(OtherToolDraft::compiled).collect();
+    let unanswered = tool
+        .consumed_definitions()
+        .iter()
+        .filter(|(_, definition)| {
+            !others
+                .iter()
+                .any(|other| other.call_handler(&definition.hash).is_some())
+        });
     unanswered
         .map(|(name, _)| {
             Finding::new(

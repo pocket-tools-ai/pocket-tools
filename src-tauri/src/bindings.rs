@@ -53,7 +53,6 @@ pub fn typed() -> Builder<Wry> {
             commands::data::close_tool,
             commands::data::tool_call,
             commands::bridged_calls::resume_bridged_call,
-            commands::bridged_calls::cancel_bridged_call,
             commands::bridged_calls::get_bridged_call_permissions,
             commands::bridged_calls::set_bridged_call_permissions,
             commands::notifications::here_in_tool,

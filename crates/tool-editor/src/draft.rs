@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
 
-use crate::{OtherTool, naming::renamed, other_tools::OtherTools, templates};
+use crate::{OtherToolDraft, naming::renamed, other_tool_drafts::OtherToolDrafts, templates};
 
 pub(crate) fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
@@ -55,7 +55,7 @@ pub struct Draft {
     // a version.
     files: ToolBundle,
     /// What was changed in the person's other tools, to connect them.
-    pub(crate) others: OtherTools,
+    pub(crate) others: OtherToolDrafts,
     /// Until it is renamed or changed, the first change names it too.
     placeholder_name: bool,
 }
@@ -76,7 +76,7 @@ impl Draft {
         Draft {
             files: own_files(began.tool().bundle()),
             began,
-            others: OtherTools::default(),
+            others: OtherToolDrafts::default(),
             placeholder_name: false,
         }
     }
@@ -104,13 +104,13 @@ impl Draft {
         self.began.tool().network_id()
     }
 
-    pub fn others(&self) -> &OtherTools {
+    pub fn others(&self) -> &OtherToolDrafts {
         &self.others
     }
 
     /// The person's other tools, as they are now: what the next request can
     /// see and change.
-    pub fn with_others(mut self, on_this_device: Vec<OtherTool>) -> Self {
+    pub fn with_others(mut self, on_this_device: Vec<OtherToolDraft>) -> Self {
         self.others.refresh(on_this_device);
         self
     }
@@ -149,7 +149,7 @@ impl Draft {
 
     /// What a request that finished left of the draft. Says whether it is
     /// other than before.
-    pub(crate) fn becomes(&mut self, files: ToolBundle, others: OtherTools) -> bool {
+    pub(crate) fn becomes(&mut self, files: ToolBundle, others: OtherToolDrafts) -> bool {
         self.others = others;
         let changed = files != self.files;
         if changed {

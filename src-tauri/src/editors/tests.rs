@@ -6,9 +6,9 @@
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tool::api::OtherToolsCall;
 use tool::{
     HISTORY_DIR, NetworkId,
+    api::{ApiCall, CallToOtherTools},
     testing::{TestTool, definition},
 };
 use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
@@ -28,7 +28,10 @@ impl Editors {
         method: &str,
         args: &[Value],
     ) -> Result<Value, EditorsError> {
-        let call = tool::api::Call::parse(method, args).map_err(EditorsError::Refused)?;
+        let call = match ApiCall::parse(method, args).map_err(EditorsError::Refused)? {
+            ApiCall::ToNode(call) => call,
+            ApiCall::ToOtherTools(_) => panic!("{method} is not for the node"),
+        };
         Ok(self.answer(editor_id, stand_in, call).await?.value)
     }
 
@@ -782,11 +785,11 @@ async fn connect(attempt: &mut Attempt, list: NetworkId) -> Result<(), AttemptEr
 }
 
 async fn items_of_others(editors: &Editors, editor: &str, stand_in: OfDraft) -> Value {
-    let call = OtherToolsCall::CallAll {
+    let call = CallToOtherTools::CallAll {
         name: "items".to_string(),
         input: json!({}),
     };
-    let answers = editors.answer_other_tools(editor, stand_in, &call).await;
+    let answers = editors.call_made_up_tool(editor, stand_in, &call).await;
     answers.unwrap()[0]["output"].clone()
 }
 
@@ -845,7 +848,16 @@ async fn two_tools_are_connected_from_the_one_that_calls() {
         marta.tools.get(compra).await.unwrap().call_handlers().len(),
         1
     );
-    assert_eq!(marta.tools.get(summary).await.unwrap().consumed().len(), 1);
+    assert_eq!(
+        marta
+            .tools
+            .get(summary)
+            .await
+            .unwrap()
+            .consumed_definitions()
+            .len(),
+        1
+    );
     marta.close().await;
 }
 

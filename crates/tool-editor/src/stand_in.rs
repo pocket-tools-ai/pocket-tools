@@ -14,8 +14,11 @@ use std::{cell::RefCell, collections::HashMap, sync::Arc};
 use serde_json::{Value, json};
 use tool::{
     Author, BlobHash, NetworkId, Op, OpHash, Tool, TopicId,
-    api::{Access, Call, HostCall, Member, NotStoredForPrivateTopic, OtherToolsCall},
-    mcp::{CallError, CallHandler, execute_call},
+    api::{
+        Access, AnswerFromTool, AnsweringTool, CallOutcome, CallToOtherTools, HostCall, Member,
+        NodeCall, NotStoredForPrivateTopic,
+    },
+    mcp::{CallError, CallHandler},
 };
 use tool_node::NodeEvent;
 use tool_store::{
@@ -196,31 +199,37 @@ impl StandIn {
         Ok(self.members.entry(*topic_id).or_default())
     }
 
-    /// Answers what the draft calls on other tools as one made-up tool would:
+    /// What the draft gets for calling other tools, as one made-up tool answers:
     /// none of the person's data in the others comes into an editor, where
     /// the coding model could get to see it.
-    pub fn answer_other_tools(&self, call: &OtherToolsCall) -> Result<Value, String> {
+    pub fn call_made_up_tool(&self, call: &CallToOtherTools) -> Result<Value, String> {
         let definition = self.tool().definition_called(call)?;
-        let (OtherToolsCall::CallOne { input, .. } | OtherToolsCall::CallAll { input, .. }) = call;
+        let (CallToOtherTools::CallOne { input, .. } | CallToOtherTools::CallAll { input, .. }) =
+            call;
         definition
             .input
             .check(input)
             .map_err(|mismatch| CallError::Input(mismatch).to_string())?;
         let output = tool_fuzzer::example_of(&definition.output)
             .ok_or("its outputSchema allows nothing that can be made up: give it examples")?;
-        let made_up = NetworkId::of(b"made-up tool");
-        let answer = json!({ "tool": { "id": made_up, "name": "Exemple" }, "output": output });
+        let answer = AnswerFromTool {
+            tool: AnsweringTool {
+                id: NetworkId::of(b"made-up tool"),
+                name: "Exemple".to_string(),
+            },
+            outcome: CallOutcome::Output(output),
+        };
         Ok(match call {
-            OtherToolsCall::CallOne { .. } => answer,
-            OtherToolsCall::CallAll { .. } => json!([answer]),
+            CallToOtherTools::CallOne { .. } => json!(answer),
+            CallToOtherTools::CallAll { .. } => json!([answer]),
         })
     }
 
     /// Answers a call the draft makes through the tool API.
-    pub fn answer(&mut self, call: Call) -> Result<Answered, StandInError> {
+    pub fn answer(&mut self, call: NodeCall) -> Result<Answered, StandInError> {
         let mut heard = self.store.events();
         let members_of = match &call {
-            Call::Host(
+            NodeCall::Host(
                 HostCall::AddMember { topic_id, .. } | HostCall::RemoveMember { topic_id, .. },
             ) => Some(*topic_id),
             _ => None,
@@ -236,26 +245,25 @@ impl StandIn {
     /// Runs the code of `handler` on what is here, and gives its output.
     pub fn try_call(self, handler: &CallHandler, input: &Value) -> Result<Value, StandInError> {
         let stand_in = RefCell::new(self);
-        let answer = |call| {
+        let node = |call: NodeCall| {
             let answered = stand_in.borrow_mut().answer_now(call);
             answered.map_err(|error| error.to_string())
         };
-        let answer_other_tools = |call: OtherToolsCall| stand_in.borrow().answer_other_tools(&call);
-        let (output, create_operations) =
-            execute_call(handler, input, &answer, &answer_other_tools)
-                .map_err(|error| StandInError::Refused(error.to_string()))?;
-        for create_operation in create_operations {
-            stand_in
-                .borrow_mut()
-                .answer_now(Call::Host(create_operation))?;
+        let other_tools = |call: CallToOtherTools| stand_in.borrow().call_made_up_tool(&call);
+        let executed = handler
+            .execute(input, &node, &other_tools)
+            .map_err(|error| StandInError::Refused(error.to_string()))?;
+        for operation in executed.operations_to_create {
+            let create_operation = NodeCall::Host(operation.into());
+            stand_in.borrow_mut().answer_now(create_operation)?;
         }
-        Ok(output)
+        Ok(executed.output)
     }
 
-    fn answer_now(&mut self, call: Call) -> Result<Value, StandInError> {
+    fn answer_now(&mut self, call: NodeCall) -> Result<Value, StandInError> {
         let call = match call {
-            Call::Store(call) => return Ok(self.store.answer_store_call(call)?),
-            Call::Host(call) => call,
+            NodeCall::Store(call) => return Ok(self.store.answer_store_call(call)?),
+            NodeCall::Host(call) => call,
         };
         Ok(match call {
             HostCall::Me {} => json!(self.me),

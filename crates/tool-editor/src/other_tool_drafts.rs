@@ -16,15 +16,15 @@ pub(crate) fn may_change(path: &str) -> bool {
 
 /// Another tool of the person's, with what was changed in it here.
 #[derive(Clone)]
-pub struct OtherTool {
+pub struct OtherToolDraft {
     running: Arc<Tool>,
     pub is_mine: bool,
     changed: Option<Arc<ToolBundle>>,
 }
 
-impl OtherTool {
+impl OtherToolDraft {
     pub fn new(running: Arc<Tool>, is_mine: bool) -> Self {
-        OtherTool {
+        OtherToolDraft {
             running,
             is_mine,
             changed: None,
@@ -67,11 +67,11 @@ impl OtherTool {
 }
 
 #[derive(Clone, Default)]
-pub struct OtherTools(BTreeMap<NetworkId, OtherTool>);
+pub struct OtherToolDrafts(BTreeMap<NetworkId, OtherToolDraft>);
 
-impl OtherTools {
+impl OtherToolDrafts {
     /// As they are on this device now, but for those changed here.
-    pub(crate) fn refresh(&mut self, on_this_device: Vec<OtherTool>) {
+    pub(crate) fn refresh(&mut self, on_this_device: Vec<OtherToolDraft>) {
         let mut now: BTreeMap<_, _> = on_this_device
             .into_iter()
             .map(|other| (other.running.network_id(), other))
@@ -84,7 +84,7 @@ impl OtherTools {
         self.0 = now;
     }
 
-    pub(crate) fn get(&self, tool_id: &NetworkId) -> Option<&OtherTool> {
+    pub(crate) fn get(&self, tool_id: &NetworkId) -> Option<&OtherToolDraft> {
         self.0.get(tool_id)
     }
 
@@ -94,11 +94,11 @@ impl OtherTools {
         }
     }
 
-    pub(crate) fn all(&self) -> impl Iterator<Item = &OtherTool> {
+    pub(crate) fn all(&self) -> impl Iterator<Item = &OtherToolDraft> {
         self.0.values()
     }
 
-    pub fn changed(&self) -> impl Iterator<Item = (NetworkId, &OtherTool)> {
+    pub fn changed(&self) -> impl Iterator<Item = (NetworkId, &OtherToolDraft)> {
         self.0
             .iter()
             .filter(|(_, other)| other.is_changed())
@@ -111,7 +111,7 @@ impl OtherTools {
 }
 
 /// One line for each, with what it exposes and consumes already.
-pub(crate) fn listing(others: &OtherTools) -> String {
+pub(crate) fn listing(others: &OtherToolDrafts) -> String {
     if others.0.is_empty() {
         return "The person has no other tools.".to_string();
     }
@@ -133,7 +133,7 @@ pub(crate) fn listing(others: &OtherTools) -> String {
                     exposed.definition.description
                 )
             });
-            let consumed = tool.consumed().iter();
+            let consumed = tool.consumed_definitions().iter();
             let consumed = consumed.map(|(name, definition)| {
                 format!(
                     "\n  - consumes consumed-mcp/{name}.json: {}",

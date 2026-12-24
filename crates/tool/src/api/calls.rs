@@ -2,9 +2,9 @@
 //! call a method's name and its arguments as JSON, in the order the tool
 //! gives them. Every call is described here and nowhere else.
 //!
-//! A tool's store answers a `StoreCall`, the same wherever the tool runs. A
-//! `HostCall` takes whoever hosts the tool: its node answers from its
-//! network, a tool editor's stand-in from memory. An `OtherToolsCall` takes
+//! The tool's node answers a `NodeCall`, or a stand-in for it in a tool
+//! editor: a `StoreCall` from the tool's store, the same wherever the tool
+//! runs, and a `HostCall` from its network. A `CallToOtherTools` takes
 //! whoever has the person's other tools.
 
 use base64::Engine;
@@ -117,7 +117,7 @@ pub enum HostCall {
 /// it: each is one tool's. Whoever has them all does.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum OtherToolsCall {
+pub enum CallToOtherTools {
     /// Calls a definition this tool consumes on one of the person's
     /// other tools: `{ tool, output }`.
     CallOne { name: String, input: Value },
@@ -126,37 +126,39 @@ pub enum OtherToolsCall {
     CallAll { name: String, input: Value },
 }
 
-/// A call a tool makes through the tool API for something of its own.
+/// What a tool calls on its own node.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Call {
+pub enum NodeCall {
     Store(StoreCall),
     Host(HostCall),
 }
 
-impl Call {
+/// Any call a tool can make through the tool API.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ApiCall {
+    ToNode(NodeCall),
+    ToOtherTools(CallToOtherTools),
+}
+
+impl ApiCall {
     /// The call as the tool made it. One the API has not got, or with
     /// arguments it doesn't take, is refused here.
-    pub fn parse(method: &str, args: &[Value]) -> Result<Call, String> {
+    pub fn parse(method: &str, args: &[Value]) -> Result<ApiCall, String> {
         match method {
+            "callOne" | "callAll" => read(method, args).map(ApiCall::ToOtherTools),
             "listTopics" | "allLogsForTopic" | "getLog" | "getLogByTimestamp" => {
-                read(method, args).map(Call::Store)
+                read(method, args).map(|call| ApiCall::ToNode(NodeCall::Store(call)))
             }
-            _ => read(method, args).map(Call::Host),
+            _ => read(method, args).map(|call| ApiCall::ToNode(NodeCall::Host(call))),
         }
     }
 }
 
-impl OtherToolsCall {
-    /// Nothing for a method that is not of this kind.
-    pub fn parse(method: &str, args: &[Value]) -> Option<Result<Self, String>> {
-        matches!(method, "callOne" | "callAll").then(|| read(method, args))
-    }
-
-    /// What the tool hears where there are no others.
-    pub fn answered_by_nobody(&self) -> Result<Value, String> {
+impl CallToOtherTools {
+    pub fn result_when_no_tool_answers(&self) -> Result<Value, String> {
         match self {
-            OtherToolsCall::CallOne { .. } => Err("no other tool answers this".to_string()),
-            OtherToolsCall::CallAll { .. } => Ok(json!([])),
+            CallToOtherTools::CallOne { .. } => Err("no other tool answers this".to_string()),
+            CallToOtherTools::CallAll { .. } => Ok(json!([])),
         }
     }
 }
@@ -218,16 +220,16 @@ mod tests {
     fn a_call_is_read_from_its_name_and_its_arguments_in_order() {
         let topic_id: TopicId = TOPIC.parse().unwrap();
         let args = [json!(TOPIC), json!(joans_log()), json!(2), json!(5)];
-        let read = Call::parse("getLog", &args);
+        let read = ApiCall::parse("getLog", &args);
         let expected = StoreCall::GetLog {
             topic_id,
             log_id: joans_log(),
             start: 2,
             end: 5,
         };
-        assert_eq!(read, Ok(Call::Store(expected)));
+        assert_eq!(read, Ok(ApiCall::ToNode(NodeCall::Store(expected))));
 
-        let written = Call::parse(
+        let written = ApiCall::parse(
             "createOperation",
             &[json!(TOPIC), json!("add-item"), Value::Null, json!({})],
         );
@@ -237,25 +239,28 @@ mod tests {
             payload: Value::Null,
             options: CreateOperationOptions::default(),
         };
-        assert_eq!(written, Ok(Call::Host(expected)));
-        assert_eq!(Call::parse("me", &[]), Ok(Call::Host(HostCall::Me {})));
+        assert_eq!(written, Ok(ApiCall::ToNode(NodeCall::Host(expected))));
+        assert_eq!(
+            ApiCall::parse("me", &[]),
+            Ok(ApiCall::ToNode(NodeCall::Host(HostCall::Me {})))
+        );
     }
 
     #[test]
     fn a_bound_left_out_is_open() {
-        let open = Call::parse("getLogByTimestamp", &[json!(TOPIC), json!(joans_log())]);
+        let open = ApiCall::parse("getLogByTimestamp", &[json!(TOPIC), json!(joans_log())]);
         let expected = StoreCall::GetLogByTimestamp {
             topic_id: TOPIC.parse().unwrap(),
             log_id: joans_log(),
             start_timestamp: None,
             end_timestamp: None,
         };
-        assert_eq!(open, Ok(Call::Store(expected)));
+        assert_eq!(open, Ok(ApiCall::ToNode(NodeCall::Store(expected))));
     }
 
     #[test]
     fn a_refused_call_says_what_it_takes_and_which_argument_is_wrong() {
-        let refused = |method: &str, args: &[Value]| Call::parse(method, args).unwrap_err();
+        let refused = |method: &str, args: &[Value]| ApiCall::parse(method, args).unwrap_err();
         let topic = json!(TOPIC);
         let log = json!(joans_log());
 

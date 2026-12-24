@@ -341,7 +341,7 @@ mod mcp {
             .compile();
         let list = TestTool::new().consumes("meals", &planned_meals).compile();
 
-        let consumed = &list.consumed()["meals"];
+        let consumed = &list.consumed_definitions()["meals"];
         let handler = meals.call_handler(&consumed.hash).unwrap();
         assert_eq!(handler.definition, *consumed);
         assert_eq!(list.call_handler(&consumed.hash), None);

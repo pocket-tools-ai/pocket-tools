@@ -3,22 +3,22 @@ mod fixtures;
 use fixtures::open_list;
 use futures::future::BoxFuture;
 use serde_json::{Value, json};
-use tool::api::OtherToolsCall;
+use tool::api::CallToOtherTools;
 use tool::{
     Tool,
     testing::{TestTool, definition},
 };
-use tool_node::{AnswerOtherToolsCalls, Credentials, ToolNode, ToolNodeError, testing::ops_in};
+use tool_node::{Credentials, OtherTools, ToolNode, ToolNodeError, testing::ops_in};
 
 /// Every other tool answers what it was called with.
 struct Echo;
 
-impl AnswerOtherToolsCalls for Echo {
-    fn answer(&self, call: OtherToolsCall) -> BoxFuture<'_, Result<Value, String>> {
+impl OtherTools for Echo {
+    fn call(&self, call: CallToOtherTools) -> BoxFuture<'_, Result<Value, String>> {
         Box::pin(async move {
             match call {
-                OtherToolsCall::CallOne { .. } => call.answered_by_nobody(),
-                OtherToolsCall::CallAll { name, input } => {
+                CallToOtherTools::CallOne { .. } => call.result_when_no_tool_answers(),
+                CallToOtherTools::CallAll { name, input } => {
                     Ok(json!([{ "output": { name: input } }]))
                 }
             }

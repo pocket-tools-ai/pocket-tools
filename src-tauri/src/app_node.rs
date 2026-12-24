@@ -142,12 +142,12 @@ impl Personal {
                     .retain(|(caller, _), _| *caller != network_id);
             }
             PersonalOp::GrantBridgedCallPermission(call) => {
-                let targets = self.decided_permissions_mut(&call);
-                targets.permissions.insert(call.target, Permission::Granted);
+                let decided = self.decided_permissions_mut(&call);
+                decided.permissions.insert(call.target, Permission::Granted);
             }
             PersonalOp::DenyBridgedCallPermission(call) => {
-                let targets = self.decided_permissions_mut(&call);
-                targets.permissions.insert(call.target, Permission::Denied);
+                let decided = self.decided_permissions_mut(&call);
+                decided.permissions.insert(call.target, Permission::Denied);
             }
             PersonalOp::SetPreferredBridgedCallTarget(call) => {
                 self.decided_permissions_mut(&call).preferred = Some(call.target);

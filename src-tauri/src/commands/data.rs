@@ -2,6 +2,8 @@
 //! tool's network or, for a tool editor's draft, from the editor's stand-in
 //! backend. Which calls there are is `tool::api`'s to say.
 
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::{AppHandle, State, WebviewWindow};
@@ -10,7 +12,7 @@ use tauri_specta::Event;
 use super::CommandError;
 use tool::{
     NetworkId,
-    api::{Call, NewOperations, OtherToolsCall},
+    api::{ApiCall, NewOperations},
 };
 use tool_editor::Answered;
 use tool_node::{EphemeralMessage, NodeEvent, TopicId};
@@ -18,8 +20,7 @@ use tool_store::StoreEvent;
 
 use crate::{
     editors::{Editors, OfDraft},
-    paused_bridged_calls::caller_window,
-    tools::{Caller, Tools},
+    tools::{CallingTool, Tools},
 };
 
 /// Where a call comes from: those of an open tool, of the draft on show in a
@@ -65,28 +66,31 @@ pub async fn tool_call(
     method: String,
     args: Vec<Value>,
 ) -> Result<Value, CommandError> {
-    if let Some(call) = OtherToolsCall::parse(&method, &args) {
-        let call = call.map_err(|why| CommandError::from(why.as_str()))?;
-        let (editor_id, stand_in) = match &origin {
-            CallOrigin::Tool(tool_id) => {
-                // Only one that is open calls.
-                tools.node(*tool_id).await?;
-                let tool = tools.get(*tool_id).await?;
-                let caller = Caller::page(&tools, tool, caller_window(&window));
-                return caller.call(call).await.map_err(|why| why.as_str().into());
-            }
-            CallOrigin::Editor(editor_id) => (editor_id, OfDraft::Shown),
-            CallOrigin::Render(editor_id) => (editor_id, OfDraft::Rendered),
-        };
-        return Ok(editors
-            .answer_other_tools(editor_id, stand_in, &call)
-            .await?);
-    }
-    let call = Call::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
+    let call = ApiCall::parse(&method, &args).map_err(|why| CommandError::from(why.as_str()))?;
     let (editor_id, stand_in) = match &origin {
-        CallOrigin::Tool(tool_id) => return Ok(tools.node(*tool_id).await?.answer(call).await?),
+        CallOrigin::Tool(tool_id) => {
+            // Only one that is open calls.
+            let node = tools.node(*tool_id).await?;
+            return match call {
+                ApiCall::ToNode(call) => Ok(node.answer(call).await?),
+                ApiCall::ToOtherTools(call) => {
+                    let tool = tools.get(*tool_id).await?;
+                    let calling_tool = CallingTool::from_page(&tools, tool, Arc::new(window));
+                    let answered = calling_tool.call(call).await;
+                    answered.map_err(|why| why.as_str().into())
+                }
+            };
+        }
         CallOrigin::Editor(editor_id) => (editor_id, OfDraft::Shown),
         CallOrigin::Render(editor_id) => (editor_id, OfDraft::Rendered),
+    };
+    let call = match call {
+        ApiCall::ToNode(call) => call,
+        ApiCall::ToOtherTools(call) => {
+            return Ok(editors
+                .call_made_up_tool(editor_id, stand_in, &call)
+                .await?);
+        }
     };
     // Nobody else is in an editor's stand-in backend: what a tool's network
     // tells as it arrives is told here when the draft itself changes it.

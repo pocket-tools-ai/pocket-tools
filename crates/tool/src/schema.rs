@@ -7,7 +7,7 @@ use serde_json::Value;
 #[error("{0}")]
 pub struct SchemaMismatch(pub String);
 
-/// A `schema.json`, compiled once.
+/// A JSON Schema of the tool, compiled once.
 #[derive(Clone)]
 pub struct Schema {
     json: Value,
@@ -37,7 +37,10 @@ impl Schema {
 
     /// As `check`, saying where it does not fit but not what is there, for
     /// what whoever hears of it may not read.
-    pub(crate) fn check_in_private(&self, instance: &Value) -> Result<(), SchemaMismatch> {
+    pub(crate) fn check_without_revealing_values(
+        &self,
+        instance: &Value,
+    ) -> Result<(), SchemaMismatch> {
         self.validator.validate(instance).map_err(|error| {
             SchemaMismatch(format!("{}: {}", error.instance_path(), error.masked()))
         })

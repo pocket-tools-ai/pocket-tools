@@ -16,7 +16,6 @@ pub struct Definition {
     pub input: Schema,
     pub output: Schema,
     annotations: ToolAnnotations,
-    json: Value,
 }
 
 impl Definition {
@@ -36,7 +35,6 @@ impl Definition {
             input: object_schema(&mcp_tool.input_schema, "inputSchema")?,
             output: object_schema(&output, "outputSchema")?,
             annotations: mcp_tool.annotations.unwrap_or_default(),
-            json,
         })
     }
 
@@ -48,10 +46,6 @@ impl Definition {
     /// in MCP, one that doesn't say may.
     pub fn is_destructive(&self) -> bool {
         !self.is_read_only() && self.annotations.is_destructive()
-    }
-
-    pub fn json(&self) -> &Value {
-        &self.json
     }
 }
 

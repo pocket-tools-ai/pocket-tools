@@ -3,7 +3,7 @@ use std::{borrow::Borrow, collections::BTreeMap, fmt};
 use crate::{
     DefinitionHash, Genesis, Icon, Manifest, NetworkId, ProblemKind, RulesHash, Schema, ToolBundle,
     TopicId,
-    api::OtherToolsCall,
+    api::CallToOtherTools,
     mcp::{CallHandler, Definition},
     sandbox::Script,
 };
@@ -288,17 +288,18 @@ impl Tool {
 
     /// What it calls on the person's other tools, by the name its code calls
     /// it by.
-    pub fn consumed(&self) -> &BTreeMap<Name, Definition> {
+    pub fn consumed_definitions(&self) -> &BTreeMap<Name, Definition> {
         &self.consumed
     }
 
     /// The definition that `call` calls; otherwise why it can't.
-    pub fn definition_called(&self, call: &OtherToolsCall) -> Result<&Definition, String> {
-        let (OtherToolsCall::CallOne { name, .. } | OtherToolsCall::CallAll { name, .. }) = call;
+    pub fn definition_called(&self, call: &CallToOtherTools) -> Result<&Definition, String> {
+        let (CallToOtherTools::CallOne { name, .. } | CallToOtherTools::CallAll { name, .. }) =
+            call;
         let Some(definition) = self.consumed.get(name.as_str()) else {
             return Err(format!("there is no consumed-mcp/{name}.json"));
         };
-        if matches!(call, OtherToolsCall::CallAll { .. }) && !definition.is_read_only() {
+        if matches!(call, CallToOtherTools::CallAll { .. }) && !definition.is_read_only() {
             return Err("what writes is called on one tool, with callOne".into());
         }
         Ok(definition)
