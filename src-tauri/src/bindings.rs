@@ -37,7 +37,7 @@ pub fn typed() -> Builder<Wry> {
             commands::editor::attempt_write_file,
             commands::editor::attempt_edit_file,
             commands::editor::attempt_delete_file,
-            commands::editor::attempt_try_call,
+            commands::editor::attempt_try_function,
             commands::editor::attempt_check,
             commands::editor::attempt_is_unchecked,
             commands::editor::attempt_failing_check,

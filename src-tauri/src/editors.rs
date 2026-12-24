@@ -84,8 +84,9 @@ pub struct ShownDraft {
     /// The files a change request being tried and the newest version both
     /// changed, still for the coding agent to bring over.
     pub conflicts: Vec<String>,
-    /// The person's other tools that change with this one, to connect them.
-    pub other_tools: Vec<ChangedTool>,
+    /// The person's other tools that change with this one, for it to call
+    /// their functions.
+    pub changed_tools: Vec<ChangedTool>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
@@ -110,6 +111,15 @@ pub enum Finished {
     Requested,
     /// A change request the author tried: it is the tool's newest version.
     Accepted,
+}
+
+impl From<EditOutcome> for Finished {
+    fn from(outcome: EditOutcome) -> Self {
+        match outcome {
+            EditOutcome::Published => Finished::Published,
+            EditOutcome::Requested => Finished::Requested,
+        }
+    }
 }
 
 /// What the interface asks the coding agent.
@@ -283,25 +293,6 @@ async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
     Ok(Arc::new(tool))
 }
 
-/// The person's tools but the one that is edited. One whose files no
-/// longer make a tool has nothing to connect to.
-async fn other_tools(
-    tools: &Tools,
-    edited: NetworkId,
-) -> Result<Vec<OtherToolDraft>, EditorsError> {
-    let mut others = Vec::new();
-    for record in tools.recorded() {
-        if record.network_id == edited {
-            continue;
-        }
-        if let Ok(tool) = tools.get(record.network_id).await {
-            let is_mine = tools.is_author(&tool)?;
-            others.push(OtherToolDraft::new(tool, is_mine));
-        }
-    }
-    Ok(others)
-}
-
 fn not_trying_a_request() -> EditorsError {
     EditorsError::Refused("this editor is not trying a change request".to_string())
 }
@@ -336,21 +327,21 @@ impl Editors {
                 .collect(),
             _ => Vec::new(),
         };
-        let other_tools: Vec<_> = draft
-            .others()
+        let changed_tools: Vec<_> = draft
+            .other_tools()
             .changed()
-            .map(|(_, other)| ChangedTool {
-                name: other.running().name().to_string(),
-                is_mine: other.is_mine,
+            .map(|other_tool| ChangedTool {
+                name: other_tool.installed().name().to_string(),
+                is_mine: other_tool.is_mine,
             })
             .collect();
         Ok(ShownDraft {
             name: draft.name(),
-            changed: draft.is_changed() || !other_tools.is_empty(),
+            changed: draft.is_changed() || !changed_tools.is_empty(),
             blank: draft.is_blank(),
             files: draft.files().hash(),
             conflicts,
-            other_tools,
+            changed_tools,
         })
     }
 
@@ -504,8 +495,12 @@ impl Editors {
     ) -> Result<Begun, EditorsError> {
         let session = self.session(editor_id)?;
         session.drop_attempt();
-        let others = other_tools(tools, session.tool_id()).await?;
-        let draft = Draft::clone(&locked(&session.draft)).with_others(others);
+        let mut other_tools = Vec::new();
+        for tool in tools.tools_other_than(session.tool_id()).await {
+            let is_mine = tools.is_author(&tool)?;
+            other_tools.push(OtherToolDraft::of(tool, is_mine));
+        }
+        let draft = Draft::clone(&locked(&session.draft)).with_other_tools(other_tools);
         let resolved;
         let request = match (&asked, &session.edits) {
             (Asked::Change { request }, _) => Request::Change(request),
@@ -633,8 +628,8 @@ impl Editors {
         editor_id: &str,
     ) -> Result<Option<Finished>, EditorsError> {
         let session = self.session(editor_id)?;
-        // Those that answer go first: once the tool asks, they can.
-        let others = self.hand_in_others(tools, &session).await?;
+        // They go first: once the tool calls their functions, they have them.
+        let other_tools = self.hand_in_other_tools(tools, &session).await?;
         let draft = locked(&session.draft).clone();
         let finished = match &session.edits {
             Edits::Request { tool_id, tried, .. } => {
@@ -645,15 +640,17 @@ impl Editors {
                 Some(Finished::Accepted)
             }
             // Nothing to hand in, also when changes undid each other.
-            _ if !draft.is_changed() => others,
+            _ if !draft.is_changed() => {
+                let published = other_tools.contains(&EditOutcome::Published);
+                let one_of_them = other_tools.first().copied();
+                let outcome = published.then_some(EditOutcome::Published).or(one_of_them);
+                outcome.map(Finished::from)
+            }
             Edits::New => Some(Finished::Created {
                 tool_id: tools.install_made_here(draft.next_version()).await?,
             }),
             Edits::Own(tool_id) | Edits::Someone(tool_id) => {
-                Some(match tools.edit(*tool_id, draft.files().clone()).await? {
-                    EditOutcome::Published => Finished::Published,
-                    EditOutcome::Requested => Finished::Requested,
-                })
+                Some(tools.edit(*tool_id, draft.files().clone()).await?.into())
             }
         };
         self.discard(editor_id);
@@ -663,61 +660,57 @@ impl Editors {
     /// Hands in what was changed in the person's other tools: a new version
     /// of theirs, a change request for someone else's. One handed in is done
     /// with, if what comes after fails and all of it is tried again.
-    async fn hand_in_others(
+    async fn hand_in_other_tools(
         &self,
         tools: &Tools,
         session: &Session,
-    ) -> Result<Option<Finished>, EditorsError> {
-        let changed: Vec<_> = locked(&session.draft)
-            .others()
+    ) -> Result<Vec<EditOutcome>, EditorsError> {
+        let changed: Vec<OtherToolDraft> = locked(&session.draft)
+            .other_tools()
             .changed()
-            .map(|(tool_id, other)| (tool_id, other.clone()))
+            .cloned()
             .collect();
-        let mut finished = None;
-        for (tool_id, other) in changed {
-            let running = match tools.get(tool_id).await {
-                Ok(running) => running,
-                // Deleted since: there is nothing to connect to.
+        let mut outcomes = Vec::new();
+        for other_tool in changed {
+            let tool_id = other_tool.tool_id();
+            let installed_now = match tools.get(tool_id).await {
+                Ok(tool) => tool,
+                // Deleted since.
                 Err(ToolsError::UnknownTool(_)) => continue,
                 Err(error) => return Err(error.into()),
             };
-            let merged =
-                tool_editor::merge(other.running().bundle(), running.bundle(), &other.files());
+            let merged = other_tool.merge_onto(&installed_now);
             if !merged.conflicts.is_empty() {
                 return Err(EditorsError::Refused(format!(
                     "{} has changed since: ask for it again",
-                    running.name()
+                    installed_now.name()
                 )));
             }
-            let outcome = match tools.edit(tool_id, merged.files).await? {
-                EditOutcome::Published => Finished::Published,
-                EditOutcome::Requested => Finished::Requested,
-            };
-            Arc::make_mut(&mut locked(&session.draft)).handed_in(&tool_id);
-            finished.get_or_insert(outcome);
+            outcomes.push(tools.edit(tool_id, merged.files).await?);
+            Arc::make_mut(&mut locked(&session.draft)).forget_other_tool(&tool_id);
         }
-        Ok(finished)
+        Ok(outcomes)
     }
 
-    /// Runs the code of `functions/<name>/` as the attempt has it, in the tool
-    /// that is edited or in `other`, and gives its output. The coding model
-    /// reads it, so it runs on what the tool's scenarios write.
-    pub async fn try_call(
+    /// Runs the code of `functions/<function_name>/` as the attempt has it, in
+    /// the tool being edited or in `other_tool`, and gives its output. The
+    /// coding model reads it, so it runs on what the tool's scenarios write.
+    pub async fn try_function(
         &self,
         editor_id: &str,
-        other: Option<NetworkId>,
-        name: &str,
+        other_tool: Option<NetworkId>,
+        function_name: &str,
         input: Value,
     ) -> Result<Value, EditorsError> {
         let attempting = self.session(editor_id)?.attempting()?;
-        let next = attempting.attempt.lock().await.next_version(other)?;
+        let next = attempting.attempt.lock().await.next_version(other_tool)?;
         let tool = compiled(next).await?;
-        let Some(function) = tool.functions().get(name).cloned() else {
-            return Err(AttemptError::NoSuchFunction(name.to_string()).into());
+        let Some(function) = tool.functions().get(function_name).cloned() else {
+            return Err(AttemptError::NoSuchFunction(function_name.to_string()).into());
         };
         let trying = off_the_runtime(move || {
             Ok(StandIn::on_scenarios(tool)
-                .and_then(|stand_in| stand_in.try_call(&function, &input)))
+                .and_then(|stand_in| stand_in.try_function(&function, &input)))
         });
         Ok(trying.await??)
     }

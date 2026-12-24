@@ -4,7 +4,7 @@
 //! like, and what is on the screen, are for the model to know.
 
 use serde::Serialize;
-use tool::{ToolBundle, ui_path};
+use tool::{ToolBundle, functions::FunctionDefinition, ui_path};
 use tool_fuzzer::{
     Finding,
     report::{self, Report},
@@ -46,17 +46,19 @@ impl CheckReport {
 pub(crate) async fn check(
     files: &ToolBundle,
     began: &Began,
-    others: &OtherToolDrafts,
+    other_tools: &OtherToolDrafts,
     page: PageShown,
 ) -> CheckReport {
     let next = began.next_version(files.clone());
-    let others = others.clone();
+    let other_tools = other_tools.clone();
     let checked = tokio::task::spawn_blocking(move || {
         let mut report = report::check(next.clone(), CHECK_SEED);
-        report.problems.extend(problems_of_changed(&others));
+        report
+            .problems
+            .extend(problems_of_other_tools(&other_tools));
         report
             .notes
-            .extend(external_functions_nobody_has(next, &others));
+            .extend(external_functions_no_tool_has(next, &other_tools));
         report
     })
     .await;
@@ -71,12 +73,12 @@ pub(crate) async fn check(
 }
 
 /// Those of the other tools it changed, which must work too.
-fn problems_of_changed(others: &OtherToolDrafts) -> Vec<Finding> {
+fn problems_of_other_tools(other_tools: &OtherToolDrafts) -> Vec<Finding> {
     let mut problems = Vec::new();
-    for (tool_id, other) in others.changed() {
-        for problem in report::check(other.next_version(), CHECK_SEED).problems {
+    for other_tool in other_tools.changed() {
+        for problem in report::check(other_tool.next_version(), CHECK_SEED).problems {
             problems.push(Finding {
-                at: format!("{} of the tool {tool_id}", problem.at),
+                at: format!("{} of the tool {}", problem.at, other_tool.tool_id()),
                 ..problem
             });
         }
@@ -84,23 +86,27 @@ fn problems_of_changed(others: &OtherToolDrafts) -> Vec<Finding> {
     problems
 }
 
-/// Two definitions a word apart never meet, and nothing else says so.
-fn external_functions_nobody_has(next: ToolBundle, others: &OtherToolDrafts) -> Vec<Finding> {
+/// Two definitions a word apart are two functions, and nothing else says so.
+fn external_functions_no_tool_has(next: ToolBundle, other_tools: &OtherToolDrafts) -> Vec<Finding> {
     let Ok(tool) = next.compile() else {
         return Vec::new();
     };
-    let others: Vec<_> = others.all().filter_map(OtherToolDraft::compiled).collect();
-    let unanswered = tool.external_functions().iter().filter(|(_, definition)| {
-        !others
-            .iter()
-            .any(|other| other.function(&definition.hash).is_some())
-    });
-    unanswered
+    let other_tools: Vec<_> = other_tools
+        .all()
+        .filter_map(OtherToolDraft::compiled)
+        .collect();
+    let some_tool_has = |definition: &FunctionDefinition| {
+        let mut other_tools = other_tools.iter();
+        other_tools.any(|other_tool| other_tool.function(&definition.hash).is_some())
+    };
+    let external_functions = tool.external_functions().iter();
+    external_functions
+        .filter(|(_, definition)| !some_tool_has(definition))
         .map(|(name, _)| {
             Finding::new(
-                "nobody-answers",
+                "no-tool-has-it",
                 format!("external-functions/{name}.json"),
-                "none of the person's tools answers this: one that does has the same definition, word for word, in its functions/",
+                "none of the person's tools has this function: one that does has the same definition, word for word, in its functions/",
             )
         })
         .collect()

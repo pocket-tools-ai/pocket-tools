@@ -147,7 +147,7 @@
 	"bridged_calls_nobody": "Cap eina",
 	"bridged_calls_hint": "El que aquesta eina demana a les altres. Toca'n una per canviar qui li respon.",
 	"editor_step_other_tools": "Mirant les altres eines…",
-	"editor_step_trying": "Provant-ho amb les teves eines…",
+	"editor_step_trying": "Provant-ho amb dades d'exemple…",
 	"editor_also_changes": "Perquè funcioni, també canvia {names}, per a tothom qui la té.",
 	"editor_also_suggests": "Perquè funcioni, també envia un canvi a qui ha fet {names}. No funcionarà fins que l'accepti."
 }

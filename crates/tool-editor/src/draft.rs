@@ -5,7 +5,11 @@ use std::sync::Arc;
 
 use tool::{NetworkId, Problem, Tool, ToolBundle, is_kept_by_the_app};
 
-use crate::{OtherToolDraft, naming::renamed, other_tool_drafts::OtherToolDrafts, templates};
+use crate::{
+    naming::renamed,
+    other_tool_drafts::{OtherToolDraft, OtherToolDrafts},
+    templates,
+};
 
 pub(crate) fn own_files(files: &ToolBundle) -> ToolBundle {
     let own = files
@@ -54,8 +58,9 @@ pub struct Draft {
     // Never one the app keeps: the app puts those in when the draft becomes
     // a version.
     files: ToolBundle,
-    /// What was changed in the person's other tools, to connect them.
-    pub(crate) others: OtherToolDrafts,
+    /// The person's other tools, with what was changed in them for this one
+    /// to call their functions.
+    pub(crate) other_tools: OtherToolDrafts,
     /// Until it is renamed or changed, the first change names it too.
     placeholder_name: bool,
 }
@@ -76,7 +81,7 @@ impl Draft {
         Draft {
             files: own_files(began.tool().bundle()),
             began,
-            others: OtherToolDrafts::default(),
+            other_tools: OtherToolDrafts::default(),
             placeholder_name: false,
         }
     }
@@ -104,20 +109,20 @@ impl Draft {
         self.began.tool().network_id()
     }
 
-    pub fn others(&self) -> &OtherToolDrafts {
-        &self.others
+    pub fn other_tools(&self) -> &OtherToolDrafts {
+        &self.other_tools
     }
 
-    /// The person's other tools, as they are now: what the next request can
-    /// see and change.
-    pub fn with_others(mut self, on_this_device: Vec<OtherToolDraft>) -> Self {
-        self.others.refresh(on_this_device);
+    /// Takes the person's other tools as they are on this device now, for the
+    /// next request to see and change. What was changed in them stays.
+    pub fn with_other_tools(mut self, unchanged: Vec<OtherToolDraft>) -> Self {
+        self.other_tools.update_to(unchanged);
         self
     }
 
-    /// What was changed in it is its next version now, or on its way.
-    pub fn handed_in(&mut self, other: &NetworkId) {
-        self.others.remove(other);
+    /// For when what was changed in it is its next version, or on its way.
+    pub fn forget_other_tool(&mut self, tool_id: &NetworkId) {
+        self.other_tools.remove(tool_id);
     }
 
     /// The draft as the version the tool would have next, with what the
@@ -149,8 +154,8 @@ impl Draft {
 
     /// What a request that finished left of the draft. Says whether it is
     /// other than before.
-    pub(crate) fn becomes(&mut self, files: ToolBundle, others: OtherToolDrafts) -> bool {
-        self.others = others;
+    pub(crate) fn becomes(&mut self, files: ToolBundle, other_tools: OtherToolDrafts) -> bool {
+        self.other_tools = other_tools;
         let changed = files != self.files;
         if changed {
             self.files = files;

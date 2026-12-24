@@ -116,21 +116,15 @@ impl Tools {
     ) -> BridgedCallPermissions {
         let caller_id = caller.network_id();
         let decided = self.decided_permissions(caller_id, definition.hash);
-        let mut targets = Vec::new();
-        for record in self.recorded() {
-            let tool_id = record.network_id;
-            if tool_id == caller_id {
-                continue;
-            }
-            // One whose files no longer make a tool has no functions.
-            let tool = self.get(tool_id).await;
-            if tool.is_ok_and(|tool| tool.function(&definition.hash).is_some()) {
-                targets.push(Target {
-                    tool_id,
-                    permission: decided.permissions.get(&tool_id).copied(),
-                });
-            }
-        }
+        let other_tools = self.tools_other_than(caller_id).await;
+        let targets: Vec<Target> = other_tools
+            .iter()
+            .filter(|tool| tool.function(&definition.hash).is_some())
+            .map(|tool| Target {
+                tool_id: tool.network_id(),
+                permission: decided.permissions.get(&tool.network_id()).copied(),
+            })
+            .collect();
         BridgedCallPermissions {
             caller: caller_id,
             caller_name: caller.name().to_string(),

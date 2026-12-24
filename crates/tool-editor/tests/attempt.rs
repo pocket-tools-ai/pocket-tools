@@ -426,23 +426,24 @@ mod other_tools {
 
     const SCRIPT: &str = "export function call() { return {}; }";
 
-    /// A tool that asks what the list does not answer yet.
-    async fn check_of(answered: Value) -> Value {
+    /// Checks a tool that calls `items` of the list, which gets a function
+    /// with `definition_there`.
+    async fn check_of(definition_there: Value) -> Value {
         let list = shopping_list();
         let summary = TestTool::new().name("Resum").compile();
-        let draft =
-            Draft::of(Arc::new(summary)).with_others(vec![OtherToolDraft::new(list.clone(), true)]);
-        let (mut attempt, _) = change(&draft, "connecta-la");
-        let asked = definition("items", json!({ "readOnlyHint": true }));
+        let draft = Draft::of(Arc::new(summary))
+            .with_other_tools(vec![OtherToolDraft::of(list.clone(), true)]);
+        let (mut attempt, _) = change(&draft, "mostra què hi ha a la llista");
+        let called = definition("items", json!({ "readOnlyHint": true }));
         attempt
-            .write_file(None, "external-functions/items.json", &asked.to_string())
+            .write_file(None, "external-functions/items.json", &called.to_string())
             .unwrap();
         let list = Some(list.network_id());
         attempt
             .write_file(
                 list,
                 "functions/items/definition.json",
-                &answered.to_string(),
+                &definition_there.to_string(),
             )
             .unwrap();
         attempt
@@ -452,15 +453,15 @@ mod other_tools {
     }
 
     #[tokio::test]
-    async fn a_question_none_answers_is_noted() {
+    async fn an_external_function_no_tool_has_is_noted() {
         let same = check_of(definition("items", json!({ "readOnlyHint": true }))).await;
         assert_eq!(same["valid"], true);
-        assert!(!same["notes"].to_string().contains("nobody-answers"));
+        assert!(!same["notes"].to_string().contains("no-tool-has-it"));
 
         let another = check_of(definition("items", json!({}))).await;
         assert_eq!(another["valid"], true);
         let notes = another["notes"].to_string();
-        assert!(notes.contains("nobody-answers"), "{notes}");
+        assert!(notes.contains("no-tool-has-it"), "{notes}");
     }
 
     #[tokio::test]

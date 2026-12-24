@@ -60,10 +60,6 @@ const toolProperty = {
 		"The id of another of the person's tools, as list_tools gives it. Leave it out for the tool you are changing.",
 };
 
-interface InTool {
-	tool?: string;
-}
-
 // What the model gave a tool, as its schema says: the app refuses anything
 // else.
 const given = <Input>(input: unknown) => input as Input;
@@ -110,7 +106,10 @@ export function attemptTools(editorId: string) {
 			inputSchema: { type: 'object', properties: { tool: toolProperty } },
 		}).server(input =>
 			told(
-				commands.attemptListFiles(editorId, given<InTool>(input).tool || null),
+				commands.attemptListFiles(
+					editorId,
+					given<{ tool?: string }>(input).tool || null,
+				),
 			),
 		),
 		toolDefinition({
@@ -127,7 +126,7 @@ export function attemptTools(editorId: string) {
 				required: ['path'],
 			},
 		}).server(input => {
-			const { path, tool } = given<{ path: string } & InTool>(input);
+			const { path, tool } = given<{ path: string; tool?: string }>(input);
 			return told(commands.attemptReadFile(editorId, tool || null, path));
 		}),
 		...onTheWeb(),
@@ -161,9 +160,11 @@ export function attemptTools(editorId: string) {
 				required: ['path', 'contents'],
 			},
 		}).server(async input => {
-			const { path, contents, tool } = given<
-				{ path: string; contents: string } & InTool
-			>(input);
+			const { path, contents, tool } = given<{
+				path: string;
+				contents: string;
+				tool?: string;
+			}>(input);
 			await told(
 				commands.attemptWriteFile(editorId, tool || null, path, contents),
 			);
@@ -187,9 +188,12 @@ export function attemptTools(editorId: string) {
 				required: ['path', 'old', 'new'],
 			},
 		}).server(async input => {
-			const edit = given<{ path: string; old: string; new: string } & InTool>(
-				input,
-			);
+			const edit = given<{
+				path: string;
+				old: string;
+				new: string;
+				tool?: string;
+			}>(input);
 			await told(
 				commands.attemptEditFile(
 					editorId,
@@ -213,14 +217,14 @@ export function attemptTools(editorId: string) {
 				required: ['path'],
 			},
 		}).server(async input => {
-			const { path, tool } = given<{ path: string } & InTool>(input);
+			const { path, tool } = given<{ path: string; tool?: string }>(input);
 			await told(commands.attemptDeleteFile(editorId, tool || null, path));
 			return 'done';
 		}),
 		toolDefinition({
-			name: 'try_call',
+			name: 'try_function',
 			description:
-				"Runs the code of a functions/<name>/ with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. What it calls on other tools gets the example of the output schema.",
+				"Runs the code of a functions/<name>/ with an input, on what the tool's scenarios.json writes and never on the person's data, and answers its output, or why it failed. What it writes is checked and thrown away. The external functions it calls give the example of their output schema.",
 			inputSchema: {
 				type: 'object',
 				properties: {
@@ -237,9 +241,11 @@ export function attemptTools(editorId: string) {
 				required: ['name', 'input'],
 			},
 		}).server(input => {
-			const trying = given<{ name: string; input: Value } & InTool>(input);
+			const trying = given<{ name: string; input: Value; tool?: string }>(
+				input,
+			);
 			return told(
-				commands.attemptTryCall(
+				commands.attemptTryFunction(
 					editorId,
 					trying.tool || null,
 					trying.name,
@@ -283,7 +289,7 @@ export function stepOf(name: string, input: Record<string, unknown>): string {
 	switch (name) {
 		case 'list_tools':
 			return m.editor_step_other_tools();
-		case 'try_call':
+		case 'try_function':
 			return m.editor_step_trying();
 		case 'list_files':
 			return m.editor_step_listing();

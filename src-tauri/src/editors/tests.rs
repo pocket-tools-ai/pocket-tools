@@ -773,9 +773,9 @@ const LISTS_ITEMS: &str = "export function call(input, ctx) {
     return { items };
 }";
 
-/// What the coding agent does for "show here what is in my list": asks it
-/// from the tool that is edited, and has the list answer.
-async fn connect(attempt: &mut Attempt, list: NetworkId) -> Result<(), AttemptError> {
+/// What the coding agent does for "show here what is in my list": gives the
+/// list a function, and the tool being edited the same as an external one.
+async fn call_the_list(attempt: &mut Attempt, list: NetworkId) -> Result<(), AttemptError> {
     let mut items = definition("items", json!({ "readOnlyHint": true }));
     items["outputSchema"]["examples"] = json!([{ "items": ["oli"] }]);
     let items = items.to_string();
@@ -784,7 +784,7 @@ async fn connect(attempt: &mut Attempt, list: NetworkId) -> Result<(), AttemptEr
     attempt.write_file(Some(list), "functions/items/index.js", LISTS_ITEMS)
 }
 
-async fn items_of_others(editors: &Editors, editor: &str, stand_in: OfDraft) -> Value {
+async fn items_of_other_tools(editors: &Editors, editor: &str, stand_in: OfDraft) -> Value {
     let call = CallToOtherTools::CallAll {
         name: "items".to_string(),
         input: json!({}),
@@ -794,7 +794,7 @@ async fn items_of_others(editors: &Editors, editor: &str, stand_in: OfDraft) -> 
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn two_tools_are_connected_from_the_one_that_calls() {
+async fn another_tool_gets_the_function_that_the_edited_one_calls() {
     let marta = Device::new(&MemRelay::default()).await;
     let compra = marta.create(shopping_list().scenarios(MADE_UP)).await;
     add_item(&marta, compra, "pa").await;
@@ -816,12 +816,15 @@ async fn two_tools_are_connected_from_the_one_that_calls() {
         );
         // The rest of another tool is not for here.
         let elsewhere = attempt.edit_file(Some(compra), "ui/index.html", "Hola", "Adéu");
-        assert!(matches!(elsewhere, Err(AttemptError::NotFromHere(_))));
-        connect(attempt, compra).await
+        assert!(matches!(
+            elsewhere,
+            Err(AttemptError::NotWhileEditingAnother(_))
+        ));
+        call_the_list(attempt, compra).await
     });
     working.await.unwrap();
     // Nothing here is the person's: neither what the code runs on...
-    let tried = editors.try_call(&editor, Some(compra), "items", json!({}));
+    let tried = editors.try_function(&editor, Some(compra), "items", json!({}));
     assert_eq!(tried.await.unwrap(), json!({ "items": ["exemple"] }));
     let failing = editors.attempt(&editor, async |attempt| {
         attempt.failing_check(nothing_wrong()).await
@@ -829,11 +832,11 @@ async fn two_tools_are_connected_from_the_one_that_calls() {
     assert_eq!(failing.await.unwrap(), None);
     // ...nor what the draft gets of another tool.
     let made_up = json!({ "items": ["oli"] });
-    let rendered = items_of_others(&editors, &editor, OfDraft::Rendered).await;
+    let rendered = items_of_other_tools(&editors, &editor, OfDraft::Rendered).await;
     assert_eq!(rendered, made_up);
     assert!(editors.commit(&editor).await.unwrap().changed);
 
-    let shown = items_of_others(&editors, &editor, OfDraft::Shown).await;
+    let shown = items_of_other_tools(&editors, &editor, OfDraft::Shown).await;
     assert_eq!(shown, made_up);
 
     let shown = editors.draft(&editor).unwrap();
@@ -841,7 +844,7 @@ async fn two_tools_are_connected_from_the_one_that_calls() {
         name: "Compra".to_string(),
         is_mine: true,
     };
-    assert_eq!(shown.other_tools, [changed]);
+    assert_eq!(shown.changed_tools, [changed]);
     let finished = editors.finish(&marta.tools, &editor).await.unwrap();
     assert_eq!(finished, Some(Finished::Published));
     assert_eq!(marta.tools.get(compra).await.unwrap().functions().len(), 1);
@@ -859,7 +862,7 @@ async fn two_tools_are_connected_from_the_one_that_calls() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_connection_with_someone_elses_tool_is_suggested_to_them() {
+async fn a_function_for_someone_elses_tool_is_suggested_to_them() {
     let relay = MemRelay::default();
     let (marta, joan) = (Device::new(&relay).await, Device::new(&relay).await);
     let compra = marta.create(shopping_list()).await;
@@ -876,10 +879,10 @@ async fn a_connection_with_someone_elses_tool_is_suggested_to_them() {
 
     editors
         .change(&joan.tools, &editor, async |attempt| {
-            connect(attempt, joans).await
+            call_the_list(attempt, joans).await
         })
         .await;
-    assert!(!editors.draft(&editor).unwrap().other_tools[0].is_mine);
+    assert!(!editors.draft(&editor).unwrap().changed_tools[0].is_mine);
     let finished = editors.finish(&joan.tools, &editor).await.unwrap();
 
     // His own is saved; hers waits for her.
@@ -898,12 +901,14 @@ async fn an_attempt_dropped_leaves_the_other_tools_as_they_were() {
     let summary = marta.create(TestTool::new().name("Resum")).await;
     let editors = Editors::default();
     let editor = editors.open(&marta.tools, summary).await.unwrap().editor_id;
-    let request = "connecta-la".to_string();
+    let request = "que digui què hi ha a la compra".to_string();
     editors
         .begin(&marta.tools, &editor, Asked::Change { request })
         .await
         .unwrap();
-    let working = editors.attempt(&editor, async |attempt| connect(attempt, compra).await);
+    let working = editors.attempt(&editor, async |attempt| {
+        call_the_list(attempt, compra).await
+    });
     working.await.unwrap();
 
     editors.drop_attempt(&editor);
@@ -911,5 +916,41 @@ async fn an_attempt_dropped_leaves_the_other_tools_as_they_were() {
     assert!(!editors.draft(&editor).unwrap().changed);
     let finished = editors.finish(&marta.tools, &editor).await.unwrap();
     assert_eq!(finished, None);
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_another_tool_gets_goes_onto_its_newest_version() {
+    let marta = Device::new(&MemRelay::default()).await;
+    let compra = marta.create(shopping_list()).await;
+    let summary = marta.create(TestTool::new().name("Resum")).await;
+    let editors = Editors::default();
+    let editor = editors.open(&marta.tools, summary).await.unwrap().editor_id;
+    let give_it = async |attempt: &mut Attempt| call_the_list(attempt, compra).await;
+    editors.change(&marta.tools, &editor, give_it).await;
+
+    // Its page changed since: both stay.
+    let page = shopping_list().ui("index.html", "<h1>Mercat</h1>");
+    marta.tools.edit(compra, page.bundle()).await.unwrap();
+    let nothing = async |_: &mut Attempt| Ok(());
+    editors.change(&marta.tools, &editor, nothing).await;
+    assert_eq!(editors.draft(&editor).unwrap().changed_tools.len(), 1);
+
+    // The same function was given to it otherwise: that can't be decided here.
+    let another = definition("items", json!({}));
+    let function = shopping_list().function("items", &another, LISTS_ITEMS);
+    marta.tools.edit(compra, function.bundle()).await.unwrap();
+    let refused = editors.finish(&marta.tools, &editor).await;
+    assert!(
+        matches!(refused, Err(EditorsError::Refused(_))),
+        "{refused:?}"
+    );
+
+    // Asked for again, it starts from what the tool has now.
+    editors.change(&marta.tools, &editor, give_it).await;
+    let finished = editors.finish(&marta.tools, &editor).await.unwrap();
+    assert_eq!(finished, Some(Finished::Published));
+    let list = marta.tools.get(compra).await.unwrap();
+    assert!(list.functions()["items"].definition.is_read_only());
     marta.close().await;
 }

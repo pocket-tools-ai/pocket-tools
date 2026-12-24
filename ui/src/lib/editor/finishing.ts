@@ -37,12 +37,12 @@ const HANDING_IN: Record<
 	},
 };
 
-/** The other tools that change with it, to connect them: who gets that. */
-function whoElseChanges(otherTools: ChangedTool[]): string[] {
+/** What the person is told of the other tools that change with this one. */
+function aboutChangedTools(changedTools: ChangedTool[]): string[] {
 	const names = (tools: ChangedTool[]) =>
 		escapeHtml(tools.map(({ name }) => name).join(', '));
-	const mine = otherTools.filter(({ isMine }) => isMine);
-	const theirs = otherTools.filter(({ isMine }) => !isMine);
+	const mine = changedTools.filter(({ isMine }) => isMine);
+	const theirs = changedTools.filter(({ isMine }) => !isMine);
 	return [
 		...(mine.length ? [m.editor_also_changes({ names: names(mine) })] : []),
 		...(theirs.length
@@ -71,9 +71,12 @@ export class Finishing {
 	 * more: none of them can be taken back from here. */
 	async finish() {
 		const { mode } = this.draft;
-		const { changed, name, otherTools } = await this.draft.now();
+		const { changed, name, changedTools } = await this.draft.now();
 		if (!changed && mode !== 'tryingRequest') return this.handIn(name);
-		const asked = [HANDING_IN[mode].confirm(), ...whoElseChanges(otherTools)];
+		const asked = [
+			HANDING_IN[mode].confirm(),
+			...aboutChangedTools(changedTools),
+		];
 		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), () =>
 			this.handIn(name),
 		);

@@ -33,7 +33,7 @@ use tool_store::{
 const KEY_BUNDLE_PREFIX: &str = "stand-in-key-bundle:";
 
 /// How long the code of a function being tried may run.
-const TRIED_CALL_LIMIT: Duration = Duration::from_secs(30);
+const TRIED_FUNCTION_LIMIT: Duration = Duration::from_secs(30);
 
 #[derive(thiserror::Error, Debug)]
 pub enum StandInError {
@@ -249,7 +249,11 @@ impl StandIn {
     }
 
     /// Runs the code of `function` on what is here, and gives its output.
-    pub fn try_call(self, function: &ToolFunction, input: &Value) -> Result<Value, StandInError> {
+    pub fn try_function(
+        self,
+        function: &ToolFunction,
+        input: &Value,
+    ) -> Result<Value, StandInError> {
         let stand_in = RefCell::new(self);
         let node = |call: NodeCall| {
             let answered = stand_in.borrow_mut().answer_now(call);
@@ -259,7 +263,7 @@ impl StandIn {
             let made_up = stand_in.borrow().call_made_up_tool(&call);
             made_up.map_err(OtherToolsError::Failed)
         };
-        let deadline = Instant::now() + TRIED_CALL_LIMIT;
+        let deadline = Instant::now() + TRIED_FUNCTION_LIMIT;
         let executed = function
             .execute(input, &node, &other_tools, deadline)
             .map_err(|error| StandInError::Refused(error.to_string()))?;

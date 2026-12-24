@@ -147,7 +147,7 @@
 	"bridged_calls_nobody": "No tool",
 	"bridged_calls_hint": "What this tool asks of the others. Tap one to change who answers.",
 	"editor_step_other_tools": "Looking at the other tools…",
-	"editor_step_trying": "Trying it with your tools…",
+	"editor_step_trying": "Trying it on example data…",
 	"editor_also_changes": "For it to work, it also changes {names}, for everyone who has it.",
 	"editor_also_suggests": "For it to work, it also sends a change to the author of {names}. It won't work until they accept it."
 }
