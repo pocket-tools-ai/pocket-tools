@@ -17,7 +17,7 @@ import {
 } from '@tanstack/ai-client';
 import { createChat } from '@tanstack/ai-svelte';
 
-import { type Asked, type Value, commands } from '../bindings';
+import { type AgentRequest, type Value, commands } from '../bindings';
 import { messageOf } from '../errors';
 import { type Refused, refusedOf } from '../gateway';
 import { m } from '../paraglide/messages.js';
@@ -85,7 +85,7 @@ type Outcome =
  * with is there: its lines show at once. */
 interface Asking {
 	id: string;
-	asked: Asked['kind'];
+	asked: AgentRequest['kind'];
 	typed?: string;
 }
 
@@ -101,7 +101,7 @@ const saidOf = (message: UIMessage): Said | undefined => {
 /** What the person sees of the request that runs, until it answers: the
  * last tool it was at, or what the request is. Never what the model says:
  * its answer would show here before it is one. */
-function progressOf(asked: Asked['kind'], after: UIMessage[]) {
+function progressOf(asked: AgentRequest['kind'], after: UIMessage[]) {
 	const part = after
 		.filter(message => message.role === 'assistant')
 		.flatMap(message => message.parts)
@@ -352,7 +352,7 @@ export class Conversation {
 	 * attempt's files then become the draft's; otherwise nothing of it
 	 * stays. Resolves with what the model answered, and whether the draft
 	 * changed. */
-	private async run(asked: Asked, typed?: string) {
+	private async run(asked: AgentRequest, typed?: string) {
 		const id = `asked-${crypto.randomUUID()}`;
 		this.stopping = false;
 		this.turnsLeft = MAX_TURNS;
@@ -384,7 +384,7 @@ export class Conversation {
 
 	private async runToItsEnd(
 		id: string,
-		asked: Asked,
+		asked: AgentRequest,
 		typed?: string,
 	): Promise<Outcome> {
 		const { editorId, chat } = this;
@@ -497,7 +497,7 @@ export class Conversation {
 	/** One step of introducing a change request. A step the gateway refused
 	 * runs again once what was missing is there; `refused` if it stays
 	 * missing, and the rest of the introduction would be refused too. */
-	private async introducing(asked: Asked) {
+	private async introducing(asked: AgentRequest) {
 		for (;;) {
 			try {
 				return await this.run(asked);

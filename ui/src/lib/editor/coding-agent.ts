@@ -7,7 +7,12 @@ import { createAnthropicChat } from '@tanstack/ai-anthropic';
 import { webFetchTool, webSearchTool } from '@tanstack/ai-anthropic/tools';
 
 import { renderAttempt } from '../ToolRenderer.svelte';
-import { type Asked, type Template, type Value, commands } from '../bindings';
+import {
+	type AgentRequest,
+	type Template,
+	type Value,
+	commands,
+} from '../bindings';
 import { messageOf } from '../errors';
 import { fetchGateway, gatewaySession } from '../gateway';
 import { m } from '../paraglide/messages.js';
@@ -28,19 +33,19 @@ export type Ended =
 /** What the message a request opens with says of it, beyond what the model
  * is sent. */
 export interface Opening {
-	asked: Asked['kind'];
+	asked: AgentRequest['kind'];
 	/** What the person typed, when they typed it. */
 	typed?: string;
 	ended?: Ended;
 }
 
-export function workOf(asked: Asked['kind']): Work {
+export function workOf(asked: AgentRequest['kind']): Work {
 	return asked === 'description' || asked === 'resolution'
 		? 'introduction'
 		: asked;
 }
 
-export const readsOnly = (asked: Asked['kind']) =>
+export const readsOnly = (asked: AgentRequest['kind']) =>
 	asked === 'question' || asked === 'description';
 
 export const openingOf = (message: UIMessage): Opening | undefined =>

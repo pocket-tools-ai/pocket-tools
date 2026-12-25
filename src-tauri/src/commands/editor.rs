@@ -10,7 +10,9 @@ use tool_editor::{PageShown, Template};
 use super::{CommandError, changing_tools};
 use crate::{
     changed::{Changed, Mutated},
-    editors::{Asked, Begun, Committed, Editors, Finished, OpenedEditor, ShownDraft},
+    editors::{
+        AgentRequest, AttemptStart, CommitOutcome, Editors, Finished, OpenedEditor, ShownDraft,
+    },
     tools::Tools,
 };
 
@@ -88,8 +90,8 @@ pub async fn attempt_begin(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
-    asked: Asked,
-) -> Result<Mutated<Begun>, CommandError> {
+    asked: AgentRequest,
+) -> Result<Mutated<AttemptStart>, CommandError> {
     let beginning = editors.begin(&tools, &editor_id, asked);
     editing(&tools, &editors, &editor_id, beginning).await
 }
@@ -259,7 +261,7 @@ pub async fn attempt_commit(
     editors: State<'_, Editors>,
     tools: State<'_, Tools>,
     editor_id: String,
-) -> Result<Mutated<Committed>, CommandError> {
+) -> Result<Mutated<CommitOutcome>, CommandError> {
     let committing = editors.commit(&editor_id);
     editing(&tools, &editors, &editor_id, committing).await
 }

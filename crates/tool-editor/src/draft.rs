@@ -25,16 +25,16 @@ pub(crate) fn own_files(files: &ToolBundle) -> ToolBundle {
 /// The tool as it was when the editor opened on it: what every draft of
 /// it comes after.
 #[derive(Clone)]
-pub(crate) enum Began {
+pub(crate) enum DraftBase {
     Unpublished(Arc<Tool>),
     /// As the version this device runs.
     Published(Arc<Tool>),
 }
 
-impl Began {
+impl DraftBase {
     pub(crate) fn tool(&self) -> &Arc<Tool> {
         match self {
-            Began::Unpublished(tool) | Began::Published(tool) => tool,
+            DraftBase::Unpublished(tool) | DraftBase::Published(tool) => tool,
         }
     }
 
@@ -44,18 +44,18 @@ impl Began {
             // Nothing was published under the rules it had until now, so
             // there are none for its first version to come after: it is
             // the same author's tool, beginning with these rules.
-            Began::Unpublished(tool) => {
+            DraftBase::Unpublished(tool) => {
                 let genesis = tool.genesis();
                 files.made_by(genesis.author, genesis.nonce)
             }
-            Began::Published(running) => files.as_version_after(running),
+            DraftBase::Published(running) => files.as_version_after(running),
         }
     }
 }
 
 #[derive(Clone)]
 pub struct Draft {
-    pub(crate) began: Began,
+    pub(crate) base: DraftBase,
     // Never one the app keeps: the app puts those in when the draft becomes
     // a version.
     files: ToolBundle,
@@ -69,19 +69,19 @@ pub struct Draft {
 impl Draft {
     /// `running` is the version of the tool this device runs.
     pub fn of(running: Arc<Tool>) -> Self {
-        Self::since(Began::Published(running))
+        Self::from_base(DraftBase::Published(running))
     }
 
     /// `made` is a tool this device made and has not published: the draft
     /// is of its first version.
     pub fn of_a_new_tool(made: Arc<Tool>) -> Self {
-        Self::since(Began::Unpublished(made))
+        Self::from_base(DraftBase::Unpublished(made))
     }
 
-    fn since(began: Began) -> Self {
+    fn from_base(base: DraftBase) -> Self {
         Draft {
-            files: own_files(began.tool().bundle()),
-            began,
+            files: own_files(base.tool().bundle()),
+            base,
             changed_tools: ChangedTools::default(),
             placeholder_name: false,
         }
@@ -107,7 +107,7 @@ impl Draft {
     }
 
     pub fn tool_id(&self) -> NetworkId {
-        self.began.tool().network_id()
+        self.base.tool().network_id()
     }
 
     pub fn changed_tools(&self) -> impl Iterator<Item = &ChangedTool> {
@@ -128,14 +128,14 @@ impl Draft {
     /// Other files, such as an attempt's, as the version the tool would
     /// have next.
     pub fn next_version_of(&self, files: ToolBundle) -> ToolBundle {
-        self.began.next_version(files)
+        self.base.next_version(files)
     }
 
     /// The draft's files on the version that is on this device now: what the
     /// tool got since the editor opened on it stays, but where both changed
     /// the same file, which is as the draft has it.
     pub fn files_on(&self, now: &Tool) -> ToolBundle {
-        let merged = merge(self.began.tool().bundle(), now.bundle(), &self.files);
+        let merged = merge(self.base.tool().bundle(), now.bundle(), &self.files);
         let mut files = merged.files.files().clone();
         for conflict in merged.conflicts {
             match conflict.request {
@@ -148,13 +148,13 @@ impl Draft {
 
     /// Also false when changes undid each other.
     pub fn is_changed(&self) -> bool {
-        self.files != own_files(self.began.tool().bundle())
+        self.files != own_files(self.base.tool().bundle())
     }
 
     /// A tool made from nothing that nothing was made of yet, whatever it
     /// was named since.
     pub fn is_blank(&self) -> bool {
-        matches!(self.began, Began::Unpublished(_)) && templates::is_blank(&self.files)
+        matches!(self.base, DraftBase::Unpublished(_)) && templates::is_blank(&self.files)
     }
 
     pub(crate) fn has_placeholder_name(&self) -> bool {
@@ -178,7 +178,7 @@ impl Draft {
     pub fn name(&self) -> String {
         let manifest = self.files.manifest();
         manifest.map_or_else(
-            |_| self.began.tool().name().to_string(),
+            |_| self.base.tool().name().to_string(),
             |manifest| manifest.name,
         )
     }
