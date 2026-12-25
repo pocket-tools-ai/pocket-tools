@@ -81,5 +81,5 @@
 			</Block>
 		{/if}
 	{/if}
-	{#if attempts.told}<Block><p>{attempts.told}</p></Block>{/if}
+	{#if attempts.failure}<Block><p>{attempts.failure}</p></Block>{/if}
 </Page>

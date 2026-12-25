@@ -78,10 +78,10 @@
 	// not where the person is, and a notification then shows.
 	$effect(() => {
 		const listening = events
-			.whereInToolAsked(getCurrentWebviewWindow())
-			.listen(({ payload: { asked, toolId: of } }) => {
+			.routeOnScreenRequested(getCurrentWebviewWindow())
+			.listen(({ payload: { requestId, toolId: of } }) => {
 				if (of !== toolId || !onScreen()) return;
-				commands.hereInTool(asked, routeOnScreen).catch(() => {});
+				commands.answerRouteOnScreen(requestId, routeOnScreen).catch(() => {});
 			});
 		return () => {
 			listening.then(stop => stop()).catch(() => {});

@@ -67,10 +67,10 @@ const toolProperty = {
 
 // What the model gave a tool, as its schema says: the app refuses anything
 // else.
-const given = <Input>(input: unknown) => input as Input;
+const inputAs = <Input>(input: unknown) => input as Input;
 
 /** A command's refusal is its message: the model reads it. */
-async function told<T>(command: Promise<T>): Promise<T> {
+async function withErrorMessage<T>(command: Promise<T>): Promise<T> {
 	try {
 		return await command;
 	} catch (refusal) {
@@ -81,7 +81,7 @@ async function told<T>(command: Promise<T>): Promise<T> {
 /** Searching the web and reading a page, which the provider runs: the
  * agent gateway says in which version and how often, whatever is asked
  * here. */
-const onTheWeb = () => [
+const webTools = () => [
 	webSearchTool({ name: 'web_search', type: 'web_search_20250305' }),
 	webFetchTool({}),
 ];
@@ -104,16 +104,16 @@ export function attemptTools(editorId: string) {
 			description:
 				"Lists the person's other tools: the id, name and author of each, the functions it already has and the external ones it calls. For a request that needs something another tool has, and once when you make a new tool or have one keep a new kind of thing.",
 			inputSchema: { type: 'object', properties: {} },
-		}).server(() => told(commands.attemptListTools(editorId))),
+		}).server(() => withErrorMessage(commands.attemptListTools(editorId))),
 		toolDefinition({
 			name: 'list_files',
 			description: 'Lists every file of the tool with its size in bytes.',
 			inputSchema: { type: 'object', properties: { tool: toolProperty } },
 		}).server(input =>
-			told(
+			withErrorMessage(
 				commands.attemptListFiles(
 					editorId,
-					given<{ tool?: string }>(input).tool || null,
+					inputAs<{ tool?: string }>(input).tool || null,
 				),
 			),
 		),
@@ -131,10 +131,12 @@ export function attemptTools(editorId: string) {
 				required: ['path'],
 			},
 		}).server(input => {
-			const { path, tool } = given<{ path: string; tool?: string }>(input);
-			return told(commands.attemptReadFile(editorId, tool || null, path));
+			const { path, tool } = inputAs<{ path: string; tool?: string }>(input);
+			return withErrorMessage(
+				commands.attemptReadFile(editorId, tool || null, path),
+			);
 		}),
-		...onTheWeb(),
+		...webTools(),
 	];
 	const tools = [
 		...reading,
@@ -148,8 +150,10 @@ export function attemptTools(editorId: string) {
 				required: ['template'],
 			},
 		}).server(input => {
-			const { template } = given<{ template: Template }>(input);
-			return told(commands.attemptStartFromTemplate(editorId, template));
+			const { template } = inputAs<{ template: Template }>(input);
+			return withErrorMessage(
+				commands.attemptStartFromTemplate(editorId, template),
+			);
 		}),
 		toolDefinition({
 			name: 'write_file',
@@ -165,12 +169,12 @@ export function attemptTools(editorId: string) {
 				required: ['path', 'contents'],
 			},
 		}).server(async input => {
-			const { path, contents, tool } = given<{
+			const { path, contents, tool } = inputAs<{
 				path: string;
 				contents: string;
 				tool?: string;
 			}>(input);
-			await told(
+			await withErrorMessage(
 				commands.attemptWriteFile(editorId, tool || null, path, contents),
 			);
 			return 'done';
@@ -193,13 +197,13 @@ export function attemptTools(editorId: string) {
 				required: ['path', 'old', 'new'],
 			},
 		}).server(async input => {
-			const edit = given<{
+			const edit = inputAs<{
 				path: string;
 				old: string;
 				new: string;
 				tool?: string;
 			}>(input);
-			await told(
+			await withErrorMessage(
 				commands.attemptEditFile(
 					editorId,
 					edit.tool || null,
@@ -222,8 +226,10 @@ export function attemptTools(editorId: string) {
 				required: ['path'],
 			},
 		}).server(async input => {
-			const { path, tool } = given<{ path: string; tool?: string }>(input);
-			await told(commands.attemptDeleteFile(editorId, tool || null, path));
+			const { path, tool } = inputAs<{ path: string; tool?: string }>(input);
+			await withErrorMessage(
+				commands.attemptDeleteFile(editorId, tool || null, path),
+			);
 			return 'done';
 		}),
 		toolDefinition({
@@ -246,10 +252,10 @@ export function attemptTools(editorId: string) {
 				required: ['name', 'input'],
 			},
 		}).server(input => {
-			const trying = given<{ name: string; input: Value; tool?: string }>(
+			const trying = inputAs<{ name: string; input: Value; tool?: string }>(
 				input,
 			);
-			return told(
+			return withErrorMessage(
 				commands.attemptTryFunction(
 					editorId,
 					trying.tool || null,
@@ -266,7 +272,9 @@ export function attemptTools(editorId: string) {
 		}).server(async (_input: unknown, context) => {
 			stopping(context);
 			const page = await renderAttempt(editorId, context?.abortSignal);
-			const report = await told(commands.attemptCheck(editorId, page));
+			const report = await withErrorMessage(
+				commands.attemptCheck(editorId, page),
+			);
 			logFindings(report);
 			return report;
 		}),
@@ -380,7 +388,7 @@ interface Exchange {
  * changed: a request that was stopped or failed, which is never sent
  * again, only goes from its end. What the person and the voice said is
  * not for the model. */
-export function forTheModel(messages: readonly UIMessage[]): UIMessage[] {
+export function messagesForModel(messages: readonly UIMessage[]): UIMessage[] {
 	const exchanges: Exchange[] = [];
 	for (const message of messages) {
 		if (openingOf(message)) exchanges.push({ opening: message, messages: [] });
@@ -400,7 +408,7 @@ export function forTheModel(messages: readonly UIMessage[]): UIMessage[] {
 }
 
 /** Why a call failed, in the words of whoever refused it. */
-export function whyOf(error: Error): string {
+export function failureReason(error: Error): string {
 	const raw = (error as { rawEvent?: { error?: unknown } }).rawEvent?.error;
 	if (typeof raw === 'string') return raw;
 	const message = (raw as { message?: unknown } | undefined)?.message;

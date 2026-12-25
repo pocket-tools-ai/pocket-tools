@@ -13,7 +13,7 @@
 
 	import BridgedCallHint from '../lib/BridgedCallHint.svelte';
 	import { type PermissionsDecision, commands } from '../lib/bindings';
-	import { orTellWhy } from '../lib/dialogs';
+	import { alertOnFailure } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
 	import { mutate } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
@@ -59,17 +59,20 @@
 
 	async function save(shown: string[], decision: PermissionsDecision) {
 		saving = true;
-		const saved = await orTellWhy(m.bridged_call_save_failed(), async () => {
-			await mutate(
-				commands.setBridgedCallPermissions(
-					toolId,
-					functionHash,
-					shown,
-					decision,
-				),
-			);
-			return true;
-		});
+		const saved = await alertOnFailure(
+			m.bridged_call_save_failed(),
+			async () => {
+				await mutate(
+					commands.setBridgedCallPermissions(
+						toolId,
+						functionHash,
+						shown,
+						decision,
+					),
+				);
+				return true;
+			},
+		);
 		granted = savedAsGranted.map(({ toolId }) => toolId);
 		preferred = permissions?.preferred ?? null;
 		if (!saved) timesNotSaved += 1;

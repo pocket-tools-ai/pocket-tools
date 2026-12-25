@@ -36,12 +36,12 @@ import {
 	attemptTools,
 	codingModel,
 	failingCheck,
-	forTheModel,
+	failureReason,
+	messagesForModel,
 	openingOf,
 	readsOnly,
 	stepOf,
 	textOf,
-	whyOf,
 	workOf,
 } from './coding-agent';
 
@@ -69,9 +69,9 @@ export class RequestRefused extends Error {
 const STOPPED = 'The person stopped it. Nothing changed.';
 const TOO_MANY_STEPS = 'the change took too many steps and was dropped';
 /** A line the person sees and the model never does. */
-const SAID = 'editor.said';
+const SHOWN_ONLY_ACTIVITY = 'editor.said';
 
-interface Said {
+interface ShownOnlyLine {
 	from: Line['from'];
 	text: string;
 }
@@ -89,12 +89,12 @@ interface Asking {
 	typed?: string;
 }
 
-const saidOf = (message: UIMessage): Said | undefined => {
+const shownOnlyLineOf = (message: UIMessage): ShownOnlyLine | undefined => {
 	const part = message.parts[0];
 	return message.role === 'activity' &&
 		part?.type === 'activity' &&
-		part.activityType === SAID
-		? (part.content as Said)
+		part.activityType === SHOWN_ONLY_ACTIVITY
+		? (part.content as ShownOnlyLine)
 		: undefined;
 };
 
@@ -127,7 +127,7 @@ function endedText(ended: Ended): string {
 
 /** Kept with the draft in the app, for as long as it is: the latest of it,
  * as the chat changes, one write at a time. */
-function keptWithTheDraft(editorId: string): ChatClientPersistence {
+function draftPersistence(editorId: string): ChatClientPersistence {
 	let latest: ChatPersistedState | null | undefined;
 	let writing: Promise<void> | undefined;
 	const write = async () => {
@@ -159,7 +159,7 @@ export class Conversation {
 	running = $state<Work>();
 	typed = $state('');
 	readonly chat: ReturnType<typeof createChat>;
-	lines = $derived(this.linesNow());
+	lines = $derived(this.currentLines());
 	private asking = $state<Asking>();
 	private editorId: string;
 	private access: Access;
@@ -177,16 +177,16 @@ export class Conversation {
 			connection: stream((_messages, _data, signal, input) =>
 				this.modelRun(signal, input),
 			),
-			persistence: keptWithTheDraft(editorId),
+			persistence: draftPersistence(editorId),
 		});
 	}
 
-	private linesNow(): ConversationLine[] {
+	private currentLines(): ConversationLine[] {
 		const messages = this.chat.messages;
 		const lines: ConversationLine[] = [];
 		const last = messages.filter(message => openingOf(message)).at(-1);
 		messages.forEach((message, at) => {
-			const said = saidOf(message);
+			const said = shownOnlyLineOf(message);
 			if (said) return lines.push({ id: message.id, ...said });
 			const opening = openingOf(message);
 			if (!opening) return;
@@ -236,7 +236,11 @@ export class Conversation {
 			id,
 			role: 'activity',
 			parts: [
-				{ type: 'activity', activityType: SAID, content: { from, text } },
+				{
+					type: 'activity',
+					activityType: SHOWN_ONLY_ACTIVITY,
+					content: { from, text },
+				},
 			],
 		};
 		this.chat.setMessages([...this.chat.messages, said]);
@@ -247,12 +251,14 @@ export class Conversation {
 	resay(id: string, text: string) {
 		this.chat.setMessages(
 			this.chat.messages.map(message => {
-				const said = saidOf(message);
+				const said = shownOnlyLineOf(message);
 				if (message.id !== id || !said) return message;
 				const content = { ...said, text };
 				return {
 					...message,
-					parts: [{ type: 'activity', activityType: SAID, content }],
+					parts: [
+						{ type: 'activity', activityType: SHOWN_ONLY_ACTIVITY, content },
+					],
 				};
 			}),
 		);
@@ -313,7 +319,7 @@ export class Conversation {
 		signal?.addEventListener('abort', () => abortController.abort(), {
 			once: true,
 		});
-		const messages = forTheModel(this.chat.messages);
+		const messages = messagesForModel(this.chat.messages);
 		const turnsLeft = this.turnsLeft;
 		yield* chat({
 			adapter: await codingModel(),
@@ -409,7 +415,7 @@ export class Conversation {
 				const refused = refusedOf(error);
 				return refused
 					? { refused: this.refused(refused) }
-					: { ended: { failed: whyOf(error) } };
+					: { ended: { failed: failureReason(error) } };
 			}
 			if (this.turnsLeft <= 0) return { ended: { failed: TOO_MANY_STEPS } };
 			// It says it is done. It is, once what it changed passes.

@@ -111,7 +111,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             .map(|supabase| supabase.relays().blobs),
     );
     app.manage(pending_installs::PendingInstalls::default());
-    app.manage(notifications::AskingWhere::default());
+    app.manage(notifications::RouteOnScreenRequests::default());
     #[cfg(target_os = "linux")]
     app.manage(voice_sound::VoiceSound::default());
     #[cfg(desktop)]
@@ -127,13 +127,13 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(mut tool_events) = state.take_tool_events() {
         let shown_in = app.handle().clone();
         tauri::async_runtime::spawn(async move {
-            while let Some(tools::ToolEvent { tool_id, said }) = tool_events.recv().await {
-                match said {
-                    tools::ToolSaid::Event(event) => {
+            while let Some(tools::ToolEvent { tool_id, kind }) = tool_events.recv().await {
+                match kind {
+                    tools::ToolEventKind::Node(event) => {
                         let origin = commands::data::CallOrigin::Tool(tool_id);
-                        commands::data::emit_heard(&shown_in, &origin, event)
+                        commands::data::emit_node_event(&shown_in, &origin, event)
                     }
-                    tools::ToolSaid::Notification { hash, notification } => {
+                    tools::ToolEventKind::Notification { hash, notification } => {
                         notifications::show(&shown_in, tool_id, &hash, notification).await
                     }
                 }
@@ -201,14 +201,14 @@ pub fn run() {
         }
     });
     // Linux and Windows open a file with the app by passing it as an argument.
-    let waiting = opened::Waiting::default();
+    let opened_queue = opened::OpenedQueue::default();
     if let Ok(cwd) = std::env::current_dir() {
-        waiting.add_files(opened_files::in_args(std::env::args().skip(1), &cwd));
+        opened_queue.add_files(opened_files::in_args(std::env::args().skip(1), &cwd));
     }
     let bindings = bindings::typed();
     let invoke_handler = bindings::invoke_handler(&bindings);
     builder
-        .manage(waiting)
+        .manage(opened_queue)
         .plugin(tauri_plugin_fs::init())
         // The tool editor's coding agent calls the agent gateway from the
         // launcher's window, past what a webview may fetch.
@@ -233,7 +233,7 @@ pub fn run() {
                     log::error!("Could not register the link scheme: {error}");
                 }
             }
-            opened::keep_what_arrives(app.handle());
+            opened::queue_what_arrives(app.handle());
             // Its pages' ground until the interface draws, as a tool's window.
             #[cfg(desktop)]
             if let Some(window) = app.get_webview_window("main") {

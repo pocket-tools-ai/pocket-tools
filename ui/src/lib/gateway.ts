@@ -13,7 +13,7 @@ import type { BoughtPlan } from './plan';
 import { queryClient } from './queries/client';
 
 /** How long the gateway may take to sign someone in or take a plan. */
-const PATIENCE_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 30_000;
 
 const account = new LazyStore('account.json');
 const CREDITS = ['credits'] as const;
@@ -79,7 +79,7 @@ async function ask<T>(path: string, body?: object): Promise<T> {
 		method: body ? 'POST' : 'GET',
 		headers,
 		body: body && JSON.stringify(body),
-		signal: AbortSignal.timeout(PATIENCE_MS),
+		signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
 	});
 	const said = await answer.json().catch(() => ({}));
 	if (!answer.ok)

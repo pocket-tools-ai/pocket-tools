@@ -26,14 +26,14 @@ const DELIVERY_LIMIT: Duration = Duration::from_secs(30);
 /// How long the app, as it exits, waits for the networks it lets go.
 const EXIT_LIMIT: Duration = Duration::from_secs(3);
 
-/// What the network of an open tool says.
+/// Something that happened in the network of an open tool.
 pub struct ToolEvent {
     pub tool_id: NetworkId,
-    pub said: ToolSaid,
+    pub kind: ToolEventKind,
 }
 
-pub enum ToolSaid {
-    Event(NodeEvent),
+pub enum ToolEventKind {
+    Node(NodeEvent),
     /// For an operation someone else wrote, as the tool's notification shows
     /// it. Recorded as shown only by whoever shows it: a push's handler, with
     /// no app to show what a tool's network says, is not beaten to it.
@@ -67,7 +67,8 @@ struct Leaving {
 struct OpenNetwork {
     node: Arc<ToolNode>,
     tool: Arc<Tool>,
-    working: Arc<watch::Sender<usize>>,
+    /// How many pieces of the app's own work use it now.
+    work_count: Arc<watch::Sender<usize>>,
     /// No more work joins it: it closes once the work on it is done.
     closing: bool,
     listening: JoinHandle<()>,
@@ -78,8 +79,8 @@ impl OpenNetwork {
         Arc::ptr_eq(&self.tool, tool) || self.tool == *tool
     }
 
-    fn unused_by_work(&self) -> bool {
-        *self.working.borrow() == 0
+    fn has_no_work(&self) -> bool {
+        *self.work_count.borrow() == 0
     }
 }
 
@@ -107,13 +108,13 @@ enum Holder {
 
 // However the work ends, done, failed, dropped or panicking, it holds the
 // network no more.
-struct Working {
+struct WorkInProgress {
     tools: Tools,
     network: NetworkId,
     count: Arc<watch::Sender<usize>>,
 }
 
-impl Drop for Working {
+impl Drop for WorkInProgress {
     fn drop(&mut self) {
         let mut last = false;
         self.count.send_modify(|count| {
@@ -166,7 +167,7 @@ impl Tools {
         tool: Arc<Tool>,
         work: impl AsyncFnOnce(&ToolNode) -> T,
     ) -> Result<T, ToolsError> {
-        let (node, _working) = self.hold(&tool, Holder::Work).await?;
+        let (node, _work) = self.hold(&tool, Holder::Work).await?;
         Ok(work(&node).await)
     }
 
@@ -184,8 +185,7 @@ impl Tools {
         let Ok(opened) = tokio::time::timeout_at(deadline.into(), opening).await else {
             return Ok(None);
         };
-        let (node, _working) =
-            opened.map_err(|error| ToolsError::Io(io::Error::other(error)))??;
+        let (node, _work) = opened.map_err(|error| ToolsError::Io(io::Error::other(error)))??;
         Ok(Some(work(&node).await))
     }
 
@@ -196,7 +196,7 @@ impl Tools {
         &self,
         tool: &Arc<Tool>,
         holder: Holder,
-    ) -> Result<(Arc<ToolNode>, Option<Working>), ToolsError> {
+    ) -> Result<(Arc<ToolNode>, Option<WorkInProgress>), ToolsError> {
         let network = tool.network_id();
         let slot = self.networks.slot(network);
         loop {
@@ -204,27 +204,27 @@ impl Tools {
             let it = &mut *guard;
             match &mut it.open {
                 Some(open) if !open.closing && open.runs(tool) => {
-                    let working = match holder {
+                    let work = match holder {
                         Holder::Person => {
                             it.on_screen = true;
                             None
                         }
                         Holder::Work => {
-                            open.working.send_modify(|count| *count += 1);
-                            Some(Working {
+                            open.work_count.send_modify(|count| *count += 1);
+                            Some(WorkInProgress {
                                 tools: self.clone(),
                                 network,
-                                count: open.working.clone(),
+                                count: open.work_count.clone(),
                             })
                         }
                     };
-                    return Ok((open.node.clone(), working));
+                    return Ok((open.node.clone(), work));
                 }
                 Some(open) => {
                     open.closing = true;
-                    let mut working = open.working.subscribe();
+                    let mut work_count = open.work_count.subscribe();
                     drop(guard);
-                    let _ = working.wait_for(|count| *count == 0).await;
+                    let _ = work_count.wait_for(|count| *count == 0).await;
                     let mut it = slot.lock().await;
                     // Whoever got here first may have closed it already.
                     if it.open.as_ref().is_some_and(|open| open.closing) {
@@ -251,7 +251,7 @@ impl Tools {
                         listening: self.listen_to(&node),
                         node,
                         tool: tool.clone(),
-                        working: Arc::new(watch::Sender::new(0)),
+                        work_count: Arc::new(watch::Sender::new(0)),
                         closing: false,
                     });
                 }
@@ -285,9 +285,9 @@ impl Tools {
         it.on_screen = false;
         if let Some(open) = &mut it.open {
             open.closing = true;
-            let mut working = open.working.subscribe();
+            let mut work_count = open.work_count.subscribe();
             drop(it);
-            let _ = working.wait_for(|count| *count == 0).await;
+            let _ = work_count.wait_for(|count| *count == 0).await;
             it = slot.lock().await;
         }
         if it.open.as_ref().is_some_and(|open| open.closing) {
@@ -305,7 +305,7 @@ impl Tools {
         for slot in self.networks.all() {
             let mut it = slot.lock().await;
             it.on_screen = false;
-            if it.open.as_ref().is_some_and(OpenNetwork::unused_by_work) {
+            if it.open.as_ref().is_some_and(OpenNetwork::has_no_work) {
                 self.let_go(&mut it);
             }
             leaving.extend(it.leaving.take().map(|leaving| leaving.closing));
@@ -321,7 +321,7 @@ impl Tools {
     async fn close_if_unused(&self, network: NetworkId) {
         let slot = self.networks.slot(network);
         let mut it = slot.lock().await;
-        if !it.on_screen && it.open.as_ref().is_some_and(OpenNetwork::unused_by_work) {
+        if !it.on_screen && it.open.as_ref().is_some_and(OpenNetwork::has_no_work) {
             self.let_go(&mut it);
         }
     }
@@ -367,7 +367,7 @@ impl Tools {
             // What the node has already is read first; what its logs have
             // already was told before.
             let mut versions_topic_changed = true;
-            let mut heard = Vec::new();
+            let mut new_events = Vec::new();
             let mut lengths = HashMap::new();
             for told in node.events_to_catch_up().unwrap_or_default() {
                 if let NodeEvent::Store(StoreEvent::LogGrew(grown)) = told {
@@ -376,29 +376,29 @@ impl Tools {
             }
             loop {
                 if versions_topic_changed {
-                    let listed = tools.hear_versions(&node).await;
+                    let listed = tools.refresh_known_versions(&node).await;
                     if let Err(error) = listed {
                         log::warn!("The versions of {tool_id} can't be read: {error}");
                         return;
                     }
                 }
-                for event in heard {
+                for event in new_events {
                     if let NodeEvent::Store(StoreEvent::LogGrew(grown)) = &event {
                         let log = (grown.topic_id, grown.log.log_id);
                         let known = lengths.insert(log, grown.log.length).unwrap_or(0);
                         match node.notifications(grown, known) {
                             Ok(shown) => {
                                 for (hash, notification) in shown {
-                                    let said = ToolSaid::Notification { hash, notification };
-                                    let _ = tools.tool_events.send(ToolEvent { tool_id, said });
+                                    let kind = ToolEventKind::Notification { hash, notification };
+                                    let _ = tools.tool_events.send(ToolEvent { tool_id, kind });
                                 }
                             }
                             Err(error) => log::warn!("{tool_id} can't notify: {error}"),
                         }
                     }
                     // Nobody may be showing tools, as in tests.
-                    let said = ToolSaid::Event(event);
-                    let _ = tools.tool_events.send(ToolEvent { tool_id, said });
+                    let kind = ToolEventKind::Node(event);
+                    let _ = tools.tool_events.send(ToolEvent { tool_id, kind });
                 }
                 let event = tokio::select! {
                     event = events.recv() => event,
@@ -407,11 +407,11 @@ impl Tools {
                         if let Err(RecvError::Closed) = arrival {
                             return;
                         }
-                        (heard, versions_topic_changed) = (Vec::new(), true);
+                        (new_events, versions_topic_changed) = (Vec::new(), true);
                         continue;
                     }
                 };
-                (heard, versions_topic_changed) = match event {
+                (new_events, versions_topic_changed) = match event {
                     Ok(event) => {
                         let of_the_versions_topic = matches!(
                             event,

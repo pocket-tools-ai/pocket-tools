@@ -187,12 +187,12 @@ async fn tool_file(
     let Ok(network) = network.parse::<NetworkId>() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Some(asked) = tool_frame::Asked::parse(&path) else {
+    let Some(request) = tool_frame::FolderRequest::parse(&path) else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let found = state.viewers.find(network, &asked).await;
+    let found = state.viewers.find(network, &request).await;
     let folder_url = format!("{}/__tool/{network}/", state.config.public_url);
-    tool_frame::serve(&folder_url, "", &asked, found)
+    tool_frame::serve(&folder_url, "", &request, found)
         .map(axum::body::Body::from)
         .into_response()
 }

@@ -37,19 +37,19 @@ pub enum Opened {
 pub struct AppOpened;
 
 #[derive(Default)]
-pub struct Waiting(Mutex<Queue>);
+pub struct OpenedQueue(Mutex<QueuedOpenings>);
 
 #[derive(Default)]
-struct Queue {
+struct QueuedOpenings {
     waiting: Vec<Opened>,
     links_handed_over: HashSet<String>,
 }
 
-impl Waiting {
+impl OpenedQueue {
     /// Says whether anything was added: one already waiting is not again,
     /// as when a tap is told both ways as it starts the app.
     fn add(&self, opened: impl IntoIterator<Item = Opened>) -> bool {
-        let mut queue = self.queue();
+        let mut queue = self.lock();
         let mut added = false;
         for opened in opened {
             if !queue.waiting.contains(&opened) {
@@ -68,7 +68,7 @@ impl Waiting {
     /// Each link opened, even one opened before: the person opened it again.
     fn add_links(&self, links: impl IntoIterator<Item = Url>) -> bool {
         let links: Vec<Url> = links.into_iter().collect();
-        self.queue()
+        self.lock()
             .links_handed_over
             .extend(links.iter().map(Url::to_string));
         self.add(links.into_iter().map(tool_at))
@@ -80,7 +80,7 @@ impl Waiting {
     /// The plugin keeps it for as long as the app runs, so it is let through
     /// once.
     fn take(&self, current_links: Vec<Url>) -> Vec<Opened> {
-        let mut queue = self.queue();
+        let mut queue = self.lock();
         let not_handed_over: Vec<Opened> = current_links
             .into_iter()
             .filter(|link| queue.links_handed_over.insert(link.to_string()))
@@ -90,7 +90,7 @@ impl Waiting {
         std::mem::take(&mut queue.waiting)
     }
 
-    fn queue(&self) -> std::sync::MutexGuard<'_, Queue> {
+    fn lock(&self) -> std::sync::MutexGuard<'_, QueuedOpenings> {
         self.0
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -109,14 +109,14 @@ fn tell_ui_if(app: &AppHandle, added: bool) {
 
 /// Keeps the tool files among `urls`, and tells the UI.
 pub fn files_arrived(app: &AppHandle, urls: impl IntoIterator<Item = Url>) {
-    tell_ui_if(app, app.state::<Waiting>().add_files(urls));
+    tell_ui_if(app, app.state::<OpenedQueue>().add_files(urls));
 }
 
 /// Keeps what the system opens the app with from now on.
-pub fn keep_what_arrives(app: &AppHandle) {
+pub fn queue_what_arrives(app: &AppHandle) {
     let handle = app.clone();
     app.deep_link().on_open_url(move |event| {
-        let added = handle.state::<Waiting>().add_links(event.urls());
+        let added = handle.state::<OpenedQueue>().add_links(event.urls());
         tell_ui_if(&handle, added);
     });
     // No event may tell of the tap that started the app: read before
@@ -177,20 +177,20 @@ impl Tapped {
 
 fn notification_tapped(app: &AppHandle, tapped: Tapped) {
     if let Some(opened) = tapped.opens() {
-        tell_ui_if(app, app.state::<Waiting>().add([opened]));
+        tell_ui_if(app, app.state::<OpenedQueue>().add([opened]));
     }
 }
 
 /// What the system opened the app with since the UI last took it.
 #[tauri::command]
 #[specta::specta]
-pub fn take_opened(app: AppHandle, waiting: tauri::State<'_, Waiting>) -> Vec<Opened> {
+pub fn take_opened(app: AppHandle, queue: tauri::State<'_, OpenedQueue>) -> Vec<Opened> {
     // Read before taking the lock: it is a call into the plugin.
     let current_links = app.deep_link().get_current().unwrap_or_else(|error| {
         log::warn!("The link the app opened with could not be read: {error}");
         None
     });
-    waiting.take(current_links.unwrap_or_default())
+    queue.take(current_links.unwrap_or_default())
 }
 
 #[cfg(test)]
@@ -203,50 +203,50 @@ mod tests {
 
     #[test]
     fn only_tool_files_are_kept_as_files() {
-        let waiting = Waiting::default();
-        assert!(!waiting.add_files([Url::parse("https://einesdebutxaca.cat/").unwrap()]));
+        let queue = OpenedQueue::default();
+        assert!(!queue.add_files([Url::parse("https://einesdebutxaca.cat/").unwrap()]));
         let file = Url::parse("file:///tmp/compra.tool").unwrap();
-        assert!(waiting.add_files([file.clone()]));
-        assert_eq!(waiting.take(Vec::new()), [tool_at(file)]);
-        assert_eq!(waiting.take(Vec::new()), []);
+        assert!(queue.add_files([file.clone()]));
+        assert_eq!(queue.take(Vec::new()), [tool_at(file)]);
+        assert_eq!(queue.take(Vec::new()), []);
     }
 
     #[test]
     fn the_link_the_app_started_with_is_taken_once() {
-        let waiting = Waiting::default();
-        assert_eq!(waiting.take(vec![link(1)]), [tool_at(link(1))]);
+        let queue = OpenedQueue::default();
+        assert_eq!(queue.take(vec![link(1)]), [tool_at(link(1))]);
         // As a webview loaded again asks, with the plugin still holding it.
-        assert_eq!(waiting.take(vec![link(1)]), []);
+        assert_eq!(queue.take(vec![link(1)]), []);
     }
 
     #[test]
     fn a_link_handed_over_is_not_taken_again_as_the_current_one() {
-        let waiting = Waiting::default();
-        assert!(waiting.add_links([link(2)]));
+        let queue = OpenedQueue::default();
+        assert!(queue.add_links([link(2)]));
         // Opened twice before the UI took it: one is enough.
-        assert!(!waiting.add_links([link(2)]));
-        assert_eq!(waiting.take(vec![link(2)]), [tool_at(link(2))]);
-        assert_eq!(waiting.take(vec![link(2)]), []);
+        assert!(!queue.add_links([link(2)]));
+        assert_eq!(queue.take(vec![link(2)]), [tool_at(link(2))]);
+        assert_eq!(queue.take(vec![link(2)]), []);
     }
 
     #[test]
     fn a_link_opened_again_opens_again() {
-        let waiting = Waiting::default();
-        assert_eq!(waiting.take(vec![link(4)]), [tool_at(link(4))]);
-        assert!(waiting.add_links([link(4)]));
-        assert_eq!(waiting.take(vec![link(4)]), [tool_at(link(4))]);
+        let queue = OpenedQueue::default();
+        assert_eq!(queue.take(vec![link(4)]), [tool_at(link(4))]);
+        assert!(queue.add_links([link(4)]));
+        assert_eq!(queue.take(vec![link(4)]), [tool_at(link(4))]);
     }
 
     #[test]
     fn a_tap_told_both_ways_waits_once() {
-        let waiting = Waiting::default();
+        let queue = OpenedQueue::default();
         let tapped = Opened::Notification {
             tool_id: NetworkId::from([3; 32]),
             route: None,
         };
-        assert!(waiting.add([tapped.clone()]));
-        assert!(!waiting.add([tapped.clone()]));
-        assert_eq!(waiting.take(Vec::new()), [tapped]);
+        assert!(queue.add([tapped.clone()]));
+        assert!(!queue.add([tapped.clone()]));
+        assert_eq!(queue.take(Vec::new()), [tapped]);
     }
 
     #[test]
@@ -273,12 +273,12 @@ mod tests {
 
     #[test]
     fn the_link_the_app_started_with_comes_before_what_came_after() {
-        let waiting = Waiting::default();
+        let queue = OpenedQueue::default();
         let tapped = Opened::Notification {
             tool_id: NetworkId::from([1; 32]),
             route: None,
         };
-        waiting.add([tapped.clone()]);
-        assert_eq!(waiting.take(vec![link(3)]), [tool_at(link(3)), tapped]);
+        queue.add([tapped.clone()]);
+        assert_eq!(queue.take(vec![link(3)]), [tool_at(link(3)), tapped]);
     }
 }

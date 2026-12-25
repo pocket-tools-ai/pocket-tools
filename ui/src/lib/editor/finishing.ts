@@ -8,7 +8,7 @@ import {
 	type Finished,
 	commands,
 } from '../bindings';
-import { orTellWhy, toast } from '../dialogs';
+import { alertOnFailure, toast } from '../dialogs';
 import { escapeHtml } from '../html';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -16,7 +16,7 @@ import { mutate } from '../queries/client';
 import { showEditor } from '../show-editor';
 import type { Draft } from './draft';
 
-const HANDING_IN: Record<
+const FINISH_TEXTS: Record<
 	EditorMode,
 	{ confirm: () => string; failed: () => string }
 > = {
@@ -39,7 +39,7 @@ const HANDING_IN: Record<
 };
 
 /** What the person is told of the other tools that change with this one. */
-function aboutChangedTools(changedTools: ChangedToolInfo[]): string[] {
+function changedToolsTexts(changedTools: ChangedToolInfo[]): string[] {
 	const names = (tools: ChangedToolInfo[]) =>
 		escapeHtml(
 			new Intl.ListFormat(getLocale()).format(tools.map(({ name }) => name)),
@@ -79,9 +79,9 @@ export class Finishing {
 		if (!isHandedIn && changedTools.length === 0) return this.handIn(name);
 		const asked = [
 			isHandedIn
-				? HANDING_IN[mode].confirm()
+				? FINISH_TEXTS[mode].confirm()
 				: m.editor_save_other_tools_confirm(),
-			...aboutChangedTools(changedTools),
+			...changedToolsTexts(changedTools),
 		];
 		f7.dialog.confirm(asked.join('<br><br>'), escapeHtml(name), () =>
 			this.handIn(name),
@@ -119,14 +119,16 @@ export class Finishing {
 				cssClass: 'handing-in',
 			})
 			.open();
-		const finished = await orTellWhy(HANDING_IN[draft.mode].failed(), () =>
-			mutate(commands.finishEditing(draft.editorId)).finally(() =>
-				handingIn.close(),
-			),
+		const finished = await alertOnFailure(
+			FINISH_TEXTS[draft.mode].failed(),
+			() =>
+				mutate(commands.finishEditing(draft.editorId)).finally(() =>
+					handingIn.close(),
+				),
 		);
 		// null is nothing changed.
 		if (finished === undefined) return this.backToTheDraft();
-		if (finished) this.tellWhatBecameOfIt(finished, name);
+		if (finished) this.toastOutcome(finished, name);
 	}
 
 	// The editor was left before the work failed: it opens again on the
@@ -136,7 +138,7 @@ export class Finishing {
 		showEditor({ editorId, mode });
 	}
 
-	private tellWhatBecameOfIt(finished: Finished, name: string) {
+	private toastOutcome(finished: Finished, name: string) {
 		switch (finished.kind) {
 			case 'created':
 				return toast(m.editor_created({ name: escapeHtml(name) }), 2500);
@@ -153,10 +155,13 @@ export class Finishing {
 		const { editorId } = this.draft;
 		if (this.settled) return;
 		this.leaveToSettle();
-		const declined = await orTellWhy(m.editor_decline_failed(), async () => {
-			await mutate(commands.declineChangeRequest(editorId));
-			return true;
-		});
+		const declined = await alertOnFailure(
+			m.editor_decline_failed(),
+			async () => {
+				await mutate(commands.declineChangeRequest(editorId));
+				return true;
+			},
+		);
 		if (!declined) return this.backToTheDraft();
 		toast(m.tool_change_request_declined());
 	}

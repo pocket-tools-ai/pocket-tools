@@ -22,7 +22,7 @@ use axum::{
     http::{HeaderMap, header},
     routing::{get, post},
 };
-pub use credits::Paying;
+pub use credits::PaymentConfig;
 use refusal::Refusal;
 pub use revenuecat::RevenueCat;
 use serde_json::json;
@@ -57,7 +57,7 @@ pub struct Config {
     pub voice: ModelApi,
     /// Who signs in, and where their plans' credits are. Without it nobody
     /// is charged and anybody may call: for development only.
-    pub paying: Option<Paying>,
+    pub payment: Option<PaymentConfig>,
     pub coding_calls: RateLimit,
     /// Talks, sign-ins and purchases: a handful a minute.
     pub other_calls: RateLimit,
@@ -74,7 +74,7 @@ impl Config {
                 api_url: "https://generativelanguage.googleapis.com".to_string(),
                 api_key: gemini_api_key,
             },
-            paying: None,
+            payment: None,
             // One change is a few dozen calls, a second or more apart.
             coding_calls: RateLimit {
                 burst: 60,
@@ -122,9 +122,9 @@ pub(crate) fn session(headers: &HeaderMap) -> Option<&str> {
 pub fn router(config: Config) -> Router {
     let http = reqwest::Client::new();
     let plans = config
-        .paying
+        .payment
         .clone()
-        .map(|paying| Arc::new(credits::Plans::new(paying, http.clone())));
+        .map(|payment| Arc::new(credits::Plans::new(payment, http.clone())));
     let coding = Router::new()
         // Where the Messages API's clients call it, `?beta=true` or not.
         .route("/v1/messages", post(coding::messages))

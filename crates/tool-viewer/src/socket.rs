@@ -200,7 +200,7 @@ async fn hear(node: Arc<ToolNode>, mut events: NodeEvents, tell: mpsc::Sender<Va
                 NodeEvent::Store(StoreEvent::LogGrew(grown)) => {
                     json!({ "kind": "newOperations", "grown": grown })
                 }
-                NodeEvent::EphemeralHeard(message) => {
+                NodeEvent::EphemeralReceived(message) => {
                     json!({ "kind": "ephemeral", "message": message })
                 }
                 _ => continue,

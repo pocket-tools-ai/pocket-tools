@@ -11,7 +11,7 @@ use super::{
 use crate::{
     Rejection, Status, StoreError, StoreEvent,
     database::{SharedDatabase, hex_column, not_as_written},
-    held::{HeldOps, Verdict, validate_woken},
+    validation_order::{TopicValidator, Verdict, validate_with_dependents},
 };
 
 pub(crate) const SCHEMA: &str = "
@@ -438,14 +438,14 @@ fn validate_decline(
     })
 }
 
-struct ByTheAppsRules<'a> {
+struct VersionsTopicValidator<'a> {
     genesis: &'a Genesis,
 }
 
-impl HeldOps for ByTheAppsRules<'_> {
+impl TopicValidator for VersionsTopicValidator<'_> {
     type Op = ReceivedVersionOp;
 
-    fn validate_if_not_held(
+    fn validate_if_ready(
         &self,
         connection: &Connection,
         hash: &OpHash,
@@ -460,21 +460,22 @@ impl HeldOps for ByTheAppsRules<'_> {
         // both refused, with all after them: otherwise which one counts
         // would depend on which a device got first.
         let forked = ops_at_seq(connection, &received.author, received.seq)?.len() > 1;
-        let mut builds_on = Vec::new();
+        let mut dependencies = Vec::new();
         if let Some(previous) = received.seq.checked_sub(1) {
             let previous = ops_at_seq(connection, &received.author, previous)?;
             if previous.is_empty() {
-                builds_on.push(None);
+                dependencies.push(None);
             }
-            builds_on.extend(previous.into_iter().map(|(_, status)| Some(status)));
+            dependencies.extend(previous.into_iter().map(|(_, status)| Some(status)));
         }
         if let VersionOp::Decline { change_request } = &received.op {
-            builds_on.push(op_with_hash(connection, change_request)?.map(|stored| stored.status));
+            dependencies
+                .push(op_with_hash(connection, change_request)?.map(|stored| stored.status));
         }
         if !dependencies_have_arrived(connection, self.genesis, &received.author, &received.op)? {
-            builds_on.push(None);
+            dependencies.push(None);
         }
-        let status = match Verdict::by_what_it_builds_on(builds_on) {
+        let status = match Verdict::from_dependencies(dependencies) {
             _ if forked => Status::Rejected,
             Verdict::Waiting => return Ok(None),
             Verdict::Rejected => Status::Rejected,
@@ -495,7 +496,7 @@ impl HeldOps for ByTheAppsRules<'_> {
     /// The next in its author's log, whatever declines it, whatever names
     /// the version it is and, once there is a `main`, the change requests
     /// that waited for one.
-    fn building_on(
+    fn dependents_of(
         &self,
         connection: &Connection,
         op: &ReceivedVersionOp,
@@ -535,7 +536,7 @@ impl HeldOps for ByTheAppsRules<'_> {
     }
 }
 
-/// Takes in an operation of the versions topic, whoever published it and in
+/// Ingests an operation of the versions topic, whoever published it and in
 /// whatever order it arrives, and validates everything that was waiting for
 /// it. Gives those that became valid, in the order they did. An operation
 /// this device already has changes nothing.
@@ -588,8 +589,8 @@ pub(crate) fn receive(
         .into_iter()
         .map(|(hash, _)| hash)
         .collect();
-    validate_woken(
-        &ByTheAppsRules { genesis },
+    validate_with_dependents(
+        &VersionsTopicValidator { genesis },
         connection,
         itself_and_its_forks,
     )

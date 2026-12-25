@@ -42,7 +42,7 @@ pub(crate) fn listen(
         while let Some(gossiped) = arriving.next().await {
             if let Some(message) = accept(&store, &me, &topic, &gossiped) {
                 // Nobody listening is fine: the message was for whoever was.
-                let _ = events.send(NodeEvent::EphemeralHeard(message));
+                let _ = events.send(NodeEvent::EphemeralReceived(message));
             }
         }
     })

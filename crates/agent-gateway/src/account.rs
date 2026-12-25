@@ -76,7 +76,7 @@ async fn purchase(
     headers: HeaderMap,
     Json(plan): Json<Purchase>,
 ) -> Result<StatusCode, Refusal> {
-    plans.hand_over(session(&headers), plan).await?;
+    plans.register_purchase(session(&headers), plan).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

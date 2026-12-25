@@ -118,7 +118,7 @@ pub async fn tool_call(
     // tells as it arrives is told here when the draft itself changes it.
     let AnswerWithEvents { value, events } = editors.answer(editor_id, draft_backend, call).await?;
     for event in events {
-        emit_heard(&app, &origin, event);
+        emit_node_event(&app, &origin, event);
     }
     Ok(ToolCallAnswer::Value(value))
 }
@@ -155,16 +155,16 @@ pub struct EphemeralEvent {
 
 /// Tells the UI what the network of an open tool, or an editor's simulated
 /// backend, says, if a tool on show hears of it.
-pub fn emit_heard(app: &AppHandle, origin: &CallOrigin, event: NodeEvent) {
+pub fn emit_node_event(app: &AppHandle, origin: &CallOrigin, event: NodeEvent) {
     let origin = origin.clone();
     let _ = match event {
         NodeEvent::Store(StoreEvent::LogGrew(new)) => NewOperationsEvent { origin, new }.emit(app),
         NodeEvent::MembersChanged(topic_id) => MembersChangedEvent { origin, topic_id }.emit(app),
-        NodeEvent::EphemeralHeard(message) => EphemeralEvent { origin, message }.emit(app),
+        NodeEvent::EphemeralReceived(message) => EphemeralEvent { origin, message }.emit(app),
         // A tool hears of an operation once it is valid, and of its
         // versions never: the UI reads the change requests as a live list.
         NodeEvent::Store(
-            StoreEvent::OperationTakenIn
+            StoreEvent::OperationIngested
             | StoreEvent::VersionPublished(_)
             | StoreEvent::ChangeRequested(_)
             | StoreEvent::ChangeRequestDeclined { .. },

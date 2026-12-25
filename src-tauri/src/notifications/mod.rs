@@ -4,10 +4,10 @@
 //! them for pushes (`push`). Tapping one opens the tool at the route it
 //! names (`opened.rs`).
 
-mod asking_where;
 mod notified_operations;
 #[cfg(mobile)]
 pub mod push;
+mod route_on_screen;
 
 use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
@@ -15,8 +15,8 @@ use tool::{NetworkId, Notification, OpHash};
 
 use crate::{links, tools::Tools};
 
-pub use asking_where::{AskingWhere, WhereInToolAsked};
 pub use notified_operations::NotifiedOperations;
+pub use route_on_screen::{RouteOnScreenRequested, RouteOnScreenRequests};
 
 /// Shows what the tool's notification made of the operation `hash`, unless a
 /// push's handler showed it already.
@@ -88,7 +88,7 @@ pub async fn on_screen(app: &AppHandle, tool_id: NetworkId, route: Option<&str>)
         return false;
     };
     let on_screen = app
-        .state::<AskingWhere>()
+        .state::<RouteOnScreenRequests>()
         .route_on_screen(app, &window, tool_id)
         .await;
     on_screen

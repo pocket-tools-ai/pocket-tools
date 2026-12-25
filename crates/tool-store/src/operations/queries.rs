@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS operations (
     -- The hash of the rules files it was written under, as its author says.
     rules TEXT NOT NULL,
     -- The operation its rules named and this device can't answer for yet,
-    -- while it is held for it.
+    -- while it waits for it.
     waits_for TEXT
 );
 -- Not unique: an author who signs two operations at one place in their log
@@ -69,7 +69,7 @@ pub(crate) fn authors_of_every_topic(connection: &Connection) -> rusqlite::Resul
     Ok(authors)
 }
 
-/// Whether it was taken in: not one this device already has.
+/// Whether it was ingested: not one this device already has.
 pub(crate) fn insert_received(
     connection: &Connection,
     topic: &TopicId,
@@ -105,8 +105,8 @@ pub(crate) fn insert_received(
     Ok(true)
 }
 
-/// What validating whatever builds on an operation takes of it.
-pub(crate) struct BuiltOn {
+/// What validating an operation takes of the one before it in its author's log.
+pub(crate) struct PreviousOp {
     pub status: Status,
     pub rules: RulesHash,
 }
@@ -118,7 +118,7 @@ pub(crate) fn at_place_in_log(
     topic: &TopicId,
     author: &Author,
     seq: u64,
-) -> rusqlite::Result<Vec<(OpHash, BuiltOn)>> {
+) -> rusqlite::Result<Vec<(OpHash, PreviousOp)>> {
     let mut query = connection.prepare_cached(
         "SELECT hash, status, rules FROM operations
          WHERE topic = ?1 AND author = ?2 AND seq = ?3 ORDER BY position",
@@ -126,7 +126,7 @@ pub(crate) fn at_place_in_log(
     let rows = query.query_map(params![topic.to_string(), author.to_string(), seq], |row| {
         Ok((
             hex_column(row, 0)?,
-            BuiltOn {
+            PreviousOp {
                 status: row.get(1)?,
                 rules: hex_column(row, 2)?,
             },
@@ -140,7 +140,7 @@ pub(crate) fn at_place_in_log(
 pub(crate) fn previous_in_log(
     connection: &Connection,
     stored: &StoredOp,
-) -> rusqlite::Result<Option<Vec<BuiltOn>>> {
+) -> rusqlite::Result<Option<Vec<PreviousOp>>> {
     let Some(previous_seq) = stored.seq.checked_sub(1) else {
         return Ok(None);
     };
@@ -151,7 +151,10 @@ pub(crate) fn previous_in_log(
         previous_seq,
     )?;
     Ok(Some(
-        previous.into_iter().map(|(_, built_on)| built_on).collect(),
+        previous
+            .into_iter()
+            .map(|(_, previous_op)| previous_op)
+            .collect(),
     ))
 }
 
@@ -162,7 +165,7 @@ pub(crate) fn newest_in_log(
     connection: &Connection,
     topic: &TopicId,
     author: &Author,
-) -> rusqlite::Result<Option<BuiltOn>> {
+) -> rusqlite::Result<Option<PreviousOp>> {
     Ok(connection
         .prepare_cached(
             "SELECT status, rules FROM operations WHERE topic = ?1 AND author = ?2
@@ -171,7 +174,7 @@ pub(crate) fn newest_in_log(
         .query_row(
             params![topic.to_string(), author.to_string(), Status::Valid],
             |row| {
-                Ok(BuiltOn {
+                Ok(PreviousOp {
                     status: row.get(0)?,
                     rules: hex_column(row, 1)?,
                 })
@@ -197,7 +200,7 @@ pub(crate) fn set_valid(connection: &Connection, hash: &OpHash) -> rusqlite::Res
     set_status(connection, hash, Status::Valid)
 }
 
-/// Holds the operation with this hash until `missing`, which its rules
+/// Has the operation with this hash wait until `missing`, which its rules
 /// named, has its final status.
 pub(crate) fn set_waiting_for(
     connection: &Connection,
@@ -211,9 +214,9 @@ pub(crate) fn set_waiting_for(
 }
 
 /// Operations that still wait for their final status and name these rules,
-/// in the order they arrived. Not those held for an operation their rules
+/// in the order they arrived. Not those waiting for an operation their rules
 /// named: the rules arriving again changes nothing for them.
-pub(crate) fn held_naming(
+pub(crate) fn waiting_for_rules(
     connection: &Connection,
     rules: &RulesHash,
 ) -> rusqlite::Result<Vec<OpHash>> {
@@ -232,7 +235,7 @@ pub(crate) fn held_naming(
 /// next in its author's log, and those of its topic whose rules named it.
 /// One of another topic that named it waits on: no rule is answered with
 /// another topic's operation.
-pub(crate) fn building_on(
+pub(crate) fn dependents_of(
     connection: &Connection,
     stored: &StoredOp,
 ) -> rusqlite::Result<Vec<OpHash>> {

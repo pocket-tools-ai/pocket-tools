@@ -113,7 +113,7 @@ impl<M: Payload> OpenTopic<M> {
         self.tasks.push(task);
     }
 
-    /// What takes in operations of the topic that came some other way than
+    /// What ingests operations of the topic that came some other way than
     /// p2panda's own sync.
     pub(crate) fn importer(&self) -> StreamPublisher<M> {
         self.publisher.clone()

@@ -173,9 +173,9 @@ impl Tools {
                 }
                 None => versions.publish_version(bundle_hash, rules).await?,
             };
-            // Heard at once, so that what it changed is told before this
+            // Read again at once, so that what it changed is told before this
             // resolves.
-            self.hear_versions(node).await?;
+            self.refresh_known_versions(node).await?;
             Ok::<_, ToolsError>(bundle_hash)
         })
         .await?

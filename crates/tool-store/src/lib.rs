@@ -8,7 +8,6 @@ mod draft;
 mod ephemeral;
 mod error;
 mod events;
-mod held;
 mod logs;
 mod named_blobs;
 mod operations;
@@ -16,6 +15,7 @@ mod status;
 mod stored_blobs;
 mod topics;
 mod unsigned;
+mod validation_order;
 pub mod versions;
 
 pub use database::Database;
@@ -37,7 +37,7 @@ pub use versions::{
 use std::sync::Arc;
 
 use database::SharedDatabase;
-use operations::ByTheToolsRules;
+use operations::ToolTopicsValidator;
 use tokio::sync::broadcast;
 use tool::{Author, Notification, NotifyError, Op, OpHash, RulesHash, Tool, TopicId};
 
@@ -58,13 +58,12 @@ pub struct ToolStore {
 impl ToolStore {
     pub fn new(tool: Arc<Tool>, database: Database) -> Result<Self, StoreError> {
         let database = SharedDatabase::new(database);
-        // What was held for rules the bundle did not carry may be judged now:
+        // What was waiting for rules the bundle did not carry may be judged now:
         // the app has come back with a newer one. Nobody listens yet: what
         // becomes valid here is read like the rest.
         database.in_one_transaction(|connection| {
-            let by_the_tools_rules = ByTheToolsRules::new(&tool, connection)?;
-            by_the_tools_rules
-                .validate_held_naming(connection, &by_the_tools_rules.rules_oldest_first)
+            let validator = ToolTopicsValidator::new(&tool, connection)?;
+            validator.validate_waiting_for_rules(connection, &validator.rules_oldest_first)
         })?;
         Ok(ToolStore {
             versions: VersionsStore::new(tool.clone(), database.clone()),
@@ -73,7 +72,7 @@ impl ToolStore {
             stored_blobs: StoredBlobs::new(database.clone()),
             tool,
             database,
-            events: broadcast::channel(events::KEPT).0,
+            events: broadcast::channel(events::STORE_EVENTS_BUFFER).0,
         })
     }
 
@@ -87,22 +86,22 @@ impl ToolStore {
         Ok(self.database.lock().copy_in_memory()?)
     }
 
-    /// Takes in an operation of one of the tool's own topics, whoever
+    /// Ingests an operation of one of the tool's own topics, whoever
     /// published it and in whatever order it arrives, and validates it and
-    /// whatever was held for it. An operation this device already has
+    /// whatever was waiting for it. An operation this device already has
     /// changes nothing.
     pub fn receive(&self, topic: &TopicId, received: &ReceivedOp) -> Result<(), StoreError> {
         let became_valid = self.database.in_one_transaction(|connection| {
             operations::receive(&self.tool, connection, topic, received)
         })?;
         self.tell(logs::grown(became_valid).map(StoreEvent::LogGrew));
-        self.tell([StoreEvent::OperationTakenIn]);
+        self.tell([StoreEvent::OperationIngested]);
         Ok(())
     }
 
-    /// Takes in an operation of the versions topic, whoever published it
+    /// Ingests an operation of the versions topic, whoever published it
     /// and in whatever order it arrives, and validates it and whatever was
-    /// held for it, in the tool's own topics too. An operation this device
+    /// waiting for it, in the tool's own topics too. An operation this device
     /// already has changes nothing.
     pub fn receive_version(&self, received: &ReceivedVersionOp) -> Result<(), StoreError> {
         let (version_events, operations) = self.database.in_one_transaction(|connection| {
@@ -116,13 +115,13 @@ impl ToolStore {
                     _ => None,
                 })
                 .collect();
-            let operations = ByTheToolsRules::new(&self.tool, connection)?
-                .validate_held_naming(connection, &newly_published)?;
+            let operations = ToolTopicsValidator::new(&self.tool, connection)?
+                .validate_waiting_for_rules(connection, &newly_published)?;
             Ok((version_events, operations))
         })?;
         self.tell(version_events);
         self.tell(logs::grown(operations).map(StoreEvent::LogGrew));
-        self.tell([StoreEvent::OperationTakenIn]);
+        self.tell([StoreEvent::OperationIngested]);
         Ok(())
     }
 

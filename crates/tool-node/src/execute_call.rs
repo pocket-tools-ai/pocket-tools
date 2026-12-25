@@ -12,7 +12,7 @@ use tool::{
 
 use crate::{
     ToolNode, ToolNodeError,
-    api::{Named, named},
+    api::{TopicOrSpace, topic_or_space},
 };
 
 /// The person's other tools, for the code of a function to call: a node is
@@ -89,9 +89,9 @@ impl ToolNode {
         let author = self.author();
         self.store
             .draft(topic_id, &author, op_type, payload.clone(), Vec::new())?;
-        match named(self, topic_id)? {
-            Named::Space(space) => space.check_may_write(),
-            Named::Topic(_) => Ok(()),
+        match topic_or_space(self, topic_id)? {
+            TopicOrSpace::Space(space) => space.check_may_write(),
+            TopicOrSpace::Topic(_) => Ok(()),
         }
     }
 }

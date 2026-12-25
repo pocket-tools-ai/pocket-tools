@@ -16,7 +16,7 @@ use tool_store::{Database, StoreError, StoreEvent, ToolStore, Topic};
 use crate::{
     Blobs, NodeEvent, NodeEvents, Relays, SpaceTopic, ToolBlobs, ToolNodeError, ToolTopic,
     VersionsTopic,
-    events::KEPT_OF_THE_NODES_OWN,
+    events::NODE_EVENTS_BUFFER,
     open_topic::{OpenTopics, Task},
     p2panda_ids::author,
     peers::dial_authors,
@@ -53,7 +53,7 @@ pub struct ToolNode {
     pub(crate) spaces: Arc<ToolSpaces>,
     blobs: ToolBlobs,
     relay: Option<NodeRelay>,
-    only_the_node_knows: broadcast::Sender<NodeEvent>,
+    node_events: broadcast::Sender<NodeEvent>,
     /// Only with an iroh relay to dial them through.
     dialing_authors: Option<Task>,
     pool: sqlx::SqlitePool,
@@ -142,7 +142,7 @@ impl ToolNode {
 
         let blob_relay = relays.as_ref().map(|relays| relays.blobs.clone());
         let blobs = ToolBlobs::start(blobs, &store, &p2panda, blob_relay, me).await?;
-        let only_the_node_knows = broadcast::channel(KEPT_OF_THE_NODES_OWN).0;
+        let node_events = broadcast::channel(NODE_EVENTS_BUFFER).0;
         // The author's versions first: everything else is validated by them.
         let versions = VersionsTopic::open(&p2panda, &store, blobs.device(), me).await?;
         let topics = Arc::new(ToolTopics {
@@ -151,7 +151,7 @@ impl ToolNode {
             store: store.clone(),
             blobs: blobs.device().clone(),
             me,
-            events: only_the_node_knows.clone(),
+            events: node_events.clone(),
         });
         let spaces = Arc::new(ToolSpaces {
             open_spaces: OpenTopics::default(),
@@ -160,7 +160,7 @@ impl ToolNode {
             store: store.clone(),
             blobs: blobs.device().clone(),
             me,
-            events: only_the_node_knows.clone(),
+            events: node_events.clone(),
         });
         let relay = relays.map(|relays| {
             let synced = SyncedTopics {
@@ -175,7 +175,7 @@ impl ToolNode {
                 &logs,
                 synced,
                 store.events(),
-                only_the_node_knows.subscribe(),
+                node_events.subscribe(),
             )
         });
         let dialing_authors =
@@ -189,7 +189,7 @@ impl ToolNode {
             spaces,
             blobs,
             relay,
-            only_the_node_knows,
+            node_events,
             dialing_authors,
             pool,
         };
@@ -333,8 +333,8 @@ impl ToolNode {
     /// only the node knows. What is there already is read from the node.
     pub fn events(&self) -> NodeEvents {
         NodeEvents {
-            of_the_store: self.store.events(),
-            only_the_node_knows: self.only_the_node_knows.subscribe(),
+            store_events: self.store.events(),
+            node_events: self.node_events.subscribe(),
         }
     }
 

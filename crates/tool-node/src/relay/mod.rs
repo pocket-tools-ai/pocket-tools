@@ -84,7 +84,7 @@ async fn import<M: Serialize>(
 }
 
 /// What sets off an exchange with the relay before the next round is due:
-/// the store taking in an operation, this device's or anyone's, a private
+/// the store ingesting an operation, this device's or anyone's, a private
 /// topic's members changing, which writes to its space, and a topic opening.
 struct Wakes {
     store: broadcast::Receiver<StoreEvent>,
@@ -108,7 +108,7 @@ impl Wakes {
             tokio::select! {
                 event = self.store.recv() => match event {
                     // Some went unheard: one of them may wake it.
-                    Ok(StoreEvent::OperationTakenIn) | Err(RecvError::Lagged(_)) => return,
+                    Ok(StoreEvent::OperationIngested) | Err(RecvError::Lagged(_)) => return,
                     Ok(_) => {}
                     Err(RecvError::Closed) => std::future::pending::<()>().await,
                 },

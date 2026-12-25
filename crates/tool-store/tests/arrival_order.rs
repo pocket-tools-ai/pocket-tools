@@ -124,7 +124,7 @@ fn arrivals(first: &Tool, stricter: &Tool) -> Vec<Arrival> {
     arrivals
 }
 
-// What is valid, and what is not refused: valid or still held.
+// What is valid, and what is not refused: valid or still waiting.
 #[derive(Debug, PartialEq)]
 struct Verdicts {
     valid: Vec<OpHash>,

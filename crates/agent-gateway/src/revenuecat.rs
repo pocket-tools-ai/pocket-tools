@@ -7,12 +7,12 @@ use serde_json::{Value, json};
 
 use crate::error::Error;
 
-const PATIENCE: Duration = Duration::from_secs(15);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 /// The code of the RevenueCat currency a credit is.
 const CURRENCY: &str = "CRD";
 /// The `auto_renewal_status`es of a subscription that goes on past its
 /// period; changing product is still a plan.
-const RENEWING: [&str; 3] = ["will_renew", "has_already_renewed", "will_change_product"];
+const RENEWING_STATUSES: [&str; 3] = ["will_renew", "has_already_renewed", "will_change_product"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Store {
@@ -69,7 +69,7 @@ impl RevenueCat {
 
     /// Passes on the plan a phone bought in `store`, for RevenueCat to
     /// check there, follow from then on, and give the account its credits.
-    pub(crate) async fn hand_over(
+    pub(crate) async fn register_purchase(
         &self,
         store: Store,
         account: &str,
@@ -91,11 +91,11 @@ impl RevenueCat {
             .post(format!("{}/v1/receipts", self.api_url))
             .bearer_auth(app_key)
             .header("X-Platform", store.platform())
-            .timeout(PATIENCE)
+            .timeout(REQUEST_TIMEOUT)
             .json(&purchase)
             .send()
             .await?;
-        told(answer).await?;
+        read_answer(answer).await?;
         Ok(())
     }
 
@@ -104,14 +104,14 @@ impl RevenueCat {
             .http
             .get(self.currencies(account, "?include_empty_balances=true"))
             .bearer_auth(&self.secret_key)
-            .timeout(PATIENCE)
+            .timeout(REQUEST_TIMEOUT)
             .send()
             .await?;
         // An account RevenueCat never heard of has nothing.
         if answer.status() == StatusCode::NOT_FOUND {
             return Ok(0);
         }
-        let balances = told(answer).await?;
+        let balances = read_answer(answer).await?;
         Ok(credits_in(&balances).unwrap_or(0))
     }
 
@@ -123,14 +123,14 @@ impl RevenueCat {
             .http
             .post(self.currencies(account, "/transactions"))
             .bearer_auth(&self.secret_key)
-            .timeout(PATIENCE)
+            .timeout(REQUEST_TIMEOUT)
             .json(&taking)
             .send()
             .await?;
         if answer.status() == StatusCode::UNPROCESSABLE_ENTITY {
             return Ok(None);
         }
-        let balances = told(answer).await?;
+        let balances = read_answer(answer).await?;
         match credits_in(&balances) {
             Some(left) => Ok(Some(left)),
             None => self.balance(account).await.map(Some),
@@ -145,16 +145,17 @@ impl RevenueCat {
             .http
             .get(self.customer(account, "/subscriptions"))
             .bearer_auth(&self.secret_key)
-            .timeout(PATIENCE)
+            .timeout(REQUEST_TIMEOUT)
             .send()
             .await?;
         if answer.status() == StatusCode::NOT_FOUND {
             return Ok(None);
         }
-        let subscriptions = told(answer).await?;
+        let subscriptions = read_answer(answer).await?;
         let renewing = |subscription: &&Value| {
             subscription["gives_access"] == true
-                && RENEWING.contains(&subscription["auto_renewal_status"].as_str().unwrap_or(""))
+                && RENEWING_STATUSES
+                    .contains(&subscription["auto_renewal_status"].as_str().unwrap_or(""))
         };
         let ends = subscriptions["items"].as_array().into_iter().flatten();
         Ok(ends
@@ -184,7 +185,7 @@ fn credits_in(balances: &Value) -> Option<u64> {
 }
 
 /// What RevenueCat answered, if it did not refuse.
-async fn told(answer: reqwest::Response) -> Result<Value, Error> {
+async fn read_answer(answer: reqwest::Response) -> Result<Value, Error> {
     let status = answer.status();
     let body = answer.text().await?;
     if !status.is_success() {

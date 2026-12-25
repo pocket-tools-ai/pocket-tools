@@ -6,7 +6,7 @@ use agent_gateway::router;
 use axum::http::StatusCode;
 use common::{
     DESKTOP_CLIENT_ID, Ledger, Provider, RENEWS_AT, Signer, buy, coding_call, free_coding_config,
-    get_as, paying, post_as, post_json, said, serve, sign_in,
+    get_as, payment_config, post_as, post_json, said, serve, sign_in,
 };
 use futures_util::StreamExt;
 use serde_json::{Value, json};
@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 /// their plans' credits in `ledger`.
 async fn gateway(provider: &Provider, ledger: &Ledger) -> String {
     let mut config = free_coding_config(provider).await;
-    config.paying = Some(paying(ledger).await);
+    config.payment = Some(payment_config(ledger).await);
     config.other_calls = common::UNHURRIED;
     serve(router(config)).await
 }

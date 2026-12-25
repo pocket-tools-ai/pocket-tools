@@ -5,7 +5,7 @@ import { f7 } from 'framework7-svelte';
 
 import { commands } from './bindings';
 import { offerToCopy } from './copyable-dialog';
-import { orTellWhy, toast, withPreloader } from './dialogs';
+import { alertOnFailure, toast, withPreloader } from './dialogs';
 import { messageOf } from './errors';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
@@ -18,7 +18,7 @@ import { lastRoute } from './tool-routes';
 /** Opens the tool in the tool editor, to change it by talking. Anyone but
  * its author suggests what they change there. */
 export async function editTool(tool: Tool) {
-	const opened = await orTellWhy(m.editor_open_failed(), () =>
+	const opened = await alertOnFailure(m.editor_open_failed(), () =>
 		commands.openEditor(tool.id),
 	);
 	if (opened) showEditor(opened);
@@ -68,7 +68,7 @@ export async function exportTool(tool: Tool) {
 		filters: [{ name: m.tool_file_kind(), extensions: ['tool'] }],
 	});
 	if (!path) return;
-	await orTellWhy(m.tool_save_failed(), async () => {
+	await alertOnFailure(m.tool_save_failed(), async () => {
 		await commands.saveToolFile(tool.id, path);
 		toast(m.tool_saved_file());
 	});
