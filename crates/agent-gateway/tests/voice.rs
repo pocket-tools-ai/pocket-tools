@@ -16,7 +16,7 @@ use axum::{
     response::Response,
     routing::get,
 };
-use common::{Ledger, Provider, Signer, buy, coding_call, paying, said, serve, sign_in};
+use common::{Ledger, Provider, Signer, buy, coding_call, payment_config, said, serve, sign_in};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream, tungstenite::Message};
@@ -187,7 +187,7 @@ const A_TURN: i64 = 90;
 /// plans' credits in `ledger`.
 async fn paying_voice_config(model: &VoiceModel, ledger: &Ledger) -> Config {
     let mut config = voice_config(model).await;
-    config.paying = Some(paying(ledger).await);
+    config.payment = Some(payment_config(ledger).await);
     config.other_calls = common::UNHURRIED;
     config
 }

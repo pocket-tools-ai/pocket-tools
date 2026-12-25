@@ -24,7 +24,7 @@ use crate::{
 
 /// What a phone may say in a call. The rest is the gateway's to say (which
 /// model, with what key, that it streams) or nobody's (server-side tools).
-const RELAYED: [&str; 4] = ["system", "messages", "tools", "tool_choice"];
+const FIELDS_FROM_PHONE: [&str; 4] = ["system", "messages", "tools", "tool_choice"];
 /// The `anthropic-version` whose answers the app reads.
 const ANTHROPIC_VERSION: &str = "2023-06-01";
 /// What lets a call say what to do with a thinking block whose conversation
@@ -38,24 +38,24 @@ const MIN_TOKENS: u64 = 1_000;
 // is guessed from its size at about what English and code take a token,
 // and priced as written to the cache, the dearest way to read. What a call
 // cut off wrote is guessed the same way from what came back of it.
-const BYTES_A_TOKEN: u64 = 4;
+const ESTIMATED_BYTES_PER_TOKEN: u64 = 4;
 /// How hard the model thinks: `medium` for coding with tools.
 const EFFORT: &str = "medium";
 /// How long the model may think before it starts answering.
-const PATIENCE: Duration = Duration::from_secs(300);
+const FIRST_ANSWER_TIMEOUT: Duration = Duration::from_secs(300);
 /// The provider pings while it thinks: an answer that says nothing for this
 /// long has broken off.
-const SILENCE: Duration = Duration::from_secs(120);
+const SILENT_STREAM_TIMEOUT: Duration = Duration::from_secs(120);
 
 /// How often one call may search the web. Each search costs on top of the
 /// tokens, and its results are read as the call's own input.
-const WEB_SEARCHES: u64 = 3;
+const MAX_WEB_SEARCHES: u64 = 3;
 /// How many pages one call may read. Fetching costs nothing but what the
 /// page adds to what the call reads, which this caps.
-const PAGES_READ: u64 = 3;
-const PAGE_TOKENS: u64 = 10_000;
+const MAX_PAGES_READ: u64 = 3;
+const MAX_TOKENS_PER_PAGE: u64 = 10_000;
 /// About what one search's results add to what the call reads.
-const SEARCH_RESULT_TOKENS: u64 = 8_000;
+const ESTIMATED_TOKENS_PER_SEARCH: u64 = 8_000;
 
 /// The tools offered, as the gateway passes them on, and which of the
 /// provider's it runs for the call. A tool the phone runs itself has a name,
@@ -65,10 +65,10 @@ const SEARCH_RESULT_TOKENS: u64 = 8_000;
 /// basic versions: the newer ones bring the provider's code execution with
 /// them, which the model reached for unasked and which cannot see the tool.
 /// Where the phone has the prompt cached up to stays as it asked.
-fn offered(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
+fn allowed_tools(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
     let tools = tools.as_array().ok_or(Refusal::ToolsTheProviderRuns)?;
     let mut provider = ProviderTools::default();
-    let offered = tools.iter().map(|tool| {
+    let allowed = tools.iter().map(|tool| {
         let kind = tool.get("type").and_then(Value::as_str);
         let name = tool.get("name").and_then(Value::as_str);
         let mut theirs = match (kind, name) {
@@ -80,7 +80,7 @@ fn offered(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
                 json!({
                     "type": "web_search_20250305",
                     "name": "web_search",
-                    "max_uses": WEB_SEARCHES,
+                    "max_uses": MAX_WEB_SEARCHES,
                 })
             }
             (Some(kind), Some("web_fetch")) if kind.starts_with("web_fetch_") => {
@@ -88,8 +88,8 @@ fn offered(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
                 json!({
                     "type": "web_fetch_20250910",
                     "name": "web_fetch",
-                    "max_uses": PAGES_READ,
-                    "max_content_tokens": PAGE_TOKENS,
+                    "max_uses": MAX_PAGES_READ,
+                    "max_content_tokens": MAX_TOKENS_PER_PAGE,
                 })
             }
             _ => return Err(Refusal::ToolsTheProviderRuns),
@@ -99,8 +99,8 @@ fn offered(tools: &Value) -> Result<(Value, ProviderTools), Refusal> {
         }
         Ok(theirs)
     });
-    let offered = offered.collect::<Result<Vec<_>, _>>()?;
-    Ok((Value::Array(offered), provider))
+    let allowed = allowed.collect::<Result<Vec<_>, _>>()?;
+    Ok((Value::Array(allowed), provider))
 }
 
 #[derive(Clone, Copy, Default)]
@@ -111,15 +111,15 @@ struct ProviderTools {
 
 impl ProviderTools {
     /// The most the provider's tools may add to what a call costs.
-    fn at_most(self) -> CodingUsage {
+    fn max_usage(self) -> CodingUsage {
         let mut usage = CodingUsage::default();
         let mut read = 0;
         if self.searches {
-            usage.server_tool_use.web_search_requests = WEB_SEARCHES;
-            read += WEB_SEARCHES * SEARCH_RESULT_TOKENS;
+            usage.server_tool_use.web_search_requests = MAX_WEB_SEARCHES;
+            read += MAX_WEB_SEARCHES * ESTIMATED_TOKENS_PER_SEARCH;
         }
         if self.fetches {
-            read += PAGES_READ * PAGE_TOKENS;
+            read += MAX_PAGES_READ * MAX_TOKENS_PER_PAGE;
         }
         usage.cache_creation_input_tokens = Some(read);
         usage
@@ -161,13 +161,13 @@ pub(crate) async fn messages(
     };
     let (tools, provider_tools) = match asked.get("tools") {
         Some(tools) => {
-            let (tools, provider) = offered(tools)?;
+            let (tools, provider) = allowed_tools(tools)?;
             (Some(tools), provider)
         }
         None => (None, ProviderTools::default()),
     };
     let mut call = Map::new();
-    for field in RELAYED {
+    for field in FIELDS_FROM_PHONE {
         if let Some(value) = asked.get(field) {
             call.insert(field.to_string(), value.clone());
         }
@@ -194,10 +194,10 @@ pub(crate) async fn messages(
         .and_then(Value::as_u64)
         .map_or(MAX_TOKENS, |asked| asked.min(MAX_TOKENS));
 
-    let provider_reads = provider_tools.at_most();
+    let provider_reads = provider_tools.max_usage();
     let reading = CodingUsage {
         cache_creation_input_tokens: Some(
-            Value::Object(call.clone()).to_string().len() as u64 / BYTES_A_TOKEN
+            Value::Object(call.clone()).to_string().len() as u64 / ESTIMATED_BYTES_PER_TOKEN
                 + provider_reads.cache_creation_input_tokens.unwrap_or(0),
         ),
         ..provider_reads
@@ -231,7 +231,7 @@ pub(crate) async fn messages(
         .header("anthropic-beta", THINKING_BINDING_BETA)
         .json(&call)
         .send();
-    let answer = match tokio::time::timeout(PATIENCE, sending).await {
+    let answer = match tokio::time::timeout(FIRST_ANSWER_TIMEOUT, sending).await {
         Ok(Ok(answer)) => answer,
         // Unconnected, it read nothing.
         Ok(Err(why)) if why.is_connect() => {
@@ -271,7 +271,7 @@ pub(crate) async fn messages(
         loop {
             let next = tokio::select! {
                 () = relaying.closed() => break,
-                next = tokio::time::timeout(SILENCE, events.next()) => next,
+                next = tokio::time::timeout(SILENT_STREAM_TIMEOUT, events.next()) => next,
             };
             let Ok(Some(Ok(bytes))) = next else { break };
             read.read(&bytes);
@@ -345,22 +345,22 @@ impl StreamedUsage {
         match event["type"].as_str() {
             Some("message_start") => {
                 self.usage = serde_json::from_value(event["message"]["usage"].clone()).ok();
-                self.told_dropped(&event["message"]["input_transformations"]);
+                self.note_dropped_thinking(&event["message"]["input_transformations"]);
             }
             // Its counts are the call's so far, not what was added.
             Some("message_delta") => {
-                self.told_dropped(&event["input_transformations"]);
+                self.note_dropped_thinking(&event["input_transformations"]);
                 if let Some(reason) = event["delta"]["stop_reason"].as_str() {
                     self.stop_reason = Some(reason.to_string());
                 }
                 let Some(usage) = &mut self.usage else { return };
-                let said = |field: &str| event["usage"][field].as_u64();
-                usage.output_tokens = said("output_tokens").unwrap_or(usage.output_tokens);
-                usage.input_tokens = said("input_tokens").unwrap_or(usage.input_tokens);
-                if let Some(tokens) = said("cache_creation_input_tokens") {
+                let reported = |field: &str| event["usage"][field].as_u64();
+                usage.output_tokens = reported("output_tokens").unwrap_or(usage.output_tokens);
+                usage.input_tokens = reported("input_tokens").unwrap_or(usage.input_tokens);
+                if let Some(tokens) = reported("cache_creation_input_tokens") {
                     usage.cache_creation_input_tokens = Some(tokens);
                 }
-                if let Some(tokens) = said("cache_read_input_tokens") {
+                if let Some(tokens) = reported("cache_read_input_tokens") {
                     usage.cache_read_input_tokens = Some(tokens);
                 }
                 let searches = event["usage"]["server_tool_use"]["web_search_requests"].as_u64();
@@ -391,7 +391,7 @@ impl StreamedUsage {
         }
     }
 
-    fn told_dropped(&mut self, transformations: &Value) {
+    fn note_dropped_thinking(&mut self, transformations: &Value) {
         let Some(transformations) = transformations.as_array() else {
             return;
         };
@@ -429,7 +429,7 @@ impl StreamedUsage {
             Some(usage) => Cost::Used(CodingUsage {
                 output_tokens: usage
                     .output_tokens
-                    .max(self.written_bytes.div_ceil(BYTES_A_TOKEN)),
+                    .max(self.written_bytes.div_ceil(ESTIMATED_BYTES_PER_TOKEN)),
                 ..usage
             }),
         }

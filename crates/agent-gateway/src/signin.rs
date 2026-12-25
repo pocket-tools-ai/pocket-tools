@@ -68,11 +68,11 @@ impl SignIn {
     }
 }
 
-const SESSION_LASTS: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+const SESSION_DURATION: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 /// How soon a signer's keys may be fetched again for a key that is not
 /// among them.
-const KEYS_AGAIN: Duration = Duration::from_secs(60);
-const PATIENCE: Duration = Duration::from_secs(15);
+const KEYS_REFETCH_INTERVAL: Duration = Duration::from_secs(60);
+const REQUEST_TIMEOUT: Duration = Duration::from_secs(15);
 
 #[derive(Serialize, Deserialize)]
 struct Claims {
@@ -164,14 +164,14 @@ impl Sessions {
         // Signers change their keys now and then: one that is not known may
         // be new, but is not asked after more than once a minute.
         let ask = match &*keys {
-            Some((keys, at)) => keys.find(id).is_none() && at.elapsed() > KEYS_AGAIN,
+            Some((keys, at)) => keys.find(id).is_none() && at.elapsed() > KEYS_REFETCH_INTERVAL,
             None => true,
         };
         if ask {
             let fetched = self
                 .http
                 .get(&signer.issuer.keys_url)
-                .timeout(PATIENCE)
+                .timeout(REQUEST_TIMEOUT)
                 .send()
                 .await?;
             let fetched = fetched.json().await?;
@@ -212,7 +212,7 @@ impl Sessions {
         let now = UNIX_EPOCH.elapsed()?;
         let session = Claims {
             sub: account,
-            exp: (now + SESSION_LASTS).as_secs(),
+            exp: (now + SESSION_DURATION).as_secs(),
         };
         let secret = EncodingKey::from_secret(self.signin.session_secret.as_bytes())?;
         Ok(encode(&Header::default(), &session, &secret)?)
@@ -239,7 +239,7 @@ mod tests {
         let sessions =
             |secret: &str| Sessions::new(SignIn::new(secret.to_string()), reqwest::Client::new());
         let session = |sessions: &Sessions, at: SystemTime| {
-            let exp = at + SESSION_LASTS;
+            let exp = at + SESSION_DURATION;
             let claims = Claims {
                 sub: "the-account".to_string(),
                 exp: exp.duration_since(UNIX_EPOCH).unwrap().as_secs(),
@@ -253,7 +253,7 @@ mod tests {
         let fresh = session(&ours, SystemTime::now());
         assert_eq!(ours.account(&fresh), Some("the-account".to_string()));
         assert_eq!(sessions("another-secret").account(&fresh), None);
-        let long_ago = SystemTime::now() - 2 * SESSION_LASTS;
+        let long_ago = SystemTime::now() - 2 * SESSION_DURATION;
         assert_eq!(ours.account(&session(&ours, long_ago)), None);
         assert_eq!(ours.account("not a session"), None);
     }

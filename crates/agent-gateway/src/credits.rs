@@ -22,18 +22,18 @@ use crate::{
 };
 
 /// How long what RevenueCat said an account has left is believed.
-const BELIEVED: Duration = Duration::from_secs(60);
-/// Past this many remembered accounts, the ones no longer believed go.
-const REMEMBERED: usize = 10_000;
+const BALANCE_CACHE_DURATION: Duration = Duration::from_secs(60);
+/// Past this many cached accounts, the ones no longer believed go.
+const MAX_CACHED_BALANCES: usize = 10_000;
 /// RevenueCat not answering once is no reason for a call to go unpaid.
 const CHARGE_ATTEMPTS: u32 = 3;
 /// Doubled after each attempt.
-const FIRST_WAIT_TO_CHARGE_AGAIN: Duration = Duration::from_millis(250);
+const FIRST_CHARGE_RETRY_DELAY: Duration = Duration::from_millis(250);
 
 /// Who pays for the models: whoever signs in and holds a plan, with its
 /// credits in this RevenueCat project.
 #[derive(Clone)]
-pub struct Paying {
+pub struct PaymentConfig {
     pub signin: SignIn,
     pub revenuecat: RevenueCat,
 }
@@ -52,7 +52,7 @@ pub(crate) struct Plans {
     pub sessions: Sessions,
     revenuecat: RevenueCat,
     /// What each account had left, and when RevenueCat said so.
-    left: Mutex<HashMap<String, (u64, Instant)>>,
+    cached_balances: Mutex<HashMap<String, (u64, Instant)>>,
     // A call is paid for once it is made, so each call under way holds back
     // the most it may cost, and calls side by side are let in only while
     // what is left covers them all. Like what is owed, this lives in the
@@ -118,11 +118,11 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 }
 
 impl Plans {
-    pub fn new(paying: Paying, http: reqwest::Client) -> Self {
+    pub fn new(payment: PaymentConfig, http: reqwest::Client) -> Self {
         Plans {
-            sessions: Sessions::new(paying.signin, http),
-            revenuecat: paying.revenuecat,
-            left: Mutex::default(),
+            sessions: Sessions::new(payment.signin, http),
+            revenuecat: payment.revenuecat,
+            cached_balances: Mutex::default(),
             reserved: Mutex::default(),
             owed: Mutex::default(),
         }
@@ -144,7 +144,7 @@ impl Plans {
     ) -> Result<(Payer, T), Refusal> {
         let account = self.account(session)?;
         self.pay_what_is_owed(&account).await?;
-        let left = self.left(&account).await.map_err(|why| {
+        let left = self.balance(&account).await.map_err(|why| {
             tracing::warn!("RevenueCat did not say what an account has left: {why}");
             Refusal::PlanNotLookedUp
         })?;
@@ -173,7 +173,7 @@ impl Plans {
         let account = self.account(session)?;
         let looked_up = async {
             let left = self.revenuecat.balance(&account).await?;
-            self.remember(&account, left);
+            self.cache_balance(&account, left);
             let renews = self.revenuecat.renews(&account).await?;
             Ok::<_, Error>((left, renews))
         };
@@ -202,16 +202,20 @@ impl Plans {
 
     /// Passes on to RevenueCat the plan a phone bought, for the account its
     /// session is for.
-    pub async fn hand_over(&self, session: Option<&str>, plan: Purchase) -> Result<(), Refusal> {
+    pub async fn register_purchase(
+        &self,
+        session: Option<&str>,
+        plan: Purchase,
+    ) -> Result<(), Refusal> {
         let account = self.account(session)?;
-        let handed_over = async {
+        let registered = async {
             let store = plan.platform.parse()?;
             let product = plan.product.as_deref();
             self.revenuecat
-                .hand_over(store, &account, &plan.token, product)
+                .register_purchase(store, &account, &plan.token, product)
                 .await
         };
-        match handed_over.await {
+        match registered.await {
             Ok(()) => {}
             Err(Error::NoPlansFromThatStore) => return Err(Refusal::NoPlansFromThatStore),
             Err(why) => {
@@ -220,7 +224,7 @@ impl Plans {
             }
         }
         // What the account had before the plan is no longer what it has.
-        lock(&self.left).remove(&account);
+        lock(&self.cached_balances).remove(&account);
         Ok(())
     }
 
@@ -228,7 +232,7 @@ impl Plans {
         if credits == 0 {
             return Charged::CreditsLeft;
         }
-        let mut wait = FIRST_WAIT_TO_CHARGE_AGAIN;
+        let mut wait = FIRST_CHARGE_RETRY_DELAY;
         let mut attempt = 1;
         // An attempt whose answer was lost on the way back may have taken
         // the credits already, and the next takes them again: charging
@@ -248,12 +252,12 @@ impl Plans {
                     // Nothing more is served on what was remembered of the
                     // account: the next call asks RevenueCat, and pays what
                     // is owed first.
-                    lock(&self.left).remove(account);
+                    lock(&self.cached_balances).remove(account);
                     return Charged::NotTaken;
                 }
             }
         };
-        self.remember(account, left);
+        self.cache_balance(account, left);
         if left > 0 {
             Charged::CreditsLeft
         } else {
@@ -273,23 +277,23 @@ impl Plans {
         Ok(0)
     }
 
-    fn remember(&self, account: &str, left: u64) {
-        let mut remembered = lock(&self.left);
-        if remembered.len() >= REMEMBERED {
-            remembered.retain(|_, (_, at)| at.elapsed() < BELIEVED);
+    fn cache_balance(&self, account: &str, left: u64) {
+        let mut cached = lock(&self.cached_balances);
+        if cached.len() >= MAX_CACHED_BALANCES {
+            cached.retain(|_, (_, at)| at.elapsed() < BALANCE_CACHE_DURATION);
         }
-        remembered.insert(account.to_string(), (left, Instant::now()));
+        cached.insert(account.to_string(), (left, Instant::now()));
     }
 
-    async fn left(&self, account: &str) -> Result<u64, Error> {
-        let remembered = lock(&self.left).get(account).copied();
-        if let Some((left, at)) = remembered
-            && at.elapsed() < BELIEVED
+    async fn balance(&self, account: &str) -> Result<u64, Error> {
+        let cached = lock(&self.cached_balances).get(account).copied();
+        if let Some((left, at)) = cached
+            && at.elapsed() < BALANCE_CACHE_DURATION
         {
             return Ok(left);
         }
         let left = self.revenuecat.balance(account).await?;
-        self.remember(account, left);
+        self.cache_balance(account, left);
         Ok(left)
     }
 }
