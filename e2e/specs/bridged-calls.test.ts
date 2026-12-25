@@ -21,7 +21,7 @@ describe('a tool that calls another', () => {
 
 	async function install(name: FixtureTool) {
 		await marta.browser.execute(
-			opened => void window.toolApiForTests.openLink(opened),
+			opened => void window.toolApiForTests.openToolFile(opened),
 			toolFile(name, devices.dir),
 		);
 		await agreeToInstall(marta);

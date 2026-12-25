@@ -22,9 +22,10 @@ use crate::opened_files::is_tool_file;
     rename_all_fields = "camelCase"
 )]
 pub enum Opened {
-    /// A tool file or a tool's link: the tool, to install, or to open if it
-    /// is installed.
-    Tool { url: String },
+    /// A tool's link: the tool, to install, or to open if it is installed.
+    ToolLink { link: String },
+    /// A tool file, the same.
+    ToolFile { file: String },
     /// A tool's notification that was tapped: the tool, where it says.
     Notification {
         tool_id: NetworkId,
@@ -97,8 +98,13 @@ impl OpenedQueue {
     }
 }
 
+/// On some systems the deep-link plugin hands over files too.
 fn tool_at(url: Url) -> Opened {
-    Opened::Tool { url: url.into() }
+    if is_tool_file(&url) {
+        Opened::ToolFile { file: url.into() }
+    } else {
+        Opened::ToolLink { link: url.into() }
+    }
 }
 
 fn tell_ui_if(app: &AppHandle, added: bool) {
@@ -207,7 +213,10 @@ mod tests {
         assert!(!queue.add_files([Url::parse("https://einesdebutxaca.cat/").unwrap()]));
         let file = Url::parse("file:///tmp/compra.tool").unwrap();
         assert!(queue.add_files([file.clone()]));
-        assert_eq!(queue.take(Vec::new()), [tool_at(file)]);
+        // The deep-link plugin may tell of it as well: it waits once.
+        assert!(!queue.add_links([file.clone()]));
+        let opened = Opened::ToolFile { file: file.into() };
+        assert_eq!(queue.take(Vec::new()), [opened]);
         assert_eq!(queue.take(Vec::new()), []);
     }
 

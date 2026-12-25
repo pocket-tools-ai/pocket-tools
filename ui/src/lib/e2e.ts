@@ -8,7 +8,7 @@ import {
 	events,
 } from './bindings';
 import { keepSession } from './gateway';
-import { installFrom } from './links';
+import { installFromFile } from './links';
 import { queryClient } from './queries/client';
 import { toolQueries } from './queries/tools';
 import { setTheme } from './theme';
@@ -63,8 +63,8 @@ async function onlyToolId(): Promise<string> {
 
 /** What the end-to-end tests do with the device's only tool. */
 const toolApiForTests = {
-	/** As the system hands the running app a link the person opened. */
-	openLink: installFrom,
+	/** As the system hands the running app a tool file the person opened. */
+	openToolFile: installFromFile,
 	/** A file of the version of the tool this device runs. */
 	toolFile: async (path: string) => {
 		const toolId = await onlyToolId();

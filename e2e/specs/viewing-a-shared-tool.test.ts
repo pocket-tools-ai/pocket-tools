@@ -56,7 +56,7 @@ describe('a shared tool, opened from its link without the app', () => {
 		marta = await devices.launch('marta');
 		await marta.page('launcher-empty');
 		await marta.browser.execute(
-			file => void window.toolApiForTests.openLink(file),
+			file => void window.toolApiForTests.openToolFile(file),
 			toolFile('viewable-list', devices.dir),
 		);
 		await agreeToInstall(marta);
