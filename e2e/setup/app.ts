@@ -163,11 +163,15 @@ export class App {
 		const exited = new Promise<boolean>(resolve =>
 			this.process.once('exit', () => resolve(true)),
 		);
-		const within = (ms: number) =>
-			Promise.race([
-				exited,
-				new Promise<boolean>(resolve => setTimeout(resolve, ms, false)),
-			]);
+		const within = async (ms: number) => {
+			let timer: NodeJS.Timeout | undefined;
+			const late = new Promise<boolean>(resolve => {
+				timer = setTimeout(resolve, ms, false);
+			});
+			// Left running, it would keep the spec's process there until it is
+			// over.
+			return Promise.race([exited, late]).finally(() => clearTimeout(timer));
+		};
 		this.process.kill();
 		if (await within(QUIT_TIMEOUT)) return;
 		this.process.kill('SIGKILL');

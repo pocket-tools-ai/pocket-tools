@@ -7,12 +7,14 @@ import { App } from './app.ts';
 import { Desktop } from './desktop.ts';
 import { agreeToInstall, untilToolShown } from './gestures.ts';
 import { type Relay, SYNC_TIMEOUT, localRelay } from './relay.ts';
+import { Screen } from './screen.ts';
 
 /** For the spec being described: a temporary folder holding a device for
  * each person, whose apps are closed when the spec ends. */
 export function temporaryDevices() {
 	let dir: string;
 	let relay: Relay;
+	let screen: Screen | undefined;
 	const running = new Map<string, App>();
 	// A person's desktop outlives their app: it is still theirs reopened.
 	const desktops = new Map<string, Desktop>();
@@ -21,12 +23,14 @@ export function temporaryDevices() {
 	before(async () => {
 		dir = await mkdtemp(path.join(tmpdir(), 'eines-e2e-'));
 		relay = localRelay();
+		screen = await Screen.start();
 		console.log(`Logs and data are in ${dir}`);
 	});
 
 	after(async () => {
 		for (const app of running.values()) await app.quit();
 		for (const desktop of desktops.values()) desktop.stop();
+		screen?.stop();
 	});
 
 	/** The desktop of the person's device, made the first time it is asked. */

@@ -29,6 +29,14 @@
           pkgs = import inputs.nixpkgs { inherit system overlays; };
           nodeVersion = lib.versions.major (lib.strings.trim (builtins.readFile ./.node-version));
           rust = pkgs.rust-bin.fromRustupToolchainFile ./rust-toolchain.toml;
+          # The same compiler without the phones' targets and the editor's
+          # help, which CI has no use for and would unpack on every run.
+          rustForCi =
+            pkgs.rust-bin.stable.${(lib.importTOML ./rust-toolchain.toml).toolchain.channel}.minimal.override {
+              extensions = [ "rustfmt" "clippy" ];
+              # The relay's checks are WebAssembly.
+              targets = [ "wasm32-unknown-unknown" ];
+            };
           # Compiled crates are cached by the hash of what went into them, so
           # every worktree reuses the dependencies another one compiled. Not a
           # shared target folder: cargo would take one worktree's build of our
@@ -46,21 +54,15 @@
             # which a dev shell never runs.
             export XDG_DATA_DIRS="$GSETTINGS_SCHEMAS_PATH''${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}"
           '';
-        in
-        {
-          devShells.default = pkgs.mkShell (compilerCache // {
-            packages = [
-              rust
-              pkgs.mprocs
+          # `packages` with what building and testing everything but Android takes.
+          devShell = packages: pkgs.mkShell (compilerCache // {
+            packages = packages ++ [
               pkgs.just
               pkgs."nodejs_${nodeVersion}"
               pkgs.pnpm
               pkgs.cargo-nextest
               pkgs.sccache
               pkgs.supabase-cli
-              # Servers: their Droplets, and their images into the GitHub registry.
-              pkgs.doctl
-              pkgs.skopeo
               pkgs.jq
               pkgs.pkg-config
               # openssl-sys is built from source and its configure step is a perl script.
@@ -102,6 +104,17 @@
             );
             shellHook = hostBuildEnvHook;
           });
+        in
+        {
+          devShells.default = devShell [
+            rust
+            pkgs.mprocs
+            # Servers: their Droplets, and their images into the GitHub registry.
+            pkgs.doctl
+            pkgs.skopeo
+          ];
+
+          devShells.ci = devShell [ rustForCi ];
 
           devShells.androidDev = pkgs.mkShell (compilerCache // {
             packages = [

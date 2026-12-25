@@ -3,7 +3,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"test": "node --test --test-concurrency=1 'specs/**/*.test.ts'"
+		"test": "node --test --test-concurrency=3 'specs/**/*.test.ts'"
 	},
 	"devDependencies": {
 		"@types/node": "^24.10.0",

@@ -8,14 +8,15 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Every run on main may leave the cache the pull requests start from.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 defaults:
   run:
-    # The flake's dev shell: the same toolchain, system libraries and tools
+    # The flake's shell for CI: the same compiler, system libraries and tools
     # as on a developer's computer. But for the compiler cache it sets up,
     # sccache: here the build is cached by GitHub's cache (rust-cache).
-    shell: nix develop --command env -u RUSTC_WRAPPER bash -e {0}
+    shell: nix develop .#ci --command env -u RUSTC_WRAPPER bash -e {0}
 
 env:
   # Incremental builds don't carry over between runs; they only make the
@@ -23,6 +24,11 @@ env:
   CARGO_INCREMENTAL: "0"
   # Nobody debugs here, and with it the build does not fit on the disk.
   CARGO_PROFILE_DEV_DEBUG: "0"
+  # Nothing here looks at the database through Supabase's own pages.
+  SUPABASE_EXCLUDE: studio,postgres-meta,imgproxy
+  # The registry the CLI takes its images from by default limits how much a
+  # runner's address may download.
+  SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
 
 jobs:
   e2e:
@@ -30,25 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      # The app's e2e build and Supabase's images nearly fill the runner's
-      # disk. Docker stays: `just e2e` starts Supabase in it.
-      - uses: jlumbroso/free-disk-space@v2.0.0
-        with:
-          android: true
-          dotnet: true
-          haskell: true
-          docker-images: true
-          large-packages: false
-          tool-cache: false
-          swap-storage: false
       - uses: actions/checkout@v7
-      - uses: DeterminateSystems/nix-installer-action@v23
-      - uses: DeterminateSystems/magic-nix-cache-action@v15
-      # rust-cache keys the cache on the toolchain and runs cargo: the dev
-      # shell's, not one the runner's rustup would download.
-      - name: Put the dev shell's toolchain on the path
-        run: dirname "$(command -v cargo)" >> "$GITHUB_PATH"
-      - uses: Swatinem/rust-cache@v2
+      - uses: ./.github/actions/dev-shell
 
       - name: Install the packages
         run: pnpm install --frozen-lockfile
@@ -57,6 +46,16 @@ jobs:
       - name: Run the specs
         run: just e2e
 
+      - name: Say what the apps of a failed run warned of
+        if: failure()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for log in /tmp/{,nix-shell.*/}eines-e2e-*/*/app.log; do
+            echo "::group::$log"
+            grep -E 'WARN|ERROR' "$log" | tail -n 40 || true
+            echo "::endgroup::"
+          done
       # Each spec keeps its devices' logs and a screenshot at the failure in
       # a temporary folder of its own.
       - name: Keep the logs of a failed run

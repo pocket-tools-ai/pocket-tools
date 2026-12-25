@@ -60,17 +60,29 @@ e2e *ARGS:
     mkdir -p "$target"
     exec 9>"$target/e2e-build.lock"
     flock 9
+    # Neither waits for the build. The tools are the flake's nixpkgs', which
+    # the dev shell has most of already; Chrome is the browser of a phone
+    # without the app.
+    supabase_env=$(mktemp)
+    just supabase _local-env > "$supabase_env" 9>&- &
+    supabase=$!
+    tools=(xvfb-run zip postgresql chromium chromedriver dbus xdotool)
+    tools=("${tools[@]/#/nixpkgs#}")
+    nix shell --inputs-from . "${tools[@]}" -c true 9>&- &
+    getting_tools=$!
+    trap 'kill "$supabase" "$getting_tools" 2>/dev/null || true; rm -f "$supabase_env"' EXIT
     E2E_BUILD=1 pnpm tauri build --debug --no-bundle --features e2e-tests
     # What a link opens in a browser without the app.
     cargo build -p tool-viewer
-    supabase_env=$(just supabase _local-env)
-    eval "$supabase_env"
+    wait "$supabase"
+    source "$supabase_env"
     # The relay's client against the functions in supabase-engine/supabase/migrations, which
     # nothing else runs: its tests need a Supabase, so `just check` skips them.
     cargo nextest run -p supabase-relay --run-ignored ignored-only
+    wait "$getting_tools"
+    root=$PWD
     cd e2e
-    # Chrome is the browser of a phone without the app.
-    nix shell nixpkgs#xvfb-run nixpkgs#zip nixpkgs#postgresql nixpkgs#chromium nixpkgs#chromedriver nixpkgs#dbus nixpkgs#xdotool -c \
+    nix shell --inputs-from "$root" "${tools[@]}" -c \
         bash -c 'CHROME_BIN=$(command -v chromium) CHROMEDRIVER=$(command -v chromedriver) xvfb-run -a -s "-screen 0 420x820x24" pnpm test "$@"' _ {{ ARGS }}
 
 # screenshot every screen of an e2e build in each platform's look, to work on
