@@ -174,8 +174,13 @@ export const commands = {
 	 *  something.
 	 */
 	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
-	/**  Keeps what the person decided of the targets they were shown. */
-	setBridgedCallPermissions: (caller: string, functionHash: string, shown: string[], decision: PermissionsDecision, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, functionHash, shown, decision }, options),
+	/**
+	 *  Keeps which tools the person lets answer the function, and which not. Of
+	 *  any other nothing is decided.
+	 */
+	setBridgedCallPermissions: (caller: string, functionHash: string, granted: string[], denied: string[], options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, functionHash, granted, denied }, options),
+	/**  Keeps which of the tools granted answers when only one should. */
+	setPreferredBridgedCallTarget: (caller: string, functionHash: string, target: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_preferred_bridged_call_target", { caller, functionHash, target }, options),
 	/**
 	 *  Answers `RouteOnScreenRequested` from the page of the tool on screen, with
 	 *  where in the tool it is.
@@ -316,7 +321,8 @@ export type CommitOutcome = {
 /**  What only the person can decide, before the call can be made. */
 export type DecisionNeeded = 
 /**
- *  Which tools may answer: kept with `set_bridged_call_permissions`, or
+ *  Which tools may answer: kept with `set_bridged_call_permissions`
+ *  and, for one alone, `set_preferred_bridged_call_target`, or
  *  an `UndecidedCall` from then on.
  */
 { kind: "permissions"; permissions: BridgedCallPermissions; callTargets: CallTargets; 
@@ -458,16 +464,6 @@ export type PageFinding = {
 export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: never; nothingShowedIt?: never } | ({ didNotFinishWithin: number }) & { nothingShowedIt?: never; rendered?: never } | ({ nothingShowedIt: string }) & { didNotFinishWithin?: never; rendered?: never };
 
 export type Permission = "granted" | "denied";
-
-/**  What the person decides of the targets they are shown. */
-export type PermissionsDecision = 
-/**  These are granted and the others denied. */
-{ kind: "grant"; targets: string[] } | 
-/**
- *  This one answers when only one should. It takes no permission from
- *  those that have it.
- */
-{ kind: "prefer"; target: string };
 
 /**  What the page showed once it had loaded and settled. */
 export type RenderReport = {

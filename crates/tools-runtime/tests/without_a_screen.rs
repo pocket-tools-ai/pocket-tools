@@ -8,9 +8,7 @@ use tool::{
     api::CallToOtherTools,
     testing::{TestTool, definition},
 };
-use tools_runtime::{
-    BridgedCallError, CallingTool, DataFolder, DecisionNeeded, PermissionsDecision, ToolsRuntime,
-};
+use tools_runtime::{BridgedCallError, CallingTool, DataFolder, DecisionNeeded, ToolsRuntime};
 
 async fn create(runtime: &ToolsRuntime, files: TestTool) -> NetworkId {
     let first_version = runtime.made_here(files.bundle()).unwrap();
@@ -28,15 +26,12 @@ async fn decide(runtime: &ToolsRuntime, needed: DecisionNeeded) {
         .iter()
         .map(|target| target.tool_id)
         .collect();
-    let decision = PermissionsDecision::Grant {
-        targets: can_answer.clone(),
-    };
     runtime
         .set_bridged_call_permissions(
             permissions.caller,
             permissions.function_hash,
             can_answer,
-            decision,
+            Vec::new(),
         )
         .await
         .unwrap();
