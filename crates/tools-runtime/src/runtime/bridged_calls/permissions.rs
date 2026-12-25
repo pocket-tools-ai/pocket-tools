@@ -38,21 +38,6 @@ pub enum CallTargets {
     All,
 }
 
-/// What the person decides of the targets they are shown.
-#[derive(Clone, Debug, PartialEq, Eq, Deserialize, specta::Type)]
-#[serde(
-    tag = "kind",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase"
-)]
-pub enum PermissionsDecision {
-    /// These are granted and the others denied.
-    Grant { targets: Vec<NetworkId> },
-    /// This one answers when only one should. It takes no permission from
-    /// those that have it.
-    Prefer { target: NetworkId },
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct Target {
@@ -154,32 +139,20 @@ impl ToolsRuntime {
         Ok(permissions_of_calls)
     }
 
-    /// Keeps what the person decided of the targets they were `shown`.
+    /// Keeps which tools the person lets answer the function, `granted`, and
+    /// which not, `denied`. Of any other nothing is decided. With none granted,
+    /// those granted before that are not here any more are denied too, or the
+    /// person would be asked about them again.
     pub async fn set_bridged_call_permissions(
         &self,
         caller: NetworkId,
         function_hash: FunctionHash,
-        shown: Vec<NetworkId>,
-        decision: PermissionsDecision,
+        granted: Vec<NetworkId>,
+        mut denied: Vec<NetworkId>,
     ) -> Result<(), ToolsRuntimeError> {
-        let decided = self.decided_permissions(caller, function_hash);
-        let (granted, denied, preferred) = match decision {
-            PermissionsDecision::Prefer { target } => {
-                let is_undecided = |shown: &NetworkId| !decided.permissions.contains_key(shown);
-                let others = shown.into_iter().filter(|shown| *shown != target);
-                let denied: Vec<_> = others.filter(is_undecided).collect();
-                (vec![target], denied, Some(target))
-            }
-            PermissionsDecision::Grant { targets } => {
-                let mut denied = shown;
-                if targets.is_empty() {
-                    // Also those gone, or they would be asked about again.
-                    denied.extend(decided.granted());
-                }
-                denied.retain(|denied| !targets.contains(denied));
-                (targets, denied, None)
-            }
-        };
+        if granted.is_empty() {
+            denied.extend(self.decided_permissions(caller, function_hash).granted());
+        }
         let call = |target| BridgedCall {
             caller,
             function_hash,
@@ -191,11 +164,32 @@ impl ToolsRuntime {
         let grant = granted
             .into_iter()
             .map(|target| PersonalOp::GrantBridgedCallPermission(call(target)));
-        let prefer =
-            preferred.map(|target| PersonalOp::SetPreferredBridgedCallTarget(call(target)));
-        for operation in deny.chain(grant).chain(prefer) {
+        for operation in deny.chain(grant) {
             self.personal_space.publish(operation).await?;
         }
+        Ok(())
+    }
+
+    /// Keeps which of the tools granted answers when only one should. It
+    /// changes no permission.
+    pub async fn set_preferred_bridged_call_target(
+        &self,
+        caller: NetworkId,
+        function_hash: FunctionHash,
+        target: NetworkId,
+    ) -> Result<(), ToolsRuntimeError> {
+        let decided = self.decided_permissions(caller, function_hash);
+        if !decided.granted().any(|granted| granted == target) {
+            return Err(ToolsRuntimeError::Refused(
+                "only a tool that may answer can be the preferred one".to_string(),
+            ));
+        }
+        let preferred = PersonalOp::SetPreferredBridgedCallTarget(BridgedCall {
+            caller,
+            function_hash,
+            target,
+        });
+        self.personal_space.publish(preferred).await?;
         Ok(())
     }
 }

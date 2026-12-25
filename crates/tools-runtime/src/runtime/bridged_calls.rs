@@ -4,7 +4,7 @@
 
 mod permissions;
 
-pub use permissions::{BridgedCallPermissions, CallTargets, PermissionsDecision};
+pub use permissions::{BridgedCallPermissions, CallTargets};
 
 use std::{
     sync::{Arc, Mutex},
@@ -37,7 +37,8 @@ const ANSWER_LIMIT: Duration = Duration::from_secs(30);
     rename_all_fields = "camelCase"
 )]
 pub enum DecisionNeeded {
-    /// Which tools may answer: kept with `set_bridged_call_permissions`, or
+    /// Which tools may answer: kept with `set_bridged_call_permissions`
+    /// and, for one alone, `set_preferred_bridged_call_target`, or
     /// an `UndecidedCall` from then on.
     Permissions {
         permissions: BridgedCallPermissions,

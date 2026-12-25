@@ -12,7 +12,7 @@
 	} from 'framework7-svelte';
 
 	import BridgedCallHint from '../lib/BridgedCallHint.svelte';
-	import { type PermissionsDecision, commands } from '../lib/bindings';
+	import { type Mutated, commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
 	import { m } from '../lib/paraglide/messages.js';
 	import { mutate } from '../lib/queries/client';
@@ -57,19 +57,12 @@
 		targets.filter(({ toolId }) => granted.includes(toolId)),
 	);
 
-	async function save(shown: string[], decision: PermissionsDecision) {
+	async function save(change: Promise<Mutated<null>>) {
 		saving = true;
 		const saved = await alertOnFailure(
 			m.bridged_call_save_failed(),
 			async () => {
-				await mutate(
-					commands.setBridgedCallPermissions(
-						toolId,
-						functionHash,
-						shown,
-						decision,
-					),
-				);
+				await mutate(change);
 				return true;
 			},
 		);
@@ -85,19 +78,23 @@
 			? [...granted, changed]
 			: granted.filter(id => id !== changed);
 		// Those not decided yet stay so: they are asked about when called.
-		const decided = targets.filter(
-			({ toolId, permission }) => permission !== null || toolId === changed,
-		);
+		const denied = targets
+			.filter(
+				({ toolId, permission }) => permission !== null || toolId === changed,
+			)
+			.map(({ toolId }) => toolId)
+			.filter(id => !granted.includes(id));
 		void save(
-			decided.map(({ toolId }) => toolId),
-			{ kind: 'grant', targets: granted },
+			commands.setBridgedCallPermissions(toolId, functionHash, granted, denied),
 		);
 	}
 
 	function prefer(target: string) {
 		if (preferred === target) return;
 		preferred = target;
-		void save([], { kind: 'prefer', target });
+		void save(
+			commands.setPreferredBridgedCallTarget(toolId, functionHash, target),
+		);
 	}
 </script>
 

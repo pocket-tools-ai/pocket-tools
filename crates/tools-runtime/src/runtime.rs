@@ -18,7 +18,7 @@ use tool_node::{Blobs, KnownVersions, RelayUrl, Relays, ShownBlob, ToolNodeError
 
 pub use bridged_calls::{
     AllowedForNow, BridgedCallError, BridgedCallPermissions, CallTargets, CallingTool,
-    DecisionNeeded, PermissionsDecision, UndecidedCall,
+    DecisionNeeded, UndecidedCall,
 };
 pub use change_requests::VersionInfo;
 pub use changes::{ToolsChange, ToolsSnapshot};

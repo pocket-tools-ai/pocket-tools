@@ -8,6 +8,7 @@ use tool::{
 
 use super::*;
 use crate::{
+    ToolsRuntimeError,
     personal_space::Permission,
     testing::{Device, MemRelay, add_item, items, shopping_list},
 };
@@ -184,23 +185,23 @@ async fn choose(
     call_targets: CallTargets,
     chosen: Vec<NetworkId>,
 ) {
-    let decision = match (call_targets, chosen.first()) {
-        (CallTargets::One, Some(&target)) => PermissionsDecision::Prefer { target },
-        _ => PermissionsDecision::Grant { targets: chosen },
-    };
-    decide(tools, permissions, decision).await;
-}
-
-async fn decide(
-    tools: &ToolsRuntime,
-    permissions: &BridgedCallPermissions,
-    decision: PermissionsDecision,
-) {
-    let targets = permissions.targets.iter();
-    let shown = targets.map(|target| target.tool_id).collect();
     let (caller, function_hash) = (permissions.caller, permissions.function_hash);
+    let not_chosen = permissions.targets.iter();
+    let not_chosen = not_chosen.filter(|target| !chosen.contains(&target.tool_id));
+    let (CallTargets::One, Some(&preferred)) = (call_targets, chosen.first()) else {
+        let denied = not_chosen.map(|target| target.tool_id).collect();
+        let setting = tools.set_bridged_call_permissions(caller, function_hash, chosen, denied);
+        return setting.await.unwrap();
+    };
+    // Choosing the one that answers takes no permission from the others.
+    let undecided = not_chosen.filter(|target| target.permission.is_none());
+    let denied = undecided.map(|target| target.tool_id).collect();
     tools
-        .set_bridged_call_permissions(caller, function_hash, shown, decision)
+        .set_bridged_call_permissions(caller, function_hash, chosen, denied)
+        .await
+        .unwrap();
+    tools
+        .set_preferred_bridged_call_target(caller, function_hash, preferred)
         .await
         .unwrap();
 }
@@ -302,16 +303,29 @@ async fn of_several_granted_the_preferred_answers_when_only_one_should() {
     let is_granted = |target: &permissions::Target| target.permission == Some(Permission::Granted);
     assert!(permissions.targets.iter().all(is_granted));
     assert_eq!(permissions.preferred, Some(viatge));
-    let without_compra = PermissionsDecision::Grant {
-        targets: vec![viatge],
-    };
-    decide(&device.tools, permissions, without_compra).await;
+    let (caller, function_hash) = (permissions.caller, permissions.function_hash);
+    let denying = device.tools.set_bridged_call_permissions(
+        caller,
+        function_hash,
+        vec![viatge],
+        vec![compra],
+    );
+    denying.await.unwrap();
     let all = page.call_all_named("items", &json!({})).await.unwrap();
     assert_eq!(all.as_array().unwrap().len(), 1);
-    let both = PermissionsDecision::Grant {
-        targets: vec![compra, viatge],
-    };
-    decide(&device.tools, permissions, both).await;
+    let not_granted = device
+        .tools
+        .set_preferred_bridged_call_target(caller, function_hash, compra);
+    assert!(matches!(
+        not_granted.await,
+        Err(ToolsRuntimeError::Refused(_))
+    ));
+    let both = vec![compra, viatge];
+    let granting =
+        device
+            .tools
+            .set_bridged_call_permissions(caller, function_hash, both, Vec::new());
+    granting.await.unwrap();
 
     // The preferred one gone, no other takes its place unasked.
     device.tools.uninstall(viatge).await.unwrap();
