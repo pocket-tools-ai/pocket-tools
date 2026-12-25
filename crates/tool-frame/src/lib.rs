@@ -13,8 +13,10 @@ pub const TOOL_API_PATH: &str = "__api.js";
 pub const TOOL_API: &str = include_str!("../../../toolkit/api.js");
 /// A tool shows a blob through its own folder, since it can load nothing else.
 pub const TOOL_BLOBS_PREFIX: &str = "__blobs/";
-/// Goes first in every page of a tool: it tells whoever shows the tool what
-/// went wrong in it.
+/// What whoever shows the tool loads in its frame.
+pub const TOOL_PAGE_PATH: &str = "index.html";
+/// Goes first in the tool's page: it tells whoever shows the tool what went
+/// wrong in it.
 pub const ERROR_REPORTER: &str = include_str!("../../../toolkit/error-reporter.js");
 
 /// What a tool's page asks for, by its path inside the tool's folder.
@@ -104,7 +106,9 @@ pub fn serve(
         (_, None) => return status(StatusCode::NOT_FOUND),
     };
     let content_type = content_type(request, &found);
-    let body = if content_type.starts_with("text/html") {
+    // Only the page the frame loads: another of the tool's files may be
+    // fetched as data, and must come as it is.
+    let body = if *request == FolderRequest::File(TOOL_PAGE_PATH) {
         with_script_first(&found.bytes, ERROR_REPORTER)
     } else {
         found.bytes
@@ -126,27 +130,34 @@ pub fn serve(
 
 /// Puts `script` in a page before anything of the tool's: after the start of
 /// its `<head>`, or else of its `<html>`, or else after its doctype, so the
-/// page does not fall into quirks mode.
+/// page does not fall into quirks mode, and never before a byte order mark.
+/// The page's bytes are kept as they are, whatever its encoding.
 pub fn with_script_first(page: &[u8], script: &str) -> Vec<u8> {
-    fn after_tag(lowercase: &str, name: &str) -> Option<usize> {
+    const BOM: &[u8] = b"\xEF\xBB\xBF";
+    fn after_tag(lowercase: &[u8], name: &[u8]) -> Option<usize> {
         let mut from = 0;
-        while let Some(found) = lowercase[from..].find(name) {
+        while let Some(found) = find(&lowercase[from..], name) {
             let start = from + found;
-            let next = lowercase[start + name.len()..].chars().next();
-            if matches!(next, Some(c) if c == '>' || c.is_ascii_whitespace()) {
-                return Some(start + lowercase[start..].find('>')? + 1);
+            let next = lowercase.get(start + name.len());
+            if matches!(next, Some(c) if *c == b'>' || c.is_ascii_whitespace()) {
+                return Some(start + find(&lowercase[start..], b">")? + 1);
             }
             from = start + name.len();
         }
         None
     }
-    let page = String::from_utf8_lossy(page);
+    fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+        haystack
+            .windows(needle.len())
+            .position(|window| window == needle)
+    }
     let lowercase = page.to_ascii_lowercase();
-    let at = after_tag(&lowercase, "<head")
-        .or_else(|| after_tag(&lowercase, "<html"))
-        .or_else(|| after_tag(&lowercase, "<!doctype"))
-        .unwrap_or(0);
-    format!("{}<script>{script}</script>{}", &page[..at], &page[at..]).into_bytes()
+    let at = after_tag(&lowercase, b"<head")
+        .or_else(|| after_tag(&lowercase, b"<html"))
+        .or_else(|| after_tag(&lowercase, b"<!doctype"))
+        .unwrap_or(if page.starts_with(BOM) { BOM.len() } else { 0 });
+    let tag = format!("<script>{script}</script>");
+    [&page[..at], tag.as_bytes(), &page[at..]].concat()
 }
 
 #[cfg(test)]
@@ -176,13 +187,29 @@ mod tests {
     }
 
     #[test]
-    fn every_page_reports_what_goes_wrong_in_it() {
+    fn the_tools_page_reports_what_goes_wrong_in_it() {
         let reporter = format!("<script>{ERROR_REPORTER}</script>");
-        let page = served("index.html", Some(b"<h1>Hola</h1>"), None);
+        let page = served(TOOL_PAGE_PATH, Some(b"<h1>Hola</h1>"), None);
         assert!(page.body().starts_with(reporter.as_bytes()));
+        // Its other files come as they are, also those it fetches as data.
         let script = served("app.js", Some(b"go()"), None);
         assert_eq!(script.body().as_slice(), b"go()");
+        let fragment = served("help.html", Some(b"<p>Ajuda</p>"), None);
+        assert_eq!(fragment.body().as_slice(), b"<p>Ajuda</p>");
         assert!(!ERROR_REPORTER.to_ascii_lowercase().contains("</script"));
+    }
+
+    #[test]
+    fn a_script_put_first_keeps_the_pages_bytes_and_byte_order_mark() {
+        // "què" in windows-1252, which is no UTF-8.
+        let page = b"<!doctype html><meta charset=windows-1252><p>qu\xE8</p>";
+        let scripted = with_script_first(page, "x");
+        assert_eq!(
+            scripted,
+            b"<!doctype html><script>x</script><meta charset=windows-1252><p>qu\xE8</p>"
+        );
+        let with_bom = with_script_first(b"\xEF\xBB\xBF<h1>Hola</h1>", "x");
+        assert_eq!(with_bom, b"\xEF\xBB\xBF<script>x</script><h1>Hola</h1>");
     }
 
     #[test]

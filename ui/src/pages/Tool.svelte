@@ -67,13 +67,15 @@
 
 	let shown = $state<HTMLElement>();
 
-	// What went wrong in the page on show, since it loaded.
-	let pageErrors = $state<PageError[]>([]);
+	let errorsSinceLoaded = $state<PageError[]>([]);
 	$effect(() => {
 		void loadings;
 		void toolId;
-		pageErrors = [];
+		errorsSinceLoaded = [];
 	});
+
+	// Back from fixing it, the tool shows again, as it is now.
+	let reloadOnReturn = false;
 
 	// The page the router shows, one the person can see: another page of the
 	// same tool may be under it, at another place.
@@ -99,7 +101,17 @@
 	});
 </script>
 
-<Page name="tool" data-testid="tool-page" noNavbar noToolbar>
+<Page
+	name="tool"
+	data-testid="tool-page"
+	noNavbar
+	noToolbar
+	onPageBeforeIn={() => {
+		if (!reloadOnReturn) return;
+		reloadOnReturn = false;
+		loadings += 1;
+	}}
+>
 	<div class="full-screen" bind:this={shown}>
 		{#key loadings}
 			<ToolFrame
@@ -111,12 +123,17 @@
 					saidRoute = route;
 					rememberRoute(toolId, route);
 				}}
-				onPageError={error => (pageErrors = [...pageErrors, error])}
+				onPageError={error =>
+					(errorsSinceLoaded = [...errorsSinceLoaded, error])}
 			/>
 		{/key}
 	</div>
-	{#key loadings}
-		<FixItBar {toolId} errors={pageErrors} />
+	{#key `${toolId}:${loadings}`}
+		<FixItBar
+			{toolId}
+			errors={errorsSinceLoaded}
+			onFixing={() => (reloadOnReturn = true)}
+		/>
 	{/key}
 	<!-- The tool fills the screen and swallows every touch, so the app keeps
 	     this strip for itself: a swipe that starts on it goes back. -->

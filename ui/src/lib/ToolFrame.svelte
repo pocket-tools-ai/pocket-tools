@@ -59,6 +59,18 @@
 	async function answerCall({ id, method, args }: ToolCall) {
 		try {
 			await ready;
+		} catch (error) {
+			// Its network never opened: nothing the tool did, and nothing for
+			// it to have fixed.
+			answer({
+				kind: 'result',
+				id,
+				error: messageOf(error),
+				notTheTools: true,
+			});
+			return;
+		}
+		try {
 			const value = await api.call(method, args);
 			answer({ kind: 'result', id, value });
 		} catch (error) {

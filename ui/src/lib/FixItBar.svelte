@@ -11,24 +11,38 @@
 
 	/** Offers to have what went wrong in the tool's page fixed, in the tool
 	 * editor: the author's fix is the tool's next version, anyone else's goes
-	 * to the author. */
-	let { toolId, errors }: { toolId: string; errors: PageError[] } = $props();
+	 * to the author. `onFixing` hears that the editor opens for it. */
+	let {
+		toolId,
+		errors,
+		onFixing,
+	}: { toolId: string; errors: PageError[]; onFixing?: () => void } = $props();
 
 	let dismissed = $state(false);
+	// One editor for one tap: a second would ask, and pay, twice.
+	let opening = $state(false);
 
 	async function fix() {
-		const asked = fixRequest(errors);
-		const opened = await alertOnFailure(m.editor_open_failed(), () =>
-			commands.openEditor(toolId),
-		);
-		if (opened) showEditor(opened, asked);
+		if (opening) return;
+		opening = true;
+		try {
+			const change = fixRequest(errors);
+			const opened = await alertOnFailure(m.editor_open_failed(), () =>
+				commands.openEditor(toolId),
+			);
+			if (!opened) return;
+			onFixing?.();
+			await showEditor(opened, change);
+		} finally {
+			opening = false;
+		}
 	}
 </script>
 
 {#if errors.length > 0 && !dismissed}
 	<div class="fix-it" role="alert" data-testid="fix-it-bar">
 		<span class="said">{m.tool_went_wrong()}</span>
-		<Button fill small onClick={fix} data-testid="fix-it"
+		<Button fill small disabled={opening} onClick={fix} data-testid="fix-it"
 			>{m.tool_fix_it()}</Button
 		>
 		<Button

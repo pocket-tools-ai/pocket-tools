@@ -500,9 +500,21 @@ export class Conversation {
 		if (last) this.unsay(last.id);
 	}
 
-	/** One step of introducing a change request. A step the gateway refused
-	 * runs again once what was missing is there; `refused` if it stays
-	 * missing, and the rest of the introduction would be refused too. */
+	/** A change the editor was opened to make, such as fixing what went
+	 * wrong in the tool. Asked again once what the gateway refused it for,
+	 * such as signing in, is there. */
+	async askOnOpening(request: string) {
+		this.running = 'change';
+		try {
+			await this.introducing({ kind: 'change', request });
+		} finally {
+			this.running = undefined;
+		}
+	}
+
+	/** One step of what the editor asks by itself as it opens. A step the
+	 * gateway refused runs again once what was missing is there; `refused`
+	 * if it stays missing, and the rest would be refused too. */
 	private async introducing(asked: AgentRequest) {
 		for (;;) {
 			try {

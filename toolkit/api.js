@@ -25,17 +25,18 @@ window.addEventListener('message', event => {
 	}
 });
 
-function settleCall({ id, error, value }) {
+function settleCall({ id, error, value, notTheTools }) {
 	const call = pendingCalls.get(id);
 	pendingCalls.delete(id);
 	if (!call) return;
 	if (error === undefined) call.resolve(value);
-	else call.reject(failed(call, error));
+	else call.reject(failed(call, error, notTheTools === true));
 }
 
 // Says which call failed, and where in the tool it was made: not where its
-// answer arrived, which is the same for every call.
-function failed({ method, asked }, error) {
+// answer arrived, which is the same for every call. `notTheTools` when the
+// app could not answer at all, which no change to the tool would fix.
+function failed({ method, asked }, error, notTheTools) {
 	const message = `${method} failed: ${error}`;
 	const inTheTool = String(asked.stack ?? '')
 		.split('\n')
@@ -45,6 +46,7 @@ function failed({ method, asked }, error) {
 		);
 	const failure = new Error(message);
 	failure.stack = [`Error: ${message}`, ...inTheTool].join('\n');
+	if (notTheTools) failure.notTheTools = true;
 	return failure;
 }
 

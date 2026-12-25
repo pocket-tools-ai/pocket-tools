@@ -25,7 +25,7 @@ const DRAFT_SUFFIX: &str = ".draft";
 const RENDER_SUFFIX: &str = ".render";
 /// Runs first in the page a check renders, to tell the app what it found.
 const RENDER_PROBE: &str = include_str!("../../toolkit/render-probe.js");
-const RENDERED_PAGE: &str = "index.html";
+const RENDERED_PAGE: &str = tool_frame::TOOL_PAGE_PATH;
 
 // Android and Windows serve custom schemes as http://<scheme>.localhost.
 #[cfg(all(any(windows, target_os = "android"), not(feature = "e2e-tests")))]

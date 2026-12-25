@@ -24,7 +24,6 @@
 		f7router,
 	}: {
 		opened: OpenedEditor;
-		/** Asked of the coding agent, as a change, as the editor opens. */
 		firstRequest?: string;
 		f7router: { back(): void };
 	} = $props();
@@ -79,16 +78,13 @@
 	// Leaving the editor any way drops the draft, unless the person was done.
 	onMount(() => {
 		let left = false;
-		const asked = untrack(() => firstRequest);
+		const request = untrack(() => firstRequest);
 		(async () => {
 			await access.resume();
 			if (!left && mode === 'tryingRequest')
 				await conversation.introduceRequest();
-			if (!asked) talk.beginFirst();
-			else if (!left)
-				await conversation
-					.ask('change', asked)
-					.catch(error => console.error('The first request failed', error));
+			if (!request) talk.beginFirst();
+			else if (!left) await conversation.askOnOpening(request);
 		})();
 		return () => {
 			left = true;

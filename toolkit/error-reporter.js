@@ -1,12 +1,19 @@
-/* global window, console, location, URL */
-// Runs first in every page of a tool, wherever it is shown: what goes wrong
-// in it is told to whoever shows it, with the stack, so that the person can
-// have it fixed. The tool's own code never sees it.
+/* global window, location, URL */
+// Runs first in a tool's page, wherever it is shown: what goes wrong in the
+// tool's own code is told to whoever shows it, with the stack, so that the
+// person can have it fixed. The tool's code never sees it.
+//
+// Only what the tool's code got wrong: an error it did not catch, a promise
+// it left rejected, or one of its scripts or stylesheets that is not there.
+// What the app or the network failed at, and the browser's own harmless
+// complaints, are the tool's to show if it wants, and nothing to fix.
 (() => {
 	// One broken thing tends to say so over and over.
 	const MAX_REPORTS = 10;
 	const MAX_MESSAGE = 1000;
 	const MAX_STACK = 6000;
+	// Said of layouts that settle in a second pass; nothing is wrong.
+	const HARMLESS = [/^ResizeObserver loop/];
 	let reported = 0;
 
 	// A file as whoever changes the tool knows it: the page's files are in
@@ -19,6 +26,7 @@
 
 	function report(kind, message, stack) {
 		if (reported >= MAX_REPORTS) return;
+		if (HARMLESS.some(harmless => harmless.test(message))) return;
 		reported += 1;
 		const error = {
 			kind,
@@ -43,13 +51,19 @@
 		event => {
 			const failed = event.target;
 			// A file that failed to load: it fires on the element, and reaches
-			// the window only while capturing.
+			// the window only while capturing. An image may be a blob not
+			// arrived yet; a script or a stylesheet is the tool's own.
 			if (failed && failed !== window && failed.tagName) {
-				const url = failed.src || failed.href || '';
 				const tag = failed.tagName.toLowerCase();
+				const isStylesheet = tag === 'link' && failed.rel === 'stylesheet';
+				if (tag !== 'script' && !isStylesheet) return;
+				const url = failed.src || failed.href || '';
 				report('fileNotLoaded', `<${tag}> could not load ${inTool(url)}`, '');
 				return;
 			}
+			// A classic script's error, which the frame's lack of an origin
+			// hides: it says nothing to fix by.
+			if (!event.error && !event.filename) return;
 			const at = event.filename
 				? `at ${event.filename}:${event.lineno}:${event.colno}`
 				: '';
@@ -63,20 +77,9 @@
 	);
 
 	window.addEventListener('unhandledrejection', event => {
+		// The tool API marks a call that failed for want of the app, such as
+		// a network that never opened.
+		if (event.reason?.notTheTools) return;
 		report('unhandledRejection', messageOf(event.reason), event.reason?.stack);
 	});
-
-	// The tool API's own helpers, and many tools, tell of what failed only
-	// this way.
-	const consoleError = console.error.bind(console);
-	console.error = (...args) => {
-		const thrown = args.find(arg => arg instanceof Error);
-		// Where it was called: its first line is this function.
-		const here = String(new Error().stack ?? '')
-			.split('\n')
-			.filter(line => line.trim() !== 'Error');
-		const stack = thrown?.stack ?? here.slice(1).join('\n');
-		report('consoleError', args.map(messageOf).join(' '), stack);
-		consoleError(...args);
-	};
 })();
