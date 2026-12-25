@@ -10,7 +10,7 @@ use crate::EphemeralMessage;
 /// Past these, whoever listens too slowly misses some of what only the node
 /// knows: a short-lived message is only worth it while fresh, and who is in
 /// a private topic is read again.
-pub(crate) const KEPT_OF_THE_NODES_OWN: usize = 256;
+pub(crate) const NODE_EVENTS_BUFFER: usize = 256;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum NodeEvent {
@@ -18,15 +18,15 @@ pub enum NodeEvent {
     /// Of a private topic: who is in it now is read from the topic.
     MembersChanged(TopicId),
     /// From someone else, and let through by the tool's rules.
-    EphemeralHeard(EphemeralMessage),
+    EphemeralReceived(EphemeralMessage),
 }
 
 /// Everything a node says from the moment this was asked for.
 pub struct NodeEvents {
-    pub(crate) of_the_store: broadcast::Receiver<StoreEvent>,
+    pub(crate) store_events: broadcast::Receiver<StoreEvent>,
     /// Never a `NodeEvent::Store`: those come straight from the store, so
     /// nothing stands between it and whoever listens.
-    pub(crate) only_the_node_knows: broadcast::Receiver<NodeEvent>,
+    pub(crate) node_events: broadcast::Receiver<NodeEvent>,
 }
 
 impl NodeEvents {
@@ -35,8 +35,8 @@ impl NodeEvents {
     /// gone.
     pub async fn recv(&mut self) -> Result<NodeEvent, RecvError> {
         tokio::select! {
-            event = self.of_the_store.recv() => event.map(NodeEvent::Store),
-            event = self.only_the_node_knows.recv() => event,
+            event = self.store_events.recv() => event.map(NodeEvent::Store),
+            event = self.node_events.recv() => event,
         }
     }
 }

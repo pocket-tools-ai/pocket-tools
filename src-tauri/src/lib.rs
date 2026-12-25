@@ -127,13 +127,13 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     if let Some(mut tool_events) = state.take_tool_events() {
         let shown_in = app.handle().clone();
         tauri::async_runtime::spawn(async move {
-            while let Some(tools::ToolEvent { tool_id, said }) = tool_events.recv().await {
-                match said {
-                    tools::ToolSaid::Event(event) => {
+            while let Some(tools::ToolEvent { tool_id, kind }) = tool_events.recv().await {
+                match kind {
+                    tools::ToolEventKind::Node(event) => {
                         let origin = commands::data::CallOrigin::Tool(tool_id);
-                        commands::data::emit_heard(&shown_in, &origin, event)
+                        commands::data::emit_node_event(&shown_in, &origin, event)
                     }
-                    tools::ToolSaid::Notification { hash, notification } => {
+                    tools::ToolEventKind::Notification { hash, notification } => {
                         notifications::show(&shown_in, tool_id, &hash, notification).await
                     }
                 }

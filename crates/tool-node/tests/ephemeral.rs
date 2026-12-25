@@ -32,7 +32,7 @@ async fn until_heard(
     let mut events = to.events();
     let heard = async {
         loop {
-            if let NodeEvent::EphemeralHeard(message) = events.recv().await.unwrap() {
+            if let NodeEvent::EphemeralReceived(message) = events.recv().await.unwrap() {
                 return message;
             }
         }

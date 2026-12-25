@@ -4,7 +4,7 @@ use crate::{ChangeRequest, Version};
 
 /// Past these, whoever listens too slowly misses some: it then reads again
 /// what it follows, which is all in the store.
-pub(crate) const KEPT: usize = 1024;
+pub(crate) const STORE_EVENTS_BUFFER: usize = 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum StoreEvent {
