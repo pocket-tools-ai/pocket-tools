@@ -21,7 +21,8 @@
 				"main-capability",
 				"share-capability",
 				"gateway-capability",
-				"notifications-capability"
+				"notifications-capability",
+				"error-reports-capability"
 			]
 		}
 	},

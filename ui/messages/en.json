@@ -152,5 +152,13 @@
 	"editor_also_changes": "For it to work, {names} will change too, for everyone who uses it.",
 	"editor_also_suggests": "For it to work, changes will also be sent to the authors of {names}. It won't fully work until they accept them.",
 	"editor_save_other_tools_confirm": "Save these changes?",
-	"editor_tool_changed_since": "“{name}” has changed in the meantime. Ask for the change again, then save."
+	"editor_tool_changed_since": "“{name}” has changed in the meantime. Ask for the change again, then save.",
+	"error_report_send": "Send a report",
+	"error_report_title": "Send a report?",
+	"error_report_explanation": "A report tells us what failed, with the app's latest log. It can include links to your tools, their names and things you wrote.",
+	"error_report_sent": "Report sent. Thank you!",
+	"error_report_queued": "The report will be sent when there is a connection",
+	"error_report_failed": "The report could not be sent",
+	"crash_report_title": "Something broke last time",
+	"crash_report_dont_send": "Don't send"
 }

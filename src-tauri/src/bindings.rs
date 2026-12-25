@@ -55,6 +55,7 @@ pub fn typed() -> Builder<Wry> {
             commands::editor::discard_editing,
             commands::gateway::gateway_url,
             commands::gateway::google_client,
+            commands::error_reports::can_send_error_reports,
             commands::data::open_tool,
             commands::data::close_tool,
             commands::data::tool_call,

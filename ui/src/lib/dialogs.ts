@@ -1,7 +1,33 @@
 import { f7 } from 'framework7-svelte';
 
+import { canReport, offerToReport } from './error-reports';
 import { messageOf } from './errors';
 import { escapeHtml } from './html';
+import { m } from './paraglide/messages.js';
+
+/** Tells the person why something failed, and lets them report it if it is
+ * for us to fix. */
+export async function alertFailure(failedTitle: string, error: unknown) {
+	const reportable = await canReport(error).catch(() => false);
+	f7.dialog
+		.create({
+			title: failedTitle,
+			text: escapeHtml(messageOf(error)),
+			destroyOnClose: true,
+			buttons: [
+				...(reportable
+					? [
+							{
+								text: m.error_report_send(),
+								onClick: () => offerToReport(failedTitle, error),
+							},
+						]
+					: []),
+				{ text: m.ok(), strong: true },
+			],
+		})
+		.open();
+}
 
 /** Runs `work`. If it fails, the person is told why under `failedTitle`,
  * and it gives `undefined`. */
@@ -12,8 +38,7 @@ export async function alertOnFailure<T>(
 	try {
 		return await work();
 	} catch (error) {
-		const message = messageOf(error);
-		f7.dialog.alert(escapeHtml(message), failedTitle);
+		void alertFailure(failedTitle, error);
 		return undefined;
 	}
 }

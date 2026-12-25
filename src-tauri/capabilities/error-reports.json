@@ -1,0 +1,15 @@
+{
+	"$schema": "../gen/schemas/desktop-schema.json",
+	"identifier": "error-reports-capability",
+	"description": "The app's own pages, in the launcher and in a tool's window, send the error reports the person agrees to",
+	"windows": [
+		"main",
+		"tool-*"
+	],
+	"permissions": [
+		"sentry-reporting:allow-send-error-report",
+		"sentry-reporting:allow-pending-crash-report",
+		"sentry-reporting:allow-send-pending-crash-report",
+		"sentry-reporting:allow-discard-pending-crash-report"
+	]
+}

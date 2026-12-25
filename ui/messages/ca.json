@@ -152,5 +152,13 @@
 	"editor_also_changes": "Perquè funcioni, hi haurà canvis a {names}, per a tothom qui ho fa servir.",
 	"editor_also_suggests": "Perquè funcioni, també s'enviaran canvis als autors de {names}. No funcionarà del tot fins que els acceptin.",
 	"editor_save_other_tools_confirm": "Vols desar aquests canvis?",
-	"editor_tool_changed_since": "«{name}» ha canviat mentrestant. Torna a demanar el canvi i desa-ho."
+	"editor_tool_changed_since": "«{name}» ha canviat mentrestant. Torna a demanar el canvi i desa-ho.",
+	"error_report_send": "Envia un informe",
+	"error_report_title": "Vols enviar un informe?",
+	"error_report_explanation": "Un informe ens explica què ha fallat, amb el registre recent de l'aplicació. Pot incloure enllaços a les teves eines, els seus noms i coses que hagis escrit.",
+	"error_report_sent": "Informe enviat. Gràcies!",
+	"error_report_queued": "L'informe s'enviarà quan hi hagi connexió",
+	"error_report_failed": "No s'ha pogut enviar l'informe",
+	"crash_report_title": "L'última vegada alguna cosa va fallar",
+	"crash_report_dont_send": "No l'enviïs"
 }

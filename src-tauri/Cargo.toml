@@ -33,6 +33,7 @@ tauri-plugin-log = "2"
 # The fork Dash Chat uses: FCM pushes, handled in Rust by
 # `#[receive_push_notification]`, and the tap that launched the app.
 tauri-plugin-notification = { git = "https://github.com/guillemcordoba/plugins-workspace", rev = "c31c614fa0dc9cf2f9df205de841ff180fe450c1", features = ["push-notifications-fcm"] }
+tauri-plugin-sentry-reporting = { git = "https://github.com/dash-chat/tauri-plugin-sentry-reporting", rev = "9926680bfe517d45aea35b2fe025a3101b457a3e" }
 tauri-plugin-store = "2"
 tauri-specta = { workspace = true }
 thiserror = { workspace = true }
