@@ -18,7 +18,7 @@ import type { Voice, VoiceOptions } from './voice';
 const VOICE_RATE = 24000;
 /** A talk the agent gateway refused closes with this more than the HTTP
  * status it refuses a call with. */
-const REFUSED_FROM = 4000;
+const REFUSAL_CLOSE_CODES_START = 4000;
 
 /** As much of a WebSocket as this needs, so a test can stand in for it. */
 export interface LiveSocket {
@@ -91,8 +91,8 @@ function openThroughGateway(
 
 function whyClosed({ code = 0, reason }: { code?: number; reason?: string }) {
 	const why = reason || `the voice session closed (${code || '?'})`;
-	return code >= REFUSED_FROM
-		? new GatewayRefused(code - REFUSED_FROM, why)
+	return code >= REFUSAL_CLOSE_CODES_START
+		? new GatewayRefused(code - REFUSAL_CLOSE_CODES_START, why)
 		: new Error(why);
 }
 

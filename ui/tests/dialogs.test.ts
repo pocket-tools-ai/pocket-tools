@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { onceLeft } from '../src/lib/dialogs.ts';
+import { callOnceClosed } from '../src/lib/dialogs.ts';
 
 function dialogOnScreen() {
 	const closed: (() => void)[] = [];
@@ -18,7 +18,7 @@ function dialogOnScreen() {
 test('a dialog that closes with no answer is left', () => {
 	const { dialog, finishClosing } = dialogOnScreen();
 	let left = 0;
-	const dismiss = onceLeft(dialog, () => (left += 1));
+	const dismiss = callOnceClosed(dialog, () => (left += 1));
 	finishClosing();
 	assert.equal(left, 1);
 	// Nothing is left of it to close.
@@ -30,7 +30,7 @@ test('a dialog that closes with no answer is left', () => {
 test('one dismissed is closed, also before it shows, and left once', () => {
 	const { dialog, finishClosing } = dialogOnScreen();
 	let left = 0;
-	const dismiss = onceLeft(dialog, () => (left += 1));
+	const dismiss = callOnceClosed(dialog, () => (left += 1));
 	dismiss();
 	assert.equal(dialog.timesClosed, 1);
 	assert.equal(left, 1);

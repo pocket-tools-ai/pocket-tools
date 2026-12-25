@@ -5,7 +5,7 @@ import { escapeHtml } from './html';
 
 /** Runs `work`. If it fails, the person is told why under `failedTitle`,
  * and it gives `undefined`. */
-export async function orTellWhy<T>(
+export async function alertOnFailure<T>(
 	failedTitle: string,
 	work: () => Promise<T>,
 ): Promise<T | undefined> {
@@ -26,7 +26,10 @@ interface OpenDialog {
 /** Calls `leave` once: when the dialog closes, which Android's back button
  * does with no answer, or when what this returns is called, which also takes
  * away one that still waits for another dialog to close. */
-export function onceLeft(dialog: OpenDialog, leave: () => void): () => void {
+export function callOnceClosed(
+	dialog: OpenDialog,
+	leave: () => void,
+): () => void {
 	let hasLeft = false;
 	const leaveOnce = () => {
 		if (!hasLeft) leave();
@@ -41,7 +44,7 @@ export function onceLeft(dialog: OpenDialog, leave: () => void): () => void {
 	};
 }
 
-/** As `orTellWhy`, saying `text` over everything while `work` runs: for
+/** As `alertOnFailure`, saying `text` over everything while `work` runs: for
  * what takes long enough to be waited for. */
 export async function withPreloader<T>(
 	text: string,
@@ -50,7 +53,7 @@ export async function withPreloader<T>(
 ): Promise<T | undefined> {
 	const preloader = f7.dialog.preloader(text);
 	try {
-		return await orTellWhy(failedTitle, work);
+		return await alertOnFailure(failedTitle, work);
 	} finally {
 		preloader.close();
 	}
