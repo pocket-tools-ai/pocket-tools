@@ -651,7 +651,7 @@ impl Editors {
                 (!saved.is_empty()).then_some(finished)
             }
             EditTarget::New => Some(Finished::Created {
-                tool_id: tools.install_made_here(draft.next_version()).await?,
+                tool_id: tools.create_tool(draft.next_version()).await?,
             }),
             EditTarget::Own(tool_id) => {
                 let files = draft.files_on(&*tools.get(*tool_id).await?);
