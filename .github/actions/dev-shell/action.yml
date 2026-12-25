@@ -16,12 +16,27 @@ runs:
         rm -rf ~/.rustup ~/.cargo/bin
     - uses: DeterminateSystems/nix-installer-action@v23
     - uses: DeterminateSystems/magic-nix-cache-action@v15
+    # Kept apart from the repository: on a developer's computer the first build
+    # would take longer for it, and here it comes from the cache.
+    - name: Build what the tests spend their time in optimized, and link faster
+      shell: bash
+      run: |
+        mkdir -p ~/.cargo
+        cat > ~/.cargo/config.toml <<'CONFIG'
+        [profile.dev.package."*"]
+        opt-level = 1
+
+        [target.x86_64-unknown-linux-gnu]
+        rustflags = ["-Clink-arg=-fuse-ld=mold"]
+        CONFIG
     # rust-cache keys the cache on the toolchain and runs cargo.
     - name: Put the dev shell's toolchain on the path
-      shell: nix develop --command env -u RUSTC_WRAPPER bash -e {0}
+      shell: nix develop .#ci --command env -u RUSTC_WRAPPER bash -e {0}
       run: dirname "$(command -v cargo)" >> "$GITHUB_PATH"
     # Only main's is kept: every pull request reads it, and one saved by each
     # of them, which no other can read, would soon push it out.
     - uses: Swatinem/rust-cache@v2
       with:
+        # Its key does not see the settings above.
+        prefix-key: v1-optimized
         save-if: ${{ github.ref == 'refs/heads/main' || github.head_ref == 'faster-ci' }}

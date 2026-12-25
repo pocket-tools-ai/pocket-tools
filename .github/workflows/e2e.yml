@@ -13,10 +13,10 @@ concurrency:
 
 defaults:
   run:
-    # The flake's dev shell: the same toolchain, system libraries and tools
+    # The flake's shell for CI: the same compiler, system libraries and tools
     # as on a developer's computer. But for the compiler cache it sets up,
     # sccache: here the build is cached by GitHub's cache (rust-cache).
-    shell: nix develop --command env -u RUSTC_WRAPPER bash -e {0}
+    shell: nix develop .#ci --command env -u RUSTC_WRAPPER bash -e {0}
 
 env:
   # Incremental builds don't carry over between runs; they only make the
