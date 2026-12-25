@@ -105,7 +105,9 @@ pub async fn tool_call(
             );
             return match calling_tool.call(call).await {
                 Ok(value) => Ok(ToolCallAnswer::Value(value)),
-                Err(BridgedCallError::Failed(why)) => Err(why.as_str().into()),
+                // The other tool, its network or its code: never what the
+                // calling tool could fix, so not a refusal of it.
+                Err(BridgedCallError::Failed(why)) => Err(CommandError::Failed(why)),
                 Err(BridgedCallError::DecisionNeeded(needed)) => {
                     Ok(ToolCallAnswer::DecisionNeeded(needed))
                 }

@@ -500,13 +500,14 @@ export class Conversation {
 		if (last) this.unsay(last.id);
 	}
 
-	/** A change the editor was opened to make, such as fixing what went
-	 * wrong in the tool. Asked again once what the gateway refused it for,
-	 * such as signing in, is there. */
-	async askFirstRequest(request: string) {
+	/** Asked again once what the gateway refused it for, such as signing
+	 * in, is there. Says whether it was asked: not if that never came, and
+	 * then nothing of it shows. One that failed says so in the conversation. */
+	async askFirstRequest(request: string): Promise<boolean> {
 		this.running = 'change';
 		try {
-			await this.askUntilAllowed({ kind: 'change', request });
+			const outcome = await this.askUntilAllowed({ kind: 'change', request });
+			return outcome !== 'refused';
 		} finally {
 			this.running = undefined;
 		}

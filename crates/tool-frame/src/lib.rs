@@ -62,9 +62,14 @@ pub fn content_type(request: &FolderRequest, found: &FolderFile) -> String {
         return said.clone();
     }
     if let FolderRequest::File(path) = request {
-        return mime_guess::from_path(path)
-            .first_or_octet_stream()
-            .to_string();
+        let guessed = mime_guess::from_path(path).first_or_octet_stream();
+        // A tool's files are text the editor wrote, always as UTF-8. Said
+        // here, a page needs no `<meta charset>` in its first 1024 bytes,
+        // which the error reporter put first may push it out of.
+        if guessed == mime_guess::mime::TEXT_HTML {
+            return "text/html; charset=utf-8".to_string();
+        }
+        return guessed.to_string();
     }
     let bytes = &found.bytes;
     if let Some(kind) = infer::get(bytes) {
@@ -104,7 +109,8 @@ pub fn serve(
     };
     let content_type = content_type(request, &found);
     // Only the page the frame loads: another of the tool's files may be
-    // fetched as data, and must come as it is.
+    // fetched as data, and must come as it is. A tool is that one page, so
+    // none links to another that would go without it.
     let body = if *request == FolderRequest::File(TOOL_PAGE_PATH) {
         with_error_reporter(&found.bytes)
     } else {
@@ -156,15 +162,20 @@ pub fn with_script_first(page: &[u8], script: &str) -> Vec<u8> {
             .position(|window| window == needle)
     }
     let lowercase = page.to_ascii_lowercase();
-    let content_begins = [&b"<script"[..], b"<style", b"<!--", b"<body"]
-        .iter()
-        .filter_map(|tag| find(&lowercase, tag))
-        .min()
-        .unwrap_or(lowercase.len());
-    let lowercase = &lowercase[..content_begins];
-    let at = after_tag(lowercase, b"<head")
-        .or_else(|| after_tag(lowercase, b"<html"))
-        .or_else(|| after_tag(lowercase, b"<!doctype"))
+    let first_of = |from: usize, tags: &[&[u8]]| {
+        let found = tags.iter().filter_map(|tag| find(&lowercase[from..], tag));
+        found.min().map_or(lowercase.len(), |at| from + at)
+    };
+    // A comment may come before the doctype, and the script must not.
+    let before_content = first_of(0, &[b"<script", b"<style", b"<body"]);
+    let after_doctype = after_tag(&lowercase[..before_content], b"<!doctype");
+    let from = after_doctype.unwrap_or(0);
+    let before_content = first_of(from, &[b"<script", b"<style", b"<!--", b"<body"]);
+    let head_or_html =
+        |name: &[u8]| after_tag(&lowercase[from..before_content], name).map(|at| from + at);
+    let at = head_or_html(b"<head")
+        .or_else(|| head_or_html(b"<html"))
+        .or(after_doctype)
         .unwrap_or(if page.starts_with(BOM) { BOM.len() } else { 0 });
     let tag = format!("<script>{script}</script>");
     [&page[..at], tag.as_bytes(), &page[at..]].concat()
@@ -189,7 +200,12 @@ mod tests {
     fn a_file_is_served_with_the_type_its_path_says() {
         let page = served("index.html", Some(b"<h1>Hola</h1>"), None);
         assert_eq!(page.status(), StatusCode::OK);
-        assert_eq!(page.headers()[header::CONTENT_TYPE], "text/html");
+        assert_eq!(
+            page.headers()[header::CONTENT_TYPE],
+            "text/html; charset=utf-8"
+        );
+        let style = served("style.css", Some(b"p {}"), None);
+        assert_eq!(style.headers()[header::CONTENT_TYPE], "text/css");
         assert_eq!(
             served("nope.js", None, None).status(),
             StatusCode::NOT_FOUND
@@ -223,6 +239,11 @@ mod tests {
         assert_eq!(
             first(in_a_comment),
             "<!doctype html><script>x</script><!-- <head> --><html><head></head></html>"
+        );
+        // Nor before a doctype that a comment comes before.
+        assert_eq!(
+            first("<!-- made by Marta --><!DOCTYPE html><html><head></head></html>"),
+            "<!-- made by Marta --><!DOCTYPE html><html><head><script>x</script></head></html>"
         );
     }
 

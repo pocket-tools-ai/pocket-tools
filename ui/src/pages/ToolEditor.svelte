@@ -74,7 +74,8 @@
 	// once the plan the store has for whoever is signed in was handed over;
 	// a change request once the coding agent has said what it does. One
 	// opened with a request of its own, such as fixing what went wrong,
-	// begins on that, with nothing to talk over it.
+	// begins on that, with nothing to talk over it, and goes back to where
+	// it was asked from if it can't be asked: there it can be again.
 	// Leaving the editor any way drops the draft, unless the person was done.
 	onMount(() => {
 		let left = false;
@@ -84,7 +85,8 @@
 			if (!left && mode === 'tryingRequest')
 				await conversation.introduceRequest();
 			if (!request) talk.beginFirst();
-			else if (!left) await conversation.askFirstRequest(request);
+			else if (!left && !(await conversation.askFirstRequest(request)))
+				f7router.back();
 		})();
 		return () => {
 			left = true;

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 	import { Page } from 'framework7-svelte';
+	import { untrack } from 'svelte';
 
 	import FixItBar from '../lib/FixItBar.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
@@ -33,11 +34,19 @@
 	// The frame begins on the bundle the tool runs; one that opening moved it
 	// from shows again, on the new one.
 	let loadings = $state(0);
+	let shownBundle: string | undefined;
 	let errorsSinceLoaded = $state<PageError[]>([]);
+	// Shown again, it opens where the person was.
+	let routeToShow = $state(untrack(() => f7route.query.route));
 	function reload() {
 		errorsSinceLoaded = [];
+		routeToShow = saidRoute ?? routeToShow;
 		loadings += 1;
 	}
+	const runningBundle = async (id: string) =>
+		(
+			await queryClient.fetchQuery({ ...toolQueries.installed(), staleTime: 0 })
+		).find(tool => tool.id === id)?.bundle;
 	$effect(() => {
 		const opened = toolId;
 		const begunOn = queryClient
@@ -47,6 +56,7 @@
 		networkOpen = opening;
 		Promise.all([begunOn, opening])
 			.then(([begun, running]) => {
+				shownBundle = running;
 				if (begun !== running) reload();
 			})
 			.catch(error => console.error(`Could not open ${opened}`, error));
@@ -72,7 +82,7 @@
 
 	let shown = $state<HTMLElement>();
 
-	let reloadAfterFix = false;
+	let fixingIt = false;
 
 	// The page the router shows, one the person can see: another page of the
 	// same tool may be under it, at another place.
@@ -103,9 +113,14 @@
 	data-testid="tool-page"
 	noNavbar
 	noToolbar
-	onPageBeforeIn={() => {
-		if (!reloadAfterFix) return;
-		reloadAfterFix = false;
+	onPageBeforeIn={async () => {
+		// Back from fixing it: shown again only if the fix is what it runs
+		// now, which someone else's is not until its author takes it.
+		if (!fixingIt) return;
+		fixingIt = false;
+		const running = await runningBundle(toolId);
+		if (running === shownBundle) return;
+		shownBundle = running;
 		reload();
 	}}
 >
@@ -115,7 +130,7 @@
 				{api}
 				ready={networkOpen}
 				src={toolFileUrl(toolId, 'index.html')}
-				route={f7route.query.route}
+				route={routeToShow}
 				onRoute={route => {
 					saidRoute = route;
 					rememberRoute(toolId, route);
@@ -127,7 +142,7 @@
 		<FixItBar
 			{toolId}
 			errors={errorsSinceLoaded}
-			onEditorOpened={() => (reloadAfterFix = true)}
+			onEditorOpened={() => (fixingIt = true)}
 		/>
 	{/key}
 	<!-- The tool fills the screen and swallows every touch, so the app keeps

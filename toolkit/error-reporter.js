@@ -49,7 +49,8 @@
 			// arrived yet; a script or a stylesheet is the tool's own.
 			if (element && element !== window && element.tagName) {
 				const tag = element.tagName.toLowerCase();
-				const isStylesheet = tag === 'link' && element.rel === 'stylesheet';
+				const isStylesheet =
+					tag === 'link' && element.relList?.contains('stylesheet');
 				if (tag !== 'script' && !isStylesheet) return;
 				const url = element.src || element.href || '';
 				report(
