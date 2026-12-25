@@ -36,7 +36,9 @@ describe('reporting what went wrong', () => {
 		marta = await devices.launch('marta');
 		await marta.page('launcher-page');
 		await marta.browser.execute(() => {
-			void window.toolApiForTests.openLink('file:///gone/La meva dieta.tool');
+			void window.toolApiForTests.openToolFile(
+				'file:///gone/La meva dieta.tool',
+			);
 		});
 		await marta.$('failure-report').waitForDisplayed();
 		await marta.$('failure-report').click();

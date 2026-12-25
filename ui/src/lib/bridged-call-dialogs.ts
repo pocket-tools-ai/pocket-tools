@@ -2,11 +2,7 @@ import { f7 } from 'framework7-svelte';
 import { mount, unmount } from 'svelte';
 
 import BridgedCallTargets from './BridgedCallTargets.svelte';
-import {
-	type BridgedCallPermissions,
-	type PermissionsDecision,
-	commands,
-} from './bindings';
+import { type BridgedCallPermissions, commands } from './bindings';
 import { alertOnFailure, callOnceClosed } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
@@ -23,13 +19,12 @@ export const personOnScreen: Person = {
 	async decidePermissions(needed) {
 		const answer = await askForPermissions(needed);
 		if (!answer) return false;
-		const { caller, functionHash, targets } = needed.permissions;
+		const { caller, functionHash } = needed.permissions;
 		if (answer.kind === 'once') {
 			const { callTargets } = needed;
 			return { caller, functionHash, callTargets, targets: answer.targets };
 		}
-		const decision = answer.decision;
-		const shown = targets.map(({ toolId }) => toolId);
+		const { granted, denied, preferred } = answer;
 		const saved = await alertOnFailure(
 			m.bridged_call_save_failed(),
 			async () => {
@@ -37,10 +32,18 @@ export const personOnScreen: Person = {
 					commands.setBridgedCallPermissions(
 						caller,
 						functionHash,
-						shown,
-						decision,
+						granted,
+						denied,
 					),
 				);
+				if (preferred)
+					await mutate(
+						commands.setPreferredBridgedCallTarget(
+							caller,
+							functionHash,
+							preferred,
+						),
+					);
 				return true;
 			},
 		);
@@ -77,7 +80,7 @@ function question(permissions: BridgedCallPermissions): string {
 /** What they said: kept, or only this time, as Android asks for its own
  * permissions. */
 type PermissionsAnswer =
-	| { kind: 'kept'; decision: PermissionsDecision }
+	| { kind: 'kept'; granted: string[]; denied: string[]; preferred?: string }
 	| { kind: 'once'; targets: string[] };
 
 /** Gives nothing if they leave without deciding. */
@@ -97,13 +100,20 @@ function askForPermissions({
 	let chosen = isFirstTime && isClear ? undecided : targetsToCall;
 	const canStayAsItWas = undecided.length > 0 && !isFirstTime;
 
-	const allowing = (toolIds: string[]): PermissionsAnswer => ({
-		kind: 'kept',
-		decision:
-			choosesOne && toolIds.length > 0
-				? { kind: 'prefer', target: toolIds[0] }
-				: { kind: 'grant', targets: toolIds },
-	});
+	const allowing = (granted: string[]): PermissionsAnswer => {
+		const others = (toolIds: string[]) =>
+			toolIds.filter(toolId => !granted.includes(toolId));
+		// Choosing the one that answers takes no permission from the others.
+		if (choosesOne && granted.length > 0)
+			return {
+				kind: 'kept',
+				granted,
+				denied: others(undecided),
+				preferred: granted[0],
+			};
+		const shown = permissions.targets.map(({ toolId }) => toolId);
+		return { kind: 'kept', granted, denied: others(shown) };
+	};
 
 	return new Promise(resolve => {
 		const dialog = f7.dialog.create({

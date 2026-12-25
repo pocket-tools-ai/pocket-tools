@@ -9,7 +9,7 @@ use std::{sync::atomic::Ordering, time::Duration};
 use futures::StreamExt;
 use serde::Serialize;
 use tool::{BundleHash, NetworkId, OpHash, ToolBundle, VersionHash};
-use tool_node::{RequestBundles, ToolChangeRequests, ToolNode};
+use tool_node::{ChangeRequestInfo, KnownVersions, RequestBundles, ToolNode};
 
 use super::{ToolsRuntime, ToolsRuntimeError};
 
@@ -43,18 +43,36 @@ impl ToolsRuntime {
         Ok(())
     }
 
-    /// The tool's change requests as this device is concerned with them,
-    /// as its network last said.
-    pub async fn tool_change_requests(
+    /// The change requests of the tool that wait for this device to answer
+    /// them, as its author, newest first, as its network last said.
+    pub async fn change_requests_to_answer(
         &self,
         tool_id: NetworkId,
-    ) -> Result<ToolChangeRequests, ToolsRuntimeError> {
-        self.record(tool_id)?;
-        let known = self.known_versions.borrow().get(&tool_id).cloned();
-        Ok(match known {
-            Some(known) => known.change_requests(&self.blobs).await,
-            None => ToolChangeRequests::default(),
+    ) -> Result<Vec<ChangeRequestInfo>, ToolsRuntimeError> {
+        Ok(match self.known_versions_of(tool_id)? {
+            Some(known) => known.change_requests_to_answer(&self.blobs).await,
+            None => Vec::new(),
         })
+    }
+
+    /// The newest change this device asked the tool's author for, as its
+    /// network last said.
+    pub async fn my_newest_change_request(
+        &self,
+        tool_id: NetworkId,
+    ) -> Result<Option<ChangeRequestInfo>, ToolsRuntimeError> {
+        Ok(match self.known_versions_of(tool_id)? {
+            Some(known) => known.my_newest_change_request(&self.blobs).await,
+            None => None,
+        })
+    }
+
+    fn known_versions_of(
+        &self,
+        tool_id: NetworkId,
+    ) -> Result<Option<KnownVersions>, ToolsRuntimeError> {
+        self.record(tool_id)?;
+        Ok(self.known_versions.borrow().get(&tool_id).cloned())
     }
 
     /// The tool's versions as its network last said, newest first.

@@ -29,7 +29,7 @@
 	import WaitingBadge from '../lib/WaitingBadge.svelte';
 	import { commands } from '../lib/bindings';
 	import { alertOnFailure } from '../lib/dialogs';
-	import { installFrom } from '../lib/links';
+	import { installFromFile } from '../lib/links';
 	import { m } from '../lib/paraglide/messages.js';
 	import { type Tool, toolQueries } from '../lib/queries/tools';
 	import { showEditor } from '../lib/show-editor';
@@ -46,7 +46,7 @@
 
 	let toolOfTheMenu = $state<Tool>();
 	const menuRequests = createQuery(() => ({
-		...toolQueries.changeRequests(toolOfTheMenu?.id ?? ''),
+		...toolQueries.changeRequestsToAnswer(toolOfTheMenu?.id ?? ''),
 		enabled: toolOfTheMenu !== undefined,
 	}));
 
@@ -91,7 +91,7 @@
 				const toolFiles = payload.paths.filter(isToolFile);
 				if (toolFiles.length === 0)
 					f7.dialog.alert(m.launcher_drop_not_a_tool());
-				toolFiles.forEach(installFrom);
+				toolFiles.forEach(installFromFile);
 			}
 		});
 		return () => {
@@ -214,8 +214,8 @@
 				noChevron
 				popoverClose
 				title={m.tool_manage()}
-				after={menuRequests.data?.waiting.length
-					? String(menuRequests.data.waiting.length)
+				after={menuRequests.data?.length
+					? String(menuRequests.data.length)
 					: undefined}
 				data-testid="tool-menu-manage"
 				onClick={() => toolOfTheMenu && showToolManagement(toolOfTheMenu)}

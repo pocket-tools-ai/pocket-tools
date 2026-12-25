@@ -15,7 +15,6 @@ use tool_editor::{Attempt, AttemptError, PageShown, RenderReport, Template};
 
 use super::{
     AgentRequest, ChangedToolInfo, CommitOutcome, DraftBackend, EditorMode, Editors, EditorsError,
-    Finished,
 };
 use tools_runtime::ToolsRuntime;
 use tools_runtime::testing::{
@@ -194,9 +193,10 @@ async fn the_authors_draft_becomes_the_tools_newest_version_when_done() {
     assert_eq!(draft(&editors, &editor, "index.html"), "<h1>Llista</h1>");
     assert_eq!(page_of(&marta, compra).await, "<h1>Hola</h1>");
 
-    let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
-
-    assert_eq!(outcome, Some(Finished::Published));
+    editors
+        .publish_new_version(&marta.tools, &editor)
+        .await
+        .unwrap();
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     // Its genesis is the one it had: it is the same tool.
     let tool = marta.tools.get(compra).await.unwrap();
@@ -231,15 +231,18 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
             attempt.write_file(None, "ui/style.css", "h1 { color: green }")
         })
         .await;
-    let outcome = editors.finish(&joan.tools, &editor).await.unwrap();
+    let not_the_author = editors.publish_new_version(&joan.tools, &editor).await;
+    assert!(matches!(not_the_author, Err(EditorsError::Refused(_))));
+    editors
+        .create_change_request(&joan.tools, &editor)
+        .await
+        .unwrap();
 
     // It waits for Marta, even though it only changes the look.
-    assert_eq!(outcome, Some(Finished::Requested));
     assert_eq!(page_of(&joan, joans).await, "<h1>Hola</h1>");
     marta.tools.open(compra).await.unwrap();
     let asked = until("the change request reaches the author", async || {
-        let requests = marta.tools.tool_change_requests(compra).await.unwrap();
-        let waiting = requests.waiting;
+        let waiting = marta.tools.change_requests_to_answer(compra).await.unwrap();
         waiting
             .into_iter()
             .find(|request| request.changed_files.is_some())
@@ -302,8 +305,8 @@ async fn a_dropped_attempt_leaves_the_draft_as_it_was_and_stops_what_works_on_it
     });
     assert_eq!(read.await.unwrap(), "<h1>Hola</h1>");
     assert!(!editors.commit(&editor).await.unwrap().changed);
-    let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
-    assert_eq!(outcome, None);
+    let nothing_changed = editors.publish_new_version(&marta.tools, &editor).await;
+    assert!(matches!(nothing_changed, Err(EditorsError::Refused(_))));
     assert_eq!(page_of(&marta, compra).await, "<h1>Hola</h1>");
     marta.close().await;
 }
@@ -389,7 +392,7 @@ async fn a_discarded_draft_is_gone() {
         editors.conversation(&editor),
         Err(EditorsError::NotEditing)
     ));
-    let gone = editors.finish(&marta.tools, &editor).await;
+    let gone = editors.publish_new_version(&marta.tools, &editor).await;
     assert!(matches!(gone, Err(EditorsError::NotEditing)));
     assert_eq!(page_of(&marta, compra).await, "<h1>Hola</h1>");
     marta.close().await;
@@ -432,8 +435,10 @@ async fn the_draft_runs_on_a_copy_of_the_tools_data_that_nothing_leaves() {
 
     // Being done publishes the files. What was written in the editor went
     // nowhere: the tool has what it had.
-    let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
-    assert_eq!(outcome, Some(Finished::Published));
+    editors
+        .publish_new_version(&marta.tools, &editor)
+        .await
+        .unwrap();
     marta.tools.open(compra).await.unwrap();
     let only_pomes = [(marta.author(), "pomes".to_string())];
     until_items(&marta, compra, &[(marta.author(), "pomes")]).await;
@@ -482,11 +487,7 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
     assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
     assert!(marta.tools.installed_tools().await.is_empty());
 
-    let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
-
-    let Some(Finished::Created { tool_id }) = outcome else {
-        panic!("the draft should have become a tool: {outcome:?}");
-    };
+    let tool_id = editors.create_tool(&marta.tools, &editor).await.unwrap();
     // It is Marta's, begins with the rules it was given, and has no data.
     let tool = marta.tools.get(tool_id).await.unwrap();
     assert_eq!(tool.genesis().author, marta.author());
@@ -561,9 +562,9 @@ async fn a_tool_made_from_nothing_and_left_alone_never_exists() {
         .unwrap()
         .editor_id;
 
-    let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
+    let nothing_made = editors.create_tool(&marta.tools, &editor).await;
 
-    assert_eq!(outcome, None);
+    assert!(matches!(nothing_made, Err(EditorsError::Refused(_))));
     assert!(marta.tools.installed_tools().await.is_empty());
     marta.close().await;
 }
@@ -605,11 +606,7 @@ async fn a_tool_made_from_nothing_is_made_with_the_name_it_was_given_last() {
         .call(&editor, DraftBackend::Shown, "manifest", &[])
         .await;
     assert_eq!(called.unwrap()["name"], "Compra");
-    let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
-
-    let Some(Finished::Created { tool_id }) = outcome else {
-        panic!("the renamed draft should have become a tool: {outcome:?}");
-    };
+    let tool_id = editors.create_tool(&marta.tools, &editor).await.unwrap();
     let tool = marta.tools.get(tool_id).await.unwrap();
     assert_eq!(tool.name(), "Compra");
     marta.close().await;
@@ -632,7 +629,10 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     let editors = Editors::default();
     let joans_editor = editors.open(&joan.tools, joans).await.unwrap().editor_id;
     editors.change(&joan.tools, &joans_editor, retitle).await;
-    editors.finish(&joan.tools, &joans_editor).await.unwrap();
+    editors
+        .create_change_request(&joan.tools, &joans_editor)
+        .await
+        .unwrap();
     // Only an editor trying a change request has one to describe.
     let refused = editors
         .begin(&joan.tools, &joans_editor, AgentRequest::Description)
@@ -652,14 +652,16 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
             attempt.edit_file(None, "ui/index.html", "Hola", "Mercat")
         })
         .await;
-    editors.finish(&marta.tools, &martas_editor).await.unwrap();
+    editors
+        .publish_new_version(&marta.tools, &martas_editor)
+        .await
+        .unwrap();
 
     let change_request = until("the change request reaches Marta", async || {
         marta.tools.open(compra).await.unwrap();
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
         marta.tools.close(compra).await;
-        let requests = marta.tools.tool_change_requests(compra).await.unwrap();
-        let waiting = requests.waiting;
+        let waiting = marta.tools.change_requests_to_answer(compra).await.unwrap();
         waiting.into_iter().next().map(|request| request.hash)
     })
     .await;
@@ -702,12 +704,14 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
         "<h1>Llista del Mercat</h1>"
     );
 
-    let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
-    assert_eq!(outcome, Some(Finished::Accepted));
+    editors
+        .accept_change_request(&marta.tools, &editor)
+        .await
+        .unwrap();
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista del Mercat</h1>");
     until("accepting closes it", async || {
-        let requests = marta.tools.tool_change_requests(compra).await.unwrap();
-        requests.waiting.is_empty().then_some(())
+        let waiting = marta.tools.change_requests_to_answer(compra).await.unwrap();
+        waiting.is_empty().then_some(())
     })
     .await;
     marta.close().await;
@@ -868,8 +872,10 @@ async fn another_tool_gets_the_function_that_the_edited_one_calls() {
         is_mine: true,
     };
     assert_eq!(shown.changed_tools, [changed]);
-    let finished = editors.finish(&marta.tools, &editor).await.unwrap();
-    assert_eq!(finished, Some(Finished::Published));
+    editors
+        .publish_new_version(&marta.tools, &editor)
+        .await
+        .unwrap();
     assert_eq!(marta.tools.get(compra).await.unwrap().functions().len(), 1);
     assert_eq!(
         marta
@@ -906,14 +912,55 @@ async fn a_function_for_someone_elses_tool_is_suggested_to_them() {
         })
         .await;
     assert!(!editors.draft(&editor).unwrap().changed_tools[0].is_mine);
-    let finished = editors.finish(&joan.tools, &editor).await.unwrap();
+    editors
+        .publish_new_version(&joan.tools, &editor)
+        .await
+        .unwrap();
 
     // His own is saved; hers waits for her.
-    assert_eq!(finished, Some(Finished::Published));
     assert!(joan.tools.get(joans).await.unwrap().functions().is_empty());
-    let requests = joan.tools.tool_change_requests(joans).await.unwrap();
-    assert!(requests.mine.is_some());
+    let asked = joan.tools.my_newest_change_request(joans).await.unwrap();
+    assert!(asked.is_some());
     joan.close().await;
+    marta.close().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tool_changed_from_the_editor_of_another_is_saved_alone() {
+    let marta = Device::new(&MemRelay::default()).await;
+    let compra = marta.create(shopping_list()).await;
+    let summary = marta.create(TestTool::new().name("Resum")).await;
+    let editors = Editors::default();
+    let editor = editors.open(&marta.tools, summary).await.unwrap().editor_id;
+    editors
+        .change(&marta.tools, &editor, async |attempt| {
+            call_the_list(attempt, compra).await?;
+            attempt.delete_file(None, "external-functions/items.json")
+        })
+        .await;
+
+    let nothing_of_its_own = editors.publish_new_version(&marta.tools, &editor).await;
+    assert!(matches!(nothing_of_its_own, Err(EditorsError::Refused(_))));
+    assert!(
+        marta
+            .tools
+            .get(compra)
+            .await
+            .unwrap()
+            .functions()
+            .is_empty()
+    );
+
+    let saved = editors
+        .save_other_tools(&marta.tools, &editor)
+        .await
+        .unwrap();
+    let list = ChangedToolInfo {
+        name: "Compra".to_string(),
+        is_mine: true,
+    };
+    assert_eq!(saved, [list]);
+    assert_eq!(marta.tools.get(compra).await.unwrap().functions().len(), 1);
     marta.close().await;
 }
 
@@ -937,8 +984,11 @@ async fn an_attempt_dropped_leaves_the_other_tools_as_they_were() {
     editors.drop_attempt(&editor);
 
     assert!(!editors.draft(&editor).unwrap().changed);
-    let finished = editors.finish(&marta.tools, &editor).await.unwrap();
-    assert_eq!(finished, None);
+    let saved = editors
+        .save_other_tools(&marta.tools, &editor)
+        .await
+        .unwrap();
+    assert_eq!(saved, []);
     marta.close().await;
 }
 
@@ -971,7 +1021,7 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
         .publish_new_version(compra, function.bundle())
         .await
         .unwrap();
-    let refused = editors.finish(&marta.tools, &editor).await;
+    let refused = editors.publish_new_version(&marta.tools, &editor).await;
     assert!(
         matches!(refused, Err(EditorsError::ToolChangedSince(_))),
         "{refused:?}"
@@ -982,7 +1032,12 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
     let asked = AgentRequest::Question { question };
     editors.begin(&marta.tools, &editor, asked).await.unwrap();
     editors.commit(&editor).await.unwrap();
-    assert!(editors.finish(&marta.tools, &editor).await.is_err());
+    assert!(
+        editors
+            .publish_new_version(&marta.tools, &editor)
+            .await
+            .is_err()
+    );
 
     // Asked for again, the model is told, and starts from what the tool has
     // now. That one stays as it is.
@@ -998,8 +1053,10 @@ async fn what_another_tool_gets_goes_onto_its_newest_version() {
     });
     assert_eq!(again.await.unwrap(), None);
     editors.commit(&editor).await.unwrap();
-    let finished = editors.finish(&marta.tools, &editor).await.unwrap();
-    assert_eq!(finished, Some(Finished::Published));
+    editors
+        .publish_new_version(&marta.tools, &editor)
+        .await
+        .unwrap();
     let list = marta.tools.get(compra).await.unwrap();
     assert!(!list.functions()["items"].definition.is_read_only());
     assert!(
@@ -1029,8 +1086,10 @@ async fn a_draft_keeps_what_its_tool_got_since() {
         .await
         .unwrap();
 
-    let finished = editors.finish(&marta.tools, &editor).await.unwrap();
-    assert_eq!(finished, Some(Finished::Published));
+    editors
+        .publish_new_version(&marta.tools, &editor)
+        .await
+        .unwrap();
     let list = marta.tools.get(compra).await.unwrap();
     assert_eq!(list.functions().len(), 1);
     assert_eq!(list.ui_file("index.html").unwrap(), b"<h1>Llista</h1>");

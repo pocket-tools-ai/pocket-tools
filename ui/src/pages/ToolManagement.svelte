@@ -48,13 +48,19 @@
 
 	const toolId = $derived(f7route.params.toolId);
 	const toolAbout = createQuery(() => toolQueries.about(toolId));
-	const changeRequests = createQuery(() => toolQueries.changeRequests(toolId));
+	const requestsToAnswer = createQuery(() =>
+		toolQueries.changeRequestsToAnswer(toolId),
+	);
+	const myNewestRequest = createQuery(() =>
+		toolQueries.myNewestChangeRequest(toolId),
+	);
 	const installed = createQuery(() => toolQueries.installed());
 	const callPermissions = createQuery(() =>
 		toolQueries.bridgedCallPermissions(toolId),
 	);
 	const tool = $derived(toolAbout.data);
-	const requests = $derived(changeRequests.data);
+	const toAnswer = $derived(requestsToAnswer.data);
+	const myRequest = $derived(myNewestRequest.data);
 
 	// Exporting writes a file, which only a desktop has where to put.
 	const actions = $derived(
@@ -158,9 +164,9 @@
 			{/each}
 		</div>
 
-		{#if tool.isAuthor && requests}
+		{#if tool.isAuthor && toAnswer}
 			<BlockTitle>{m.tool_change_requests_title()}</BlockTitle>
-			{#if requests.waiting.length === 0}
+			{#if toAnswer.length === 0}
 				<List insetIos strongIos dividersIos>
 					<ListItem
 						footer={m.change_requests_empty()}
@@ -169,7 +175,7 @@
 				</List>
 			{:else}
 				<List mediaList insetIos strongIos dividersIos>
-					{#each requests.waiting as request (request.hash)}
+					{#each toAnswer as request (request.hash)}
 						<ListItem
 							link="#"
 							title={m.change_request_title()}
@@ -185,16 +191,16 @@
 			{/if}
 		{/if}
 
-		{#if requests?.mine}
+		{#if myRequest}
 			<List insetIos strongIos dividersIos>
 				<ListItem
 					title={{
 						waiting: m.tool_my_request_waiting(),
 						accepted: m.tool_my_request_accepted(),
 						declined: m.tool_my_request_declined(),
-					}[requests.mine.state]}
+					}[myRequest.state]}
 					data-testid="tool-manage-my-request"
-					data-state={requests.mine.state}
+					data-state={myRequest.state}
 				>
 					{#snippet media()}
 						<MdiIcon path={mdiSendClockOutline} size={22} />

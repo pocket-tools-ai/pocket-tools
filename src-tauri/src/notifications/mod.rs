@@ -22,7 +22,7 @@ pub use route_on_screen::{RouteOnScreenRequested, RouteOnScreenRequests};
 /// Shows what the tool's notification made of the operation `hash`, unless a
 /// push's handler showed it already.
 pub async fn show(app: &AppHandle, tool_id: NetworkId, hash: &OpHash, notification: Notification) {
-    if !first_to_show(&app.state::<NotifiedOperations>(), hash).await
+    if !claim_notification(&app.state::<NotifiedOperations>(), hash).await
         || on_screen(app, tool_id, notification.route.as_deref()).await
     {
         return;
@@ -64,10 +64,10 @@ pub fn opens(tool_id: NetworkId, notification: &Notification) -> Vec<(&'static s
     extra
 }
 
-/// Records that `hash` is being shown, and says whether nothing had shown
-/// it yet. Shown anyway if the record can't tell.
-pub async fn first_to_show(notified: &NotifiedOperations, hash: &OpHash) -> bool {
-    notified.first_to_show(hash).await.unwrap_or_else(|error| {
+/// Claims the notification of the operation `hash` for the caller, to show
+/// it: false if it was claimed before. Shown anyway if the record can't tell.
+pub async fn claim_notification(notified: &NotifiedOperations, hash: &OpHash) -> bool {
+    notified.claim(hash).await.unwrap_or_else(|error| {
         log::warn!("Showing a notification not knowing if it was: {error}");
         true
     })

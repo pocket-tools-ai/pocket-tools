@@ -18,7 +18,7 @@ pub async fn clone_tool(
     let original = tools.get(tool_id).await?;
     let renamed = tool_editor::renamed(original.bundle(), original.name(), &name)
         .map_err(|problem| ToolError(vec![problem]))?;
-    tools.create(renamed).await
+    tools.create_tool(tools.made_here(renamed)?).await
 }
 
 #[cfg(test)]

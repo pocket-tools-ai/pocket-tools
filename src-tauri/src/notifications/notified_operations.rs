@@ -45,9 +45,9 @@ impl NotifiedOperations {
         Ok(NotifiedOperations { pool })
     }
 
-    /// Records that `hash` is being shown. True if nothing had shown it yet,
-    /// so the caller shows it; false if another path did.
-    pub async fn first_to_show(&self, hash: &OpHash) -> Result<bool, sqlx::Error> {
+    /// Claims the notification of the operation `hash` for the caller, to show
+    /// it. False if another path claimed it before: it is that one's.
+    pub async fn claim(&self, hash: &OpHash) -> Result<bool, sqlx::Error> {
         let inserted = sqlx::query(
             "INSERT OR IGNORE INTO notified_operations (hash, notified_at) VALUES (?, ?)",
         )
@@ -81,9 +81,9 @@ mod tests {
         let push = NotifiedOperations::open(&path).await.unwrap();
         let (one, other) = (OpHash::from([1; 32]), OpHash::from([2; 32]));
 
-        assert!(push.first_to_show(&one).await.unwrap());
-        assert!(!app.first_to_show(&one).await.unwrap());
-        assert!(app.first_to_show(&other).await.unwrap());
-        assert!(!app.first_to_show(&other).await.unwrap());
+        assert!(push.claim(&one).await.unwrap());
+        assert!(!app.claim(&one).await.unwrap());
+        assert!(app.claim(&other).await.unwrap());
+        assert!(!app.claim(&other).await.unwrap());
     }
 }

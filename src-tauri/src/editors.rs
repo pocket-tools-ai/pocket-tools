@@ -100,20 +100,14 @@ pub struct ChangedToolInfo {
     pub is_mine: bool,
 }
 
-/// What became of a draft when the person was done.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(tag = "kind", rename_all = "camelCase")]
-pub enum Finished {
-    /// It began from nothing: it is a new tool of this device's.
-    #[serde(rename_all = "camelCase")]
-    Created { tool_id: NetworkId },
-    /// The author's edit: it is the tool's newest version.
-    Published,
-    /// Anyone else's: it went to the author as a change request, and runs
-    /// nowhere until the author accepts it.
-    Requested,
-    /// A change request the author tried: it is the tool's newest version.
-    Accepted,
+impl ChangedToolInfo {
+    fn of(changed: &ChangedTool) -> Self {
+        let OtherTool { tool, is_mine } = changed.before();
+        ChangedToolInfo {
+            name: tool.name().to_string(),
+            is_mine: *is_mine,
+        }
+    }
 }
 
 /// What the interface asks the coding agent.
@@ -288,6 +282,18 @@ async fn compiled(files: ToolBundle) -> Result<Arc<Tool>, EditorsError> {
     Ok(Arc::new(tool))
 }
 
+fn not_of_a_new_tool() -> EditorsError {
+    EditorsError::Refused("this editor is of a tool that exists already".to_string())
+}
+
+fn not_of_ones_own_tool() -> EditorsError {
+    EditorsError::Refused("this editor is not of a tool of this device's".to_string())
+}
+
+fn not_of_someone_elses_tool() -> EditorsError {
+    EditorsError::Refused("this editor is not of someone else's tool".to_string())
+}
+
 fn not_trying_a_request() -> EditorsError {
     EditorsError::Refused("this editor is not trying a change request".to_string())
 }
@@ -322,13 +328,7 @@ impl Editors {
                 .collect(),
             _ => Vec::new(),
         };
-        let changed_tools: Vec<_> = draft
-            .changed_tools()
-            .map(|changed| ChangedToolInfo {
-                name: changed.before().tool.name().to_string(),
-                is_mine: changed.before().is_mine,
-            })
-            .collect();
+        let changed_tools: Vec<_> = draft.changed_tools().map(ChangedToolInfo::of).collect();
         Ok(ShownDraft {
             name: draft.name(),
             changed: draft.is_changed(),
@@ -597,7 +597,11 @@ impl Editors {
     }
 
     /// Turns down the change request the editor tries, and closes it.
-    pub async fn decline(&self, tools: &ToolsRuntime, editor_id: &str) -> Result<(), EditorsError> {
+    pub async fn decline_change_request(
+        &self,
+        tools: &ToolsRuntime,
+        editor_id: &str,
+    ) -> Result<(), EditorsError> {
         let session = self.session(editor_id)?;
         let EditTarget::ChangeRequest { tool_id, tried, .. } = &session.target else {
             return Err(not_trying_a_request());
@@ -615,68 +619,125 @@ impl Editors {
         }
     }
 
-    /// The person is done. The draft of a tool becomes one edit of it: the
-    /// author's a new version, anyone else's a change request. A change
-    /// request the author tried is accepted, as the draft has it. The draft
-    /// of a tool that began from nothing becomes a tool of this device's.
-    /// Gives nothing if no change was made. What was written in the
-    /// editor's simulated backend goes nowhere. If the draft is refused it
-    /// stays, to try again or discard.
-    pub async fn finish(
+    // The person is done, and what comes of the draft is for whoever calls to
+    // say: each of the next five closes the editor, and what was written in its
+    // simulated backend goes nowhere. The other tools that change with the
+    // draft go first: once the tool calls their functions, they have them. If
+    // anything is refused the draft stays, to try again or discard.
+
+    /// Creates the tool that began from nothing here, as this device's. Gives
+    /// its id.
+    pub async fn create_tool(
         &self,
         tools: &ToolsRuntime,
         editor_id: &str,
-    ) -> Result<Option<Finished>, EditorsError> {
+    ) -> Result<NetworkId, EditorsError> {
         let session = self.session(editor_id)?;
-        // They go first: once the tool calls their functions, they have them.
-        let saved = self.save_changed_tools(tools, &session).await?;
-        let draft = locked(&session.draft).clone();
-        let finished = match &session.target {
-            EditTarget::ChangeRequest { tool_id, tried, .. } => {
-                let files = draft.files().clone();
-                tools
-                    .accept_change_request(*tool_id, tried.hash, files)
-                    .await?;
-                Some(Finished::Accepted)
-            }
-            // Only others changed, or nothing did, also when changes undid
-            // each other.
-            _ if !draft.is_changed() => {
-                let one_is_the_persons = saved.contains(&Finished::Published);
-                let finished = if one_is_the_persons {
-                    Finished::Published
-                } else {
-                    Finished::Requested
-                };
-                (!saved.is_empty()).then_some(finished)
-            }
-            EditTarget::New => Some(Finished::Created {
-                tool_id: tools.install_made_here(draft.next_version()).await?,
-            }),
-            EditTarget::Own(tool_id) => {
-                let files = draft.files_on(&*tools.get(*tool_id).await?);
-                tools.publish_new_version(*tool_id, files).await?;
-                Some(Finished::Published)
-            }
-            EditTarget::SomeoneElses(tool_id) => {
-                let files = draft.files_on(&*tools.get(*tool_id).await?);
-                tools.create_change_request(*tool_id, files).await?;
-                Some(Finished::Requested)
-            }
+        let EditTarget::New = &session.target else {
+            return Err(not_of_a_new_tool());
         };
+        let draft = self.changed_draft_to_hand_in(tools, &session).await?;
+        let tool_id = tools.create_tool(draft.next_version()).await?;
         self.discard(editor_id);
-        Ok(finished)
+        Ok(tool_id)
+    }
+
+    /// Publishes the draft as the newest version of a tool of this device's.
+    pub async fn publish_new_version(
+        &self,
+        tools: &ToolsRuntime,
+        editor_id: &str,
+    ) -> Result<(), EditorsError> {
+        let session = self.session(editor_id)?;
+        let EditTarget::Own(tool_id) = &session.target else {
+            return Err(not_of_ones_own_tool());
+        };
+        let draft = self.changed_draft_to_hand_in(tools, &session).await?;
+        let files = draft.files_on(&*tools.get(*tool_id).await?);
+        tools.publish_new_version(*tool_id, files).await?;
+        self.discard(editor_id);
+        Ok(())
+    }
+
+    /// Asks the author of someone else's tool for the draft as its newest
+    /// version.
+    pub async fn create_change_request(
+        &self,
+        tools: &ToolsRuntime,
+        editor_id: &str,
+    ) -> Result<(), EditorsError> {
+        let session = self.session(editor_id)?;
+        let EditTarget::SomeoneElses(tool_id) = &session.target else {
+            return Err(not_of_someone_elses_tool());
+        };
+        let draft = self.changed_draft_to_hand_in(tools, &session).await?;
+        let files = draft.files_on(&*tools.get(*tool_id).await?);
+        tools.create_change_request(*tool_id, files).await?;
+        self.discard(editor_id);
+        Ok(())
+    }
+
+    /// Accepts the change request the editor tries, as the draft has it,
+    /// changed by the author or not.
+    pub async fn accept_change_request(
+        &self,
+        tools: &ToolsRuntime,
+        editor_id: &str,
+    ) -> Result<(), EditorsError> {
+        let session = self.session(editor_id)?;
+        let EditTarget::ChangeRequest { tool_id, tried, .. } = &session.target else {
+            return Err(not_trying_a_request());
+        };
+        self.save_changed_tools(tools, &session).await?;
+        let files = locked(&session.draft).files().clone();
+        tools
+            .accept_change_request(*tool_id, tried.hash, files)
+            .await?;
+        self.discard(editor_id);
+        Ok(())
+    }
+
+    /// Saves only the other tools that change with a draft that is itself as
+    /// it was. Gives those it saved.
+    pub async fn save_other_tools(
+        &self,
+        tools: &ToolsRuntime,
+        editor_id: &str,
+    ) -> Result<Vec<ChangedToolInfo>, EditorsError> {
+        let session = self.session(editor_id)?;
+        if locked(&session.draft).is_changed() {
+            return Err(EditorsError::Refused(
+                "the draft changed too, and would be lost".to_string(),
+            ));
+        }
+        let saved = self.save_changed_tools(tools, &session).await?;
+        self.discard(editor_id);
+        Ok(saved)
+    }
+
+    /// The draft, once the other tools that change with it are saved. Refused
+    /// if it is as it was, also when changes undid each other.
+    async fn changed_draft_to_hand_in(
+        &self,
+        tools: &ToolsRuntime,
+        session: &Session,
+    ) -> Result<Arc<Draft>, EditorsError> {
+        if !locked(&session.draft).is_changed() {
+            return Err(EditorsError::Refused("nothing changed".to_string()));
+        }
+        self.save_changed_tools(tools, session).await?;
+        Ok(locked(&session.draft).clone())
     }
 
     /// Saves the other tools that change with the draft: one of the person's
     /// gets a new version, someone else's a change request. Each is then out
     /// of the draft, so that trying again after a failure does not save it
-    /// twice.
+    /// twice. Gives those it saved.
     async fn save_changed_tools(
         &self,
         tools: &ToolsRuntime,
         session: &Session,
-    ) -> Result<Vec<Finished>, EditorsError> {
+    ) -> Result<Vec<ChangedToolInfo>, EditorsError> {
         let changed_tools: Vec<ChangedTool> =
             locked(&session.draft).changed_tools().cloned().collect();
         let mut saved = Vec::new();
@@ -694,11 +755,10 @@ impl Editors {
             }
             if changed.before().is_mine {
                 tools.publish_new_version(tool_id, merged.files).await?;
-                saved.push(Finished::Published);
             } else {
                 tools.create_change_request(tool_id, merged.files).await?;
-                saved.push(Finished::Requested);
             }
+            saved.push(ChangedToolInfo::of(&changed));
             Arc::make_mut(&mut locked(&session.draft)).remove_changed_tool(&tool_id);
         }
         Ok(saved)

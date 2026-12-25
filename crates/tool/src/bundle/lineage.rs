@@ -38,6 +38,12 @@ impl Genesis {
 }
 
 impl ToolBundle {
+    /// Whether someone made a tool of these files. Without a genesis they
+    /// are nobody's: whoever wants a tool of them makes it theirs.
+    pub fn has_genesis(&self) -> bool {
+        self.files.contains_key(layout::GENESIS_PATH)
+    }
+
     /// The same files as a tool `author` makes now: what turns files that
     /// are nobody's, or a clone of someone's, into the bundle a tool begins
     /// as, by writing its genesis. It begins with none of the past the files

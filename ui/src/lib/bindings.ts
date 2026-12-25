@@ -12,10 +12,12 @@ export const commands = {
 	/**  The tool's versions, newest first, as its network last said. */
 	toolVersions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<VersionInfo[]>("tool_versions", { toolId }, options),
 	/**
-	 *  The tool's change requests as this device is concerned with them: for
-	 *  the author those waiting for an answer, for anyone else their newest.
+	 *  The change requests that wait for the person to answer them, newest first:
+	 *  none for a tool of someone else's.
 	 */
-	toolChangeRequests: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ToolChangeRequests>("tool_change_requests", { toolId }, options),
+	changeRequestsToAnswer: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo[]>("change_requests_to_answer", { toolId }, options),
+	/**  The newest change the person asked the tool's author for, if any. */
+	myNewestChangeRequest: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<ChangeRequestInfo | null>("my_newest_change_request", { toolId }, options),
 	/**
 	 *  Removes the tool from this device, with its data, closing its window
 	 *  first where it has one.
@@ -26,13 +28,14 @@ export const commands = {
 	 *  windows; a phone answers false and shows it in the one it has.
 	 */
 	showToolWindow: (toolId: string, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId, route }, options),
+	/**  Gets the tool a link points to, and checks it as `checked` does. */
+	checkToolLink: (link: string, options?: InvokeOptions) => __TAURI_INVOKE<Checked>("check_tool_link", { link }, options),
 	/**
-	 *  Gets the tool a link or a tool file points to, and checks it: its rules
-	 *  must compile, and if its files name an author, that
-	 *  author must have published exactly this version. Files are those the
-	 *  system opened with the app or that were dropped on it.
+	 *  Reads a tool file, by its URL or its path, and checks it as `checked`
+	 *  does. Files are those the system opened with the app or that were dropped
+	 *  on it.
 	 */
-	checkTool: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<Checked>("check_tool", { url }, options),
+	checkToolFile: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<Checked>("check_tool_file", { file }, options),
 	install: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("install", { pendingId }, options),
 	cancelInstall: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_install", { pendingId }, options),
 	/**
@@ -140,10 +143,30 @@ export const commands = {
 	conversation: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Value | null>("conversation", { editorId }, options),
 	keepConversation: (editorId: string, conversation: Value | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("keep_conversation", { editorId, conversation }, options),
 	/**
-	 *  The person is done: the draft becomes one edit of the tool, or a new
-	 *  tool. Resolves with what became of it, or nothing if nothing was changed.
+	 *  The person is done with a tool that began from nothing: creates it, closes
+	 *  the editor and resolves with its id.
 	 */
-	finishEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<Finished | null>>("finish_editing", { editorId }, options),
+	createTool: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("create_tool", { editorId }, options),
+	/**
+	 *  The person is done with a tool of their own: publishes the draft as its
+	 *  newest version, and closes the editor.
+	 */
+	publishNewVersion: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("publish_new_version", { editorId }, options),
+	/**
+	 *  The person is done with someone else's tool: asks its author for the
+	 *  draft, and closes the editor.
+	 */
+	createChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("create_change_request", { editorId }, options),
+	/**
+	 *  Accepts the change request the editor tries, as the draft has it, and
+	 *  closes the editor.
+	 */
+	acceptChangeRequest: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("accept_change_request", { editorId }, options),
+	/**
+	 *  The person is done with a draft that changed nothing but other tools: saves
+	 *  those, closes the editor and resolves with the ones it saved.
+	 */
+	saveOtherTools: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<ChangedToolInfo[]>>("save_other_tools", { editorId }, options),
 	/**  Drops the draft and the copy of the data it ran on. */
 	discardEditing: (editorId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("discard_editing", { editorId }, options),
 	/**  None in a build without an agent gateway to reach the models through. */
@@ -156,9 +179,9 @@ export const commands = {
 	/**  Not in a build with no Sentry project to send them to. */
 	canSendErrorReports: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("can_send_error_reports", undefined, options),
 	/**
-	 *  Starts the tool's network; it runs until the tool is closed. Answers the
-	 *  bundle it runs then: opening moves it to its author's newest version
-	 *  first, whose files show instead of those that may have begun to.
+	 *  Starts the tool's network, which runs until the tool is closed, and moves
+	 *  the tool to its author's newest version. Answers the bundle it runs then,
+	 *  whose files show instead of those that may have begun to.
 	 */
 	openTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("open_tool", { toolId }, options),
 	closeTool: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("close_tool", { toolId }, options),
@@ -173,8 +196,13 @@ export const commands = {
 	 *  something.
 	 */
 	getBridgedCallPermissions: (toolId: string, options?: InvokeOptions) => __TAURI_INVOKE<BridgedCallPermissions[]>("get_bridged_call_permissions", { toolId }, options),
-	/**  Keeps what the person decided of the targets they were shown. */
-	setBridgedCallPermissions: (caller: string, functionHash: string, shown: string[], decision: PermissionsDecision, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, functionHash, shown, decision }, options),
+	/**
+	 *  Keeps which tools the person lets answer the function, and which not. Of
+	 *  any other nothing is decided.
+	 */
+	setBridgedCallPermissions: (caller: string, functionHash: string, granted: string[], denied: string[], options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_bridged_call_permissions", { caller, functionHash, granted, denied }, options),
+	/**  Keeps which of the tools granted answers when only one should. */
+	setPreferredBridgedCallTarget: (caller: string, functionHash: string, target: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<null>>("set_preferred_bridged_call_target", { caller, functionHash, target }, options),
 	/**
 	 *  Answers `RouteOnScreenRequested` from the page of the tool on screen, with
 	 *  where in the tool it is.
@@ -315,7 +343,8 @@ export type CommitOutcome = {
 /**  What only the person can decide, before the call can be made. */
 export type DecisionNeeded = 
 /**
- *  Which tools may answer: kept with `set_bridged_call_permissions`, or
+ *  Which tools may answer: kept with `set_bridged_call_permissions`
+ *  and, for one alone, `set_preferred_bridged_call_target`, or
  *  an `UndecidedCall` from then on.
  */
 { kind: "permissions"; permissions: BridgedCallPermissions; callTargets: CallTargets; 
@@ -351,20 +380,6 @@ export type EphemeralMessage = {
 	type: string,
 	payload: Value,
 };
-
-/**  What became of a draft when the person was done. */
-export type Finished = 
-/**  It began from nothing: it is a new tool of this device's. */
-{ kind: "created"; toolId: string } | 
-/**  The author's edit: it is the tool's newest version. */
-{ kind: "published" } | 
-/**
- *  Anyone else's: it went to the author as a change request, and runs
- *  nowhere until the author accepts it.
- */
-{ kind: "requested" } | 
-/**  A change request the author tried: it is the tool's newest version. */
-{ kind: "accepted" };
 
 export type GoogleClient = {
 	id: string,
@@ -426,11 +441,10 @@ export type Op = {
 } & WrittenOp;
 
 export type Opened = 
-/**
- *  A tool file or a tool's link: the tool, to install, or to open if it
- *  is installed.
- */
-{ kind: "tool"; url: string } | 
+/**  A tool's link: the tool, to install, or to open if it is installed. */
+{ kind: "toolLink"; link: string } | 
+/**  A tool file, the same. */
+{ kind: "toolFile"; file: string } | 
 /**  A tool's notification that was tapped: the tool, where it says. */
 { kind: "notification"; toolId: string; route: string | null };
 
@@ -457,16 +471,6 @@ export type PageFinding = {
 export type PageShown = ({ rendered: RenderReport }) & { didNotFinishWithin?: never; nothingShowedIt?: never } | ({ didNotFinishWithin: number }) & { nothingShowedIt?: never; rendered?: never } | ({ nothingShowedIt: string }) & { didNotFinishWithin?: never; rendered?: never };
 
 export type Permission = "granted" | "denied";
-
-/**  What the person decides of the targets they are shown. */
-export type PermissionsDecision = 
-/**  These are granted and the others denied. */
-{ kind: "grant"; targets: string[] } | 
-/**
- *  This one answers when only one should. It takes no permission from
- *  those that have it.
- */
-{ kind: "prefer"; target: string };
 
 /**  What the page showed once it had loaded and settled. */
 export type RenderReport = {
@@ -536,14 +540,6 @@ export type Template = "app" | "game" | "page";
 export type ToolCallAnswer = ({ value: Value }) & { decisionNeeded?: never } | 
 /**  Nothing was done: once the person decides, the call is made again. */
 ({ decisionNeeded: DecisionNeeded }) & { value?: never };
-
-/**  A tool's change requests, as this device is concerned with them. */
-export type ToolChangeRequests = {
-	/**  For the author: the requests waiting for an answer, newest first. */
-	waiting: ChangeRequestInfo[],
-	/**  For anyone else: the newest they asked for. */
-	mine: ChangeRequestInfo | null,
-};
 
 /**  Tells the other windows that a tool's window, and its network, closed. */
 export type ToolClosed = string;

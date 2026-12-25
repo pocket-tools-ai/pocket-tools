@@ -19,6 +19,8 @@ const MAX_UNPACKED_BYTES: u64 = 64 * 1024 * 1024;
 pub enum OpenedFileError {
     #[error("the tool file could not be read: {0}")]
     Unreadable(#[from] std::io::Error),
+    #[error("this is not a tool file: {0}")]
+    NotAToolFile(String),
     #[error("the tool is larger than {MAX_ZIP_BYTES} bytes")]
     TooLarge,
     #[error("the tool file is not a tool: {0}")]
@@ -49,9 +51,9 @@ pub fn in_args(args: impl IntoIterator<Item = String>, cwd: &Path) -> Vec<Url> {
         .collect()
 }
 
-/// The tool file `url_or_path` names, if it is one: a URL the system handed
-/// over, or the path of a file dropped on the app.
-pub fn tool_file_at(url_or_path: &str) -> Option<Url> {
+/// Where the tool file `url_or_path` names is: a URL the system handed over,
+/// or the path of a file dropped on the app.
+fn url_of(url_or_path: &str) -> Option<Url> {
     let url = match Url::parse(url_or_path) {
         Ok(url) => url,
         Err(_) if Path::new(url_or_path).is_absolute() => Url::from_file_path(url_or_path).ok()?,
@@ -60,10 +62,12 @@ pub fn tool_file_at(url_or_path: &str) -> Option<Url> {
     is_tool_file(&url).then_some(url)
 }
 
-/// Reads the tool file, through the fs plugin, which also reads Android's
+/// Reads the tool file at a URL or a path, through the fs plugin, which also reads Android's
 /// `content://` addresses: a `.tool` is a zip of the tool's files, only a
 /// way to carry them outside the app.
-pub fn read(app: &AppHandle, url: Url) -> Result<ToolBundle, OpenedFileError> {
+pub fn read(app: &AppHandle, url_or_path: &str) -> Result<ToolBundle, OpenedFileError> {
+    let url = url_of(url_or_path)
+        .ok_or_else(|| OpenedFileError::NotAToolFile(url_or_path.to_string()))?;
     let file = app
         .fs()
         .open(FilePath::Url(url), OpenOptions::new().read(true).clone())?;
@@ -101,16 +105,14 @@ mod tests {
     }
 
     #[test]
-    fn tool_files_are_told_from_links() {
+    fn a_tool_file_is_named_by_its_url_or_its_path() {
         assert_eq!(
-            tool_file_at("/home/marta/compra.tool"),
+            url_of("/home/marta/compra.tool"),
             Some(Url::parse("file:///home/marta/compra.tool").unwrap())
         );
-        assert!(tool_file_at("file:///tmp/compra.tool").is_some());
-        assert!(tool_file_at("content://com.android.providers.downloads/document/12").is_some());
-        assert!(
-            tool_file_at("einesdebutxaca://install?url=https%3A%2F%2Fa.cat%2Fb.tool").is_none()
-        );
-        assert!(tool_file_at("/home/marta/notes.txt").is_none());
+        assert!(url_of("file:///tmp/compra.tool").is_some());
+        assert!(url_of("content://com.android.providers.downloads/document/12").is_some());
+        assert!(url_of("einesdebutxaca://install?url=https%3A%2F%2Fa.cat%2Fb.tool").is_none());
+        assert!(url_of("/home/marta/notes.txt").is_none());
     }
 }

@@ -9,7 +9,7 @@ use tool_node::OpHash;
 use tool_store::RequestState;
 
 use crate::{
-    RequestBundles, ToolChangeRequests, ToolsChange, ToolsRuntimeError,
+    ChangeRequestInfo, RequestBundles, ToolsChange, ToolsRuntimeError,
     testing::{
         Device, MemRelay, add_item, page_of, record, reopen_on_newer_version, restyled,
         shopping_list, told, until, until_items, with_quantities,
@@ -29,7 +29,7 @@ async fn ask_for(device: &Device, tool_id: NetworkId, files: TestTool) -> OpHash
     device.tools.close(tool_id).await;
     let asking = device.tools.create_change_request(tool_id, files.bundle());
     asking.await.unwrap();
-    requests_of(device, tool_id).await.mine.unwrap().hash
+    my_newest_request(device, tool_id).await.hash
 }
 
 async fn newest_version_parent_count(device: &Device, tool_id: NetworkId) -> usize {
@@ -39,26 +39,48 @@ async fn newest_version_parent_count(device: &Device, tool_id: NetworkId) -> usi
     newest.parents.len()
 }
 
-async fn requests_of(device: &Device, tool_id: NetworkId) -> ToolChangeRequests {
-    device.tools.tool_change_requests(tool_id).await.unwrap()
+async fn my_newest_request(device: &Device, tool_id: NetworkId) -> ChangeRequestInfo {
+    let asked = device.tools.my_newest_change_request(tool_id).await;
+    asked.unwrap().expect("it asked for a change")
 }
 
-/// Catches up until `check` holds of what the device knows of the tool's
-/// change requests.
-async fn until_requests(
-    device: &Device,
+/// Opens the tool for a moment, for its network to bring what is new.
+async fn catch_up(device: &Device, tool_id: NetworkId) {
+    device.tools.open(tool_id).await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    device.tools.close(tool_id).await;
+}
+
+/// Catches up until `check` holds of the change requests that wait for the
+/// author.
+async fn until_to_answer(
+    author: &Device,
     tool_id: NetworkId,
-    what: &str,
-    check: impl Fn(&ToolChangeRequests) -> bool,
-) -> ToolChangeRequests {
-    until(what, async || {
-        device.tools.open(tool_id).await.unwrap();
-        tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-        device.tools.close(tool_id).await;
-        let requests = requests_of(device, tool_id).await;
-        check(&requests).then_some(requests)
+    check: impl Fn(&[ChangeRequestInfo]) -> bool,
+) -> Vec<ChangeRequestInfo> {
+    until("the change request reaches the author", async || {
+        catch_up(author, tool_id).await;
+        let to_answer = author.tools.change_requests_to_answer(tool_id).await;
+        Some(to_answer.unwrap()).filter(|to_answer| check(to_answer))
     })
     .await
+}
+
+async fn until_nothing_to_answer(author: &Device, tool_id: NetworkId) {
+    until("answering it closes it", async || {
+        let to_answer = author.tools.change_requests_to_answer(tool_id).await;
+        to_answer.unwrap().is_empty().then_some(())
+    })
+    .await;
+}
+
+/// Catches up until the change the device asked for is `state`.
+async fn until_my_request_is(device: &Device, tool_id: NetworkId, state: RequestState) {
+    until("whoever asked hears of the answer", async || {
+        catch_up(device, tool_id).await;
+        (my_newest_request(device, tool_id).await.state == state).then_some(())
+    })
+    .await;
 }
 
 /// The change request brought onto the newest version, as the editor would
@@ -79,17 +101,11 @@ async fn draft(author: &Device, tool_id: NetworkId, change_request: OpHash) -> t
 /// Waits until the change request reaches the author, and accepts it as the
 /// draft brings it onto the newest version.
 async fn accept(author: &Device, tool_id: NetworkId, change_request: OpHash) {
-    until_requests(
-        author,
-        tool_id,
-        "the change request reaches the author",
-        |requests| {
-            requests
-                .waiting
-                .iter()
-                .any(|request| request.hash == change_request)
-        },
-    )
+    until_to_answer(author, tool_id, |to_answer| {
+        to_answer
+            .iter()
+            .any(|request| request.hash == change_request)
+    })
     .await;
     let draft = draft(author, tool_id, change_request).await;
     assert!(draft.conflicts.is_empty(), "{:?}", draft.conflicts);
@@ -131,27 +147,21 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     add_item(&joan, joans, "pa").await;
     assert_eq!(record(&joan, joans), before);
     joan.tools.close(joans).await;
-    let joans_requests = requests_of(&joan, joans).await;
     assert!(!joan.tools.tool_info(joans).await.unwrap().is_author);
-    assert!(joans_requests.waiting.is_empty());
-    let mine = joans_requests.mine.unwrap();
+    let to_answer = joan.tools.change_requests_to_answer(joans).await;
+    assert!(to_answer.unwrap().is_empty());
+    let mine = my_newest_request(&joan, joans).await;
     assert_eq!(
         (mine.hash, mine.state),
         (change_request, RequestState::Waiting)
     );
 
     // It reaches Marta, who is shown which files it changes.
-    let martas = until_requests(
-        &marta,
-        compra,
-        "the change request reaches the author",
-        |requests| {
-            requests
-                .waiting
-                .first()
-                .is_some_and(|request| request.changed_files.is_some())
-        },
-    )
+    let to_answer = until_to_answer(&marta, compra, |to_answer| {
+        to_answer
+            .first()
+            .is_some_and(|request| request.changed_files.is_some())
+    })
     .await;
     told(
         &mut martas_changes,
@@ -159,8 +169,9 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     )
     .await;
     assert!(marta.tools.tool_info(compra).await.unwrap().is_author);
-    assert!(martas.mine.is_none());
-    let request = &martas.waiting[0];
+    let asked = marta.tools.my_newest_change_request(compra).await;
+    assert!(asked.unwrap().is_none());
+    let request = &to_answer[0];
     assert!(!request.changes_rules && !request.is_behind_main);
     assert_eq!(
         request.changed_files.as_deref(),
@@ -177,27 +188,14 @@ async fn someone_elses_edit_of_the_look_waits_for_the_author_like_any_other() {
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     // Nothing was published since: it is the very version Joan made.
     assert_eq!(newest_version_parent_count(&marta, compra).await, 1);
-    until("accepting closes it", async || {
-        requests_of(&marta, compra)
-            .await
-            .waiting
-            .is_empty()
-            .then_some(())
-    })
-    .await;
+    until_nothing_to_answer(&marta, compra).await;
     let accepted = record(&marta, compra).bundle_hash;
 
     // Joan gets it when opening the tool, as everyone does, with the data,
     // and sees it accepted.
     assert_eq!(reopen_on_newer_version(&joan, joans).await, accepted);
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
-    until_requests(&joan, joans, "Joan hears it was accepted", |requests| {
-        requests
-            .mine
-            .as_ref()
-            .is_some_and(|mine| mine.state == RequestState::Accepted)
-    })
-    .await;
+    until_my_request_is(&joan, joans, RequestState::Accepted).await;
     assert_eq!(reopen_on_newer_version(&pere, peres).await, accepted);
     let joans_key = joan.author();
     let both = [(martas_key, "pomes"), (joans_key, "pa")];
@@ -221,14 +219,8 @@ async fn someone_elses_change_of_the_rules_waits_for_the_author() {
     let change_request = ask_for(&joan, joans, with_quantities()).await;
     assert_eq!(record(&joan, joans), before);
 
-    let martas = until_requests(
-        &marta,
-        compra,
-        "the change request reaches the author",
-        |requests| !requests.waiting.is_empty(),
-    )
-    .await;
-    assert!(martas.waiting[0].changes_rules && !martas.waiting[0].is_behind_main);
+    let to_answer = until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
+    assert!(to_answer[0].changes_rules && !to_answer[0].is_behind_main);
     accept(&marta, compra, change_request).await;
 
     // Now it is the tool's, for Joan too, and what was written stays.
@@ -259,14 +251,8 @@ async fn a_request_made_before_the_rules_changed_keeps_the_new_rules() {
     let new_rules = marta.tools.get(compra).await.unwrap().rules_hash();
 
     // Joan's look comes over, and Marta's rules stay.
-    let martas = until_requests(
-        &marta,
-        compra,
-        "the change request reaches the author",
-        |requests| !requests.waiting.is_empty(),
-    )
-    .await;
-    assert!(martas.waiting[0].is_behind_main && !martas.waiting[0].changes_rules);
+    let to_answer = until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
+    assert!(to_answer[0].is_behind_main && !to_answer[0].changes_rules);
     accept(&marta, compra, change_request).await;
     let accepted = marta.tools.get(compra).await.unwrap();
     assert_eq!(accepted.rules_hash(), new_rules);
@@ -329,13 +315,7 @@ async fn a_file_both_changed_is_left_for_the_coding_agent() {
         .publish_new_version(compra, another_look.bundle())
         .await
         .unwrap();
-    until_requests(
-        &marta,
-        compra,
-        "the change request reaches the author",
-        |requests| !requests.waiting.is_empty(),
-    )
-    .await;
+    until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
     let draft = draft(&marta, compra, change_request).await;
     // Until it is resolved, the file is Marta's.
     assert_eq!(
@@ -358,13 +338,7 @@ async fn a_declined_request_is_closed_for_everyone() {
     let compra = marta.create(shopping_list()).await;
     let joans = joan.install_shared(marta.share(compra).await).await;
     let change_request = ask_for(&joan, joans, restyled()).await;
-    until_requests(
-        &marta,
-        compra,
-        "the change request reaches the author",
-        |requests| !requests.waiting.is_empty(),
-    )
-    .await;
+    until_to_answer(&marta, compra, |to_answer| !to_answer.is_empty()).await;
 
     // Only the author declines.
     let not_the_author = joan
@@ -379,27 +353,14 @@ async fn a_declined_request_is_closed_for_everyone() {
         .await
         .unwrap();
     assert_eq!(record(&marta, compra), before);
-    until("the decline closes it", async || {
-        requests_of(&marta, compra)
-            .await
-            .waiting
-            .is_empty()
-            .then_some(())
-    })
-    .await;
+    until_nothing_to_answer(&marta, compra).await;
     let accepting = marta
         .tools
         .accept_change_request(compra, change_request, restyled().bundle())
         .await;
     assert!(matches!(accepting, Err(ToolsRuntimeError::Refused(_))));
 
-    until_requests(&joan, joans, "Joan hears it was declined", |requests| {
-        requests
-            .mine
-            .as_ref()
-            .is_some_and(|mine| mine.state == RequestState::Declined)
-    })
-    .await;
+    until_my_request_is(&joan, joans, RequestState::Declined).await;
     assert_eq!(page_of(&joan, joans).await, "<h1>Hola</h1>");
     marta.close().await;
     joan.close().await;

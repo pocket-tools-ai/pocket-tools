@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use tool::{Author, BundleHash, NetworkId, OpHash, ToolBundle, testing::TestTool};
 
 pub use crate::personal_space::ToolRecord;
-use crate::{DataFolder, ToolsChange, ToolsRuntime};
+use crate::{DataFolder, PublishedCheck, ToolsChange, ToolsRuntime};
 
 /// Hears what `changes` tells until it has told each of `expected`.
 pub async fn told(
@@ -81,15 +81,17 @@ impl Device {
     /// Makes a tool called Compra from files that are nobody's: it is this
     /// device's.
     pub async fn create(&self, files: TestTool) -> NetworkId {
-        let checked = self.tools.check(files.bundle()).await.unwrap().unwrap();
-        self.tools.install(checked).await.unwrap()
+        let first_version = self.tools.made_here(files.bundle()).unwrap();
+        self.tools.create_tool(first_version).await.unwrap()
     }
 
     /// Installs a tool someone shared, by the hash of its bundle.
     pub async fn install_shared(&self, bundle: BundleHash) -> NetworkId {
         let bundle = self.tools.fetch_shared_bundle(bundle).await.unwrap();
-        let checked = self.tools.check(bundle).await.unwrap().unwrap();
-        self.tools.install(checked).await.unwrap()
+        match self.tools.check_published(bundle).await.unwrap() {
+            PublishedCheck::Published(tool) => self.tools.install_published(tool).await.unwrap(),
+            PublishedCheck::AlreadyInstalled(tool_id) => panic!("{tool_id} is installed already"),
+        }
     }
 
     /// Shares the tool as this device runs it; gives the hash of its bundle.
@@ -135,8 +137,7 @@ pub fn record(device: &Device, tool_id: NetworkId) -> ToolRecord {
     device.tools.record(tool_id).unwrap()
 }
 
-/// The node of the tool, as it is if the tool is open, or opened: which
-/// moves it to the author's newest version if it can.
+/// The node of the tool, as it is if the tool is open, or opened.
 async fn opened(device: &Device, tool_id: NetworkId) -> Arc<tool_node::ToolNode> {
     match device.tools.node(tool_id).await {
         Ok(node) => node,
@@ -231,12 +232,13 @@ pub async fn page_of(device: &Device, tool_id: NetworkId) -> String {
     String::from_utf8(page.to_vec()).unwrap()
 }
 
-/// Opens and closes the tool, as someone using it would, until it opens on
+/// Opens and closes the tool, as someone using it would, until it moves to
 /// a newer version. Gives the hash of the bundle it now runs.
 pub async fn reopen_on_newer_version(device: &Device, tool_id: NetworkId) -> tool::BundleHash {
     let before = record(device, tool_id).bundle_hash;
-    until("the tool opens on a newer version", async || {
+    until("the tool moves to a newer version", async || {
         device.tools.open(tool_id).await.unwrap();
+        device.tools.move_to_newest_version(tool_id).await.unwrap();
         // Time for the author's versions to arrive, for the next time.
         tokio::time::sleep(Duration::from_millis(500)).await;
         device.tools.close(tool_id).await;

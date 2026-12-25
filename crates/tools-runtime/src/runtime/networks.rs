@@ -134,29 +134,43 @@ impl Drop for WorkInProgress {
 }
 
 impl ToolsRuntime {
-    /// Starts the network of the tool's data; it runs until the tool is
-    /// closed. If the author's newest version that reached this device is
-    /// not the one the tool runs, and it is sound, the tool moves to it
-    /// first. One that arrives while the tool is open is taken the next time.
+    /// Starts the network of the tool's data, on the version the tool runs; it
+    /// runs until the tool is closed.
     pub async fn open(&self, tool_id: NetworkId) -> Result<Arc<ToolNode>, ToolsRuntimeError> {
         // Not while the tool's files or record are changing: it would open
         // the version being replaced.
         let _changing = self.changing.lock().await;
-        let record = self.record(tool_id)?;
         let tool = self.get(tool_id).await?;
         let (node, _) = self.hold(&tool, Holder::Person).await?;
-        let (newer, bundle) = match node.versions().update(record.bundle_hash).await? {
+        Ok(node)
+    }
+
+    /// Moves the tool to its author's newest version, if it reached this
+    /// device and is sound. If the tool is open its network starts again on
+    /// that version, and the node it had closes.
+    pub async fn move_to_newest_version(
+        &self,
+        tool_id: NetworkId,
+    ) -> Result<(), ToolsRuntimeError> {
+        let _changing = self.changing.lock().await;
+        let record = self.record(tool_id)?;
+        let running = self.get(tool_id).await?;
+        let update = self.with_node(running, async |node| {
+            node.versions().update(record.bundle_hash).await
+        });
+        let (newer, bundle) = match update.await?? {
             Update::Ready { tool, bundle } => (tool, bundle),
             Update::Refused(reason) => {
                 log::warn!("The newest version of {tool_id} is refused: {reason}");
-                return Ok(node);
+                return Ok(());
             }
-            Update::UpToDate | Update::Later => return Ok(node),
+            Update::UpToDate | Update::Later => return Ok(()),
         };
         self.move_to(record, newer.clone(), bundle).await?;
-        // Its network starts again, on the newer version.
-        let (node, _) = self.hold(&newer, Holder::Person).await?;
-        Ok(node)
+        if self.node(tool_id).await.is_ok() {
+            self.hold(&newer, Holder::Person).await?;
+        }
+        Ok(())
     }
 
     /// Runs `work` on the node of `tool`'s network: the one that is open if

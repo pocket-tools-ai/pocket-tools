@@ -9,7 +9,7 @@ mod refusal;
 mod trying;
 mod updates;
 
-pub use known::{ChangeRequestInfo, KnownVersions, ToolChangeRequests};
+pub use known::{ChangeRequestInfo, KnownVersions};
 pub use refusal::VersionRefusal;
 pub use trying::RequestBundles;
 pub use updates::{Unsound, Update, published_by_its_author};

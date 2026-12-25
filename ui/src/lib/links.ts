@@ -1,19 +1,26 @@
 import { f7 } from 'framework7-svelte';
 
-import { type Opened, commands, events } from './bindings';
+import { type Checked, type Opened, commands, events } from './bindings';
 import { alertFailure, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { mutate } from './queries/client';
 import { showTool } from './show-tool';
 
-/** Gets the tool a link or a tool file points to, shows it, and installs it
- * if the person agrees; one installed before just opens. Either opens where
- * in the tool the link points. */
-export async function installFrom(url: string) {
-	const checked = await withPreloader(m.link_opening(), m.link_failed(), () =>
-		commands.checkTool(url),
-	);
+export function installFromLink(link: string) {
+	return offerToInstall(() => commands.checkToolLink(link));
+}
+
+/** `file` is a URL the system handed over, or a path. */
+export function installFromFile(file: string) {
+	return offerToInstall(() => commands.checkToolFile(file));
+}
+
+/** Shows the tool once it is checked, and installs it if the person agrees;
+ * one installed before just opens. Either opens where in the tool its link
+ * points. */
+async function offerToInstall(check: () => Promise<Checked>) {
+	const checked = await withPreloader(m.link_opening(), m.link_failed(), check);
 	if (!checked) return;
 	if (checked.kind === 'alreadyInstalled') {
 		await showTool(checked.toolId, checked.route ?? undefined);
@@ -59,8 +66,14 @@ function failed(error: unknown) {
 }
 
 async function follow(opened: Opened) {
-	if (opened.kind === 'tool') await installFrom(opened.url);
-	else await showTool(opened.toolId, opened.route ?? undefined);
+	switch (opened.kind) {
+		case 'toolLink':
+			return installFromLink(opened.link);
+		case 'toolFile':
+			return installFromFile(opened.file);
+		case 'notification':
+			return showTool(opened.toolId, opened.route ?? undefined);
+	}
 }
 
 // One after another, so two takes don't interleave and leave the person

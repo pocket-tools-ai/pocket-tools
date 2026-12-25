@@ -25,16 +25,6 @@ pub struct KnownVersions {
     arrived_bundles: HashSet<BundleHash>,
 }
 
-/// A tool's change requests, as this device is concerned with them.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ToolChangeRequests {
-    /// For the author: the requests waiting for an answer, newest first.
-    pub waiting: Vec<ChangeRequestInfo>,
-    /// For anyone else: the newest they asked for.
-    pub mine: Option<ChangeRequestInfo>,
-}
-
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ChangeRequestInfo {
@@ -72,18 +62,26 @@ impl VersionsTopic {
 }
 
 impl KnownVersions {
-    /// What each request changes is read from `blobs`, the device's.
-    pub async fn change_requests(&self, blobs: &Blobs) -> ToolChangeRequests {
-        let mut requests = ToolChangeRequests::default();
-        let mut newest_first = self.change_requests.iter().rev();
-        if self.is_author {
-            for request in newest_first.filter(|request| request.state == RequestState::Waiting) {
-                requests.waiting.push(self.info(request, blobs).await);
-            }
-        } else if let Some(mine) = newest_first.find(|request| request.author == self.me) {
-            requests.mine = Some(self.info(mine, blobs).await);
+    /// The requests that wait for this device to answer them, as the tool's
+    /// author, newest first: none on anyone else's. What each changes is read
+    /// from `blobs`, the device's.
+    pub async fn change_requests_to_answer(&self, blobs: &Blobs) -> Vec<ChangeRequestInfo> {
+        let mut to_answer = Vec::new();
+        if !self.is_author {
+            return to_answer;
         }
-        requests
+        let newest_first = self.change_requests.iter().rev();
+        for request in newest_first.filter(|request| request.state == RequestState::Waiting) {
+            to_answer.push(self.info(request, blobs).await);
+        }
+        to_answer
+    }
+
+    /// The newest request this device asked the author for, answered or not.
+    pub async fn my_newest_change_request(&self, blobs: &Blobs) -> Option<ChangeRequestInfo> {
+        let mut newest_first = self.change_requests.iter().rev();
+        let mine = newest_first.find(|request| request.author == self.me)?;
+        Some(self.info(mine, blobs).await)
     }
 
     async fn info(&self, request: &ChangeRequest, blobs: &Blobs) -> ChangeRequestInfo {
