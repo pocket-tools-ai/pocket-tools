@@ -5,10 +5,12 @@ use tool::NetworkId;
 use super::{CommandError, changing_tools};
 
 use crate::{
-    changed::Mutated, cloning::clone_tool as clone_as, links, opened_files,
-    pending_installs::PendingInstalls,
+    changed::Mutated,
+    cloning::clone_tool as clone_as,
+    links, opened_files,
+    pending_installs::{PendingInstall, PendingInstalls},
 };
-use tools_runtime::{ToolChangeRequests, ToolInfo, ToolsRuntime, VersionInfo};
+use tools_runtime::{PublishedCheck, ToolChangeRequests, ToolInfo, ToolsRuntime, VersionInfo};
 
 #[tauri::command]
 #[specta::specta]
@@ -109,8 +111,9 @@ pub enum Checked {
 }
 
 /// Gets the tool a link or a tool file points to, and checks it: its rules
-/// must compile, and if its files name an author, that
-/// author must have published exactly this version. Files are those the
+/// must compile, and if its files name an author, that author must have
+/// published exactly this version. Files that name none are a new tool of this
+/// device's, once the person agrees. Files are those the
 /// system opened with the app or that were dropped on it.
 #[tauri::command]
 #[specta::specta]
@@ -127,15 +130,22 @@ pub async fn check_tool(
             (tools.fetch_shared_bundle(link.bundle).await?, link.route)
         }
     };
-    let checked = match tools.check(bundle).await? {
-        Ok(checked) => checked,
-        Err(tool_id) => return Ok(Checked::AlreadyInstalled { tool_id, route }),
+    let install = if bundle.has_genesis() {
+        match tools.check_published(bundle).await? {
+            PublishedCheck::Published(published) => PendingInstall::Published(published),
+            PublishedCheck::AlreadyInstalled(tool_id) => {
+                return Ok(Checked::AlreadyInstalled { tool_id, route });
+            }
+        }
+    } else {
+        let first_version = tools.made_here(bundle)?;
+        PendingInstall::NewTool(tools.check_new_tool(first_version).await?)
     };
-    let tool = checked.tool();
+    let tool = install.tool();
     let name = tool.name().to_string();
     let icon = tool.icon().as_str().into();
     Ok(Checked::Pending {
-        pending_id: pending.keep(checked),
+        pending_id: pending.keep(install),
         name,
         icon,
         route,
@@ -149,10 +159,16 @@ pub async fn install(
     pending: State<'_, PendingInstalls>,
     pending_id: String,
 ) -> Result<Mutated<NetworkId>, CommandError> {
-    let tool = pending
+    let install = pending
         .take(&pending_id)
         .ok_or("that install is no longer pending")?;
-    changing_tools(&tools, tools.install(tool)).await
+    let installing = async {
+        match install {
+            PendingInstall::NewTool(tool) => tools.create_tool(tool.bundle().clone()).await,
+            PendingInstall::Published(published) => tools.install_published(published).await,
+        }
+    };
+    changing_tools(&tools, installing).await
 }
 
 #[tauri::command]

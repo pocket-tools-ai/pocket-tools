@@ -14,7 +14,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
-use tool::{BundleHash, GENESIS_PATH, NetworkId, Tool, ToolError};
+use tool::{BundleHash, NetworkId, Tool, ToolError};
 use tool_frame::{FolderFile, FolderRequest};
 use tool_node::{Blobs, Credentials, ToolNode, ToolNodeConfig, ToolNodeError, Update};
 
@@ -202,7 +202,7 @@ impl Viewers {
                     .map_err(ViewError::Fetch)?
             }
         };
-        if !files.files().contains_key(GENESIS_PATH) {
+        if !files.has_genesis() {
             return Err(ViewError::NotShared);
         }
         let compiled = tokio::task::spawn_blocking(move || files.compile());

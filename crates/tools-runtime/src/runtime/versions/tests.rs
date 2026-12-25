@@ -9,7 +9,7 @@ use tool::{NetworkId, testing::TestTool};
 use tool_node::Update;
 
 use crate::{
-    ToolsRuntimeError,
+    PublishedCheck, ToolsRuntimeError,
     testing::{
         Device, MemRelay, add, add_item, bundle, items, page_of, record, reopen_on_newer_version,
         restyled, shopping_list, until, until_items, with_quantities,
@@ -23,7 +23,8 @@ async fn a_tool_whose_rules_break_its_scenarios_is_not_installed() {
     let removes_nothing =
         r#"{ "items": [{ "type": "remove-item", "payload": { "item": "nothing" } }] }"#;
     let broken = shopping_list().scenarios(removes_nothing);
-    let refused = joan.tools.check(broken.bundle()).await;
+    let broken = joan.tools.made_here(broken.bundle()).unwrap();
+    let refused = joan.tools.create_tool(broken).await;
     assert!(
         matches!(&refused, Err(ToolsRuntimeError::Tool(tool::ToolError(problems)))
             if problems[0].file == "scenarios.json"),
@@ -86,7 +87,8 @@ async fn a_tool_shared_by_link_is_the_same_tool_with_the_same_data() {
 
     // Installing it again finds it installed.
     let files = joan.tools.bundle(joans).await.unwrap();
-    assert_eq!(joan.tools.check(files).await.unwrap().err(), Some(joans));
+    let checked = joan.tools.check_published(files).await.unwrap();
+    assert!(matches!(checked, PublishedCheck::AlreadyInstalled(id) if id == joans));
 
     add_item(&marta, compra, "pomes").await;
     add_item(&joan, joans, "pa").await;
@@ -506,8 +508,8 @@ async fn a_bundle_its_author_never_published_is_not_installed() {
     assert_ne!(its_network, network);
 
     let (first, second) = tokio::join!(
-        pere.tools.check(another_look),
-        pere.tools.check(another_author),
+        pere.tools.check_published(another_look),
+        pere.tools.check_published(another_author),
     );
     assert!(matches!(first, Err(ToolsRuntimeError::Refused(_))));
     assert!(matches!(second, Err(ToolsRuntimeError::Refused(_))));
@@ -540,8 +542,10 @@ async fn a_tool_looked_at_and_not_installed_leaves_nothing_behind() {
     let files = marta.tools.bundle(compra).await.unwrap();
 
     // Checked, and then the person does not install it.
-    let checked = pere.tools.check(files).await.unwrap().unwrap();
-    assert_eq!(checked.tool().name(), "Compra");
+    let checked = pere.tools.check_published(files).await.unwrap();
+    assert!(
+        matches!(&checked, PublishedCheck::Published(published) if published.tool().name() == "Compra")
+    );
     assert!(pere.network_dirs().is_empty(), "{:?}", pere.network_dirs());
     assert!(pere.tools.recorded().is_empty());
     marta.close().await;

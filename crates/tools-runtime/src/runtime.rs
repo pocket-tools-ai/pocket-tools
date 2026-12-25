@@ -25,7 +25,7 @@ pub use changes::{ToolsChange, ToolsSnapshot};
 pub use editing::DataCopy;
 pub use networks::{ToolEvent, ToolEventKind};
 pub use shared_bundles::SharingError;
-pub use versions::CheckedTool;
+pub use versions::{PublishedCheck, PublishedTool};
 
 use crate::{
     data_folder::DataFolder,
