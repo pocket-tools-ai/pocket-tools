@@ -17,15 +17,16 @@ build-store-operations:
 # Starts the local Supabase, the relay for `just dev` and `just e2e`, unless
 # it runs already (it keeps running, shared by every worktree), brings its
 # database up to supabase-engine/supabase/migrations, and prints the exports that reach it.
+# SUPABASE_EXCLUDE names services to leave out, with commas between them.
 _local-env: build-store-operations
     #!/usr/bin/env bash
     set -euo pipefail
-    supabase --workdir supabase-engine start >&2
+    supabase --workdir supabase-engine start ${SUPABASE_EXCLUDE:+--exclude "$SUPABASE_EXCLUDE"} >&2
     # A stack started before the store-operations function existed runs no
     # edge runtime, and `supabase start` leaves a running stack as it is.
     if [ "$(docker container inspect -f '{{{{.State.Running}}' supabase_edge_runtime_einesdebutxaca 2>/dev/null)" != "true" ]; then
         supabase --workdir supabase-engine stop >&2
-        supabase --workdir supabase-engine start >&2
+        supabase --workdir supabase-engine start ${SUPABASE_EXCLUDE:+--exclude "$SUPABASE_EXCLUDE"} >&2
     fi
     supabase --workdir supabase-engine migration up --local >&2
     eval "$(supabase --workdir supabase-engine status -o env 2>/dev/null)"

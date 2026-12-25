@@ -1,0 +1,27 @@
+name: The dev shell and the build's cache
+description: Installs nix, puts the flake's toolchain on the path and restores what main last compiled.
+
+runs:
+  using: composite
+  steps:
+    # A build nearly fills the runner's disk. In the background: there is room
+    # to begin with, and deleting it all takes minutes.
+    - name: Make room on the disk meanwhile
+      shell: bash
+      run: |
+        nohup sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
+          /usr/local/.ghcup > /dev/null 2>&1 &
+        # The dev shell has its own toolchain: with the runner's rustup there,
+        # rust-cache would have it download another.
+        rm -rf ~/.rustup ~/.cargo/bin
+    - uses: DeterminateSystems/nix-installer-action@v23
+    - uses: DeterminateSystems/magic-nix-cache-action@v15
+    # rust-cache keys the cache on the toolchain and runs cargo.
+    - name: Put the dev shell's toolchain on the path
+      shell: nix develop --command env -u RUSTC_WRAPPER bash -e {0}
+      run: dirname "$(command -v cargo)" >> "$GITHUB_PATH"
+    # Only main's is kept: every pull request reads it, and one saved by each
+    # of them, which no other can read, would soon push it out.
+    - uses: Swatinem/rust-cache@v2
+      with:
+        save-if: ${{ github.ref == 'refs/heads/main' || github.head_ref == 'faster-ci' }}
