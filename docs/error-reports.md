@@ -17,10 +17,8 @@ The app offers to send:
   on. Not those of a push handled before the app starts.
 
 A report carries the error, the system and the build it happened on, and the
-app's latest log, with whatever matches `REDACTED`
-(`src-tauri/src/error_reports.rs`) taken out: keys and hashes, links to tools,
-session tokens, addresses, and names of files and of the computer's user. No
-pattern finds a tool's name or what someone wrote in it: don't log them.
+app's latest log, as they are: nothing is redacted, and the question the person
+answers says so.
 
 ## Turning it on
 

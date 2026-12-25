@@ -269,7 +269,7 @@ impl ToolNode {
                 return Ok(match self.store.notification(topic_id, &op, &me)? {
                     Ok(notification) => notification,
                     Err(failed) => {
-                        log::warn!("{} {failed}", self.tool().network_id());
+                        log::warn!("{} {failed}", self.tool().name());
                         None
                     }
                 });
@@ -384,7 +384,7 @@ impl ToolNode {
                     shown.extend(notification.map(|notification| (logged.op.hash, notification)))
                 }
                 // The tool's to fix: the operation stands, unannounced.
-                Err(failed) => log::warn!("{} {failed}", self.tool().network_id()),
+                Err(failed) => log::warn!("{} {failed}", self.tool().name()),
             }
         }
         Ok(shown)

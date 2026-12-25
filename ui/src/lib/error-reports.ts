@@ -75,30 +75,28 @@ function askToSend(
 	dontSendText: string,
 	{ send, dontSend }: Answers,
 ) {
-	const dialog = f7.dialog.create({
-		title,
-		text: m.error_report_explanation(),
-		destroyOnClose: true,
-		buttons: [
-			{
-				text: dontSendText,
-				onClick: () => {
-					dontSend?.().catch(error =>
-						console.error('Could not discard the report', error),
-					);
+	f7.dialog
+		.create({
+			title,
+			text: m.error_report_explanation(),
+			destroyOnClose: true,
+			buttons: [
+				{
+					text: dontSendText,
+					onClick: () => {
+						dontSend?.().catch(error =>
+							console.error('Could not discard the report', error),
+						);
+					},
 				},
-			},
-			{
-				text: m.editor_send(),
-				strong: true,
-				onClick: () => void sendAndTell(send),
-			},
-		],
-	});
-	const [refuse, agree] = dialog.el.querySelectorAll('button');
-	refuse.dataset.testid = 'error-report-dont-send';
-	agree.dataset.testid = 'error-report-send';
-	dialog.open();
+				{
+					text: m.editor_send(),
+					strong: true,
+					onClick: () => void sendAndTell(send),
+				},
+			],
+		})
+		.open();
 }
 
 async function sendAndTell(send: () => Promise<SendOutcome>) {

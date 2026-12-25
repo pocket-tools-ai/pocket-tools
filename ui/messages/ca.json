@@ -155,7 +155,7 @@
 	"editor_tool_changed_since": "«{name}» ha canviat mentrestant. Torna a demanar el canvi i desa-ho.",
 	"error_report_send": "Envia un informe",
 	"error_report_title": "Vols enviar un informe?",
-	"error_report_explanation": "Un informe ens explica què ha fallat, amb el registre recent de l'aplicació. Abans en traiem les claus, els enllaços i les adreces, però un error pot citar alguna cosa que hagis escrit.",
+	"error_report_explanation": "Un informe ens explica què ha fallat, amb el registre recent de l'aplicació. Pot incloure enllaços a les teves eines, els seus noms i coses que hagis escrit.",
 	"error_report_sent": "Informe enviat. Gràcies!",
 	"error_report_queued": "L'informe s'enviarà quan hi hagi connexió",
 	"error_report_failed": "No s'ha pogut enviar l'informe",

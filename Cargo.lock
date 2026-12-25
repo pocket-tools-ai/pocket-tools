@@ -2248,7 +2248,6 @@ dependencies = [
  "jni 0.21.1",
  "log",
  "openssl-sys",
- "regex",
  "reqwest 0.12.28",
  "rubato",
  "rustls",

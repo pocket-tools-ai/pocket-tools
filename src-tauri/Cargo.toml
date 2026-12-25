@@ -18,7 +18,6 @@ tool-frame = { workspace = true }
 tool-node = { workspace = true }
 tool-store = { workspace = true }
 supabase-relay = { workspace = true }
-regex = "1"
 reqwest = { version = "0.12", features = ["json"] }
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 serde = { workspace = true }

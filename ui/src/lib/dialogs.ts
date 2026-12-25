@@ -9,25 +9,24 @@ import { m } from './paraglide/messages.js';
  * for us to fix. */
 export async function alertFailure(failedTitle: string, error: unknown) {
 	const reportable = await canReport(error).catch(() => false);
-	const dialog = f7.dialog.create({
-		title: failedTitle,
-		text: escapeHtml(messageOf(error)),
-		destroyOnClose: true,
-		buttons: [
-			...(reportable
-				? [
-						{
-							text: m.error_report_send(),
-							onClick: () => offerToReport(failedTitle, error),
-						},
-					]
-				: []),
-			{ text: m.ok(), strong: true },
-		],
-	});
-	if (reportable)
-		dialog.el.querySelector('button')!.dataset.testid = 'failure-report';
-	dialog.open();
+	f7.dialog
+		.create({
+			title: failedTitle,
+			text: escapeHtml(messageOf(error)),
+			destroyOnClose: true,
+			buttons: [
+				...(reportable
+					? [
+							{
+								text: m.error_report_send(),
+								onClick: () => offerToReport(failedTitle, error),
+							},
+						]
+					: []),
+				{ text: m.ok(), strong: true },
+			],
+		})
+		.open();
 }
 
 /** Runs `work`. If it fails, the person is told why under `failedTitle`,
