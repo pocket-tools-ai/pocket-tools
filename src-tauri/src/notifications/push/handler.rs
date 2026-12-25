@@ -13,7 +13,7 @@ use super::RUNNING_APP;
 use crate::{
     app_state::AppState,
     filesystem::FileSystem,
-    notifications::{first_to_show, on_screen, opens},
+    notifications::{claim_notification, on_screen, opens},
 };
 
 /// How long a push may take to bring its operation in: Android lets go of
@@ -112,7 +112,7 @@ async fn shown_for(
         log::info!("The tool tells nothing of {}", pushed.hash);
         return Ok(None);
     };
-    if !first_to_show(&state.notified, &pushed.hash).await {
+    if !claim_notification(&state.notified, &pushed.hash).await {
         log::info!("{} was shown already", pushed.hash);
         return Ok(None);
     }
