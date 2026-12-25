@@ -16,15 +16,30 @@ runs:
         rm -rf ~/.rustup ~/.cargo/bin
     - uses: DeterminateSystems/nix-installer-action@v23
     - uses: DeterminateSystems/magic-nix-cache-action@v15
-    # Kept apart from the repository: on a developer's computer the first build
-    # would take longer for it, and here it comes from the cache.
+    # Scripts, databases and cryptography: all of the dependencies would take
+    # twice as long to build whenever the cache is of no use.
     - name: Build what the tests spend their time in optimized, and link faster
       shell: bash
       run: |
         mkdir -p ~/.cargo
         cat > ~/.cargo/config.toml <<'CONFIG'
-        [profile.dev.package."*"]
-        opt-level = 1
+        [profile.dev.package]
+        rquickjs-sys = { opt-level = 3 }
+        rquickjs-core = { opt-level = 3 }
+        curve25519-dalek = { opt-level = 3 }
+        ed25519-dalek = { opt-level = 3 }
+        sha2 = { opt-level = 3 }
+        blake3 = { opt-level = 3 }
+        chacha20 = { opt-level = 3 }
+        chacha20poly1305 = { opt-level = 3 }
+        poly1305 = { opt-level = 3 }
+        aes = { opt-level = 3 }
+        aes-gcm = { opt-level = 3 }
+        libsqlite3-sys = { opt-level = 3 }
+        serde_json = { opt-level = 3 }
+        bao-tree = { opt-level = 3 }
+        regex-automata = { opt-level = 3 }
+        ring = { opt-level = 3 }
 
         [target.x86_64-unknown-linux-gnu]
         rustflags = ["-Clink-arg=-fuse-ld=mold"]
@@ -38,5 +53,5 @@ runs:
     - uses: Swatinem/rust-cache@v2
       with:
         # Its key does not see the settings above.
-        prefix-key: v1-optimized
+        prefix-key: v2-optimized
         save-if: ${{ github.ref == 'refs/heads/main' || github.head_ref == 'faster-ci' }}
