@@ -14,6 +14,13 @@ const HOW_IT_FAILED: Record<PageError['kind'], string> = {
 	fileNotLoaded: 'A file that could not load',
 };
 
+// As `toolkit/error-reporter.js` cuts them. The page is the tool's, which can
+// post what it likes without the reporter, so they are cut here too: no tool
+// makes the coding agent read, or the person pay for, more than this.
+const MAX_MESSAGE = 1000;
+const MAX_STACK = 6000;
+const MAX_KEPT = 10;
+
 // The page is the tool's: what it sends is checked, not trusted.
 export function pageErrorOf(sent: unknown): PageError | undefined {
 	if (typeof sent !== 'object' || sent === null) return undefined;
@@ -22,7 +29,17 @@ export function pageErrorOf(sent: unknown): PageError | undefined {
 		return undefined;
 	if (typeof message !== 'string' || typeof stack !== 'string')
 		return undefined;
-	return { kind: kind as PageError['kind'], message, stack };
+	return {
+		kind: kind as PageError['kind'],
+		message: message.slice(0, MAX_MESSAGE),
+		stack: stack.slice(0, MAX_STACK),
+	};
+}
+
+/** `errors` with `error` too, unless as many as are worth keeping are
+ * there already: the first ones say the most. */
+export function withError(errors: PageError[], error: PageError): PageError[] {
+	return errors.length < MAX_KEPT ? [...errors, error] : errors;
 }
 
 // The same error twice says nothing more.

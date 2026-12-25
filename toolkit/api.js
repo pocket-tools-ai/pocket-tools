@@ -33,19 +33,21 @@ function settleCall({ id, error, value, notTheTools }) {
 	else call.reject(failed(call, error, notTheTools === true));
 }
 
-// Says which call failed, and where in the tool it was made: not where its
-// answer arrived, which is the same for every call. `notTheTools` when the
-// app could not answer at all, which no change to the tool would fix.
+// Its message is the app's, as it always was: tools may compare it. Its
+// stack says which call failed, and where in the tool it was made, not where
+// its answer arrived, which is the same for every call. `notTheTools` when
+// changing the tool would not have helped.
 function failed({ method, asked }, error, notTheTools) {
-	const message = `${method} failed: ${error}`;
 	const inTheTool = String(asked.stack ?? '')
 		.split('\n')
 		.filter(
 			line =>
 				line.trim() && line.trim() !== 'Error' && !line.includes('__api.js'),
 		);
-	const failure = new Error(message);
-	failure.stack = [`Error: ${message}`, ...inTheTool].join('\n');
+	const failure = new Error(error);
+	failure.stack = [`Error: ${method} failed: ${error}`, ...inTheTool].join(
+		'\n',
+	);
 	if (notTheTools) failure.notTheTools = true;
 	return failure;
 }

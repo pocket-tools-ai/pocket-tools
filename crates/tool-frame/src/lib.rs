@@ -13,10 +13,7 @@ pub const TOOL_API_PATH: &str = "__api.js";
 pub const TOOL_API: &str = include_str!("../../../toolkit/api.js");
 /// A tool shows a blob through its own folder, since it can load nothing else.
 pub const TOOL_BLOBS_PREFIX: &str = "__blobs/";
-/// What whoever shows the tool loads in its frame.
 pub const TOOL_PAGE_PATH: &str = "index.html";
-/// Goes first in the tool's page: it tells whoever shows the tool what went
-/// wrong in it.
 pub const ERROR_REPORTER: &str = include_str!("../../../toolkit/error-reporter.js");
 
 /// What a tool's page asks for, by its path inside the tool's folder.
@@ -131,7 +128,10 @@ pub fn serve(
 /// Puts `script` in a page before anything of the tool's: after the start of
 /// its `<head>`, or else of its `<html>`, or else after its doctype, so the
 /// page does not fall into quirks mode, and never before a byte order mark.
-/// The page's bytes are kept as they are, whatever its encoding.
+/// Those tags are looked for only before the first script, style, comment or
+/// body: further on, `<head` may be text inside one of them, and the script
+/// put there would end the tool's own. The page's bytes are kept as they
+/// are, whatever its encoding.
 pub fn with_script_first(page: &[u8], script: &str) -> Vec<u8> {
     const BOM: &[u8] = b"\xEF\xBB\xBF";
     fn after_tag(lowercase: &[u8], name: &[u8]) -> Option<usize> {
@@ -152,9 +152,15 @@ pub fn with_script_first(page: &[u8], script: &str) -> Vec<u8> {
             .position(|window| window == needle)
     }
     let lowercase = page.to_ascii_lowercase();
-    let at = after_tag(&lowercase, b"<head")
-        .or_else(|| after_tag(&lowercase, b"<html"))
-        .or_else(|| after_tag(&lowercase, b"<!doctype"))
+    let content_begins = [&b"<script"[..], b"<style", b"<!--", b"<body"]
+        .iter()
+        .filter_map(|tag| find(&lowercase, tag))
+        .min()
+        .unwrap_or(lowercase.len());
+    let lowercase = &lowercase[..content_begins];
+    let at = after_tag(lowercase, b"<head")
+        .or_else(|| after_tag(lowercase, b"<html"))
+        .or_else(|| after_tag(lowercase, b"<!doctype"))
         .unwrap_or(if page.starts_with(BOM) { BOM.len() } else { 0 });
     let tag = format!("<script>{script}</script>");
     [&page[..at], tag.as_bytes(), &page[at..]].concat()
@@ -197,6 +203,23 @@ mod tests {
         let fragment = served("help.html", Some(b"<p>Ajuda</p>"), None);
         assert_eq!(fragment.body().as_slice(), b"<p>Ajuda</p>");
         assert!(!ERROR_REPORTER.to_ascii_lowercase().contains("</script"));
+    }
+
+    #[test]
+    fn a_script_put_first_never_goes_inside_the_tools_scripts_or_comments() {
+        let first =
+            |page: &str| String::from_utf8(with_script_first(page.as_bytes(), "x")).unwrap();
+        let in_a_string =
+            r#"<!doctype html><body><script>f.srcdoc = "<html><head></head>";</script>"#;
+        assert_eq!(
+            first(in_a_string),
+            format!("<!doctype html><script>x</script>{}", &in_a_string[15..])
+        );
+        let in_a_comment = "<!doctype html><!-- <head> --><html><head></head></html>";
+        assert_eq!(
+            first(in_a_comment),
+            "<!doctype html><script>x</script><!-- <head> --><html><head></head></html>"
+        );
     }
 
     #[test]

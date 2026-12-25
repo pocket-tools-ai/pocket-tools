@@ -77,8 +77,8 @@
 	);
 
 	window.addEventListener('unhandledrejection', event => {
-		// The tool API marks a call that failed for want of the app, such as
-		// a network that never opened.
+		// The tool API marks a call that failed on the device or on the way,
+		// or that the person said no to.
 		if (event.reason?.notTheTools) return;
 		report('unhandledRejection', messageOf(event.reason), event.reason?.stack);
 	});

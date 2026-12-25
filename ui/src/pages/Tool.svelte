@@ -9,7 +9,7 @@
 		dismissQuestions,
 		personOnScreen,
 	} from '../lib/bridged-call-dialogs';
-	import type { PageError } from '../lib/page-errors';
+	import { type PageError, withError } from '../lib/page-errors';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
@@ -74,8 +74,7 @@
 		errorsSinceLoaded = [];
 	});
 
-	// Back from fixing it, the tool shows again, as it is now.
-	let reloadOnReturn = false;
+	let reloadAfterFix = false;
 
 	// The page the router shows, one the person can see: another page of the
 	// same tool may be under it, at another place.
@@ -107,8 +106,8 @@
 	noNavbar
 	noToolbar
 	onPageBeforeIn={() => {
-		if (!reloadOnReturn) return;
-		reloadOnReturn = false;
+		if (!reloadAfterFix) return;
+		reloadAfterFix = false;
 		loadings += 1;
 	}}
 >
@@ -124,7 +123,7 @@
 					rememberRoute(toolId, route);
 				}}
 				onPageError={error =>
-					(errorsSinceLoaded = [...errorsSinceLoaded, error])}
+					(errorsSinceLoaded = withError(errorsSinceLoaded, error))}
 			/>
 		{/key}
 	</div>
@@ -132,7 +131,7 @@
 		<FixItBar
 			{toolId}
 			errors={errorsSinceLoaded}
-			onFixing={() => (reloadOnReturn = true)}
+			onFixing={() => (reloadAfterFix = true)}
 		/>
 	{/key}
 	<!-- The tool fills the screen and swallows every touch, so the app keeps
