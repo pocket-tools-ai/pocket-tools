@@ -28,14 +28,14 @@ export const commands = {
 	 *  windows; a phone answers false and shows it in the one it has.
 	 */
 	showToolWindow: (toolId: string, route: string | null, options?: InvokeOptions) => __TAURI_INVOKE<boolean>("show_tool_window", { toolId, route }, options),
+	/**  Gets the tool a link points to, and checks it as `checked` does. */
+	checkToolLink: (link: string, options?: InvokeOptions) => __TAURI_INVOKE<Checked>("check_tool_link", { link }, options),
 	/**
-	 *  Gets the tool a link or a tool file points to, and checks it: its rules
-	 *  must compile, and if its files name an author, that author must have
-	 *  published exactly this version. Files that name none are a new tool of this
-	 *  device's, once the person agrees. Files are those the
-	 *  system opened with the app or that were dropped on it.
+	 *  Reads a tool file, by its URL or its path, and checks it as `checked`
+	 *  does. Files are those the system opened with the app or that were dropped
+	 *  on it.
 	 */
-	checkTool: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<Checked>("check_tool", { url }, options),
+	checkToolFile: (file: string, options?: InvokeOptions) => __TAURI_INVOKE<Checked>("check_tool_file", { file }, options),
 	install: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<Mutated<string>>("install", { pendingId }, options),
 	cancelInstall: (pendingId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_install", { pendingId }, options),
 	/**
@@ -433,11 +433,10 @@ export type Op = {
 } & WrittenOp;
 
 export type Opened = 
-/**
- *  A tool file or a tool's link: the tool, to install, or to open if it
- *  is installed.
- */
-{ kind: "tool"; url: string } | 
+/**  A tool's link: the tool, to install, or to open if it is installed. */
+{ kind: "toolLink"; link: string } | 
+/**  A tool file, the same. */
+{ kind: "toolFile"; file: string } | 
 /**  A tool's notification that was tapped: the tool, where it says. */
 { kind: "notification"; toolId: string; route: string | null };
 

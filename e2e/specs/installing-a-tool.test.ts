@@ -21,11 +21,11 @@ describe('a tool, from its link to everyone using it', () => {
 	let marta: App;
 	let joan: App;
 
-	/** As a person opens a tool's link while the app runs. */
-	async function openLink(app: App, link: string) {
+	/** As a person opens a tool file while the app runs. */
+	async function openToolFile(app: App, file: string) {
 		await app.browser.execute(
-			opened => void window.toolApiForTests.openLink(opened),
-			link,
+			opened => void window.toolApiForTests.openToolFile(opened),
+			file,
 		);
 	}
 
@@ -35,7 +35,7 @@ describe('a tool, from its link to everyone using it', () => {
 	});
 
 	step('adds a tool from its file', async () => {
-		await openLink(marta, toolFile('shopping-list', devices.dir));
+		await openToolFile(marta, toolFile('shopping-list', devices.dir));
 		await agreeToInstall(marta);
 		await untilToolShown(marta, 30_000);
 		await leaveTool(marta);
@@ -80,7 +80,7 @@ describe('a tool, from its link to everyone using it', () => {
 	step(
 		'a file of something that is not a working tool is refused',
 		async () => {
-			await openLink(marta, toolFile('broken-list', devices.dir));
+			await openToolFile(marta, toolFile('broken-list', devices.dir));
 			// The "getting the tool" dialog is still fading out when the refusal opens.
 			await marta.browser.waitUntil(
 				() =>

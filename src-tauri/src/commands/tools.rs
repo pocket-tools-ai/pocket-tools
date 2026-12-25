@@ -1,6 +1,6 @@
 use serde::Serialize;
 use tauri::{AppHandle, State};
-use tool::NetworkId;
+use tool::{NetworkId, ToolBundle};
 
 use super::{CommandError, changing_tools};
 
@@ -120,26 +120,43 @@ pub enum Checked {
     },
 }
 
-/// Gets the tool a link or a tool file points to, and checks it: its rules
-/// must compile, and if its files name an author, that author must have
-/// published exactly this version. Files that name none are a new tool of this
-/// device's, once the person agrees. Files are those the
-/// system opened with the app or that were dropped on it.
+/// Gets the tool a link points to, and checks it as `checked` does.
 #[tauri::command]
 #[specta::specta]
-pub async fn check_tool(
+pub async fn check_tool_link(
+    tools: State<'_, ToolsRuntime>,
+    pending: State<'_, PendingInstalls>,
+    link: String,
+) -> Result<Checked, CommandError> {
+    let link = links::link_in(&link)?;
+    let bundle = tools.fetch_shared_bundle(link.bundle).await?;
+    checked(&tools, &pending, bundle, link.route).await
+}
+
+/// Reads a tool file, by its URL or its path, and checks it as `checked`
+/// does. Files are those the system opened with the app or that were dropped
+/// on it.
+#[tauri::command]
+#[specta::specta]
+pub async fn check_tool_file(
     app: AppHandle,
     tools: State<'_, ToolsRuntime>,
     pending: State<'_, PendingInstalls>,
-    url: String,
+    file: String,
 ) -> Result<Checked, CommandError> {
-    let (bundle, route) = match opened_files::tool_file_at(&url) {
-        Some(file) => (opened_files::read(&app, file)?, None),
-        None => {
-            let link = links::link_in(&url)?;
-            (tools.fetch_shared_bundle(link.bundle).await?, link.route)
-        }
-    };
+    let bundle = opened_files::read(&app, &file)?;
+    checked(&tools, &pending, bundle, None).await
+}
+
+/// Checks a tool: its rules must compile, and if its files name an author,
+/// that author must have published exactly this version. Files that name none
+/// are a new tool of this device's, once the person agrees.
+async fn checked(
+    tools: &ToolsRuntime,
+    pending: &PendingInstalls,
+    bundle: ToolBundle,
+    route: Option<String>,
+) -> Result<Checked, CommandError> {
     let install = if bundle.has_genesis() {
         match tools.check_published(bundle).await? {
             PublishedCheck::Published(published) => PendingInstall::Published(published),

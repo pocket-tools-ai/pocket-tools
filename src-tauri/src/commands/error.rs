@@ -58,7 +58,9 @@ impl From<OpenedFileError> for CommandError {
     fn from(error: OpenedFileError) -> Self {
         let kind = match &error {
             OpenedFileError::Unreadable(_) => CommandError::Failed,
-            OpenedFileError::TooLarge | OpenedFileError::NotATool(_) => CommandError::Refused,
+            OpenedFileError::NotAToolFile(_)
+            | OpenedFileError::TooLarge
+            | OpenedFileError::NotATool(_) => CommandError::Refused,
         };
         told(kind, error)
     }
