@@ -11,7 +11,7 @@ pub enum StoreEvent {
     /// Valid yet or not: what becomes valid has an event of its own. For
     /// whoever acts on an operation before that, as what fetches the blobs
     /// it names does.
-    OperationTakenIn,
+    OperationIngested,
     /// A log of one of the tool's own topics got new valid operations, and
     /// has this length now. A log that got several at once is told once.
     LogGrew(NewOperations),

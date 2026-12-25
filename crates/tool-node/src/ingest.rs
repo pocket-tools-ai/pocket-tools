@@ -19,12 +19,13 @@ use crate::{
 // The same operation can come more than once: when it is published and
 // again when it comes back through the topic, and again after a crash. A
 // second time changes nothing.
-pub(crate) type TakeIn<M> = fn(&ToolStore, &TopicId, &M, &Header) -> Result<(), StoreError>;
+pub(crate) type IngestOperation<M> =
+    fn(&ToolStore, &TopicId, &M, &Header) -> Result<(), StoreError>;
 
 /// Whether the operation was written in `topic`. p2panda takes whatever
 /// it is handed into the topic it is handed in, so whoever hands it over,
 /// a peer or the relay, could replay one topic's operations in another.
-pub(crate) fn written_in(header: &Header, topic: &TopicId) -> bool {
+pub(crate) fn was_written_in(header: &Header, topic: &TopicId) -> bool {
     match &header.extensions.variant {
         ExtensionsVariantV1::Basic(basic) => {
             basic.log_id == LogId::from_topic(p2panda_topic(topic))
@@ -42,11 +43,11 @@ pub(crate) fn written_in(header: &Header, topic: &TopicId) -> bool {
     }
 }
 
-pub(crate) fn take_in_what_arrives<M: Payload>(
+pub(crate) fn ingest_arriving_operations<M: Payload>(
     store: ToolStore,
     topic_id: TopicId,
     mut events: impl Stream<Item = StreamEvent<M>> + Send + Unpin + 'static,
-    take_in: TakeIn<M>,
+    ingest: IngestOperation<M>,
 ) -> Task {
     spawn(async move {
         while let Some(event) = events.next().await {
@@ -54,17 +55,17 @@ pub(crate) fn take_in_what_arrives<M: Payload>(
                 continue;
             };
             let header = operation.processed().header();
-            if !written_in(header, &topic_id) {
+            if !was_written_in(header, &topic_id) {
                 // Acknowledged, so it is not handed over again: it never
                 // belongs here.
                 log::warn!(
                     "Refused {} in {topic_id}: it was written in another topic",
                     header.hash()
                 );
-            } else if let Err(error) = take_in(&store, &topic_id, operation.message(), header) {
+            } else if let Err(error) = ingest(&store, &topic_id, operation.message(), header) {
                 // Left unacknowledged, so it comes again at the next start.
                 let hash = header.hash();
-                log::warn!("Could not take in {hash} of {topic_id}: {error}");
+                log::warn!("Could not ingest {hash} of {topic_id}: {error}");
                 continue;
             }
             // Only now, so it is not replayed at the next start.
@@ -75,17 +76,17 @@ pub(crate) fn take_in_what_arrives<M: Payload>(
     })
 }
 
-/// Resolves once what was published has been taken in here, so whoever
+/// Resolves once what was published has been ingested here, so whoever
 /// reads right after sees it.
-pub(crate) async fn publish_and_take_in<M: Payload>(
+pub(crate) async fn publish_and_ingest<M: Payload>(
     store: &ToolStore,
     topic_id: &TopicId,
     message: &M,
-    take_in: TakeIn<M>,
+    ingest: IngestOperation<M>,
     publishing: impl Future<Output = Result<Published<'_>, ToolNodeError>>,
 ) -> Result<OpHash, ToolNodeError> {
     let published = publishing.await?;
-    take_in(store, topic_id, message, &published.header)?;
+    ingest(store, topic_id, message, &published.header)?;
     drop(published.in_log_order);
     Ok(op_hash(&published.header))
 }
@@ -106,7 +107,7 @@ mod tests {
             &SigningKey::generate(),
             Extensions::from_topic(p2panda_topic(&items)),
         );
-        assert!(written_in(&header, &items));
-        assert!(!written_in(&header, &secrets));
+        assert!(was_written_in(&header, &items));
+        assert!(!was_written_in(&header, &secrets));
     }
 }

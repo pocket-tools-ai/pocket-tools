@@ -20,7 +20,7 @@ pub(crate) struct Envelope {
     pub rules: RulesHash,
 }
 
-pub(crate) fn take_in_envelope(
+pub(crate) fn ingest_envelope(
     store: &ToolStore,
     topic_id: &TopicId,
     envelope: &Envelope,

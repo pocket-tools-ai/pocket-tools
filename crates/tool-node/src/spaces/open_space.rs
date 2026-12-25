@@ -104,7 +104,7 @@ impl OpenSpace {
         self.tasks.push(task);
     }
 
-    /// What takes in operations of the topic that came some other way than
+    /// What ingests operations of the topic that came some other way than
     /// p2panda's own sync.
     pub(crate) fn importer(&self) -> StreamPublisher<Envelope> {
         self.importer.clone()

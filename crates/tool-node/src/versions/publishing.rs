@@ -2,7 +2,7 @@ use tool::{BundleHash, OpHash, RulesHash, VersionHash};
 use tool_store::{Branch, Rejection, StoreError, Version, VersionOp, VersionRejection};
 
 use super::VersionsTopic;
-use crate::{ToolNodeError, take_in::publish_and_take_in};
+use crate::{ToolNodeError, ingest::publish_and_ingest};
 
 impl VersionsTopic {
     /// As the tool's author. The bundle must be on this device.
@@ -109,11 +109,11 @@ impl VersionsTopic {
     async fn publish(&self, version_op: VersionOp) -> Result<OpHash, ToolNodeError> {
         self.store.versions.validate_draft(&self.me, &version_op)?;
         let publishing = self.topic.publish(version_op.clone());
-        publish_and_take_in(
+        publish_and_ingest(
             &self.store,
             &self.store.tool().versions_topic_id(),
             &version_op,
-            super::take_in_version,
+            super::ingest_version,
             publishing,
         )
         .await

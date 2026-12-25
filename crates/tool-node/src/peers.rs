@@ -47,7 +47,7 @@ pub(crate) fn dial_authors(
                 Ok(
                     StoreEvent::VersionPublished(_)
                     | StoreEvent::ChangeRequestDeclined { .. }
-                    | StoreEvent::OperationTakenIn,
+                    | StoreEvent::OperationIngested,
                 ) => continue,
                 // Some went unheard: whoever wrote them is in the store.
                 Err(RecvError::Lagged(_)) => dialed.not_yet(&store, &me),

@@ -48,13 +48,13 @@ pub(super) struct BlobSync {
     on_relay: Arc<Mutex<HashSet<Hash>>>,
 }
 
-/// Resolves once the store takes an operation in, valid yet or not: its
+/// Resolves once the store ingests an operation, valid yet or not: its
 /// blobs are fetched before it is. Never if the store is gone.
-async fn an_operation_taken_in(events: &mut broadcast::Receiver<StoreEvent>) {
+async fn until_operation_ingested(events: &mut broadcast::Receiver<StoreEvent>) {
     loop {
         match events.recv().await {
-            // Some went unheard: one of them was an operation taken in.
-            Ok(StoreEvent::OperationTakenIn) | Err(RecvError::Lagged(_)) => return,
+            // Some went unheard: one of them was an operation ingested.
+            Ok(StoreEvent::OperationIngested) | Err(RecvError::Lagged(_)) => return,
             Ok(_) => {}
             Err(RecvError::Closed) => std::future::pending().await,
         }
@@ -97,7 +97,7 @@ impl BlobSync {
         let mut retries = Retries::default();
         loop {
             // Everything so far counts as seen before looking, so what is
-            // taken in meanwhile is not missed.
+            // ingested meanwhile is not missed.
             events = events.resubscribe();
             match self.reconcile(&mut retries).await {
                 // What arrived may be a bundle's list, whose files are
@@ -110,7 +110,7 @@ impl BlobSync {
             let rest = retries.next().map_or(LOOK_AGAIN_EVERY, |at| {
                 at.saturating_duration_since(now).min(LOOK_AGAIN_EVERY)
             });
-            let _ = tokio::time::timeout(rest, an_operation_taken_in(&mut events)).await;
+            let _ = tokio::time::timeout(rest, until_operation_ingested(&mut events)).await;
         }
     }
 

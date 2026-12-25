@@ -867,7 +867,7 @@ fn what_names_a_version_waits_for_it() {
     assert!(store.versions.published().unwrap().is_empty());
     assert!(store.versions.change_requests().unwrap().is_empty());
     let nothing_to_tell = std::iter::from_fn(|| events.try_recv().ok())
-        .all(|event| event == StoreEvent::OperationTakenIn);
+        .all(|event| event == StoreEvent::OperationIngested);
     assert!(nothing_to_tell);
 
     receive(&store, [set_main_head_op(1, &one)]);
@@ -1120,7 +1120,7 @@ fn every_operation_taken_in_is_told_valid_yet_or_not() {
     let mut events = store.events();
     let mut taken_in = || {
         std::iter::from_fn(|| events.try_recv().ok())
-            .filter(|event| *event == StoreEvent::OperationTakenIn)
+            .filter(|event| *event == StoreEvent::OperationIngested)
             .count()
     };
     let topic = items(&store);

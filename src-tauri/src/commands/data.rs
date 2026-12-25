@@ -164,7 +164,7 @@ pub fn emit_heard(app: &AppHandle, origin: &CallOrigin, event: NodeEvent) {
         // A tool hears of an operation once it is valid, and of its
         // versions never: the UI reads the change requests as a live list.
         NodeEvent::Store(
-            StoreEvent::OperationTakenIn
+            StoreEvent::OperationIngested
             | StoreEvent::VersionPublished(_)
             | StoreEvent::ChangeRequested(_)
             | StoreEvent::ChangeRequestDeclined { .. },

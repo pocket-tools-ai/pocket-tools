@@ -69,7 +69,7 @@ pub(crate) fn authors_of_every_topic(connection: &Connection) -> rusqlite::Resul
     Ok(authors)
 }
 
-/// Whether it was taken in: not one this device already has.
+/// Whether it was ingested: not one this device already has.
 pub(crate) fn insert_received(
     connection: &Connection,
     topic: &TopicId,

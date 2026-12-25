@@ -10,10 +10,10 @@ use tool_store::{ToolStore, Topic};
 
 use crate::{
     Blobs, Envelope, NodeEvent, ToolNodeError,
-    envelope::{draft, take_in_envelope},
+    envelope::{draft, ingest_envelope},
     ephemeral::listen,
+    ingest::{ingest_arriving_operations, publish_and_ingest},
     open_topic::{EphemeralPublisher, OpenTopic, OpenTopics, ephemeral_stream, send_ephemeral},
-    take_in::{publish_and_take_in, take_in_what_arrives},
 };
 
 /// One of the tool's own topics in the open, as this device syncs it. Unlike
@@ -40,11 +40,11 @@ impl ToolTopics {
         let id = topic.id();
         let opening = async {
             let (mut open, operations) = OpenTopic::open(&self.p2panda, id).await?;
-            open.attach(take_in_what_arrives(
+            open.attach(ingest_arriving_operations(
                 self.store.clone(),
                 id,
                 operations,
-                take_in_envelope,
+                ingest_envelope,
             ));
             let (short_lived, heard) = ephemeral_stream(&self.p2panda, &id).await?;
             open.attach(listen(
@@ -103,7 +103,7 @@ impl ToolTopic {
     }
 
     /// Publishes an operation as this device's author, once the tool's rules
-    /// accept it. Resolves with its hash after it has been taken in here, so
+    /// accept it. Resolves with its hash after it has been ingested here, so
     /// whoever reads right after sees it. Refused until the author's version
     /// with the rules of the bundle this device runs has arrived. Every blob
     /// it names must be on this device.
@@ -118,7 +118,7 @@ impl ToolTopic {
         let id = self.id();
         let envelope = draft(&topics.store, &topics.me, &id, op_type, payload, blobs)?;
         let publishing = self.open.operations.publish(envelope.clone());
-        publish_and_take_in(&topics.store, &id, &envelope, take_in_envelope, publishing).await
+        publish_and_ingest(&topics.store, &id, &envelope, ingest_envelope, publishing).await
     }
 
     /// Sends a short-lived message to whoever has the tool open on the topic.
