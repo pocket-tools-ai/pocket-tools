@@ -153,6 +153,8 @@ export const commands = {
 	 *  build that signs nobody in.
 	 */
 	googleClient: (options?: InvokeOptions) => __TAURI_INVOKE<GoogleClient | null>("google_client", undefined, options),
+	/**  Not in a build with no Sentry project to send them to. */
+	canSendErrorReports: (options?: InvokeOptions) => __TAURI_INVOKE<boolean>("can_send_error_reports", undefined, options),
 	/**
 	 *  Starts the tool's network; it runs until the tool is closed. Answers the
 	 *  bundle it runs then: opening moves it to its author's newest version

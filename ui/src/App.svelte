@@ -4,6 +4,7 @@
 
 	import { listenToBackButton } from './lib/back-button';
 	import { commands } from './lib/bindings';
+	import { offerToReportLastCrash } from './lib/error-reports';
 	import { followWhatOpensTheApp } from './lib/links';
 	import { m } from './lib/paraglide/messages.js';
 	import { queryClient } from './lib/queries/client';
@@ -37,6 +38,13 @@
 		if (toolOfThisWindow) return;
 		followWhatOpensTheApp().catch(error =>
 			console.error('Could not follow what opens the app', error),
+		);
+	});
+
+	$effect(() => {
+		if (toolOfThisWindow) return;
+		offerToReportLastCrash().catch(error =>
+			console.error('Could not tell whether the app broke', error),
 		);
 	});
 

@@ -1,8 +1,7 @@
 import { f7 } from 'framework7-svelte';
 
 import { type Opened, commands, events } from './bindings';
-import { withPreloader } from './dialogs';
-import { messageOf } from './errors';
+import { alertFailure, withPreloader } from './dialogs';
 import { escapeHtml } from './html';
 import { m } from './paraglide/messages.js';
 import { mutate } from './queries/client';
@@ -56,8 +55,7 @@ export async function installFrom(url: string) {
 }
 
 function failed(error: unknown) {
-	const message = messageOf(error);
-	f7.dialog.alert(escapeHtml(message), m.link_failed());
+	void alertFailure(m.link_failed(), error);
 }
 
 async function follow(opened: Opened) {
