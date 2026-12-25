@@ -43,7 +43,7 @@ pub async fn open_list_through(
     .unwrap();
     if node.author() == author && node.versions().list_versions().unwrap().is_empty() {
         node.versions()
-            .publish_version(bundle, rules)
+            .publish_version_with_bundle(bundle, rules)
             .await
             .unwrap();
     }

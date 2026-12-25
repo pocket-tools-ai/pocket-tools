@@ -109,7 +109,11 @@ async fn the_authors_new_look_reaches_everyone_and_keeps_the_data() {
     until_items(&marta, compra, &[(joan.author(), "pa")]).await;
     marta.tools.close(compra).await;
 
-    marta.tools.edit(compra, restyled().bundle()).await.unwrap();
+    marta
+        .tools
+        .publish_new_version(compra, restyled().bundle())
+        .await
+        .unwrap();
     assert_eq!(page_of(&marta, compra).await, "<h1>Llista</h1>");
     // Marta's edit said nothing of whose tool it is: it is still hers.
     let tool = marta.tools.get(compra).await.unwrap();
@@ -152,7 +156,7 @@ async fn new_rules_leave_what_was_written_as_it_was() {
     marta.tools.close(compra).await;
     marta
         .tools
-        .edit(compra, with_quantities().bundle())
+        .publish_new_version(compra, with_quantities().bundle())
         .await
         .unwrap();
     let network = record(&marta, compra).network_id;
@@ -230,14 +234,17 @@ async fn rules_that_were_replaced_do_not_come_back() {
     let compra = marta.create(shopping_list()).await;
     marta
         .tools
-        .edit(compra, with_quantities().bundle())
+        .publish_new_version(compra, with_quantities().bundle())
         .await
         .unwrap();
     let with_quantities = record(&marta, compra);
 
     // Undoing a rule change takes rules that differ in something: the first
     // ones, exactly as they were, are refused before anything is published.
-    let undone = marta.tools.edit(compra, shopping_list().bundle()).await;
+    let undone = marta
+        .tools
+        .publish_new_version(compra, shopping_list().bundle())
+        .await;
     assert!(undone.is_err(), "{undone:?}");
     assert_eq!(record(&marta, compra), with_quantities);
     let node = marta.tools.open(compra).await.unwrap();
@@ -258,7 +265,7 @@ async fn only_the_author_publishes_versions() {
     let node = joan.tools.open(joans).await.unwrap();
     let forged = node
         .versions()
-        .publish_version("ab".repeat(32).parse().unwrap(), node.tool().rules_hash())
+        .publish_version_with_bundle("ab".repeat(32).parse().unwrap(), node.tool().rules_hash())
         .await;
     assert!(forged.is_err());
     until("Marta's version reaches Joan", async || {
@@ -296,7 +303,7 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let joans = joan.install_shared(marta.share(compra).await).await;
     marta
         .tools
-        .edit(compra, with_quantities().bundle())
+        .publish_new_version(compra, with_quantities().bundle())
         .await
         .unwrap();
     reopen_on_newer_version(&joan, joans).await;
@@ -348,7 +355,10 @@ async fn a_version_that_forgets_the_rules_before_it_is_refused() {
     let rules = forgetful.rules_hash();
     let (hash, _kept) = marta.tools.blobs.put_bundle(&forgetful).await.unwrap();
     let node = marta.tools.open(compra).await.unwrap();
-    node.versions().publish_version(hash, rules).await.unwrap();
+    node.versions()
+        .publish_version_with_bundle(hash, rules)
+        .await
+        .unwrap();
 
     joan.tools.open(joans).await.unwrap();
     until_refused(&joan, joans, 3).await;
@@ -381,7 +391,7 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     {
         let node = marta.tools.open(compra).await.unwrap();
         node.versions()
-            .publish_version(hash, misnamed)
+            .publish_version_with_bundle(hash, misnamed)
             .await
             .unwrap();
     }
@@ -396,7 +406,11 @@ async fn a_version_that_misnames_its_rules_is_refused_and_the_next_one_taken() {
     marta.tools.close(compra).await;
 
     // An honest version after it is taken as usual.
-    marta.tools.edit(compra, restyled().bundle()).await.unwrap();
+    marta
+        .tools
+        .publish_new_version(compra, restyled().bundle())
+        .await
+        .unwrap();
     reopen_on_newer_version(&joan, joans).await;
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
     marta.close().await;
@@ -430,7 +444,10 @@ async fn a_version_with_another_genesis_is_refused() {
     let (hash, _kept) = marta.tools.blobs.put_bundle(&bundle(files)).await.unwrap();
     {
         let node = marta.tools.open(compra).await.unwrap();
-        node.versions().publish_version(hash, rules).await.unwrap();
+        node.versions()
+            .publish_version_with_bundle(hash, rules)
+            .await
+            .unwrap();
     }
     joan.tools.open(joans).await.unwrap();
     until_refused(&joan, joans, 2).await;
@@ -443,7 +460,11 @@ async fn a_version_with_another_genesis_is_refused() {
     marta.tools.close(compra).await;
 
     // An honest version after it is taken as usual, in the same network.
-    marta.tools.edit(compra, restyled().bundle()).await.unwrap();
+    marta
+        .tools
+        .publish_new_version(compra, restyled().bundle())
+        .await
+        .unwrap();
     reopen_on_newer_version(&joan, joans).await;
     assert_eq!(record(&joan, joans).network_id, before.network_id);
     assert_eq!(page_of(&joan, joans).await, "<h1>Llista</h1>");
@@ -536,7 +557,10 @@ async fn a_new_name_is_a_new_version_like_any_other() {
     joan.install_shared(marta.share(compra).await).await;
 
     let mercat = shopping_list().name("Mercat");
-    let edited = marta.tools.edit(compra, mercat.clone().bundle()).await;
+    let edited = marta
+        .tools
+        .publish_new_version(compra, mercat.clone().bundle())
+        .await;
     edited.unwrap();
     reopen_on_newer_version(&joan, compra).await;
     let listed = joan.tools.installed_tools().await.remove(0);
@@ -544,7 +568,10 @@ async fn a_new_name_is_a_new_version_like_any_other() {
     // The tool's own page is told so too.
     let node = joan.tools.open(compra).await.unwrap();
     assert_eq!(node.tool().name(), "Mercat");
-    let nothing_new = marta.tools.edit(compra, mercat.bundle()).await;
+    let nothing_new = marta
+        .tools
+        .publish_new_version(compra, mercat.bundle())
+        .await;
     assert!(nothing_new.is_err());
     marta.close().await;
     joan.close().await;

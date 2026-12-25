@@ -5,8 +5,9 @@ use super::VersionsTopic;
 use crate::{ToolNodeError, ingest::publish_and_ingest};
 
 impl VersionsTopic {
-    /// As the tool's author. The bundle must be on this device.
-    pub async fn publish_version(
+    /// As the tool's author. The bundle must be on this device, and is not
+    /// looked into: `publish_new_version` makes it of the files.
+    pub async fn publish_version_with_bundle(
         &self,
         bundle: BundleHash,
         rules: RulesHash,
@@ -17,8 +18,9 @@ impl VersionsTopic {
         self.set_main_head(version).await
     }
 
-    /// As anyone but the tool's author. The bundle must be on this device.
-    pub async fn create_change_request(
+    /// As anyone but the tool's author. The bundle must be on this device, and
+    /// is not looked into: `create_change_request` makes it of the files.
+    pub async fn create_change_request_with_bundle(
         &self,
         bundle: BundleHash,
         rules: RulesHash,

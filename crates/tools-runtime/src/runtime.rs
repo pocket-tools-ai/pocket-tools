@@ -391,7 +391,11 @@ mod tests {
 
         let before = marta.tools.snapshot();
         let renamed = shopping_list().ui("index.html", "<h1>Compra</h1>");
-        marta.tools.edit(compra, renamed.bundle()).await.unwrap();
+        marta
+            .tools
+            .publish_new_version(compra, renamed.bundle())
+            .await
+            .unwrap();
         let changed = marta.tools.snapshot().changed_since(&before);
         for expected in [
             ToolsChange::InstalledTools,

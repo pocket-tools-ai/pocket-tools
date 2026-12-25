@@ -9,7 +9,6 @@ mod refusal;
 mod trying;
 mod updates;
 
-pub use editing::EditOutcome;
 pub use known::{ChangeRequestInfo, KnownVersions, ToolChangeRequests};
 pub use refusal::VersionRefusal;
 pub use trying::RequestBundles;

@@ -1,8 +1,7 @@
-//! Editing a tool. Whoever has a tool can edit it, with the whole edited
-//! bundle. The author's edit is the tool's newest version, for everyone.
-//! Anyone else's goes to the author as a change request, and runs nowhere,
-//! not even on their own device, until the author accepts it, as it was asked
-//! or changed, and so publishes it as a version.
+//! Changing a tool, with the whole edited bundle. Its author publishes a new
+//! version, for everyone. Anyone else creates a change request, which runs
+//! nowhere, not even on their own device, until the author accepts it, as it
+//! was asked or changed, and so publishes it as a version.
 
 use std::sync::Arc;
 
@@ -11,16 +10,6 @@ use tool_store::{ChangeRequest, MAX_BLOB_BYTES, RequestState};
 
 use super::{VersionRefusal, VersionsTopic, compile};
 use crate::ToolNodeError;
-
-/// What became of an edit.
-#[derive(Clone, Debug, PartialEq)]
-pub enum EditOutcome {
-    /// The author's: it is the tool's newest version, for this device to
-    /// move to.
-    Published(Arc<Tool>),
-    /// Anyone else's: it went to the author.
-    Requested,
-}
 
 impl VersionsTopic {
     /// Whether this device made the tool, and so alone publishes its
@@ -39,32 +28,49 @@ impl VersionsTopic {
             .put_bundle(tool.bundle())
             .await
             .map_err(ToolNodeError::blobs)?;
-        self.publish_version(bundle, tool.rules_hash()).await?;
+        self.publish_version_with_bundle(bundle, tool.rules_hash())
+            .await?;
         Ok(bundle)
     }
 
-    /// Edits the tool with these files. A change request says nothing of
-    /// what it changes: the author's own side tells them.
-    pub async fn edit(&self, files: ToolBundle) -> Result<EditOutcome, ToolNodeError> {
+    /// Publishes these files as the tool's newest version, for everyone, as
+    /// its author. Gives the tool they make, for this device to move to.
+    pub async fn publish_new_version(&self, files: ToolBundle) -> Result<Arc<Tool>, ToolNodeError> {
+        if !self.is_author() {
+            return Err(VersionRefusal::OnlyTheAuthorPublishes.into());
+        }
         let next = self.next_version(files).await?;
         let (bundle, _kept) = self
             .blobs
             .put_bundle(next.bundle())
             .await
             .map_err(ToolNodeError::blobs)?;
+        self.publish_version_with_bundle(bundle, next.rules_hash())
+            .await?;
+        Ok(next)
+    }
+
+    /// Asks the tool's author to make these files its newest version, as
+    /// anyone but them. It says nothing of what it changes: the author's own
+    /// side tells them.
+    pub async fn create_change_request(&self, files: ToolBundle) -> Result<OpHash, ToolNodeError> {
         if self.is_author() {
-            self.publish_version(bundle, next.rules_hash()).await?;
-            return Ok(EditOutcome::Published(next));
+            return Err(VersionRefusal::TheAuthorAsksNobody.into());
         }
+        let next = self.next_version(files).await?;
         let running = self.store.tool().bundle().hash();
         let parent = self
             .list_versions()?
             .into_iter()
             .rfind(|version| version.bundle == running)
             .ok_or(VersionRefusal::RunningVersionNotArrived)?;
-        self.create_change_request(bundle, next.rules_hash(), parent.hash())
-            .await?;
-        Ok(EditOutcome::Requested)
+        let (bundle, _kept) = self
+            .blobs
+            .put_bundle(next.bundle())
+            .await
+            .map_err(ToolNodeError::blobs)?;
+        self.create_change_request_with_bundle(bundle, next.rules_hash(), parent.hash())
+            .await
     }
 
     /// Accepts a waiting change request, as the tool's author: `files`, the

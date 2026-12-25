@@ -23,4 +23,4 @@ pub use runtime::{
     ToolEventKind, ToolInfo, ToolsChange, ToolsRuntime, ToolsRuntimeError, ToolsSnapshot,
     UndecidedCall, VersionInfo, run_blocking,
 };
-pub use tool_node::{EditOutcome, RequestBundles, ToolChangeRequests};
+pub use tool_node::{RequestBundles, ToolChangeRequests};

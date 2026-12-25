@@ -1,5 +1,5 @@
 //! What a tool alone, with no launcher, does with its versions: its author
-//! edits it, anyone else asks them for a change, and they answer.
+//! publishes new ones, anyone else asks them for a change, and they answer.
 
 mod fixtures;
 
@@ -8,7 +8,7 @@ use std::time::Duration;
 use fixtures::{open_list, open_list_through, until_writable};
 use tool::ToolBundle;
 use tool_node::{
-    Credentials, EditOutcome, ToolNode, ToolNodeError, VersionRefusal,
+    Credentials, ToolNode, ToolNodeError, VersionRefusal,
     testing::{MemRelay, until},
 };
 use tool_store::RequestState;
@@ -29,19 +29,22 @@ fn refusal<T: std::fmt::Debug>(refused: Result<T, ToolNodeError>) -> VersionRefu
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn the_authors_edit_is_the_newest_version() {
+async fn the_author_publishes_new_versions() {
     let dir = tempfile::tempdir().unwrap();
     let martas = Credentials::generate();
     let marta = open_list(dir.path(), &martas, &martas).await;
 
-    let unchanged = marta.versions().edit(marta.tool().bundle().clone()).await;
+    let same = marta.tool().bundle().clone();
+    let unchanged = marta.versions().publish_new_version(same).await;
     assert!(matches!(refusal(unchanged), VersionRefusal::NothingChanged));
 
     let edited = with_file(&marta, "ui/style.css", "h1 { color: teal }");
-    let outcome = marta.versions().edit(edited).await.unwrap();
-    let EditOutcome::Published(newest) = outcome else {
-        panic!("the author asks nobody");
-    };
+    let asked = marta.versions().create_change_request(edited.clone()).await;
+    assert!(matches!(
+        refusal(asked),
+        VersionRefusal::TheAuthorAsksNobody
+    ));
+    let newest = marta.versions().publish_new_version(edited).await.unwrap();
     assert_eq!(newest.ui_file("style.css").unwrap(), b"h1 { color: teal }");
     let versions = marta.versions().list_versions().unwrap();
     assert_eq!(versions.len(), 2);
@@ -50,7 +53,7 @@ async fn the_authors_edit_is_the_newest_version() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn anyone_elses_edit_is_asked_of_the_author_who_answers_it() {
+async fn anyone_else_creates_change_requests_and_the_author_answers_them() {
     let relay = MemRelay::default();
     let martas_dir = tempfile::tempdir().unwrap();
     let joans_dir = tempfile::tempdir().unwrap();
@@ -67,8 +70,12 @@ async fn anyone_elses_edit_is_asked_of_the_author_who_answers_it() {
 
     for css in ["h1 { color: red }", "h1 { color: blue }"] {
         let edited = with_file(&joan, "ui/style.css", css);
-        let outcome = joan.versions().edit(edited).await.unwrap();
-        assert_eq!(outcome, EditOutcome::Requested);
+        let published = joan.versions().publish_new_version(edited.clone()).await;
+        assert!(matches!(
+            refusal(published),
+            VersionRefusal::OnlyTheAuthorPublishes
+        ));
+        joan.versions().create_change_request(edited).await.unwrap();
     }
     let waiting = until("both requests reach Marta", async || {
         let known = marta.versions().known_versions().await.unwrap();
