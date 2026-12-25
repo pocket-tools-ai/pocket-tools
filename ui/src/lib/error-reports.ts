@@ -22,7 +22,7 @@ interface ReportedError {
 }
 
 /** Whether we could do something about it: not when the app refused what it
- * was asked, which is its answer. */
+ * was asked, which is its answer, or could not reach the relay. */
 export function isWorthReporting(error: unknown): boolean {
 	return !isCommandError(error) || error.kind === 'failed';
 }
