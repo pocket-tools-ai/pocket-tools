@@ -8,7 +8,9 @@ use tauri_specta::Event;
 use tokio::sync::Mutex;
 use tool::NetworkId;
 
-use crate::{commands::tools::ToolClosed, tools::Tools};
+use tools_runtime::ToolsRuntime;
+
+use crate::commands::tools::ToolClosed;
 
 const LABEL_PREFIX: &str = "tool-";
 
@@ -86,7 +88,7 @@ async fn release_network(app: AppHandle, tool_id: NetworkId) {
     if app.get_webview_window(&label(tool_id)).is_some() {
         return;
     }
-    app.state::<Tools>().close(tool_id).await;
+    app.state::<ToolsRuntime>().close(tool_id).await;
     let _ = ToolClosed(tool_id).emit(&app);
 }
 

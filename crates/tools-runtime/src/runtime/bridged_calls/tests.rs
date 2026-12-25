@@ -8,8 +8,8 @@ use tool::{
 
 use super::*;
 use crate::{
-    app_node::Permission,
-    tools::test_device::{Device, MemRelay, add_item, items, shopping_list},
+    personal_space::Permission,
+    testing::{Device, MemRelay, add_item, items, shopping_list},
 };
 
 fn reads(name: &str) -> Value {
@@ -51,7 +51,7 @@ async fn list_with(device: &Device, name: &str, item: &str) -> NetworkId {
 
 /// Says what the test has her say, in order, and keeps what she was asked.
 struct Marta {
-    tools: Tools,
+    tools: ToolsRuntime,
     will_say: Mutex<VecDeque<Says>>,
     asked: Mutex<Vec<DecisionNeeded>>,
 }
@@ -179,7 +179,7 @@ impl Page {
 }
 
 async fn choose(
-    tools: &Tools,
+    tools: &ToolsRuntime,
     permissions: &BridgedCallPermissions,
     call_targets: CallTargets,
     chosen: Vec<NetworkId>,
@@ -192,7 +192,7 @@ async fn choose(
 }
 
 async fn decide(
-    tools: &Tools,
+    tools: &ToolsRuntime,
     permissions: &BridgedCallPermissions,
     decision: PermissionsDecision,
 ) {

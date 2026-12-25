@@ -8,7 +8,7 @@ use tool::{NetworkId, ToolBundle};
 use tool_node::{Member, ToolNodeError, TopicId};
 use tool_store::{Database, Topic};
 
-use super::{Tools, ToolsError, versions::next_version};
+use super::{ToolsRuntime, ToolsRuntimeError, versions::next_version};
 
 /// What became of an edit.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,7 +28,7 @@ pub struct DataCopy {
     pub members: Vec<(TopicId, Vec<Member>)>,
 }
 
-impl Tools {
+impl ToolsRuntime {
     /// Edits the tool with these files. The author's edit is published as
     /// its newest version. Anyone else's goes to the author as a change
     /// request, which says nothing of what changed: the author's own side
@@ -37,7 +37,7 @@ impl Tools {
         &self,
         tool_id: NetworkId,
         files: ToolBundle,
-    ) -> Result<EditOutcome, ToolsError> {
+    ) -> Result<EditOutcome, ToolsRuntimeError> {
         let _changing = self.changing.lock().await;
         let record = self.record(tool_id)?;
         let current = self.get(tool_id).await?;
@@ -55,7 +55,7 @@ impl Tools {
                     .rev()
                     .find(|version| version.bundle == running)
                     .ok_or_else(|| {
-                        ToolsError::Refused(
+                        ToolsRuntimeError::Refused(
                             "the version this device runs has not arrived from the tool's author yet: try again in a moment"
                                 .to_string(),
                         )
@@ -66,7 +66,7 @@ impl Tools {
                     .create_change_request(bundle_hash, rules, parent.hash())
                     .await?;
                 self.refresh_known_versions(node).await?;
-                Ok::<_, ToolsError>(())
+                Ok::<_, ToolsRuntimeError>(())
             })
             .await??;
         Ok(EditOutcome::Requested)
@@ -74,7 +74,7 @@ impl Tools {
 
     /// Everything the tool has on this device, private topics too: what the
     /// tool editor works on a copy of. It never leaves the device.
-    pub async fn data(&self, tool_id: NetworkId) -> Result<DataCopy, ToolsError> {
+    pub async fn data(&self, tool_id: NetworkId) -> Result<DataCopy, ToolsRuntimeError> {
         // Not while the tool is removed or moves to another version.
         let _changing = self.changing.lock().await;
         let tool = self.get(tool_id).await?;

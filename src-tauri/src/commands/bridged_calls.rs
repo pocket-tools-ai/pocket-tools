@@ -5,17 +5,15 @@ use tauri::State;
 use tool::{FunctionHash, NetworkId};
 
 use super::{CommandError, changing_tools};
-use crate::{
-    changed::Mutated,
-    tools::{BridgedCallPermissions, PermissionsDecision, Tools},
-};
+use crate::changed::Mutated;
+use tools_runtime::{BridgedCallPermissions, PermissionsDecision, ToolsRuntime};
 
 /// For each external function of the tool of which the person has decided
 /// something.
 #[tauri::command]
 #[specta::specta]
 pub async fn get_bridged_call_permissions(
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
 ) -> Result<Vec<BridgedCallPermissions>, CommandError> {
     Ok(tools.bridged_call_permissions(tool_id).await?)
@@ -25,7 +23,7 @@ pub async fn get_bridged_call_permissions(
 #[tauri::command]
 #[specta::specta]
 pub async fn set_bridged_call_permissions(
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     caller: NetworkId,
     function_hash: FunctionHash,
     shown: Vec<NetworkId>,

@@ -8,10 +8,10 @@ use tool_node::ShownBlob;
 use crate::{
     editors::Editors,
     tool_protocol::{Folder, FolderRequest, parse, serve, status},
-    tools::Tools,
 };
+use tools_runtime::ToolsRuntime;
 
-pub async fn respond(tools: &Tools, editors: &Editors, uri_path: &str) -> Response<Vec<u8>> {
+pub async fn respond(tools: &ToolsRuntime, editors: &Editors, uri_path: &str) -> Response<Vec<u8>> {
     let Some((folder, request)) = parse(uri_path) else {
         return status(StatusCode::NOT_FOUND);
     };
@@ -24,7 +24,7 @@ fn file(bytes: Vec<u8>) -> ShownBlob {
 }
 
 async fn find(
-    tools: &Tools,
+    tools: &ToolsRuntime,
     editors: &Editors,
     folder: &Folder<'_>,
     request: &FolderRequest<'_>,
@@ -63,7 +63,12 @@ async fn find(
 pub async fn respond_in_app_origin(app: &tauri::AppHandle, uri_path: &str) -> Response<Vec<u8>> {
     use tauri::{Manager, http::header};
     if let Some(tool_path) = uri_path.strip_prefix("/__tools") {
-        return respond(&app.state::<Tools>(), &app.state::<Editors>(), tool_path).await;
+        return respond(
+            &app.state::<ToolsRuntime>(),
+            &app.state::<Editors>(),
+            tool_path,
+        )
+        .await;
     }
     // Taking over the app's scheme takes over Tauri's serving of its files.
     let Some(asset) = app.asset_resolver().get(uri_path.to_string()) else {
@@ -84,7 +89,7 @@ mod tests {
     use tool::{BlobHash, NetworkId};
 
     use super::*;
-    use crate::tools::test_device::{Device, MemRelay, shopping_list};
+    use tools_runtime::testing::{Device, MemRelay, shopping_list};
 
     async fn with_tool() -> (Device, NetworkId) {
         let device = Device::new(&MemRelay::default()).await;

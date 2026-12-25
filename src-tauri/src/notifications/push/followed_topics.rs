@@ -8,7 +8,7 @@ use futures::StreamExt;
 use supabase_relay::Supabase;
 use tool::{NetworkId, TopicId};
 
-use crate::tools::Tools;
+use tools_runtime::ToolsRuntime;
 
 /// Opening and closing tools comes in bursts: one pass after it settles.
 const SETTLE: Duration = Duration::from_millis(500);
@@ -20,7 +20,7 @@ type Error = Box<dyn std::error::Error + Send + Sync>;
 /// Never ends while the tools are there. Again whenever a tool is
 /// installed, removed or changes, and whenever one closes, which may have
 /// followed new topics while it ran.
-pub async fn keep_followed_topics_pushed(tools: Tools, supabase: Supabase) {
+pub async fn keep_followed_topics_pushed(tools: ToolsRuntime, supabase: Supabase) {
     let mut changes = Box::pin(tools.changes());
     let mut nodes_closed = tools.nodes_closed();
     let mut told = None;
@@ -58,7 +58,7 @@ async fn sleep_if(retrying: Option<Duration>) {
 /// them as they are: the first time replaces whatever it kept from before,
 /// in tools no longer here too.
 async fn tell_followed(
-    tools: &Tools,
+    tools: &ToolsRuntime,
     supabase: &Supabase,
     told: &mut Option<HashMap<NetworkId, Vec<TopicId>>>,
 ) -> Result<(), Error> {

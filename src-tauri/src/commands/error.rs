@@ -2,10 +2,8 @@ use std::fmt::Display;
 
 use serde::Serialize;
 
-use crate::{
-    editors::EditorsError, links::NotALink, opened_files::OpenedFileError, sharing::SharingError,
-    tools::ToolsError,
-};
+use crate::{editors::EditorsError, links::NotALink, opened_files::OpenedFileError};
+use tools_runtime::{SharingError, ToolsRuntimeError};
 
 /// What a command fails with: what kind of failure, for the interface to
 /// act on, and its message, which it shows.
@@ -27,20 +25,20 @@ fn told(kind: fn(String) -> CommandError, error: impl Display) -> CommandError {
     kind(error.to_string())
 }
 
-impl From<ToolsError> for CommandError {
-    fn from(error: ToolsError) -> Self {
+impl From<ToolsRuntimeError> for CommandError {
+    fn from(error: ToolsRuntimeError) -> Self {
         let kind = match &error {
-            ToolsError::UnknownTool(_)
-            | ToolsError::NotOpen(_)
-            | ToolsError::Refused(_)
-            | ToolsError::Tool(_)
-            | ToolsError::Bundle(_) => CommandError::Refused,
-            ToolsError::NoBundle
-            | ToolsError::Io(_)
-            | ToolsError::Node(_)
-            | ToolsError::Sharing(_)
-            | ToolsError::ToolNode(_)
-            | ToolsError::Store(_) => CommandError::Failed,
+            ToolsRuntimeError::UnknownTool(_)
+            | ToolsRuntimeError::NotOpen(_)
+            | ToolsRuntimeError::Refused(_)
+            | ToolsRuntimeError::Tool(_)
+            | ToolsRuntimeError::Bundle(_) => CommandError::Refused,
+            ToolsRuntimeError::NoBundle
+            | ToolsRuntimeError::Io(_)
+            | ToolsRuntimeError::PersonalSpace(_)
+            | ToolsRuntimeError::Sharing(_)
+            | ToolsRuntimeError::ToolNode(_)
+            | ToolsRuntimeError::Store(_) => CommandError::Failed,
         };
         told(kind, error)
     }

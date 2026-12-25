@@ -1,24 +1,21 @@
-//! Devices for tests: each with its own folder, personal space, blobs and
-//! tools, all reaching one relay held in memory. And what
+//! Devices for tests: each with its own folder and tools, all reaching one relay held in memory. And what
 //! tests do with them: write to a tool, wait for what was written, hand in
 //! the edited bundle a coding agent would.
 
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, path::PathBuf, sync::Arc, time::Duration};
 
 use futures::{Stream, StreamExt};
 use serde_json::{Value, json};
-use tool::{Author, NetworkId, OpHash, ToolBundle, testing::TestTool};
+use tool::{Author, BundleHash, NetworkId, OpHash, ToolBundle, testing::TestTool};
 
-use super::Tools;
-use crate::{
-    app_node::{AppNode, ToolRecord},
-    changed::Changed,
-    filesystem::FileSystem,
-    sharing::Sharing,
-};
+pub use crate::personal_space::ToolRecord;
+use crate::{DataFolder, ToolsChange, ToolsRuntime};
 
 /// Hears what `changes` tells until it has told each of `expected`.
-pub async fn told(changes: &mut (impl Stream<Item = Vec<Changed>> + Unpin), expected: &[Changed]) {
+pub async fn told(
+    changes: &mut (impl Stream<Item = Vec<ToolsChange>> + Unpin),
+    expected: &[ToolsChange],
+) {
     let mut heard = Vec::new();
     let hearing = async {
         while !expected.iter().all(|change| heard.contains(change)) {
@@ -56,48 +53,29 @@ pub use tool_node::testing::MemRelay;
 
 pub struct Device {
     _folder: tempfile::TempDir,
-    pub files: FileSystem,
-    pub node: Arc<AppNode>,
-    pub blobs: tool_node::Blobs,
-    pub sharing: Sharing,
-    pub tools: Tools,
+    data_folder: DataFolder,
+    pub tools: ToolsRuntime,
 }
 
 impl Device {
     pub async fn new(relay: &MemRelay) -> Device {
-        let (folder, files) = FileSystem::temporary();
-        let node = Arc::new(
-            AppNode::open(files.credentials().unwrap(), &files.node_dir().unwrap())
-                .await
-                .unwrap(),
-        );
-        let blobs = tool_node::Blobs::open(&files.blob_store_dir())
-            .await
-            .unwrap();
-        let relays = relay.relays();
-        let sharing = Sharing::new(blobs.clone(), Some(relays.blobs.clone()));
+        let folder = tempfile::tempdir().unwrap();
+        let data_folder = DataFolder::new(folder.path().into()).unwrap();
         // Devices in a test reach each other on this computer, without an
         // iroh relay, and nobody shows what their tools' networks say.
-        let (tools, _) = Tools::new(
-            files.clone(),
-            blobs.clone(),
-            node.clone(),
-            Some(relays),
-            None,
-        );
+        let (tools, _) = ToolsRuntime::open_in(data_folder.clone(), Some(relay.relays()), None)
+            .await
+            .unwrap();
         Device {
             _folder: folder,
-            files,
-            node,
-            blobs,
-            sharing,
+            data_folder,
             tools,
         }
     }
 
     /// This device's key: the author of what it signs.
     pub fn author(&self) -> Author {
-        tool_node::author(&self.files.credentials().unwrap().verifying_key())
+        tool_node::author(&self.data_folder.credentials().unwrap().verifying_key())
     }
 
     /// Makes a tool called Compra from files that are nobody's: it is this
@@ -107,27 +85,33 @@ impl Device {
         self.tools.install(checked).await.unwrap()
     }
 
-    /// Installs the tool a link names.
-    pub async fn install_link(&self, link: &str) -> NetworkId {
-        let bundle = self
-            .sharing
-            .fetch(crate::links::link_in(link).unwrap().bundle)
-            .await
-            .unwrap();
+    /// Installs a tool someone shared, by the hash of its bundle.
+    pub async fn install_shared(&self, bundle: BundleHash) -> NetworkId {
+        let bundle = self.tools.fetch_shared_bundle(bundle).await.unwrap();
         let checked = self.tools.check(bundle).await.unwrap().unwrap();
         self.tools.install(checked).await.unwrap()
     }
 
-    /// The link that shares the tool as this device runs it.
-    pub async fn share(&self, tool_id: NetworkId) -> String {
-        crate::links::share_link(&self.tools.share(tool_id).await.unwrap(), None)
+    /// Shares the tool as this device runs it; gives the hash of its bundle.
+    pub async fn share(&self, tool_id: NetworkId) -> BundleHash {
+        self.tools.share(tool_id).await.unwrap()
+    }
+
+    /// Where the device stores the network of each tool.
+    pub fn network_dirs(&self) -> Vec<PathBuf> {
+        let Ok(networks) = std::fs::read_dir(self.data_folder.networks_dir()) else {
+            return Vec::new();
+        };
+        let mut dirs: Vec<PathBuf> = networks.map(|entry| entry.unwrap().path()).collect();
+        dirs.sort();
+        dirs
     }
 
     pub async fn close(&self) {
         for record in self.tools.recorded() {
             self.tools.close(record.network_id).await;
         }
-        self.node.close().await;
+        self.tools.shut_down().await;
     }
 }
 

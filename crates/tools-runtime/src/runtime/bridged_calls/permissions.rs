@@ -4,10 +4,8 @@
 use serde::{Deserialize, Serialize};
 use tool::{FunctionHash, NetworkId, Tool, functions::FunctionDefinition};
 
-use crate::{
-    app_node::{BridgedCall, DecidedPermissions, Permission, PersonalOp},
-    tools::{Tools, ToolsError},
-};
+use super::super::{ToolsRuntime, ToolsRuntimeError};
+use crate::personal_space::{BridgedCall, DecidedPermissions, Permission, PersonalOp};
 
 /// Who can answer a function that `caller` calls, and what the person has
 /// decided of each.
@@ -91,13 +89,13 @@ impl BridgedCallPermissions {
     }
 }
 
-impl Tools {
+impl ToolsRuntime {
     fn decided_permissions(
         &self,
         caller: NetworkId,
         function_hash: FunctionHash,
     ) -> DecidedPermissions {
-        let personal = self.node.personal();
+        let personal = self.personal_space.contents();
         let decided = personal
             .borrow()
             .decided_permissions
@@ -142,7 +140,7 @@ impl Tools {
     pub async fn bridged_call_permissions(
         &self,
         tool_id: NetworkId,
-    ) -> Result<Vec<BridgedCallPermissions>, ToolsError> {
+    ) -> Result<Vec<BridgedCallPermissions>, ToolsRuntimeError> {
         let tool = self.get(tool_id).await?;
         let mut permissions_of_calls = Vec::new();
         for definition in tool.external_functions().values() {
@@ -163,7 +161,7 @@ impl Tools {
         function_hash: FunctionHash,
         shown: Vec<NetworkId>,
         decision: PermissionsDecision,
-    ) -> Result<(), ToolsError> {
+    ) -> Result<(), ToolsRuntimeError> {
         let decided = self.decided_permissions(caller, function_hash);
         let (granted, denied, preferred) = match decision {
             PermissionsDecision::Prefer { target } => {
@@ -196,7 +194,7 @@ impl Tools {
         let prefer =
             preferred.map(|target| PersonalOp::SetPreferredBridgedCallTarget(call(target)));
         for operation in deny.chain(grant).chain(prefer) {
-            self.node.publish(operation).await?;
+            self.personal_space.publish(operation).await?;
         }
         Ok(())
     }

@@ -17,8 +17,8 @@ use super::{
     AgentRequest, ChangedToolInfo, CommitOutcome, DraftBackend, EditorMode, Editors, EditorsError,
     Finished,
 };
-use crate::tools::Tools;
-use crate::tools::test_device::{
+use tools_runtime::ToolsRuntime;
+use tools_runtime::testing::{
     Device, MemRelay, add_item, items, page_of, shopping_list, until, until_items,
 };
 
@@ -42,7 +42,7 @@ impl Editors {
     /// as the interface's loop does once the model is done.
     async fn change(
         &self,
-        tools: &Tools,
+        tools: &ToolsRuntime,
         editor_id: &str,
         work: impl AsyncFnOnce(&mut Attempt) -> Result<(), AttemptError>,
     ) -> CommitOutcome {
@@ -211,7 +211,7 @@ async fn someone_elses_draft_goes_to_the_author_saying_what_each_change_did() {
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     marta.tools.close(compra).await;
     // Marta's version has to reach Joan for a change to be made on it.
     let node = joan.tools.open(joans).await.unwrap();
@@ -459,7 +459,7 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
         .call(&editor, DraftBackend::Shown, "manifest", &[])
         .await;
     assert_eq!(called.unwrap()["name"], "Compra");
-    assert!(marta.tools.recorded().is_empty());
+    assert!(marta.tools.installed_tools().await.is_empty());
 
     // The first request gives it rules, which the draft runs on at once.
     editors
@@ -480,7 +480,7 @@ async fn a_tool_made_from_nothing_is_a_tool_once_the_person_is_done() {
         .await
         .unwrap();
     assert_eq!(shown_items(&editors, &editor).await, ["pomes"]);
-    assert!(marta.tools.recorded().is_empty());
+    assert!(marta.tools.installed_tools().await.is_empty());
 
     let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
 
@@ -564,7 +564,7 @@ async fn a_tool_made_from_nothing_and_left_alone_never_exists() {
     let outcome = editors.finish(&marta.tools, &editor).await.unwrap();
 
     assert_eq!(outcome, None);
-    assert!(marta.tools.recorded().is_empty());
+    assert!(marta.tools.installed_tools().await.is_empty());
     marta.close().await;
 }
 
@@ -582,11 +582,8 @@ async fn a_tool_made_and_discarded_was_only_ever_in_its_editor() {
 
     editors.discard(&editor);
 
-    assert!(marta.tools.recorded().is_empty());
-    let passing = marta.files.passing_network_dir().unwrap();
-    std::fs::remove_dir(&passing).unwrap();
-    let networks = std::fs::read_dir(passing.parent().unwrap()).unwrap();
-    assert_eq!(networks.count(), 0);
+    assert!(marta.tools.installed_tools().await.is_empty());
+    assert!(marta.network_dirs().is_empty());
     marta.close().await;
 }
 
@@ -624,7 +621,7 @@ async fn the_author_tries_a_change_request_on_the_newest_version_and_accepts_it(
     let marta = Device::new(&relay).await;
     let joan = Device::new(&relay).await;
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     marta.tools.close(compra).await;
     let node = joan.tools.open(joans).await.unwrap();
     until("Marta's version reaches Joan", async || {
@@ -892,7 +889,7 @@ async fn a_function_for_someone_elses_tool_is_suggested_to_them() {
     let relay = MemRelay::default();
     let (marta, joan) = (Device::new(&relay).await, Device::new(&relay).await);
     let compra = marta.create(shopping_list()).await;
-    let joans = joan.install_link(&marta.share(compra).await).await;
+    let joans = joan.install_shared(marta.share(compra).await).await;
     let node = joan.tools.open(joans).await.unwrap();
     until("Marta's version reaches Joan", async || {
         node.versions().can_write().unwrap().then_some(())

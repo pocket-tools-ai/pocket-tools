@@ -130,7 +130,7 @@ something back.
 
 ## How a call waits for the person
 
-It doesn't: nothing in the app waits. A call that needs the person to decide
+It doesn't: nothing in the runtime waits. A call that needs the person to decide
 something does nothing, and answers what is needed (`DecisionNeeded`): the
 permissions, or a yes to a change. The interface asks them, and **makes the
 call again**, until it answers. To the page it is one call that takes a while.
@@ -148,6 +148,10 @@ call inside another stops all of it, even if the code catches what `callOne`
 throws.
 
 One call asks at a time: what the person says to one may settle the next.
+
+The runtime never knows who decides. The app asks in a dialog; a program with
+no screen goes by a rule of its own, as `without_a_screen.rs`, in the tests of
+`crates/tools-runtime`, does.
 
 ## In the tool editor
 
@@ -173,8 +177,8 @@ person is asked nothing, and nothing is written.
 | `crates/tool`, `functions` | Functions, the hash of their definition, and executing a call: what its code may call, that what goes in and out fits, and holding back the operations it creates |
 | `crates/tool-node`, `execute_call` | Executing it on a tool's data, and publishing what it wrote |
 | `crates/tool-editor`, `simulated_backend` | The made-up answers a draft gets |
-| `src-tauri`, `tools/bridged_calls` | Carrying a call from one tool to another, and calls inside calls |
-| `src-tauri`, `tools/bridged_calls/permissions` | Which tools can answer, and which may |
+| `crates/tools-runtime`, `bridged_calls` | Carrying a call from one tool to another, and calls inside calls |
+| `crates/tools-runtime`, `bridged_calls/permissions` | Which tools can answer, and which may |
 | `ui/src/lib/tool-api.ts` | Asking the person, and making the call again |
 
 `definition.json` is read with the `Tool` of `rmcp`, MCP's own library for Rust. The

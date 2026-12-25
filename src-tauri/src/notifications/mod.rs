@@ -13,7 +13,8 @@ use tauri::{AppHandle, Manager};
 use tauri_plugin_notification::{NotificationExt, PermissionState};
 use tool::{NetworkId, Notification, OpHash};
 
-use crate::{links, tools::Tools};
+use crate::links;
+use tools_runtime::ToolsRuntime;
 
 pub use notified_operations::NotifiedOperations;
 pub use route_on_screen::{RouteOnScreenRequested, RouteOnScreenRequests};
@@ -76,7 +77,7 @@ pub async fn first_to_show(notified: &NotifiedOperations, hash: &OpHash) -> bool
 /// window that has the focus on a desktop; on a phone, whose windows never
 /// say they have it, on a page the person can see, as the page says.
 pub async fn on_screen(app: &AppHandle, tool_id: NetworkId, route: Option<&str>) -> bool {
-    if app.state::<Tools>().node(tool_id).await.is_err() {
+    if app.state::<ToolsRuntime>().node(tool_id).await.is_err() {
         return false;
     }
     #[cfg(desktop)]

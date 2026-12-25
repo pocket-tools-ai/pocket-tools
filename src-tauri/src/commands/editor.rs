@@ -13,13 +13,13 @@ use crate::{
     editors::{
         AgentRequest, AttemptStart, CommitOutcome, Editors, Finished, OpenedEditor, ShownDraft,
     },
-    tools::Tools,
 };
+use tools_runtime::ToolsRuntime;
 
 /// Answers with what `work` gives and what it changed: of the tools, and of
 /// the draft as it is shown.
 async fn editing<T, E>(
-    tools: &Tools,
+    tools: &ToolsRuntime,
     editors: &Editors,
     editor_id: &str,
     work: impl Future<Output = Result<T, E>>,
@@ -43,7 +43,7 @@ where
 #[specta::specta]
 pub async fn open_editor(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
 ) -> Result<OpenedEditor, CommandError> {
     Ok(editors.open(&tools, tool_id).await?)
@@ -55,7 +55,7 @@ pub async fn open_editor(
 #[specta::specta]
 pub async fn create_in_editor(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     name: String,
 ) -> Result<OpenedEditor, CommandError> {
     Ok(editors.create(&tools, &name).await?)
@@ -73,7 +73,7 @@ pub fn draft(editors: State<'_, Editors>, editor_id: String) -> Result<ShownDraf
 #[specta::specta]
 pub async fn rename_draft(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     editor_id: String,
     name: String,
 ) -> Result<Mutated<String>, CommandError> {
@@ -88,7 +88,7 @@ pub async fn rename_draft(
 #[specta::specta]
 pub async fn attempt_begin(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     editor_id: String,
     asked: AgentRequest,
 ) -> Result<Mutated<AttemptStart>, CommandError> {
@@ -259,7 +259,7 @@ pub async fn attempt_failing_check(
 #[specta::specta]
 pub async fn attempt_commit(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<Mutated<CommitOutcome>, CommandError> {
     let committing = editors.commit(&editor_id);
@@ -272,7 +272,7 @@ pub async fn attempt_commit(
 #[specta::specta]
 pub async fn attempt_abort(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<Mutated<()>, CommandError> {
     let dropping = async {
@@ -309,7 +309,7 @@ pub fn keep_conversation(
 #[specta::specta]
 pub async fn finish_editing(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<Mutated<Option<Finished>>, CommandError> {
     let finishing = editors.finish(&tools, &editor_id);
@@ -321,7 +321,7 @@ pub async fn finish_editing(
 #[specta::specta]
 pub async fn discard_editing(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<Mutated<()>, CommandError> {
     let discarding = async {
@@ -338,7 +338,7 @@ pub async fn discard_editing(
 #[specta::specta]
 pub async fn open_change_request(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     tool_id: NetworkId,
     change_request: OpHash,
 ) -> Result<OpenedEditor, CommandError> {
@@ -352,7 +352,7 @@ pub async fn open_change_request(
 #[specta::specta]
 pub async fn decline_change_request(
     editors: State<'_, Editors>,
-    tools: State<'_, Tools>,
+    tools: State<'_, ToolsRuntime>,
     editor_id: String,
 ) -> Result<Mutated<()>, CommandError> {
     let declining = editors.decline(&tools, &editor_id);

@@ -1,7 +1,7 @@
-mod app_node;
 mod app_state;
 mod bindings;
 mod changed;
+mod cloning;
 mod commands;
 mod editors;
 mod filesystem;
@@ -11,16 +11,12 @@ mod notifications;
 mod opened;
 mod opened_files;
 mod pending_installs;
-mod sharing;
 mod tool_protocol;
 mod tool_scheme;
 #[cfg(desktop)]
 mod tool_windows;
-mod tools;
 #[cfg(target_os = "linux")]
 mod voice_sound;
-
-use std::sync::Arc;
 
 use filesystem::FileSystem;
 use tauri::Manager;
@@ -103,13 +99,6 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let files = FileSystem::new(app.handle())?;
     // A push may have opened it already, in this process.
     let state = tauri::async_runtime::block_on(app_state::AppState::get_or_open(files))?;
-    let sharing = sharing::Sharing::new(
-        state.blobs.clone(),
-        state
-            .supabase
-            .as_ref()
-            .map(|supabase| supabase.relays().blobs),
-    );
     app.manage(pending_installs::PendingInstalls::default());
     app.manage(notifications::RouteOnScreenRequests::default());
     #[cfg(target_os = "linux")]
@@ -118,22 +107,19 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(tool_windows::ToolWindows::default());
     app.manage(state.tools.clone());
     app.manage(editors::Editors::default());
-    app.manage(state.node.clone());
     app.manage(state.notified.clone());
-    app.manage(sharing);
-    app.manage(state.files.clone());
     // Only now that what they read is managed: a push may have queued tool
     // events before the app started.
     if let Some(mut tool_events) = state.take_tool_events() {
         let shown_in = app.handle().clone();
         tauri::async_runtime::spawn(async move {
-            while let Some(tools::ToolEvent { tool_id, kind }) = tool_events.recv().await {
+            while let Some(tools_runtime::ToolEvent { tool_id, kind }) = tool_events.recv().await {
                 match kind {
-                    tools::ToolEventKind::Node(event) => {
+                    tools_runtime::ToolEventKind::Node(event) => {
                         let origin = commands::data::CallOrigin::Tool(tool_id);
                         commands::data::emit_node_event(&shown_in, &origin, event)
                     }
-                    tools::ToolEventKind::Notification { hash, notification } => {
+                    tools_runtime::ToolEventKind::Notification { hash, notification } => {
                         notifications::show(&shown_in, tool_id, &hash, notification).await
                     }
                 }
@@ -147,7 +133,7 @@ fn manage_state(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     tauri::async_runtime::spawn(async move {
         use futures::StreamExt;
         while let Some(changed) = changes.next().await {
-            changed::tell(&told_in, &changed);
+            changed::tell(&told_in, changed.into_iter().map(Into::into));
         }
     });
     Ok(())
@@ -248,7 +234,7 @@ pub fn run() {
                 let app = context.app_handle().clone();
                 tauri::async_runtime::spawn(async move {
                     let response = tool_scheme::respond(
-                        &app.state::<tools::Tools>(),
+                        &app.state::<tools_runtime::ToolsRuntime>(),
                         &app.state::<editors::Editors>(),
                         request.uri().path(),
                     )
@@ -262,12 +248,8 @@ pub fn run() {
         .expect("the app could not start")
         .run(|app, event| match event {
             tauri::RunEvent::Exit => {
-                let tools = app.state::<tools::Tools>();
-                let node = app.state::<Arc<app_node::AppNode>>();
-                tauri::async_runtime::block_on(async {
-                    tools.close_all().await;
-                    node.close().await;
-                });
+                let tools = app.state::<tools_runtime::ToolsRuntime>();
+                tauri::async_runtime::block_on(tools.shut_down());
             }
             // How macOS, iOS and Android open a file with the app.
             #[cfg(any(target_os = "macos", mobile))]

@@ -1,26 +1,21 @@
 //! What the app and a push's handler share. On Android a push is handled in
 //! the app's process, whether the app is open or not, so whoever comes first
-//! opens the device's node, blobs and tools, and the other takes them: two
+//! opens the device's tools, and the other takes them: two
 //! of them on the same databases would trip over each other.
 
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
 use tokio::sync::{OnceCell, mpsc::UnboundedReceiver};
 
-use crate::{
-    app_node::{AppNode, AppNodeError},
-    filesystem::FileSystem,
-    notifications::NotifiedOperations,
-    tools::{ToolEvent, Tools},
-};
+use tools_runtime::{ToolEvent, ToolsRuntime, ToolsRuntimeError};
+
+use crate::{filesystem::FileSystem, notifications::NotifiedOperations};
 
 pub struct AppState {
-    pub files: FileSystem,
-    pub node: Arc<AppNode>,
-    pub blobs: tool_node::Blobs,
-    pub tools: Tools,
+    pub tools: ToolsRuntime,
     pub notified: NotifiedOperations,
-    /// Where tools sync and share, and the device registers for pushes.
+    /// Where the device registers for pushes, which only a phone does.
+    #[cfg(mobile)]
     pub supabase: Option<supabase_relay::Supabase>,
     /// Taken by the app, which shows what the open tools' networks say;
     /// until then, and in a push's handler, nobody listens.
@@ -32,7 +27,7 @@ pub enum AppStateError {
     #[error(transparent)]
     Files(#[from] std::io::Error),
     #[error(transparent)]
-    Node(#[from] AppNodeError),
+    Tools(#[from] ToolsRuntimeError),
     #[error(transparent)]
     Notified(#[from] sqlx::Error),
 }
@@ -46,25 +41,16 @@ impl AppState {
     }
 
     async fn open(files: FileSystem) -> Result<AppState, AppStateError> {
-        let credentials = files.credentials()?;
-        let supabase = crate::supabase(credentials.clone());
+        let data_folder = files.tools_data_folder()?;
+        let supabase = crate::supabase(data_folder.credentials()?);
         let relays = supabase.as_ref().map(supabase_relay::Supabase::relays);
-        let node = Arc::new(AppNode::open(credentials, &files.node_dir()?).await?);
-        let blobs = tool_node::Blobs::open(&files.blob_store_dir()).await?;
+        let (tools, tool_events) =
+            ToolsRuntime::open_in(data_folder, relays, crate::iroh_relay()).await?;
         let notified = NotifiedOperations::open(&files.notified_operations_path()).await?;
-        let (tools, tool_events) = Tools::new(
-            files.clone(),
-            blobs.clone(),
-            node.clone(),
-            relays,
-            crate::iroh_relay(),
-        );
         Ok(AppState {
-            files,
-            node,
-            blobs,
             tools,
             notified,
+            #[cfg(mobile)]
             supabase,
             tool_events: Mutex::new(Some(tool_events)),
         })
