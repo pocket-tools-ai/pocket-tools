@@ -2,12 +2,14 @@
 	import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow';
 	import { Page } from 'framework7-svelte';
 
+	import FixItBar from '../lib/FixItBar.svelte';
 	import ToolFrame from '../lib/ToolFrame.svelte';
 	import { commands, events } from '../lib/bindings';
 	import {
 		dismissQuestions,
 		personOnScreen,
 	} from '../lib/bridged-call-dialogs';
+	import type { PageError } from '../lib/page-errors';
 	import { queryClient } from '../lib/queries/client';
 	import { toolQueries } from '../lib/queries/tools';
 	import { ToolApi } from '../lib/tool-api';
@@ -65,6 +67,14 @@
 
 	let shown = $state<HTMLElement>();
 
+	// What went wrong in the page on show, since it loaded.
+	let pageErrors = $state<PageError[]>([]);
+	$effect(() => {
+		void loadings;
+		void toolId;
+		pageErrors = [];
+	});
+
 	// The page the router shows, one the person can see: another page of the
 	// same tool may be under it, at another place.
 	function onScreen() {
@@ -101,9 +111,13 @@
 					saidRoute = route;
 					rememberRoute(toolId, route);
 				}}
+				onPageError={error => (pageErrors = [...pageErrors, error])}
 			/>
 		{/key}
 	</div>
+	{#key loadings}
+		<FixItBar {toolId} errors={pageErrors} />
+	{/key}
 	<!-- The tool fills the screen and swallows every touch, so the app keeps
 	     this strip for itself: a swipe that starts on it goes back. -->
 	<div class="back-edge" data-testid="tool-back-edge"></div>

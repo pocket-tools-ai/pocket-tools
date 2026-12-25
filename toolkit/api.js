@@ -12,7 +12,8 @@ window.addEventListener('message', event => {
 	const message = event.data;
 	if (message.kind === 'result') settleCall(message);
 	if (message.kind === 'membersChanged') {
-		for (const handler of membersChangedHandlers) handler({ topicId: message.topicId });
+		for (const handler of membersChangedHandlers)
+			handler({ topicId: message.topicId });
 	}
 	if (message.kind === 'newOperations') {
 		for (const handler of newOperationsHandlers) handler(message.grown);
@@ -27,8 +28,24 @@ window.addEventListener('message', event => {
 function settleCall({ id, error, value }) {
 	const call = pendingCalls.get(id);
 	pendingCalls.delete(id);
-	if (error === undefined) call?.resolve(value);
-	else call?.reject(new Error(error));
+	if (!call) return;
+	if (error === undefined) call.resolve(value);
+	else call.reject(failed(call, error));
+}
+
+// Says which call failed, and where in the tool it was made: not where its
+// answer arrived, which is the same for every call.
+function failed({ method, asked }, error) {
+	const message = `${method} failed: ${error}`;
+	const inTheTool = String(asked.stack ?? '')
+		.split('\n')
+		.filter(
+			line =>
+				line.trim() && line.trim() !== 'Error' && !line.includes('__api.js'),
+		);
+	const failure = new Error(message);
+	failure.stack = [`Error: ${message}`, ...inTheTool].join('\n');
+	return failure;
 }
 
 function send(message) {
@@ -36,9 +53,10 @@ function send(message) {
 }
 
 function call(method, ...args) {
+	const asked = new Error();
 	return new Promise((resolve, reject) => {
 		const id = ++lastId;
-		pendingCalls.set(id, { resolve, reject });
+		pendingCalls.set(id, { resolve, reject, method, asked });
 		send({ kind: 'call', id, method, args });
 	});
 }
@@ -246,7 +264,9 @@ export function topicLogs(topicId, onLogs) {
 		const all = [...logs.values()].map(log => ({ ...log, ops: [...log.ops] }));
 		const inOrder = all
 			.flatMap(log => log.ops)
-			.sort((a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash));
+			.sort(
+				(a, b) => a.timestamp - b.timestamp || a.hash.localeCompare(b.hash),
+			);
 		onLogs(all, inOrder);
 	};
 

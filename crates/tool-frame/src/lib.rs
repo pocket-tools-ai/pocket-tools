@@ -13,6 +13,9 @@ pub const TOOL_API_PATH: &str = "__api.js";
 pub const TOOL_API: &str = include_str!("../../../toolkit/api.js");
 /// A tool shows a blob through its own folder, since it can load nothing else.
 pub const TOOL_BLOBS_PREFIX: &str = "__blobs/";
+/// Goes first in every page of a tool: it tells whoever shows the tool what
+/// went wrong in it.
+pub const ERROR_REPORTER: &str = include_str!("../../../toolkit/error-reporter.js");
 
 /// What a tool's page asks for, by its path inside the tool's folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,8 +103,14 @@ pub fn serve(
         (_, Some(found)) => found,
         (_, None) => return status(StatusCode::NOT_FOUND),
     };
+    let content_type = content_type(request, &found);
+    let body = if content_type.starts_with("text/html") {
+        with_script_first(&found.bytes, ERROR_REPORTER)
+    } else {
+        found.bytes
+    };
     Response::builder()
-        .header(header::CONTENT_TYPE, content_type(request, &found))
+        .header(header::CONTENT_TYPE, content_type)
         // The sandboxed frame has no origin, so even its own files are
         // cross-origin to it, and its module scripts are fetched as such.
         // Its policy is what keeps it to its own folder.
@@ -111,8 +120,33 @@ pub fn serve(
             content_security_policy(folder_url, extra_scripts),
         )
         .header(header::CACHE_CONTROL, "no-store")
-        .body(found.bytes)
+        .body(body)
         .expect("static headers and a body make a response")
+}
+
+/// Puts `script` in a page before anything of the tool's: after the start of
+/// its `<head>`, or else of its `<html>`, or else after its doctype, so the
+/// page does not fall into quirks mode.
+pub fn with_script_first(page: &[u8], script: &str) -> Vec<u8> {
+    fn after_tag(lowercase: &str, name: &str) -> Option<usize> {
+        let mut from = 0;
+        while let Some(found) = lowercase[from..].find(name) {
+            let start = from + found;
+            let next = lowercase[start + name.len()..].chars().next();
+            if matches!(next, Some(c) if c == '>' || c.is_ascii_whitespace()) {
+                return Some(start + lowercase[start..].find('>')? + 1);
+            }
+            from = start + name.len();
+        }
+        None
+    }
+    let page = String::from_utf8_lossy(page);
+    let lowercase = page.to_ascii_lowercase();
+    let at = after_tag(&lowercase, "<head")
+        .or_else(|| after_tag(&lowercase, "<html"))
+        .or_else(|| after_tag(&lowercase, "<!doctype"))
+        .unwrap_or(0);
+    format!("{}<script>{script}</script>{}", &page[..at], &page[at..]).into_bytes()
 }
 
 #[cfg(test)]
@@ -139,6 +173,35 @@ mod tests {
             served("nope.js", None, None).status(),
             StatusCode::NOT_FOUND
         );
+    }
+
+    #[test]
+    fn every_page_reports_what_goes_wrong_in_it() {
+        let reporter = format!("<script>{ERROR_REPORTER}</script>");
+        let page = served("index.html", Some(b"<h1>Hola</h1>"), None);
+        assert!(page.body().starts_with(reporter.as_bytes()));
+        let script = served("app.js", Some(b"go()"), None);
+        assert_eq!(script.body().as_slice(), b"go()");
+        assert!(!ERROR_REPORTER.to_ascii_lowercase().contains("</script"));
+    }
+
+    #[test]
+    fn a_script_put_first_goes_before_anything_of_the_tools() {
+        let first =
+            |page: &str| String::from_utf8(with_script_first(page.as_bytes(), "x")).unwrap();
+        assert!(first(
+            "<!DOCTYPE html>\n<HTML lang=\"ca\"><Head>\n<script type=\"module\" src=\"app.js\"></script></head></HTML>",
+        )
+        .starts_with("<!DOCTYPE html>\n<HTML lang=\"ca\"><Head><script>x</script>\n<script"));
+        assert!(
+            first("<!doctype html><html><header>x</header></html>")
+                .starts_with("<!doctype html><html><script>x</script><header>")
+        );
+        assert!(
+            first("<!doctype html><h1>Hola</h1>")
+                .starts_with("<!doctype html><script>x</script><h1>")
+        );
+        assert_eq!(first("<h1>Hola</h1>"), "<script>x</script><h1>Hola</h1>");
     }
 
     #[test]

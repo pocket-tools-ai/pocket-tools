@@ -103,34 +103,8 @@ pub fn serve(
     tool_frame::serve(&folder_url, DRIVER_SCRIPTS, request, found)
 }
 
-/// Puts the probe in a page before anything of the tool's: after the start
-/// of its `<head>`, or else of its `<html>`, or else after its doctype, so
-/// the page does not fall into quirks mode.
 fn with_probe(page: &[u8]) -> Vec<u8> {
-    fn after_tag(lowercase: &str, name: &str) -> Option<usize> {
-        let mut from = 0;
-        while let Some(found) = lowercase[from..].find(name) {
-            let start = from + found;
-            let next = lowercase[start + name.len()..].chars().next();
-            if matches!(next, Some(c) if c == '>' || c.is_ascii_whitespace()) {
-                return Some(start + lowercase[start..].find('>')? + 1);
-            }
-            from = start + name.len();
-        }
-        None
-    }
-    let page = String::from_utf8_lossy(page);
-    let lowercase = page.to_ascii_lowercase();
-    let at = after_tag(&lowercase, "<head")
-        .or_else(|| after_tag(&lowercase, "<html"))
-        .or_else(|| after_tag(&lowercase, "<!doctype"))
-        .unwrap_or(0);
-    format!(
-        "{}<script>{RENDER_PROBE}</script>{}",
-        &page[..at],
-        &page[at..]
-    )
-    .into_bytes()
+    tool_frame::with_script_first(page, RENDER_PROBE)
 }
 
 #[cfg(test)]
@@ -184,14 +158,18 @@ mod tests {
             Some(b"<h1>Hola</h1>"),
             None,
         );
+        let reporter = format!("<script>{}</script>", tool_frame::ERROR_REPORTER);
         let probe = format!("<script>{RENDER_PROBE}</script>");
-        assert!(page.body().starts_with(probe.as_bytes()));
+        assert!(page.body().starts_with(format!("{reporter}{probe}").as_bytes()));
         let draft = served(
             "/some-editor.draft/index.html",
             Some(b"<h1>Hola</h1>"),
             None,
         );
-        assert_eq!(draft.body().as_slice(), b"<h1>Hola</h1>");
+        assert_eq!(
+            draft.body().as_slice(),
+            format!("{reporter}<h1>Hola</h1>").as_bytes()
+        );
     }
 
     #[test]
