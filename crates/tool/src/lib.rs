@@ -1,6 +1,5 @@
 pub mod api;
 mod bundle;
-mod called;
 mod checks;
 mod compile;
 pub mod functions;
@@ -12,6 +11,7 @@ mod sandbox;
 mod schema;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
+mod tool_name;
 
 pub use bundle::{
     BundleError, Manifest, ToolBundle,
@@ -21,7 +21,6 @@ pub use bundle::{
     },
     lineage::Genesis,
 };
-pub use called::tool_name;
 pub use checks::playground::Playground;
 pub use compile::problems::{Problem, ProblemKind, ToolError};
 pub use icon::Icon;
@@ -39,3 +38,4 @@ pub use rules::{
 };
 pub use sandbox::{InvalidReference, MissingOp, NoContext, SandboxError, TopicContext, Unanswered};
 pub use schema::{Schema, SchemaMismatch};
+pub use tool_name::tool_name;
