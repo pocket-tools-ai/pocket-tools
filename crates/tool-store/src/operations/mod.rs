@@ -10,10 +10,10 @@ mod validation;
 use rusqlite::Connection;
 use tool::{Op, Tool, TopicId};
 
-use crate::{StoreError, held::validate_woken, topics};
+use crate::{StoreError, topics, validation_order::validate_with_dependents};
 pub(crate) use queries::StoredOp;
 pub(crate) use readable_ops::ReadableOps;
-pub(crate) use validation::{ByTheToolsRules, validate_after_previous};
+pub(crate) use validation::{ToolTopicsValidator, validate_after_previous};
 
 /// An operation of one of the tool's own topics as it arrives, signed: what
 /// the store keeps of it. Beside what the tool sees of it, where it sits in
@@ -26,7 +26,7 @@ pub struct ReceivedOp {
 }
 
 /// Gives the operations that became valid, in the order they did: this one
-/// and whatever was held for it. One this device already has changes
+/// and whatever was waiting for it. One this device already has changes
 /// nothing.
 pub(crate) fn receive(
     tool: &Tool,
@@ -42,11 +42,11 @@ pub(crate) fn receive(
     if !queries::insert_received(connection, topic, received)? {
         return Ok(Vec::new());
     }
-    let by_the_tools_rules = ByTheToolsRules::new(tool, connection)?;
+    let validator = ToolTopicsValidator::new(tool, connection)?;
     // Another already at its place in the log, if the author forked it
     // there, is looked at again with it.
     let at_its_place =
         queries::at_place_in_log(connection, topic, &received.op.written.author, received.seq)?;
-    let woken = at_its_place.into_iter().map(|(hash, _)| hash).collect();
-    validate_woken(&by_the_tools_rules, connection, woken)
+    let to_validate = at_its_place.into_iter().map(|(hash, _)| hash).collect();
+    validate_with_dependents(&validator, connection, to_validate)
 }

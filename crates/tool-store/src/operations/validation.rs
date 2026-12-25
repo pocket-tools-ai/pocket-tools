@@ -7,12 +7,12 @@ use tool::{MissingOp, OpHash, RulesHash, Tool};
 
 use super::{
     ReadableOps,
-    queries::{self, BuiltOn, StoredOp},
+    queries::{self, PreviousOp, StoredOp},
 };
 use crate::{
-    Status, StoreError,
-    held::{HeldOps, Verdict, validate_woken},
-    topics, versions,
+    Status, StoreError, topics,
+    validation_order::{TopicValidator, Verdict, validate_with_dependents},
+    versions,
 };
 
 macro_rules! step {
@@ -24,48 +24,49 @@ macro_rules! step {
     };
 }
 
-/// Validates the operations of the tool's own topics, by the versions this
-/// device has when it is made: none arrives while it validates.
-pub(crate) struct ByTheToolsRules<'a> {
+/// Validates the operations of the tool's own topics by the tool's rules, with
+/// the versions this device has when it is made: none arrives while it
+/// validates.
+pub(crate) struct ToolTopicsValidator<'a> {
     tool: &'a Tool,
     pub(crate) rules_oldest_first: Vec<RulesHash>,
 }
 
-impl<'a> ByTheToolsRules<'a> {
+impl<'a> ToolTopicsValidator<'a> {
     pub(crate) fn new(tool: &'a Tool, connection: &Connection) -> rusqlite::Result<Self> {
-        Ok(ByTheToolsRules {
+        Ok(ToolTopicsValidator {
             tool,
             rules_oldest_first: versions::store::rules_in_order(connection, tool.genesis())?,
         })
     }
 
-    /// Validates the held operations that name any of `rules`, which a
+    /// Validates the waiting operations that name any of `rules`, which a
     /// version of the tool now has or a bundle now carries, and whatever
     /// builds on them. Gives those that became valid, in the order they did.
-    pub(crate) fn validate_held_naming(
+    pub(crate) fn validate_waiting_for_rules(
         &self,
         connection: &Connection,
         rules: &[RulesHash],
     ) -> Result<Vec<StoredOp>, StoreError> {
-        let mut woken = Vec::new();
+        let mut to_validate = Vec::new();
         for rules in rules {
-            woken.extend(queries::held_naming(connection, rules)?);
+            to_validate.extend(queries::waiting_for_rules(connection, rules)?);
         }
-        validate_woken(self, connection, woken)
+        validate_with_dependents(self, connection, to_validate)
     }
 
     /// The steps before an operation's own rules are asked: first of all
     /// finding them, the ones it names, which the author may not have
     /// published yet as far as this device knows.
-    fn validate_what_it_builds_on(
+    fn validate_dependencies(
         &self,
         connection: &Connection,
         stored: &StoredOp,
     ) -> Result<Verdict, StoreError> {
-        step!(validate_unforked(connection, stored)?);
+        step!(reject_if_forked(connection, stored)?);
         step!(find_rules(self.tool, &self.rules_oldest_first, stored));
         let previous = queries::previous_in_log(connection, stored)?;
-        step!(by_the_previous(previous.as_deref()));
+        step!(verdict_from_previous(previous.as_deref()));
         Ok(validate_after_previous(
             &self.rules_oldest_first,
             &stored.op.written.rules,
@@ -74,7 +75,7 @@ impl<'a> ByTheToolsRules<'a> {
     }
 
     /// Asked once the one before it in its author's log is valid.
-    fn validate_by_its_rules(
+    fn validate_by_tool_rules(
         &self,
         connection: &Connection,
         topic_type: &str,
@@ -94,10 +95,10 @@ impl<'a> ByTheToolsRules<'a> {
     }
 }
 
-impl HeldOps for ByTheToolsRules<'_> {
+impl TopicValidator for ToolTopicsValidator<'_> {
     type Op = StoredOp;
 
-    fn validate_if_not_held(
+    fn validate_if_ready(
         &self,
         connection: &Connection,
         hash: &OpHash,
@@ -111,14 +112,16 @@ impl HeldOps for ByTheToolsRules<'_> {
         let Some(topic_type) = topics::topic_type(connection, &stored.topic)? else {
             return Ok(None);
         };
-        let verdict = match self.validate_what_it_builds_on(connection, &stored)? {
-            Verdict::Ready => match self.validate_by_its_rules(connection, &topic_type, &stored)? {
-                Ok(verdict) => verdict,
-                Err(MissingOp(missing)) => {
-                    queries::set_waiting_for(connection, hash, &missing)?;
-                    return Ok(None);
+        let verdict = match self.validate_dependencies(connection, &stored)? {
+            Verdict::Ready => {
+                match self.validate_by_tool_rules(connection, &topic_type, &stored)? {
+                    Ok(verdict) => verdict,
+                    Err(MissingOp(missing)) => {
+                        queries::set_waiting_for(connection, hash, &missing)?;
+                        return Ok(None);
+                    }
                 }
-            },
+            }
             verdict => verdict,
         };
         let status = match verdict {
@@ -135,12 +138,12 @@ impl HeldOps for ByTheToolsRules<'_> {
         Ok(Some((StoredOp { status, ..stored }, status)))
     }
 
-    fn building_on(
+    fn dependents_of(
         &self,
         connection: &Connection,
         op: &StoredOp,
     ) -> Result<Vec<OpHash>, StoreError> {
-        Ok(queries::building_on(connection, op)?)
+        Ok(queries::dependents_of(connection, op)?)
     }
 }
 
@@ -148,7 +151,7 @@ impl HeldOps for ByTheToolsRules<'_> {
 /// the author signed two there, and which one counts would otherwise
 /// depend on which one a device got first. Whatever comes after them in
 /// the log is refused with them.
-fn validate_unforked(connection: &Connection, stored: &StoredOp) -> rusqlite::Result<Verdict> {
+fn reject_if_forked(connection: &Connection, stored: &StoredOp) -> rusqlite::Result<Verdict> {
     let here = queries::at_place_in_log(
         connection,
         &stored.topic,
@@ -175,15 +178,15 @@ fn find_rules(tool: &Tool, rules_oldest_first: &[RulesHash], stored: &StoredOp) 
     Verdict::Ready
 }
 
-/// Held until what is before it in its author's log has arrived and is
+/// Waits until what is before it in its author's log has arrived and is
 /// valid, refused if any of it was refused. Ready at once for the first of
 /// a log.
-fn by_the_previous(previous: Option<&[BuiltOn]>) -> Verdict {
+fn verdict_from_previous(previous: Option<&[PreviousOp]>) -> Verdict {
     match previous {
         None => Verdict::Ready,
         Some([]) => Verdict::Waiting,
         Some(previous) => {
-            Verdict::by_what_it_builds_on(previous.iter().map(|built_on| Some(built_on.status)))
+            Verdict::from_dependencies(previous.iter().map(|previous_op| Some(previous_op.status)))
         }
     }
 }
@@ -197,7 +200,7 @@ fn by_the_previous(previous: Option<&[BuiltOn]>) -> Verdict {
 pub(crate) fn validate_after_previous(
     rules_oldest_first: &[RulesHash],
     rules: &RulesHash,
-    previous: Option<&BuiltOn>,
+    previous: Option<&PreviousOp>,
 ) -> Verdict {
     let place = |rules: &RulesHash| {
         rules_oldest_first

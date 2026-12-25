@@ -9,9 +9,10 @@ use tool::{Author, BlobHash, TopicId, WrittenOp};
 use crate::{
     Rejection, Status, StoreError, ToolStore,
     error::OwnPreviousOp,
-    held::Verdict,
     operations::{ReadableOps, queries, validate_after_previous},
-    topics, versions,
+    topics,
+    validation_order::Verdict,
+    versions,
 };
 
 impl ToolStore {

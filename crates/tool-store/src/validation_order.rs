@@ -1,4 +1,4 @@
-//! An operation is held until everything it builds on is valid, in the
+//! An operation waits until everything it builds on is valid, in the
 //! versions topic as in the tool's own, and in the tool's own topics until
 //! the operation its rules named has its final status. Nobody keeps a list
 //! of who waits: what an operation builds on or waits for is in indexed
@@ -28,9 +28,7 @@ impl Verdict {
     /// that has not arrived. A rejected one wins over one still missing:
     /// nothing built on what was refused gets through, whatever else
     /// arrives, and nothing is validated before what it builds on has been.
-    pub(crate) fn by_what_it_builds_on(
-        statuses: impl IntoIterator<Item = Option<Status>>,
-    ) -> Verdict {
+    pub(crate) fn from_dependencies(statuses: impl IntoIterator<Item = Option<Status>>) -> Verdict {
         let mut verdict = Verdict::Ready;
         for status in statuses {
             match status {
@@ -43,42 +41,43 @@ impl Verdict {
     }
 }
 
-/// The rules of one kind of topic, and where its operations are kept.
-pub(crate) trait HeldOps {
+/// Validates the operations of one kind of topic, the tool's own or the
+/// versions topic: by which rules, and where they are kept.
+pub(crate) trait TopicValidator {
     type Op;
 
     /// The operation with the final status it just got, which is written
-    /// here and nowhere else. Nothing while it is still held, nor for one
+    /// here and nowhere else. Nothing while it still waits, nor for one
     /// that already had its final status or that this device does not have.
-    fn validate_if_not_held(
+    fn validate_if_ready(
         &self,
         connection: &Connection,
         hash: &OpHash,
     ) -> Result<Option<(Self::Op, Status)>, StoreError>;
 
-    /// In the order they arrived.
-    fn building_on(
+    /// The operations that wait for `op`, in the order they arrived.
+    fn dependents_of(
         &self,
         connection: &Connection,
         op: &Self::Op,
     ) -> Result<Vec<OpHash>, StoreError>;
 }
 
-/// Validates the `woken` operations that are no longer held, then whatever
-/// builds on each one that got its final status, and so on. Gives those
-/// that became valid, in the order they did.
-pub(crate) fn validate_woken<Ops: HeldOps>(
-    ops: &Ops,
+/// Validates those of `to_validate` that have nothing left to wait for, then
+/// whatever builds on each one that got its final status, and so on. Gives
+/// those that became valid, in the order they did.
+pub(crate) fn validate_with_dependents<Validator: TopicValidator>(
+    validator: &Validator,
     connection: &Connection,
-    woken: Vec<OpHash>,
-) -> Result<Vec<Ops::Op>, StoreError> {
-    let mut woken = VecDeque::from(woken);
+    to_validate: Vec<OpHash>,
+) -> Result<Vec<Validator::Op>, StoreError> {
+    let mut to_validate = VecDeque::from(to_validate);
     let mut became_valid = Vec::new();
-    while let Some(hash) = woken.pop_front() {
-        let Some((op, status)) = ops.validate_if_not_held(connection, &hash)? else {
+    while let Some(hash) = to_validate.pop_front() {
+        let Some((op, status)) = validator.validate_if_ready(connection, &hash)? else {
             continue;
         };
-        woken.extend(ops.building_on(connection, &op)?);
+        to_validate.extend(validator.dependents_of(connection, &op)?);
         if status == Status::Valid {
             became_valid.push(op);
         }

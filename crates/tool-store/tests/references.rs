@@ -118,7 +118,7 @@ impl Chain {
         !named.iter().any(|named| named.blob == blob_of(op))
     }
 
-    fn is_held(&self, op: &str) -> bool {
+    fn is_waiting(&self, op: &str) -> bool {
         !self.is_refused(op) && !self.valid().contains(&op_hash(op))
     }
 }
@@ -141,7 +141,7 @@ fn an_op_that_names_nothing_becomes_valid() {
 fn an_op_waits_for_its_authors_previous_op() {
     let chain = chain();
     chain.receive(adds(&chain, "marta", 1, "pa"));
-    assert!(chain.is_held("marta-1"));
+    assert!(chain.is_waiting("marta-1"));
 
     chain.receive(adds(&chain, "marta", 0, "pomes"));
     assert_eq!(chain.valid(), ops(&["marta-0", "marta-1"]));
@@ -163,7 +163,7 @@ fn everything_after_a_rejected_op_in_its_authors_log_is_rejected() {
 fn an_op_naming_one_that_has_not_arrived_is_held_until_it_is_valid() {
     let chain = chain();
     chain.receive(steps(&chain, "joan", 0, "marta-0"));
-    assert!(chain.is_held("joan-0"));
+    assert!(chain.is_waiting("joan-0"));
 
     chain.receive(adds(&chain, "marta", 0, "pomes"));
     assert_eq!(chain.valid(), ops(&["joan-0", "marta-0"]));
@@ -174,7 +174,7 @@ fn an_op_naming_one_that_is_held_waits_with_it() {
     let chain = chain();
     chain.receive(adds(&chain, "marta", 1, "pa"));
     chain.receive(steps(&chain, "joan", 0, "marta-1"));
-    assert!(chain.is_held("joan-0"));
+    assert!(chain.is_waiting("joan-0"));
 
     chain.receive(adds(&chain, "marta", 0, "pomes"));
     assert_eq!(chain.valid(), ops(&["joan-0", "marta-0", "marta-1"]));
@@ -186,8 +186,8 @@ fn a_chain_arriving_newest_first_becomes_valid_when_its_first_arrives() {
     chain.receive(steps(&chain, "pau", 0, "anna-0"));
     chain.receive(steps(&chain, "anna", 0, "joan-0"));
     chain.receive(steps(&chain, "joan", 0, "marta-0"));
-    for held in ["pau-0", "anna-0", "joan-0"] {
-        assert!(chain.is_held(held), "{held}");
+    for waiting in ["pau-0", "anna-0", "joan-0"] {
+        assert!(chain.is_waiting(waiting), "{waiting}");
     }
 
     chain.receive(adds(&chain, "marta", 0, "pomes"));
@@ -223,7 +223,7 @@ fn a_rule_reading_a_log_waits_for_the_operation_it_names() {
     };
     chain.receive(thanks(&chain));
     chain.receive(adds(&chain, "marta", 1, "pa"));
-    assert!(chain.is_held("joan-0"));
+    assert!(chain.is_waiting("joan-0"));
 
     chain.receive(adds(&chain, "marta", 0, "pomes"));
     assert_eq!(chain.valid(), ops(&["joan-0", "marta-0", "marta-1"]));
@@ -233,7 +233,7 @@ fn a_rule_reading_a_log_waits_for_the_operation_it_names() {
 fn an_op_naming_one_that_ends_up_refused_is_refused() {
     let chain = chain();
     chain.receive(steps(&chain, "joan", 0, "marta-0"));
-    assert!(chain.is_held("joan-0"));
+    assert!(chain.is_waiting("joan-0"));
 
     chain.receive(adds(&chain, "marta", 0, "  "));
     assert!(chain.is_refused("marta-0"));
@@ -247,17 +247,17 @@ fn an_op_naming_one_of_another_topic_waits_for_ever() {
     let chain = chain();
     let elsewhere = chain.store.topics.topic("items", "elsewhere").unwrap().id();
     chain.receive(steps(&chain, "joan", 0, "marta-0"));
-    assert!(chain.is_held("joan-0"));
+    assert!(chain.is_waiting("joan-0"));
 
     chain
         .store
         .receive(&elsewhere, &adds(&chain, "marta", 0, "pa"))
         .unwrap();
-    assert!(chain.is_held("joan-0"));
+    assert!(chain.is_waiting("joan-0"));
 
     // Nor is the versions topic's own.
     chain.receive(steps(&chain, "anna", 0, "version-1"));
-    assert!(chain.is_held("anna-0"));
+    assert!(chain.is_waiting("anna-0"));
     assert!(chain.valid().is_empty());
 }
 
