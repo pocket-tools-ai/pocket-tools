@@ -65,7 +65,7 @@ impl Tools {
                 node.versions()
                     .create_change_request(bundle_hash, rules, parent.hash())
                     .await?;
-                self.hear_versions(node).await?;
+                self.refresh_known_versions(node).await?;
                 Ok::<_, ToolsError>(())
             })
             .await??;

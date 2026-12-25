@@ -29,7 +29,7 @@ use crate::{
     changed::Changed,
     filesystem::FileSystem,
     sharing::SharingError,
-    tools::{change_requests::Heard, networks::Networks},
+    tools::{change_requests::KnownVersions, networks::Networks},
 };
 
 #[derive(thiserror::Error, Debug)]
@@ -73,9 +73,9 @@ pub struct Tools {
     compiled: Arc<Mutex<HashMap<NetworkId, Arc<Tool>>>>,
     /// One change to a tool's files or record at a time.
     changing: Arc<tokio::sync::Mutex<()>>,
-    /// What each tool's network last said about its versions and change
-    /// requests.
-    versions_heard: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, Heard>>>,
+    /// The versions and change requests this device knows of for each tool,
+    /// also while its network is closed.
+    known_versions: Arc<tokio::sync::watch::Sender<HashMap<NetworkId, KnownVersions>>>,
     catching_up: Arc<AtomicBool>,
     /// Told each time a tool's node has closed: the topics it follows may
     /// have changed while it ran.
@@ -112,7 +112,7 @@ pub struct ToolInfo {
 pub struct Snapshot {
     records: Vec<ToolRecord>,
     decided_permissions: HashMap<(NetworkId, FunctionHash), DecidedPermissions>,
-    heard: HashMap<NetworkId, Heard>,
+    known_versions: HashMap<NetworkId, KnownVersions>,
 }
 
 impl Snapshot {
@@ -147,14 +147,21 @@ impl Snapshot {
                 tell(Changed::Tool { tool_id: caller });
             }
         }
-        for &tool_id in self.heard.keys().chain(before.heard.keys()) {
-            let (now, then) = (self.heard.get(&tool_id), before.heard.get(&tool_id));
+        for &tool_id in self
+            .known_versions
+            .keys()
+            .chain(before.known_versions.keys())
+        {
+            let (now, then) = (
+                self.known_versions.get(&tool_id),
+                before.known_versions.get(&tool_id),
+            );
             if now == then {
                 continue;
             }
             // Whether a request is behind `main` depends on the versions too.
             tell(Changed::ToolChangeRequests { tool_id });
-            if now.map(|heard| &heard.versions) != then.map(|heard| &heard.versions) {
+            if now.map(|known| &known.versions) != then.map(|known| &known.versions) {
                 tell(Changed::ToolVersions { tool_id });
             }
         }
@@ -186,7 +193,7 @@ impl Tools {
             tool_events: sending,
             compiled: Arc::default(),
             changing: Arc::default(),
-            versions_heard: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
+            known_versions: Arc::new(tokio::sync::watch::Sender::new(HashMap::new())),
             catching_up: Arc::default(),
             nodes_closed: Arc::new(tokio::sync::watch::Sender::new(())),
         };
@@ -297,7 +304,7 @@ impl Tools {
         Snapshot {
             records: self.recorded(),
             decided_permissions: self.node.personal().borrow().decided_permissions.clone(),
-            heard: self.versions_heard.borrow().clone(),
+            known_versions: self.known_versions.borrow().clone(),
         }
     }
 
@@ -308,13 +315,13 @@ impl Tools {
     pub fn changes(&self) -> impl futures::Stream<Item = Vec<Changed>> + Send + use<> {
         let tools = self.clone();
         let mut personal = self.node.personal();
-        let mut heard = self.versions_heard.subscribe();
+        let mut known_versions = self.known_versions.subscribe();
         let mut before = self.snapshot();
         async_stream::stream! {
             loop {
                 tokio::select! {
                     changed = personal.changed() => if changed.is_err() { break },
-                    changed = heard.changed() => if changed.is_err() { break },
+                    changed = known_versions.changed() => if changed.is_err() { break },
                 }
                 let now = tools.snapshot();
                 let changed = now.changed_since(&before);
